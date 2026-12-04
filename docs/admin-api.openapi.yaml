@@ -105,6 +105,7 @@ paths:
     get:
       tags: [Configuration]
       summary: List environment-variable metadata without secret values
+      description: Requires the dedicated admin:configuration:read permission. Returns opaque secret-manager references only; target mappings are not yet persisted.
       responses:
         "200":
           description: Masked metadata inventory only.
@@ -119,6 +120,7 @@ paths:
                     items: { $ref: "#/components/schemas/EnvironmentVariable" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
   /v1/admin/configuration/sync-requests:
     post:
       tags: [Configuration]
@@ -160,6 +162,7 @@ paths:
     get:
       tags: [Demo Data]
       summary: Read demo-data state and dataset metadata
+      description: Requires the dedicated admin:demo-data:read permission. Returns synthetic datasets only; enabled/visible flags are derived from per-dataset state.
       responses:
         "200":
           description: Demo-data state. No real customer data is returned.
@@ -176,6 +179,7 @@ paths:
                     items: { $ref: "#/components/schemas/DemoDataset" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
   /v1/admin/demo-data/operations:
     post:
       tags: [Demo Data]
@@ -278,12 +282,13 @@ components:
               recordedAt: { type: string, format: date-time }
     EnvironmentVariable:
       type: object
-      required: [name, classification, scope, secretReference, targets, syncState]
+      required: [name, classification, scope, environment, secretReference, targets, syncState]
       properties:
         name: { type: string }
         classification: { type: string, enum: [public, internal, confidential, secret] }
         owner: { type: string }
         scope: { type: string }
+        environment: { type: string, enum: [development, preview, production] }
         secretReference: { type: string, description: Opaque reference only; never plaintext. }
         targets:
           type: array
