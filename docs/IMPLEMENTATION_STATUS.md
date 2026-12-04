@@ -112,6 +112,11 @@ All 24 modules currently have the registry status **Not started**. This reflects
 
 ## Automated verification evidence
 
+Latest PostgreSQL RBAC resolver verification is PR #34, head commit `6033e71be38bbeafc2db168a87809761fae3f214` (merged to `main` as `78bd17f3031d527be726bfdbb168ee006c7612e8`):
+- [PostgreSQL 16 migration, registry and RBAC integration #47417193704](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47417193704) — **success**. The live adapter test verified active role grants, inactive-account denial, unassigned-permission denial, and the registry integration against the ephemeral database.
+- [Vite CI #47417193433](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47417193433) — **success**. All 47 tests across seven files passed; npm audit, type-check and frontend build passed.
+- [CodeQL #47417193477](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47417193477) — **success**.
+
 Latest PostgreSQL registry adapter integration verification is PR #32, head commit `c5604246f2adabdb848a132cce4ff654c3c6e771` (merged to `main` as `017dbb6bf53afbc3419edbcf37a83f153d70c3c7`):
 - [PostgreSQL 16 migrations, schema invariants and live registry adapter integration #47416509479](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47416509479) — **success**. The workflow applied migrations concurrently, verified repeatability and checksum-drift rejection, ran schema invariants, then connected the adapter to the ephemeral database and verified all 24 seeded modules, deterministic ordering, current-version evidence filtering and pool-client release.
 - [Vite CI #47416509288](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47416509288) — **success**.
