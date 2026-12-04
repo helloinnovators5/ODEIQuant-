@@ -9,6 +9,15 @@ const MODULE_STATUSES = new Set([
   "Verified built",
 ]);
 const SERVICE_HEALTH = new Set(["unknown", "healthy", "degraded", "unhealthy"]);
+const REQUIRED_EVIDENCE = new Set([
+  "implementation_deployed",
+  "unit_tests",
+  "integration_tests",
+  "security_review",
+  "acceptance_signoff",
+  "runtime_health",
+]);
+const VALID_EVIDENCE_OUTCOMES = new Set(["pass", "approved", "healthy"]);
 const MODULE_ID = /^OQ-(0[1-9]|1[0-9]|2[0-4])$/;
 
 function sendJson(response, status, body, requestId, extraHeaders = {}) {
@@ -28,11 +37,22 @@ function sendJson(response, status, body, requestId, extraHeaders = {}) {
 
 function projectEvidence(evidence) {
   if (!Array.isArray(evidence)) return [];
-  return evidence.slice(0, 100).map((item) => ({
-    kind: String(item.kind ?? "").slice(0, 80),
-    reference: String(item.reference ?? "").slice(0, 500),
-    recordedAt: String(item.recordedAt ?? ""),
-  }));
+  return evidence.map((item) => {
+    if (!item || typeof item !== "object"
+      || !REQUIRED_EVIDENCE.has(item.kind)
+      || !VALID_EVIDENCE_OUTCOMES.has(item.outcome)
+      || typeof item.reference !== "string"
+      || item.reference.length < 1 || item.reference.length > 500
+      || typeof item.recordedAt !== "string"
+      || Number.isNaN(Date.parse(item.recordedAt))) {
+      throw new Error("Invalid module evidence record");
+    }
+    return {
+      kind: item.kind,
+      reference: item.reference,
+      recordedAt: item.recordedAt,
+    };
+  }).slice(0, 100);
 }
 
 function projectModule(module) {
@@ -43,6 +63,15 @@ function projectModule(module) {
     throw new Error("Invalid authoritative module record");
   }
 
+  const evidence = projectEvidence(module.evidence ?? []);
+  if (module.status === "Verified built") {
+    const evidencedKinds = new Set(evidence.map((item) => item.kind));
+    if (REQUIRED_EVIDENCE.size !== evidencedKinds.size
+      || [...REQUIRED_EVIDENCE].some((kind) => !evidencedKinds.has(kind))) {
+      throw new Error("Verified module is missing required acceptance evidence");
+    }
+  }
+
   const result = {
     id: module.id,
     name: module.name.slice(0, 160),
@@ -50,7 +79,7 @@ function projectModule(module) {
   };
   if (typeof module.owner === "string") result.owner = module.owner.slice(0, 160);
   if (SERVICE_HEALTH.has(module.health)) result.health = module.health;
-  if (Array.isArray(module.evidence)) result.evidence = projectEvidence(module.evidence);
+  if (evidence.length > 0) result.evidence = evidence;
   return result;
 }
 
@@ -103,7 +132,11 @@ export function createAdminServer({
     if (request.method === "GET" && pathname === "/v1/ready") {
       let ready = false;
       try {
-        ready = typeof readiness === "function" && await readiness() === true;
+        ready = typeof authenticate === "function"
+          && typeof authorize === "function"
+          && typeof registry?.getModules === "function"
+          && typeof readiness === "function"
+          && await readiness() === true;
       } catch {
         ready = false;
       }
