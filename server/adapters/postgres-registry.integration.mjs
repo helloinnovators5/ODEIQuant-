@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createPostgresPool, createPostgresRegistry } from "./postgres-registry.mjs";
+import { createPostgresAuthorizer } from "./postgres-authorization.mjs";
 
 test("PostgreSQL registry adapter reads the migrated schema and only current-version evidence", async (t) => {
   assert.ok(process.env.DATABASE_URL, "DATABASE_URL must target the ephemeral PostgreSQL CI service");
@@ -45,6 +46,50 @@ test("PostgreSQL registry adapter reads the migrated schema and only current-ver
   assert.deepEqual(currentModule.evidence.map((item) => item.kind), ["unit_tests"]);
   assert.equal(currentModule.evidence[0].reference, "ci://postgres-registry/current-version");
   assert.equal(modules.find((module) => module.id === "OQ-02").evidence.length, 0);
+
+  const userId = "00000000-0000-4000-8000-000000000041";
+  const inactiveUserId = "00000000-0000-4000-8000-000000000042";
+  const roleId = "00000000-0000-4000-8000-000000000043";
+  const permissionId = "00000000-0000-4000-8000-000000000044";
+
+  await pool.query(
+    `INSERT INTO control_plane.admin_users (id, external_subject, email, active)
+     VALUES
+       ($1, 'ci-rbac-active-subject', 'ci-rbac-active@example.invalid', TRUE),
+       ($2, 'ci-rbac-inactive-subject', 'ci-rbac-inactive@example.invalid', FALSE)
+     ON CONFLICT (id) DO NOTHING`,
+    [userId, inactiveUserId],
+  );
+  await pool.query(
+    `INSERT INTO control_plane.roles (id, role_key, description)
+     VALUES ($1, 'ci_admin_reader', 'Ephemeral CI reader role')
+     ON CONFLICT (id) DO NOTHING`,
+    [roleId],
+  );
+  await pool.query(
+    `INSERT INTO control_plane.permissions (id, permission_key, description)
+     VALUES ($1, 'admin:read', 'Read administrative registry data')
+     ON CONFLICT (id) DO NOTHING`,
+    [permissionId],
+  );
+  await pool.query(
+    `INSERT INTO control_plane.role_permissions (role_id, permission_id)
+     VALUES ($1, $2)
+     ON CONFLICT DO NOTHING`,
+    [roleId, permissionId],
+  );
+  await pool.query(
+    `INSERT INTO control_plane.role_assignments (user_id, role_id)
+     VALUES ($1, $3), ($2, $3)
+     ON CONFLICT DO NOTHING`,
+    [userId, inactiveUserId, roleId],
+  );
+
+  const authorize = createPostgresAuthorizer(pool);
+  assert.equal(await authorize({ subject: "ci-rbac-active-subject" }, "admin:read"), true);
+  assert.equal(await authorize({ subject: "ci-rbac-active-subject" }, "admin:write"), false);
+  assert.equal(await authorize({ subject: "ci-rbac-inactive-subject" }, "admin:read"), false);
+  assert.equal(await authorize({ subject: "unknown-subject" }, "admin:read"), false);
 
   // A successful follow-up query proves the adapter released its pooled client.
   const probe = await pool.query("SELECT 1 AS healthy");
