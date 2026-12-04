@@ -37,10 +37,19 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends postgresql-client
-      - name: Apply all pending migrations
+      - name: Apply migrations concurrently to verify serialization
         env:
           DATABASE_URL: postgresql://odei_test:test_only_password@127.0.0.1:5432/odei_control_plane_test
-        run: bash database/scripts/migrate.sh
+        run: |
+          set -Eeuo pipefail
+          bash database/scripts/migrate.sh > /tmp/migrate-a.log 2>&1 &
+          first_pid=$!
+          bash database/scripts/migrate.sh > /tmp/migrate-b.log 2>&1 &
+          second_pid=$!
+          wait "$first_pid" || { cat /tmp/migrate-a.log; cat /tmp/migrate-b.log; exit 1; }
+          wait "$second_pid" || { cat /tmp/migrate-a.log; cat /tmp/migrate-b.log; exit 1; }
+          cat /tmp/migrate-a.log
+          cat /tmp/migrate-b.log
       - name: Verify migration runner is repeatable
         env:
           DATABASE_URL: postgresql://odei_test:test_only_password@127.0.0.1:5432/odei_control_plane_test
