@@ -25,12 +25,14 @@ describe("OIDC browser configuration", () => {
     expect(readIdentityConfiguration({
       ...valid,
       VITE_OIDC_ACR_VALUES: "urn:odei:mfa",
+      VITE_OIDC_RESOURCE: "odei-quant-admin-api",
     }, appOrigin)).toEqual({
       authority: valid.VITE_OIDC_AUTHORITY,
       clientId: valid.VITE_OIDC_CLIENT_ID,
       redirectUri: valid.VITE_OIDC_REDIRECT_URI,
       postLogoutRedirectUri: valid.VITE_OIDC_POST_LOGOUT_REDIRECT_URI,
       acrValues: "urn:odei:mfa",
+      resource: "odei-quant-admin-api",
     });
   });
 
@@ -56,6 +58,13 @@ describe("OIDC browser configuration", () => {
       ...valid,
       VITE_OIDC_CLIENT_ID: "client\nattacker",
     }, appOrigin)).toThrow("client ID is invalid");
+  });
+
+  it("rejects malformed OIDC API resource identifiers", () => {
+    expect(() => readIdentityConfiguration({
+      ...valid,
+      VITE_OIDC_RESOURCE: "invalid resource value",
+    }, appOrigin)).toThrow("OIDC resource is invalid");
   });
 
   it("allows loopback HTTP only for local development", () => {
