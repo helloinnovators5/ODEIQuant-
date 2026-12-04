@@ -60,7 +60,7 @@ describe("OIDC MFA bearer authenticator", () => {
       },
     });
     const token = await makeToken();
-    const principal = await authenticate({ headers: { authorization: `Bearer ${token}` } });
+    const principal = await authenticate({ headers: { authorization: `bearer ${token}` } });
 
     expect(principal).toEqual({ subject, adminUserId });
     expect(values).toEqual([subject]);
