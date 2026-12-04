@@ -11,7 +11,7 @@ servers:
   - url: https://api.example.invalid
     description: Placeholder only; replace with the approved API host.
 security:
-  - bearerAuth: []
+  - sessionCookie: []
 tags:
   - name: System
   - name: Dashboard
@@ -102,6 +102,7 @@ paths:
         variable references and allowlisted targets. Require elevated permission,
         approval policy, idempotency, audit and deployment verification.
       parameters:
+        - $ref: "#/components/parameters/CsrfToken"
         - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
         required: true
@@ -186,11 +187,16 @@ paths:
         "409": { $ref: "#/components/responses/Conflict" }
 components:
   securitySchemes:
-    bearerAuth:
-      type: http
-      scheme: bearer
-      bearerFormat: JWT
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: __Host-odei_session
   parameters:
+    CsrfToken:
+      in: header
+      name: X-CSRF-Token
+      required: true
+      schema: { type: string, minLength: 16, maxLength: 512 }
     IdempotencyKey:
       in: header
       name: Idempotency-Key
