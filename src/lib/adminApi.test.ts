@@ -15,20 +15,6 @@ const mockedApiRequest = vi.mocked(apiRequest);
 
 beforeEach(() => {
   mockedApiRequest.mockReset();
-  it("requires an auditable reason and exact confirmation before demo removal", () => {
-    expect(() => requestDemoDataOperation(
-      { action: "remove", scopeId: "isolated-demo", datasetId: "synthetic-set-01", confirmation: "yes", changeReason: "Remove obsolete synthetic test data" },
-      "demo-remove-operation-456",
-    )).toThrow(/exact confirmation/i);
-
-    expect(() => requestDemoDataOperation(
-      { action: "hide", scopeId: "isolated-demo", changeReason: "short" },
-      "demo-hide-operation-456",
-    )).toThrow(/change reason/i);
-
-    expect(mockedApiRequest).not.toHaveBeenCalled();
-  });
-
 });
 
 describe("administrative API contract client", () => {
@@ -74,7 +60,13 @@ describe("administrative API contract client", () => {
 
   it("sends scoped demo-data lifecycle operations with idempotency", () => {
     requestDemoDataOperation(
-      { action: "remove", scopeId: "isolated-demo", datasetId: "synthetic-set-01", confirmation: "REMOVE synthetic-set-01", changeReason: "Remove obsolete synthetic test data" },
+      {
+        action: "remove",
+        scopeId: "isolated-demo",
+        datasetId: "synthetic-set-01",
+        confirmation: "REMOVE synthetic-set-01",
+        changeReason: "Remove obsolete synthetic test data",
+      },
       "demo-remove-operation-123",
     );
 
@@ -86,5 +78,25 @@ describe("administrative API contract client", () => {
       scopeId: "isolated-demo",
       datasetId: "synthetic-set-01",
     });
+  });
+
+  it("requires an auditable reason and exact confirmation before demo removal", () => {
+    expect(() => requestDemoDataOperation(
+      {
+        action: "remove",
+        scopeId: "isolated-demo",
+        datasetId: "synthetic-set-01",
+        confirmation: "yes",
+        changeReason: "Remove obsolete synthetic test data",
+      },
+      "demo-remove-operation-456",
+    )).toThrow(/exact confirmation/i);
+
+    expect(() => requestDemoDataOperation(
+      { action: "hide", scopeId: "isolated-demo", changeReason: "short" },
+      "demo-hide-operation-456",
+    )).toThrow(/change reason/i);
+
+    expect(mockedApiRequest).not.toHaveBeenCalled();
   });
 });
