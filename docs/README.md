@@ -9,7 +9,8 @@ This folder contains the source blueprint, requirement baselines and engineering
 - [Current implementation status](IMPLEMENTATION_STATUS.md) — repository-verified status of MAC, MAD, infrastructure foundations, OQ-01–OQ-24, CI evidence and outstanding integrations.
 - [V2 requirements traceability](requirements-traceability.md) — concise control-plane implementation register.
 - [Architecture](architecture.md) — frontend/server boundaries, MAC/MAD responsibilities, security controls and financial isolation.
-- [Administrative API contract](admin-api.openapi.yaml) — backend-neutral OpenAPI contract; it is not a deployed API implementation.
+- [PostgreSQL change request service](architecture/CHANGE_REQUEST_SERVICE.md) — transactional request/approval/cancellation adapter, immutable fingerprints, secret-reference-only payloads and audit guarantees.
+- [Administrative API contract](admin-api.openapi.yaml) — OpenAPI contract for the current read/authentication foundation and future privileged mutation routes; it is not a deployed production API.
 
 ## Status rule
 
