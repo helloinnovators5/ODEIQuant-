@@ -54,7 +54,7 @@ Follow-up hardening merged after the initial schema foundation:
 - PR #12 hardened submitted change-request immutability and approval validation (merge commit `2db61e031bfd486d48b367530feaf6a46ddcc393`).
 - PR #13 enforced the database state machine and approval-driven state changes (merge commit `574e329f829d8c313bbc77a6942d8f4d5b235f6b`).
 - PR #14 added TRUNCATE protections for append-only evidence, approval and audit history (merge commit `9685ab1d6c52944b782abeb1a3cc32e381c2a169`).
-- A follow-up migration, `002_allow_approval_decision_transitions.sql`, is under review to explicitly permit the approval-triggered `awaiting-approval → approved/rejected` transitions while still requiring the matching immutable decision row. It also adds a regression check against changing an approved request to rejected without a rejection record. This follow-up is not yet merged or applied to any external database.
+- PR #16 merged `002_allow_approval_decision_transitions.sql` into `main` (merge commit `5eb0737dc6c78b3a986d8c7a3802c62581f5f5af`). It explicitly permits the approval-triggered `awaiting-approval → approved/rejected` transitions while still requiring the matching immutable decision row. It also adds a regression check against changing an approved request to rejected without a matching rejection record. The migration is present in the repository and passes PostgreSQL 16 CI; it has not been applied to any external database.
 
 **Important boundary:** this is a reviewed migration source with passing PostgreSQL 16 CI; it has not been applied to a provisioned or production database. There is still no deployed API, identity provider, database instance, migration runner, runtime authorization layer, worker, KMS, or Vercel integration. The schema is not yet an operational service and does not change any module's implementation status.
 
@@ -91,10 +91,12 @@ All 24 modules currently have the registry status **Not started**. This reflects
 
 ## Automated verification evidence
 
-Latest post-PR #14 checks on main commit `9685ab1d6c52944b782abeb1a3cc32e381c2a169`:
-- [PostgreSQL migration and invariant tests #47286615085](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47286615085) — **success**.
-- [Vite CI #47286615231](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47286615231) — **success**.
-- [CodeQL #47286615152](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47286615152) — **success**.
+Latest PR #16 checks on head commit `28e7822a2f3ae560cc74899e77ee8018f24f110d` (merged to `main` as `5eb0737dc6c78b3a986d8c7a3802c62581f5f5af`):
+- [PostgreSQL migration and invariant tests #47287222981](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47287222981) — **success**.
+- [Vite CI #47287223120](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47287223120) — **success**.
+- [CodeQL #47287223031](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47287223031) — **success**.
+
+These checks validate the PR head. They are not a production deployment or an external database migration.
 
 Latest observed successful GitHub Actions run for the prior `main` baseline:
 
