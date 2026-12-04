@@ -52,6 +52,7 @@ export function createOidcBearerAuthenticator({
   pool,
   jwks,
   clockToleranceSeconds = 5,
+  maxTokenLifetimeSeconds = 3_600,
 } = {}) {
   const config = validateConfig({ issuer, audience, jwksUrl, requiredAcr, requiredAmr });
   if (!pool || typeof pool.query !== "function") {
@@ -62,6 +63,9 @@ export function createOidcBearerAuthenticator({
   }
   if (!Number.isInteger(clockToleranceSeconds) || clockToleranceSeconds < 0 || clockToleranceSeconds > 30) {
     throw new Error("OIDC clock tolerance must be between 0 and 30 seconds.");
+  }
+  if (!Number.isInteger(maxTokenLifetimeSeconds) || maxTokenLifetimeSeconds < 60 || maxTokenLifetimeSeconds > 3_600) {
+    throw new Error("OIDC maximum token lifetime must be between 60 and 3600 seconds.");
   }
 
   const keyResolver = jwks ?? createRemoteJWKSet(new URL(config.jwksUrl), {
@@ -93,7 +97,9 @@ export function createOidcBearerAuthenticator({
     if (typeof payload.sub !== "string" || payload.sub.length < 1 || payload.sub.length > 255
       || typeof payload.exp !== "number" || !Number.isFinite(payload.exp) || payload.exp <= now
       || typeof payload.iat !== "number" || !Number.isFinite(payload.iat)
-      || payload.iat > now + clockToleranceSeconds) {
+      || payload.iat > now + clockToleranceSeconds
+      || payload.exp <= payload.iat
+      || payload.exp - payload.iat > maxTokenLifetimeSeconds) {
       return null;
     }
 
