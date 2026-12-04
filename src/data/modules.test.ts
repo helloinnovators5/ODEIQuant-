@@ -10,6 +10,13 @@ describe("ODEI Quant module baseline", () => {
     expect(new Set(ids).size).toBe(24);
     expect(ids).toEqual(Array.from({ length: 24 }, (_, index) => `OQ-${String(index + 1).padStart(2, "0")}`));
   });
+  it("preserves the canonical original names for the final three modules", () => {
+    expect(modules.slice(21).map((module) => module.name)).toEqual([
+      "Developer Platform",
+      "Subscription & Billing",
+      "Institutional & White Label",
+    ]);
+  });
   it("does not claim scaffolded modules are built", () => {
     expect(modules.every((module) => module.status === "Not started")).toBe(true);
   });
