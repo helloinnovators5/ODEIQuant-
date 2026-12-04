@@ -32,6 +32,27 @@ describe("PostgreSQL configuration metadata adapter", () => {
     expect(JSON.stringify(items)).not.toContain("must-never-be-returned");
   });
 
+  it("accepts the same opaque secret URI schemes as the change-request service", async () => {
+    for (const [index, secretReference] of [
+      "secret://odei/config/api-key",
+      "kms://odei/config/api-key",
+      "vault://odei/config/api-key",
+    ].entries()) {
+      const registry = createPostgresConfigurationRegistry({
+        query: async () => ({ rows: [{
+          variable_name: `API_KEY_${index}`,
+          classification: "secret",
+          scope: "test",
+          environment: "development",
+          secret_reference: secretReference,
+          sync_state: "not-synced",
+        }] }),
+      });
+      const [item] = await registry.getVariables();
+      expect(item.secretReference).toBe(secretReference);
+    }
+  });
+
   it("returns an empty inventory when no environment metadata exists", async () => {
     const registry = createPostgresConfigurationRegistry({ query: async () => ({ rows: [] }) });
     await expect(registry.getVariables()).resolves.toEqual([]);
