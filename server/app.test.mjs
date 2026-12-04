@@ -298,6 +298,80 @@ describe("administrative HTTP foundation", () => {
     expect((await response.json()).error.code).toBe("DEMO_DATA_UNAVAILABLE");
   });
 
+  it("serves an audited, allowlisted change-request approval queue", async () => {
+    const events = [];
+    await start({
+      auditWriter: { write: async (event) => { events.push(event); } },
+      authenticate: async () => ({ adminUserId: "00000000-0000-4000-8000-000000000051" }),
+      authorize: async (_principal, permission) => permission === "admin:change_request:read",
+      changeRequestService: {
+        listRequests: async ({ state, limit }) => {
+          expect(state).toBe("awaiting-approval");
+          expect(limit).toBe(100);
+          return [{
+            id: "00000000-0000-4000-8000-000000000061",
+            requesterId: "00000000-0000-4000-8000-000000000051",
+            operation: "environment_variable.sync",
+            targetReference: "vercel:preview:odei",
+            requestFingerprint: "a".repeat(64),
+            changeReason: "Update preview configuration after review.",
+            state: "awaiting-approval",
+            createdAt: "2026-12-04T00:00:00.000Z",
+            updatedAt: "2026-12-04T00:00:00.000Z",
+            approvalCount: 0,
+            payload: { secretReference: "secret://must-not-be-returned" },
+            idempotencyKey: "must-not-be-returned",
+          }];
+        },
+      },
+    });
+
+    const response = await fetch(`${baseUrl}/v1/admin/change-requests?state=awaiting-approval`);
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.items).toHaveLength(1);
+    expect(body.items[0].operation).toBe("environment_variable.sync");
+    expect(JSON.stringify(body)).not.toContain("secret://");
+    expect(JSON.stringify(body)).not.toContain("idempotencyKey");
+    expect(events[0].action).toBe("admin.change_request.list.succeeded");
+    expect(events[0].metadata.returnedCount).toBe(1);
+  });
+
+  it("requires the dedicated change-request read permission", async () => {
+    await start({
+      authenticate: async () => ({ subject: "admin-1" }),
+      authorize: async (_principal, permission) => permission === "admin:read",
+      changeRequestService: { listRequests: async () => [] },
+    });
+    const response = await fetch(`${baseUrl}/v1/admin/change-requests`);
+    expect(response.status).toBe(403);
+    expect((await response.json()).error.code).toBe("FORBIDDEN");
+  });
+
+  it("fails closed on malformed change-request summaries", async () => {
+    await start({
+      authenticate: async () => ({ subject: "admin-1" }),
+      authorize: async () => true,
+      changeRequestService: {
+        listRequests: async () => [{
+          id: "not-a-uuid",
+          requesterId: "00000000-0000-4000-8000-000000000051",
+          operation: "environment_variable.sync",
+          targetReference: "vercel:preview:odei",
+          requestFingerprint: "invalid",
+          changeReason: "Review the request.",
+          state: "awaiting-approval",
+          createdAt: "invalid",
+          updatedAt: "invalid",
+          approvalCount: 0,
+        }],
+      },
+    });
+    const response = await fetch(`${baseUrl}/v1/admin/change-requests`);
+    expect(response.status).toBe(503);
+    expect((await response.json()).error.code).toBe("CHANGE_REQUESTS_UNAVAILABLE");
+  });
+
   it("answers allowlisted browser preflight requests for bearer-authenticated GETs", async () => {
     await start({ allowedOrigins: ["https://admin.odeiquant.example"] });
     const response = await fetch(`${baseUrl}/v1/admin/dashboard`, {
