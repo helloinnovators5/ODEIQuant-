@@ -4,6 +4,10 @@
 **Branch:** `main`  
 **Status type:** Repository-verified snapshot; not a production-readiness declaration.
 
+## Source-of-truth requirements
+
+The complete 39-page Version 1.0 + Version 2.0 blueprint is now preserved in [BLUEPRINT_SOURCE_TEXT.md](BLUEPRINT_SOURCE_TEXT.md). The new [master requirements and acceptance traceability register](REQUIREMENTS_TRACEABILITY_MASTER.md) maps the original platform scope, OQ-01–OQ-24, mandatory MAC/MAD controls, financial/security invariants and delivery gates. These documents preserve requirements; they do not change implementation status.
+
 ## Executive status
 
 ODEI Quant currently has a working **Vite + React + TypeScript frontend foundation** with the MAC/MAD interface baseline, the OQ-01–OQ-24 registry, shared dashboard calculations, and a tested administrative API client contract.
@@ -73,10 +77,10 @@ All 24 modules currently have the registry status **Not started**. This reflects
 
 ## Automated verification evidence
 
-Latest observed successful GitHub Actions run for `main`:
+Latest observed successful GitHub Actions run for the prior `main` baseline:
 
-- Commit: `24f57e7a7a8ebc048eaa9300b937028ca6a13337`
-- Run: [GitHub Actions #47265026990](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47265026990)
+- Commit: `02f7b9101530cd638fc11688a4e50a4355310dfb`
+- Run: [GitHub Actions #47265775105](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47265775105)
 - Result: **success**
 - Workflow gates: dependency installation, TypeScript type-check, Vitest suite and Vite production build.
 
@@ -85,7 +89,7 @@ Additional passing checks previously recorded:
 - [Run #47264232300](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47264232300) — CSRF mutation fixture and API response handling tests.
 - [Run #47263992080](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47263992080) — unsafe administrative API path rejection tests.
 
-These runs validate the frontend repository checks. They do not demonstrate that a backend, Vercel worker, database, secret manager or trading service is deployed.
+These runs validate the frontend repository checks on the pre-audit baseline. The blueprint-preservation and master-traceability changes are being validated separately on the audit branch; do not infer that branch changes have passed CI until its workflow run succeeds. They do not demonstrate that a backend, Vercel worker, database, secret manager or trading service is deployed.
 
 ## Security and financial boundaries
 
