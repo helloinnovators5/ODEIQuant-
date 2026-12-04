@@ -22,7 +22,8 @@ const MODULE_ID = /^OQ-(0[1-9]|1[0-9]|2[0-4])$/;
 const ADMIN_USER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CONFIGURATION_PATH = "/v1/admin/configuration/variables";
 const DEMO_DATA_PATH = "/v1/admin/demo-data";
-const ADMIN_PATHS = new Set(["/v1/admin/dashboard", "/v1/admin/modules", CONFIGURATION_PATH, DEMO_DATA_PATH]);
+const CHANGE_REQUESTS_PATH = "/v1/admin/change-requests";
+const ADMIN_PATHS = new Set(["/v1/admin/dashboard", "/v1/admin/modules", CONFIGURATION_PATH, DEMO_DATA_PATH, CHANGE_REQUESTS_PATH]);
 const CONFIG_CLASSIFICATIONS = new Set(["public", "internal", "confidential", "secret"]);
 const ENVIRONMENTS = new Set(["development", "preview", "production"]);
 const SYNC_STATES = new Set(["not-synced", "queued", "synced", "drifted", "failed"]);
@@ -185,6 +186,38 @@ function projectDemoDataSnapshot(snapshot) {
   return { enabled, visible, datasets };
 }
 
+function projectChangeRequestSummary(item) {
+  const states = new Set(["awaiting-approval", "approved", "rejected", "cancelled", "completed", "failed"]);
+  if (!item || typeof item !== "object"
+    || typeof item.id !== "string" || !ADMIN_USER_ID.test(item.id)
+    || typeof item.requesterId !== "string" || !ADMIN_USER_ID.test(item.requesterId)
+    || typeof item.operation !== "string" || !/^[a-z][a-z0-9._:-]{1,127}$/.test(item.operation)
+    || typeof item.targetReference !== "string" || item.targetReference.length < 1 || item.targetReference.length > 500
+    || typeof item.requestFingerprint !== "string" || !/^[a-f0-9]{64}$/.test(item.requestFingerprint)
+    || typeof item.changeReason !== "string" || item.changeReason.length < 3 || item.changeReason.length > 500
+    || !states.has(item.state)
+    || typeof item.createdAt !== "string" || Number.isNaN(Date.parse(item.createdAt))
+    || typeof item.updatedAt !== "string" || Number.isNaN(Date.parse(item.updatedAt))
+    || !Number.isInteger(item.approvalCount) || item.approvalCount < 0 || item.approvalCount > 10_000
+    || (item.latestDecision !== undefined && !["approved", "rejected"].includes(item.latestDecision))) {
+    throw new Error("Invalid change-request summary");
+  }
+
+  return {
+    id: item.id,
+    requesterId: item.requesterId,
+    operation: item.operation,
+    targetReference: item.targetReference,
+    requestFingerprint: item.requestFingerprint,
+    changeReason: item.changeReason,
+    state: item.state,
+    createdAt: item.createdAt,
+    updatedAt: item.updatedAt,
+    approvalCount: item.approvalCount,
+    ...(item.latestDecision ? { latestDecision: item.latestDecision } : {}),
+  };
+}
+
 function validRegistry(records) {
   if (!Array.isArray(records) || records.length !== 24) return false;
   const ids = new Set(records.map((record) => record?.id));
@@ -197,6 +230,7 @@ export function createAdminServer({
   registry,
   configurationRegistry,
   demoDataRegistry,
+  changeRequestService,
   auditWriter,
   readiness,
   allowedOrigins = [],
@@ -355,7 +389,8 @@ export function createAdminServer({
 
     const requiredPermission = pathname === CONFIGURATION_PATH
       ? "admin:configuration:read"
-      : pathname === DEMO_DATA_PATH ? "admin:demo-data:read" : "admin:read";
+      : pathname === DEMO_DATA_PATH ? "admin:demo-data:read"
+        : pathname === CHANGE_REQUESTS_PATH ? "admin:change_request:read" : "admin:read";
     let permitted = false;
     try {
       permitted = await authorize(principal, requiredPermission);
@@ -460,6 +495,48 @@ export function createAdminServer({
           return;
         }
         sendJson(response, 503, { error: { code: "DEMO_DATA_UNAVAILABLE", message: "Synthetic demo-data metadata is unavailable." } }, requestId, corsHeaders);
+      }
+      return;
+    }
+
+    if (pathname === CHANGE_REQUESTS_PATH) {
+      if (typeof changeRequestService?.listRequests !== "function") {
+        const recorded = await recordAdminAttempt(
+          auditWriter, principal, pathname, requestId,
+          "admin.change_request.list.unavailable", "failure", {},
+        );
+        if (!recorded) {
+          auditUnavailable(response, requestId, corsHeaders);
+          return;
+        }
+        sendJson(response, 503, { error: { code: "CHANGE_REQUESTS_UNAVAILABLE", message: "Change-request queue is unavailable." } }, requestId, corsHeaders);
+        return;
+      }
+
+      try {
+        const state = searchParams.get("state") || undefined;
+        const records = await changeRequestService.listRequests({ state, limit: 100 });
+        if (!Array.isArray(records) || records.length > 100) throw new Error("Invalid change-request queue");
+        const items = records.map(projectChangeRequestSummary);
+        const recorded = await recordAdminAttempt(
+          auditWriter, principal, pathname, requestId,
+          "admin.change_request.list.succeeded", "success", { returnedCount: items.length },
+        );
+        if (!recorded) {
+          auditUnavailable(response, requestId, corsHeaders);
+          return;
+        }
+        sendJson(response, 200, { items }, requestId, corsHeaders);
+      } catch {
+        const recorded = await recordAdminAttempt(
+          auditWriter, principal, pathname, requestId,
+          "admin.change_request.list.failed", "failure", {},
+        );
+        if (!recorded) {
+          auditUnavailable(response, requestId, corsHeaders);
+          return;
+        }
+        sendJson(response, 503, { error: { code: "CHANGE_REQUESTS_UNAVAILABLE", message: "Change-request queue is unavailable." } }, requestId, corsHeaders);
       }
       return;
     }

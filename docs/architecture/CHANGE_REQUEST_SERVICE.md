@@ -2,9 +2,9 @@
 
 ## Purpose
 
-`server/adapters/postgres-change-requests.mjs` provides transactional create, decide (approve/reject), and cancel operations over the existing `control_plane.change_requests` and `control_plane.approvals` tables.
+`server/adapters/postgres-change-requests.mjs` provides transactional create, decide (approve/reject), cancel and bounded list operations over the existing `control_plane.change_requests` and `control_plane.approvals` tables. `GET /v1/admin/change-requests` exposes only a sanitized, audited queue summary requiring `admin:change_request:read`; payloads, secret references and idempotency keys are excluded.
 
-It is a server-side service adapter, not an HTTP route or an operational MAC workflow.
+Request creation, approval/rejection and cancellation remain service-only and are not yet exposed as HTTP mutation routes or operational MAC workflows.
 
 ## Transaction and approval guarantees
 
@@ -24,7 +24,7 @@ It is a server-side service adapter, not an HTTP route or an operational MAC wor
 
 ## Current limitations
 
-- The service is not connected to HTTP endpoints, MAC UI, a configured database or a real identity provider.
+- The queue summary is connected to a read-only HTTP endpoint and MAC approvals view. The create/decision/cancel service methods are not connected to HTTP mutation routes. No configured database or real identity provider is supplied.
 - No request executor, approval notification, queue worker, Vercel integration, environment-variable mutation, or Demo Data operation is implemented.
 - The service does not execute approved requests; approval is only a governed state transition.
 - No production database or credentials are configured or changed.

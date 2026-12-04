@@ -37,6 +37,60 @@ function fakePool(handler) {
 }
 
 describe("PostgreSQL change request service", () => {
+  it("lists a bounded approval queue without exposing payloads or idempotency keys", async () => {
+    let query;
+    const service = createPostgresChangeRequestService({
+      connect: async () => { throw new Error("list must not acquire a transaction client"); },
+      query: async (sql, values) => {
+        query = { sql, values };
+        return { rows: [{
+          id: requestId,
+          requester_id: requesterId,
+          operation: "environment_variable.sync",
+          target_reference: "vercel:preview:odei",
+          request_fingerprint: fingerprint,
+          change_reason: "Reviewed preview configuration update.",
+          state: "awaiting-approval",
+          created_at: new Date("2026-12-04T00:00:00.000Z"),
+          updated_at: new Date("2026-12-04T00:01:00.000Z"),
+          approval_count: 0,
+          latest_decision: null,
+          payload: { secretReference: "secret://must-not-be-returned" },
+          idempotency_key: "must-not-be-returned",
+        }] };
+      },
+    });
+
+    const items = await service.listRequests({ state: "awaiting-approval", limit: 25 });
+    expect(items).toEqual([{
+      id: requestId,
+      requesterId,
+      operation: "environment_variable.sync",
+      targetReference: "vercel:preview:odei",
+      requestFingerprint: fingerprint,
+      changeReason: "Reviewed preview configuration update.",
+      state: "awaiting-approval",
+      createdAt: "2026-12-04T00:00:00.000Z",
+      updatedAt: "2026-12-04T00:01:00.000Z",
+      approvalCount: 0,
+    }]);
+    expect(query.values).toEqual(["awaiting-approval", 25]);
+    expect(query.sql).not.toContain("idempotency_key");
+    expect(query.sql).not.toContain("payload");
+    expect(JSON.stringify(items)).not.toContain("secret://");
+  });
+
+  it("validates change-request queue filters and page size", async () => {
+    let queries = 0;
+    const service = createPostgresChangeRequestService({
+      connect: async () => { throw new Error("not used"); },
+      query: async () => { queries += 1; return { rows: [] }; },
+    });
+    await expect(service.listRequests({ state: "unknown" })).rejects.toThrow("state filter");
+    await expect(service.listRequests({ limit: 101 })).rejects.toThrow("page size");
+    expect(queries).toBe(0);
+  });
+
   it("creates immutable, fingerprinted requests and audit events in one transaction", async () => {
     const fake = fakePool((sql, values) => {
       if (sql.includes("INSERT INTO control_plane.change_requests")) {
