@@ -10,7 +10,7 @@ describe("PostgreSQL configuration metadata adapter", () => {
           classification: "internal",
           scope: "odeiquant-admin",
           environment: "preview",
-          secret_reference: "secret-manager://odei/vercel/project-id",
+          secret_reference: "secret://odei/vercel/project-id",
           sync_state: "synced",
           last_synced_at: new Date("2026-12-04T00:00:00.000Z"),
           secret_value: "must-never-be-returned",
@@ -24,12 +24,33 @@ describe("PostgreSQL configuration metadata adapter", () => {
       classification: "internal",
       scope: "odeiquant-admin",
       environment: "preview",
-      secretReference: "secret-manager://odei/vercel/project-id",
+      secretReference: "secret://odei/vercel/project-id",
       targets: [],
       syncState: "synced",
       lastSyncedAt: "2026-12-04T00:00:00.000Z",
     }]);
     expect(JSON.stringify(items)).not.toContain("must-never-be-returned");
+  });
+
+  it("accepts the same opaque secret URI schemes as the change-request service", async () => {
+    for (const [index, secretReference] of [
+      "secret://odei/config/api-key",
+      "kms://odei/config/api-key",
+      "vault://odei/config/api-key",
+    ].entries()) {
+      const registry = createPostgresConfigurationRegistry({
+        query: async () => ({ rows: [{
+          variable_name: `API_KEY_${index}`,
+          classification: "secret",
+          scope: "test",
+          environment: "development",
+          secret_reference: secretReference,
+          sync_state: "not-synced",
+        }] }),
+      });
+      const [item] = await registry.getVariables();
+      expect(item.secretReference).toBe(secretReference);
+    }
   });
 
   it("returns an empty inventory when no environment metadata exists", async () => {

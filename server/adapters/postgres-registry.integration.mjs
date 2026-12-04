@@ -144,7 +144,7 @@ test("PostgreSQL control-plane adapters enforce registry, OIDC, RBAC, audit and 
     `INSERT INTO control_plane.environment_config
        (id, variable_name, classification, scope, environment, secret_reference, sync_state, last_synced_at)
      VALUES ($1, 'CI_DEMO_API_KEY', 'secret', 'ci-test', 'development',
-             'secret-manager://ci/opaque-reference', 'synced', now())
+             'secret://ci/opaque-reference', 'synced', now())
      ON CONFLICT (variable_name, scope, environment) DO NOTHING`,
     ["00000000-0000-4000-8000-000000000081"],
   );
@@ -152,7 +152,7 @@ test("PostgreSQL control-plane adapters enforce registry, OIDC, RBAC, audit and 
   const variables = await configurationRegistry.getVariables();
   const ciVariable = variables.find((item) => item.name === "CI_DEMO_API_KEY");
   assert.ok(ciVariable);
-  assert.equal(ciVariable.secretReference, "secret-manager://ci/opaque-reference");
+  assert.equal(ciVariable.secretReference, "secret://ci/opaque-reference");
   assert.equal(Object.hasOwn(ciVariable, "secretValue"), false);
 
   await pool.query(

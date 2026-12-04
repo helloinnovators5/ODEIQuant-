@@ -219,7 +219,7 @@ describe("administrative HTTP foundation", () => {
           classification: "secret",
           scope: "odeiquant-admin",
           environment: "preview",
-          secretReference: "secret-manager://opaque/vercel-token",
+          secretReference: "secret://opaque/vercel-token",
           targets: ["vercel-preview"],
           syncState: "synced",
           lastSyncedAt: "2026-12-04T00:00:00.000Z",
@@ -232,7 +232,7 @@ describe("administrative HTTP foundation", () => {
     expect(response.status).toBe(200);
     const body = await response.json();
     expect(body.items).toHaveLength(1);
-    expect(body.items[0].secretReference).toBe("secret-manager://opaque/vercel-token");
+    expect(body.items[0].secretReference).toBe("secret://opaque/vercel-token");
     expect(JSON.stringify(body)).not.toContain("must-never-be-returned");
     expect(JSON.stringify(body)).not.toContain("secretValue");
     expect(events[0].action).toBe("admin.configuration.read.succeeded");

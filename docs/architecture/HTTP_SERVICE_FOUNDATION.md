@@ -13,7 +13,7 @@
 - `GET /v1/health` is a minimal process liveness endpoint and does not claim dependency health.
 - `GET /v1/ready` returns ready only when the identity, authorization and registry adapters are present and the supplied dependency probe succeeds. The standalone entrypoint deliberately has no adapters, so readiness remains HTTP 503.
 - `GET /v1/admin/dashboard` and `GET /v1/admin/modules` require injected authentication and the `admin:read` permission check.
-- `GET /v1/admin/configuration/variables` requires `admin:configuration:read` and returns allowlisted environment metadata with validated opaque `secret-manager://` references only; secret values are never selected or serialized. Vercel target mappings are not yet persisted.
+- `GET /v1/admin/configuration/variables` requires `admin:configuration:read` and returns allowlisted environment metadata with validated opaque `secret://` references only; secret values are never selected or serialized. Vercel target mappings are not yet persisted.
 - `GET /v1/admin/demo-data` requires `admin:demo-data:read` and returns only active rows from the isolated `demo_data.datasets` schema with `synthetic = TRUE`. Enabled/visible flags are derived from per-dataset states because the current schema has no separate global control row. Both endpoints are read-only and audit before responding.
 - The registry adapter must provide all 24 canonical OQ records. Invalid, missing or duplicate records fail closed.
 - MAD counts are computed from the registry response. A `Verified built` record is rejected unless its current evidence contains all six required categories with valid outcomes, references and timestamps.

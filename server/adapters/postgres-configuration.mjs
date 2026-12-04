@@ -2,7 +2,7 @@ const CLASSIFICATIONS = new Set(["public", "internal", "confidential", "secret"]
 const ENVIRONMENTS = new Set(["development", "preview", "production"]);
 const SYNC_STATES = new Set(["not-synced", "queued", "synced", "drifted", "failed"]);
 const VARIABLE_NAME = /^[A-Z][A-Z0-9_]{1,127}$/;
-const OPAQUE_SECRET_REFERENCE = /^secret-manager:\/\/[A-Za-z0-9][A-Za-z0-9._/-]{0,449}$/;
+const OPAQUE_SECRET_REFERENCE = /^(secret|kms|vault):\/\/[A-Za-z0-9][A-Za-z0-9._:/-]{0,449}$/;
 
 export function createPostgresConfigurationRegistry(pool) {
   if (!pool || typeof pool.query !== "function") {
