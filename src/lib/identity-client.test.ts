@@ -61,6 +61,7 @@ describe("OIDC identity client", () => {
   it("uses authorization code flow, requests MFA/API audience and keeps user tokens in memory", async () => {
     const user = {
       expired: false,
+      token_type: "Bearer",
       access_token: "header.payload.signature",
       profile: { sub: "admin-subject" },
     };
@@ -88,7 +89,7 @@ describe("OIDC identity client", () => {
   });
 
   it("processes authorization callbacks and removes code/state from the browser URL", async () => {
-    const user = { expired: false, access_token: "header.payload.signature", profile: { sub: "admin-subject" } };
+    const user = { expired: false, token_type: "Bearer", access_token: "header.payload.signature", profile: { sub: "admin-subject" } };
     mocks.manager.signinCallback.mockResolvedValue(user);
     mocks.manager.getUser.mockResolvedValue(user);
     const browser = createBrowser("https://admin.odeiquant.example/auth/callback?code=one-time-code&state=opaque-state");
@@ -102,6 +103,7 @@ describe("OIDC identity client", () => {
   it("does not expose expired or missing access tokens to the API client", async () => {
     mocks.manager.getUser.mockResolvedValueOnce(null).mockResolvedValueOnce({
       expired: true,
+      token_type: "Bearer",
       access_token: "expired.token.value",
     });
     const client = createIdentityClient(configuration, createBrowser());
