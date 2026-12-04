@@ -70,8 +70,8 @@ describe("PostgreSQL change request service", () => {
     const fake = fakePool((sql, values) => {
       if (sql.includes("INSERT INTO control_plane.change_requests")) {
         insertCount += 1;
-        storedFingerprint = values[4];
         if (insertCount === 1) {
+          storedFingerprint = values[4];
           return { rows: [{ state: "awaiting-approval", created_at: new Date("2026-12-04T00:00:00.000Z") }] };
         }
         return { rows: [] };
