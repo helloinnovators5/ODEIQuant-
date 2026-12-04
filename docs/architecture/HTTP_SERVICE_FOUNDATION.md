@@ -21,7 +21,7 @@
 - `server/adapters/postgres-audit.mjs` provides an append-only audit writer for the existing audit table. It validates actor/action/target/outcome/request IDs, redacts sensitive metadata keys recursively, caps metadata size and fails the calling operation if persistence fails. Database triggers remain responsible for rejecting UPDATE/DELETE/TRUNCATE.
 - `server/adapters/postgres-change-requests.mjs` provides transactional request creation, independent approval/rejection and requester cancellation. It uses immutable SHA-256 fingerprints and per-requester idempotency keys, rejects raw secret/value payloads, and inserts audit events in the same transaction. It is not exposed through HTTP or connected to an executor.
 - The HTTP factory requires an audit writer before serving admin reads. It records successful reads and denied/failed authentication or authorization attempts before responding; if audit persistence fails, the request fails closed with `AUDIT_UNAVAILABLE`. The standalone entrypoint does not yet inject an audit writer, so admin routes remain unavailable.
-- Request IDs, no-store caching, baseline security headers, exact CORS origin allowlisting and sanitized dependency failures are implemented.
+- Request IDs, no-store caching, baseline security headers and exact CORS origin allowlisting are implemented. CORS preflight accepts only allowlisted origins, the read-only GET/OPTIONS surface and the `Authorization`/`Accept` request headers; mutation methods and unknown headers are rejected. Credentials are allowed only for the exact configured origin.
 - The server binds to loopback by default. `HOST` and `PORT` can be set explicitly.
 
 ## Run and test
