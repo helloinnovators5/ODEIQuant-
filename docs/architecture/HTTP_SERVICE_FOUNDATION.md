@@ -1,0 +1,40 @@
+# HTTP Service Foundation
+
+- Status: Implemented as a fail-closed HTTP foundation; production adapters are not configured
+- Runtime: Node.js built-in HTTP server (no additional runtime dependency)
+- Scope: liveness, readiness, authenticated read-only MAD/module API boundary
+
+## Implemented
+
+- `server/app.mjs` exports an injectable HTTP server factory.
+- `GET /v1/health` is a minimal process liveness endpoint and does not claim dependency health.
+- `GET /v1/ready` returns ready only when the identity, authorization and registry adapters are present and the supplied dependency probe succeeds. The standalone entrypoint deliberately has no adapters, so readiness remains HTTP 503.
+- `GET /v1/admin/dashboard` and `GET /v1/admin/modules` require injected authentication and the `admin:read` permission check.
+- The registry adapter must provide all 24 canonical OQ records. Invalid, missing or duplicate records fail closed.
+- MAD counts are computed from the registry response. A `Verified built` record is rejected unless its current evidence contains all six required categories with valid outcomes, references and timestamps.
+- Module response projection is allowlisted; arbitrary adapter properties, including secret-like values, are not serialized.
+- Request IDs, no-store caching, baseline security headers, exact CORS origin allowlisting and sanitized dependency failures are implemented.
+- The server binds to loopback by default. `HOST` and `PORT` can be set explicitly.
+
+## Run and test
+
+```bash
+npm run start:server
+```
+
+The standalone process exposes liveness on `http://127.0.0.1:8080/v1/health`. Readiness remains closed and admin routes return a safe service-unavailable response until real adapters are provided.
+
+```bash
+npm test
+```
+
+The Vitest suite exercises HTTP behavior with injected test doubles. It does not connect to an identity provider, PostgreSQL, KMS, Vercel, or a production service.
+
+## Explicitly not implemented
+
+- Session issuance/validation, ODEI ID, MFA/passkeys, RBAC/ABAC persistence or CSRF session enforcement.
+- A concrete PostgreSQL connection pool/repository or migrations applied to an external database.
+- A durable module/evidence registry adapter, jobs, approval workflows, audit persistence or queue/worker.
+- Secret manager/KMS, Vercel API integration, environment synchronization, Demo Data lifecycle execution or production deployment.
+
+Do not deploy this foundation as an operational administrative API until those adapters and controls are implemented, configured, reviewed and independently tested. The current entrypoint intentionally fails closed rather than inventing authentication or returning local/mock module data.
