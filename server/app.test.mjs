@@ -12,7 +12,19 @@ function moduleRecords() {
     status: index === 0 ? "Verified built" : "Not started",
     owner: "Platform",
     health: "unknown",
-    evidence: [],
+    evidence: index === 0 ? [
+      "implementation_deployed",
+      "unit_tests",
+      "integration_tests",
+      "security_review",
+      "acceptance_signoff",
+      "runtime_health",
+    ].map((kind) => ({
+      kind,
+      outcome: kind === "acceptance_signoff" ? "approved" : kind === "runtime_health" ? "healthy" : "pass",
+      reference: `ci://evidence/${kind}`,
+      recordedAt: "2026-12-04T00:00:00.000Z",
+    })) : [],
     secretValue: "must never leave the adapter",
   }));
 }
@@ -110,6 +122,25 @@ describe("administrative HTTP foundation", () => {
     const invalidRegistry = await fetch(`${baseUrl}/v1/admin/dashboard`);
     expect(invalidRegistry.status).toBe(503);
     expect((await invalidRegistry.json()).error.code).toBe("REGISTRY_UNAVAILABLE");
+  });
+
+  it("refuses to count a Verified built module without all six evidence categories", async () => {
+    await start({
+      authenticate: async () => ({ subject: "admin-1" }),
+      authorize: async () => true,
+      registry: { getModules: async () => records },
+    });
+    records[0].evidence = records[0].evidence.filter((item) => item.kind !== "security_review");
+    const response = await fetch(`${baseUrl}/v1/admin/dashboard`);
+    expect(response.status).toBe(503);
+    expect((await response.json()).error.code).toBe("REGISTRY_UNAVAILABLE");
+  });
+
+  it("does not report readiness when identity or registry adapters are missing", async () => {
+    await start({ readiness: async () => true });
+    const response = await fetch(`${baseUrl}/v1/ready`);
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ status: "not_ready" });
   });
 
   it("does not disclose adapter exceptions in administrative responses", async () => {
