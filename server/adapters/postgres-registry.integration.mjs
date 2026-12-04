@@ -7,7 +7,7 @@ import { createPostgresAuditWriter } from "./postgres-audit.mjs";
 import { createOidcBearerAuthenticator } from "./oidc-authentication.mjs";
 import { createPostgresChangeRequestService } from "./postgres-change-requests.mjs";
 
-test("PostgreSQL registry adapter reads the migrated schema and only current-version evidence", async (t) => {
+test("PostgreSQL control-plane adapters enforce registry, OIDC, RBAC, audit and approvals", async (t) => {
   assert.ok(process.env.DATABASE_URL, "DATABASE_URL must target the ephemeral PostgreSQL CI service");
 
   const pool = createPostgresPool({ env: process.env });
