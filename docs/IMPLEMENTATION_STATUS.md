@@ -79,10 +79,10 @@ All 24 modules currently have the registry status **Not started**. This reflects
 
 Latest observed successful GitHub Actions run for the prior `main` baseline:
 
-- Commit: `02f7b9101530cd638fc11688a4e50a4355310dfb`
-- Run: [GitHub Actions #47265775105](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47265775105)
-- Result: **success**
-- Workflow gates: dependency installation, TypeScript type-check, Vitest suite and Vite production build.
+- Commit: `347009a8a58405305e0bc54c63b0971f7a68a6a1` (PR #7 merge)
+- PR validation: [GitHub Actions #47283310531](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47283310531) — **success**
+- CodeQL: [GitHub Actions #47283310620](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47283310620) — **success**
+- These checks validate the documentation update and security-analysis workflow. The prior application CI baseline remains recorded below; a fresh post-merge application CI run should be used as the current code baseline.
 
 Additional passing checks previously recorded:
 
@@ -104,7 +104,7 @@ These runs validate repository checks on their respective commits. The latest me
 
 1. Provision and approve the identity provider, relational database, secret manager/KMS, hosting target and isolated worker runtime required by [the server-side foundation ADR](architecture/SERVER_SIDE_ADMIN_FOUNDATION.md).
 2. Implement the server-side API, persistence and deployment environments without exposing secrets to the browser.
-2. Implement ODEI ID, MFA, RBAC/ABAC, session management, approval workflows and immutable audit.
+3. Implement ODEI ID, MFA, RBAC/ABAC, session management, approval workflows and immutable audit.
 4. Build the authoritative module/evidence registry and connect MAD to it.
 5. Complete the environment-variable catalogue and integrate the server-side secret manager/KMS.
 6. Implement and verify Vercel sync in Development/Preview, including drift, retry, failure and rollback evidence.
