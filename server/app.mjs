@@ -129,7 +129,7 @@ function projectEnvironmentVariable(item) {
     || typeof item.scope !== "string" || item.scope.length < 1 || item.scope.length > 200
     || !ENVIRONMENTS.has(item.environment)
     || typeof item.secretReference !== "string"
-    || item.secretReference.length < 1 || item.secretReference.length > 500
+    || !/^secret-manager:\/\/[A-Za-z0-9][A-Za-z0-9._/-]{0,449}$/.test(item.secretReference)
     || !Array.isArray(item.targets) || item.targets.length > 25
     || item.targets.some((target) => typeof target !== "string" || target.length < 1 || target.length > 200)
     || !SYNC_STATES.has(item.syncState)
