@@ -109,6 +109,14 @@ All 24 modules currently have the registry status **Not started**. This reflects
 
 ## Automated verification evidence
 
+Latest PostgreSQL registry adapter verification is PR #30, head commit `1eeb873f168c8e5cf86c463d063df88e8edadbda` (merged to `main` as `d0d4be51baaba460f728c9a1f65b1b5b4bad01c1`):
+- [Vite CI #47415732567](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47415732567) — **success**. All 42 tests across six files passed, including PostgreSQL adapter tests; npm audit reported zero vulnerabilities, TypeScript checks and frontend production build passed.
+- [CodeQL #47415732752](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47415732752) — **success**.
+
+Latest HTTP service foundation verification is PR #29, head commit `88eadbe39f34e06f38e1d84fc178bdd838dd1224` (merged to `main` as `a20d616e300ae60d2d11fa939c57fafa1bddd44f`):
+- [Vite CI #47415093701](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47415093701) — **success**. All 38 tests across five files passed, including the new HTTP security and readiness tests; npm audit, type-check and frontend production build passed.
+- [CodeQL #47415093662](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47415093662) — **success**.
+
 Latest dependency audit CI is PR #27, head commit `f108e7aee18f5f603cfa514832b382e5c8c56d5d` (merged to `main` as `7e522581270457769400de37a7b0c775a5ce2a67`):
 - [Vite CI with npm audit #47410703484](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47410703484) — **success**. The resolved dependency tree reported **0 vulnerabilities**; type-check, all 27 tests and production build passed.
 - [CodeQL #47410703554](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47410703554) — **success**.
