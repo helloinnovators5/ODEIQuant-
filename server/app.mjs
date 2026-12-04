@@ -196,8 +196,8 @@ export function createAdminServer({
         "Access-Control-Allow-Methods": "GET, OPTIONS",
         "Access-Control-Allow-Headers": "Authorization, Accept",
         "Access-Control-Max-Age": "600",
-        Vary: "Origin, Access-Control-Request-Method, Access-Control-Request-Headers",
         ...corsHeaders,
+        Vary: "Origin, Access-Control-Request-Method, Access-Control-Request-Headers",
       });
       response.end();
       return;
