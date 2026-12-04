@@ -20,7 +20,14 @@ const REQUIRED_EVIDENCE = new Set([
 const VALID_EVIDENCE_OUTCOMES = new Set(["pass", "approved", "healthy"]);
 const MODULE_ID = /^OQ-(0[1-9]|1[0-9]|2[0-4])$/;
 const ADMIN_USER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const ADMIN_PATHS = new Set(["/v1/admin/dashboard", "/v1/admin/modules"]);
+const CONFIGURATION_PATH = "/v1/admin/configuration/variables";
+const DEMO_DATA_PATH = "/v1/admin/demo-data";
+const ADMIN_PATHS = new Set(["/v1/admin/dashboard", "/v1/admin/modules", CONFIGURATION_PATH, DEMO_DATA_PATH]);
+const CONFIG_CLASSIFICATIONS = new Set(["public", "internal", "confidential", "secret"]);
+const ENVIRONMENTS = new Set(["development", "preview", "production"]);
+const SYNC_STATES = new Set(["not-synced", "queued", "synced", "drifted", "failed"]);
+const DEMO_DATA_STATES = new Set(["ready", "hidden", "disabled", "seeding", "resetting", "removing", "failed"]);
+const ENABLED_DEMO_STATES = new Set(["ready", "hidden", "seeding", "resetting", "removing"]);
 
 function sendJson(response, status, body, requestId, extraHeaders = {}) {
   response.writeHead(status, {
@@ -115,6 +122,69 @@ function projectModule(module) {
   return result;
 }
 
+function projectEnvironmentVariable(item) {
+  if (!item || typeof item !== "object"
+    || typeof item.name !== "string" || !/^[A-Z][A-Z0-9_]{1,127}$/.test(item.name)
+    || !CONFIG_CLASSIFICATIONS.has(item.classification)
+    || typeof item.scope !== "string" || item.scope.length < 1 || item.scope.length > 200
+    || !ENVIRONMENTS.has(item.environment)
+    || typeof item.secretReference !== "string"
+    || item.secretReference.length < 1 || item.secretReference.length > 500
+    || !Array.isArray(item.targets) || item.targets.length > 25
+    || item.targets.some((target) => typeof target !== "string" || target.length < 1 || target.length > 200)
+    || !SYNC_STATES.has(item.syncState)
+    || (item.lastSyncedAt !== undefined
+      && (typeof item.lastSyncedAt !== "string" || Number.isNaN(Date.parse(item.lastSyncedAt))))) {
+    throw new Error("Invalid environment metadata record");
+  }
+
+  return {
+    name: item.name,
+    classification: item.classification,
+    scope: item.scope,
+    environment: item.environment,
+    secretReference: item.secretReference,
+    targets: item.targets,
+    syncState: item.syncState,
+    ...(item.lastSyncedAt ? { lastSyncedAt: item.lastSyncedAt } : {}),
+  };
+}
+
+function projectDemoDataSnapshot(snapshot) {
+  if (!snapshot || typeof snapshot !== "object"
+    || typeof snapshot.enabled !== "boolean"
+    || typeof snapshot.visible !== "boolean"
+    || !Array.isArray(snapshot.datasets) || snapshot.datasets.length > 1_000) {
+    throw new Error("Invalid demo-data snapshot");
+  }
+
+  const datasets = snapshot.datasets.map((dataset) => {
+    if (!dataset || typeof dataset !== "object"
+      || typeof dataset.id !== "string" || !ADMIN_USER_ID.test(dataset.id)
+      || typeof dataset.scopeId !== "string" || dataset.scopeId.length < 1 || dataset.scopeId.length > 200
+      || dataset.synthetic !== true
+      || !DEMO_DATA_STATES.has(dataset.state)
+      || (dataset.createdAt !== undefined
+        && (typeof dataset.createdAt !== "string" || Number.isNaN(Date.parse(dataset.createdAt))))) {
+      throw new Error("Invalid synthetic demo dataset");
+    }
+    return {
+      id: dataset.id,
+      scopeId: dataset.scopeId,
+      synthetic: true,
+      state: dataset.state,
+      ...(dataset.createdAt ? { createdAt: dataset.createdAt } : {}),
+    };
+  });
+
+  const enabled = datasets.some((dataset) => ENABLED_DEMO_STATES.has(dataset.state));
+  const visible = datasets.some((dataset) => dataset.state === "ready");
+  if (snapshot.enabled !== enabled || snapshot.visible !== visible) {
+    throw new Error("Demo-data summary does not match its dataset records");
+  }
+  return { enabled, visible, datasets };
+}
+
 function validRegistry(records) {
   if (!Array.isArray(records) || records.length !== 24) return false;
   const ids = new Set(records.map((record) => record?.id));
@@ -125,6 +195,8 @@ export function createAdminServer({
   authenticate,
   authorize,
   registry,
+  configurationRegistry,
+  demoDataRegistry,
   auditWriter,
   readiness,
   allowedOrigins = [],
@@ -281,13 +353,16 @@ export function createAdminServer({
       return;
     }
 
+    const requiredPermission = pathname === CONFIGURATION_PATH
+      ? "admin:configuration:read"
+      : pathname === DEMO_DATA_PATH ? "admin:demo-data:read" : "admin:read";
     let permitted = false;
     try {
-      permitted = await authorize(principal, "admin:read");
+      permitted = await authorize(principal, requiredPermission);
     } catch {
       const recorded = await recordAdminAttempt(
         auditWriter, principal, pathname, requestId,
-        "admin.authorization.failed", "failure", { permission: "admin:read" },
+        "admin.authorization.failed", "failure", { permission: requiredPermission },
       );
       if (!recorded) {
         auditUnavailable(response, requestId, corsHeaders);
@@ -299,13 +374,93 @@ export function createAdminServer({
     if (permitted !== true) {
       const recorded = await recordAdminAttempt(
         auditWriter, principal, pathname, requestId,
-        "admin.read.denied", "denied", { permission: "admin:read" },
+        "admin.read.denied", "denied", { permission: requiredPermission },
       );
       if (!recorded) {
         auditUnavailable(response, requestId, corsHeaders);
         return;
       }
       sendJson(response, 403, { error: { code: "FORBIDDEN", message: "Administrative read permission is required." } }, requestId, corsHeaders);
+      return;
+    }
+
+    if (pathname === CONFIGURATION_PATH) {
+      if (typeof configurationRegistry?.getVariables !== "function") {
+        const recorded = await recordAdminAttempt(
+          auditWriter, principal, pathname, requestId,
+          "admin.configuration.unavailable", "failure", {},
+        );
+        if (!recorded) {
+          auditUnavailable(response, requestId, corsHeaders);
+          return;
+        }
+        sendJson(response, 503, { error: { code: "CONFIGURATION_UNAVAILABLE", message: "Environment metadata is unavailable." } }, requestId, corsHeaders);
+        return;
+      }
+
+      try {
+        const variables = await configurationRegistry.getVariables();
+        if (!Array.isArray(variables) || variables.length > 10_000) throw new Error("Invalid environment metadata collection");
+        const items = variables.map(projectEnvironmentVariable);
+        const recorded = await recordAdminAttempt(
+          auditWriter, principal, pathname, requestId,
+          "admin.configuration.read.succeeded", "success", { returnedCount: items.length },
+        );
+        if (!recorded) {
+          auditUnavailable(response, requestId, corsHeaders);
+          return;
+        }
+        sendJson(response, 200, { items }, requestId, corsHeaders);
+      } catch {
+        const recorded = await recordAdminAttempt(
+          auditWriter, principal, pathname, requestId,
+          "admin.configuration.read.failed", "failure", {},
+        );
+        if (!recorded) {
+          auditUnavailable(response, requestId, corsHeaders);
+          return;
+        }
+        sendJson(response, 503, { error: { code: "CONFIGURATION_UNAVAILABLE", message: "Environment metadata is unavailable." } }, requestId, corsHeaders);
+      }
+      return;
+    }
+
+    if (pathname === DEMO_DATA_PATH) {
+      if (typeof demoDataRegistry?.getSnapshot !== "function") {
+        const recorded = await recordAdminAttempt(
+          auditWriter, principal, pathname, requestId,
+          "admin.demo_data.unavailable", "failure", {},
+        );
+        if (!recorded) {
+          auditUnavailable(response, requestId, corsHeaders);
+          return;
+        }
+        sendJson(response, 503, { error: { code: "DEMO_DATA_UNAVAILABLE", message: "Synthetic demo-data metadata is unavailable." } }, requestId, corsHeaders);
+        return;
+      }
+
+      try {
+        const snapshot = projectDemoDataSnapshot(await demoDataRegistry.getSnapshot());
+        const recorded = await recordAdminAttempt(
+          auditWriter, principal, pathname, requestId,
+          "admin.demo_data.read.succeeded", "success", { returnedCount: snapshot.datasets.length },
+        );
+        if (!recorded) {
+          auditUnavailable(response, requestId, corsHeaders);
+          return;
+        }
+        sendJson(response, 200, snapshot, requestId, corsHeaders);
+      } catch {
+        const recorded = await recordAdminAttempt(
+          auditWriter, principal, pathname, requestId,
+          "admin.demo_data.read.failed", "failure", {},
+        );
+        if (!recorded) {
+          auditUnavailable(response, requestId, corsHeaders);
+          return;
+        }
+        sendJson(response, 503, { error: { code: "DEMO_DATA_UNAVAILABLE", message: "Synthetic demo-data metadata is unavailable." } }, requestId, corsHeaders);
+      }
       return;
     }
 
