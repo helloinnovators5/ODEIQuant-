@@ -21,8 +21,10 @@ export function createPostgresConfigurationRegistry(pool) {
                   sync_state,
                   last_synced_at
              FROM control_plane.environment_config
-            ORDER BY variable_name ASC, scope ASC, environment ASC`,
+            ORDER BY variable_name ASC, scope ASC, environment ASC
+            LIMIT 10001`,
         );
+        if (result.rows.length > 10_000) throw new Error("Environment metadata exceeds the supported inventory limit.");
 
         return result.rows.map((row) => {
           if (typeof row.variable_name !== "string" || !VARIABLE_NAME.test(row.variable_name)
