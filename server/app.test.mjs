@@ -207,6 +207,97 @@ describe("administrative HTTP foundation", () => {
     expect(body).toContain("Authoritative module data is unavailable.");
   });
 
+  it("serves audited configuration metadata without exposing secret values", async () => {
+    const events = [];
+    await start({
+      auditWriter: { write: async (event) => { events.push(event); } },
+      authenticate: async () => ({ adminUserId: "00000000-0000-4000-8000-000000000051" }),
+      authorize: async (_principal, permission) => permission === "admin:configuration:read",
+      configurationRegistry: {
+        getVariables: async () => [{
+          name: "VERCEL_TOKEN",
+          classification: "secret",
+          scope: "odeiquant-admin",
+          environment: "preview",
+          secretReference: "secret-manager://opaque/vercel-token",
+          targets: ["vercel-preview"],
+          syncState: "synced",
+          lastSyncedAt: "2026-12-04T00:00:00.000Z",
+          secretValue: "must-never-be-returned",
+        }],
+      },
+    });
+
+    const response = await fetch(`${baseUrl}/v1/admin/configuration/variables`);
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.items).toHaveLength(1);
+    expect(body.items[0].secretReference).toBe("secret-manager://opaque/vercel-token");
+    expect(JSON.stringify(body)).not.toContain("must-never-be-returned");
+    expect(JSON.stringify(body)).not.toContain("secretValue");
+    expect(events[0].action).toBe("admin.configuration.read.succeeded");
+    expect(events[0].metadata.returnedCount).toBe(1);
+  });
+
+  it("requires the dedicated configuration read permission", async () => {
+    await start({
+      authenticate: async () => ({ subject: "admin-1" }),
+      authorize: async (_principal, permission) => permission === "admin:read",
+      configurationRegistry: { getVariables: async () => [] },
+    });
+    const response = await fetch(`${baseUrl}/v1/admin/configuration/variables`);
+    expect(response.status).toBe(403);
+    expect((await response.json()).error.code).toBe("FORBIDDEN");
+  });
+
+  it("serves audited synthetic demo-data metadata with consistent global state", async () => {
+    const events = [];
+    await start({
+      auditWriter: { write: async (event) => { events.push(event); } },
+      authenticate: async () => ({ adminUserId: "00000000-0000-4000-8000-000000000051" }),
+      authorize: async (_principal, permission) => permission === "admin:demo-data:read",
+      demoDataRegistry: {
+        getSnapshot: async () => ({
+          enabled: true,
+          visible: false,
+          datasets: [{
+            id: "00000000-0000-4000-8000-000000000091",
+            scopeId: "integration-tests",
+            synthetic: true,
+            state: "hidden",
+            createdAt: "2026-12-04T00:00:00.000Z",
+          }],
+        }),
+      },
+    });
+
+    const response = await fetch(`${baseUrl}/v1/admin/demo-data`);
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.enabled).toBe(true);
+    expect(body.visible).toBe(false);
+    expect(body.datasets[0].synthetic).toBe(true);
+    expect(events[0].action).toBe("admin.demo_data.read.succeeded");
+  });
+
+  it("rejects demo-data summaries that contradict the underlying dataset states", async () => {
+    await start({
+      authenticate: async () => ({ subject: "admin-1" }),
+      authorize: async () => true,
+      demoDataRegistry: {
+        getSnapshot: async () => ({ enabled: false, visible: false, datasets: [{
+          id: "00000000-0000-4000-8000-000000000092",
+          scopeId: "integration-tests",
+          synthetic: true,
+          state: "ready",
+        }] }),
+      },
+    });
+    const response = await fetch(`${baseUrl}/v1/admin/demo-data`);
+    expect(response.status).toBe(503);
+    expect((await response.json()).error.code).toBe("DEMO_DATA_UNAVAILABLE");
+  });
+
   it("answers allowlisted browser preflight requests for bearer-authenticated GETs", async () => {
     await start({ allowedOrigins: ["https://admin.odeiquant.example"] });
     const response = await fetch(`${baseUrl}/v1/admin/dashboard`, {
