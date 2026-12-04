@@ -110,7 +110,7 @@ paths:
           application/json:
             schema:
               type: object
-              required: [targetId, environment, variableReferences]
+              required: [targetId, environment, variableReferences, changeReason]
               properties:
                 targetId: { type: string, minLength: 1, maxLength: 100 }
                 environment: { type: string, enum: [development, preview] }
@@ -167,15 +167,21 @@ paths:
           application/json:
             schema:
               type: object
-              required: [action, scopeId]
+              required: [action, scopeId, changeReason]
               properties:
                 action:
                   type: string
                   enum: [enable, disable, show, hide, seed, reset, remove]
                 scopeId: { type: string, minLength: 1, maxLength: 100 }
                 datasetId: { type: string, maxLength: 100 }
-                confirmation: { type: string, maxLength: 100 }
+                confirmation: { type: string, maxLength: 100, pattern: "^REMOVE .+" }
                 changeReason: { type: string, minLength: 10, maxLength: 500 }
+              allOf:
+                - if:
+                    properties: { action: { const: remove } }
+                    required: [action]
+                  then:
+                    required: [datasetId, confirmation]
       responses:
         "202":
           description: Operation accepted for governed processing.
