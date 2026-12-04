@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createPostgresPool, createPostgresRegistry } from "./postgres-registry.mjs";
 import { createPostgresAuthorizer } from "./postgres-authorization.mjs";
+import { createPostgresAuditWriter } from "./postgres-audit.mjs";
 
 test("PostgreSQL registry adapter reads the migrated schema and only current-version evidence", async (t) => {
   assert.ok(process.env.DATABASE_URL, "DATABASE_URL must target the ephemeral PostgreSQL CI service");
@@ -90,6 +91,32 @@ test("PostgreSQL registry adapter reads the migrated schema and only current-ver
   assert.equal(await authorize({ subject: "ci-rbac-active-subject" }, "admin:write"), false);
   assert.equal(await authorize({ subject: "ci-rbac-inactive-subject" }, "admin:read"), false);
   assert.equal(await authorize({ subject: "unknown-subject" }, "admin:read"), false);
+
+  const auditWriter = createPostgresAuditWriter(pool);
+  const auditEvent = await auditWriter.write({
+    actorId: userId,
+    action: "ci.audit.write",
+    targetReference: "test:append-only-audit",
+    outcome: "success",
+    requestId: "ci-audit-request",
+    metadata: {
+      testScope: "ephemeral-postgres",
+      accessToken: "must-not-be-stored",
+      nested: { password: "also-must-not-be-stored" },
+    },
+  });
+  const auditRow = await pool.query(
+    "SELECT metadata, request_id FROM control_plane.audit_events WHERE id = $1",
+    [auditEvent.auditEventId],
+  );
+  assert.equal(auditRow.rows.length, 1);
+  assert.equal(auditRow.rows[0].request_id, "ci-audit-request");
+  assert.equal(auditRow.rows[0].metadata.accessToken, "[REDACTED]");
+  assert.equal(auditRow.rows[0].metadata.nested.password, "[REDACTED]");
+  await assert.rejects(
+    pool.query("UPDATE control_plane.audit_events SET outcome = 'tampered' WHERE id = $1", [auditEvent.auditEventId]),
+    (error) => error.code === "55000",
+  );
 
   // A successful follow-up query proves the adapter released its pooled client.
   const probe = await pool.query("SELECT 1 AS healthy");
