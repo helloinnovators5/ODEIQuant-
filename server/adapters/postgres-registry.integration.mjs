@@ -165,8 +165,9 @@ test("PostgreSQL registry adapter reads the migrated schema and only current-ver
   );
 
   const changeRequests = createPostgresChangeRequestService(pool);
-  const createdRequest = await changeRequests.createRequest({
+  const createRequestInput = {
     requesterId: userId,
+    idempotencyKey: "ci-change-create-0001",
     operation: "environment_variable.set",
     targetReference: "vercel:project:preview:API_ENDPOINT",
     changeReason: "Update the preview API endpoint after independent review.",
@@ -176,9 +177,28 @@ test("PostgreSQL registry adapter reads the migrated schema and only current-ver
       variableName: "API_ENDPOINT",
       secretReference: "secret://vercel/preview/API_ENDPOINT",
     },
-  });
+  };
+  const createdRequest = await changeRequests.createRequest(createRequestInput);
   assert.equal(createdRequest.state, "awaiting-approval");
+  assert.equal(createdRequest.replayed, false);
   assert.match(createdRequest.requestFingerprint, /^[0-9a-f]{64}$/);
+
+  const replayedRequest = await changeRequests.createRequest(createRequestInput);
+  assert.equal(replayedRequest.id, createdRequest.id);
+  assert.equal(replayedRequest.replayed, true);
+
+  await assert.rejects(
+    changeRequests.createRequest({
+      ...createRequestInput,
+      payload: { environment: "production", variableName: "API_ENDPOINT" },
+    }),
+    /Change request creation failed/,
+  );
+  const idempotencyCount = await pool.query(
+    "SELECT count(*)::int AS count FROM control_plane.change_requests WHERE requester_id = $1 AND idempotency_key = $2",
+    [userId, createRequestInput.idempotencyKey],
+  );
+  assert.equal(idempotencyCount.rows[0].count, 1);
 
   await assert.rejects(
     changeRequests.decideRequest({
@@ -219,10 +239,12 @@ test("PostgreSQL registry adapter reads the migrated schema and only current-ver
   assert.deepEqual(changeAudit.rows.map((row) => row.action).sort(), [
     "admin.change_request.approved",
     "admin.change_request.created",
+    "admin.change_request.replayed",
   ]);
 
   const rejectedRequest = await changeRequests.createRequest({
     requesterId: userId,
+    idempotencyKey: "ci-change-reject-0001",
     operation: "demo_data.remove",
     targetReference: "demo-dataset:ci-rejected-fixture",
     changeReason: "Remove the isolated synthetic CI fixture after review.",
@@ -240,6 +262,7 @@ test("PostgreSQL registry adapter reads the migrated schema and only current-ver
 
   const cancelledRequest = await changeRequests.createRequest({
     requesterId: userId,
+    idempotencyKey: "ci-change-cancel-0001",
     operation: "demo_data.hide",
     targetReference: "demo-dataset:ci-fixture",
     changeReason: "Hide the synthetic CI demo dataset after verification.",
@@ -266,6 +289,7 @@ test("PostgreSQL registry adapter reads the migrated schema and only current-ver
   await assert.rejects(
     changeRequests.createRequest({
       requesterId: userId,
+      idempotencyKey: "ci-change-secret-0001",
       operation: "environment_variable.set",
       targetReference: "vercel:project:preview:API_SECRET",
       changeReason: "Attempt to place a raw secret value into the request.",
