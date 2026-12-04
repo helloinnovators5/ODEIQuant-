@@ -38,7 +38,7 @@ Read the [documentation index](docs/README.md) and [current implementation statu
 - Vercel sync: no worker or live integration is implemented.
 - Demo Data: interface and API contract exist; lifecycle operations are not operational and remain locked.
 - Identity, persistence, audit, approvals, secret manager/KMS and autonomous test orchestration are not connected.
-- The administrative API client is a browser-side contract; a separate fail-closed Node HTTP foundation now exists, but it has no production identity or database adapters and is not an operational admin API.
+- The administrative API client is a browser-side contract; a separate fail-closed Node HTTP foundation and read-only PostgreSQL registry adapter source now exist, but no identity provider or database connection is configured and the service is not an operational admin API.
 - No production deployment, production environment mutation, live trading or customer-fund operation is enabled by this frontend baseline.
 
 
