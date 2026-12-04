@@ -53,7 +53,7 @@ function App() {
           const email = user.profile.email;
           const preferredUsername = user.profile.preferred_username;
           setIdentityLabel(typeof email === "string" ? email
-            : typeof preferredUsername === "string" ? preferredUsername : "Authenticated administrator");
+            : typeof preferredUsername === "string" ? preferredUsername : "Signed-in OIDC user");
           setIdentityState("authenticated");
         } else {
           setIdentityLabel("Platform Admin");
@@ -156,8 +156,8 @@ function App() {
           ))}
         </nav>
         <div className="sidebar-bottom">
-          <div className="secure-note"><span className="secure-dot" /><div><strong>{identityState === "authenticated" ? "Identity verified" : "Safe mode"}</strong><small>{identityState === "authenticated" ? "OIDC session active" : identityState === "unconfigured" ? "Identity provider not configured" : "Administrative access unverified"}</small></div></div>
-          <div className="user-chip"><div className="avatar">OA</div><div><strong>{identityLabel}</strong><small>{identityState === "authenticated" ? "OIDC administrator" : "Access unverified"}</small></div><span className="chevron">⋯</span></div>
+          <div className="secure-note"><span className="secure-dot" /><div><strong>{identityState === "authenticated" ? "OIDC sign-in active" : "Safe mode"}</strong><small>{identityState === "authenticated" ? "Server authorization still required" : identityState === "unconfigured" ? "Identity provider not configured" : "Administrative access unverified"}</small></div></div>
+          <div className="user-chip"><div className="avatar">OA</div><div><strong>{identityLabel}</strong><small>{identityState === "authenticated" ? "Server authorization pending" : "Access unverified"}</small></div><span className="chevron">⋯</span></div>
         </div>
       </aside>
 
