@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { modules, type ModuleStatus } from "./data/modules";
+import { getModuleSummary } from "./lib/moduleSummary";
 
 type Page = "dashboard" | "modules" | "configuration" | "demo";
 
@@ -16,9 +17,7 @@ function App() {
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("All statuses");
 
-  const verified = modules.filter((item) => item.status === "Verified built").length;
-  const remaining = modules.length - verified;
-  const progress = Math.round((verified / modules.length) * 100);
+  const { verifiedBuilt: verified, remaining, completionPercent: progress } = getModuleSummary(modules);
 
   const visibleModules = useMemo(() => modules.filter((item) => {
     const matchesQuery = `${item.id} ${item.name} ${item.division} ${item.responsibility}`.toLowerCase().includes(query.toLowerCase());
