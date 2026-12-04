@@ -50,6 +50,18 @@ describe("PostgreSQL configuration metadata adapter", () => {
     });
     await expect(invalid.getVariables()).rejects.toThrow("Authoritative environment metadata read failed.");
 
+    const plaintextReference = createPostgresConfigurationRegistry({
+      query: async () => ({ rows: [{
+        variable_name: "DATABASE_PASSWORD",
+        classification: "secret",
+        scope: "production",
+        environment: "production",
+        secret_reference: "plaintext-password-value",
+        sync_state: "synced",
+      }] }),
+    });
+    await expect(plaintextReference.getVariables()).rejects.toThrow("Authoritative environment metadata read failed.");
+
     const unavailable = createPostgresConfigurationRegistry({
       query: async () => { throw new Error("database credentials leaked"); },
     });
