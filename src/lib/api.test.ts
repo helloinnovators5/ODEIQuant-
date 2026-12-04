@@ -19,6 +19,30 @@ describe("administrative API client fail-closed behavior", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("rejects insecure non-local API origins before sending credentials", async () => {
+    vi.stubEnv("VITE_API_BASE_URL", "http://api.example.test");
+    vi.resetModules();
+    const { apiRequest: request } = await import("./api");
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(request("/v1/admin/dashboard")).rejects.toMatchObject({ name: "ApiError", status: 503 });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("rejects out-of-contract CSRF token lengths before mutation requests", async () => {
+    vi.stubEnv("VITE_API_BASE_URL", "https://api.example.test");
+    vi.resetModules();
+    const { apiRequest: request } = await import("./api");
+    vi.stubGlobal("document", { querySelector: vi.fn(() => ({ content: "short" })) });
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(request("/v1/admin/demo-data/operations", { method: "POST" }))
+      .rejects.toMatchObject({ name: "ApiError", status: 403 });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("rejects absolute, protocol-relative, and backslash API paths before network access", async () => {
     vi.stubEnv("VITE_API_BASE_URL", "https://api.example.test");
     vi.resetModules();
