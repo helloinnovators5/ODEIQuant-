@@ -33,24 +33,19 @@ jobs:
           --health-retries 10
     steps:
       - uses: actions/checkout@v7
-      - name: Apply control-plane migration
-        env:
-          PGPASSWORD: test_only_password
+      - name: Install PostgreSQL client
         run: |
-          docker run --rm -i --network host -e PGPASSWORD postgres:16-alpine \
-            psql -h 127.0.0.1 -U odei_test -d odei_control_plane_test \
-            -v ON_ERROR_STOP=1 -f /dev/stdin < database/migrations/001_control_plane_foundation.sql
-      - name: Apply control-plane hardening migration
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends postgresql-client
+      - name: Apply all pending migrations
         env:
-          PGPASSWORD: test_only_password
-        run: |
-          docker run --rm -i --network host -e PGPASSWORD postgres:16-alpine \
-            psql -h 127.0.0.1 -U odei_test -d odei_control_plane_test \
-            -v ON_ERROR_STOP=1 -f /dev/stdin < database/migrations/002_allow_approval_decision_transitions.sql
+          DATABASE_URL: postgresql://odei_test:test_only_password@127.0.0.1:5432/odei_control_plane_test
+        run: bash database/scripts/migrate.sh
+      - name: Verify migration runner is repeatable
+        env:
+          DATABASE_URL: postgresql://odei_test:test_only_password@127.0.0.1:5432/odei_control_plane_test
+        run: bash database/scripts/migrate.sh
       - name: Verify schema invariants
         env:
-          PGPASSWORD: test_only_password
-        run: |
-          docker run --rm --network host -e PGPASSWORD postgres:16-alpine \
-            psql -h 127.0.0.1 -U odei_test -d odei_control_plane_test \
-            -v ON_ERROR_STOP=1 -f /dev/stdin < database/tests/001_control_plane_foundation.test.sql
+          DATABASE_URL: postgresql://odei_test:test_only_password@127.0.0.1:5432/odei_control_plane_test
+        run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f database/tests/001_control_plane_foundation.test.sql
