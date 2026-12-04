@@ -4,6 +4,8 @@ import { createPostgresAuthorizer } from "./adapters/postgres-authorization.mjs"
 import { createPostgresPool } from "./adapters/postgres-registry.mjs";
 import { createPostgresRegistry } from "./adapters/postgres-registry.mjs";
 import { createOidcBearerAuthenticator } from "./adapters/oidc-authentication.mjs";
+import { createPostgresConfigurationRegistry } from "./adapters/postgres-configuration.mjs";
+import { createPostgresDemoDataRegistry } from "./adapters/postgres-demo-data.mjs";
 
 function parseAllowedOrigins(value = "") {
   if (typeof value !== "string") throw new Error("ADMIN_ALLOWED_ORIGINS must be a comma-separated origin list.");
@@ -41,6 +43,8 @@ export function createServerRuntime({ env = process.env, authenticate, PoolClass
     : null;
 
   const registry = pool ? createPostgresRegistry(pool) : undefined;
+  const configurationRegistry = pool ? createPostgresConfigurationRegistry(pool) : undefined;
+  const demoDataRegistry = pool ? createPostgresDemoDataRegistry(pool) : undefined;
   const authorize = pool ? createPostgresAuthorizer(pool) : undefined;
   const auditWriter = pool ? createPostgresAuditWriter(pool) : undefined;
 
@@ -83,6 +87,8 @@ export function createServerRuntime({ env = process.env, authenticate, PoolClass
     authenticate: resolvedAuthenticate,
     authorize,
     registry,
+    configurationRegistry,
+    demoDataRegistry,
     auditWriter,
     readiness,
     allowedOrigins,
