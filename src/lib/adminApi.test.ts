@@ -7,6 +7,8 @@ vi.mock("./api", () => ({
 
 import {
   getAdminModules,
+  getEnvironmentVariableMetadata,
+  getDemoDataSnapshot,
   requestDemoDataOperation,
   requestVercelConfigurationSync,
 } from "./adminApi";
@@ -24,6 +26,16 @@ describe("administrative API contract client", () => {
     expect(mockedApiRequest).toHaveBeenCalledWith(
       "/v1/admin/modules?status=Blocked&q=risk+%26+controls",
     );
+  });
+
+  it("reads configuration metadata through the dedicated MAC endpoint", () => {
+    getEnvironmentVariableMetadata();
+    expect(mockedApiRequest).toHaveBeenCalledWith("/v1/admin/configuration/variables");
+  });
+
+  it("reads synthetic dataset state through the dedicated Demo Data endpoint", () => {
+    getDemoDataSnapshot();
+    expect(mockedApiRequest).toHaveBeenCalledWith("/v1/admin/demo-data");
   });
 
   it("sends only secret references when requesting Vercel sync", () => {
