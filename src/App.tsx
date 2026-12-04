@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { modules, type ModuleStatus } from "./data/modules";
 import { getModuleSummary } from "./lib/moduleSummary";
-import { getAdminModules, getDashboardSnapshot, getEnvironmentVariableMetadata, getDemoDataSnapshot, type AdminModule, type DashboardSnapshot, type EnvironmentVariableMetadata, type DemoDataSnapshot } from "./lib/adminApi";
+import { getAdminModules, getDashboardSnapshot, getEnvironmentVariableMetadata, getDemoDataSnapshot, getChangeRequests, type AdminModule, type DashboardSnapshot, type EnvironmentVariableMetadata, type DemoDataSnapshot, type ChangeRequestSummary } from "./lib/adminApi";
 import { createIdentityClient, readIdentityConfiguration } from "./lib/identity";
 
-type Page = "dashboard" | "modules" | "configuration" | "demo";
+type Page = "dashboard" | "modules" | "approvals" | "configuration" | "demo";
 
 const statusClass: Record<ModuleStatus, string> = {
   "Not started": "muted",
@@ -22,6 +22,7 @@ function App() {
   const [dashboardSnapshot, setDashboardSnapshot] = useState<DashboardSnapshot | null>(null);
   const [environmentVariables, setEnvironmentVariables] = useState<EnvironmentVariableMetadata[] | null>(null);
   const [demoDataSnapshot, setDemoDataSnapshot] = useState<DemoDataSnapshot | null>(null);
+  const [changeRequests, setChangeRequests] = useState<ChangeRequestSummary[] | null>(null);
   const [apiState, setApiState] = useState<"checking" | "connected" | "disconnected">("checking");
   const [identityState, setIdentityState] = useState<"checking" | "unconfigured" | "signed-out" | "authenticated" | "error">("checking");
   const [identityLabel, setIdentityLabel] = useState("Platform Admin");
@@ -95,11 +96,12 @@ function App() {
         setServerModules(moduleResponse.items);
         setDashboardSnapshot(dashboard);
         setApiState("connected");
-        void Promise.allSettled([getEnvironmentVariableMetadata(), getDemoDataSnapshot()])
-          .then(([configurationResult, demoResult]) => {
+        void Promise.allSettled([getEnvironmentVariableMetadata(), getDemoDataSnapshot(), getChangeRequests()])
+          .then(([configurationResult, demoResult, requestsResult]) => {
             if (!active) return;
             setEnvironmentVariables(configurationResult.status === "fulfilled" ? configurationResult.value.items : null);
             setDemoDataSnapshot(demoResult.status === "fulfilled" ? demoResult.value : null);
+            setChangeRequests(requestsResult.status === "fulfilled" ? requestsResult.value.items : null);
           });
       })
       .catch(() => { if (active) setApiState("disconnected"); });
@@ -141,6 +143,7 @@ function App() {
   const nav = [
     { id: "dashboard" as const, label: "Overview", icon: "◫" },
     { id: "modules" as const, label: "Module registry", icon: "▦" },
+    { id: "approvals" as const, label: "Approvals", icon: "✓" },
     { id: "configuration" as const, label: "Configuration", icon: "⚙" },
     { id: "demo" as const, label: "Demo data", icon: "◇" },
   ];
@@ -171,7 +174,7 @@ function App() {
 
       <main className="main-area">
         <header className="topbar">
-          <div className="breadcrumbs">ODEI Quant <span>/</span> {page === "dashboard" ? "Master Admin Dashboard" : page === "modules" ? "Module Registry" : page === "configuration" ? "Master Admin Console" : "Demo Data Manager"}</div>
+          <div className="breadcrumbs">ODEI Quant <span>/</span> {page === "dashboard" ? "Master Admin Dashboard" : page === "modules" ? "Module Registry" : page === "approvals" ? "Approval Queue" : page === "configuration" ? "Master Admin Console" : "Demo Data Manager"}</div>
           <div className="topbar-right"><span className="environment-pill"><i /> DEVELOPMENT</span><span className="topbar-divider" /><span className="system-state"><i /> {apiState === "connected" ? "API connected" : apiState === "checking" ? "Checking API" : "Services disconnected"}</span>{identitySetup.client && <button className="identity-action" onClick={() => void handleIdentityAction()} disabled={identityState === "checking"}>{identityState === "authenticated" ? "Sign out" : "Sign in"}</button>}</div>
         </header>
 
@@ -199,6 +202,13 @@ function App() {
           <div className="notice"><span className="notice-icon">i</span><div><strong>Evidence-based status reporting</strong><p>Module status is intentionally unverified until implementation, automated tests and acceptance evidence are connected to this registry.</p></div></div>
           <div className="filter-row"><input aria-label="Search modules" placeholder="Search by module, ID or responsibility…" value={query} onChange={(e) => setQuery(e.target.value)} /><select aria-label="Filter by status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}><option>All statuses</option><option>Not started</option><option>In progress</option><option>Blocked</option><option>In review</option><option>Verified built</option></select><span className="result-count">{visibleModules.length} of {modules.length} modules</span></div>
           <div className="panel table-panel"><ModuleTable rows={visibleModules} showDivision /></div>
+        </section>}
+
+        {page === "approvals" && <section className="page-content">
+          <div className="page-heading"><div><div className="eyebrow">GOVERNANCE · APPROVALS</div><h1>Change-request queue</h1><p>Review sanitized request summaries before any privileged operation is considered.</p></div><span className="health-badge">Read only</span></div>
+          <div className="notice"><span className="notice-icon">i</span><div><strong>Approval actions are not exposed yet</strong><p>This view does not approve, reject, cancel or execute requests. Server-side approval policy remains authoritative, including independent approver checks.</p></div></div>
+          <div className="metrics-grid config-metrics"><Metric label="Visible requests" value={changeRequests === null ? "—" : String(changeRequests.length)} helper="Maximum 100 newest summaries" icon="▤" /><Metric label="Awaiting approval" value={changeRequests === null ? "—" : String(changeRequests.filter((item) => item.state === "awaiting-approval").length)} helper="No execution occurs from this queue" icon="◷" /><Metric label="Approved" value={changeRequests === null ? "—" : String(changeRequests.filter((item) => item.state === "approved").length)} helper="Approval is not execution" icon="✓" /><Metric label="Rejected" value={changeRequests === null ? "—" : String(changeRequests.filter((item) => item.state === "rejected").length)} helper="Recorded decisions only" icon="×" /></div>
+          <div className="panel table-panel"><div className="panel-heading"><div><h2>Recent change requests</h2><p>Payloads, secret references and idempotency keys are intentionally excluded.</p></div><span className="subtle-tag">{changeRequests === null ? "Queue unavailable" : `${changeRequests.length} requests`}</span></div>{changeRequests && changeRequests.length > 0 ? <ApprovalQueueTable rows={changeRequests} /> : <div className="empty-state"><div className="empty-icon">✓</div><strong>{changeRequests === null ? "Approval queue unavailable" : "No change requests found"}</strong><p>{changeRequests === null ? "The current administrator may lack the dedicated queue-read permission, or the database is unavailable." : "New governed requests will appear here when the request API is enabled."}</p></div>}</div>
         </section>}
 
         {page === "configuration" && <section className="page-content">
@@ -234,6 +244,9 @@ function HealthRow({ label, detail }: { label: string; detail: string }) {
 }
 function ControlRow({ title, detail }: { title: string; detail: string }) {
   return <div className="control-row"><div><strong>{title}</strong><small>{detail}</small></div><span className="locked-label">LOCKED <span>⌑</span></span></div>;
+}
+function ApprovalQueueTable({ rows }: { rows: ChangeRequestSummary[] }) {
+  return <div className="table-scroll"><table><thead><tr><th>REQUEST</th><th>OPERATION</th><th>TARGET</th><th>STATE</th><th>APPROVALS</th></tr></thead><tbody>{rows.map((item) => <tr key={item.id}><td><span className="module-id">{item.id}</span><strong>{item.changeReason}</strong></td><td>{item.operation}</td><td>{item.targetReference}</td><td>{item.state}</td><td>{item.approvalCount}</td></tr>)}</tbody></table></div>;
 }
 function EnvironmentTable({ rows }: { rows: EnvironmentVariableMetadata[] }) {
   return <div className="table-scroll"><table><thead><tr><th>VARIABLE</th><th>CLASSIFICATION</th><th>SCOPE / ENVIRONMENT</th><th>SYNC STATE</th></tr></thead><tbody>{rows.map((item) => <tr key={`${item.name}:${item.scope}:${item.environment}`}><td><span className="module-id">{item.name}</span><strong>Opaque reference</strong></td><td>{item.classification}</td><td>{item.scope} · {item.environment}</td><td>{item.syncState}</td></tr>)}</tbody></table></div>;
