@@ -128,6 +128,21 @@ BEGIN
 END;
 $do_7$;
 
+-- An already approved request cannot be changed to rejected without a
+-- separate matching rejection decision (which cannot be added after approval).
+DO $do_7a$
+BEGIN
+  BEGIN
+    UPDATE control_plane.change_requests
+      SET state = 'rejected', updated_at = now()
+      WHERE id = '00000000-0000-0000-0000-000000000020';
+    RAISE EXCEPTION 'state machine allowed approved -> rejected without a rejection record';
+  EXCEPTION WHEN check_violation THEN
+    NULL;
+  END;
+END;
+$do_7a$;
+
 -- State transitions cannot skip execution or move backwards.
 DO $do_8$
 BEGIN
