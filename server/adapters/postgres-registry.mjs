@@ -21,8 +21,10 @@ export function createPostgresPool({ env = process.env, PoolClass = Pool } = {})
   }
 
   const isLocal = LOCAL_DATABASE_HOSTS.has(parsed.hostname.toLowerCase());
-  if (!isLocal && env.DATABASE_SSL_MODE !== "verify-full") {
-    throw new Error("Remote PostgreSQL connections require DATABASE_SSL_MODE=verify-full.");
+  const urlSslMode = parsed.searchParams.get("sslmode");
+  if (!isLocal && (env.DATABASE_SSL_MODE !== "verify-full"
+    || (urlSslMode !== null && urlSslMode !== "verify-full"))) {
+    throw new Error("Remote PostgreSQL connections require verified TLS (DATABASE_SSL_MODE=verify-full).");
   }
 
   const options = {
