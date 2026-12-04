@@ -34,6 +34,12 @@ CREATE TABLE control_plane.permissions (
   description text NOT NULL
 );
 
+CREATE TABLE control_plane.role_permissions (
+  role_id uuid NOT NULL REFERENCES control_plane.roles(id),
+  permission_id uuid NOT NULL REFERENCES control_plane.permissions(id),
+  PRIMARY KEY (role_id, permission_id)
+);
+
 CREATE TABLE control_plane.role_assignments (
   user_id uuid NOT NULL REFERENCES control_plane.admin_users(id),
   role_id uuid NOT NULL REFERENCES control_plane.roles(id),
@@ -108,9 +114,9 @@ CREATE TABLE control_plane.approvals (
 
 CREATE FUNCTION control_plane.reject_self_approval()
 RETURNS trigger LANGUAGE plpgsql AS $
-DECLARE requester uuid;
+DECLARE requester uuid; expected_fingerprint text;
 BEGIN
-  SELECT requester_id INTO requester
+  SELECT requester_id, request_fingerprint INTO requester, expected_fingerprint
   FROM control_plane.change_requests WHERE id = NEW.change_request_id;
   IF requester IS NULL OR requester = NEW.approver_id THEN
     RAISE EXCEPTION 'requester cannot approve their own change request'
