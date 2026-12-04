@@ -103,9 +103,26 @@ CREATE TABLE control_plane.approvals (
   decision text NOT NULL CHECK (decision IN ('approved', 'rejected')),
   reason text NOT NULL CHECK (length(trim(reason)) BETWEEN 3 AND 500),
   decided_at timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (change_request_id, approver_id),
-  CHECK (approver_id IS DISTINCT FROM (SELECT requester_id FROM control_plane.change_requests WHERE id = change_request_id))
+  UNIQUE (change_request_id, approver_id)
 );
+
+CREATE FUNCTION control_plane.reject_self_approval()
+RETURNS trigger LANGUAGE plpgsql AS $
+DECLARE requester uuid;
+BEGIN
+  SELECT requester_id INTO requester
+  FROM control_plane.change_requests WHERE id = NEW.change_request_id;
+  IF requester IS NULL OR requester = NEW.approver_id THEN
+    RAISE EXCEPTION 'requester cannot approve their own change request'
+      USING ERRCODE = '23514';
+  END IF;
+  RETURN NEW;
+END;
+$;
+
+CREATE TRIGGER approval_separation_of_duties
+  BEFORE INSERT ON control_plane.approvals
+  FOR EACH ROW EXECUTE FUNCTION control_plane.reject_self_approval();
 
 CREATE TABLE control_plane.jobs (
   id uuid PRIMARY KEY,
