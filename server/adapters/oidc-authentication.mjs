@@ -109,7 +109,7 @@ export function createOidcBearerAuthenticator({
     }
     if (config.requiredAcr && payload.acr !== config.requiredAcr) return null;
     if (config.requiredAmr.length > 0
-      && (!Array.isArray(payload.amr) || !config.requiredAmr.some((method) => payload.amr.includes(method)))) {
+      && (!Array.isArray(payload.amr) || !config.requiredAmr.every((method) => payload.amr.includes(method)))) {
       return null;
     }
 
