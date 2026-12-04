@@ -40,17 +40,17 @@ trap 'rm -f "$psql_script"' EXIT
     printf '%s\n' '\if :migration_ledger_exists'
     printf "  SELECT EXISTS (SELECT 1 FROM control_plane.schema_migrations WHERE version = '%s') AS migration_already_applied \gset\n" "$version"
     printf '%s\n' '  \if :migration_already_applied'
-    printf '    \echo SKIP already applied: %s\n' "$version"
+    printf '%s\n' "    \echo SKIP already applied: $version"
     printf '%s\n' '  \else'
-    printf '    \echo APPLY: %s\n' "$version"
+    printf '%s\n' "    \echo APPLY: $version"
     printf "    \ir '%s'\n" "$migration"
     printf '%s\n' '  \endif'
     printf '%s\n' '\else'
     if (( index == 0 )) && [[ "$version" == "001_control_plane_foundation" ]]; then
-      printf '  \echo APPLY initial migration: %s\n' "$version"
+      printf '%s\n' "  \echo APPLY initial migration: $version"
       printf "  \ir '%s'\n" "$migration"
     else
-      printf '  \echo ERROR: migration ledger missing before %s\n' "$version"
+      printf '%s\n' "  \echo ERROR: migration ledger missing before $version"
       printf '%s\n' '  \quit 3'
     fi
     printf '%s\n' '\endif'
