@@ -15,6 +15,7 @@
 - Module response projection is allowlisted; arbitrary adapter properties, including secret-like values, are not serialized.
 - `server/adapters/postgres-registry.mjs` now provides a read-only PostgreSQL pool policy and registry adapter. It uses a repeatable-read, read-only transaction to fetch the 24 module rows and evidence for each module's current version. Remote connections require verified TLS; connection details remain server-side and are never returned by the API.
 - `server/adapters/postgres-authorization.mjs` provides a deny-by-default RBAC resolver. It binds the authenticated external subject to an active administrator, assigned roles and explicit permission rows using parameterized SQL. Database errors fail closed with sanitized errors.
+- `server/adapters/postgres-audit.mjs` provides an append-only audit writer for the existing audit table. It validates actor/action/target/outcome/request IDs, redacts sensitive metadata keys recursively, caps metadata size and fails the calling operation if persistence fails. Database triggers remain responsible for rejecting UPDATE/DELETE/TRUNCATE.
 - Request IDs, no-store caching, baseline security headers, exact CORS origin allowlisting and sanitized dependency failures are implemented.
 - The server binds to loopback by default. `HOST` and `PORT` can be set explicitly.
 
@@ -30,13 +31,13 @@ The standalone process exposes liveness on `http://127.0.0.1:8080/v1/health`. Re
 npm test
 ```
 
-Vitest exercises HTTP and adapter behavior with injected test doubles. The separate PostgreSQL migration CI workflow also runs the registry adapter against its ephemeral PostgreSQL 16 service after applying all migrations, verifying all 24 seeded records and filtering evidence to the current module version. No external or production database is contacted. The PostgreSQL integration test also seeds disposable active/inactive administrator and role-permission fixtures, proving active assigned users are permitted, inactive users are denied and unassigned permissions are denied.
+Vitest exercises HTTP and adapter behavior with injected test doubles. The separate PostgreSQL migration CI workflow also runs the registry adapter against its ephemeral PostgreSQL 16 service after applying all migrations, verifying all 24 seeded records and filtering evidence to the current module version. No external or production database is contacted. The PostgreSQL integration test also seeds disposable active/inactive administrator and role-permission fixtures, proving active assigned users are permitted, inactive users are denied and unassigned permissions are denied. It also writes a redacted audit event and verifies a database-level UPDATE is rejected.
 
 ## Explicitly not implemented
 
-- Session issuance/validation, ODEI ID, MFA/passkeys, ABAC policy evaluation, role-management workflows or CSRF session enforcement. The RBAC resolver is source code only and is not wired to a configured identity provider or database.
+- Session issuance/validation, ODEI ID, MFA/passkeys, ABAC policy evaluation, role-management workflows or CSRF session enforcement. RBAC and audit adapters are source code only and are not wired to a configured identity provider or database.
 - A PostgreSQL database provisioned or connected to this service, a configured `DATABASE_URL`, identity/session adapters, or migrations applied to an external database. The pool and read-only registry adapter are code foundations only.
-- A configured persistent registry/authorization service, jobs, approval workflows, audit persistence or queue/worker. The PostgreSQL adapters are not connected to a configured database.
+- A configured persistent registry/authorization/audit service, jobs, approval workflows or queue/worker. The PostgreSQL adapters are not connected to a configured database.
 - Secret manager/KMS, Vercel API integration, environment synchronization, Demo Data lifecycle execution or production deployment.
 
 Do not deploy this foundation as an operational administrative API until those adapters and controls are implemented, configured, reviewed and independently tested. The current entrypoint intentionally fails closed rather than inventing authentication or returning local/mock module data.
