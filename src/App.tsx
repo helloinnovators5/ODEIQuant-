@@ -26,7 +26,7 @@ function App() {
     Promise.all([getAdminModules(), getDashboardSnapshot()])
       .then(([moduleResponse, dashboard]) => {
         if (!active) return;
-        const ids = moduleResponse.items.map((item) => item.id);
+        const ids: AdminModule["id"][] = moduleResponse.items.map((item) => item.id);
         const validRegistry = moduleResponse.total === 24 && moduleResponse.items.length === 24
           && new Set(ids).size === 24 && modules.every((baseline) => ids.includes(baseline.id));
         const validDashboard = dashboard.totalModules === 24 && dashboard.verifiedBuilt >= 0
