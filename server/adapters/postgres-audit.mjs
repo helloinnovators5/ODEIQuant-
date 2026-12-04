@@ -72,6 +72,48 @@ function validateInput(event) {
   return { actorId, action, targetReference, outcome, requestId, safeMetadata };
 }
 
+async function insertPreparedAuditEvent(client, input) {
+  const result = await client.query(
+    `INSERT INTO control_plane.audit_events
+       (id, actor_id, action, target_reference, outcome, request_id, metadata)
+     VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb)
+     RETURNING id, occurred_at`,
+    [
+      randomUUID(),
+      input.actorId,
+      input.action,
+      input.targetReference,
+      input.outcome,
+      input.requestId,
+      JSON.stringify(input.safeMetadata),
+    ],
+  );
+  const row = result.rows[0];
+  if (!row?.id || !row?.occurred_at) {
+    throw new Error("Audit insert returned no persisted event.");
+  }
+  return {
+    auditEventId: row.id,
+    occurredAt: new Date(row.occurred_at).toISOString(),
+  };
+}
+
+/**
+ * Append an audit event using a caller-owned transaction client. The caller
+ * controls COMMIT/ROLLBACK so audit and the associated business mutation are atomic.
+ */
+export async function insertPostgresAuditEvent(client, event) {
+  if (!client || typeof client.query !== "function") {
+    throw new Error("A PostgreSQL transaction client with query() is required.");
+  }
+  const input = validateInput(event);
+  try {
+    return await insertPreparedAuditEvent(client, input);
+  } catch {
+    throw new Error("Audit event persistence failed.");
+  }
+}
+
 export function createPostgresAuditWriter(pool) {
   if (!pool || typeof pool.connect !== "function") {
     throw new Error("A PostgreSQL pool with connect() is required.");
@@ -83,29 +125,7 @@ export function createPostgresAuditWriter(pool) {
       let client;
       try {
         client = await pool.connect();
-        const result = await client.query(
-          `INSERT INTO control_plane.audit_events
-             (id, actor_id, action, target_reference, outcome, request_id, metadata)
-           VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb)
-           RETURNING id, occurred_at`,
-          [
-            randomUUID(),
-            input.actorId,
-            input.action,
-            input.targetReference,
-            input.outcome,
-            input.requestId,
-            JSON.stringify(input.safeMetadata),
-          ],
-        );
-        const row = result.rows[0];
-        if (!row?.id || !row?.occurred_at) {
-          throw new Error("Audit insert returned no persisted event.");
-        }
-        return {
-          auditEventId: row.id,
-          occurredAt: new Date(row.occurred_at).toISOString(),
-        };
+        return await insertPreparedAuditEvent(client, input);
       } catch {
         throw new Error("Audit event persistence failed.");
       } finally {
