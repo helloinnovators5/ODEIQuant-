@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createPostgresAuditWriter } from "./postgres-audit.mjs";
+import { createPostgresAuditWriter, insertPostgresAuditEvent } from "./postgres-audit.mjs";
 
 const validEvent = {
   actorId: "00000000-0000-4000-8000-000000000051",
@@ -55,6 +55,24 @@ describe("PostgreSQL append-only audit writer", () => {
     expect(result.auditEventId).toBe(captured.values[0]);
     expect(result.occurredAt).toBe("2026-12-04T00:00:00.000Z");
     expect(released).toBe(true);
+  });
+
+  it("inserts through a caller-owned transaction without releasing its client", async () => {
+    let captured;
+    let released = false;
+    const client = {
+      query: async (sql, values) => {
+        captured = { sql, values };
+        return { rows: [{ id: values[0], occurred_at: new Date("2026-12-04T00:00:00.000Z") }] };
+      },
+      release() { released = true; },
+    };
+
+    const result = await insertPostgresAuditEvent(client, validEvent);
+    expect(captured.sql).toContain("INSERT INTO control_plane.audit_events");
+    expect(captured.values[2]).toBe(validEvent.action);
+    expect(result.auditEventId).toBe(captured.values[0]);
+    expect(released).toBe(false);
   });
 
   it("rejects malformed event fields before opening a database connection", async () => {

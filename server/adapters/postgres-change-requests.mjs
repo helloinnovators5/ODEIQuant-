@@ -1,0 +1,389 @@
+import { createHash, randomUUID } from "node:crypto";
+import { insertPostgresAuditEvent } from "./postgres-audit.mjs";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const OPERATION = /^[a-z][a-z0-9._:-]{1,127}$/;
+const SENSITIVE_KEY = /(password|token|authorization|credential|private.?key|api.?key|cookie|session|dsn|connection.?string|secret(?!ref(erence)?))/i;
+const SECRET_REFERENCE = /^(secret|kms|vault):\/\/[a-zA-Z0-9._:/-]{1,450}$/;
+
+function canonicalize(value, depth = 0, seen = new WeakSet()) {
+  if (value === null || typeof value === "boolean") return value;
+  if (typeof value === "string") {
+    if (value.length > 500 || /[\u0000-\u001f]/.test(value)) {
+      throw new Error("Change request payload contains an invalid string.");
+    }
+    return value;
+  }
+  if (typeof value === "number") {
+    if (!Number.isFinite(value)) throw new Error("Change request payload contains a non-finite number.");
+    return value;
+  }
+  if (typeof value !== "object" || depth >= 5 || seen.has(value)) {
+    throw new Error("Change request payload contains an unsupported value.");
+  }
+
+  if (Array.isArray(value)) {
+    if (value.length > 25) throw new Error("Change request payload contains too many array items.");
+    seen.add(value);
+    const result = value.map((item) => canonicalize(item, depth + 1, seen));
+    seen.delete(value);
+    return result;
+  }
+
+  const prototype = Object.getPrototypeOf(value);
+  if (prototype !== Object.prototype && prototype !== null) {
+    throw new Error("Change request payload must contain plain JSON objects.");
+  }
+  const entries = Object.entries(value);
+  if (entries.length > 25) throw new Error("Change request payload contains too many fields.");
+
+  seen.add(value);
+  const result = {};
+  for (const [key, nested] of entries.sort(([a], [b]) => a.localeCompare(b))) {
+    if (!/^[a-zA-Z][a-zA-Z0-9_.:-]{0,79}$/.test(key) || SENSITIVE_KEY.test(key)
+      || /^(value|raw|plaintext|content|data)$/i.test(key)) {
+      throw new Error("Change request payload contains a forbidden field.");
+    }
+    if (/^secret(ref|reference)$/i.test(key)
+      && (typeof nested !== "string" || !SECRET_REFERENCE.test(nested))) {
+      throw new Error("Secret values are prohibited; provide a secret-manager reference only.");
+    }
+    result[key] = canonicalize(nested, depth + 1, seen);
+  }
+  seen.delete(value);
+  return result;
+}
+
+function validateTargetReference(value) {
+  if (typeof value !== "string" || value.length < 1 || value.length > 500
+    || /[\u0000-\u001f]/.test(value)) {
+    throw new Error("Change request target reference is invalid.");
+  }
+  return value;
+}
+
+function validateUuid(value, label) {
+  if (typeof value !== "string" || !UUID.test(value)) {
+    throw new Error(`Change request ${label} must be a UUID.`);
+  }
+  return value;
+}
+
+function validateRequestInput(input) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    throw new Error("Change request input must be an object.");
+  }
+  const requesterId = validateUuid(input.requesterId, "requester ID");
+  if (typeof input.idempotencyKey !== "string"
+    || input.idempotencyKey.length < 16 || input.idempotencyKey.length > 128
+    || !/^[a-zA-Z0-9._:-]+$/.test(input.idempotencyKey)) {
+    throw new Error("Change request idempotency key must contain 16 to 128 safe characters.");
+  }
+  if (typeof input.operation !== "string" || !OPERATION.test(input.operation)) {
+    throw new Error("Change request operation is invalid.");
+  }
+  const targetReference = validateTargetReference(input.targetReference);
+  if (typeof input.changeReason !== "string" || input.changeReason.trim().length < 10
+    || input.changeReason.length > 500 || /[\u0000-\u001f]/.test(input.changeReason)) {
+    throw new Error("Change request reason must contain 10 to 500 safe characters.");
+  }
+  if (!input.payload || typeof input.payload !== "object" || Array.isArray(input.payload)) {
+    throw new Error("Change request payload must be a JSON object.");
+  }
+  const payload = canonicalize(input.payload);
+  const canonicalPayload = JSON.stringify(payload);
+  if (Buffer.byteLength(canonicalPayload, "utf8") > 16_384) {
+    throw new Error("Change request payload exceeds the permitted size.");
+  }
+  return {
+    requesterId,
+    idempotencyKey: input.idempotencyKey,
+    operation: input.operation,
+    targetReference,
+    changeReason: input.changeReason.trim(),
+    payload,
+    canonicalPayload,
+  };
+}
+
+function validateCorrelationId(requestId) {
+  if (requestId === undefined || requestId === null) return null;
+  if (typeof requestId !== "string" || requestId.length < 1 || requestId.length > 128
+    || !/^[a-zA-Z0-9._:-]+$/.test(requestId)) {
+    throw new Error("Change request correlation ID is invalid.");
+  }
+  return requestId;
+}
+
+async function requireActiveAdmin(client, adminId, label) {
+  const result = await client.query(
+    "SELECT id FROM control_plane.admin_users WHERE id = $1 AND active = TRUE FOR SHARE",
+    [adminId],
+  );
+  if (!result.rows[0]) throw new Error(`${label} is not an active administrator.`);
+}
+
+async function rollbackQuietly(client, open) {
+  if (!open || !client) return;
+  try {
+    await client.query("ROLLBACK");
+  } catch {
+    // Preserve the original safe error.
+  }
+}
+
+export function createPostgresChangeRequestService(pool) {
+  if (!pool || typeof pool.connect !== "function") {
+    throw new Error("A PostgreSQL pool with connect() is required.");
+  }
+
+  return {
+    async createRequest(input) {
+      const request = validateRequestInput(input);
+      const correlationId = validateCorrelationId(input.requestId);
+      const id = randomUUID();
+      const fingerprint = createHash("sha256").update(JSON.stringify({
+        requesterId: request.requesterId,
+        operation: request.operation,
+        targetReference: request.targetReference,
+        changeReason: request.changeReason,
+        payload: request.payload,
+      })).digest("hex");
+
+      let client;
+      let transactionOpen = false;
+      try {
+        client = await pool.connect();
+        await client.query("BEGIN");
+        transactionOpen = true;
+        await requireActiveAdmin(client, request.requesterId, "Requester");
+
+        const inserted = await client.query(
+          `INSERT INTO control_plane.change_requests
+             (id, requester_id, operation, target_reference, request_fingerprint, change_reason, payload, idempotency_key)
+           VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8)
+           ON CONFLICT (requester_id, idempotency_key)
+             WHERE idempotency_key IS NOT NULL
+           DO NOTHING
+           RETURNING state, created_at`,
+          [
+            id,
+            request.requesterId,
+            request.operation,
+            request.targetReference,
+            fingerprint,
+            request.changeReason,
+            request.canonicalPayload,
+            request.idempotencyKey,
+          ],
+        );
+
+        let persistedId = id;
+        let persistedState;
+        let persistedCreatedAt;
+        let replayed = false;
+
+        if (inserted.rows.length === 0) {
+          const existingResult = await client.query(
+            `SELECT id, request_fingerprint, state, created_at
+               FROM control_plane.change_requests
+              WHERE requester_id = $1 AND idempotency_key = $2
+              FOR UPDATE`,
+            [request.requesterId, request.idempotencyKey],
+          );
+          const existing = existingResult.rows[0];
+          if (!existing || existing.request_fingerprint !== fingerprint) {
+            throw new Error("Idempotency key conflicts with a different request.");
+          }
+          persistedId = existing.id;
+          persistedState = existing.state;
+          persistedCreatedAt = existing.created_at;
+          replayed = true;
+        } else {
+          persistedState = inserted.rows[0].state;
+          persistedCreatedAt = inserted.rows[0].created_at;
+        }
+
+        await insertPostgresAuditEvent(client, {
+          actorId: request.requesterId,
+          action: replayed ? "admin.change_request.replayed" : "admin.change_request.created",
+          targetReference: request.targetReference,
+          outcome: replayed ? "success" : "accepted",
+          requestId: correlationId,
+          metadata: {
+            changeRequestId: persistedId,
+            operation: request.operation,
+            requestFingerprint: fingerprint,
+            idempotentReplay: replayed,
+          },
+        });
+        await client.query("COMMIT");
+        transactionOpen = false;
+
+        return {
+          id: persistedId,
+          requesterId: request.requesterId,
+          operation: request.operation,
+          targetReference: request.targetReference,
+          requestFingerprint: fingerprint,
+          state: persistedState,
+          createdAt: new Date(persistedCreatedAt).toISOString(),
+          replayed,
+        };
+      } catch {
+        await rollbackQuietly(client, transactionOpen);
+        throw new Error("Change request creation failed.");
+      } finally {
+        client?.release();
+      }
+    },
+
+    async decideRequest(input) {
+      if (!input || typeof input !== "object") throw new Error("Approval decision input is invalid.");
+      const changeRequestId = validateUuid(input.changeRequestId, "request ID");
+      const approverId = validateUuid(input.approverId, "approver ID");
+      if (!["approved", "rejected"].includes(input.decision)) {
+        throw new Error("Approval decision must be approved or rejected.");
+      }
+      if (typeof input.reason !== "string" || input.reason.trim().length < 3
+        || input.reason.length > 500 || /[\u0000-\u001f]/.test(input.reason)) {
+        throw new Error("Approval reason must contain 3 to 500 safe characters.");
+      }
+      const correlationId = validateCorrelationId(input.requestId);
+
+      let client;
+      let transactionOpen = false;
+      try {
+        client = await pool.connect();
+        await client.query("BEGIN");
+        transactionOpen = true;
+
+        const requestResult = await client.query(
+          `SELECT id, requester_id, operation, target_reference, request_fingerprint, state
+             FROM control_plane.change_requests
+            WHERE id = $1
+            FOR UPDATE`,
+          [changeRequestId],
+        );
+        const request = requestResult.rows[0];
+        if (!request || request.state !== "awaiting-approval") {
+          throw new Error("Change request is not awaiting approval.");
+        }
+        if (request.requester_id === approverId) {
+          throw new Error("Requester cannot approve their own change request.");
+        }
+        await requireActiveAdmin(client, approverId, "Approver");
+
+        const approvalId = randomUUID();
+        const approvalResult = await client.query(
+          `INSERT INTO control_plane.approvals
+             (id, change_request_id, approver_id, request_fingerprint, decision, reason)
+           VALUES ($1, $2, $3, $4, $5, $6)
+           RETURNING decided_at`,
+          [
+            approvalId,
+            changeRequestId,
+            approverId,
+            request.request_fingerprint,
+            input.decision,
+            input.reason.trim(),
+          ],
+        );
+
+        const stateResult = await client.query(
+          "SELECT state FROM control_plane.change_requests WHERE id = $1",
+          [changeRequestId],
+        );
+        const state = stateResult.rows[0]?.state;
+        if (state !== input.decision) throw new Error("Approval decision did not transition the request.");
+
+        await insertPostgresAuditEvent(client, {
+          actorId: approverId,
+          action: `admin.change_request.${input.decision}`,
+          targetReference: request.target_reference,
+          outcome: "success",
+          requestId: correlationId,
+          metadata: { changeRequestId, operation: request.operation, decision: input.decision },
+        });
+        await client.query("COMMIT");
+        transactionOpen = false;
+
+        return {
+          approvalId,
+          changeRequestId,
+          approverId,
+          decision: input.decision,
+          state,
+          decidedAt: new Date(approvalResult.rows[0].decided_at).toISOString(),
+        };
+      } catch {
+        await rollbackQuietly(client, transactionOpen);
+        throw new Error("Change request decision failed.");
+      } finally {
+        client?.release();
+      }
+    },
+
+    async cancelRequest(input) {
+      if (!input || typeof input !== "object") throw new Error("Change request cancellation input is invalid.");
+      const changeRequestId = validateUuid(input.changeRequestId, "request ID");
+      const requesterId = validateUuid(input.requesterId, "requester ID");
+      if (typeof input.reason !== "string" || input.reason.trim().length < 3
+        || input.reason.length > 500 || /[\u0000-\u001f]/.test(input.reason)) {
+        throw new Error("Cancellation reason must contain 3 to 500 safe characters.");
+      }
+      const correlationId = validateCorrelationId(input.requestId);
+
+      let client;
+      let transactionOpen = false;
+      try {
+        client = await pool.connect();
+        await client.query("BEGIN");
+        transactionOpen = true;
+
+        const requestResult = await client.query(
+          `SELECT id, requester_id, operation, target_reference, state
+             FROM control_plane.change_requests
+            WHERE id = $1
+            FOR UPDATE`,
+          [changeRequestId],
+        );
+        const request = requestResult.rows[0];
+        if (!request || request.requester_id !== requesterId
+          || !["awaiting-approval", "approved", "failed"].includes(request.state)) {
+          throw new Error("Change request cannot be cancelled by this requester.");
+        }
+        await requireActiveAdmin(client, requesterId, "Requester");
+
+        const result = await client.query(
+          `UPDATE control_plane.change_requests
+              SET state = 'cancelled', updated_at = clock_timestamp()
+            WHERE id = $1
+            RETURNING state, updated_at`,
+          [changeRequestId],
+        );
+        await insertPostgresAuditEvent(client, {
+          actorId: requesterId,
+          action: "admin.change_request.cancelled",
+          targetReference: request.target_reference,
+          outcome: "success",
+          requestId: correlationId,
+          metadata: { changeRequestId, operation: request.operation, reason: input.reason.trim() },
+        });
+        await client.query("COMMIT");
+        transactionOpen = false;
+
+        return {
+          changeRequestId,
+          state: result.rows[0].state,
+          updatedAt: new Date(result.rows[0].updated_at).toISOString(),
+        };
+      } catch {
+        await rollbackQuietly(client, transactionOpen);
+        throw new Error("Change request cancellation failed.");
+      } finally {
+        client?.release();
+      }
+    },
+  };
+}

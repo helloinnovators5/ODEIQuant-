@@ -12,8 +12,8 @@ BEGIN
   IF missing_or_invalid <> 0 THEN
     RAISE EXCEPTION 'migration checksum ledger has % missing or invalid entries', missing_or_invalid;
   END IF;
-  IF (SELECT count(*) FROM control_plane.schema_migrations) <> 4 THEN
-    RAISE EXCEPTION 'expected exactly four recorded migrations';
+  IF (SELECT count(*) FROM control_plane.schema_migrations) <> 5 THEN
+    RAISE EXCEPTION 'expected exactly five recorded migrations';
   END IF;
 END;
 $checksum_ledger$;

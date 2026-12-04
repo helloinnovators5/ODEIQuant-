@@ -5,8 +5,9 @@ import { createPostgresPool, createPostgresRegistry } from "./postgres-registry.
 import { createPostgresAuthorizer } from "./postgres-authorization.mjs";
 import { createPostgresAuditWriter } from "./postgres-audit.mjs";
 import { createOidcBearerAuthenticator } from "./oidc-authentication.mjs";
+import { createPostgresChangeRequestService } from "./postgres-change-requests.mjs";
 
-test("PostgreSQL registry adapter reads the migrated schema and only current-version evidence", async (t) => {
+test("PostgreSQL control-plane adapters enforce registry, OIDC, RBAC, audit and approvals", async (t) => {
   assert.ok(process.env.DATABASE_URL, "DATABASE_URL must target the ephemeral PostgreSQL CI service");
 
   const pool = createPostgresPool({ env: process.env });
@@ -52,6 +53,7 @@ test("PostgreSQL registry adapter reads the migrated schema and only current-ver
 
   const userId = "00000000-0000-4000-8000-000000000041";
   const inactiveUserId = "00000000-0000-4000-8000-000000000042";
+  const approverId = "00000000-0000-4000-8000-000000000045";
   const roleId = "00000000-0000-4000-8000-000000000043";
   const permissionId = "00000000-0000-4000-8000-000000000044";
 
@@ -59,9 +61,10 @@ test("PostgreSQL registry adapter reads the migrated schema and only current-ver
     `INSERT INTO control_plane.admin_users (id, external_subject, email, active)
      VALUES
        ($1, 'ci-rbac-active-subject', 'ci-rbac-active@example.invalid', TRUE),
-       ($2, 'ci-rbac-inactive-subject', 'ci-rbac-inactive@example.invalid', FALSE)
+       ($2, 'ci-rbac-inactive-subject', 'ci-rbac-inactive@example.invalid', FALSE),
+       ($3, 'ci-rbac-approver-subject', 'ci-rbac-approver@example.invalid', TRUE)
      ON CONFLICT (id) DO NOTHING`,
-    [userId, inactiveUserId],
+    [userId, inactiveUserId, approverId],
   );
   await pool.query(
     `INSERT INTO control_plane.roles (id, role_key, description)
@@ -159,6 +162,147 @@ test("PostgreSQL registry adapter reads the migrated schema and only current-ver
   await assert.rejects(
     pool.query("UPDATE control_plane.audit_events SET outcome = 'tampered' WHERE id = $1", [auditEvent.auditEventId]),
     (error) => error.code === "55000",
+  );
+
+  const changeRequests = createPostgresChangeRequestService(pool);
+  const createRequestInput = {
+    requesterId: userId,
+    idempotencyKey: "ci-change-create-0001",
+    operation: "environment_variable.set",
+    targetReference: "vercel:project:preview:API_ENDPOINT",
+    changeReason: "Update the preview API endpoint after independent review.",
+    requestId: "ci-change-create",
+    payload: {
+      environment: "preview",
+      variableName: "API_ENDPOINT",
+      secretReference: "secret://vercel/preview/API_ENDPOINT",
+    },
+  };
+  const createdRequest = await changeRequests.createRequest(createRequestInput);
+  assert.equal(createdRequest.state, "awaiting-approval");
+  assert.equal(createdRequest.replayed, false);
+  assert.match(createdRequest.requestFingerprint, /^[0-9a-f]{64}$/);
+
+  const replayedRequest = await changeRequests.createRequest(createRequestInput);
+  assert.equal(replayedRequest.id, createdRequest.id);
+  assert.equal(replayedRequest.replayed, true);
+
+  await assert.rejects(
+    changeRequests.createRequest({
+      ...createRequestInput,
+      payload: { environment: "production", variableName: "API_ENDPOINT" },
+    }),
+    /Change request creation failed/,
+  );
+  const idempotencyCount = await pool.query(
+    "SELECT count(*)::int AS count FROM control_plane.change_requests WHERE requester_id = $1 AND idempotency_key = $2",
+    [userId, createRequestInput.idempotencyKey],
+  );
+  assert.equal(idempotencyCount.rows[0].count, 1);
+  await assert.rejects(
+    pool.query(
+      "UPDATE control_plane.change_requests SET idempotency_key = $2 WHERE id = $1",
+      [createdRequest.id, "ci-change-create-0002"],
+    ),
+    (error) => error.code === "23514",
+  );
+
+  await assert.rejects(
+    changeRequests.decideRequest({
+      changeRequestId: createdRequest.id,
+      approverId: userId,
+      decision: "approved",
+      reason: "Self-approval must be blocked.",
+    }),
+    /Change request decision failed/,
+  );
+
+  const approval = await changeRequests.decideRequest({
+    changeRequestId: createdRequest.id,
+    approverId,
+    decision: "approved",
+    reason: "Reviewed the request and approved the change.",
+    requestId: "ci-change-approve",
+  });
+  assert.equal(approval.state, "approved");
+
+  const persistedRequest = await pool.query(
+    "SELECT state, request_fingerprint FROM control_plane.change_requests WHERE id = $1",
+    [createdRequest.id],
+  );
+  assert.equal(persistedRequest.rows[0].state, "approved");
+  assert.equal(persistedRequest.rows[0].request_fingerprint, createdRequest.requestFingerprint);
+
+  const decisionCount = await pool.query(
+    "SELECT count(*)::int AS count FROM control_plane.approvals WHERE change_request_id = $1",
+    [createdRequest.id],
+  );
+  assert.equal(decisionCount.rows[0].count, 1);
+
+  const changeAudit = await pool.query(
+    "SELECT action FROM control_plane.audit_events WHERE target_reference = $1 ORDER BY occurred_at",
+    ["vercel:project:preview:API_ENDPOINT"],
+  );
+  assert.deepEqual(changeAudit.rows.map((row) => row.action).sort(), [
+    "admin.change_request.approved",
+    "admin.change_request.created",
+    "admin.change_request.replayed",
+  ]);
+
+  const rejectedRequest = await changeRequests.createRequest({
+    requesterId: userId,
+    idempotencyKey: "ci-change-reject-0001",
+    operation: "demo_data.remove",
+    targetReference: "demo-dataset:ci-rejected-fixture",
+    changeReason: "Remove the isolated synthetic CI fixture after review.",
+    requestId: "ci-change-reject-create",
+    payload: { datasetId: "ci-rejected-fixture", synthetic: true },
+  });
+  const rejection = await changeRequests.decideRequest({
+    changeRequestId: rejectedRequest.id,
+    approverId,
+    decision: "rejected",
+    reason: "Rejected because the requested cleanup window is not approved.",
+    requestId: "ci-change-reject",
+  });
+  assert.equal(rejection.state, "rejected");
+
+  const cancelledRequest = await changeRequests.createRequest({
+    requesterId: userId,
+    idempotencyKey: "ci-change-cancel-0001",
+    operation: "demo_data.hide",
+    targetReference: "demo-dataset:ci-fixture",
+    changeReason: "Hide the synthetic CI demo dataset after verification.",
+    requestId: "ci-change-cancel-create",
+    payload: { datasetId: "ci-fixture", synthetic: true },
+  });
+  await assert.rejects(
+    changeRequests.decideRequest({
+      changeRequestId: cancelledRequest.id,
+      approverId: inactiveUserId,
+      decision: "approved",
+      reason: "Inactive administrators must not approve requests.",
+    }),
+    /Change request decision failed/,
+  );
+  const cancellation = await changeRequests.cancelRequest({
+    changeRequestId: cancelledRequest.id,
+    requesterId: userId,
+    reason: "The demo dataset is no longer needed.",
+    requestId: "ci-change-cancel",
+  });
+  assert.equal(cancellation.state, "cancelled");
+
+  await assert.rejects(
+    changeRequests.createRequest({
+      requesterId: userId,
+      idempotencyKey: "ci-change-secret-0001",
+      operation: "environment_variable.set",
+      targetReference: "vercel:project:preview:API_SECRET",
+      changeReason: "Attempt to place a raw secret value into the request.",
+      payload: { environment: "preview", value: "raw-secret-value" },
+    }),
+    /forbidden field/,
   );
 
   // A successful follow-up query proves the adapter released its pooled client.
