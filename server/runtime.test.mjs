@@ -15,6 +15,8 @@ class FakePool {
 
   async query(sql) {
     if (sql === "SELECT 1 AS healthy") return { rows: [{ healthy: 1 }] };
+    if (sql.includes("FROM control_plane.environment_config")) return { rows: [] };
+    if (sql.includes("FROM demo_data.datasets")) return { rows: [] };
     throw new Error("Unexpected pool query");
   }
 
@@ -22,6 +24,7 @@ class FakePool {
     return {
       query: async (sql, values) => {
         this.events.push({ sql, values });
+        if (sql.includes("SELECT EXISTS")) return { rows: [{ permitted: true }] };
         return { rows: [{ id: values[0], occurred_at: new Date("2026-12-04T00:00:00.000Z") }] };
       },
       release() {},
@@ -82,6 +85,30 @@ describe("server runtime wiring", () => {
     expect(lastPool.events[0].sql).toContain("INSERT INTO control_plane.audit_events");
     expect(lastPool.events[0].values[2]).toBe("admin.authentication.unavailable");
     expect(lastPool.events[0].values[4]).toBe("failure");
+  });
+
+  it("wires audited configuration and synthetic demo-data read APIs from PostgreSQL", async () => {
+    await listen({
+      env: {
+        DATABASE_URL: "postgres://odei:server-only-secret@127.0.0.1:5432/odei",
+      },
+      PoolClass: FakePool,
+      authenticate: async () => ({
+        subject: "runtime-test-subject",
+        adminUserId: "00000000-0000-4000-8000-000000000061",
+      }),
+    });
+
+    const configuration = await fetch(`${baseUrl}/v1/admin/configuration/variables`);
+    expect(configuration.status).toBe(200);
+    expect(await configuration.json()).toEqual({ items: [] });
+
+    const demo = await fetch(`${baseUrl}/v1/admin/demo-data`);
+    expect(demo.status).toBe(200);
+    expect(await demo.json()).toEqual({ enabled: false, visible: false, datasets: [] });
+
+    expect(lastPool.events.filter((event) => event.sql.includes("SELECT EXISTS"))).toHaveLength(2);
+    expect(lastPool.events.filter((event) => event.sql.includes("INSERT INTO control_plane.audit_events"))).toHaveLength(2);
   });
 
   it("requires a complete database-backed OIDC configuration and explicit MFA policy", () => {
