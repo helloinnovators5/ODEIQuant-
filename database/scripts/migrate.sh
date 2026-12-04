@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-: "\${DATABASE_URL:?DATABASE_URL must point to the target PostgreSQL database}"
+: "${DATABASE_URL:?DATABASE_URL must point to the target PostgreSQL database}"
 command -v psql >/dev/null 2>&1 || {
   printf '%s\n' "ERROR: psql is required to run database migrations." >&2
   exit 127
 }
 
-script_dir="$(cd -- "$(dirname -- "\${BASH_SOURCE[0]}")" && pwd)"
-migration_dir="$(cd -- "\${script_dir}/../migrations" && pwd)"
+script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+migration_dir="$(cd -- "${script_dir}/../migrations" && pwd)"
 mapfile -t migrations < <(find "$migration_dir" -maxdepth 1 -type f -name '[0-9][0-9][0-9]_*.sql' -print | LC_ALL=C sort)
 
-if (("\${#migrations[@]}" == 0)); then
+if (("${#migrations[@]}" == 0)); then
   printf '%s\n' "ERROR: no numbered SQL migrations found in $migration_dir" >&2
   exit 1
 fi
@@ -22,10 +22,10 @@ psql_script="$(mktemp)"
 trap 'rm -f "$psql_script"' EXIT
 {
   printf '%s\n' "SELECT pg_advisory_lock(724019260381);"
-  for index in "\${!migrations[@]}"; do
-    migration="\${migrations[$index]}"
+  for index in "${!migrations[@]}"; do
+    migration="${migrations[$index]}"
     filename="$(basename -- "$migration")"
-    version="\${filename%.sql}"
+    version="${filename%.sql}"
 
     if [[ ! "$version" =~ ^[0-9]{3}_[a-z0-9_]+$ ]]; then
       printf 'ERROR: invalid migration filename: %s\n' "$filename" >&2
@@ -54,7 +54,7 @@ trap 'rm -f "$psql_script"' EXIT
       printf '%s\n' '  \quit 3'
     fi
     printf '%s\n' '\endif'
-    printf "DO \\\$verify\\\$ BEGIN IF NOT EXISTS (SELECT 1 FROM control_plane.schema_migrations WHERE version = '%s') THEN RAISE EXCEPTION 'migration version not recorded: %s'; END IF; END \\\$verify\\\$;\n" "$version" "$version"
+    printf "DO \$verify\$ BEGIN IF NOT EXISTS (SELECT 1 FROM control_plane.schema_migrations WHERE version = '%s') THEN RAISE EXCEPTION 'migration version not recorded: %s'; END IF; END \$verify\$;\n" "$version" "$version"
   done
   printf '%s\n' "SELECT pg_advisory_unlock(724019260381);"
   printf '%s\n' '\echo Migration scan complete.'
