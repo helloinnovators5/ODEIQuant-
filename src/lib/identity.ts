@@ -109,7 +109,8 @@ export function createIdentityClient(
 
   async function getAccessToken(): Promise<string | null> {
     const user = await userManager.getUser();
-    if (!user || user.expired || typeof user.access_token !== "string" || user.access_token.length === 0) {
+    if (!user || user.expired || user.token_type?.toLowerCase() !== "bearer"
+      || typeof user.access_token !== "string" || user.access_token.length === 0) {
       return null;
     }
     return user.access_token;
