@@ -48,7 +48,12 @@ The shared MAD summary calculation counts only modules explicitly marked **Verif
 
 The first PostgreSQL migration is merged into `main` at `database/migrations/001_control_plane_foundation.sql` (PR #11, merge commit `0fa9939377c30cc154e28538697c0e559df91787`). It defines the initial control-plane tables for administrators, roles/permissions, module registry and append-only evidence, environment-variable metadata with opaque secret references, change requests, separated approvals, idempotent jobs, audit events, and a separately namespaced synthetic Demo Data schema. It seeds the 24 canonical module IDs and names as **Not started**.
 
-The migration adds database-level gates that reject self-approval, prevent updates/deletes to approval/evidence/audit history, and reject a **Verified built** transition unless all six evidence categories exist for the current module version. A PostgreSQL 16 CI workflow and SQL invariant tests are included.
+The migration adds database-level gates that reject self-approval, bind approval decisions to immutable request fingerprints, enforce legal change-request state transitions, and reject a **Verified built** transition unless all six evidence categories exist for the current module version. Approval, module-evidence and audit history reject row-level UPDATE/DELETE and statement-level TRUNCATE operations. PostgreSQL 16 regression tests cover these controls.
+
+Follow-up hardening merged after the initial schema foundation:
+- PR #12 hardened submitted change-request immutability and approval validation (merge commit `2db61e031bfd486d48b367530feaf6a46ddcc393`).
+- PR #13 enforced the database state machine and approval-driven state changes (merge commit `574e329f829d8c313bbc77a6942d8f4d5b235f6b`).
+- PR #14 added TRUNCATE protections for append-only evidence, approval and audit history (merge commit `9685ab1d6c52944b782abeb1a3cc32e381c2a169`).
 
 **Important boundary:** this is a reviewed migration source with passing PostgreSQL 16 CI; it has not been applied to a provisioned or production database. There is still no deployed API, identity provider, database instance, migration runner, runtime authorization layer, worker, KMS, or Vercel integration. The schema is not yet an operational service and does not change any module's implementation status.
 
@@ -84,6 +89,11 @@ All 24 modules currently have the registry status **Not started**. This reflects
 | OQ-24 | Institutional & White Label | Not started |
 
 ## Automated verification evidence
+
+Latest post-PR #14 checks on main commit `9685ab1d6c52944b782abeb1a3cc32e381c2a169`:
+- [PostgreSQL migration and invariant tests #47286615085](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47286615085) — **success**.
+- [Vite CI #47286615231](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47286615231) — **success**.
+- [CodeQL #47286615152](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47286615152) — **in progress at the time of this status update**.
 
 Latest observed successful GitHub Actions run for the prior `main` baseline:
 
