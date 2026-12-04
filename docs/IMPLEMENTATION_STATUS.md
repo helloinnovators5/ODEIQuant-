@@ -113,6 +113,11 @@ All 24 modules currently have the registry status **Not started**. This reflects
 
 ## Automated verification evidence
 
+Latest PostgreSQL audit writer verification is PR #35, head commit `3ddf47ca0b438e705c9e5a301ce7356a7c2c7690` (merged to `main` as `c11e527606e1ea4671965e27c85df9fc46f9b9a3`):
+- [PostgreSQL 16 migration, registry, RBAC and audit integration #47417914724](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47417914724) — **success**. The ephemeral database test wrote an audit event, verified recursive sensitive-field redaction, and confirmed database-level UPDATE rejection.
+- [Vite CI #47417914856](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47417914856) — **success**. All 52 tests across eight files passed; npm audit, type-check and frontend build passed.
+- [CodeQL #47417914837](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47417914837) — **success**.
+
 Latest PostgreSQL RBAC resolver verification is PR #34, head commit `6033e71be38bbeafc2db168a87809761fae3f214` (merged to `main` as `78bd17f3031d527be726bfdbb168ee006c7612e8`):
 - [PostgreSQL 16 migration, registry and RBAC integration #47417193704](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47417193704) — **success**. The live adapter test verified active role grants, inactive-account denial, unassigned-permission denial, and the registry integration against the ephemeral database.
 - [Vite CI #47417193433](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47417193433) — **success**. All 47 tests across seven files passed; npm audit, type-check and frontend build passed.
