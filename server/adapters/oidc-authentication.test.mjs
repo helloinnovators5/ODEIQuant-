@@ -84,6 +84,9 @@ describe("OIDC MFA bearer authenticator", () => {
 
     const expired = await makeToken({}, { expiration: Math.floor(Date.now() / 1000) - 10 });
     expect(await authenticate({ headers: { authorization: `Bearer ${expired}` } })).toBeNull();
+
+    const longLived = await makeToken({}, { expiration: Math.floor(Date.now() / 1000) + 7_200 });
+    expect(await authenticate({ headers: { authorization: `Bearer ${longLived}` } })).toBeNull();
     expect(lookups).toBe(0);
   });
 
