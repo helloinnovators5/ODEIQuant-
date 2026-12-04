@@ -9,7 +9,9 @@ export type OperationState =
   | "running"
   | "succeeded"
   | "failed"
-  | "rejected";
+  | "rejected"
+  | "approved"
+  | "cancelled";
 
 export interface DashboardSnapshot {
   totalModules: number;
