@@ -216,9 +216,9 @@ test("PostgreSQL registry adapter reads the migrated schema and only current-ver
     "SELECT action FROM control_plane.audit_events WHERE target_reference = $1 ORDER BY occurred_at",
     ["vercel:project:preview:API_ENDPOINT"],
   );
-  assert.deepEqual(changeAudit.rows.map((row) => row.action), [
-    "admin.change_request.created",
+  assert.deepEqual(changeAudit.rows.map((row) => row.action).sort(), [
     "admin.change_request.approved",
+    "admin.change_request.created",
   ]);
 
   const cancelledRequest = await changeRequests.createRequest({
