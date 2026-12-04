@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from "jose";
+import { createLocalJWKSet, exportJWK, generateKeyPair, jwtVerify, SignJWT } from "jose";
 import { createOidcBearerAuthenticator } from "./oidc-authentication.mjs";
 
 const issuer = "https://identity.odeiquant.example/issuer";
@@ -60,6 +60,10 @@ describe("OIDC MFA bearer authenticator", () => {
       },
     });
     const token = await makeToken();
+    const direct = await jwtVerify(token, jwks, { issuer, audience, algorithms: ["RS256"] });
+    expect(direct.payload.acr).toBe("urn:odei:mfa");
+    expect(direct.payload.amr).toEqual(["pwd", "otp"]);
+    expect(direct.payload.exp - direct.payload.iat).toBeLessThanOrEqual(300);
     const principal = await authenticate({ headers: { authorization: `bearer ${token}` } });
 
     expect(principal).toEqual({ subject, adminUserId });
