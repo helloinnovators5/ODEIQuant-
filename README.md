@@ -22,6 +22,7 @@ npm run typecheck
 npm test
 npm run build
 npm run preview
+npm run start:server
 ```
 
 ## Authoritative requirements and current status
@@ -37,8 +38,11 @@ Read the [documentation index](docs/README.md) and [current implementation statu
 - Vercel sync: no worker or live integration is implemented.
 - Demo Data: interface and API contract exist; lifecycle operations are not operational and remain locked.
 - Identity, persistence, audit, approvals, secret manager/KMS and autonomous test orchestration are not connected.
-- The administrative API client is a browser-side contract, not a deployed API server.
+- The administrative API client is a browser-side contract; a separate fail-closed Node HTTP foundation now exists, but it has no production identity or database adapters and is not an operational admin API.
 - No production deployment, production environment mutation, live trading or customer-fund operation is enabled by this frontend baseline.
+
+
+The initial HTTP service boundary and its test status are documented in [HTTP Service Foundation](docs/architecture/HTTP_SERVICE_FOUNDATION.md). The standalone server exposes liveness only; readiness and administrative reads remain closed until real identity, authorization and authoritative-registry adapters are implemented.
 
 ## Architecture and security boundaries
 
