@@ -40,6 +40,7 @@ export interface EnvironmentVariableMetadata {
   classification: "public" | "internal" | "confidential" | "secret";
   owner?: string;
   scope: string;
+  environment: "development" | "preview" | "production";
   /** Opaque server-side reference; never a plaintext secret. */
   secretReference: string;
   targets: string[];
