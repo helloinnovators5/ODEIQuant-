@@ -2,6 +2,7 @@ const CLASSIFICATIONS = new Set(["public", "internal", "confidential", "secret"]
 const ENVIRONMENTS = new Set(["development", "preview", "production"]);
 const SYNC_STATES = new Set(["not-synced", "queued", "synced", "drifted", "failed"]);
 const VARIABLE_NAME = /^[A-Z][A-Z0-9_]{1,127}$/;
+const OPAQUE_SECRET_REFERENCE = /^secret-manager:\/\/[A-Za-z0-9][A-Za-z0-9._/-]{0,449}$/;
 
 export function createPostgresConfigurationRegistry(pool) {
   if (!pool || typeof pool.query !== "function") {
@@ -28,8 +29,7 @@ export function createPostgresConfigurationRegistry(pool) {
             || !CLASSIFICATIONS.has(row.classification)
             || typeof row.scope !== "string" || row.scope.length < 1 || row.scope.length > 200
             || !ENVIRONMENTS.has(row.environment)
-            || typeof row.secret_reference !== "string"
-            || row.secret_reference.length < 1 || row.secret_reference.length > 500
+            || typeof row.secret_reference !== "string" || !OPAQUE_SECRET_REFERENCE.test(row.secret_reference)
             || !SYNC_STATES.has(row.sync_state)) {
             throw new Error("Invalid environment metadata record.");
           }
