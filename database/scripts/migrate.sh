@@ -30,8 +30,7 @@ for migration in "${migrations[@]}"; do
   has_ledger="$("${psql_base[@]}" -Atqc "SELECT to_regclass('control_plane.schema_migrations') IS NOT NULL")"
 
   if [[ "$has_ledger" == "t" ]]; then
-    applied="$("${psql_base[@]}" -v migration_version="$version" -Atqc \
-      "SELECT EXISTS (SELECT 1 FROM control_plane.schema_migrations WHERE version = :'migration_version')")"
+    applied="$("${psql_base[@]}" -Atqc "SELECT EXISTS (SELECT 1 FROM control_plane.schema_migrations WHERE version = '$version')")"
     if [[ "$applied" == "t" ]]; then
       printf 'SKIP already applied: %s\n' "$version"
       continue
@@ -50,8 +49,7 @@ for migration in "${migrations[@]}"; do
     exit 1
   fi
 
-  applied="$("${psql_base[@]}" -v migration_version="$version" -Atqc \
-    "SELECT EXISTS (SELECT 1 FROM control_plane.schema_migrations WHERE version = :'migration_version')")"
+  applied="$("${psql_base[@]}" -Atqc "SELECT EXISTS (SELECT 1 FROM control_plane.schema_migrations WHERE version = '$version')")"
   if [[ "$applied" != "t" ]]; then
     printf 'ERROR: migration %s completed without recording its version.\n' "$version" >&2
     exit 1
