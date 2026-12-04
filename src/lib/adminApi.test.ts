@@ -100,3 +100,37 @@ describe("administrative API contract client", () => {
     expect(mockedApiRequest).not.toHaveBeenCalled();
   });
 });
+
+
+describe("administrative API validation boundaries", () => {
+  it("rejects short sync reasons before network access", () => {
+    expect(() => requestVercelConfigurationSync({
+      targetId: "preview-project",
+      environment: "preview",
+      variableReferences: ["vault://odei/preview/API_TOKEN"],
+      changeReason: "short",
+    }, "valid-idempotency-key-12345")).toThrow(/change reason/i);
+    expect(mockedApiRequest).not.toHaveBeenCalled();
+  });
+
+  it("rejects overlong idempotency keys before network access", () => {
+    expect(() => requestVercelConfigurationSync({
+      targetId: "preview-project",
+      environment: "preview",
+      variableReferences: ["vault://odei/preview/API_TOKEN"],
+      changeReason: "Rotate the preview API credential",
+    }, "x".repeat(129))).toThrow(/idempotency key/i);
+    expect(mockedApiRequest).not.toHaveBeenCalled();
+  });
+
+  it("rejects dataset removal unless the exact dataset-specific phrase is supplied", () => {
+    expect(() => requestDemoDataOperation({
+      action: "remove",
+      scopeId: "isolated-demo",
+      datasetId: "synthetic-set-01",
+      confirmation: "REMOVE synthetic-set-02",
+      changeReason: "Remove obsolete synthetic test data",
+    }, "demo-remove-operation-789")).toThrow(/exact confirmation/i);
+    expect(mockedApiRequest).not.toHaveBeenCalled();
+  });
+});
