@@ -3,15 +3,16 @@ info:
   title: ODEI Quant Administrative API
   version: 0.1.0
   description: |
-    Backend-neutral contract for the Vite MAC/MAD client. This document does not
-    imply that a server implementation exists. Every privileged operation must
-    enforce identity, authorization, approval, validation, persistence and audit
-    on the server. Secret values are never returned by this API.
+    Contract for the Vite MAC/MAD client and the initial Node service. Administrative
+    reads use an OIDC RS256 bearer token with issuer, audience and configured MFA
+    assurance validation. Privileged mutations remain contract-only and require
+    server-side authorization, approval, CSRF, persistence and audit. Secret values
+    are never returned by this API.
 servers:
   - url: https://api.example.invalid
     description: Placeholder only; replace with the approved API host.
 security:
-  - sessionCookie: []
+  - oidcBearer: []
 tags:
   - name: System
   - name: Dashboard
@@ -219,10 +220,11 @@ paths:
         "409": { $ref: "#/components/responses/Conflict" }
 components:
   securitySchemes:
-    sessionCookie:
-      type: apiKey
-      in: cookie
-      name: __Host-odei_session
+    oidcBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: RS256 OIDC token; issuer, audience and configured ACR or AMR MFA claim are mandatory.
   parameters:
     CsrfToken:
       in: header

@@ -3,6 +3,7 @@ import { createPostgresAuditWriter } from "./adapters/postgres-audit.mjs";
 import { createPostgresAuthorizer } from "./adapters/postgres-authorization.mjs";
 import { createPostgresPool } from "./adapters/postgres-registry.mjs";
 import { createPostgresRegistry } from "./adapters/postgres-registry.mjs";
+import { createOidcBearerAuthenticator } from "./adapters/oidc-authentication.mjs";
 
 function parseAllowedOrigins(value = "") {
   if (typeof value !== "string") throw new Error("ADMIN_ALLOWED_ORIGINS must be a comma-separated origin list.");
@@ -30,8 +31,8 @@ function parseAllowedOrigins(value = "") {
 
 /**
  * Build the HTTP runtime from server-only environment configuration.
- * Authentication is intentionally injected separately; this repository does
- * not yet contain an ODEI ID / OIDC session implementation.
+ * Authentication may be injected or wired to an externally operated OIDC
+ * issuer. This runtime does not implement ODEI ID login, token issuance or sessions.
  */
 export function createServerRuntime({ env = process.env, authenticate, PoolClass } = {}) {
   const allowedOrigins = parseAllowedOrigins(env.ADMIN_ALLOWED_ORIGINS ?? "");
@@ -42,6 +43,32 @@ export function createServerRuntime({ env = process.env, authenticate, PoolClass
   const registry = pool ? createPostgresRegistry(pool) : undefined;
   const authorize = pool ? createPostgresAuthorizer(pool) : undefined;
   const auditWriter = pool ? createPostgresAuditWriter(pool) : undefined;
+
+  const oidcIssuer = env.OIDC_ISSUER;
+  const oidcAudience = env.OIDC_AUDIENCE;
+  const oidcJwksUrl = env.OIDC_JWKS_URL;
+  const oidcConfigured = [oidcIssuer, oidcAudience, oidcJwksUrl, env.OIDC_REQUIRED_ACR, env.OIDC_REQUIRED_AMR]
+    .some((value) => typeof value === "string" && value.trim().length > 0);
+  const hasCompleteOidcConfig = [oidcIssuer, oidcAudience, oidcJwksUrl]
+    .every((value) => typeof value === "string" && value.trim().length > 0);
+
+  if (oidcConfigured && (!pool || !hasCompleteOidcConfig || typeof authenticate === "function")) {
+    throw new Error("OIDC authentication requires DATABASE_URL and a complete, non-conflicting OIDC configuration.");
+  }
+
+  const requiredAmr = typeof env.OIDC_REQUIRED_AMR === "string"
+    ? env.OIDC_REQUIRED_AMR.split(",").map((value) => value.trim()).filter(Boolean)
+    : [];
+  const resolvedAuthenticate = authenticate ?? (oidcConfigured
+    ? createOidcBearerAuthenticator({
+      issuer: oidcIssuer,
+      audience: oidcAudience,
+      jwksUrl: oidcJwksUrl,
+      requiredAcr: env.OIDC_REQUIRED_ACR || undefined,
+      requiredAmr,
+      pool,
+    })
+    : undefined);
   const readiness = async () => {
     if (!pool) return false;
     try {
@@ -53,7 +80,7 @@ export function createServerRuntime({ env = process.env, authenticate, PoolClass
   };
 
   const server = createAdminServer({
-    authenticate,
+    authenticate: resolvedAuthenticate,
     authorize,
     registry,
     auditWriter,

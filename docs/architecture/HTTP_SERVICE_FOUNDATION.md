@@ -8,6 +8,7 @@
 
 - `server/app.mjs` exports an injectable HTTP server factory.
 - `server/runtime.mjs` conditionally constructs the PostgreSQL pool, registry, RBAC and audit adapters from server-only `DATABASE_URL`/TLS settings. The process never reads database credentials from `VITE_*` variables. The pool is closed during graceful shutdown.
+- `server/adapters/oidc-authentication.mjs` verifies RS256 OIDC bearer JWTs against a trusted HTTPS JWKS endpoint on the issuer's origin, checks issuer/audience/time claims and requires the configured MFA ACR or AMR claim, then maps the token subject to an active administrator row. The browser API client accepts an in-memory token-provider callback and never persists tokens.
 - `GET /v1/health` is a minimal process liveness endpoint and does not claim dependency health.
 - `GET /v1/ready` returns ready only when the identity, authorization and registry adapters are present and the supplied dependency probe succeeds. The standalone entrypoint deliberately has no adapters, so readiness remains HTTP 503.
 - `GET /v1/admin/dashboard` and `GET /v1/admin/modules` require injected authentication and the `admin:read` permission check.
@@ -27,7 +28,7 @@
 npm run start:server
 ```
 
-The standalone process exposes liveness on `http://127.0.0.1:8080/v1/health`. Without `DATABASE_URL`, readiness remains closed and admin routes return `AUDIT_UNAVAILABLE`. With a valid server-only database URL, the runtime wires the PostgreSQL registry/RBAC/audit adapters and logs authentication-unavailable attempts, but readiness remains closed and admin routes remain unavailable until a real identity/session adapter is supplied.
+The standalone process exposes liveness on `http://127.0.0.1:8080/v1/health`. Without `DATABASE_URL`, readiness remains closed and admin routes return `AUDIT_UNAVAILABLE`. With a valid server-only database URL and complete OIDC configuration (`OIDC_ISSUER`, `OIDC_AUDIENCE`, `OIDC_JWKS_URL`, plus `OIDC_REQUIRED_ACR` or `OIDC_REQUIRED_AMR`), the runtime wires the PostgreSQL registry/RBAC/audit adapters and the OIDC MFA bearer verifier. Without those settings, identity remains unconfigured and readiness stays closed.
 
 ```bash
 npm test
@@ -37,9 +38,9 @@ Vitest exercises HTTP and adapter behavior with injected test doubles. The separ
 
 ## Explicitly not implemented
 
-- Session issuance/validation, ODEI ID, MFA/passkeys, ABAC policy evaluation, role-management workflows or CSRF session enforcement. RBAC and audit adapters are source code only and are not wired to a configured identity provider or database.
+- ODEI ID authorization-code login/callback, token issuance/refresh, browser session-cookie lifecycle, passkey enrollment/recovery, ABAC policy evaluation, role-management workflows or CSRF session enforcement. The OIDC adapter verifies externally issued bearer tokens only; it does not operate an identity provider.
 - A production/provisioned database, deployment-time `DATABASE_URL`, identity/session adapters, or migrations applied to an external database. The pool and read-only registry adapter can be configured at runtime but are not connected in this repository environment.
 - A configured persistent registry/authorization/audit service, jobs, approval workflows or queue/worker. The PostgreSQL adapters are not connected to a configured database.
-- Secret manager/KMS, Vercel API integration, environment synchronization, Demo Data lifecycle execution or production deployment.
+- Secret manager/KMS, Vercel API integration, environment synchronization, Demo Data lifecycle execution or production deployment. No OIDC issuer, audience, JWKS or MFA claim policy is configured in this repository environment.
 
 Do not deploy this foundation as an operational administrative API until those adapters and controls are implemented, configured, reviewed and independently tested. The current entrypoint intentionally fails closed rather than inventing authentication or returning local/mock module data. It does not inject the PostgreSQL audit writer or identity/registry adapters.

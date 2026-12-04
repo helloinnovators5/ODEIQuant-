@@ -1,5 +1,20 @@
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL?.replace(/\/$/, "");
 
+export type ApiAccessTokenProvider = () => string | null | Promise<string | null>;
+
+let accessTokenProvider: ApiAccessTokenProvider | null = null;
+
+/**
+ * Register an in-memory OIDC token provider from the host identity SDK.
+ * Tokens are never persisted by this API client.
+ */
+export function setApiAccessTokenProvider(provider: ApiAccessTokenProvider | null): void {
+  if (provider !== null && typeof provider !== "function") {
+    throw new TypeError("API access-token provider must be a function or null.");
+  }
+  accessTokenProvider = provider;
+}
+
 export class ApiError extends Error {
   constructor(message: string, public readonly status: number) {
     super(message);
@@ -51,6 +66,23 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
   const method = (init.method ?? "GET").toUpperCase();
   const headers = new Headers(init.headers);
   headers.set("Accept", "application/json");
+  headers.delete("Authorization");
+
+  if (accessTokenProvider) {
+    let accessToken: string | null;
+    try {
+      accessToken = await accessTokenProvider();
+    } catch {
+      throw new ApiError("Administrative identity token is unavailable.", 401);
+    }
+    if (accessToken !== null) {
+      if (typeof accessToken !== "string" || accessToken.length > 8_192
+        || !/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(accessToken)) {
+        throw new ApiError("Administrative identity token is invalid.", 401);
+      }
+      headers.set("Authorization", `Bearer ${accessToken}`);
+    }
+  }
 
   if (["POST", "PUT", "PATCH", "DELETE"].includes(method)) {
     headers.set("X-CSRF-Token", getCsrfToken());

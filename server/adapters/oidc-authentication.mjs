@@ -1,0 +1,132 @@
+import { createRemoteJWKSet, jwtVerify } from "jose";
+
+function validateConfig({ issuer, audience, jwksUrl, requiredAcr, requiredAmr }) {
+  if (typeof issuer !== "string" || typeof audience !== "string"
+    || audience.length < 1 || audience.length > 256
+    || typeof jwksUrl !== "string") {
+    throw new Error("OIDC issuer, audience and JWKS URL are required.");
+  }
+
+  let issuerUrl;
+  let jwks;
+  try {
+    issuerUrl = new URL(issuer);
+    jwks = new URL(jwksUrl);
+  } catch {
+    throw new Error("OIDC issuer and JWKS URL must be valid URLs.");
+  }
+
+  if (issuerUrl.protocol !== "https:" || jwks.protocol !== "https:"
+    || issuerUrl.username || issuerUrl.password || issuerUrl.search || issuerUrl.hash
+    || jwks.username || jwks.password || jwks.search || jwks.hash
+    || issuerUrl.origin !== jwks.origin) {
+    throw new Error("OIDC issuer and JWKS must use the same trusted HTTPS origin.");
+  }
+
+  if ((!requiredAcr || requiredAcr.length === 0)
+    && (!Array.isArray(requiredAmr) || requiredAmr.length === 0)) {
+    throw new Error("OIDC MFA policy requires OIDC_REQUIRED_ACR or OIDC_REQUIRED_AMR.");
+  }
+
+  if (requiredAcr !== undefined && (typeof requiredAcr !== "string" || requiredAcr.length > 256)) {
+    throw new Error("OIDC required ACR is invalid.");
+  }
+  if (!Array.isArray(requiredAmr)
+    || requiredAmr.some((value) => typeof value !== "string" || value.length < 1 || value.length > 80)) {
+    throw new Error("OIDC required AMR values are invalid.");
+  }
+
+  return { issuer, audience, jwksUrl, requiredAcr, requiredAmr };
+}
+
+/**
+ * Verifies an OIDC JWT bearer token and maps its trusted subject to an active
+ * administrator record. It never trusts identity or role IDs from the browser.
+ */
+export function createOidcBearerAuthenticator({
+  issuer,
+  audience,
+  jwksUrl,
+  requiredAcr,
+  requiredAmr = [],
+  pool,
+  jwks,
+  clockToleranceSeconds = 5,
+  maxTokenLifetimeSeconds = 3_600,
+} = {}) {
+  const config = validateConfig({ issuer, audience, jwksUrl, requiredAcr, requiredAmr });
+  if (!pool || typeof pool.query !== "function") {
+    throw new Error("A PostgreSQL pool with query() is required for OIDC administrator lookup.");
+  }
+  if (jwks !== undefined && typeof jwks !== "function") {
+    throw new Error("A JOSE-compatible JWKS resolver is required.");
+  }
+  if (!Number.isInteger(clockToleranceSeconds) || clockToleranceSeconds < 0 || clockToleranceSeconds > 30) {
+    throw new Error("OIDC clock tolerance must be between 0 and 30 seconds.");
+  }
+  if (!Number.isInteger(maxTokenLifetimeSeconds) || maxTokenLifetimeSeconds < 60 || maxTokenLifetimeSeconds > 3_600) {
+    throw new Error("OIDC maximum token lifetime must be between 60 and 3600 seconds.");
+  }
+
+  const keyResolver = jwks ?? createRemoteJWKSet(new URL(config.jwksUrl), {
+    timeoutDuration: 5_000,
+    cooldownDuration: 30_000,
+    cacheMaxAge: 300_000,
+  });
+
+  return async function authenticate(request) {
+    const authorization = request?.headers?.authorization;
+    if (typeof authorization !== "string" || authorization.length > 8_199) return null;
+    const match = /^Bearer ([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$/i.exec(authorization.trim());
+    if (!match) return null;
+
+    let payload;
+    try {
+      const verified = await jwtVerify(match[1], keyResolver, {
+        issuer: config.issuer,
+        audience: config.audience,
+        algorithms: ["RS256"],
+        clockTolerance: clockToleranceSeconds,
+      });
+      payload = verified.payload;
+    } catch {
+      return null;
+    }
+
+    const now = Math.floor(Date.now() / 1000);
+    if (typeof payload.sub !== "string" || payload.sub.length < 1 || payload.sub.length > 255
+      || typeof payload.exp !== "number" || !Number.isFinite(payload.exp) || payload.exp <= now
+      || typeof payload.iat !== "number" || !Number.isFinite(payload.iat)
+      || payload.iat > now + clockToleranceSeconds
+      || payload.exp <= payload.iat
+      || payload.exp - payload.iat > maxTokenLifetimeSeconds) {
+      return null;
+    }
+
+    if (payload.azp !== undefined && payload.azp !== config.audience) return null;
+    if (Array.isArray(payload.aud) && payload.aud.length > 1 && payload.azp !== config.audience) {
+      return null;
+    }
+    if (config.requiredAcr && payload.acr !== config.requiredAcr) return null;
+    if (config.requiredAmr.length > 0
+      && (!Array.isArray(payload.amr) || !config.requiredAmr.every((method) => payload.amr.includes(method)))) {
+      return null;
+    }
+
+    try {
+      const result = await pool.query(
+        `SELECT id
+           FROM control_plane.admin_users
+          WHERE external_subject = $1
+            AND active = TRUE
+          LIMIT 1`,
+        [payload.sub],
+      );
+      const admin = result.rows[0];
+      if (!admin || typeof admin.id !== "string") return null;
+      return { subject: payload.sub, adminUserId: admin.id };
+    } catch {
+      throw new Error("OIDC administrator lookup is unavailable.");
+    }
+  };
+}

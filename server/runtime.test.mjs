@@ -84,6 +84,44 @@ describe("server runtime wiring", () => {
     expect(lastPool.events[0].values[4]).toBe("failure");
   });
 
+  it("requires a complete database-backed OIDC configuration and explicit MFA policy", () => {
+    expect(() => createServerRuntime({
+      env: { OIDC_ISSUER: "https://identity.odeiquant.example/issuer" },
+    })).toThrow("complete, non-conflicting OIDC configuration");
+
+    expect(() => createServerRuntime({
+      env: {
+        DATABASE_URL: "postgres://odei:server-only-secret@127.0.0.1:5432/odei",
+        OIDC_ISSUER: "https://identity.odeiquant.example/issuer",
+        OIDC_AUDIENCE: "odei-quant-admin-api",
+        OIDC_JWKS_URL: "https://identity.odeiquant.example/issuer/jwks",
+      },
+      PoolClass: FakePool,
+    })).toThrow("MFA policy");
+  });
+
+  it("wires configured OIDC bearer authentication and audits invalid tokens", async () => {
+    await listen({
+      env: {
+        DATABASE_URL: "postgres://odei:server-only-secret@127.0.0.1:5432/odei",
+        OIDC_ISSUER: "https://identity.odeiquant.example/issuer",
+        OIDC_AUDIENCE: "odei-quant-admin-api",
+        OIDC_JWKS_URL: "https://identity.odeiquant.example/issuer/jwks",
+        OIDC_REQUIRED_ACR: "urn:odei:mfa",
+      },
+      PoolClass: FakePool,
+    });
+
+    const response = await fetch(`${baseUrl}/v1/admin/dashboard`, {
+      headers: { Authorization: "Bearer not.a.valid.token" },
+    });
+    expect(response.status).toBe(401);
+    expect((await response.json()).error.code).toBe("UNAUTHORIZED");
+    expect(lastPool.events).toHaveLength(1);
+    expect(lastPool.events[0].values[2]).toBe("admin.read.denied");
+    expect(lastPool.events[0].values[4]).toBe("denied");
+  });
+
   it("validates exact browser origins and rejects wildcard or insecure remote origins", () => {
     expect(() => createServerRuntime({
       env: { ADMIN_ALLOWED_ORIGINS: "*" },
