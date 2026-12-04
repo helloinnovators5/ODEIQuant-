@@ -24,6 +24,8 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install
+      - name: Audit installed dependency tree
+        run: npm audit --audit-level=moderate
       - name: Type-check
         run: npm run typecheck
       - name: Run registry tests
