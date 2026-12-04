@@ -9,7 +9,8 @@
     "preview": "vite preview --host 0.0.0.0",
     "typecheck": "tsc -b",
     "test": "vitest run",
-    "start:server": "node server/index.mjs"
+    "start:server": "node server/index.mjs",
+    "test:postgres-registry": "node --test server/adapters/postgres-registry.integration.mjs"
   },
   "dependencies": {
     "react": "^19.1.0",
