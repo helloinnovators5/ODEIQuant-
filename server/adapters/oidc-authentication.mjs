@@ -76,8 +76,8 @@ export function createOidcBearerAuthenticator({
 
   return async function authenticate(request) {
     const authorization = request?.headers?.authorization;
-    if (typeof authorization !== "string") return null;
-    const match = /^Bearer ([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$/.exec(authorization);
+    if (typeof authorization !== "string" || authorization.length > 8_199) return null;
+    const match = /^Bearer ([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$/i.exec(authorization.trim());
     if (!match) return null;
 
     let payload;
@@ -103,6 +103,7 @@ export function createOidcBearerAuthenticator({
       return null;
     }
 
+    if (payload.azp !== undefined && payload.azp !== config.audience) return null;
     if (Array.isArray(payload.aud) && payload.aud.length > 1 && payload.azp !== config.audience) {
       return null;
     }
