@@ -1,0 +1,126 @@
+import { useMemo, useState } from "react";
+import { modules, type ModuleStatus } from "./data/modules";
+
+type Page = "dashboard" | "modules" | "configuration" | "demo";
+
+const statusClass: Record<ModuleStatus, string> = {
+  "Not started": "muted",
+  "In progress": "blue",
+  Blocked: "red",
+  "In review": "amber",
+  "Verified built": "green",
+};
+
+function App() {
+  const [page, setPage] = useState<Page>("dashboard");
+  const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState("All statuses");
+
+  const verified = modules.filter((item) => item.status === "Verified built").length;
+  const remaining = modules.length - verified;
+  const progress = Math.round((verified / modules.length) * 100);
+
+  const visibleModules = useMemo(() => modules.filter((item) => {
+    const matchesQuery = `${item.id} ${item.name} ${item.division} ${item.responsibility}`.toLowerCase().includes(query.toLowerCase());
+    const matchesStatus = statusFilter === "All statuses" || item.status === statusFilter;
+    return matchesQuery && matchesStatus;
+  }), [query, statusFilter]);
+
+  const nav = [
+    { id: "dashboard" as const, label: "Overview", icon: "◫" },
+    { id: "modules" as const, label: "Module registry", icon: "▦" },
+    { id: "configuration" as const, label: "Configuration", icon: "⚙" },
+    { id: "demo" as const, label: "Demo data", icon: "◇" },
+  ];
+
+  return (
+    <div className="app-shell">
+      <aside className="sidebar">
+        <div className="brand-lockup">
+          <div className="brand-mark">OQ</div>
+          <div><strong>ODEI Quant</strong><span>PLATFORM CONTROL</span></div>
+        </div>
+        <div className="workspace-label">WORKSPACE</div>
+        <div className="workspace-switch"><span className="workspace-dot" /> ODEI Quant <span className="chevron">⌄</span></div>
+        <div className="nav-label">CONTROL PLANE</div>
+        <nav aria-label="Main navigation">
+          {nav.map((item) => (
+            <button key={item.id} className={`nav-item ${page === item.id ? "active" : ""}`} onClick={() => setPage(item.id)}>
+              <span className="nav-icon">{item.icon}</span>{item.label}
+              {item.id === "modules" && <span className="nav-count">24</span>}
+            </button>
+          ))}
+        </nav>
+        <div className="sidebar-bottom">
+          <div className="secure-note"><span className="secure-dot" /><div><strong>Safe mode</strong><small>Backend not connected</small></div></div>
+          <div className="user-chip"><div className="avatar">OA</div><div><strong>Platform Admin</strong><small>Access unverified</small></div><span className="chevron">⋯</span></div>
+        </div>
+      </aside>
+
+      <main className="main-area">
+        <header className="topbar">
+          <div className="breadcrumbs">ODEI Quant <span>/</span> {page === "dashboard" ? "Master Admin Dashboard" : page === "modules" ? "Module Registry" : page === "configuration" ? "Master Admin Console" : "Demo Data Manager"}</div>
+          <div className="topbar-right"><span className="environment-pill"><i /> DEVELOPMENT</span><span className="topbar-divider" /><span className="system-state"><i /> Services disconnected</span></div>
+        </header>
+
+        {page === "dashboard" && <section className="page-content">
+          <div className="page-heading"><div><div className="eyebrow">MASTER ADMIN DASHBOARD · MAD</div><h1>Platform overview</h1><p>Operational visibility across the ODEI Quant ecosystem.</p></div><div className="updated-label"><span className="pulse-dot" /> Registry baseline · v0.1.0</div></div>
+          <div className="notice"><span className="notice-icon">i</span><div><strong>Initial repository baseline</strong><p>This is a Vite frontend foundation. No module has been counted as built: verified completion requires working services and acceptance evidence.</p></div></div>
+          <div className="metrics-grid">
+            <Metric label="Total modules" value={String(modules.length).padStart(2, "0")} helper="OQ-01 through OQ-24" icon="▦" />
+            <Metric label="Verified built" value={String(verified).padStart(2, "0")} helper="Evidence-backed only" icon="✓" />
+            <Metric label="Remaining" value={String(remaining).padStart(2, "0")} helper="Not yet verified" icon="◷" />
+            <Metric label="Completion" value={`${progress}%`} helper="Verified / total modules" icon="↗" />
+          </div>
+          <div className="content-grid">
+            <div className="panel progress-panel"><div className="panel-heading"><div><h2>Build progress</h2><p>Verified module delivery</p></div><span className="subtle-tag">0 / 24 verified</span></div><div className="progress-track"><div style={{ width: `${progress}%` }} /></div><div className="progress-foot"><span>{verified} verified modules</span><strong>{remaining} remaining</strong></div><div className="divider" /><div className="milestone-list"><Milestone title="Vite application foundation" detail="Repository initialized · React + TypeScript" state="done" /><Milestone title="MAC / MAD interface baseline" detail="Navigation, module registry and status views" state="done" /><Milestone title="Identity, persistence and audit APIs" detail="Requires secure backend implementation" state="pending" /><Milestone title="Vercel sync and governed demo data" detail="Requires server-side integrations" state="pending" /></div></div>
+            <div className="panel health-panel"><div className="panel-heading"><div><h2>Control plane health</h2><p>Service connection status</p></div><span className="health-badge">Not connected</span></div><HealthRow label="Identity & access" detail="ODEI ID / MFA / RBAC" /><HealthRow label="Configuration service" detail="Secret manager and environment inventory" /><HealthRow label="Vercel sync worker" detail="Server-side deployment integration" /><HealthRow label="Demo data service" detail="Isolated synthetic datasets" /><HealthRow label="Audit & evidence" detail="Immutable administrative event trail" /></div>
+          </div>
+          <div className="panel table-panel"><div className="panel-heading"><div><h2>Module delivery status</h2><p>All 24 blueprint modules · latest registry snapshot</p></div><button className="text-button" onClick={() => setPage("modules")}>View full registry <span>→</span></button></div><ModuleTable rows={modules.slice(0, 6)} /></div>
+        </section>}
+
+        {page === "modules" && <section className="page-content">
+          <div className="page-heading"><div><div className="eyebrow">MASTER ADMIN DASHBOARD · MAD</div><h1>Module registry</h1><p>Track delivery, ownership and evidence for every ODEI Quant module.</p></div><span className="subtle-tag">24 modules · baseline</span></div>
+          <div className="notice"><span className="notice-icon">i</span><div><strong>Evidence-based status reporting</strong><p>Module status is intentionally unverified until implementation, automated tests and acceptance evidence are connected to this registry.</p></div></div>
+          <div className="filter-row"><input aria-label="Search modules" placeholder="Search by module, ID or responsibility…" value={query} onChange={(e) => setQuery(e.target.value)} /><select aria-label="Filter by status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}><option>All statuses</option><option>Not started</option><option>In progress</option><option>Blocked</option><option>In review</option><option>Verified built</option></select><span className="result-count">{visibleModules.length} of 24 modules</span></div>
+          <div className="panel table-panel"><ModuleTable rows={visibleModules} showDivision /></div>
+        </section>}
+
+        {page === "configuration" && <section className="page-content">
+          <div className="page-heading"><div><div className="eyebrow">MASTER ADMIN CONSOLE · MAC</div><h1>Configuration control</h1><p>Central inventory and governed synchronization of ODEI Quant configuration.</p></div><span className="health-badge">Backend required</span></div>
+          <div className="notice warning"><span className="notice-icon">!</span><div><strong>Configuration writes are locked</strong><p>The secure configuration API, identity checks, approvals, secret manager and Vercel worker are not yet connected. No credentials are stored or exposed in this frontend.</p></div></div>
+          <div className="metrics-grid config-metrics"><Metric label="Environment inventory" value="0" helper="Awaiting server-side discovery" icon="▤" /><Metric label="Vercel targets" value="0" helper="No project mapping connected" icon="⇄" /><Metric label="Pending approvals" value="—" helper="Approval workflow not connected" icon="◷" /><Metric label="Last sync" value="—" helper="No sync worker connected" icon="↻" /></div>
+          <div className="panel table-panel"><div className="panel-heading"><div><h2>Environment variable governance</h2><p>Secret values must remain server-side and must never be bundled into Vite assets.</p></div><span className="subtle-tag">Inventory pending</span></div><div className="empty-state"><div className="empty-icon">⌘</div><strong>No environment inventory connected</strong><p>When the backend is ready, MAC will display variable name, owner, classification, scope, secret reference, Vercel target and synchronization evidence. Secret values will remain masked.</p></div></div>
+          <div className="panel security-panel"><strong>Security boundary</strong><p>Only public browser settings may use the <code>VITE_</code> prefix. Database URLs, API secrets, signing keys and Vercel tokens belong in the server-side secret manager. Vite embeds <code>VITE_</code> values in client bundles.</p></div>
+        </section>}
+
+        {page === "demo" && <section className="page-content">
+          <div className="page-heading"><div><div className="eyebrow">MASTER ADMIN CONSOLE · MAC</div><h1>Demo data manager</h1><p>Govern synthetic datasets used for isolated autonomous testing.</p></div><span className="health-badge">Safely disabled</span></div>
+          <div className="notice"><span className="notice-icon">i</span><div><strong>Demo data is OFF by default</strong><p>Controls remain locked until identity, audit, persistence and the isolated demo-data service are implemented and verified.</p></div></div>
+          <div className="demo-state-card"><div className="demo-state-icon">◇</div><div className="demo-state-copy"><span className="eyebrow">GLOBAL DEMO DATA STATE</span><h2>OFF</h2><p>No synthetic dataset is currently enabled by this frontend.</p></div><span className="off-pill">DISABLED</span></div>
+          <div className="panel table-panel"><div className="panel-heading"><div><h2>Governance controls</h2><p>Every action must be permission-checked and audit logged.</p></div><span className="subtle-tag">Locked</span></div><div className="control-list"><ControlRow title="Turn ON / Turn OFF" detail="Enable or disable demo data for an approved scope." /><ControlRow title="Hide / Show" detail="Control demo data visibility without deleting datasets." /><ControlRow title="Seed / Reset" detail="Create or restore approved synthetic test fixtures." /><ControlRow title="Remove" detail="Permanently remove a dataset after confirmation and audit." /></div></div>
+          <div className="security-panel"><strong>Isolation requirement</strong><p>Demo datasets must never touch real customer accounts, production financial records, customer funds, broker credentials or live execution. All demo operations require scoped permissions and an immutable audit trail.</p></div>
+        </section>}
+        <footer className="footer"><span>ODEI QUANT · OIPTECH</span><span>Vite + React + TypeScript · v0.1.0 · Initial foundation</span></footer>
+      </main>
+    </div>
+  );
+}
+
+function Metric({ label, value, helper, icon }: { label: string; value: string; helper: string; icon: string }) {
+  return <div className="metric-card"><div className="metric-top"><span>{label}</span><i>{icon}</i></div><strong>{value}</strong><small>{helper}</small></div>;
+}
+function Milestone({ title, detail, state }: { title: string; detail: string; state: "done" | "pending" }) {
+  return <div className="milestone"><span className={`milestone-icon ${state}`}>{state === "done" ? "✓" : "·"}</span><div><strong>{title}</strong><small>{detail}</small></div><span className={`milestone-state ${state}`}>{state === "done" ? "BASELINE" : "PENDING"}</span></div>;
+}
+function HealthRow({ label, detail }: { label: string; detail: string }) {
+  return <div className="health-row"><div><strong>{label}</strong><small>{detail}</small></div><span className="service-off"><i /> Offline</span></div>;
+}
+function ControlRow({ title, detail }: { title: string; detail: string }) {
+  return <div className="control-row"><div><strong>{title}</strong><small>{detail}</small></div><span className="locked-label">LOCKED <span>⌑</span></span></div>;
+}
+function ModuleTable({ rows, showDivision = false }: { rows: typeof modules; showDivision?: boolean }) {
+  return <div className="table-scroll"><table><thead><tr><th>MODULE</th><th>RESPONSIBILITY</th>{showDivision && <th>DIVISION</th>}<th>STATUS</th></tr></thead><tbody>{rows.map((item) => <tr key={item.id}><td><span className="module-id">{item.id}</span><strong>{item.name}</strong></td><td className="responsibility">{item.responsibility}</td>{showDivision && <td className="division-cell">{item.division}</td>}<td><span className={`status-pill ${statusClass[item.status]}`}><i />{item.status}</span></td></tr>)}</tbody></table>{rows.length === 0 && <div className="empty-state compact">No modules match the current filters.</div>}</div>;
+}
+
+export default App;
