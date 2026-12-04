@@ -120,6 +120,11 @@ All 24 modules currently have the registry status **Not started**. This reflects
 
 ## Automated verification evidence
 
+Latest audited MAC configuration and Demo Data read APIs are PR #51, head commit `35b77ff4f76262182a7dd8f794d261467d7e2ad4` (merged to `main` as `1ef9deffc137be5626d1a48033760e2a00b0064d`):
+- [Vite CI #47425035709](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47425035709) — **success**. All 111 tests across 15 files passed; npm audit, TypeScript checks and production frontend build passed.
+- [PostgreSQL 16 migration/adapter CI #47425035571](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47425035571) — **success**. Migration serialization/repeatability, checksum/ledger invariants, current change-request service integration, configuration metadata adapter and synthetic demo-data adapter passed against ephemeral PostgreSQL.
+- [CodeQL #47425035557](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47425035557) — **success**.
+
 Latest browser OIDC Authorization Code + PKCE client is PR #42, head commit `ff5c5e18d2f205617de566618c65026bf65ebe31` (merged to `main` as `37c94ee1d7372202bf99ce229753415acd98389b`):
 - [Vite CI #47422426070](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47422426070) — **success**. All 83 tests across 12 files passed; npm audit, TypeScript checks and production frontend build passed.
 - [PostgreSQL 16 migration/adapter CI #47422426188](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47422426188) — **success**. Migration serialization/repeatability, schema invariants and registry/RBAC/OIDC/audit integration passed against ephemeral PostgreSQL.
