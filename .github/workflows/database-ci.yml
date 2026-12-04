@@ -33,13 +33,17 @@ jobs:
           --health-retries 10
     steps:
       - uses: actions/checkout@v7
-      - name: Install PostgreSQL client
-        run: sudo apt-get update && sudo apt-get install --yes postgresql-client
       - name: Apply control-plane migration
         env:
           PGPASSWORD: test_only_password
-        run: psql -h localhost -U odei_test -d odei_control_plane_test -v ON_ERROR_STOP=1 -f database/migrations/001_control_plane_foundation.sql
+        run: |
+          docker run --rm --network host -e PGPASSWORD postgres:16-alpine \
+            psql -h 127.0.0.1 -U odei_test -d odei_control_plane_test \
+            -v ON_ERROR_STOP=1 -f /dev/stdin < database/migrations/001_control_plane_foundation.sql
       - name: Verify schema invariants
         env:
           PGPASSWORD: test_only_password
-        run: psql -h localhost -U odei_test -d odei_control_plane_test -v ON_ERROR_STOP=1 -f database/tests/001_control_plane_foundation.test.sql
+        run: |
+          docker run --rm --network host -e PGPASSWORD postgres:16-alpine \
+            psql -h 127.0.0.1 -U odei_test -d odei_control_plane_test \
+            -v ON_ERROR_STOP=1 -f /dev/stdin < database/tests/001_control_plane_foundation.test.sql
