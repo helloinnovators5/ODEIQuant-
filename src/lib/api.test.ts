@@ -124,6 +124,49 @@ describe("administrative API client fail-closed behavior", () => {
     expect(init.credentials).toBe("include");
   });
 
+  it("sends an in-memory OIDC bearer token without persisting it", async () => {
+    vi.stubEnv("VITE_API_BASE_URL", "https://api.example.test");
+    vi.resetModules();
+    const { apiRequest: request, setApiAccessTokenProvider } = await import("./api");
+    const token = "header.payload.signature";
+    setApiAccessTokenProvider(async () => token);
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ totalModules: 24 }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    try {
+      await expect(request("/v1/admin/dashboard")).resolves.toEqual({ totalModules: 24 });
+      const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+      expect(new Headers(init.headers).get("Authorization")).toBe(`Bearer ${token}`);
+      expect(init.credentials).toBe("include");
+    } finally {
+      setApiAccessTokenProvider(null);
+    }
+  });
+
+  it("rejects invalid or unavailable identity tokens before network access", async () => {
+    vi.stubEnv("VITE_API_BASE_URL", "https://api.example.test");
+    vi.resetModules();
+    const { apiRequest: request, setApiAccessTokenProvider } = await import("./api");
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+
+    try {
+      setApiAccessTokenProvider(() => "not-a-jwt");
+      await expect(request("/v1/admin/dashboard"))
+        .rejects.toMatchObject({ name: "ApiError", status: 401 });
+
+      setApiAccessTokenProvider(() => { throw new Error("sensitive SDK details"); });
+      await expect(request("/v1/admin/dashboard"))
+        .rejects.toMatchObject({ name: "ApiError", status: 401 });
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally {
+      setApiAccessTokenProvider(null);
+    }
+  });
+
   it("blocks mutations before network access when the CSRF token is absent", async () => {
     vi.stubEnv("VITE_API_BASE_URL", "https://api.example.test");
     vi.resetModules();
