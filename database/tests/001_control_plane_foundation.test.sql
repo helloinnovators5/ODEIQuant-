@@ -116,12 +116,54 @@ BEGIN
 END;
 $$;
 
--- Approval is rejected once the request is no longer awaiting approval.
+-- Approval insertion applies its immutable decision to the request state.
+DO $
+DECLARE current_state text;
+BEGIN
+  SELECT state INTO current_state FROM control_plane.change_requests
+    WHERE id = '00000000-0000-0000-0000-000000000020';
+  IF current_state <> 'approved' THEN
+    RAISE EXCEPTION 'approval decision did not advance request state';
+  END IF;
+END;
+$;
+
+-- State transitions cannot skip execution or move backwards.
+DO $
+BEGIN
+  BEGIN
+    UPDATE control_plane.change_requests
+      SET state = 'completed', updated_at = now()
+      WHERE id = '00000000-0000-0000-0000-000000000020';
+    RAISE EXCEPTION 'state machine allowed approved -> completed';
+  EXCEPTION WHEN check_violation THEN
+    NULL;
+  END;
+END;
+$;
+
 UPDATE control_plane.change_requests
-  SET state = 'approved', updated_at = now()
+  SET state = 'executing', updated_at = now()
+  WHERE id = '00000000-0000-0000-0000-000000000020';
+UPDATE control_plane.change_requests
+  SET state = 'completed', updated_at = now()
   WHERE id = '00000000-0000-0000-0000-000000000020';
 
-DO $$
+DO $
+BEGIN
+  BEGIN
+    UPDATE control_plane.change_requests
+      SET state = 'executing', updated_at = now()
+      WHERE id = '00000000-0000-0000-0000-000000000020';
+    RAISE EXCEPTION 'state machine allowed completed -> executing';
+  EXCEPTION WHEN check_violation THEN
+    NULL;
+  END;
+END;
+$;
+
+-- Approval is rejected once the request is no longer awaiting approval.
+DO $
 BEGIN
   BEGIN
     INSERT INTO control_plane.approvals
@@ -136,7 +178,34 @@ BEGIN
     NULL;
   END;
 END;
-$$;
+$;
+
+-- Rejection decisions are also recorded immutably and applied to request state.
+INSERT INTO control_plane.change_requests
+  (id, requester_id, operation, target_reference, request_fingerprint, change_reason, payload)
+VALUES
+  ('00000000-0000-0000-0000-000000000021',
+   '00000000-0000-0000-0000-000000000010',
+   'environment.update', 'development/project-b',
+   repeat('c', 64), 'Test rejected request state transition',
+   '{"variable":"OTHER_API_URL","environment":"development"}'::jsonb);
+INSERT INTO control_plane.approvals
+  (id, change_request_id, approver_id, request_fingerprint, decision, reason)
+VALUES
+  ('00000000-0000-0000-0000-000000000034',
+   '00000000-0000-0000-0000-000000000021',
+   '00000000-0000-0000-0000-000000000011',
+   repeat('c', 64), 'rejected', 'Rejected by independent approver');
+DO $
+DECLARE current_state text;
+BEGIN
+  SELECT state INTO current_state FROM control_plane.change_requests
+    WHERE id = '00000000-0000-0000-0000-000000000021';
+  IF current_state <> 'rejected' THEN
+    RAISE EXCEPTION 'rejection decision did not advance request state';
+  END IF;
+END;
+$;
 
 -- Module evidence and audit history are append-only.
 DO $$
