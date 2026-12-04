@@ -32,6 +32,8 @@ This repository was empty when work began. The initial commit establishes a Vite
 - Vercel sync: not implemented. No Vercel token or secret is stored in the browser.
 - Demo data: OFF by default; lifecycle controls are represented but locked pending a secure backend.
 - Identity, persistence, audit, approvals and autonomous test orchestration: not connected.
+- Administrative API client: typed endpoints are defined; state-changing requests fail closed unless a server-issued CSRF token is present.
+- Session contract: secure HttpOnly host-only cookie plus CSRF validation and trusted-origin enforcement are specified; no identity provider is connected yet.
 - No production deployment or environment mutation is performed by this frontend.
 
 ## Architecture and security boundaries
