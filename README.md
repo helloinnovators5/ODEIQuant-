@@ -37,12 +37,12 @@ Read the [documentation index](docs/README.md) and [current implementation statu
 - MAC: configuration inventory interface and typed API contracts exist, but privileged writes are locked.
 - Vercel sync: no worker or live integration is implemented.
 - Demo Data: interface and API contract exist; lifecycle operations are not operational and remain locked.
-- Identity, persistence, audit, approvals, secret manager/KMS and autonomous test orchestration are not connected.
-- The administrative API client is a browser-side contract; a separate fail-closed Node HTTP foundation and read-only PostgreSQL registry adapter source now exist, but no identity provider or database connection is configured and the service is not an operational admin API.
+- Identity provider/session/MFA, configured persistence and audit, approvals, secret manager/KMS and autonomous test orchestration are not connected.
+- The administrative API client is a browser-side contract; a fail-closed Node HTTP foundation and conditionally wired PostgreSQL registry/RBAC/audit adapters now exist, but no identity provider or database connection is configured and the service is not an operational admin API.
 - No production deployment, production environment mutation, live trading or customer-fund operation is enabled by this frontend baseline.
 
 
-The initial HTTP service boundary and its test status are documented in [HTTP Service Foundation](docs/architecture/HTTP_SERVICE_FOUNDATION.md). The standalone server exposes liveness only; readiness and administrative reads remain closed until real identity, authorization and authoritative-registry adapters are implemented.
+The initial HTTP service boundary and its test status are documented in [HTTP Service Foundation](docs/architecture/HTTP_SERVICE_FOUNDATION.md). The standalone server exposes liveness only by default; readiness and administrative reads remain closed until a real identity/session adapter and configured authoritative database are supplied.
 
 ## Architecture and security boundaries
 

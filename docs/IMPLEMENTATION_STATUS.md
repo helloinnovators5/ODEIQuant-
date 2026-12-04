@@ -57,10 +57,11 @@ A first server-side HTTP boundary is now implemented under `server/` and documen
 - A PostgreSQL RBAC resolver maps a validated external identity subject to an active admin account, assigned roles and explicit permission rows; missing or malformed identity inputs deny access and database failures fail closed. It is not wired to an identity provider or configured database. PostgreSQL CI verifies active assigned users are allowed, inactive users are denied and unassigned permissions are denied.
 - A PostgreSQL audit writer inserts append-only events, validates actor/action/target/outcome/request identifiers, recursively redacts sensitive metadata keys and enforces an 8 KiB metadata limit. It returns the persisted event ID/time and fails closed on persistence errors. PostgreSQL integration CI verifies redaction and that database-level UPDATE is rejected. It is not wired to a configured database or to privileged operations yet.
 - The HTTP factory now requires an audit-writer adapter for admin reads and records successful reads plus denied/failed authentication and authorization attempts before responding. Audit failure returns `AUDIT_UNAVAILABLE` and no admin data is returned. The standalone entrypoint intentionally does not inject this adapter, so it remains unavailable.
+- `server/runtime.mjs` now conditionally wires the PostgreSQL pool, registry, RBAC resolver and audit writer when a server-only `DATABASE_URL` is supplied, and closes the pool during graceful shutdown. No database URL is configured in this repository environment, and the standalone entrypoint still has no identity/session adapter; therefore readiness remains closed and administrative reads remain unavailable.
 - PostgreSQL migration CI now runs the adapter against the ephemeral PostgreSQL 16 database after applying all migrations. The integration test verifies the 24 seeded module records, stable ordering, current-version evidence filtering and pooled-client release. It does not provision or contact an external database.
 - Vitest integration tests exercise liveness, readiness, missing adapters, authentication, authorization, dashboard calculation, module filtering, evidence enforcement, response projection, error sanitization and origin allowlisting.
 
-**Boundary:** these are HTTP service primitives and PostgreSQL registry/RBAC/audit adapter sources, not a deployed or operational admin backend. There is no concrete identity provider, session/CSRF implementation, configured database connection, ABAC policy runtime, audit writer wired to the standalone service, queue/worker, KMS, Vercel integration or production deployment. The standalone process intentionally leaves readiness closed and administrative reads unavailable until those dependencies are implemented and configured.
+**Boundary:** these are HTTP service primitives and conditionally wired PostgreSQL registry/RBAC/audit adapters, not a deployed or operational admin backend. There is no concrete identity provider, session/CSRF implementation, configured database connection, ABAC policy runtime, queue/worker, KMS, Vercel integration or production deployment. The standalone process intentionally leaves readiness closed and administrative reads unavailable until those dependencies are implemented and configured.
 
 ## PostgreSQL control-plane schema foundation
 
@@ -112,6 +113,10 @@ All 24 modules currently have the registry status **Not started**. This reflects
 | OQ-24 | Institutional & White Label | Not started |
 
 ## Automated verification evidence
+
+Latest mandatory HTTP audit verification is PR #36, head commit `1e49fb88c2be2c9bc776f7deb51877395b876058` (merged to `main` as `2de9d6a8d7ce2032103babb3317f7074f1b6e132`):
+- [Vite CI #47418553912](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47418553912) — **success**. All 55 tests across eight files passed; npm audit, type-check and frontend production build passed.
+- [CodeQL #47418553798](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47418553798) — **success**.
 
 Latest PostgreSQL audit writer verification is PR #35, head commit `3ddf47ca0b438e705c9e5a301ce7356a7c2c7690` (merged to `main` as `c11e527606e1ea4671965e27c85df9fc46f9b9a3`):
 - [PostgreSQL 16 migration, registry, RBAC and audit integration #47417914724](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47417914724) — **success**. The ephemeral database test wrote an audit event, verified recursive sensitive-field redaction, and confirmed database-level UPDATE rejection.

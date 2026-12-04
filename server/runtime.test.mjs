@@ -1,0 +1,100 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { createServerRuntime } from "./runtime.mjs";
+
+let runtime;
+let baseUrl;
+let lastPool;
+
+class FakePool {
+  constructor(options) {
+    this.options = options;
+    this.events = [];
+    lastPool = this;
+    this.ended = false;
+  }
+
+  async query(sql) {
+    if (sql === "SELECT 1 AS healthy") return { rows: [{ healthy: 1 }] };
+    throw new Error("Unexpected pool query");
+  }
+
+  async connect() {
+    return {
+      query: async (sql, values) => {
+        this.events.push({ sql, values });
+        return { rows: [{ id: values[0], occurred_at: new Date("2026-12-04T00:00:00.000Z") }] };
+      },
+      release() {},
+    };
+  }
+
+  async end() {
+    this.ended = true;
+  }
+}
+
+async function listen(options = {}) {
+  runtime = createServerRuntime(options);
+  await new Promise((resolve) => runtime.server.listen(0, "127.0.0.1", resolve));
+  baseUrl = `http://127.0.0.1:${runtime.server.address().port}`;
+}
+
+afterEach(async () => {
+  if (runtime?.server.listening) {
+    await new Promise((resolve, reject) => runtime.server.close((error) => error ? reject(error) : resolve()));
+  }
+  await runtime?.close();
+  lastPool = undefined;
+});
+
+describe("server runtime wiring", () => {
+  it("keeps admin routes unavailable when DATABASE_URL is not configured", async () => {
+    await listen({ env: {} });
+    const health = await fetch(`${baseUrl}/v1/health`);
+    expect(health.status).toBe(200);
+
+    const ready = await fetch(`${baseUrl}/v1/ready`);
+    expect(ready.status).toBe(503);
+
+    const admin = await fetch(`${baseUrl}/v1/admin/dashboard`);
+    expect(admin.status).toBe(503);
+    expect((await admin.json()).error.code).toBe("AUDIT_UNAVAILABLE");
+  });
+
+  it("wires PostgreSQL registry, RBAC and audit adapters without inventing identity", async () => {
+    await listen({
+      env: {
+        DATABASE_URL: "postgres://odei:server-only-secret@127.0.0.1:5432/odei",
+      },
+      PoolClass: FakePool,
+    });
+
+    const ready = await fetch(`${baseUrl}/v1/ready`);
+    expect(ready.status).toBe(503);
+    expect(await ready.json()).toEqual({ status: "not_ready" });
+
+    const admin = await fetch(`${baseUrl}/v1/admin/dashboard`);
+    expect(admin.status).toBe(503);
+    expect((await admin.json()).error.code).toBe("AUTHENTICATION_UNAVAILABLE");
+
+    expect(lastPool.options.connectionString).toBe("postgres://odei:server-only-secret@127.0.0.1:5432/odei");
+    expect(lastPool.events).toHaveLength(1);
+    expect(lastPool.events[0].sql).toContain("INSERT INTO control_plane.audit_events");
+    expect(lastPool.events[0].values[2]).toBe("admin.authentication.unavailable");
+    expect(lastPool.events[0].values[4]).toBe("failure");
+  });
+
+  it("validates exact browser origins and rejects wildcard or insecure remote origins", () => {
+    expect(() => createServerRuntime({
+      env: { ADMIN_ALLOWED_ORIGINS: "*" },
+    })).toThrow("invalid origin");
+
+    expect(() => createServerRuntime({
+      env: { ADMIN_ALLOWED_ORIGINS: "http://admin.example.test" },
+    })).toThrow("exact HTTPS origins");
+
+    expect(() => createServerRuntime({
+      env: { ADMIN_ALLOWED_ORIGINS: "https://admin.example.test/path" },
+    })).toThrow("exact HTTPS origins");
+  });
+});

@@ -1,4 +1,4 @@
-import { createAdminServer } from "./app.mjs";
+import { createServerRuntime } from "./runtime.mjs";
 
 function readPort(value) {
   if (value === undefined || value === "") return 8080;
@@ -12,7 +12,8 @@ function readPort(value) {
 
 const port = readPort(process.env.PORT);
 const host = process.env.HOST || "127.0.0.1";
-const server = createAdminServer();
+const runtime = createServerRuntime();
+const { server } = runtime;
 
 server.requestTimeout = 10_000;
 server.headersTimeout = 12_000;
@@ -20,12 +21,18 @@ server.keepAliveTimeout = 5_000;
 
 server.listen(port, host, () => {
   process.stdout.write(`ODEI Quant API foundation listening on ${host}:${port}.\n`);
-  process.stdout.write("Readiness remains closed until authenticated identity, authorization and registry adapters are explicitly wired.\n");
+  process.stdout.write("Administrative readiness requires a configured PostgreSQL database and an injected authenticated identity adapter.\n");
 });
 
 function shutdown(signal) {
   process.stdout.write(`Received ${signal}; closing HTTP listener.\n`);
-  server.close((error) => {
+  server.close(async (error) => {
+    try {
+      await runtime.close();
+    } catch {
+      process.stderr.write("Database pool shutdown failed.\n");
+      process.exitCode = 1;
+    }
     if (error) {
       process.stderr.write("HTTP listener shutdown failed.\n");
       process.exitCode = 1;
