@@ -1,6 +1,6 @@
 # ODEI Quant V2.0 — implementation traceability
 
-This register translates the ODEI Quant Version 2.0 platform blueprint into repository-level acceptance work. It is a planning record, not proof that integrations are already operational.
+This concise register translates the ODEI Quant Version 2.0 control-plane requirements into repository-level acceptance work. It is a planning record, not proof that integrations are already operational. The complete original Version 1.0 scope and every OQ-01–OQ-24 acceptance obligation are preserved in the [complete blueprint text](BLUEPRINT_SOURCE_TEXT.md) and [master requirements/acceptance register](REQUIREMENTS_TRACEABILITY_MASTER.md). Use the master register as the complete requirements baseline; this file is a focused MAC/MAD supplement.
 
 **Live status report:** See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) for the current repository snapshot, per-module statuses, CI evidence and outstanding integrations.
 
