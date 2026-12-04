@@ -52,7 +52,7 @@ A first server-side HTTP boundary is now implemented under `server/` and documen
 - Public liveness is separated from readiness. The standalone entrypoint binds to loopback by default; readiness returns 503 until explicit identity, authorization and registry adapters and a successful dependency probe are supplied.
 - Administrative dashboard and module reads require injected authentication plus an explicit `admin:read` authorization decision. Missing adapters, failed dependencies, malformed registries and adapter exceptions fail closed with sanitized responses.
 - The registry response must contain the 24 unique canonical module IDs. A `Verified built` status is accepted only when the record contains all six required evidence categories with valid outcomes, references and timestamps. The HTTP layer allowlists response fields and does not serialize arbitrary adapter properties.
-- Request correlation IDs, no-store caching, baseline security headers and exact CORS origin allowlisting are implemented.
+- Request correlation IDs, no-store caching, baseline security headers and exact CORS origin allowlisting are implemented. Strict CORS preflight supports only allowlisted origins, GET/OPTIONS and Authorization/Accept headers; mutation methods and unknown headers are rejected.
 - A read-only PostgreSQL adapter queries the module registry and current-version evidence in one repeatable-read transaction. Remote database connections require verified TLS. The pool is not wired into the standalone entrypoint and no database URL or external database has been configured.
 - A PostgreSQL RBAC resolver maps a validated external identity subject to an active admin account, assigned roles and explicit permission rows; missing or malformed identity inputs deny access and database failures fail closed. It is not wired to an identity provider or configured database. PostgreSQL CI verifies active assigned users are allowed, inactive users are denied and unassigned permissions are denied.
 - A PostgreSQL audit writer inserts append-only events, validates actor/action/target/outcome/request identifiers, recursively redacts sensitive metadata keys and enforces an 8 KiB metadata limit. It returns the persisted event ID/time and fails closed on persistence errors. PostgreSQL integration CI verifies redaction and that database-level UPDATE is rejected. It is not wired to a configured database or to privileged operations yet.
@@ -115,6 +115,10 @@ All 24 modules currently have the registry status **Not started**. This reflects
 | OQ-24 | Institutional & White Label | Not started |
 
 ## Automated verification evidence
+
+Latest strict CORS preflight support is PR #45, head commit `9cf7e362dd72499f8c8dc5951501a5462941adf6` (merged to `main` as `20d2040b2f314f2ade6d4eb127bd5b94d5b718e0`):
+- [Vite CI #47422943741](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47422943741) — **success**. All 86 tests across 12 files passed; npm audit, TypeScript checks and production frontend build passed.
+- [CodeQL #47422943940](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47422943940) — **success**.
 
 Latest browser OIDC Authorization Code + PKCE client is PR #42, head commit `ff5c5e18d2f205617de566618c65026bf65ebe31` (merged to `main` as `37c94ee1d7372202bf99ce229753415acd98389b`):
 - [Vite CI #47422426070](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47422426070) — **success**. All 83 tests across 12 files passed; npm audit, TypeScript checks and production frontend build passed.
