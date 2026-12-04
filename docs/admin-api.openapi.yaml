@@ -159,6 +159,7 @@ paths:
         records, customer funds, broker credentials and live execution are out
         of scope. Remove must require a separate confirmation/approval policy.
       parameters:
+        - $ref: "#/components/parameters/CsrfToken"
         - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
         required: true
