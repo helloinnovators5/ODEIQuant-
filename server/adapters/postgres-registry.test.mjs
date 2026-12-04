@@ -34,6 +34,14 @@ describe("PostgreSQL registry adapter", () => {
       PoolClass: CapturePool,
     })).toThrow("DATABASE_SSL_MODE=verify-full");
 
+    expect(() => createPostgresPool({
+      env: {
+        DATABASE_URL: "postgres://user:secret@db.example.test/odei?sslmode=disable",
+        DATABASE_SSL_MODE: "verify-full",
+      },
+      PoolClass: CapturePool,
+    })).toThrow("verified TLS");
+
     const remote = createPostgresPool({
       env: {
         DATABASE_URL: "postgres://user:secret@db.example.test/odei",
