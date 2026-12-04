@@ -264,12 +264,12 @@ CREATE TABLE demo_data.operations (
 );
 
 CREATE FUNCTION control_plane.reject_history_mutation()
-RETURNS trigger LANGUAGE plpgsql AS $$
+RETURNS trigger LANGUAGE plpgsql AS $history$
 BEGIN
   RAISE EXCEPTION 'append-only record: % is prohibited', TG_OP
     USING ERRCODE = '55000';
 END;
-$;
+$history$;
 
 CREATE TRIGGER module_evidence_append_only
   BEFORE UPDATE OR DELETE ON control_plane.module_evidence
