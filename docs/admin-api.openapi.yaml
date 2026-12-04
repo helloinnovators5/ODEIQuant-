@@ -121,6 +121,34 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "503": { $ref: "#/components/responses/ServiceUnavailable" }
+  /v1/admin/change-requests:
+    get:
+      tags: [Change Requests]
+      summary: Read the bounded change-request approval queue
+      description: Requires admin:change_request:read. Payloads, secret references and idempotency keys are not returned.
+      parameters:
+        - name: state
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [awaiting-approval, approved, rejected, cancelled, completed, failed]
+      responses:
+        "200":
+          description: Up to 100 sanitized change-request summaries.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    maxItems: 100
+                    items: { $ref: "#/components/schemas/ChangeRequestSummary" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
   /v1/admin/configuration/sync-requests:
     post:
       tags: [Configuration]
@@ -304,11 +332,26 @@ components:
         synthetic: { type: boolean, const: true }
         state: { type: string, enum: [ready, hidden, disabled, seeding, resetting, removing, failed] }
         createdAt: { type: string, format: date-time }
+    ChangeRequestSummary:
+      type: object
+      required: [id, requesterId, operation, targetReference, requestFingerprint, changeReason, state, createdAt, updatedAt, approvalCount]
+      properties:
+        id: { type: string, format: uuid }
+        requesterId: { type: string, format: uuid }
+        operation: { type: string }
+        targetReference: { type: string }
+        requestFingerprint: { type: string, pattern: "^[a-f0-9]{64}$" }
+        changeReason: { type: string }
+        state: { type: string, enum: [awaiting-approval, approved, rejected, cancelled, completed, failed] }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        approvalCount: { type: integer, minimum: 0 }
+        latestDecision: { type: string, enum: [approved, rejected] }
     Operation:
       type: object
       required: [operationId, state, acceptedAt]
       properties:
         operationId: { type: string }
-        state: { type: string, enum: [queued, awaiting-approval, running, succeeded, failed, rejected] }
+        state: { type: string, enum: [queued, awaiting-approval, running, succeeded, failed, rejected, approved, cancelled] }
         acceptedAt: { type: string, format: date-time }
         auditEventId: { type: string }
