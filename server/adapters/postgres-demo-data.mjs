@@ -18,8 +18,10 @@ export function createPostgresDemoDataRegistry(pool) {
                   created_at
              FROM demo_data.datasets
             WHERE removed_at IS NULL
-            ORDER BY created_at DESC, id ASC`,
+            ORDER BY created_at DESC, id ASC
+            LIMIT 1001`,
         );
+        if (result.rows.length > 1_000) throw new Error("Demo-data inventory exceeds the supported dataset limit.");
 
         const datasets = result.rows.map((row) => {
           if (typeof row.id !== "string"
