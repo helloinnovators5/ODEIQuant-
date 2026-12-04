@@ -12,7 +12,7 @@ function getCsrfToken(): string {
     ? null
     : document.querySelector<HTMLMetaElement>('meta[name="odei-csrf-token"]')?.content;
 
-  if (!token) {
+  if (!token || token.length < 16 || token.length > 512) {
     throw new ApiError("Administrative session protection is unavailable. Refresh your authenticated session.", 403);
   }
   return token;
@@ -23,13 +23,25 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
     throw new ApiError("API is not configured. Set VITE_API_BASE_URL to the trusted ODEI Quant service.", 503);
   }
 
+  let baseUrl: URL;
+  try {
+    baseUrl = new URL(API_BASE_URL);
+    const localDevelopmentHost = ["localhost", "127.0.0.1", "[::1]"].includes(baseUrl.hostname);
+    if ((baseUrl.protocol !== "https:" && !(localDevelopmentHost && baseUrl.protocol === "http:"))
+      || baseUrl.username || baseUrl.password || baseUrl.search || baseUrl.hash) {
+      throw new Error("Untrusted API base URL");
+    }
+  } catch {
+    throw new ApiError("ODEI Quant API base URL must be a trusted HTTPS origin.", 503);
+  }
+
   if (!path.startsWith("/") || path.startsWith("//") || path.includes("\\") || /[\u0000-\u001f]/.test(path)) {
     throw new ApiError("ODEI Quant API request path is invalid.", 400);
   }
 
   const requestUrl = `${API_BASE_URL}${path}`;
   try {
-    if (new URL(requestUrl).origin !== new URL(API_BASE_URL).origin) {
+    if (new URL(requestUrl).origin !== baseUrl.origin) {
       throw new Error("Cross-origin API path");
     }
   } catch {
