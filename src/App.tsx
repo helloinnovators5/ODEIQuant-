@@ -28,7 +28,7 @@ function App() {
         if (!active) return;
         const ids: AdminModule["id"][] = moduleResponse.items.map((item) => item.id);
         const validRegistry = moduleResponse.total === 24 && moduleResponse.items.length === 24
-          && new Set(ids).size === 24 && modules.every((baseline) => ids.includes(baseline.id));
+          && new Set<string>(ids).size === 24 && modules.every((baseline) => new Set<string>(ids).has(baseline.id));
         const registryVerifiedCount = moduleResponse.items.filter((item) => item.status === "Verified built").length;
         const validDashboard = dashboard.verifiedBuilt === registryVerifiedCount
           && dashboard.totalModules === 24 && dashboard.verifiedBuilt >= 0
