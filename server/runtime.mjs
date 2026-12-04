@@ -31,8 +31,8 @@ function parseAllowedOrigins(value = "") {
 
 /**
  * Build the HTTP runtime from server-only environment configuration.
- * Authentication is intentionally injected separately; this repository does
- * not yet contain an ODEI ID / OIDC session implementation.
+ * Authentication may be injected or wired to an externally operated OIDC
+ * issuer. This runtime does not implement ODEI ID login, token issuance or sessions.
  */
 export function createServerRuntime({ env = process.env, authenticate, PoolClass } = {}) {
   const allowedOrigins = parseAllowedOrigins(env.ADMIN_ALLOWED_ORIGINS ?? "");
