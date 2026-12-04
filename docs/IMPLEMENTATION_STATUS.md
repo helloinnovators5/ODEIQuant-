@@ -38,7 +38,7 @@ The shared MAD summary calculation counts only modules explicitly marked **Verif
 | Environment-variable governance | Not operational | API contract and architecture for metadata/secret references | Complete inventory, secret manager/KMS, owner/scope catalogue and server-side policy enforcement |
 | Vercel synchronization | Not implemented | Contract for requesting governed sync | Worker, Vercel integration, allowlists, approvals, retries, drift checks, deployment verification and rollback |
 | Demo Data | Not operational | Lifecycle API contract and guarded client requests | Isolated synthetic-data store, server-side ON/OFF, Hide/Show, Seed/Reset/Remove jobs, cleanup and audit evidence |
-| Autonomous testing | Partial CI foundation | GitHub Actions type-check, test and build workflow | End-to-end orchestration, isolated test tenants, evidence ingestion and cleanup proof |
+| Autonomous testing | Partial CI foundation | GitHub Actions type-check, test, build and npm audit gate (moderate+ threshold) | End-to-end orchestration, isolated test tenants, evidence ingestion and cleanup proof |
 | Identity and privileged access | Not implemented | Session/CSRF security contract documented | ODEI ID, MFA/passkeys, RBAC/ABAC, session lifecycle and privileged approval service |
 | Quant/trading modules | Not implemented in this repository snapshot | Module definitions and responsibilities | Functional module services, integrations, independent risk controls and acceptance evidence |
 | Persistence, audit and observability | Not implemented | Requirements and API/architecture contracts | Databases, durable event/audit storage, metrics, logs, traces, alerting and recovery |
@@ -94,6 +94,10 @@ All 24 modules currently have the registry status **Not started**. This reflects
 | OQ-24 | Institutional & White Label | Not started |
 
 ## Automated verification evidence
+
+Latest dependency audit CI is PR #27, head commit `f108e7aee18f5f603cfa514832b382e5c8c56d5d` (merged to `main` as `7e522581270457769400de37a7b0c775a5ce2a67`):
+- [Vite CI with npm audit #47410703484](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47410703484) — **success**. The resolved dependency tree reported **0 vulnerabilities**; type-check, all 27 tests and production build passed.
+- [CodeQL #47410703554](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47410703554) — **success**.
 
 Latest immutable-ledger verification is PR #25, head commit `80988ef090618d27fc6c7c995fa1dbf068d95b61` (merged to `main` as `43de38a9d3fb736b354c9983dd0d01f9d4cc8e1e`):
 - [PostgreSQL migration concurrency, checksum drift, ledger immutability and invariant tests #47410246562](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47410246562) — **success**.
