@@ -4,7 +4,6 @@ import { ApiError, apiRequest } from "./api";
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
-  document.head.querySelector('meta[name="odei-csrf-token"]')?.remove();
 });
 
 describe("administrative API client fail-closed behavior", () => {
@@ -30,10 +29,8 @@ describe("administrative API client fail-closed behavior", () => {
     vi.stubEnv("VITE_API_BASE_URL", "https://api.example.test");
     vi.resetModules();
     const { apiRequest: request } = await import("./api");
-    const csrf = document.createElement("meta");
-    csrf.name = "odei-csrf-token";
-    csrf.content = "test-session-csrf-token-123456";
-    document.head.append(csrf);
+    const csrf = { content: "test-session-csrf-token-123456" };
+    vi.stubGlobal("document", { querySelector: vi.fn(() => csrf) });
 
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ accepted: true }), {
       status: 200,
@@ -57,6 +54,7 @@ describe("administrative API client fail-closed behavior", () => {
     vi.stubEnv("VITE_API_BASE_URL", "https://api.example.test");
     vi.resetModules();
     const { apiRequest: request } = await import("./api");
+    vi.stubGlobal("document", { querySelector: vi.fn(() => null) });
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
 
