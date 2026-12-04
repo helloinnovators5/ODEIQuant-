@@ -54,6 +54,7 @@ Follow-up hardening merged after the initial schema foundation:
 - PR #12 hardened submitted change-request immutability and approval validation (merge commit `2db61e031bfd486d48b367530feaf6a46ddcc393`).
 - PR #13 enforced the database state machine and approval-driven state changes (merge commit `574e329f829d8c313bbc77a6942d8f4d5b235f6b`).
 - PR #14 added TRUNCATE protections for append-only evidence, approval and audit history (merge commit `9685ab1d6c52944b782abeb1a3cc32e381c2a169`).
+- A follow-up migration, `002_allow_approval_decision_transitions.sql`, is under review to explicitly permit the approval-triggered `awaiting-approval → approved/rejected` transitions while still requiring the matching immutable decision row. It also adds a regression check against changing an approved request to rejected without a rejection record. This follow-up is not yet merged or applied to any external database.
 
 **Important boundary:** this is a reviewed migration source with passing PostgreSQL 16 CI; it has not been applied to a provisioned or production database. There is still no deployed API, identity provider, database instance, migration runner, runtime authorization layer, worker, KMS, or Vercel integration. The schema is not yet an operational service and does not change any module's implementation status.
 

@@ -40,6 +40,13 @@ jobs:
           docker run --rm -i --network host -e PGPASSWORD postgres:16-alpine \
             psql -h 127.0.0.1 -U odei_test -d odei_control_plane_test \
             -v ON_ERROR_STOP=1 -f /dev/stdin < database/migrations/001_control_plane_foundation.sql
+      - name: Apply control-plane hardening migration
+        env:
+          PGPASSWORD: test_only_password
+        run: |
+          docker run --rm -i --network host -e PGPASSWORD postgres:16-alpine \
+            psql -h 127.0.0.1 -U odei_test -d odei_control_plane_test \
+            -v ON_ERROR_STOP=1 -f /dev/stdin < database/migrations/002_allow_approval_decision_transitions.sql
       - name: Verify schema invariants
         env:
           PGPASSWORD: test_only_password
