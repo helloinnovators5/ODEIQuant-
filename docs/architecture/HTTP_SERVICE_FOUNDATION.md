@@ -1,7 +1,7 @@
 # HTTP Service Foundation
 
 - Status: Implemented as a fail-closed HTTP foundation; production adapters are not configured
-- Runtime: Node.js built-in HTTP server (no additional runtime dependency)
+- Runtime: Node.js built-in HTTP server plus the PostgreSQL `pg` driver
 - Scope: liveness, readiness, authenticated read-only MAD/module API boundary
 
 ## Implemented
@@ -29,13 +29,13 @@ The standalone process exposes liveness on `http://127.0.0.1:8080/v1/health`. Re
 npm test
 ```
 
-The Vitest suite exercises HTTP behavior with injected test doubles. It does not connect to an identity provider, PostgreSQL, KMS, Vercel, or a production service.
+Vitest exercises HTTP and adapter behavior with injected test doubles. The separate PostgreSQL migration CI workflow also runs the registry adapter against its ephemeral PostgreSQL 16 service after applying all migrations, verifying all 24 seeded records and filtering evidence to the current module version. No external or production database is contacted.
 
 ## Explicitly not implemented
 
 - Session issuance/validation, ODEI ID, MFA/passkeys, RBAC/ABAC persistence or CSRF session enforcement.
 - A PostgreSQL database provisioned or connected to this service, a configured `DATABASE_URL`, identity/session adapters, or migrations applied to an external database. The pool and read-only registry adapter are code foundations only.
-- A durable module/evidence registry adapter, jobs, approval workflows, audit persistence or queue/worker.
+- A configured persistent registry service, jobs, approval workflows, audit persistence or queue/worker. The read-only adapter source is not connected to a database.
 - Secret manager/KMS, Vercel API integration, environment synchronization, Demo Data lifecycle execution or production deployment.
 
 Do not deploy this foundation as an operational administrative API until those adapters and controls are implemented, configured, reviewed and independently tested. The current entrypoint intentionally fails closed rather than inventing authentication or returning local/mock module data.
