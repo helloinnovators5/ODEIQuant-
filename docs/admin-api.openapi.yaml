@@ -277,6 +277,8 @@ components:
       description: Request validation failed.
     Conflict:
       description: Idempotency, state transition or concurrency conflict.
+    ServiceUnavailable:
+      description: Authoritative database, audit or metadata service is unavailable; the operation fails closed.
   schemas:
     Dashboard:
       type: object
