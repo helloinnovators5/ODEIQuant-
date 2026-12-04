@@ -84,13 +84,20 @@ describe("PostgreSQL append-only audit writer", () => {
 
     const circular = {};
     circular.self = circular;
-    await writer.write({ ...validEvent, metadata: { circular, date: new Date() } });
+    await writer.write({
+      ...validEvent,
+      metadata: { circular, date: new Date(), detail: "x".repeat(9_000) },
+    });
     expect(stored.circular.self).toBe("[CIRCULAR]");
     expect(stored.date).toBe("[UNSUPPORTED]");
+    expect(stored.detail).toHaveLength(500);
 
+    const oversizedMetadata = Object.fromEntries(
+      Array.from({ length: 25 }, (_, index) => [`field-${index}`, "x".repeat(500)]),
+    );
     await expect(writer.write({
       ...validEvent,
-      metadata: { detail: "x".repeat(9_000) },
+      metadata: oversizedMetadata,
     })).rejects.toThrow("size");
   });
 
