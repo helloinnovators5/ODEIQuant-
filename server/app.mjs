@@ -186,6 +186,38 @@ function projectDemoDataSnapshot(snapshot) {
   return { enabled, visible, datasets };
 }
 
+function projectChangeRequestSummary(item) {
+  const states = new Set(["awaiting-approval", "approved", "rejected", "cancelled", "completed", "failed"]);
+  if (!item || typeof item !== "object"
+    || typeof item.id !== "string" || !ADMIN_USER_ID.test(item.id)
+    || typeof item.requesterId !== "string" || !ADMIN_USER_ID.test(item.requesterId)
+    || typeof item.operation !== "string" || !/^[a-z][a-z0-9._:-]{1,127}$/.test(item.operation)
+    || typeof item.targetReference !== "string" || item.targetReference.length < 1 || item.targetReference.length > 500
+    || typeof item.requestFingerprint !== "string" || !/^[a-f0-9]{64}$/.test(item.requestFingerprint)
+    || typeof item.changeReason !== "string" || item.changeReason.length < 3 || item.changeReason.length > 500
+    || !states.has(item.state)
+    || typeof item.createdAt !== "string" || Number.isNaN(Date.parse(item.createdAt))
+    || typeof item.updatedAt !== "string" || Number.isNaN(Date.parse(item.updatedAt))
+    || !Number.isInteger(item.approvalCount) || item.approvalCount < 0 || item.approvalCount > 10_000
+    || (item.latestDecision !== undefined && !["approved", "rejected"].includes(item.latestDecision))) {
+    throw new Error("Invalid change-request summary");
+  }
+
+  return {
+    id: item.id,
+    requesterId: item.requesterId,
+    operation: item.operation,
+    targetReference: item.targetReference,
+    requestFingerprint: item.requestFingerprint,
+    changeReason: item.changeReason,
+    state: item.state,
+    createdAt: item.createdAt,
+    updatedAt: item.updatedAt,
+    approvalCount: item.approvalCount,
+    ...(item.latestDecision ? { latestDecision: item.latestDecision } : {}),
+  };
+}
+
 function validRegistry(records) {
   if (!Array.isArray(records) || records.length !== 24) return false;
   const ids = new Set(records.map((record) => record?.id));
@@ -483,8 +515,9 @@ export function createAdminServer({
 
       try {
         const state = searchParams.get("state") || undefined;
-        const items = await changeRequestService.listRequests({ state, limit: 100 });
-        if (!Array.isArray(items) || items.length > 100) throw new Error("Invalid change-request queue");
+        const records = await changeRequestService.listRequests({ state, limit: 100 });
+        if (!Array.isArray(records) || records.length > 100) throw new Error("Invalid change-request queue");
+        const items = records.map(projectChangeRequestSummary);
         const recorded = await recordAdminAttempt(
           auditWriter, principal, pathname, requestId,
           "admin.change_request.list.succeeded", "success", { returnedCount: items.length },
