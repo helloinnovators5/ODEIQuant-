@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { apiRequest, ApiError } from "./api";
+import { ApiError, apiRequest } from "./api";
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  document.head.querySelector('meta[name="odei-csrf-token"]')?.remove();
 });
 
 describe("administrative API client fail-closed behavior", () => {
@@ -22,5 +24,44 @@ describe("administrative API client fail-closed behavior", () => {
     const error = new ApiError("ODEI Quant API request failed (403).", 403);
     expect(error.message).not.toContain("token");
     expect(error.status).toBe(403);
+  });
+
+  it("sends the server-issued CSRF token with authenticated mutations", async () => {
+    vi.stubEnv("VITE_API_BASE_URL", "https://api.example.test");
+    vi.resetModules();
+    const { apiRequest: request } = await import("./api");
+    const csrf = document.createElement("meta");
+    csrf.name = "odei-csrf-token";
+    csrf.content = "test-session-csrf-token-123456";
+    document.head.append(csrf);
+
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ accepted: true }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(request("/v1/admin/demo-data/operations", {
+      method: "POST",
+      headers: { "Idempotency-Key": "test-idempotency-key-123456" },
+      body: JSON.stringify({ action: "hide", scopeId: "test-scope" }),
+    })).resolves.toEqual({ accepted: true });
+
+    expect(fetchMock).toHaveBeenCalledOnce();
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(new Headers(init.headers).get("X-CSRF-Token")).toBe(csrf.content);
+    expect(init.credentials).toBe("include");
+  });
+
+  it("blocks mutations before network access when the CSRF token is absent", async () => {
+    vi.stubEnv("VITE_API_BASE_URL", "https://api.example.test");
+    vi.resetModules();
+    const { apiRequest: request } = await import("./api");
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(request("/v1/admin/demo-data/operations", { method: "POST" }))
+      .rejects.toMatchObject({ name: "ApiError", status: 403 });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
