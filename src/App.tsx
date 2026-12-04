@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { modules, type ModuleStatus } from "./data/modules";
 import { getModuleSummary } from "./lib/moduleSummary";
 import { getAdminModules, getDashboardSnapshot, type AdminModule, type DashboardSnapshot } from "./lib/adminApi";
+import { createIdentityClient, readIdentityConfiguration } from "./lib/identity";
 
 type Page = "dashboard" | "modules" | "configuration" | "demo";
 
@@ -20,9 +21,60 @@ function App() {
   const [serverModules, setServerModules] = useState<AdminModule[] | null>(null);
   const [dashboardSnapshot, setDashboardSnapshot] = useState<DashboardSnapshot | null>(null);
   const [apiState, setApiState] = useState<"checking" | "connected" | "disconnected">("checking");
+  const [identityState, setIdentityState] = useState<"checking" | "unconfigured" | "signed-out" | "authenticated" | "error">("checking");
+  const [identityLabel, setIdentityLabel] = useState("Platform Admin");
+  const [identityError, setIdentityError] = useState("");
+
+  const identitySetup = useMemo(() => {
+    try {
+      const configuration = readIdentityConfiguration(import.meta.env, window.location.origin);
+      return { client: configuration ? createIdentityClient(configuration) : null, error: "" };
+    } catch (error) {
+      return {
+        client: null,
+        error: error instanceof Error ? error.message : "OIDC configuration is invalid.",
+      };
+    }
+  }, []);
 
   useEffect(() => {
     let active = true;
+    if (!identitySetup.client) {
+      setIdentityState(identitySetup.error ? "error" : "unconfigured");
+      setIdentityError(identitySetup.error);
+      setApiState("disconnected");
+      return () => { active = false; };
+    }
+
+    identitySetup.client.initialize()
+      .then((user) => {
+        if (!active) return;
+        if (user) {
+          const email = user.profile.email;
+          const preferredUsername = user.profile.preferred_username;
+          setIdentityLabel(typeof email === "string" ? email
+            : typeof preferredUsername === "string" ? preferredUsername : "Signed-in OIDC user");
+          setIdentityState("authenticated");
+        } else {
+          setIdentityLabel("Platform Admin");
+          setIdentityState("signed-out");
+          setApiState("disconnected");
+        }
+      })
+      .catch(() => {
+        if (!active) return;
+        setIdentityState("error");
+        setIdentityError("OIDC sign-in could not be completed. Check the identity provider configuration.");
+        setApiState("disconnected");
+      });
+
+    return () => { active = false; };
+  }, [identitySetup]);
+
+  useEffect(() => {
+    if (identityState !== "authenticated" || !identitySetup.client) return;
+    let active = true;
+    setApiState("checking");
     Promise.all([getAdminModules(), getDashboardSnapshot()])
       .then(([moduleResponse, dashboard]) => {
         if (!active) return;
@@ -44,7 +96,22 @@ function App() {
       })
       .catch(() => { if (active) setApiState("disconnected"); });
     return () => { active = false; };
-  }, []);
+  }, [identityState, identitySetup]);
+
+  const handleIdentityAction = async () => {
+    if (!identitySetup.client) return;
+    try {
+      if (identityState === "authenticated") {
+        await identitySetup.client.signOut();
+      } else {
+        setIdentityState("checking");
+        await identitySetup.client.signIn();
+      }
+    } catch {
+      setIdentityState("error");
+      setIdentityError("The identity provider could not complete the requested action.");
+    }
+  };
 
   const activeModules = useMemo(() => serverModules
     ? modules.map((baseline) => {
@@ -89,17 +156,20 @@ function App() {
           ))}
         </nav>
         <div className="sidebar-bottom">
-          <div className="secure-note"><span className="secure-dot" /><div><strong>Safe mode</strong><small>Backend not connected</small></div></div>
-          <div className="user-chip"><div className="avatar">OA</div><div><strong>Platform Admin</strong><small>Access unverified</small></div><span className="chevron">⋯</span></div>
+          <div className="secure-note"><span className="secure-dot" /><div><strong>{identityState === "authenticated" ? "OIDC sign-in active" : "Safe mode"}</strong><small>{identityState === "authenticated" ? "Server authorization still required" : identityState === "unconfigured" ? "Identity provider not configured" : "Administrative access unverified"}</small></div></div>
+          <div className="user-chip"><div className="avatar">OA</div><div><strong>{identityLabel}</strong><small>{identityState === "authenticated" ? "Server authorization pending" : "Access unverified"}</small></div><span className="chevron">⋯</span></div>
         </div>
       </aside>
 
       <main className="main-area">
         <header className="topbar">
           <div className="breadcrumbs">ODEI Quant <span>/</span> {page === "dashboard" ? "Master Admin Dashboard" : page === "modules" ? "Module Registry" : page === "configuration" ? "Master Admin Console" : "Demo Data Manager"}</div>
-          <div className="topbar-right"><span className="environment-pill"><i /> DEVELOPMENT</span><span className="topbar-divider" /><span className="system-state"><i /> {apiState === "connected" ? "API connected" : apiState === "checking" ? "Checking API" : "Services disconnected"}</span></div>
+          <div className="topbar-right"><span className="environment-pill"><i /> DEVELOPMENT</span><span className="topbar-divider" /><span className="system-state"><i /> {apiState === "connected" ? "API connected" : apiState === "checking" ? "Checking API" : "Services disconnected"}</span>{identitySetup.client && <button className="identity-action" onClick={() => void handleIdentityAction()} disabled={identityState === "checking"}>{identityState === "authenticated" ? "Sign out" : "Sign in"}</button>}</div>
         </header>
 
+        {identityState === "error" && <div className="identity-alert" role="alert"><strong>Identity configuration error</strong><span>{identityError}</span></div>}
+        {identityState === "signed-out" && <div className="identity-alert"><strong>Sign in required</strong><span>Use your organization identity provider to access the authoritative administrative API.</span></div>}
+        {identityState === "unconfigured" && <div className="identity-alert"><strong>Identity provider not configured</strong><span>Only the local, unverified repository baseline is shown. Configure the public OIDC SPA settings to enable administrator sign-in.</span></div>}
         {page === "dashboard" && <section className="page-content">
           <div className="page-heading"><div><div className="eyebrow">MASTER ADMIN DASHBOARD · MAD</div><h1>Platform overview</h1><p>Operational visibility across the ODEI Quant ecosystem.</p></div><div className="updated-label"><span className="pulse-dot" /> {apiState === "connected" ? "Authoritative API registry" : "Local registry fallback · v0.1.0"}</div></div>
           <div className="notice"><span className="notice-icon">i</span><div><strong>Initial repository baseline</strong><p>This is a Vite frontend foundation. No module has been counted as built: verified completion requires working services and acceptance evidence.</p></div></div>
