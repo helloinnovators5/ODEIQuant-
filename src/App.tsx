@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { modules, type ModuleStatus } from "./data/modules";
 import { getModuleSummary } from "./lib/moduleSummary";
-import { getAdminModules, getDashboardSnapshot, type AdminModule, type DashboardSnapshot } from "./lib/adminApi";
+import { getAdminModules, getDashboardSnapshot, getEnvironmentVariableMetadata, getDemoDataSnapshot, type AdminModule, type DashboardSnapshot, type EnvironmentVariableMetadata, type DemoDataSnapshot } from "./lib/adminApi";
 import { createIdentityClient, readIdentityConfiguration } from "./lib/identity";
 
 type Page = "dashboard" | "modules" | "configuration" | "demo";
@@ -20,6 +20,8 @@ function App() {
   const [statusFilter, setStatusFilter] = useState("All statuses");
   const [serverModules, setServerModules] = useState<AdminModule[] | null>(null);
   const [dashboardSnapshot, setDashboardSnapshot] = useState<DashboardSnapshot | null>(null);
+  const [environmentVariables, setEnvironmentVariables] = useState<EnvironmentVariableMetadata[] | null>(null);
+  const [demoDataSnapshot, setDemoDataSnapshot] = useState<DemoDataSnapshot | null>(null);
   const [apiState, setApiState] = useState<"checking" | "connected" | "disconnected">("checking");
   const [identityState, setIdentityState] = useState<"checking" | "unconfigured" | "signed-out" | "authenticated" | "error">("checking");
   const [identityLabel, setIdentityLabel] = useState("Platform Admin");
@@ -93,6 +95,12 @@ function App() {
         setServerModules(moduleResponse.items);
         setDashboardSnapshot(dashboard);
         setApiState("connected");
+        void Promise.allSettled([getEnvironmentVariableMetadata(), getDemoDataSnapshot()])
+          .then(([configurationResult, demoResult]) => {
+            if (!active) return;
+            setEnvironmentVariables(configurationResult.status === "fulfilled" ? configurationResult.value.items : null);
+            setDemoDataSnapshot(demoResult.status === "fulfilled" ? demoResult.value : null);
+          });
       })
       .catch(() => { if (active) setApiState("disconnected"); });
     return () => { active = false; };
@@ -196,15 +204,16 @@ function App() {
         {page === "configuration" && <section className="page-content">
           <div className="page-heading"><div><div className="eyebrow">MASTER ADMIN CONSOLE · MAC</div><h1>Configuration control</h1><p>Central inventory and governed synchronization of ODEI Quant configuration.</p></div><span className="health-badge">Backend required</span></div>
           <div className="notice warning"><span className="notice-icon">!</span><div><strong>Configuration writes are locked</strong><p>The secure configuration API, identity checks, approvals, secret manager and Vercel worker are not yet connected. No credentials are stored or exposed in this frontend.</p></div></div>
-          <div className="metrics-grid config-metrics"><Metric label="Environment inventory" value="0" helper="Awaiting server-side discovery" icon="▤" /><Metric label="Vercel targets" value="0" helper="No project mapping connected" icon="⇄" /><Metric label="Pending approvals" value="—" helper="Approval workflow not connected" icon="◷" /><Metric label="Last sync" value="—" helper="No sync worker connected" icon="↻" /></div>
-          <div className="panel table-panel"><div className="panel-heading"><div><h2>Environment variable governance</h2><p>Secret values must remain server-side and must never be bundled into Vite assets.</p></div><span className="subtle-tag">Inventory pending</span></div><div className="empty-state"><div className="empty-icon">⌘</div><strong>No environment inventory connected</strong><p>When the backend is ready, MAC will display variable name, owner, classification, scope, secret reference, Vercel target and synchronization evidence. Secret values will remain masked.</p></div></div>
+          <div className="metrics-grid config-metrics"><Metric label="Environment inventory" value={environmentVariables === null ? "—" : String(environmentVariables.length)} helper="Metadata only · values stay server-side" icon="▤" /><Metric label="Vercel targets" value={environmentVariables === null ? "—" : String(new Set(environmentVariables.flatMap((item) => item.targets)).size)} helper="Target mappings not yet persisted" icon="⇄" /><Metric label="Pending approvals" value="—" helper="Approval workflow not connected" icon="◷" /><Metric label="Last sync" value="—" helper="No sync worker connected" icon="↻" /></div>
+          <div className="panel table-panel"><div className="panel-heading"><div><h2>Environment variable governance</h2><p>Secret values remain server-side; this view displays metadata and opaque references only.</p></div><span className="subtle-tag">{environmentVariables === null ? "Inventory unavailable" : `${environmentVariables.length} variables`}</span></div>{environmentVariables && environmentVariables.length > 0 ? <EnvironmentTable rows={environmentVariables} /> : <div className="empty-state"><div className="empty-icon">⌘</div><strong>{environmentVariables === null ? "Environment metadata unavailable" : "No environment metadata registered"}</strong><p>{environmentVariables === null ? "The metadata API is unavailable or the current administrator lacks its dedicated read permission." : "MAC has no environment metadata records yet. Secret values will remain masked when metadata is added."}</p></div>}</div>
           <div className="panel security-panel"><strong>Security boundary</strong><p>Only public browser settings may use the <code>VITE_</code> prefix. Database URLs, API secrets, signing keys and Vercel tokens belong in the server-side secret manager. Vite embeds <code>VITE_</code> values in client bundles.</p></div>
         </section>}
 
         {page === "demo" && <section className="page-content">
           <div className="page-heading"><div><div className="eyebrow">MASTER ADMIN CONSOLE · MAC</div><h1>Demo data manager</h1><p>Govern synthetic datasets used for isolated autonomous testing.</p></div><span className="health-badge">Safely disabled</span></div>
           <div className="notice"><span className="notice-icon">i</span><div><strong>Demo data is OFF by default</strong><p>Controls remain locked until identity, audit, persistence and the isolated demo-data service are implemented and verified.</p></div></div>
-          <div className="demo-state-card"><div className="demo-state-icon">◇</div><div className="demo-state-copy"><span className="eyebrow">GLOBAL DEMO DATA STATE</span><h2>OFF</h2><p>No synthetic dataset is currently enabled by this frontend.</p></div><span className="off-pill">DISABLED</span></div>
+          <div className="demo-state-card"><div className="demo-state-icon">◇</div><div className="demo-state-copy"><span className="eyebrow">GLOBAL DEMO DATA STATE</span><h2>{demoDataSnapshot ? demoDataSnapshot.enabled ? "ON" : "OFF" : "—"}</h2><p>{demoDataSnapshot ? `${demoDataSnapshot.datasets.length} synthetic datasets · visibility ${demoDataSnapshot.visible ? "shown" : "hidden"}` : "Demo-data metadata is unavailable or its dedicated read permission is missing."}</p></div><span className="off-pill">{demoDataSnapshot ? demoDataSnapshot.enabled ? "ENABLED" : "DISABLED" : "UNAVAILABLE"}</span></div>
+          <div className="panel table-panel"><div className="panel-heading"><div><h2>Registered synthetic datasets</h2><p>Read-only inventory; lifecycle operations remain disabled.</p></div><span className="subtle-tag">{demoDataSnapshot ? `${demoDataSnapshot.datasets.length} datasets` : "Unavailable"}</span></div>{demoDataSnapshot && demoDataSnapshot.datasets.length > 0 ? <DemoDatasetTable rows={demoDataSnapshot.datasets} /> : <div className="empty-state compact"><strong>{demoDataSnapshot ? "No synthetic datasets registered" : "Demo-data inventory unavailable"}</strong></div>}</div>
           <div className="panel table-panel"><div className="panel-heading"><div><h2>Governance controls</h2><p>Every action must be permission-checked and audit logged.</p></div><span className="subtle-tag">Locked</span></div><div className="control-list"><ControlRow title="Turn ON / Turn OFF" detail="Enable or disable demo data for an approved scope." /><ControlRow title="Hide / Show" detail="Control demo data visibility without deleting datasets." /><ControlRow title="Seed / Reset" detail="Create or restore approved synthetic test fixtures." /><ControlRow title="Remove" detail="Permanently remove a dataset after confirmation and audit." /></div></div>
           <div className="security-panel"><strong>Isolation requirement</strong><p>Demo datasets must never touch real customer accounts, production financial records, customer funds, broker credentials or live execution. All demo operations require scoped permissions and an immutable audit trail.</p></div>
         </section>}
@@ -225,6 +234,12 @@ function HealthRow({ label, detail }: { label: string; detail: string }) {
 }
 function ControlRow({ title, detail }: { title: string; detail: string }) {
   return <div className="control-row"><div><strong>{title}</strong><small>{detail}</small></div><span className="locked-label">LOCKED <span>⌑</span></span></div>;
+}
+function EnvironmentTable({ rows }: { rows: EnvironmentVariableMetadata[] }) {
+  return <div className="table-scroll"><table><thead><tr><th>VARIABLE</th><th>CLASSIFICATION</th><th>SCOPE / ENVIRONMENT</th><th>SYNC STATE</th></tr></thead><tbody>{rows.map((item) => <tr key={`${item.name}:${item.scope}:${item.environment}`}><td><span className="module-id">{item.name}</span><strong>Opaque reference</strong></td><td>{item.classification}</td><td>{item.scope} · {item.environment}</td><td>{item.syncState}</td></tr>)}</tbody></table></div>;
+}
+function DemoDatasetTable({ rows }: { rows: DemoDataSnapshot["datasets"] }) {
+  return <div className="table-scroll"><table><thead><tr><th>DATASET</th><th>SCOPE</th><th>TYPE</th><th>STATE</th></tr></thead><tbody>{rows.map((item) => <tr key={item.id}><td><span className="module-id">{item.id}</span></td><td>{item.scopeId}</td><td>Synthetic</td><td>{item.state}</td></tr>)}</tbody></table></div>;
 }
 function ModuleTable({ rows, showDivision = false }: { rows: typeof modules; showDivision?: boolean }) {
   return <div className="table-scroll"><table><thead><tr><th>MODULE</th><th>RESPONSIBILITY</th>{showDivision && <th>DIVISION</th>}<th>STATUS</th></tr></thead><tbody>{rows.map((item) => <tr key={item.id}><td><span className="module-id">{item.id}</span><strong>{item.name}</strong></td><td className="responsibility">{item.responsibility}</td>{showDivision && <td className="division-cell">{item.division}</td>}<td><span className={`status-pill ${statusClass[item.status]}`}><i />{item.status}</span></td></tr>)}</tbody></table>{rows.length === 0 && <div className="empty-state compact">No modules match the current filters.</div>}</div>;
