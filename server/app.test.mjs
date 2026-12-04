@@ -30,7 +30,10 @@ function moduleRecords() {
 }
 
 async function start(options = {}) {
-  server = createAdminServer(options);
+  server = createAdminServer({
+    auditWriter: { write: async () => ({ auditEventId: "test-audit-id", occurredAt: "2026-12-04T00:00:00.000Z" }) },
+    ...options,
+  });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   baseUrl = `http://127.0.0.1:${server.address().port}`;
 }
@@ -69,6 +72,54 @@ describe("administrative HTTP foundation", () => {
     const response = await fetch(`${baseUrl}/v1/admin/dashboard`);
     expect(response.status).toBe(503);
     expect((await response.json()).error.code).toBe("AUTHENTICATION_UNAVAILABLE");
+  });
+
+  it("fails closed when the audit writer is missing or unavailable", async () => {
+    let authenticated = false;
+    await start({
+      auditWriter: null,
+      authenticate: async () => { authenticated = true; return { subject: "admin-1" }; },
+      authorize: async () => true,
+      registry: { getModules: async () => records },
+    });
+    const response = await fetch(`${baseUrl}/v1/admin/dashboard`);
+    expect(response.status).toBe(503);
+    expect((await response.json()).error.code).toBe("AUDIT_UNAVAILABLE");
+    expect(authenticated).toBe(false);
+  });
+
+  it("records unauthenticated denials before returning 401", async () => {
+    const events = [];
+    await start({
+      auditWriter: { write: async (event) => { events.push(event); } },
+      authenticate: async () => null,
+      authorize: async () => true,
+    });
+    const response = await fetch(`${baseUrl}/v1/admin/dashboard`);
+    expect(response.status).toBe(401);
+    expect(events).toHaveLength(1);
+    expect(events[0].action).toBe("admin.read.denied");
+    expect(events[0].outcome).toBe("denied");
+    expect(events[0].actorId).toBeNull();
+    expect(events[0].targetReference).toBe("/v1/admin/dashboard");
+    expect(events[0].requestId).toBe(response.headers.get("x-request-id"));
+  });
+
+  it("records successful administrative reads before returning data", async () => {
+    const events = [];
+    await start({
+      auditWriter: { write: async (event) => { events.push(event); } },
+      authenticate: async () => ({ adminUserId: "00000000-0000-4000-8000-000000000051" }),
+      authorize: async () => true,
+      registry: { getModules: async () => records },
+    });
+    const response = await fetch(`${baseUrl}/v1/admin/dashboard`);
+    expect(response.status).toBe(200);
+    expect(events).toHaveLength(1);
+    expect(events[0].action).toBe("admin.read.succeeded");
+    expect(events[0].outcome).toBe("success");
+    expect(events[0].actorId).toBe("00000000-0000-4000-8000-000000000051");
+    expect(events[0].metadata.totalModules).toBe(24);
   });
 
   it("rejects unauthenticated administrative reads", async () => {
