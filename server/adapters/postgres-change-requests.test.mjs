@@ -7,6 +7,7 @@ const requestId = "00000000-0000-4000-8000-000000000073";
 const fingerprint = "a".repeat(64);
 const baseInput = {
   requesterId,
+  idempotencyKey: "idempotency-change-0001",
   operation: "environment_variable.set",
   targetReference: "vercel:project:preview:API_ENDPOINT",
   changeReason: "Update the preview API endpoint after independent review.",
@@ -50,6 +51,7 @@ describe("PostgreSQL change request service", () => {
     const result = await service.createRequest(baseInput);
 
     expect(result.state).toBe("awaiting-approval");
+    expect(result.replayed).toBe(false);
     expect(result.requesterId).toBe(requesterId);
     expect(result.requestFingerprint).toMatch(/^[0-9a-f]{64}$/);
     expect(fake.calls[0].sql).toBe("BEGIN");
@@ -61,6 +63,51 @@ describe("PostgreSQL change request service", () => {
     expect(fake.wasReleased()).toBe(true);
   });
 
+  it("replays the same request for a repeated key and rejects key reuse with a different fingerprint", async () => {
+    let insertCount = 0;
+    let storedFingerprint;
+    let auditCount = 0;
+    const fake = fakePool((sql, values) => {
+      if (sql.includes("INSERT INTO control_plane.change_requests")) {
+        insertCount += 1;
+        storedFingerprint = values[4];
+        if (insertCount === 1) {
+          return { rows: [{ state: "awaiting-approval", created_at: new Date("2026-12-04T00:00:00.000Z") }] };
+        }
+        return { rows: [] };
+      }
+      if (sql.includes("SELECT id, request_fingerprint, state, created_at")) {
+        return {
+          rows: [{
+            id: requestId,
+            request_fingerprint: storedFingerprint,
+            state: "awaiting-approval",
+            created_at: new Date("2026-12-04T00:00:00.000Z"),
+          }],
+        };
+      }
+      if (sql.includes("INSERT INTO control_plane.audit_events")) {
+        auditCount += 1;
+        return { rows: [{ id: values[0], occurred_at: new Date("2026-12-04T00:00:00.000Z") }] };
+      }
+      return { rows: [{ id: requesterId }] };
+    });
+    const service = createPostgresChangeRequestService(fake.pool);
+    const first = await service.createRequest(baseInput);
+    const replay = await service.createRequest(baseInput);
+
+    expect(first.id).not.toBe(requestId);
+    expect(replay.id).toBe(requestId);
+    expect(replay.replayed).toBe(true);
+    expect(insertCount).toBe(2);
+    expect(auditCount).toBe(2);
+
+    await expect(service.createRequest({
+      ...baseInput,
+      payload: { environment: "production", variableName: "API_ENDPOINT" },
+    })).rejects.toThrow("creation failed");
+  });
+
   it("rejects secret values, raw payloads and invalid request data before database access", async () => {
     let connections = 0;
     const service = createPostgresChangeRequestService({
@@ -69,6 +116,7 @@ describe("PostgreSQL change request service", () => {
 
     await expect(service.createRequest({
       ...baseInput,
+      idempotencyKey: "short",
       payload: { environment: "preview", value: "plaintext-secret" },
     })).rejects.toThrow("forbidden field");
     await expect(service.createRequest({
