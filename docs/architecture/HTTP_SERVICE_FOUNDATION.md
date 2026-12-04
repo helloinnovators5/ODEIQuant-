@@ -13,6 +13,7 @@
 - The registry adapter must provide all 24 canonical OQ records. Invalid, missing or duplicate records fail closed.
 - MAD counts are computed from the registry response. A `Verified built` record is rejected unless its current evidence contains all six required categories with valid outcomes, references and timestamps.
 - Module response projection is allowlisted; arbitrary adapter properties, including secret-like values, are not serialized.
+- `server/adapters/postgres-registry.mjs` now provides a read-only PostgreSQL pool policy and registry adapter. It uses a repeatable-read, read-only transaction to fetch the 24 module rows and evidence for each module's current version. Remote connections require verified TLS; connection details remain server-side and are never returned by the API.
 - Request IDs, no-store caching, baseline security headers, exact CORS origin allowlisting and sanitized dependency failures are implemented.
 - The server binds to loopback by default. `HOST` and `PORT` can be set explicitly.
 
@@ -33,7 +34,7 @@ The Vitest suite exercises HTTP behavior with injected test doubles. It does not
 ## Explicitly not implemented
 
 - Session issuance/validation, ODEI ID, MFA/passkeys, RBAC/ABAC persistence or CSRF session enforcement.
-- A concrete PostgreSQL connection pool/repository or migrations applied to an external database.
+- A PostgreSQL database provisioned or connected to this service, a configured `DATABASE_URL`, identity/session adapters, or migrations applied to an external database. The pool and read-only registry adapter are code foundations only.
 - A durable module/evidence registry adapter, jobs, approval workflows, audit persistence or queue/worker.
 - Secret manager/KMS, Vercel API integration, environment synchronization, Demo Data lifecycle execution or production deployment.
 
