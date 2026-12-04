@@ -114,6 +114,10 @@ All 24 modules currently have the registry status **Not started**. This reflects
 
 ## Automated verification evidence
 
+Latest mandatory HTTP audit verification is PR #36, head commit `1e49fb88c2be2c9bc776f7deb51877395b876058` (merged to `main` as `2de9d6a8d7ce2032103babb3317f7074f1b6e132`):
+- [Vite CI #47418553912](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47418553912) — **success**. All 55 tests across eight files passed; npm audit, type-check and frontend production build passed.
+- [CodeQL #47418553798](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47418553798) — **success**.
+
 Latest PostgreSQL audit writer verification is PR #35, head commit `3ddf47ca0b438e705c9e5a301ce7356a7c2c7690` (merged to `main` as `c11e527606e1ea4671965e27c85df9fc46f9b9a3`):
 - [PostgreSQL 16 migration, registry, RBAC and audit integration #47417914724](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47417914724) — **success**. The ephemeral database test wrote an audit event, verified recursive sensitive-field redaction, and confirmed database-level UPDATE rejection.
 - [Vite CI #47417914856](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47417914856) — **success**. All 52 tests across eight files passed; npm audit, type-check and frontend build passed.
