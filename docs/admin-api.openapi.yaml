@@ -39,7 +39,7 @@ paths:
       tags: [System]
       security: []
       summary: Dependency readiness check
-      description: Returns ready only when required identity, authorization, registry and dependency probes are configured and healthy. The standalone repository entrypoint intentionally returns 503.
+      description: Returns ready only when required identity, authorization, registry, audit writer and dependency probes are configured and healthy. The standalone repository entrypoint intentionally returns 503.
       responses:
         "200":
           description: Required service adapters and dependencies are ready.
