@@ -282,12 +282,13 @@ components:
               recordedAt: { type: string, format: date-time }
     EnvironmentVariable:
       type: object
-      required: [name, classification, scope, secretReference, targets, syncState]
+      required: [name, classification, scope, environment, secretReference, targets, syncState]
       properties:
         name: { type: string }
         classification: { type: string, enum: [public, internal, confidential, secret] }
         owner: { type: string }
         scope: { type: string }
+        environment: { type: string, enum: [development, preview, production] }
         secretReference: { type: string, description: Opaque reference only; never plaintext. }
         targets:
           type: array
