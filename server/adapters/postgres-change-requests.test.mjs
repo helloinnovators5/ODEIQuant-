@@ -108,6 +108,18 @@ describe("PostgreSQL change request service", () => {
     })).rejects.toThrow("creation failed");
   });
 
+  it("requires a safe idempotency key before database access", async () => {
+    let connections = 0;
+    const service = createPostgresChangeRequestService({
+      connect: async () => { connections += 1; return { query: async () => ({ rows: [] }), release() {} }; },
+    });
+    await expect(service.createRequest({ ...baseInput, idempotencyKey: "short" }))
+      .rejects.toThrow("idempotency key");
+    await expect(service.createRequest({ ...baseInput, idempotencyKey: "contains spaces and punctuation" }))
+      .rejects.toThrow("idempotency key");
+    expect(connections).toBe(0);
+  });
+
   it("rejects secret values, raw payloads and invalid request data before database access", async () => {
     let connections = 0;
     const service = createPostgresChangeRequestService({
@@ -116,7 +128,6 @@ describe("PostgreSQL change request service", () => {
 
     await expect(service.createRequest({
       ...baseInput,
-      idempotencyKey: "short",
       payload: { environment: "preview", value: "plaintext-secret" },
     })).rejects.toThrow("forbidden field");
     await expect(service.createRequest({
