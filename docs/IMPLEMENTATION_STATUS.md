@@ -34,7 +34,8 @@ The shared MAD summary calculation counts only modules explicitly marked **Verif
 | MAD | Partial foundation | 24-module registry, dashboard summary calculations and tests | Authenticated authoritative backend data, per-module evidence, runtime health and operational telemetry |
 | MAC | Partial foundation | Administrative interface/configuration surfaces and typed client contracts | Identity, privileged authorization, persistence, approvals, immutable audit and active server-side controls |
 | Module registry | Frontend baseline | OQ-01–OQ-24 records, unique sequential IDs and tests | Server-side system of record, ownership/dependency data and evidence-backed lifecycle workflow |
-| Admin API client | Client contract implemented | Typed dashboard/module/configuration/demo-data calls; safe request handling; CSRF and idempotency requirements for mutations | Deployed API implementation, session issuer, server-side CSRF/origin enforcement and authorization |
+| Admin API client | Client contract implemented | Typed dashboard/module/configuration/demo-data calls; safe request handling; CSRF and idempotency requirements for mutations | Connected authenticated API service and server-side CSRF enforcement |
+| Admin API service | Partial HTTP foundation | Node HTTP server factory, liveness/readiness routes, injected authentication/authorization boundary, read-only MAD/module handlers, allowlisted response projection, evidence gate and HTTP tests | Concrete ODEI ID/session provider, persisted RBAC/ABAC, PostgreSQL registry adapter, server-side CSRF/session enforcement, audit persistence, job queue/worker and deployment |
 | Environment-variable governance | Not operational | API contract and architecture for metadata/secret references | Complete inventory, secret manager/KMS, owner/scope catalogue and server-side policy enforcement |
 | Vercel synchronization | Not implemented | Contract for requesting governed sync | Worker, Vercel integration, allowlists, approvals, retries, drift checks, deployment verification and rollback |
 | Demo Data | Not operational | Lifecycle API contract and guarded client requests | Isolated synthetic-data store, server-side ON/OFF, Hide/Show, Seed/Reset/Remove jobs, cleanup and audit evidence |
@@ -43,6 +44,18 @@ The shared MAD summary calculation counts only modules explicitly marked **Verif
 | Quant/trading modules | Not implemented in this repository snapshot | Module definitions and responsibilities | Functional module services, integrations, independent risk controls and acceptance evidence |
 | Persistence, audit and observability | Not implemented | Requirements and API/architecture contracts | Databases, durable event/audit storage, metrics, logs, traces, alerting and recovery |
 | Production release | Not deployed/verified | CI build validation | Hosting configuration, backend, deployment verification, security review and release acceptance |
+
+## Server-side HTTP service foundation
+
+A first server-side HTTP boundary is now implemented under `server/` and documented in [HTTP_SERVICE_FOUNDATION.md](architecture/HTTP_SERVICE_FOUNDATION.md). It uses Node's built-in HTTP module and does not change the existing Vite + React frontend architecture.
+
+- Public liveness is separated from readiness. The standalone entrypoint binds to loopback by default; readiness returns 503 until explicit identity, authorization and registry adapters and a successful dependency probe are supplied.
+- Administrative dashboard and module reads require injected authentication plus an explicit `admin:read` authorization decision. Missing adapters, failed dependencies, malformed registries and adapter exceptions fail closed with sanitized responses.
+- The registry response must contain the 24 unique canonical module IDs. A `Verified built` status is accepted only when the record contains all six required evidence categories with valid outcomes, references and timestamps. The HTTP layer allowlists response fields and does not serialize arbitrary adapter properties.
+- Request correlation IDs, no-store caching, baseline security headers and exact CORS origin allowlisting are implemented.
+- Vitest integration tests exercise liveness, readiness, missing adapters, authentication, authorization, dashboard calculation, module filtering, evidence enforcement, response projection, error sanitization and origin allowlisting.
+
+**Boundary:** these are HTTP service primitives and injected test adapters, not a deployed or operational admin backend. There is no concrete identity provider, session/CSRF implementation, PostgreSQL client/registry adapter, persisted RBAC/ABAC, audit service, queue/worker, KMS, Vercel integration or production deployment. The standalone process intentionally leaves readiness closed and administrative reads unavailable until those dependencies are implemented and configured.
 
 ## PostgreSQL control-plane schema foundation
 
