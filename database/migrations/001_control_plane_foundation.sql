@@ -165,6 +165,56 @@ CREATE TRIGGER approval_separation_of_duties
   BEFORE INSERT ON control_plane.approvals
   FOR EACH ROW EXECUTE FUNCTION control_plane.reject_self_approval();
 
+CREATE FUNCTION control_plane.enforce_change_request_state_transition()
+RETURNS trigger LANGUAGE plpgsql AS $state$
+DECLARE approved_decision text;
+BEGIN
+  IF NEW.state = OLD.state THEN
+    RETURN NEW;
+  END IF;
+
+  IF NEW.state IN ('approved', 'rejected') THEN
+    SELECT decision INTO approved_decision
+    FROM control_plane.approvals
+    WHERE change_request_id = NEW.id
+      AND decision = NEW.state
+    LIMIT 1;
+    IF approved_decision IS NULL THEN
+      RAISE EXCEPTION 'approval or rejection state requires a matching immutable approval record'
+        USING ERRCODE = '23514';
+    END IF;
+  END IF;
+
+  IF (OLD.state = 'awaiting-approval' AND NEW.state = 'cancelled')
+     OR (OLD.state = 'approved' AND NEW.state IN ('executing', 'cancelled'))
+     OR (OLD.state = 'executing' AND NEW.state IN ('completed', 'failed'))
+     OR (OLD.state = 'failed' AND NEW.state IN ('executing', 'cancelled')) THEN
+    RETURN NEW;
+  END IF;
+
+  RAISE EXCEPTION 'invalid change-request state transition: % -> %', OLD.state, NEW.state
+    USING ERRCODE = '23514';
+END;
+$state$;
+
+CREATE TRIGGER change_request_state_machine
+  BEFORE UPDATE OF state ON control_plane.change_requests
+  FOR EACH ROW EXECUTE FUNCTION control_plane.enforce_change_request_state_transition();
+
+CREATE FUNCTION control_plane.apply_approval_decision()
+RETURNS trigger LANGUAGE plpgsql AS $decision$
+BEGIN
+  UPDATE control_plane.change_requests
+  SET state = NEW.decision, updated_at = clock_timestamp()
+  WHERE id = NEW.change_request_id;
+  RETURN NEW;
+END;
+$decision$;
+
+CREATE TRIGGER approval_applies_decision
+  AFTER INSERT ON control_plane.approvals
+  FOR EACH ROW EXECUTE FUNCTION control_plane.apply_approval_decision();
+
 CREATE TABLE control_plane.jobs (
   id uuid PRIMARY KEY,
   actor_id uuid NOT NULL REFERENCES control_plane.admin_users(id),
