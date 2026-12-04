@@ -12,11 +12,45 @@ BEGIN
   IF missing_or_invalid <> 0 THEN
     RAISE EXCEPTION 'migration checksum ledger has % missing or invalid entries', missing_or_invalid;
   END IF;
-  IF (SELECT count(*) FROM control_plane.schema_migrations) <> 3 THEN
-    RAISE EXCEPTION 'expected exactly three recorded migrations';
+  IF (SELECT count(*) FROM control_plane.schema_migrations) <> 4 THEN
+    RAISE EXCEPTION 'expected exactly four recorded migrations';
   END IF;
 END;
 $checksum_ledger$;
+
+-- Once stamped, a migration checksum and its ledger row cannot be rewritten,
+-- deleted, or removed through TRUNCATE. The runner's initial NULL -> hash
+-- backfill is the only permitted update.
+DO $checksum_immutability$
+BEGIN
+  BEGIN
+    UPDATE control_plane.schema_migrations
+      SET checksum_sha256 = CASE
+        WHEN checksum_sha256 = repeat('0', 64) THEN repeat('1', 64)
+        ELSE repeat('0', 64)
+      END
+      WHERE version = '001_control_plane_foundation';
+    RAISE EXCEPTION 'stamped migration checksum mutation was allowed';
+  EXCEPTION WHEN SQLSTATE '55000' THEN
+    NULL;
+  END;
+
+  BEGIN
+    DELETE FROM control_plane.schema_migrations
+      WHERE version = '003_migration_checksum_integrity';
+    RAISE EXCEPTION 'migration ledger deletion was allowed';
+  EXCEPTION WHEN SQLSTATE '55000' THEN
+    NULL;
+  END;
+
+  BEGIN
+    TRUNCATE control_plane.schema_migrations;
+    RAISE EXCEPTION 'migration ledger truncate was allowed';
+  EXCEPTION WHEN SQLSTATE '55000' THEN
+    NULL;
+  END;
+END;
+$checksum_immutability$;
 
 
 INSERT INTO control_plane.admin_users (id, external_subject, email) VALUES
