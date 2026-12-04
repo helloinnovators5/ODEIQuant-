@@ -57,4 +57,4 @@ Demo data must be synthetic and isolated from production customer data, financia
 6. Connect autonomous CI/test orchestration and publish evidence to MAD.
 7. Integrate each of the 24 blueprint modules with evidence-backed status transitions.
 
-See [docs/architecture.md](docs/architecture.md).
+See the [documentation index](docs/README.md), especially the [current implementation status](docs/IMPLEMENTATION_STATUS.md), [requirements traceability](docs/requirements-traceability.md), [architecture](docs/architecture.md) and [administrative API contract](docs/admin-api.openapi.yaml).
