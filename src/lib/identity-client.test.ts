@@ -113,6 +113,18 @@ describe("OIDC identity client", () => {
     await expect(provider()).resolves.toBeNull();
   });
 
+  it("does not expose non-Bearer access tokens", async () => {
+    mocks.manager.getUser.mockResolvedValue({
+      expired: false,
+      token_type: "DPoP",
+      access_token: "header.payload.signature",
+    });
+    const client = createIdentityClient(configuration, createBrowser());
+    await client.initialize();
+    const provider = mocks.setTokenProvider.mock.calls.at(-1)?.[0] as () => Promise<string | null>;
+    await expect(provider()).resolves.toBeNull();
+  });
+
   it("requests sign-in with the configured MFA and resource values", async () => {
     const client = createIdentityClient(configuration, createBrowser());
     await client.signIn();
