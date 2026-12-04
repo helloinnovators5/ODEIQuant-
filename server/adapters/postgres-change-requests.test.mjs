@@ -58,6 +58,7 @@ describe("PostgreSQL change request service", () => {
     const insert = fake.calls.find((call) => call.sql.includes("INSERT INTO control_plane.change_requests"));
     expect(insert.values[4]).toBe(result.requestFingerprint);
     expect(JSON.parse(insert.values[6])).toEqual(baseInput.payload);
+    expect(insert.values[7]).toBe(baseInput.idempotencyKey);
     expect(fake.calls.some((call) => call.sql.includes("INSERT INTO control_plane.audit_events"))).toBe(true);
     expect(fake.calls.at(-1).sql).toBe("COMMIT");
     expect(fake.wasReleased()).toBe(true);
