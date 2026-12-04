@@ -50,7 +50,7 @@ export function readIdentityConfiguration(
   const acrValues = env.VITE_OIDC_ACR_VALUES?.trim() ?? "";
   const resource = env.VITE_OIDC_RESOURCE?.trim() ?? "";
 
-  if (![authority, clientId, redirectUri, postLogoutRedirectUri].some(Boolean)) return null;
+  if (![authority, clientId, redirectUri, postLogoutRedirectUri, acrValues, resource].some(Boolean)) return null;
   if (![authority, clientId, redirectUri, postLogoutRedirectUri].every(Boolean)) {
     throw new Error("OIDC authority, client ID, sign-in redirect and sign-out redirect must all be configured.");
   }
