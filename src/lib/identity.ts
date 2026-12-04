@@ -60,6 +60,9 @@ export function readIdentityConfiguration(
   if (acrValues.length > 512 || /[\u0000-\u001f]/.test(acrValues)) {
     throw new Error("OIDC ACR values are invalid.");
   }
+  if (resource.length > 512 || /[\u0000-\u0020]/.test(resource)) {
+    throw new Error("OIDC resource is invalid.");
+  }
 
   const authorityUrl = trustedHttpsUrl(authority, "OIDC authority");
   const redirectUrl = trustedHttpsUrl(redirectUri, "OIDC redirect URI", applicationOrigin);
@@ -142,6 +145,7 @@ export function createIdentityClient(
     async signIn(): Promise<void> {
       await userManager.signinRedirect({
         ...(configuration.acrValues ? { acr_values: configuration.acrValues } : {}),
+        ...(configuration.resource ? { resource: configuration.resource } : {}),
       });
     },
 
