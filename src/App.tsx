@@ -29,7 +29,9 @@ function App() {
         const ids: AdminModule["id"][] = moduleResponse.items.map((item) => item.id);
         const validRegistry = moduleResponse.total === 24 && moduleResponse.items.length === 24
           && new Set(ids).size === 24 && modules.every((baseline) => ids.includes(baseline.id));
-        const validDashboard = dashboard.totalModules === 24 && dashboard.verifiedBuilt >= 0
+        const registryVerifiedCount = moduleResponse.items.filter((item) => item.status === "Verified built").length;
+        const validDashboard = dashboard.verifiedBuilt === registryVerifiedCount
+          && dashboard.totalModules === 24 && dashboard.verifiedBuilt >= 0
           && dashboard.verifiedBuilt <= 24 && dashboard.remaining === dashboard.totalModules - dashboard.verifiedBuilt
           && dashboard.completionPercent === Math.round((dashboard.verifiedBuilt / dashboard.totalModules) * 100);
         if (!validRegistry || !validDashboard || dashboard.source !== "authoritative-registry") {
