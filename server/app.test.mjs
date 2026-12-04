@@ -101,7 +101,7 @@ describe("administrative HTTP foundation", () => {
     expect(body.source).toBe("authoritative-registry");
     expect(Number.isNaN(Date.parse(body.generatedAt))).toBe(false);
 
-    const modulesResponse = await fetch(`${baseUrl}/v1/admin/modules?q=module%202`);
+    const modulesResponse = await fetch(`${baseUrl}/v1/admin/modules?q=OQ-02`);
     const modulesBody = await modulesResponse.json();
     expect(modulesBody.total).toBe(1);
     expect(modulesBody.items[0].id).toBe("OQ-02");
