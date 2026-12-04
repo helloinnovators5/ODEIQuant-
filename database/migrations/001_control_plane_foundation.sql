@@ -269,17 +269,26 @@ BEGIN
   RAISE EXCEPTION 'append-only record: % is prohibited', TG_OP
     USING ERRCODE = '55000';
 END;
-$$;
+$;
 
 CREATE TRIGGER module_evidence_append_only
   BEFORE UPDATE OR DELETE ON control_plane.module_evidence
   FOR EACH ROW EXECUTE FUNCTION control_plane.reject_history_mutation();
+CREATE TRIGGER module_evidence_no_truncate
+  BEFORE TRUNCATE ON control_plane.module_evidence
+  FOR EACH STATEMENT EXECUTE FUNCTION control_plane.reject_history_mutation();
 CREATE TRIGGER approvals_append_only
   BEFORE UPDATE OR DELETE ON control_plane.approvals
   FOR EACH ROW EXECUTE FUNCTION control_plane.reject_history_mutation();
+CREATE TRIGGER approvals_no_truncate
+  BEFORE TRUNCATE ON control_plane.approvals
+  FOR EACH STATEMENT EXECUTE FUNCTION control_plane.reject_history_mutation();
 CREATE TRIGGER audit_events_append_only
   BEFORE UPDATE OR DELETE ON control_plane.audit_events
   FOR EACH ROW EXECUTE FUNCTION control_plane.reject_history_mutation();
+CREATE TRIGGER audit_events_no_truncate
+  BEFORE TRUNCATE ON control_plane.audit_events
+  FOR EACH STATEMENT EXECUTE FUNCTION control_plane.reject_history_mutation();
 
 CREATE FUNCTION control_plane.enforce_verified_module_evidence()
 RETURNS trigger LANGUAGE plpgsql AS $$
