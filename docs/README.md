@@ -1,14 +1,16 @@
 # ODEI Quant documentation
 
-This folder contains the implementation and engineering records for the ODEI Quant repository.
+This folder contains the source blueprint, requirement baselines and engineering records for ODEI Quant.
 
 ## Start here
 
-- [Current implementation status](IMPLEMENTATION_STATUS.md) — repository-verified status of MAC, MAD, infrastructure foundations, OQ-01–OQ-24, CI evidence and next steps.
-- [Requirements traceability](requirements-traceability.md) — maps Version 2.0 requirements to acceptance evidence and current state.
+- [Complete platform blueprint — searchable text edition](BLUEPRINT_SOURCE_TEXT.md) — complete extracted text and page boundaries of the 39-page Version 1.0 + Version 2.0 source blueprint. The original formatted DOCX remains the authoritative visual source.
+- [Master requirements and acceptance traceability](REQUIREMENTS_TRACEABILITY_MASTER.md) — original platform scope, OQ-01–OQ-24 acceptance criteria, Version 2.0 MAC/MAD controls, security invariants and delivery gates.
+- [Current implementation status](IMPLEMENTATION_STATUS.md) — repository-verified status of MAC, MAD, infrastructure foundations, OQ-01–OQ-24, CI evidence and outstanding integrations.
+- [V2 requirements traceability](requirements-traceability.md) — concise control-plane implementation register.
 - [Architecture](architecture.md) — frontend/server boundaries, MAC/MAD responsibilities, security controls and financial isolation.
 - [Administrative API contract](admin-api.openapi.yaml) — backend-neutral OpenAPI contract; it is not a deployed API implementation.
 
 ## Status rule
 
-A UI surface, placeholder, route, API type or passing frontend build does not by itself prove a backend capability or completed quant module. See the implementation status report for the current verified baseline.
+A UI surface, placeholder, route, API type, mock, documentation entry or passing frontend build does not by itself prove a backend capability or completed quant module. A module is Verified built only after working functionality, integration tests, security review and acceptance evidence pass. See the master traceability register and current implementation status.
