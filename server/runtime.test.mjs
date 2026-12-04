@@ -3,11 +3,13 @@ import { createServerRuntime } from "./runtime.mjs";
 
 let runtime;
 let baseUrl;
+let lastPool;
 
 class FakePool {
   constructor(options) {
     this.options = options;
     this.events = [];
+    lastPool = this;
     this.ended = false;
   }
 
@@ -42,6 +44,7 @@ afterEach(async () => {
     await new Promise((resolve, reject) => runtime.server.close((error) => error ? reject(error) : resolve()));
   }
   await runtime?.close();
+  lastPool = undefined;
 });
 
 describe("server runtime wiring", () => {
@@ -74,14 +77,17 @@ describe("server runtime wiring", () => {
     expect(admin.status).toBe(503);
     expect((await admin.json()).error.code).toBe("AUTHENTICATION_UNAVAILABLE");
 
-    const pool = runtime.server && runtime.close;
-    expect(typeof pool).toBe("function");
+    expect(lastPool.options.connectionString).toBe("postgres://odei:server-only-secret@127.0.0.1:5432/odei");
+    expect(lastPool.events).toHaveLength(1);
+    expect(lastPool.events[0].sql).toContain("INSERT INTO control_plane.audit_events");
+    expect(lastPool.events[0].values[2]).toBe("admin.authentication.unavailable");
+    expect(lastPool.events[0].values[4]).toBe("failure");
   });
 
   it("validates exact browser origins and rejects wildcard or insecure remote origins", () => {
     expect(() => createServerRuntime({
       env: { ADMIN_ALLOWED_ORIGINS: "*" },
-    })).toThrow("exact HTTPS origins");
+    })).toThrow("invalid origin");
 
     expect(() => createServerRuntime({
       env: { ADMIN_ALLOWED_ORIGINS: "http://admin.example.test" },
