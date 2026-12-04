@@ -1,0 +1,19 @@
+import { describe, expect, it } from "vitest";
+import { modules } from "./modules";
+
+describe("ODEI Quant module baseline", () => {
+  it("registers exactly 24 core modules", () => {
+    expect(modules).toHaveLength(24);
+  });
+  it("uses unique sequential OQ identifiers", () => {
+    const ids = modules.map((module) => module.id);
+    expect(new Set(ids).size).toBe(24);
+    expect(ids).toEqual(Array.from({ length: 24 }, (_, index) => `OQ-${String(index + 1).padStart(2, "0")}`));
+  });
+  it("does not claim scaffolded modules are built", () => {
+    expect(modules.every((module) => module.status === "Not started")).toBe(true);
+  });
+  it("provides names and responsibilities for every module", () => {
+    expect(modules.every((module) => module.name.trim() && module.responsibility.trim())).toBe(true);
+  });
+});
