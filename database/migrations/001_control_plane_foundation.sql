@@ -112,14 +112,45 @@ CREATE TABLE control_plane.approvals (
   UNIQUE (change_request_id, approver_id)
 );
 
+CREATE FUNCTION control_plane.reject_change_request_mutation()
+RETURNS trigger LANGUAGE plpgsql AS $request$
+BEGIN
+  IF NEW.requester_id IS DISTINCT FROM OLD.requester_id
+     OR NEW.operation IS DISTINCT FROM OLD.operation
+     OR NEW.target_reference IS DISTINCT FROM OLD.target_reference
+     OR NEW.request_fingerprint IS DISTINCT FROM OLD.request_fingerprint
+     OR NEW.change_reason IS DISTINCT FROM OLD.change_reason
+     OR NEW.payload IS DISTINCT FROM OLD.payload
+     OR NEW.created_at IS DISTINCT FROM OLD.created_at THEN
+    RAISE EXCEPTION 'change request contents and fingerprint are immutable'
+      USING ERRCODE = '23514';
+  END IF;
+  RETURN NEW;
+END;
+$request$;
+
+CREATE TRIGGER change_request_payload_immutable
+  BEFORE UPDATE ON control_plane.change_requests
+  FOR EACH ROW EXECUTE FUNCTION control_plane.reject_change_request_mutation();
+
 CREATE FUNCTION control_plane.reject_self_approval()
 RETURNS trigger LANGUAGE plpgsql AS $approval$
-DECLARE requester uuid; expected_fingerprint text;
+DECLARE
+  requester uuid;
+  expected_fingerprint text;
+  request_state text;
 BEGIN
-  SELECT requester_id, request_fingerprint INTO requester, expected_fingerprint
-  FROM control_plane.change_requests WHERE id = NEW.change_request_id;
+  SELECT requester_id, request_fingerprint, state
+    INTO requester, expected_fingerprint, request_state
+  FROM control_plane.change_requests
+  WHERE id = NEW.change_request_id
+  FOR UPDATE;
   IF requester IS NULL OR requester = NEW.approver_id THEN
     RAISE EXCEPTION 'requester cannot approve their own change request'
+      USING ERRCODE = '23514';
+  END IF;
+  IF request_state <> 'awaiting-approval' THEN
+    RAISE EXCEPTION 'change request is not awaiting approval'
       USING ERRCODE = '23514';
   END IF;
   IF NEW.request_fingerprint IS DISTINCT FROM expected_fingerprint THEN

@@ -1,6 +1,19 @@
 \set ON_ERROR_STOP on
 BEGIN;
 
+INSERT INTO control_plane.admin_users (id, external_subject, email) VALUES
+  ('00000000-0000-0000-0000-000000000010', 'test-requester', 'requester@example.invalid'),
+  ('00000000-0000-0000-0000-000000000011', 'test-approver', 'approver@example.invalid');
+
+INSERT INTO control_plane.change_requests
+  (id, requester_id, operation, target_reference, request_fingerprint, change_reason, payload)
+VALUES
+  ('00000000-0000-0000-0000-000000000020',
+   '00000000-0000-0000-0000-000000000010',
+   'environment.update', 'development/project-a',
+   repeat('a', 64), 'Test approval separation and immutable request',
+   '{"variable":"PUBLIC_API_URL","environment":"development"}'::jsonb);
+
 DO $$
 DECLARE module_total integer; verified_total integer;
 BEGIN
@@ -30,14 +43,123 @@ BEGIN
 END;
 $$;
 
--- Audit history is append-only.
+-- Change request payload, requester, and fingerprint cannot be altered after submission.
 DO $$
 BEGIN
+  BEGIN
+    UPDATE control_plane.change_requests
+      SET payload = '{"variable":"TAMPERED"}'::jsonb
+      WHERE id = '00000000-0000-0000-0000-000000000020';
+    RAISE EXCEPTION 'immutable request payload gate failed';
+  EXCEPTION WHEN check_violation THEN
+    NULL;
+  END;
+END;
+$$;
+
+-- Requesters cannot approve their own requests.
+DO $$
+BEGIN
+  BEGIN
+    INSERT INTO control_plane.approvals
+      (id, change_request_id, approver_id, request_fingerprint, decision, reason)
+    VALUES
+      ('00000000-0000-0000-0000-000000000030',
+       '00000000-0000-0000-0000-000000000020',
+       '00000000-0000-0000-0000-000000000010',
+       repeat('a', 64), 'approved', 'Self approval must fail');
+    RAISE EXCEPTION 'self-approval gate failed';
+  EXCEPTION WHEN check_violation THEN
+    NULL;
+  END;
+END;
+$$;
+
+-- Approval must be bound to the exact submitted request fingerprint.
+DO $$
+BEGIN
+  BEGIN
+    INSERT INTO control_plane.approvals
+      (id, change_request_id, approver_id, request_fingerprint, decision, reason)
+    VALUES
+      ('00000000-0000-0000-0000-000000000031',
+       '00000000-0000-0000-0000-000000000020',
+       '00000000-0000-0000-0000-000000000011',
+       repeat('b', 64), 'approved', 'Fingerprint mismatch must fail');
+    RAISE EXCEPTION 'approval fingerprint gate failed';
+  EXCEPTION WHEN check_violation THEN
+    NULL;
+  END;
+END;
+$$;
+
+-- A distinct approver can approve the exact immutable request.
+INSERT INTO control_plane.approvals
+  (id, change_request_id, approver_id, request_fingerprint, decision, reason)
+VALUES
+  ('00000000-0000-0000-0000-000000000032',
+   '00000000-0000-0000-0000-000000000020',
+   '00000000-0000-0000-0000-000000000011',
+   repeat('a', 64), 'approved', 'Independent approval accepted');
+
+-- Approval records cannot be edited or deleted.
+DO $$
+BEGIN
+  BEGIN
+    UPDATE control_plane.approvals
+      SET reason = 'tampered'
+      WHERE id = '00000000-0000-0000-0000-000000000032';
+    RAISE EXCEPTION 'approval immutability gate failed';
+  EXCEPTION WHEN SQLSTATE '55000' THEN
+    NULL;
+  END;
+END;
+$$;
+
+-- Approval is rejected once the request is no longer awaiting approval.
+UPDATE control_plane.change_requests
+  SET state = 'approved', updated_at = now()
+  WHERE id = '00000000-0000-0000-0000-000000000020';
+
+DO $$
+BEGIN
+  BEGIN
+    INSERT INTO control_plane.approvals
+      (id, change_request_id, approver_id, request_fingerprint, decision, reason)
+    VALUES
+      ('00000000-0000-0000-0000-000000000033',
+       '00000000-0000-0000-0000-000000000020',
+       '00000000-0000-0000-0000-000000000010',
+       repeat('a', 64), 'approved', 'Late approval must fail');
+    RAISE EXCEPTION 'approval state gate failed';
+  EXCEPTION WHEN check_violation THEN
+    NULL;
+  END;
+END;
+$$;
+
+-- Module evidence and audit history are append-only.
+DO $$
+BEGIN
+  INSERT INTO control_plane.module_evidence
+    (id, module_id, module_version, evidence_kind, outcome, reference)
+  VALUES
+    ('00000000-0000-0000-0000-000000000040',
+     'OQ-01', 1, 'unit_tests', 'pass', 'ci://test-run/1');
+  BEGIN
+    UPDATE control_plane.module_evidence
+      SET reference = 'tampered'
+      WHERE id = '00000000-0000-0000-0000-000000000040';
+    RAISE EXCEPTION 'module evidence immutability gate failed';
+  EXCEPTION WHEN SQLSTATE '55000' THEN
+    NULL;
+  END;
+
   INSERT INTO control_plane.audit_events (id, action, target_reference, outcome)
-    VALUES ('00000000-0000-0000-0000-000000000001', 'migration_test', 'test', 'success');
+    VALUES ('00000000-0000-0000-0000-000000000050', 'migration_test', 'test', 'success');
   BEGIN
     DELETE FROM control_plane.audit_events
-      WHERE id = '00000000-0000-0000-0000-000000000001';
+      WHERE id = '00000000-0000-0000-0000-000000000050';
     RAISE EXCEPTION 'audit immutability gate failed';
   EXCEPTION WHEN SQLSTATE '55000' THEN
     NULL;

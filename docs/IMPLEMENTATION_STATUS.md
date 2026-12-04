@@ -46,11 +46,11 @@ The shared MAD summary calculation counts only modules explicitly marked **Verif
 
 ## PostgreSQL control-plane schema foundation
 
-A first PostgreSQL migration is now present on the feature branch for review at `database/migrations/001_control_plane_foundation.sql`. It defines the initial control-plane tables for administrators, roles/permissions, module registry and append-only evidence, environment-variable metadata with opaque secret references, change requests, separated approvals, idempotent jobs, audit events, and a separately namespaced synthetic Demo Data schema. It seeds the 24 canonical module IDs and names as **Not started**.
+The first PostgreSQL migration is merged into `main` at `database/migrations/001_control_plane_foundation.sql` (PR #11, merge commit `0fa9939377c30cc154e28538697c0e559df91787`). It defines the initial control-plane tables for administrators, roles/permissions, module registry and append-only evidence, environment-variable metadata with opaque secret references, change requests, separated approvals, idempotent jobs, audit events, and a separately namespaced synthetic Demo Data schema. It seeds the 24 canonical module IDs and names as **Not started**.
 
 The migration adds database-level gates that reject self-approval, prevent updates/deletes to approval/evidence/audit history, and reject a **Verified built** transition unless all six evidence categories exist for the current module version. A PostgreSQL 16 CI workflow and SQL invariant tests are included.
 
-**Important boundary:** this is a migration source awaiting review and CI; it has not been applied to a provisioned database. There is still no deployed API, identity provider, database instance, migration runner, runtime authorization layer, worker, KMS, or Vercel integration. The schema is not yet an operational service and does not change any module's implementation status.
+**Important boundary:** this is a reviewed migration source with passing PostgreSQL 16 CI; it has not been applied to a provisioned or production database. There is still no deployed API, identity provider, database instance, migration runner, runtime authorization layer, worker, KMS, or Vercel integration. The schema is not yet an operational service and does not change any module's implementation status.
 
 ## Module-by-module register
 
