@@ -7,6 +7,7 @@
 ## Implemented
 
 - `server/app.mjs` exports an injectable HTTP server factory.
+- `server/runtime.mjs` conditionally constructs the PostgreSQL pool, registry, RBAC and audit adapters from server-only `DATABASE_URL`/TLS settings. The process never reads database credentials from `VITE_*` variables. The pool is closed during graceful shutdown.
 - `GET /v1/health` is a minimal process liveness endpoint and does not claim dependency health.
 - `GET /v1/ready` returns ready only when the identity, authorization and registry adapters are present and the supplied dependency probe succeeds. The standalone entrypoint deliberately has no adapters, so readiness remains HTTP 503.
 - `GET /v1/admin/dashboard` and `GET /v1/admin/modules` require injected authentication and the `admin:read` permission check.
@@ -26,7 +27,7 @@
 npm run start:server
 ```
 
-The standalone process exposes liveness on `http://127.0.0.1:8080/v1/health`. Readiness remains closed and admin routes return a safe service-unavailable response until real adapters are provided.
+The standalone process exposes liveness on `http://127.0.0.1:8080/v1/health`. Without `DATABASE_URL`, readiness remains closed and admin routes return `AUDIT_UNAVAILABLE`. With a valid server-only database URL, the runtime wires the PostgreSQL registry/RBAC/audit adapters and logs authentication-unavailable attempts, but readiness remains closed and admin routes remain unavailable until a real identity/session adapter is supplied.
 
 ```bash
 npm test
@@ -37,7 +38,7 @@ Vitest exercises HTTP and adapter behavior with injected test doubles. The separ
 ## Explicitly not implemented
 
 - Session issuance/validation, ODEI ID, MFA/passkeys, ABAC policy evaluation, role-management workflows or CSRF session enforcement. RBAC and audit adapters are source code only and are not wired to a configured identity provider or database.
-- A PostgreSQL database provisioned or connected to this service, a configured `DATABASE_URL`, identity/session adapters, or migrations applied to an external database. The pool and read-only registry adapter are code foundations only.
+- A production/provisioned database, deployment-time `DATABASE_URL`, identity/session adapters, or migrations applied to an external database. The pool and read-only registry adapter can be configured at runtime but are not connected in this repository environment.
 - A configured persistent registry/authorization/audit service, jobs, approval workflows or queue/worker. The PostgreSQL adapters are not connected to a configured database.
 - Secret manager/KMS, Vercel API integration, environment synchronization, Demo Data lifecycle execution or production deployment.
 
