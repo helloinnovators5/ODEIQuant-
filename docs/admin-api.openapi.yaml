@@ -34,6 +34,31 @@ paths:
                 required: [status]
                 properties:
                   status: { type: string, const: ok }
+  /v1/ready:
+    get:
+      tags: [System]
+      security: []
+      summary: Dependency readiness check
+      description: Returns ready only when required identity, authorization, registry and dependency probes are configured and healthy. The standalone repository entrypoint intentionally returns 503.
+      responses:
+        "200":
+          description: Required service adapters and dependencies are ready.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, const: ready }
+        "503":
+          description: One or more required service adapters or dependencies are unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, const: not_ready }
   /v1/admin/dashboard:
     get:
       tags: [Dashboard]
