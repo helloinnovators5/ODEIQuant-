@@ -5,6 +5,34 @@ describe("ODEI Quant module baseline", () => {
   it("registers exactly 24 core modules", () => {
     expect(modules).toHaveLength(24);
   });
+  it("preserves all 24 canonical blueprint module names in order", () => {
+    expect(modules.map((module) => module.name)).toEqual([
+      "Quant Core",
+      "Identity & Access",
+      "Quant Administration",
+      "Compliance & Governance",
+      "Market Data Engine",
+      "Market Intelligence",
+      "Technical Analysis",
+      "Quant Research Lab",
+      "AI Quant Engine",
+      "Strategy Studio",
+      "Algorithmic Trading Engine",
+      "Arbitrage Engine",
+      "Backtesting Engine",
+      "Paper Trading",
+      "Order Management System",
+      "Exchange & Broker Gateway",
+      "Portfolio Management",
+      "Risk Management Engine",
+      "Quant Ledger",
+      "Treasury & Settlement",
+      "Strategy Marketplace",
+      "Developer Platform",
+      "Subscription & Billing",
+      "Institutional & White Label",
+    ]);
+  });
   it("uses unique sequential OQ identifiers", () => {
     const ids = modules.map((module) => module.id);
     expect(new Set(ids).size).toBe(24);
