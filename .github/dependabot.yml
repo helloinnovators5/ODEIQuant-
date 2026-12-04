@@ -6,9 +6,6 @@ updates:
       interval: weekly
       day: monday
     open-pull-requests-limit: 5
-    labels:
-      - dependencies
-      - security
     groups:
       production-dependencies:
         dependency-type: production
@@ -20,5 +17,3 @@ updates:
       interval: weekly
       day: monday
     open-pull-requests-limit: 5
-    labels:
-      - dependencies
