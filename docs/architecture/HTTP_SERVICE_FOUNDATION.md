@@ -9,6 +9,7 @@
 - `server/app.mjs` exports an injectable HTTP server factory.
 - `server/runtime.mjs` conditionally constructs the PostgreSQL pool, registry, RBAC and audit adapters from server-only `DATABASE_URL`/TLS settings. The process never reads database credentials from `VITE_*` variables. The pool is closed during graceful shutdown.
 - `server/adapters/oidc-authentication.mjs` verifies RS256 OIDC bearer JWTs against a trusted HTTPS JWKS endpoint on the issuer's origin, checks issuer/audience/time claims and requires the configured MFA ACR or AMR claim, then maps the token subject to an active administrator row. The browser API client accepts an in-memory token-provider callback and never persists tokens.
+- `src/lib/identity.ts` adds an optional browser OIDC Authorization Code + PKCE client. It requires HTTPS issuer metadata and same-origin redirect URLs (loopback HTTP only for local development), sends optional MFA `acr_values`, stores protocol transaction state in tab-scoped session storage and keeps user/access-token data in memory. Refresh-token scope and silent renewal are disabled. The app gates administrative API reads on a completed sign-in and clears callback query parameters after processing.
 - `GET /v1/health` is a minimal process liveness endpoint and does not claim dependency health.
 - `GET /v1/ready` returns ready only when the identity, authorization and registry adapters are present and the supplied dependency probe succeeds. The standalone entrypoint deliberately has no adapters, so readiness remains HTTP 503.
 - `GET /v1/admin/dashboard` and `GET /v1/admin/modules` require injected authentication and the `admin:read` permission check.
@@ -38,7 +39,7 @@ Vitest exercises HTTP and adapter behavior with injected test doubles. The separ
 
 ## Explicitly not implemented
 
-- ODEI ID authorization-code login/callback, token issuance/refresh, browser session-cookie lifecycle, passkey enrollment/recovery, ABAC policy evaluation, role-management workflows or CSRF session enforcement. The OIDC adapter verifies externally issued bearer tokens only; it does not operate an identity provider.
+- ODEI ID provider operations, backend session-cookie lifecycle, token issuance/refresh, passkey enrollment/recovery, ABAC policy evaluation, role-management workflows or CSRF session enforcement. The SPA performs an external provider authorization-code redirect and consumes externally issued tokens; it does not operate an identity provider or establish an HttpOnly backend session.
 - A production/provisioned database, deployment-time `DATABASE_URL`, identity/session adapters, or migrations applied to an external database. The pool and read-only registry adapter can be configured at runtime but are not connected in this repository environment.
 - A configured persistent registry/authorization/audit service, jobs, approval workflows or queue/worker. The PostgreSQL adapters are not connected to a configured database.
 - Secret manager/KMS, Vercel API integration, environment synchronization, Demo Data lifecycle execution or production deployment. No OIDC issuer, audience, JWKS or MFA claim policy is configured in this repository environment.
