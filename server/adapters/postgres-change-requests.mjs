@@ -74,6 +74,11 @@ function validateRequestInput(input) {
     throw new Error("Change request input must be an object.");
   }
   const requesterId = validateUuid(input.requesterId, "requester ID");
+  if (typeof input.idempotencyKey !== "string"
+    || input.idempotencyKey.length < 16 || input.idempotencyKey.length > 128
+    || !/^[a-zA-Z0-9._:-]+$/.test(input.idempotencyKey)) {
+    throw new Error("Change request idempotency key must contain 16 to 128 safe characters.");
+  }
   if (typeof input.operation !== "string" || !OPERATION.test(input.operation)) {
     throw new Error("Change request operation is invalid.");
   }
@@ -92,6 +97,7 @@ function validateRequestInput(input) {
   }
   return {
     requesterId,
+    idempotencyKey: input.idempotencyKey,
     operation: input.operation,
     targetReference,
     changeReason: input.changeReason.trim(),
@@ -154,8 +160,11 @@ export function createPostgresChangeRequestService(pool) {
 
         const inserted = await client.query(
           `INSERT INTO control_plane.change_requests
-             (id, requester_id, operation, target_reference, request_fingerprint, change_reason, payload)
-           VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb)
+             (id, requester_id, operation, target_reference, request_fingerprint, change_reason, payload, idempotency_key)
+           VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8)
+           ON CONFLICT (requester_id, idempotency_key)
+             WHERE idempotency_key IS NOT NULL
+           DO NOTHING
            RETURNING state, created_at`,
           [
             id,
@@ -165,28 +174,61 @@ export function createPostgresChangeRequestService(pool) {
             fingerprint,
             request.changeReason,
             request.canonicalPayload,
+            request.idempotencyKey,
           ],
         );
 
+        let persistedId = id;
+        let persistedState;
+        let persistedCreatedAt;
+        let replayed = false;
+
+        if (inserted.rows.length === 0) {
+          const existingResult = await client.query(
+            `SELECT id, request_fingerprint, state, created_at
+               FROM control_plane.change_requests
+              WHERE requester_id = $1 AND idempotency_key = $2
+              FOR UPDATE`,
+            [request.requesterId, request.idempotencyKey],
+          );
+          const existing = existingResult.rows[0];
+          if (!existing || existing.request_fingerprint !== fingerprint) {
+            throw new Error("Idempotency key conflicts with a different request.");
+          }
+          persistedId = existing.id;
+          persistedState = existing.state;
+          persistedCreatedAt = existing.created_at;
+          replayed = true;
+        } else {
+          persistedState = inserted.rows[0].state;
+          persistedCreatedAt = inserted.rows[0].created_at;
+        }
+
         await insertPostgresAuditEvent(client, {
           actorId: request.requesterId,
-          action: "admin.change_request.created",
+          action: replayed ? "admin.change_request.replayed" : "admin.change_request.created",
           targetReference: request.targetReference,
-          outcome: "accepted",
+          outcome: replayed ? "success" : "accepted",
           requestId: correlationId,
-          metadata: { changeRequestId: id, operation: request.operation, requestFingerprint: fingerprint },
+          metadata: {
+            changeRequestId: persistedId,
+            operation: request.operation,
+            requestFingerprint: fingerprint,
+            idempotentReplay: replayed,
+          },
         });
         await client.query("COMMIT");
         transactionOpen = false;
 
         return {
-          id,
+          id: persistedId,
           requesterId: request.requesterId,
           operation: request.operation,
           targetReference: request.targetReference,
           requestFingerprint: fingerprint,
-          state: inserted.rows[0].state,
-          createdAt: new Date(inserted.rows[0].created_at).toISOString(),
+          state: persistedState,
+          createdAt: new Date(persistedCreatedAt).toISOString(),
+          replayed,
         };
       } catch {
         await rollbackQuietly(client, transactionOpen);
