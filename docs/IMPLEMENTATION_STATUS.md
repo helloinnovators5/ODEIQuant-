@@ -6,7 +6,7 @@
 
 ## Source-of-truth requirements
 
-The complete 39-page Version 1.0 + Version 2.0 blueprint is now preserved in [BLUEPRINT_SOURCE_TEXT.md](BLUEPRINT_SOURCE_TEXT.md). The new [master requirements and acceptance traceability register](REQUIREMENTS_TRACEABILITY_MASTER.md) maps the original platform scope, OQ-01–OQ-24, mandatory MAC/MAD controls, financial/security invariants and delivery gates. These documents preserve requirements; they do not change implementation status.
+The complete 39-page Version 1.0 + Version 2.0 blueprint is now preserved in [BLUEPRINT_SOURCE_TEXT.md](BLUEPRINT_SOURCE_TEXT.md). The [Server-Side Admin Foundation ADR](architecture/SERVER_SIDE_ADMIN_FOUNDATION.md) is merged into `main` and defines the required trust boundaries, persistent records, approval controls, Vercel worker model, Demo Data isolation, MAD evidence rules and staged release gates. The new [master requirements and acceptance traceability register](REQUIREMENTS_TRACEABILITY_MASTER.md) maps the original platform scope, OQ-01–OQ-24, mandatory MAC/MAD controls, financial/security invariants and delivery gates. These documents preserve requirements; they do not change implementation status.
 
 ## Executive status
 
@@ -89,7 +89,7 @@ Additional passing checks previously recorded:
 - [Run #47264232300](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47264232300) — CSRF mutation fixture and API response handling tests.
 - [Run #47263992080](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47263992080) — unsafe administrative API path rejection tests.
 
-These runs validate the frontend repository checks on the pre-audit baseline. The blueprint-preservation and master-traceability changes are being validated separately on the audit branch; do not infer that branch changes have passed CI until its workflow run succeeds. They do not demonstrate that a backend, Vercel worker, database, secret manager or trading service is deployed.
+These runs validate repository checks on their respective commits. The latest merged server-side administration architecture ADR was validated by PR #6: [CI run #47283009335](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47283009335) and [CodeQL run #47283009372](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47283009372) both completed successfully. These checks validate the documentation change and repository workflows; they do not demonstrate that a backend, Vercel worker, database, secret manager or trading service is deployed.
 
 ## Security and financial boundaries
 
@@ -102,14 +102,15 @@ These runs validate the frontend repository checks on the pre-audit baseline. Th
 
 ## Next implementation sequence
 
-1. Establish the server-side API, persistence and deployment environments without exposing secrets to the browser.
+1. Provision and approve the identity provider, relational database, secret manager/KMS, hosting target and isolated worker runtime required by [the server-side foundation ADR](architecture/SERVER_SIDE_ADMIN_FOUNDATION.md).
+2. Implement the server-side API, persistence and deployment environments without exposing secrets to the browser.
 2. Implement ODEI ID, MFA, RBAC/ABAC, session management, approval workflows and immutable audit.
-3. Build the authoritative module/evidence registry and connect MAD to it.
-4. Complete the environment-variable catalogue and integrate the server-side secret manager/KMS.
-5. Implement and verify Vercel sync in Development/Preview, including drift, retry, failure and rollback evidence.
-6. Implement isolated Demo Data lifecycle jobs and cleanup verification.
-7. Build autonomous test orchestration and publish evidence to MAD.
-8. Deliver each OQ module against its original blueprint acceptance criteria; only then transition it to Verified built.
+4. Build the authoritative module/evidence registry and connect MAD to it.
+5. Complete the environment-variable catalogue and integrate the server-side secret manager/KMS.
+6. Implement and verify Vercel sync in Development/Preview, including drift, retry, failure and rollback evidence.
+7. Implement isolated Demo Data lifecycle jobs and cleanup verification.
+8. Build autonomous test orchestration and publish evidence to MAD.
+9. Deliver each OQ module against its original blueprint acceptance criteria; only then transition it to Verified built.
 
 ## Status interpretation
 
