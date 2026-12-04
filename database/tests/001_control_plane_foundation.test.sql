@@ -14,7 +14,7 @@ VALUES
    repeat('a', 64), 'Test approval separation and immutable request',
    '{"variable":"PUBLIC_API_URL","environment":"development"}'::jsonb);
 
-DO $$
+DO $do_1$
 DECLARE module_total integer; verified_total integer;
 BEGIN
   SELECT count(*), count(*) FILTER (WHERE status = 'Verified built')
@@ -28,10 +28,10 @@ BEGIN
     RAISE EXCEPTION 'isolated demo dataset table missing';
   END IF;
 END;
-$$;
+$do_1$;
 
 -- A module cannot be marked verified without all six required evidence records.
-DO $$
+DO $do_2$
 BEGIN
   BEGIN
     UPDATE control_plane.module_registry
@@ -41,10 +41,10 @@ BEGIN
     NULL;
   END;
 END;
-$$;
+$do_2$;
 
 -- Change request payload, requester, and fingerprint cannot be altered after submission.
-DO $$
+DO $do_3$
 BEGIN
   BEGIN
     UPDATE control_plane.change_requests
@@ -55,10 +55,10 @@ BEGIN
     NULL;
   END;
 END;
-$$;
+$do_3$;
 
 -- Requesters cannot approve their own requests.
-DO $$
+DO $do_4$
 BEGIN
   BEGIN
     INSERT INTO control_plane.approvals
@@ -73,10 +73,10 @@ BEGIN
     NULL;
   END;
 END;
-$$;
+$do_4$;
 
 -- Approval must be bound to the exact submitted request fingerprint.
-DO $$
+DO $do_5$
 BEGIN
   BEGIN
     INSERT INTO control_plane.approvals
@@ -91,7 +91,7 @@ BEGIN
     NULL;
   END;
 END;
-$$;
+$do_5$;
 
 -- A distinct approver can approve the exact immutable request.
 INSERT INTO control_plane.approvals
@@ -103,7 +103,7 @@ VALUES
    repeat('a', 64), 'approved', 'Independent approval accepted');
 
 -- Approval records cannot be edited or deleted.
-DO $$
+DO $do_6$
 BEGIN
   BEGIN
     UPDATE control_plane.approvals
@@ -114,10 +114,10 @@ BEGIN
     NULL;
   END;
 END;
-$$;
+$do_6$;
 
 -- Approval insertion applies its immutable decision to the request state.
-DO $
+DO $do_7$
 DECLARE current_state text;
 BEGIN
   SELECT state INTO current_state FROM control_plane.change_requests
@@ -126,10 +126,10 @@ BEGIN
     RAISE EXCEPTION 'approval decision did not advance request state';
   END IF;
 END;
-$;
+$do_7$;
 
 -- State transitions cannot skip execution or move backwards.
-DO $
+DO $do_8$
 BEGIN
   BEGIN
     UPDATE control_plane.change_requests
@@ -140,7 +140,7 @@ BEGIN
     NULL;
   END;
 END;
-$;
+$do_8$;
 
 UPDATE control_plane.change_requests
   SET state = 'executing', updated_at = now()
@@ -149,7 +149,7 @@ UPDATE control_plane.change_requests
   SET state = 'completed', updated_at = now()
   WHERE id = '00000000-0000-0000-0000-000000000020';
 
-DO $
+DO $do_9$
 BEGIN
   BEGIN
     UPDATE control_plane.change_requests
@@ -160,10 +160,10 @@ BEGIN
     NULL;
   END;
 END;
-$;
+$do_9$;
 
 -- Approval is rejected once the request is no longer awaiting approval.
-DO $
+DO $do_10$
 BEGIN
   BEGIN
     INSERT INTO control_plane.approvals
@@ -178,7 +178,7 @@ BEGIN
     NULL;
   END;
 END;
-$;
+$do_10$;
 
 -- Rejection decisions are also recorded immutably and applied to request state.
 INSERT INTO control_plane.change_requests
@@ -196,7 +196,7 @@ VALUES
    '00000000-0000-0000-0000-000000000021',
    '00000000-0000-0000-0000-000000000011',
    repeat('c', 64), 'rejected', 'Rejected by independent approver');
-DO $
+DO $do_11$
 DECLARE current_state text;
 BEGIN
   SELECT state INTO current_state FROM control_plane.change_requests
@@ -205,10 +205,34 @@ BEGIN
     RAISE EXCEPTION 'rejection decision did not advance request state';
   END IF;
 END;
-$;
+$do_11$;
+
+-- TRUNCATE must not bypass append-only protections on evidence, approvals or audit history.
+DO $do_12$
+BEGIN
+  BEGIN
+    TRUNCATE control_plane.module_evidence;
+    RAISE EXCEPTION 'module evidence truncate gate failed';
+  EXCEPTION WHEN SQLSTATE '55000' THEN
+    NULL;
+  END;
+  BEGIN
+    TRUNCATE control_plane.approvals;
+    RAISE EXCEPTION 'approval truncate gate failed';
+  EXCEPTION WHEN SQLSTATE '55000' THEN
+    NULL;
+  END;
+  BEGIN
+    TRUNCATE control_plane.audit_events;
+    RAISE EXCEPTION 'audit truncate gate failed';
+  EXCEPTION WHEN SQLSTATE '55000' THEN
+    NULL;
+  END;
+END;
+$do_12$;
 
 -- Module evidence and audit history are append-only.
-DO $$
+DO $do_13$
 BEGIN
   INSERT INTO control_plane.module_evidence
     (id, module_id, module_version, evidence_kind, outcome, reference)
@@ -234,6 +258,6 @@ BEGIN
     NULL;
   END;
 END;
-$$;
+$do_13$;
 
 ROLLBACK;
