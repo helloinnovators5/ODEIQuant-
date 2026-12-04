@@ -12,6 +12,7 @@ export interface IdentityConfiguration {
   redirectUri: string;
   postLogoutRedirectUri: string;
   acrValues?: string;
+  resource?: string;
 }
 
 type IdentityEnvironment = Record<string, string | undefined>;
@@ -47,6 +48,7 @@ export function readIdentityConfiguration(
   const redirectUri = env.VITE_OIDC_REDIRECT_URI?.trim() ?? "";
   const postLogoutRedirectUri = env.VITE_OIDC_POST_LOGOUT_REDIRECT_URI?.trim() ?? "";
   const acrValues = env.VITE_OIDC_ACR_VALUES?.trim() ?? "";
+  const resource = env.VITE_OIDC_RESOURCE?.trim() ?? "";
 
   if (![authority, clientId, redirectUri, postLogoutRedirectUri].some(Boolean)) return null;
   if (![authority, clientId, redirectUri, postLogoutRedirectUri].every(Boolean)) {
@@ -73,6 +75,7 @@ export function readIdentityConfiguration(
     redirectUri: redirectUrl.href,
     postLogoutRedirectUri: logoutUrl.href,
     ...(acrValues ? { acrValues } : {}),
+    ...(resource ? { resource } : {}),
   };
 }
 
@@ -88,6 +91,7 @@ export function createIdentityClient(
     response_type: "code",
     scope: "openid profile email",
     ...(configuration.acrValues ? { acr_values: configuration.acrValues } : {}),
+    ...(configuration.resource ? { resource: configuration.resource } : {}),
     automaticSilentRenew: false,
     monitorSession: false,
     loadUserInfo: false,
