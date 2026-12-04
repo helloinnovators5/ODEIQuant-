@@ -207,6 +207,69 @@ describe("administrative HTTP foundation", () => {
     expect(body).toContain("Authoritative module data is unavailable.");
   });
 
+  it("answers allowlisted browser preflight requests for bearer-authenticated GETs", async () => {
+    await start({ allowedOrigins: ["https://admin.odeiquant.example"] });
+    const response = await fetch(`${baseUrl}/v1/admin/dashboard`, {
+      method: "OPTIONS",
+      headers: {
+        Origin: "https://admin.odeiquant.example",
+        "Access-Control-Request-Method": "GET",
+        "Access-Control-Request-Headers": "authorization",
+      },
+    });
+
+    expect(response.status).toBe(204);
+    expect(await response.text()).toBe("");
+    expect(response.headers.get("access-control-allow-origin")).toBe("https://admin.odeiquant.example");
+    expect(response.headers.get("access-control-allow-credentials")).toBe("true");
+    expect(response.headers.get("access-control-allow-methods")).toBe("GET, OPTIONS");
+    expect(response.headers.get("access-control-allow-headers")).toContain("Authorization");
+    expect(response.headers.get("access-control-max-age")).toBe("600");
+    expect(response.headers.get("vary")).toContain("Access-Control-Request-Headers");
+  });
+
+  it("rejects preflight methods, headers and paths outside the read-only API surface", async () => {
+    await start({ allowedOrigins: ["https://admin.odeiquant.example"] });
+    const origin = "https://admin.odeiquant.example";
+    const post = await fetch(`${baseUrl}/v1/admin/dashboard`, {
+      method: "OPTIONS",
+      headers: { Origin: origin, "Access-Control-Request-Method": "POST" },
+    });
+    expect(post.status).toBe(405);
+    expect((await post.json()).error.code).toBe("CORS_METHOD_NOT_ALLOWED");
+
+    const unknownHeader = await fetch(`${baseUrl}/v1/admin/dashboard`, {
+      method: "OPTIONS",
+      headers: {
+        Origin: origin,
+        "Access-Control-Request-Method": "GET",
+        "Access-Control-Request-Headers": "authorization, x-untrusted-header",
+      },
+    });
+    expect(unknownHeader.status).toBe(400);
+    expect((await unknownHeader.json()).error.code).toBe("CORS_HEADER_NOT_ALLOWED");
+
+    const unknownPath = await fetch(`${baseUrl}/v1/admin/write-secrets`, {
+      method: "OPTIONS",
+      headers: { Origin: origin, "Access-Control-Request-Method": "GET" },
+    });
+    expect(unknownPath.status).toBe(404);
+  });
+
+  it("rejects preflight requests from origins outside the allowlist", async () => {
+    await start({ allowedOrigins: ["https://admin.odeiquant.example"] });
+    const response = await fetch(`${baseUrl}/v1/admin/dashboard`, {
+      method: "OPTIONS",
+      headers: {
+        Origin: "https://attacker.example",
+        "Access-Control-Request-Method": "GET",
+        "Access-Control-Request-Headers": "authorization",
+      },
+    });
+    expect(response.status).toBe(403);
+    expect((await response.json()).error.code).toBe("ORIGIN_NOT_ALLOWED");
+  });
+
   it("allows only explicitly configured browser origins", async () => {
     await start({ allowedOrigins: ["https://admin.odeiquant.example"] });
     const denied = await fetch(`${baseUrl}/v1/health`, { headers: { Origin: "https://attacker.example" } });
