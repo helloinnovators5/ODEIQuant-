@@ -77,13 +77,20 @@ export interface SyncRequest {
 
 export type DemoDataAction = "enable" | "disable" | "show" | "hide" | "seed" | "reset" | "remove";
 
-export interface DemoDataOperationRequest {
-  action: DemoDataAction;
-  scopeId: string;
-  datasetId?: string;
-  confirmation?: string;
-  changeReason?: string;
-}
+type DemoDataOperationRequest =
+  | {
+      action: "remove";
+      scopeId: string;
+      datasetId: string;
+      confirmation: string;
+      changeReason: string;
+    }
+  | {
+      action: Exclude<DemoDataAction, "remove">;
+      scopeId: string;
+      datasetId?: string;
+      changeReason: string;
+    }
 
 function requireIdempotencyKey(key: string): string {
   if (key.trim().length < 16 || key.length > 128) {
@@ -116,8 +123,11 @@ export const getDemoDataSnapshot = () =>
  * transmits plaintext secret values. Server-side authorization and approval
  * remain mandatory and are not replaced by this client-side validation.
  */
-export const requestVercelConfigurationSync = (request: SyncRequest, idempotencyKey: string) =>
-  apiRequest<AdminOperation>("/v1/admin/configuration/sync-requests", {
+export const requestVercelConfigurationSync = (request: SyncRequest, idempotencyKey: string) => {
+  if (request.changeReason.trim().length < 10) {
+    throw new Error("A change reason of at least 10 characters is required.");
+  }
+  return apiRequest<AdminOperation>("/v1/admin/configuration/sync-requests", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -125,12 +135,20 @@ export const requestVercelConfigurationSync = (request: SyncRequest, idempotency
     },
     body: JSON.stringify(request),
   });
+};
+};
 
 export const requestDemoDataOperation = (
   request: DemoDataOperationRequest,
   idempotencyKey: string,
-) =>
-  apiRequest<AdminOperation>("/v1/admin/demo-data/operations", {
+) => {
+  if (request.changeReason.trim().length < 10) {
+    throw new Error("A change reason of at least 10 characters is required.");
+  }
+  if (request.action === "remove" && request.confirmation !== `REMOVE ${request.datasetId}`) {
+    throw new Error("Dataset removal requires the exact confirmation phrase.");
+  }
+  return apiRequest<AdminOperation>("/v1/admin/demo-data/operations", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
