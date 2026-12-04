@@ -94,6 +94,16 @@ describe("OIDC MFA bearer authenticator", () => {
     expect(lookups).toBe(0);
   });
 
+  it("requires every configured AMR method, not merely one", async () => {
+    let lookups = 0;
+    const authenticate = createAuthenticator({
+      query: async () => { lookups += 1; return { rows: [{ id: adminUserId }] }; },
+    }, { requiredAcr: undefined, requiredAmr: ["pwd", "otp"] });
+    const token = await makeToken({ acr: undefined, amr: ["pwd"] });
+    expect(await authenticate({ headers: { authorization: `Bearer ${token}` } })).toBeNull();
+    expect(lookups).toBe(0);
+  });
+
   it("requires the configured MFA assurance claim before database lookup", async () => {
     let lookups = 0;
     const authenticate = createAuthenticator({
