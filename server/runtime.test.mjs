@@ -17,6 +17,7 @@ class FakePool {
     if (sql === "SELECT 1 AS healthy") return { rows: [{ healthy: 1 }] };
     if (sql.includes("FROM control_plane.environment_config")) return { rows: [] };
     if (sql.includes("FROM demo_data.datasets")) return { rows: [] };
+    if (sql.includes("FROM control_plane.change_requests")) return { rows: [] };
     throw new Error("Unexpected pool query");
   }
 
@@ -107,8 +108,12 @@ describe("server runtime wiring", () => {
     expect(demo.status).toBe(200);
     expect(await demo.json()).toEqual({ enabled: false, visible: false, datasets: [] });
 
-    expect(lastPool.events.filter((event) => event.sql.includes("SELECT EXISTS"))).toHaveLength(2);
-    expect(lastPool.events.filter((event) => event.sql.includes("INSERT INTO control_plane.audit_events"))).toHaveLength(2);
+    const requests = await fetch(`${baseUrl}/v1/admin/change-requests`);
+    expect(requests.status).toBe(200);
+    expect(await requests.json()).toEqual({ items: [] });
+
+    expect(lastPool.events.filter((event) => event.sql.includes("SELECT EXISTS"))).toHaveLength(3);
+    expect(lastPool.events.filter((event) => event.sql.includes("INSERT INTO control_plane.audit_events"))).toHaveLength(3);
   });
 
   it("requires a complete database-backed OIDC configuration and explicit MFA policy", () => {
