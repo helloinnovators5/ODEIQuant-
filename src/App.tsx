@@ -1,6 +1,7 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { modules, type ModuleStatus } from "./data/modules";
 import { getModuleSummary } from "./lib/moduleSummary";
+import { getAdminModules, getDashboardSnapshot, type AdminModule, type DashboardSnapshot } from "./lib/adminApi";
 
 type Page = "dashboard" | "modules" | "configuration" | "demo";
 
@@ -16,14 +17,49 @@ function App() {
   const [page, setPage] = useState<Page>("dashboard");
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("All statuses");
+  const [serverModules, setServerModules] = useState<AdminModule[] | null>(null);
+  const [dashboardSnapshot, setDashboardSnapshot] = useState<DashboardSnapshot | null>(null);
+  const [apiState, setApiState] = useState<"checking" | "connected" | "disconnected">("checking");
 
-  const { verifiedBuilt: verified, remaining, completionPercent: progress } = getModuleSummary(modules);
+  useEffect(() => {
+    let active = true;
+    Promise.all([getAdminModules(), getDashboardSnapshot()])
+      .then(([moduleResponse, dashboard]) => {
+        if (!active) return;
+        const ids = moduleResponse.items.map((item) => item.id);
+        const validRegistry = moduleResponse.total === 24 && moduleResponse.items.length === 24
+          && new Set(ids).size === 24 && modules.every((baseline) => ids.includes(baseline.id));
+        const validDashboard = dashboard.totalModules === 24 && dashboard.verifiedBuilt >= 0
+          && dashboard.verifiedBuilt <= 24 && dashboard.remaining === dashboard.totalModules - dashboard.verifiedBuilt
+          && dashboard.completionPercent === Math.round((dashboard.verifiedBuilt / dashboard.totalModules) * 100);
+        if (!validRegistry || !validDashboard || dashboard.source !== "authoritative-registry") {
+          setApiState("disconnected");
+          return;
+        }
+        setServerModules(moduleResponse.items);
+        setDashboardSnapshot(dashboard);
+        setApiState("connected");
+      })
+      .catch(() => { if (active) setApiState("disconnected"); });
+    return () => { active = false; };
+  }, []);
 
-  const visibleModules = useMemo(() => modules.filter((item) => {
+  const activeModules = useMemo(() => serverModules
+    ? modules.map((baseline) => {
+      const remote = serverModules.find((item) => item.id === baseline.id)!;
+      return { ...baseline, name: remote.name, status: remote.status, division: remote.owner ?? baseline.division };
+    })
+    : modules, [serverModules]);
+  const localSummary = getModuleSummary(activeModules);
+  const verified = apiState === "connected" && dashboardSnapshot ? dashboardSnapshot.verifiedBuilt : localSummary.verifiedBuilt;
+  const remaining = apiState === "connected" && dashboardSnapshot ? dashboardSnapshot.remaining : localSummary.remaining;
+  const progress = apiState === "connected" && dashboardSnapshot ? dashboardSnapshot.completionPercent : localSummary.completionPercent;
+
+  const visibleModules = useMemo(() => activeModules.filter((item) => {
     const matchesQuery = `${item.id} ${item.name} ${item.division} ${item.responsibility}`.toLowerCase().includes(query.toLowerCase());
     const matchesStatus = statusFilter === "All statuses" || item.status === statusFilter;
     return matchesQuery && matchesStatus;
-  }), [query, statusFilter]);
+  }), [activeModules, query, statusFilter]);
 
   const nav = [
     { id: "dashboard" as const, label: "Overview", icon: "◫" },
@@ -59,11 +95,11 @@ function App() {
       <main className="main-area">
         <header className="topbar">
           <div className="breadcrumbs">ODEI Quant <span>/</span> {page === "dashboard" ? "Master Admin Dashboard" : page === "modules" ? "Module Registry" : page === "configuration" ? "Master Admin Console" : "Demo Data Manager"}</div>
-          <div className="topbar-right"><span className="environment-pill"><i /> DEVELOPMENT</span><span className="topbar-divider" /><span className="system-state"><i /> Services disconnected</span></div>
+          <div className="topbar-right"><span className="environment-pill"><i /> DEVELOPMENT</span><span className="topbar-divider" /><span className="system-state"><i /> {apiState === "connected" ? "API connected" : apiState === "checking" ? "Checking API" : "Services disconnected"}</span></div>
         </header>
 
         {page === "dashboard" && <section className="page-content">
-          <div className="page-heading"><div><div className="eyebrow">MASTER ADMIN DASHBOARD · MAD</div><h1>Platform overview</h1><p>Operational visibility across the ODEI Quant ecosystem.</p></div><div className="updated-label"><span className="pulse-dot" /> Registry baseline · v0.1.0</div></div>
+          <div className="page-heading"><div><div className="eyebrow">MASTER ADMIN DASHBOARD · MAD</div><h1>Platform overview</h1><p>Operational visibility across the ODEI Quant ecosystem.</p></div><div className="updated-label"><span className="pulse-dot" /> {apiState === "connected" ? "Authoritative API registry" : "Local registry fallback · v0.1.0"}</div></div>
           <div className="notice"><span className="notice-icon">i</span><div><strong>Initial repository baseline</strong><p>This is a Vite frontend foundation. No module has been counted as built: verified completion requires working services and acceptance evidence.</p></div></div>
           <div className="metrics-grid">
             <Metric label="Total modules" value={String(modules.length).padStart(2, "0")} helper="OQ-01 through OQ-24" icon="▦" />
@@ -75,7 +111,7 @@ function App() {
             <div className="panel progress-panel"><div className="panel-heading"><div><h2>Build progress</h2><p>Verified module delivery</p></div><span className="subtle-tag">{verified} / {modules.length} verified</span></div><div className="progress-track"><div style={{ width: `${progress}%` }} /></div><div className="progress-foot"><span>{verified} verified modules</span><strong>{remaining} remaining</strong></div><div className="divider" /><div className="milestone-list"><Milestone title="Vite application foundation" detail="Repository initialized · React + TypeScript" state="done" /><Milestone title="MAC / MAD interface baseline" detail="Navigation, module registry and status views" state="done" /><Milestone title="Identity, persistence and audit APIs" detail="Requires secure backend implementation" state="pending" /><Milestone title="Vercel sync and governed demo data" detail="Requires server-side integrations" state="pending" /></div></div>
             <div className="panel health-panel"><div className="panel-heading"><div><h2>Control plane health</h2><p>Service connection status</p></div><span className="health-badge">Not connected</span></div><HealthRow label="Identity & access" detail="ODEI ID / MFA / RBAC" /><HealthRow label="Configuration service" detail="Secret manager and environment inventory" /><HealthRow label="Vercel sync worker" detail="Server-side deployment integration" /><HealthRow label="Demo data service" detail="Isolated synthetic datasets" /><HealthRow label="Audit & evidence" detail="Immutable administrative event trail" /></div>
           </div>
-          <div className="panel table-panel"><div className="panel-heading"><div><h2>Module delivery status</h2><p>All {modules.length} blueprint modules · latest registry snapshot</p></div><button className="text-button" onClick={() => setPage("modules")}>View full registry <span>→</span></button></div><ModuleTable rows={modules.slice(0, 6)} /></div>
+          <div className="panel table-panel"><div className="panel-heading"><div><h2>Module delivery status</h2><p>All {modules.length} blueprint modules · latest registry snapshot</p></div><button className="text-button" onClick={() => setPage("modules")}>View full registry <span>→</span></button></div><ModuleTable rows={activeModules.slice(0, 6)} /></div>
         </section>}
 
         {page === "modules" && <section className="page-content">
