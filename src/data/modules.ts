@@ -35,7 +35,7 @@ export const modules: QuantModule[] = [
   { id: "OQ-19", name: "Quant Ledger", division: "Risk and finance", responsibility: "Double-entry trading accounting and reconciliation", status: "Not started" },
   { id: "OQ-20", name: "Treasury & Settlement", division: "Risk and finance", responsibility: "Cash tracking, settlement and approved funding workflows", status: "Not started" },
   { id: "OQ-21", name: "Strategy Marketplace", division: "Ecosystem and enterprise", responsibility: "Approved strategy discovery and licensing", status: "Not started" },
-  { id: "OQ-22", name: "Developer Hub", division: "Ecosystem and enterprise", responsibility: "Trading APIs, SDKs, webhooks and partner infrastructure", status: "Not started" },
-  { id: "OQ-23", name: "Billing", division: "Ecosystem and enterprise", responsibility: "Subscription and billing foundation", status: "Not started" },
-  { id: "OQ-24", name: "Institutional", division: "Ecosystem and enterprise", responsibility: "Initial multi-tenant institutional support", status: "Not started" },
+  { id: "OQ-22", name: "Developer Platform", division: "Ecosystem and enterprise", responsibility: "Versioned REST APIs, WebSocket feeds, SDKs, webhooks, sandbox, documentation, integration tests and usage metering", status: "Not started" },
+  { id: "OQ-23", name: "Subscription & Billing", division: "Ecosystem and enterprise", responsibility: "Plans, invoices, subscription lifecycle, usage metering and commercial services", status: "Not started" },
+  { id: "OQ-24", name: "Institutional & White Label", division: "Ecosystem and enterprise", responsibility: "Enterprise workspaces, multiple desks, organisation permissions, mandates, institutional reporting, APIs and approved white-label integrations", status: "Not started" },
 ];

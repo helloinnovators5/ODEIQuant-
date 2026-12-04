@@ -5,10 +5,45 @@ describe("ODEI Quant module baseline", () => {
   it("registers exactly 24 core modules", () => {
     expect(modules).toHaveLength(24);
   });
+  it("preserves all 24 canonical blueprint module names in order", () => {
+    expect(modules.map((module) => module.name)).toEqual([
+      "Quant Core",
+      "Identity & Access",
+      "Quant Administration",
+      "Compliance & Governance",
+      "Market Data Engine",
+      "Market Intelligence",
+      "Technical Analysis",
+      "Quant Research Lab",
+      "AI Quant Engine",
+      "Strategy Studio",
+      "Algorithmic Trading Engine",
+      "Arbitrage Engine",
+      "Backtesting Engine",
+      "Paper Trading",
+      "Order Management System",
+      "Exchange & Broker Gateway",
+      "Portfolio Management",
+      "Risk Management Engine",
+      "Quant Ledger",
+      "Treasury & Settlement",
+      "Strategy Marketplace",
+      "Developer Platform",
+      "Subscription & Billing",
+      "Institutional & White Label",
+    ]);
+  });
   it("uses unique sequential OQ identifiers", () => {
     const ids = modules.map((module) => module.id);
     expect(new Set(ids).size).toBe(24);
     expect(ids).toEqual(Array.from({ length: 24 }, (_, index) => `OQ-${String(index + 1).padStart(2, "0")}`));
+  });
+  it("preserves the canonical original names for the final three modules", () => {
+    expect(modules.slice(21).map((module) => module.name)).toEqual([
+      "Developer Platform",
+      "Subscription & Billing",
+      "Institutional & White Label",
+    ]);
   });
   it("does not claim scaffolded modules are built", () => {
     expect(modules.every((module) => module.status === "Not started")).toBe(true);
