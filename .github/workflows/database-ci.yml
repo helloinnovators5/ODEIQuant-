@@ -54,6 +54,27 @@ jobs:
         env:
           DATABASE_URL: postgresql://odei_test:test_only_password@127.0.0.1:5432/odei_control_plane_test
         run: bash database/scripts/migrate.sh
+      - name: Reject edits to already-applied migration files
+        env:
+          DATABASE_URL: postgresql://odei_test:test_only_password@127.0.0.1:5432/odei_control_plane_test
+        run: |
+          set -Eeuo pipefail
+          original="$(mktemp)"
+          cp database/migrations/001_control_plane_foundation.sql "$original"
+          restore() { cp "$original" database/migrations/001_control_plane_foundation.sql; rm -f "$original"; }
+          trap restore EXIT
+          printf '\n-- intentional checksum-drift regression fixture\n' >> database/migrations/001_control_plane_foundation.sql
+          if bash database/scripts/migrate.sh > /tmp/migration-drift.log 2>&1; then
+            cat /tmp/migration-drift.log
+            echo "ERROR: migration runner accepted a modified applied migration" >&2
+            exit 1
+          fi
+          grep -q "migration checksum mismatch for 001_control_plane_foundation" /tmp/migration-drift.log || {
+            cat /tmp/migration-drift.log
+            echo "ERROR: migration runner failed for an unexpected reason" >&2
+            exit 1
+          }
+          echo "Migration checksum drift was rejected as expected."
       - name: Verify schema invariants
         env:
           DATABASE_URL: postgresql://odei_test:test_only_password@127.0.0.1:5432/odei_control_plane_test

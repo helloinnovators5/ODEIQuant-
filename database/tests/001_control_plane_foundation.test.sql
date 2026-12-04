@@ -1,6 +1,24 @@
 \set ON_ERROR_STOP on
 BEGIN;
 
+-- The runner must stamp every applied migration with a full SHA-256 checksum.
+DO $checksum_ledger$
+DECLARE missing_or_invalid integer;
+BEGIN
+  SELECT count(*) INTO missing_or_invalid
+  FROM control_plane.schema_migrations
+  WHERE checksum_sha256 IS NULL
+     OR checksum_sha256 !~ '^[0-9a-f]{64}$';
+  IF missing_or_invalid <> 0 THEN
+    RAISE EXCEPTION 'migration checksum ledger has % missing or invalid entries', missing_or_invalid;
+  END IF;
+  IF (SELECT count(*) FROM control_plane.schema_migrations) <> 3 THEN
+    RAISE EXCEPTION 'expected exactly three recorded migrations';
+  END IF;
+END;
+$checksum_ledger$;
+
+
 INSERT INTO control_plane.admin_users (id, external_subject, email) VALUES
   ('00000000-0000-0000-0000-000000000010', 'test-requester', 'requester@example.invalid'),
   ('00000000-0000-0000-0000-000000000011', 'test-approver', 'approver@example.invalid');
