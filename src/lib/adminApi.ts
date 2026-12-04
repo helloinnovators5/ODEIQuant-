@@ -136,7 +136,6 @@ export const requestVercelConfigurationSync = (request: SyncRequest, idempotency
     body: JSON.stringify(request),
   });
 };
-};
 
 export const requestDemoDataOperation = (
   request: DemoDataOperationRequest,
@@ -156,3 +155,4 @@ export const requestDemoDataOperation = (
     },
     body: JSON.stringify(request),
   });
+};
