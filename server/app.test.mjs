@@ -1,0 +1,137 @@
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { createAdminServer } from "./app.mjs";
+
+let server;
+let baseUrl;
+let records;
+
+function moduleRecords() {
+  return Array.from({ length: 24 }, (_, index) => ({
+    id: `OQ-${String(index + 1).padStart(2, "0")}`,
+    name: `Module ${index + 1}`,
+    status: index === 0 ? "Verified built" : "Not started",
+    owner: "Platform",
+    health: "unknown",
+    evidence: [],
+    secretValue: "must never leave the adapter",
+  }));
+}
+
+async function start(options = {}) {
+  server = createAdminServer(options);
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  baseUrl = `http://127.0.0.1:${server.address().port}`;
+}
+
+beforeEach(async () => {
+  records = moduleRecords();
+});
+
+afterEach(async () => {
+  if (server?.listening) {
+    await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+  }
+});
+
+describe("administrative HTTP foundation", () => {
+  it("serves a minimal public liveness response with security headers and request correlation", async () => {
+    await start();
+    const response = await fetch(`${baseUrl}/v1/health`);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ status: "ok" });
+    expect(response.headers.get("x-request-id")).toMatch(/^[0-9a-f-]{36}$/i);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(response.headers.get("content-security-policy")).toContain("default-src 'none'");
+  });
+
+  it("keeps readiness closed until an explicit dependency probe succeeds", async () => {
+    await start({ readiness: async () => false });
+    const response = await fetch(`${baseUrl}/v1/ready`);
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ status: "not_ready" });
+  });
+
+  it("does not expose administrative routes when identity adapters are absent", async () => {
+    await start();
+    const response = await fetch(`${baseUrl}/v1/admin/dashboard`);
+    expect(response.status).toBe(503);
+    expect((await response.json()).error.code).toBe("AUTHENTICATION_UNAVAILABLE");
+  });
+
+  it("rejects unauthenticated administrative reads", async () => {
+    await start({ authenticate: async () => null, authorize: async () => true });
+    const response = await fetch(`${baseUrl}/v1/admin/dashboard`);
+    expect(response.status).toBe(401);
+    expect((await response.json()).error.code).toBe("UNAUTHORIZED");
+  });
+
+  it("rejects principals without the administrative read permission", async () => {
+    await start({ authenticate: async () => ({ subject: "user-1" }), authorize: async () => false });
+    const response = await fetch(`${baseUrl}/v1/admin/dashboard`);
+    expect(response.status).toBe(403);
+    expect((await response.json()).error.code).toBe("FORBIDDEN");
+  });
+
+  it("computes MAD counts from the authoritative registry and projects only approved fields", async () => {
+    await start({
+      authenticate: async () => ({ subject: "admin-1" }),
+      authorize: async (_principal, permission) => permission === "admin:read",
+      registry: { getModules: async () => records },
+    });
+    const response = await fetch(`${baseUrl}/v1/admin/dashboard`);
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.totalModules).toBe(24);
+    expect(body.verifiedBuilt).toBe(1);
+    expect(body.remaining).toBe(23);
+    expect(body.completionPercent).toBe(4);
+    expect(body.source).toBe("authoritative-registry");
+    expect(Number.isNaN(Date.parse(body.generatedAt))).toBe(false);
+
+    const modulesResponse = await fetch(`${baseUrl}/v1/admin/modules?q=module%202`);
+    const modulesBody = await modulesResponse.json();
+    expect(modulesBody.total).toBe(1);
+    expect(modulesBody.items[0].id).toBe("OQ-02");
+    expect(JSON.stringify(modulesBody)).not.toContain("must never leave");
+    expect(JSON.stringify(modulesBody)).not.toContain("secretValue");
+  });
+
+  it("validates module filters and refuses malformed authoritative registries", async () => {
+    await start({
+      authenticate: async () => ({ subject: "admin-1" }),
+      authorize: async () => true,
+      registry: { getModules: async () => records },
+    });
+    const invalidFilter = await fetch(`${baseUrl}/v1/admin/modules?status=unknown`);
+    expect(invalidFilter.status).toBe(400);
+
+    records.pop();
+    const invalidRegistry = await fetch(`${baseUrl}/v1/admin/dashboard`);
+    expect(invalidRegistry.status).toBe(503);
+    expect((await invalidRegistry.json()).error.code).toBe("REGISTRY_UNAVAILABLE");
+  });
+
+  it("does not disclose adapter exceptions in administrative responses", async () => {
+    await start({
+      authenticate: async () => ({ subject: "admin-1" }),
+      authorize: async () => true,
+      registry: { getModules: async () => { throw new Error("database password leaked"); } },
+    });
+    const response = await fetch(`${baseUrl}/v1/admin/dashboard`);
+    expect(response.status).toBe(503);
+    const body = await response.text();
+    expect(body).not.toContain("database password");
+    expect(body).toContain("Authoritative module data is unavailable.");
+  });
+
+  it("allows only explicitly configured browser origins", async () => {
+    await start({ allowedOrigins: ["https://admin.odeiquant.example"] });
+    const denied = await fetch(`${baseUrl}/v1/health`, { headers: { Origin: "https://attacker.example" } });
+    expect(denied.status).toBe(403);
+    const allowed = await fetch(`${baseUrl}/v1/health`, { headers: { Origin: "https://admin.odeiquant.example" } });
+    expect(allowed.status).toBe(200);
+    expect(allowed.headers.get("access-control-allow-origin")).toBe("https://admin.odeiquant.example");
+    expect(allowed.headers.get("access-control-allow-credentials")).toBe("true");
+  });
+});
