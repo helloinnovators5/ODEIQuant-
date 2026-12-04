@@ -1,0 +1,269 @@
+openapi: 3.1.0
+info:
+  title: ODEI Quant Administrative API
+  version: 0.1.0
+  description: |
+    Backend-neutral contract for the Vite MAC/MAD client. This document does not
+    imply that a server implementation exists. Every privileged operation must
+    enforce identity, authorization, approval, validation, persistence and audit
+    on the server. Secret values are never returned by this API.
+servers:
+  - url: https://api.example.invalid
+    description: Placeholder only; replace with the approved API host.
+security:
+  - bearerAuth: []
+tags:
+  - name: System
+  - name: Dashboard
+  - name: Modules
+  - name: Configuration
+  - name: Demo Data
+paths:
+  /v1/health:
+    get:
+      tags: [System]
+      security: []
+      summary: Public liveness check
+      responses:
+        "200":
+          description: API process is responding; this is not a dependency health assertion.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, const: ok }
+  /v1/admin/dashboard:
+    get:
+      tags: [Dashboard]
+      summary: Read MAD operational summary
+      responses:
+        "200":
+          description: Evidence-backed dashboard snapshot.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dashboard"
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /v1/admin/modules:
+    get:
+      tags: [Modules]
+      summary: List OQ module registry and linked evidence metadata
+      parameters:
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [Not started, In progress, Blocked, In review, Verified built]
+        - in: query
+          name: q
+          schema: { type: string, maxLength: 120 }
+      responses:
+        "200":
+          description: Module registry.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/Module" }
+                  total: { type: integer, minimum: 0 }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /v1/admin/configuration/variables:
+    get:
+      tags: [Configuration]
+      summary: List environment-variable metadata without secret values
+      responses:
+        "200":
+          description: Masked metadata inventory only.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/EnvironmentVariable" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /v1/admin/configuration/sync-requests:
+    post:
+      tags: [Configuration]
+      summary: Request an approved server-side Vercel configuration sync
+      description: |
+        Must not accept secret values from the browser. Accept only approved
+        variable references and allowlisted targets. Require elevated permission,
+        approval policy, idempotency, audit and deployment verification.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [targetId, environment, variableReferences]
+              properties:
+                targetId: { type: string, minLength: 1, maxLength: 100 }
+                environment: { type: string, enum: [development, preview] }
+                variableReferences:
+                  type: array
+                  minItems: 1
+                  maxItems: 100
+                  items: { type: string, minLength: 1, maxLength: 160 }
+                changeReason: { type: string, minLength: 10, maxLength: 500 }
+      responses:
+        "202":
+          description: Sync request accepted for governed processing.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Operation" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /v1/admin/demo-data:
+    get:
+      tags: [Demo Data]
+      summary: Read demo-data state and dataset metadata
+      responses:
+        "200":
+          description: Demo-data state. No real customer data is returned.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [enabled, visible, datasets]
+                properties:
+                  enabled: { type: boolean }
+                  visible: { type: boolean }
+                  datasets:
+                    type: array
+                    items: { $ref: "#/components/schemas/DemoDataset" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /v1/admin/demo-data/operations:
+    post:
+      tags: [Demo Data]
+      summary: Request a governed demo-data lifecycle operation
+      description: |
+        Only synthetic, isolated datasets are permitted. Production financial
+        records, customer funds, broker credentials and live execution are out
+        of scope. Remove must require a separate confirmation/approval policy.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action, scopeId]
+              properties:
+                action:
+                  type: string
+                  enum: [enable, disable, show, hide, seed, reset, remove]
+                scopeId: { type: string, minLength: 1, maxLength: 100 }
+                datasetId: { type: string, maxLength: 100 }
+                confirmation: { type: string, maxLength: 100 }
+                changeReason: { type: string, minLength: 10, maxLength: 500 }
+      responses:
+        "202":
+          description: Operation accepted for governed processing.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Operation" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    IdempotencyKey:
+      in: header
+      name: Idempotency-Key
+      required: true
+      schema: { type: string, minLength: 16, maxLength: 128 }
+  responses:
+    Unauthorized:
+      description: Authentication is missing or invalid.
+    Forbidden:
+      description: Authenticated principal lacks the required permission or approval.
+    BadRequest:
+      description: Request validation failed.
+    Conflict:
+      description: Idempotency, state transition or concurrency conflict.
+  schemas:
+    Dashboard:
+      type: object
+      required: [totalModules, verifiedBuilt, remaining, completionPercent, generatedAt, source]
+      properties:
+        totalModules: { type: integer, const: 24 }
+        verifiedBuilt: { type: integer, minimum: 0, maximum: 24 }
+        remaining: { type: integer, minimum: 0, maximum: 24 }
+        completionPercent: { type: number, minimum: 0, maximum: 100 }
+        generatedAt: { type: string, format: date-time }
+        source: { type: string, enum: [authoritative-registry] }
+    Module:
+      type: object
+      required: [id, name, status]
+      properties:
+        id: { type: string, pattern: "^OQ-(0[1-9]|1[0-9]|2[0-4])$" }
+        name: { type: string }
+        status:
+          type: string
+          enum: [Not started, In progress, Blocked, In review, Verified built]
+        owner: { type: string }
+        health: { type: string, enum: [unknown, healthy, degraded, unhealthy] }
+        evidence:
+          type: array
+          items:
+            type: object
+            required: [kind, reference, recordedAt]
+            properties:
+              kind: { type: string }
+              reference: { type: string }
+              recordedAt: { type: string, format: date-time }
+    EnvironmentVariable:
+      type: object
+      required: [name, classification, scope, secretReference, targets, syncState]
+      properties:
+        name: { type: string }
+        classification: { type: string, enum: [public, internal, confidential, secret] }
+        owner: { type: string }
+        scope: { type: string }
+        secretReference: { type: string, description: Opaque reference only; never plaintext. }
+        targets:
+          type: array
+          items: { type: string }
+        syncState: { type: string, enum: [not-synced, queued, synced, drifted, failed] }
+        lastSyncedAt: { type: string, format: date-time }
+    DemoDataset:
+      type: object
+      required: [id, scopeId, synthetic, state]
+      properties:
+        id: { type: string }
+        scopeId: { type: string }
+        synthetic: { type: boolean, const: true }
+        state: { type: string, enum: [ready, hidden, disabled, seeding, resetting, removing, failed] }
+        createdAt: { type: string, format: date-time }
+    Operation:
+      type: object
+      required: [operationId, state, acceptedAt]
+      properties:
+        operationId: { type: string }
+        state: { type: string, enum: [queued, awaiting-approval, running, succeeded, failed, rejected] }
+        acceptedAt: { type: string, format: date-time }
+        auditEventId: { type: string }
