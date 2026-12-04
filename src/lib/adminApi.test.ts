@@ -1,0 +1,76 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { apiRequest } from "./api";
+
+vi.mock("./api", () => ({
+  apiRequest: vi.fn(),
+}));
+
+import {
+  getAdminModules,
+  requestDemoDataOperation,
+  requestVercelConfigurationSync,
+} from "./adminApi";
+
+const mockedApiRequest = vi.mocked(apiRequest);
+
+beforeEach(() => {
+  mockedApiRequest.mockReset();
+});
+
+describe("administrative API contract client", () => {
+  it("encodes module filters as query parameters", () => {
+    getAdminModules({ status: "Blocked", q: "risk & controls" });
+
+    expect(mockedApiRequest).toHaveBeenCalledWith(
+      "/v1/admin/modules?status=Blocked&q=risk+%26+controls",
+    );
+  });
+
+  it("sends only secret references when requesting Vercel sync", () => {
+    requestVercelConfigurationSync(
+      {
+        targetId: "preview-project",
+        environment: "preview",
+        variableReferences: ["secret-manager://odei/market-data-key"],
+        changeReason: "Rotate the preview market data credential",
+      },
+      "idempotency-key-123456",
+    );
+
+    const [path, init] = mockedApiRequest.mock.calls[0] as [string, RequestInit];
+    expect(path).toBe("/v1/admin/configuration/sync-requests");
+    expect(new Headers(init.headers).get("Idempotency-Key")).toBe("idempotency-key-123456");
+    expect(JSON.parse(String(init.body))).toEqual({
+      targetId: "preview-project",
+      environment: "preview",
+      variableReferences: ["secret-manager://odei/market-data-key"],
+      changeReason: "Rotate the preview market data credential",
+    });
+    expect(String(init.body)).not.toMatch(/plaintext|secretValue|password/i);
+  });
+
+  it("rejects short idempotency keys before making a request", () => {
+    expect(() => requestDemoDataOperation(
+      { action: "hide", scopeId: "isolated-demo" },
+      "too-short",
+    )).toThrow(/idempotency key/i);
+
+    expect(mockedApiRequest).not.toHaveBeenCalled();
+  });
+
+  it("sends scoped demo-data lifecycle operations with idempotency", () => {
+    requestDemoDataOperation(
+      { action: "remove", scopeId: "isolated-demo", datasetId: "synthetic-set-01", confirmation: "REMOVE synthetic-set-01" },
+      "demo-remove-operation-123",
+    );
+
+    const [path, init] = mockedApiRequest.mock.calls[0] as [string, RequestInit];
+    expect(path).toBe("/v1/admin/demo-data/operations");
+    expect(new Headers(init.headers).get("Idempotency-Key")).toBe("demo-remove-operation-123");
+    expect(JSON.parse(String(init.body))).toMatchObject({
+      action: "remove",
+      scopeId: "isolated-demo",
+      datasetId: "synthetic-set-01",
+    });
+  });
+});
