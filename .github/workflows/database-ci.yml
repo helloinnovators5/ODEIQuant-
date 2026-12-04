@@ -4,11 +4,15 @@ on:
   pull_request:
     paths:
       - "database/**"
+      - "server/adapters/**"
+      - "package.json"
       - ".github/workflows/database-ci.yml"
   push:
     branches: [main]
     paths:
       - "database/**"
+      - "server/adapters/**"
+      - "package.json"
       - ".github/workflows/database-ci.yml"
 
 permissions:
@@ -33,6 +37,14 @@ jobs:
           --health-retries 10
     steps:
       - uses: actions/checkout@v7
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Install server runtime dependencies
+        run: npm install --omit=dev
+      - name: Audit server runtime dependencies
+        run: npm audit --omit=dev --audit-level=moderate
       - name: Install PostgreSQL client
         run: |
           sudo apt-get update
@@ -79,3 +91,7 @@ jobs:
         env:
           DATABASE_URL: postgresql://odei_test:test_only_password@127.0.0.1:5432/odei_control_plane_test
         run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f database/tests/001_control_plane_foundation.test.sql
+      - name: Verify PostgreSQL registry adapter against the migrated database
+        env:
+          DATABASE_URL: postgresql://odei_test:test_only_password@127.0.0.1:5432/odei_control_plane_test
+        run: npm run test:postgres-registry
