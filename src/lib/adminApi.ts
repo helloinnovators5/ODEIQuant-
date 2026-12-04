@@ -62,6 +62,20 @@ export interface DemoDataSnapshot {
   datasets: DemoDataset[];
 }
 
+export interface ChangeRequestSummary {
+  id: string;
+  requesterId: string;
+  operation: string;
+  targetReference: string;
+  requestFingerprint: string;
+  changeReason: string;
+  state: "awaiting-approval" | "approved" | "rejected" | "cancelled" | "completed" | "failed";
+  createdAt: string;
+  updatedAt: string;
+  approvalCount: number;
+  latestDecision?: "approved" | "rejected";
+}
+
 export interface AdminOperation {
   operationId: string;
   state: OperationState;
@@ -118,6 +132,11 @@ export const getEnvironmentVariableMetadata = () =>
 
 export const getDemoDataSnapshot = () =>
   apiRequest<DemoDataSnapshot>("/v1/admin/demo-data");
+
+export const getChangeRequests = (state?: ChangeRequestSummary["state"]) => {
+  const query = state ? `?state=${encodeURIComponent(state)}` : "";
+  return apiRequest<{ items: ChangeRequestSummary[] }>(`/v1/admin/change-requests${query}`);
+};
 
 /**
  * Requests are queued by the server; this browser client never receives or
