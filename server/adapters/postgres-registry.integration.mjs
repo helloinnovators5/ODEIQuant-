@@ -199,6 +199,13 @@ test("PostgreSQL registry adapter reads the migrated schema and only current-ver
     [userId, createRequestInput.idempotencyKey],
   );
   assert.equal(idempotencyCount.rows[0].count, 1);
+  await assert.rejects(
+    pool.query(
+      "UPDATE control_plane.change_requests SET idempotency_key = $2 WHERE id = $1",
+      [createdRequest.id, "ci-change-create-0002"],
+    ),
+    (error) => error.code === "23514",
+  );
 
   await assert.rejects(
     changeRequests.decideRequest({
