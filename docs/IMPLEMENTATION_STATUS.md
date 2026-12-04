@@ -111,6 +111,11 @@ All 24 modules currently have the registry status **Not started**. This reflects
 
 ## Automated verification evidence
 
+Latest PostgreSQL registry adapter integration verification is PR #32, head commit `c5604246f2adabdb848a132cce4ff654c3c6e771` (merged to `main` as `017dbb6bf53afbc3419edbcf37a83f153d70c3c7`):
+- [PostgreSQL 16 migrations, schema invariants and live registry adapter integration #47416509479](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47416509479) — **success**. The workflow applied migrations concurrently, verified repeatability and checksum-drift rejection, ran schema invariants, then connected the adapter to the ephemeral database and verified all 24 seeded modules, deterministic ordering, current-version evidence filtering and pool-client release.
+- [Vite CI #47416509288](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47416509288) — **success**.
+- [CodeQL #47416509221](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47416509221) — **success**.
+
 Latest PostgreSQL registry adapter verification is PR #30, head commit `1eeb873f168c8e5cf86c463d063df88e8edadbda` (merged to `main` as `d0d4be51baaba460f728c9a1f65b1b5b4bad01c1`):
 - [Vite CI #47415732567](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47415732567) — **success**. All 42 tests across six files passed, including PostgreSQL adapter tests; npm audit reported zero vulnerabilities, TypeScript checks and frontend production build passed.
 - [CodeQL #47415732752](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47415732752) — **success**.
