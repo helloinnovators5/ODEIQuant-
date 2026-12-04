@@ -23,6 +23,19 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
     throw new ApiError("API is not configured. Set VITE_API_BASE_URL to the trusted ODEI Quant service.", 503);
   }
 
+  if (!path.startsWith("/") || path.startsWith("//") || path.includes("\\") || /[\u0000-\u001f]/.test(path)) {
+    throw new ApiError("ODEI Quant API request path is invalid.", 400);
+  }
+
+  const requestUrl = `${API_BASE_URL}${path}`;
+  try {
+    if (new URL(requestUrl).origin !== new URL(API_BASE_URL).origin) {
+      throw new Error("Cross-origin API path");
+    }
+  } catch {
+    throw new ApiError("ODEI Quant API request path is invalid.", 400);
+  }
+
   const method = (init.method ?? "GET").toUpperCase();
   const headers = new Headers(init.headers);
   headers.set("Accept", "application/json");
@@ -31,7 +44,7 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
     headers.set("X-CSRF-Token", getCsrfToken());
   }
 
-  const response = await fetch(`${API_BASE_URL}${path.startsWith("/") ? path : `/${path}`}`, {
+  const response = await fetch(requestUrl, {
     ...init,
     method,
     headers,
