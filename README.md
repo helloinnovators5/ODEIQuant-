@@ -37,12 +37,23 @@ Read the [documentation index](docs/README.md) and [current implementation statu
 - MAC: configuration inventory interface and typed API contracts exist, but privileged writes are locked.
 - Vercel sync: no worker or live integration is implemented.
 - Demo Data: interface and API contract exist; lifecycle operations are not operational and remain locked.
-- Identity provider/login/session lifecycle, configured persistence and audit, approvals, secret manager/KMS and autonomous test orchestration are not connected. An OIDC RS256/MFA bearer verifier exists but is not configured to a real issuer.
-- The administrative API client is a browser-side contract with an in-memory OIDC token-provider hook; a fail-closed Node HTTP foundation, OIDC/MFA verifier and conditionally wired PostgreSQL registry/RBAC/audit adapters now exist, but no identity provider or database connection is configured and the service is not an operational admin API.
+- The frontend now includes a generic OIDC Authorization Code + PKCE client, MFA ACR request support, explicit sign-in/sign-out controls and memory-only access-token storage. No OIDC provider is configured in this repository environment.
+- The administrative API client uses an in-memory bearer-token provider; a fail-closed Node HTTP foundation, RS256/MFA verifier and conditionally wired PostgreSQL registry/RBAC/audit adapters exist, but no database or identity provider is configured and the service is not an operational admin API.
+- The browser client does not implement an ODEI ID identity provider, backend-for-frontend session cookies, passkeys, refresh-token persistence or account recovery. No OIDC client secret is accepted or embedded.
 - No production deployment, production environment mutation, live trading or customer-fund operation is enabled by this frontend baseline.
 
 
 The initial HTTP service boundary and its test status are documented in [HTTP Service Foundation](docs/architecture/HTTP_SERVICE_FOUNDATION.md). The standalone server exposes liveness only by default; readiness and administrative reads remain closed until OIDC issuer/JWKS/MFA configuration, a real identity-provider login flow and a configured authoritative database are supplied.
+
+## Optional OIDC SPA configuration
+
+To connect a trusted external OIDC provider, set the public browser settings in `.env.local` (copy from `.env.example`):
+- `VITE_OIDC_AUTHORITY`: HTTPS issuer/authority URL.
+- `VITE_OIDC_CLIENT_ID`: public SPA client ID; never a client secret.
+- `VITE_OIDC_REDIRECT_URI` and `VITE_OIDC_POST_LOGOUT_REDIRECT_URI`: exact same-origin callback URLs registered with the provider.
+- `VITE_OIDC_ACR_VALUES`: optional MFA assurance request; align it with the server's `OIDC_REQUIRED_ACR` when that policy is used.
+
+The SPA uses Authorization Code + PKCE, stores transaction state in tab-scoped session storage, keeps user/access-token data in memory, requests no refresh-token scope and does not enable silent renewal. Reloading the page therefore requires a fresh sign-in. Server verification still independently validates RS256 signature, issuer, audience, time claims and configured MFA claims. The API must also be configured with server-only `DATABASE_URL`, `OIDC_ISSUER`, `OIDC_AUDIENCE`, `OIDC_JWKS_URL` and `OIDC_REQUIRED_ACR` or `OIDC_REQUIRED_AMR`; no such production settings are supplied here.
 
 ## Architecture and security boundaries
 
