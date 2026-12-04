@@ -9,6 +9,7 @@ import {
   getAdminModules,
   getEnvironmentVariableMetadata,
   getDemoDataSnapshot,
+  getChangeRequests,
   requestDemoDataOperation,
   requestVercelConfigurationSync,
 } from "./adminApi";
@@ -38,12 +39,17 @@ describe("administrative API contract client", () => {
     expect(mockedApiRequest).toHaveBeenCalledWith("/v1/admin/demo-data");
   });
 
+  it("reads the bounded change-request approval queue", () => {
+    getChangeRequests("awaiting-approval");
+    expect(mockedApiRequest).toHaveBeenCalledWith("/v1/admin/change-requests?state=awaiting-approval");
+  });
+
   it("sends only secret references when requesting Vercel sync", () => {
     requestVercelConfigurationSync(
       {
         targetId: "preview-project",
         environment: "preview",
-        variableReferences: ["secret-manager://odei/market-data-key"],
+        variableReferences: ["secret://odei/market-data-key"],
         changeReason: "Rotate the preview market data credential",
       },
       "idempotency-key-123456",
@@ -55,7 +61,7 @@ describe("administrative API contract client", () => {
     expect(JSON.parse(String(init.body))).toEqual({
       targetId: "preview-project",
       environment: "preview",
-      variableReferences: ["secret-manager://odei/market-data-key"],
+      variableReferences: ["secret://odei/market-data-key"],
       changeReason: "Rotate the preview market data credential",
     });
     expect(String(init.body)).not.toMatch(/plaintext|secretValue|password/i);
