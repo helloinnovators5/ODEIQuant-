@@ -32,6 +32,42 @@ describe("administrative API client fail-closed behavior", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("returns undefined for successful no-content responses", async () => {
+    vi.stubEnv("VITE_API_BASE_URL", "https://api.example.test");
+    vi.resetModules();
+    const { apiRequest: request } = await import("./api");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 204 })));
+
+    await expect(request("/v1/admin/demo-data/operations", { method: "DELETE" }))
+      .resolves.toBeUndefined();
+  });
+
+  it("rejects successful responses that are not JSON", async () => {
+    vi.stubEnv("VITE_API_BASE_URL", "https://api.example.test");
+    vi.resetModules();
+    const { apiRequest: request } = await import("./api");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("<html>login</html>", {
+      status: 200,
+      headers: { "content-type": "text/html" },
+    })));
+
+    await expect(request("/v1/admin/dashboard"))
+      .rejects.toMatchObject({ name: "ApiError", status: 502 });
+  });
+
+  it("rejects malformed JSON from a successful API response", async () => {
+    vi.stubEnv("VITE_API_BASE_URL", "https://api.example.test");
+    vi.resetModules();
+    const { apiRequest: request } = await import("./api");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("{broken", {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    })));
+
+    await expect(request("/v1/admin/dashboard"))
+      .rejects.toMatchObject({ name: "ApiError", status: 502 });
+  });
+
   it("does not disclose response or credential details in API errors", () => {
     const error = new ApiError("ODEI Quant API request failed (403).", 403);
     expect(error.message).not.toContain("token");
