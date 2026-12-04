@@ -115,6 +115,11 @@ All 24 modules currently have the registry status **Not started**. This reflects
 
 ## Automated verification evidence
 
+Latest OIDC MFA bearer authentication verification is PR #39, head commit `9ccb47491aeb7acebb7c968c2a5f0b5b9754e9a4` (merged to `main` as `876d100ba7ea705babaf0d28b7dc4488e64770b8`):
+- [Vite CI #47421084429](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47421084429) — **success**. All 69 tests across 10 files passed; npm audit, type-check and production build passed.
+- [PostgreSQL 16 migration, registry, RBAC, OIDC and audit integration #47421084441](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47421084441) — **success**. The ephemeral database test verified the RS256 MFA token subject maps to an active admin and inactive admins are denied.
+- [CodeQL #47421084252](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47421084252) — **success**.
+
 Latest conditional PostgreSQL runtime wiring is PR #37, head commit `5e6842026b300d686b9b108c88140e4ea4385fdd` (merged to `main` as `7be9d80044c7e690b1858c55430867d2d869189f`):
 - [Vite CI #47419252736](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47419252736) — **success**. All 58 tests across nine files passed; npm audit, type-check and frontend production build passed.
 - [CodeQL #47419252492](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47419252492) — **success**.
