@@ -34,9 +34,9 @@ Read the [documentation index](docs/README.md) and [current implementation statu
 ## Current implementation baseline
 
 - MAD: 24 static module records and local summary calculations. All modules remain **Not started**; no module is Verified built.
-- MAC: configuration inventory interface and typed API contracts exist, but privileged writes are locked.
+- MAC: audited read-only configuration metadata inventory API exists; responses expose opaque secret references only. Secret management, target mapping, approvals and Vercel sync remain unimplemented; privileged writes are locked.
 - Vercel sync: no worker or live integration is implemented.
-- Demo Data: interface and API contract exist; lifecycle operations are not operational and remain locked.
+- Demo Data: audited read-only synthetic dataset metadata API exists; global enabled/visible flags are derived from per-dataset state. ON/OFF, Hide/Show, Seed/Reset/Remove jobs and lifecycle operations remain unimplemented and locked.
 - The frontend now includes a generic OIDC Authorization Code + PKCE client, MFA ACR request support, explicit sign-in/sign-out controls and memory-only access-token storage. No OIDC provider is configured in this repository environment.
 - The administrative API client uses an in-memory bearer-token provider; a fail-closed Node HTTP foundation, RS256/MFA verifier and conditionally wired PostgreSQL registry/RBAC/audit adapters exist, but no database or identity provider is configured and the service is not an operational admin API.
 - The browser client does not implement an ODEI ID identity provider, backend-for-frontend session cookies, passkeys, refresh-token persistence or account recovery. No OIDC client secret is accepted or embedded.
