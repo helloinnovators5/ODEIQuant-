@@ -138,6 +138,61 @@ export function createPostgresChangeRequestService(pool) {
   }
 
   return {
+    async listRequests({ state, limit = 100 } = {}) {
+      const allowedStates = new Set([
+        "awaiting-approval", "approved", "rejected", "cancelled", "completed", "failed",
+      ]);
+      if (state !== undefined && !allowedStates.has(state)) {
+        throw new Error("Change request state filter is invalid.");
+      }
+      if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+        throw new Error("Change request page size must be between 1 and 100.");
+      }
+
+      try {
+        const result = await pool.query(
+          `SELECT request.id::text AS id,
+                  request.requester_id::text AS requester_id,
+                  request.operation,
+                  request.target_reference,
+                  request.request_fingerprint,
+                  request.change_reason,
+                  request.state,
+                  request.created_at,
+                  request.updated_at,
+                  (SELECT count(*)::int
+                     FROM control_plane.approvals approval
+                    WHERE approval.change_request_id = request.id) AS approval_count,
+                  (SELECT approval.decision
+                     FROM control_plane.approvals approval
+                    WHERE approval.change_request_id = request.id
+                    ORDER BY approval.decided_at DESC
+                    LIMIT 1) AS latest_decision
+             FROM control_plane.change_requests request
+            WHERE ($1::text IS NULL OR request.state = $1)
+            ORDER BY request.created_at DESC, request.id DESC
+            LIMIT $2`,
+          [state ?? null, limit],
+        );
+
+        return result.rows.map((row) => ({
+          id: row.id,
+          requesterId: row.requester_id,
+          operation: row.operation,
+          targetReference: row.target_reference,
+          requestFingerprint: row.request_fingerprint,
+          changeReason: row.change_reason,
+          state: row.state,
+          createdAt: new Date(row.created_at).toISOString(),
+          updatedAt: new Date(row.updated_at).toISOString(),
+          approvalCount: row.approval_count,
+          ...(row.latest_decision ? { latestDecision: row.latest_decision } : {}),
+        }));
+      } catch {
+        throw new Error("Change request listing failed.");
+      }
+    },
+
     async createRequest(input) {
       const request = validateRequestInput(input);
       const correlationId = validateCorrelationId(input.requestId);
