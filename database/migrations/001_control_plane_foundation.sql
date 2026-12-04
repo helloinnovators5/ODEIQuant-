@@ -113,7 +113,7 @@ CREATE TABLE control_plane.approvals (
 );
 
 CREATE FUNCTION control_plane.reject_self_approval()
-RETURNS trigger LANGUAGE plpgsql AS $
+RETURNS trigger LANGUAGE plpgsql AS $approval$
 DECLARE requester uuid; expected_fingerprint text;
 BEGIN
   SELECT requester_id, request_fingerprint INTO requester, expected_fingerprint
@@ -122,9 +122,13 @@ BEGIN
     RAISE EXCEPTION 'requester cannot approve their own change request'
       USING ERRCODE = '23514';
   END IF;
+  IF NEW.request_fingerprint IS DISTINCT FROM expected_fingerprint THEN
+    RAISE EXCEPTION 'approval fingerprint does not match immutable request'
+      USING ERRCODE = '23514';
+  END IF;
   RETURN NEW;
 END;
-$;
+$approval$;
 
 CREATE TRIGGER approval_separation_of_duties
   BEFORE INSERT ON control_plane.approvals
