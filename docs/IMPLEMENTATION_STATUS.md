@@ -71,9 +71,9 @@ All 24 modules currently have the registry status **Not started**. This reflects
 | OQ-19 | Quant Ledger | Not started |
 | OQ-20 | Treasury & Settlement | Not started |
 | OQ-21 | Strategy Marketplace | Not started |
-| OQ-22 | Developer Hub | Not started |
-| OQ-23 | Billing | Not started |
-| OQ-24 | Institutional | Not started |
+| OQ-22 | Developer Platform | Not started |
+| OQ-23 | Subscription & Billing | Not started |
+| OQ-24 | Institutional & White Label | Not started |
 
 ## Automated verification evidence
 
