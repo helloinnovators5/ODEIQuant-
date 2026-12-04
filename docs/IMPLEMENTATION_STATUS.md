@@ -56,7 +56,7 @@ Follow-up hardening merged after the initial schema foundation:
 - PR #14 added TRUNCATE protections for append-only evidence, approval and audit history (merge commit `9685ab1d6c52944b782abeb1a3cc32e381c2a169`).
 - PR #16 merged `002_allow_approval_decision_transitions.sql` into `main` (merge commit `5eb0737dc6c78b3a986d8c7a3802c62581f5f5af`). It explicitly permits the approval-triggered `awaiting-approval → approved/rejected` transitions while still requiring the matching immutable decision row. It also adds a regression check against changing an approved request to rejected without a matching rejection record. The migration is present in the repository and passes PostgreSQL 16 CI; it has not been applied to any external database.
 
-**Important boundary:** this is a reviewed migration source with passing PostgreSQL 16 CI; it has not been applied to a provisioned or production database. There is still no deployed API, identity provider, provisioned/external database instance, runtime authorization layer, worker, KMS, or Vercel integration. PR #18 added `database/scripts/migrate.sh`, an ordered runner that skips versions already recorded in the migration ledger and verifies each migration records itself. PostgreSQL 16 CI applies all pending migrations, runs the runner a second time to verify repeatability, and executes the invariant tests. The runner is repository code only; it has not been pointed at an external or production database. The schema is not yet an operational service and does not change any module's implementation status.
+**Important boundary:** this is a reviewed migration source with passing PostgreSQL 16 CI; it has not been applied to a provisioned or production database. There is still no deployed API, identity provider, provisioned/external database instance, runtime authorization layer, worker, KMS, or Vercel integration. PR #18 added `database/scripts/migrate.sh`, an ordered runner that skips versions already recorded in the migration ledger and verifies each migration records itself. PostgreSQL 16 CI applies all pending migrations, runs the runner a second time to verify repeatability, and executes the invariant tests. The runner is repository code only; it has not been pointed at an external or production database. PR #21 added a PostgreSQL session-level advisory lock held across the complete ordered migration scan, so concurrent runner invocations serialize rather than racing between separate connections. PostgreSQL 16 CI runs two runners concurrently against a fresh ephemeral database, then a third repeatability pass and the invariant suite; all passed. The schema is not yet an operational service and does not change any module's implementation status.
 
 ## Module-by-module register
 
@@ -91,7 +91,13 @@ All 24 modules currently have the registry status **Not started**. This reflects
 
 ## Automated verification evidence
 
-Latest PR #18 checks on head commit `ec223bb9d17016d0e7a9cc6be7a471ed77f1a15a` (merged to `main` as `33fed87d1e954b9179670a816e6be636030206b3`):
+Latest migration-runner verification is PR #21, head commit `9df77f634eb96d661f08ab5f58d9e31479a07032` (merged to `main` as `7eabc72cc7439d725e7b0d44f5ac0368151bc892`):
+- [PostgreSQL migration concurrency, repeatability and invariant tests #47289529863](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47289529863) — **success**. Two concurrent runners serialized successfully; a third run skipped recorded migrations; invariant tests passed.
+- [CodeQL #47289529881](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47289529881) — **success**.
+
+The repository CodeQL workflow was upgraded to Actions v4 in PR #20 (merge commit `b6821dbeb6386a0de1053d80f44227123c9d9150`); its [CodeQL run](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47288541635) and [Vite CI run](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47288541634) both passed.
+
+Earlier migration-runner baseline — PR #18, head commit `ec223bb9d17016d0e7a9cc6be7a471ed77f1a15a` (merged to `main` as `33fed87d1e954b9179670a816e6be636030206b3`):
 - [PostgreSQL migration runner and invariant tests #47288106204](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47288106204) — **success**, including a second repeatability run.
 - [Vite CI #47288106163](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47288106163) — **success**.
 - [CodeQL #47288106198](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47288106198) — **success**.
