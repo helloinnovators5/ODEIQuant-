@@ -7,19 +7,51 @@ export class ApiError extends Error {
   }
 }
 
-export async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
+function getCsrfToken(): string {
+  const token = typeof document === "undefined"
+    ? null
+    : document.querySelector<HTMLMetaElement>('meta[name="odei-csrf-token"]')?.content;
+
+  if (!token) {
+    throw new ApiError("Administrative session protection is unavailable. Refresh your authenticated session.", 403);
+  }
+  return token;
+}
+
+export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (!API_BASE_URL) {
     throw new ApiError("API is not configured. Set VITE_API_BASE_URL to the trusted ODEI Quant service.", 503);
   }
 
+  const method = (init.method ?? "GET").toUpperCase();
+  const headers = new Headers(init.headers);
+  headers.set("Accept", "application/json");
+
+  if (["POST", "PUT", "PATCH", "DELETE"].includes(method)) {
+    headers.set("X-CSRF-Token", getCsrfToken());
+  }
+
   const response = await fetch(`${API_BASE_URL}${path.startsWith("/") ? path : `/${path}`}`, {
     ...init,
-    headers: { Accept: "application/json", ...init?.headers },
+    method,
+    headers,
     credentials: "include",
   });
 
   if (!response.ok) {
     throw new ApiError(`ODEI Quant API request failed (${response.status}).`, response.status);
   }
-  return response.json() as Promise<T>;
+
+  if (response.status === 204) return undefined as T;
+
+  const contentType = response.headers.get("content-type") ?? "";
+  if (!contentType.toLowerCase().includes("application/json")) {
+    throw new ApiError("ODEI Quant API returned an unexpected response format.", 502);
+  }
+
+  try {
+    return await response.json() as T;
+  } catch {
+    throw new ApiError("ODEI Quant API returned invalid JSON.", 502);
+  }
 }
