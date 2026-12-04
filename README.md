@@ -52,8 +52,9 @@ To connect a trusted external OIDC provider, set the public browser settings in 
 - `VITE_OIDC_CLIENT_ID`: public SPA client ID; never a client secret.
 - `VITE_OIDC_REDIRECT_URI` and `VITE_OIDC_POST_LOGOUT_REDIRECT_URI`: exact same-origin callback URLs registered with the provider.
 - `VITE_OIDC_ACR_VALUES`: optional MFA assurance request; align it with the server's `OIDC_REQUIRED_ACR` when that policy is used.
+- `VITE_OIDC_RESOURCE`: OAuth resource identifier for the admin API; it must match the server's `OIDC_AUDIENCE` and the provider must issue an access token containing the configured audience.
 
-The SPA uses Authorization Code + PKCE, stores transaction state in tab-scoped session storage, keeps user/access-token data in memory, requests no refresh-token scope and does not enable silent renewal. Reloading the page therefore requires a fresh sign-in. Server verification still independently validates RS256 signature, issuer, audience, time claims and configured MFA claims. The API must also be configured with server-only `DATABASE_URL`, `OIDC_ISSUER`, `OIDC_AUDIENCE`, `OIDC_JWKS_URL` and `OIDC_REQUIRED_ACR` or `OIDC_REQUIRED_AMR`; no such production settings are supplied here.
+The SPA uses Authorization Code + PKCE, stores transaction state in tab-scoped session storage, keeps user/access-token data in memory, requests no refresh-token scope and does not enable silent renewal. Reloading the page therefore requires a fresh sign-in. Server verification still independently validates RS256 signature, issuer, audience, time claims and configured MFA claims. The API must also be configured with server-only `DATABASE_URL`, `OIDC_ISSUER`, `OIDC_AUDIENCE`, `OIDC_JWKS_URL` and `OIDC_REQUIRED_ACR` or `OIDC_REQUIRED_AMR`. The provider must put the required MFA assurance claim in the API access token (not only the ID token); no such production settings are supplied here.
 
 ## Architecture and security boundaries
 
