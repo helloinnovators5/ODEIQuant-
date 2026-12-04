@@ -221,6 +221,23 @@ test("PostgreSQL registry adapter reads the migrated schema and only current-ver
     "admin.change_request.created",
   ]);
 
+  const rejectedRequest = await changeRequests.createRequest({
+    requesterId: userId,
+    operation: "demo_data.remove",
+    targetReference: "demo-dataset:ci-rejected-fixture",
+    changeReason: "Remove the isolated synthetic CI fixture after review.",
+    requestId: "ci-change-reject-create",
+    payload: { datasetId: "ci-rejected-fixture", synthetic: true },
+  });
+  const rejection = await changeRequests.decideRequest({
+    changeRequestId: rejectedRequest.id,
+    approverId,
+    decision: "rejected",
+    reason: "Rejected because the requested cleanup window is not approved.",
+    requestId: "ci-change-reject",
+  });
+  assert.equal(rejection.state, "rejected");
+
   const cancelledRequest = await changeRequests.createRequest({
     requesterId: userId,
     operation: "demo_data.hide",
@@ -229,6 +246,15 @@ test("PostgreSQL registry adapter reads the migrated schema and only current-ver
     requestId: "ci-change-cancel-create",
     payload: { datasetId: "ci-fixture", synthetic: true },
   });
+  await assert.rejects(
+    changeRequests.decideRequest({
+      changeRequestId: cancelledRequest.id,
+      approverId: inactiveUserId,
+      decision: "approved",
+      reason: "Inactive administrators must not approve requests.",
+    }),
+    /Change request decision failed/,
+  );
   const cancellation = await changeRequests.cancelRequest({
     changeRequestId: cancelledRequest.id,
     requesterId: userId,
