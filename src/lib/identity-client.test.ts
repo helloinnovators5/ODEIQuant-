@@ -14,7 +14,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("oidc-client-ts", () => ({
-  UserManager: vi.fn(function (_this: unknown, settings: Record<string, unknown>) {
+  UserManager: vi.fn(function (settings: Record<string, unknown>) {
     mocks.settings = settings;
     return mocks.manager;
   }),
