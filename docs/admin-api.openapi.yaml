@@ -120,6 +120,7 @@ paths:
                     items: { $ref: "#/components/schemas/EnvironmentVariable" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
   /v1/admin/configuration/sync-requests:
     post:
       tags: [Configuration]
@@ -178,6 +179,7 @@ paths:
                     items: { $ref: "#/components/schemas/DemoDataset" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
   /v1/admin/demo-data/operations:
     post:
       tags: [Demo Data]
