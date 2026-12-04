@@ -2,6 +2,8 @@
 
 This register translates the ODEI Quant Version 2.0 platform blueprint into repository-level acceptance work. It is a planning record, not proof that integrations are already operational.
 
+**Live status report:** See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) for the current repository snapshot, per-module statuses, CI evidence and outstanding integrations.
+
 ## Architecture invariants
 
 - The application remains Vite + React + TypeScript. Do not replace it with Next.js.
