@@ -14,6 +14,15 @@ describe("OIDC browser configuration", () => {
     expect(readIdentityConfiguration({}, appOrigin)).toBeNull();
   });
 
+  it("rejects ACR or resource settings without the core OIDC client settings", () => {
+    expect(() => readIdentityConfiguration({
+      VITE_OIDC_ACR_VALUES: "urn:odei:mfa",
+    }, appOrigin)).toThrow("must all be configured");
+    expect(() => readIdentityConfiguration({
+      VITE_OIDC_RESOURCE: "odei-quant-admin-api",
+    }, appOrigin)).toThrow("must all be configured");
+  });
+
   it("requires all OIDC public settings together", () => {
     expect(() => readIdentityConfiguration({
       VITE_OIDC_AUTHORITY: valid.VITE_OIDC_AUTHORITY,
