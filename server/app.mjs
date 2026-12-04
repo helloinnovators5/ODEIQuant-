@@ -167,6 +167,42 @@ export function createAdminServer({
       corsHeaders.Vary = "Origin";
     }
 
+    if (request.method === "OPTIONS") {
+      const requestedMethod = request.headers["access-control-request-method"];
+      const requestedHeadersValue = request.headers["access-control-request-headers"];
+      const requestedHeaders = typeof requestedHeadersValue === "string"
+        ? requestedHeadersValue.split(",").map((header) => header.trim().toLowerCase()).filter(Boolean)
+        : [];
+      const allowedPreflightPaths = new Set(["/v1/health", "/v1/ready", ...ADMIN_PATHS]);
+
+      if (!allowedPreflightPaths.has(pathname)) {
+        sendJson(response, 404, { error: { code: "NOT_FOUND", message: "Resource not found." } }, requestId, corsHeaders);
+        return;
+      }
+      if (requestedMethod !== "GET") {
+        sendJson(response, 405, { error: { code: "CORS_METHOD_NOT_ALLOWED", message: "Only GET requests are allowed by this API." } }, requestId, corsHeaders);
+        return;
+      }
+      if (requestedHeaders.some((header) => !["authorization", "accept"].includes(header))) {
+        sendJson(response, 400, { error: { code: "CORS_HEADER_NOT_ALLOWED", message: "A requested browser header is not allowed." } }, requestId, corsHeaders);
+        return;
+      }
+
+      response.writeHead(204, {
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+        "Referrer-Policy": "no-referrer",
+        "X-Request-Id": requestId,
+        "Access-Control-Allow-Methods": "GET, OPTIONS",
+        "Access-Control-Allow-Headers": "Authorization, Accept",
+        "Access-Control-Max-Age": "600",
+        ...corsHeaders,
+        Vary: "Origin, Access-Control-Request-Method, Access-Control-Request-Headers",
+      });
+      response.end();
+      return;
+    }
+
     if (request.method === "GET" && pathname === "/v1/health") {
       sendJson(response, 200, { status: "ok" }, requestId, corsHeaders);
       return;
