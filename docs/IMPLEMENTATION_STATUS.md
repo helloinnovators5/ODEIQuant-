@@ -93,7 +93,7 @@ All 24 modules currently have the registry status **Not started**. This reflects
 Latest post-PR #14 checks on main commit `9685ab1d6c52944b782abeb1a3cc32e381c2a169`:
 - [PostgreSQL migration and invariant tests #47286615085](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47286615085) — **success**.
 - [Vite CI #47286615231](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47286615231) — **success**.
-- [CodeQL #47286615152](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47286615152) — **in progress at the time of this status update**.
+- [CodeQL #47286615152](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47286615152) — **success**.
 
 Latest observed successful GitHub Actions run for the prior `main` baseline:
 
