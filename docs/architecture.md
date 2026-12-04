@@ -40,3 +40,19 @@ Demo data is OFF by default. The backend must support scoped ON/OFF, Hide/Show, 
 - CSRF/session protections, rate limits and input validation.
 - Environment allowlists, deployment verification and rollback.
 - Automated tests, threat modelling, backup and recovery exercises.
+
+## Browser session and CSRF contract
+
+The administrative browser client uses a server-managed session cookie named
+`__Host-odei_session`. The production cookie must be Secure, HttpOnly,
+Path=/, host-only (no Domain attribute), and SameSite=Lax or stricter. The API
+must issue a per-session CSRF token through the authenticated application
+bootstrap as a `meta[name="odei-csrf-token"]` value. The client sends that token
+as `X-CSRF-Token` for every state-changing request.
+
+The API must validate the CSRF token against the authenticated session, enforce
+an explicit trusted-origin allowlist, and reject missing or invalid tokens.
+CORS must never use wildcard origins with credentialed requests. This browser
+mechanism supplements—not replaces—server-side authorization, MFA, approval
+policy, rate limiting and audit logging. Rotate session and CSRF tokens on
+authentication and privilege changes; invalidate sessions on logout.
