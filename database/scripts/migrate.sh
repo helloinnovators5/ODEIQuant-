@@ -6,6 +6,10 @@ command -v psql >/dev/null 2>&1 || {
   printf '%s\n' "ERROR: psql is required to run database migrations." >&2
   exit 127
 }
+command -v sha256sum >/dev/null 2>&1 || {
+  printf '%s\n' "ERROR: sha256sum is required to verify migration integrity." >&2
+  exit 127
+}
 
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 migration_dir="$(cd -- "${script_dir}/../migrations" && pwd)"
@@ -56,7 +60,19 @@ trap 'rm -f "$psql_script"' EXIT
     printf '%s\n' '\endif'
     printf "DO \$verify\$ BEGIN IF NOT EXISTS (SELECT 1 FROM control_plane.schema_migrations WHERE version = '%s') THEN RAISE EXCEPTION 'migration version not recorded: %s'; END IF; END \$verify\$;\n" "$version" "$version"
   done
-  printf '%s\n' "SELECT pg_advisory_unlock(724019260381);"
+
+  # Migration 003 introduces the checksum column. Once present, backfill
+  # previously applied rows exactly once and reject any later file drift.
+  printf '%s\n' "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'control_plane' AND table_name = 'schema_migrations' AND column_name = 'checksum_sha256') AS checksum_column_exists \\gset"
+  printf '%s\n' '\\if :checksum_column_exists'
+  for migration in "${migrations[@]}"; do
+    filename="$(basename -- "$migration")"
+    version="${filename%.sql}"
+    checksum="$(sha256sum "$migration" | awk '{print $1}')"
+    printf "  DO \\$checksum\\$ DECLARE stored_checksum text; BEGIN SELECT checksum_sha256 INTO stored_checksum FROM control_plane.schema_migrations WHERE version = '%s'; IF stored_checksum IS NULL THEN UPDATE control_plane.schema_migrations SET checksum_sha256 = '%s' WHERE version = '%s' AND checksum_sha256 IS NULL; ELSIF stored_checksum <> '%s' THEN RAISE EXCEPTION 'migration checksum mismatch for %%', '%s'; END IF; END \\$checksum\\$;\\n" "$version" "$checksum" "$version" "$checksum" "$version"
+  done
+  printf '%s\\n' '\\endif'
+  printf '%s\\n' "SELECT pg_advisory_unlock(724019260381);"
   printf '%s\n' '\echo Migration scan complete.'
 } > "$psql_script"
 
