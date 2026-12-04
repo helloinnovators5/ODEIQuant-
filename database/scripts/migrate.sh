@@ -16,44 +16,51 @@ if (("${#migrations[@]}" == 0)); then
   exit 1
 fi
 
-psql_base=(psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1)
+# Generate one psql script so the session-level advisory lock is retained
+# across every migration transaction and concurrent runners serialize.
+psql_script="$(mktemp)"
+trap 'rm -f "$psql_script"' EXIT
+{
+  printf '%s\n' "SELECT pg_advisory_lock(724019260381);"
+  for index in "${!migrations[@]}"; do
+    migration="${migrations[$index]}"
+    filename="$(basename -- "$migration")"
+    version="${filename%.sql}"
 
-for migration in "${migrations[@]}"; do
-  filename="$(basename -- "$migration")"
-  version="${filename%.sql}"
-
-  if [[ ! "$version" =~ ^[0-9]{3}_[a-z0-9_]+$ ]]; then
-    printf 'ERROR: invalid migration filename: %s\n' "$filename" >&2
-    exit 1
-  fi
-
-  has_ledger="$("${psql_base[@]}" -Atqc "SELECT to_regclass('control_plane.schema_migrations') IS NOT NULL")"
-
-  if [[ "$has_ledger" == "t" ]]; then
-    applied="$("${psql_base[@]}" -Atqc "SELECT EXISTS (SELECT 1 FROM control_plane.schema_migrations WHERE version = '$version')")"
-    if [[ "$applied" == "t" ]]; then
-      printf 'SKIP already applied: %s\n' "$version"
-      continue
+    if [[ ! "$version" =~ ^[0-9]{3}_[a-z0-9_]+$ ]]; then
+      printf 'ERROR: invalid migration filename: %s\n' "$filename" >&2
+      exit 1
     fi
-  elif [[ "$version" != "001_control_plane_foundation" ]]; then
-    printf 'ERROR: migration ledger is missing before %s; refusing to guess database state.\n' "$version" >&2
-    exit 1
-  fi
 
-  printf 'APPLY: %s\n' "$version"
-  "${psql_base[@]}" -f "$migration"
+    # Migration paths are repository-controlled; reject characters that
+    # could alter psql's quoted \\ir argument.
+    if [[ "$migration" == *"'"* || "$migration" == *$'\n'* ]]; then
+      printf 'ERROR: unsupported character in migration path: %s\n' "$migration" >&2
+      exit 1
+    fi
 
-  has_ledger="$("${psql_base[@]}" -Atqc "SELECT to_regclass('control_plane.schema_migrations') IS NOT NULL")"
-  if [[ "$has_ledger" != "t" ]]; then
-    printf 'ERROR: migration %s did not create the migration ledger.\n' "$version" >&2
-    exit 1
-  fi
+    printf '%s\n' "SELECT to_regclass('control_plane.schema_migrations') IS NOT NULL AS migration_ledger_exists \\gset"
+    printf '%s\n' '\\if :migration_ledger_exists'
+    printf "  SELECT EXISTS (SELECT 1 FROM control_plane.schema_migrations WHERE version = '%s') AS migration_already_applied \\gset\n" "$version"
+    printf '%s\n' '  \\if :migration_already_applied'
+    printf '    \\echo SKIP already applied: %s\n' "$version"
+    printf '%s\n' '  \\else'
+    printf '    \\echo APPLY: %s\n' "$version"
+    printf "    \\ir '%s'\n" "$migration"
+    printf '%s\n' '  \\endif'
+    printf '%s\n' '\\else'
+    if (( index == 0 )) && [[ "$version" == "001_control_plane_foundation" ]]; then
+      printf '  \\echo APPLY initial migration: %s\n' "$version"
+      printf "  \\ir '%s'\n" "$migration"
+    else
+      printf '  \\echo ERROR: migration ledger missing before %s\n' "$version"
+      printf '%s\n' '  \\quit 3'
+    fi
+    printf '%s\n' '\\endif'
+    printf "SELECT CASE WHEN EXISTS (SELECT 1 FROM control_plane.schema_migrations WHERE version = '%s') THEN 1 ELSE 1/0 END;\n" "$version"
+  done
+  printf '%s\n' "SELECT pg_advisory_unlock(724019260381);"
+  printf '%s\n' "\\echo Migration scan complete."
+} > "$psql_script"
 
-  applied="$("${psql_base[@]}" -Atqc "SELECT EXISTS (SELECT 1 FROM control_plane.schema_migrations WHERE version = '$version')")"
-  if [[ "$applied" != "t" ]]; then
-    printf 'ERROR: migration %s completed without recording its version.\n' "$version" >&2
-    exit 1
-  fi
-done
-
-printf '%s\n' "Migration scan complete."
+psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f "$psql_script"
