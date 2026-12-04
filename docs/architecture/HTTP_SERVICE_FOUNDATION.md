@@ -16,6 +16,7 @@
 - `server/adapters/postgres-registry.mjs` now provides a read-only PostgreSQL pool policy and registry adapter. It uses a repeatable-read, read-only transaction to fetch the 24 module rows and evidence for each module's current version. Remote connections require verified TLS; connection details remain server-side and are never returned by the API.
 - `server/adapters/postgres-authorization.mjs` provides a deny-by-default RBAC resolver. It binds the authenticated external subject to an active administrator, assigned roles and explicit permission rows using parameterized SQL. Database errors fail closed with sanitized errors.
 - `server/adapters/postgres-audit.mjs` provides an append-only audit writer for the existing audit table. It validates actor/action/target/outcome/request IDs, redacts sensitive metadata keys recursively, caps metadata size and fails the calling operation if persistence fails. Database triggers remain responsible for rejecting UPDATE/DELETE/TRUNCATE.
+- The HTTP factory requires an audit writer before serving admin reads. It records successful reads and denied/failed authentication or authorization attempts before responding; if audit persistence fails, the request fails closed with `AUDIT_UNAVAILABLE`. The standalone entrypoint does not yet inject an audit writer, so admin routes remain unavailable.
 - Request IDs, no-store caching, baseline security headers, exact CORS origin allowlisting and sanitized dependency failures are implemented.
 - The server binds to loopback by default. `HOST` and `PORT` can be set explicitly.
 
@@ -40,4 +41,4 @@ Vitest exercises HTTP and adapter behavior with injected test doubles. The separ
 - A configured persistent registry/authorization/audit service, jobs, approval workflows or queue/worker. The PostgreSQL adapters are not connected to a configured database.
 - Secret manager/KMS, Vercel API integration, environment synchronization, Demo Data lifecycle execution or production deployment.
 
-Do not deploy this foundation as an operational administrative API until those adapters and controls are implemented, configured, reviewed and independently tested. The current entrypoint intentionally fails closed rather than inventing authentication or returning local/mock module data.
+Do not deploy this foundation as an operational administrative API until those adapters and controls are implemented, configured, reviewed and independently tested. The current entrypoint intentionally fails closed rather than inventing authentication or returning local/mock module data. It does not inject the PostgreSQL audit writer or identity/registry adapters.
