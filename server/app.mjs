@@ -22,7 +22,8 @@ const MODULE_ID = /^OQ-(0[1-9]|1[0-9]|2[0-4])$/;
 const ADMIN_USER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CONFIGURATION_PATH = "/v1/admin/configuration/variables";
 const DEMO_DATA_PATH = "/v1/admin/demo-data";
-const ADMIN_PATHS = new Set(["/v1/admin/dashboard", "/v1/admin/modules", CONFIGURATION_PATH, DEMO_DATA_PATH]);
+const CHANGE_REQUESTS_PATH = "/v1/admin/change-requests";
+const ADMIN_PATHS = new Set(["/v1/admin/dashboard", "/v1/admin/modules", CONFIGURATION_PATH, DEMO_DATA_PATH, CHANGE_REQUESTS_PATH]);
 const CONFIG_CLASSIFICATIONS = new Set(["public", "internal", "confidential", "secret"]);
 const ENVIRONMENTS = new Set(["development", "preview", "production"]);
 const SYNC_STATES = new Set(["not-synced", "queued", "synced", "drifted", "failed"]);
@@ -197,6 +198,7 @@ export function createAdminServer({
   registry,
   configurationRegistry,
   demoDataRegistry,
+  changeRequestService,
   auditWriter,
   readiness,
   allowedOrigins = [],
@@ -355,7 +357,8 @@ export function createAdminServer({
 
     const requiredPermission = pathname === CONFIGURATION_PATH
       ? "admin:configuration:read"
-      : pathname === DEMO_DATA_PATH ? "admin:demo-data:read" : "admin:read";
+      : pathname === DEMO_DATA_PATH ? "admin:demo-data:read"
+        : pathname === CHANGE_REQUESTS_PATH ? "admin:change_request:read" : "admin:read";
     let permitted = false;
     try {
       permitted = await authorize(principal, requiredPermission);
@@ -460,6 +463,47 @@ export function createAdminServer({
           return;
         }
         sendJson(response, 503, { error: { code: "DEMO_DATA_UNAVAILABLE", message: "Synthetic demo-data metadata is unavailable." } }, requestId, corsHeaders);
+      }
+      return;
+    }
+
+    if (pathname === CHANGE_REQUESTS_PATH) {
+      if (typeof changeRequestService?.listRequests !== "function") {
+        const recorded = await recordAdminAttempt(
+          auditWriter, principal, pathname, requestId,
+          "admin.change_request.list.unavailable", "failure", {},
+        );
+        if (!recorded) {
+          auditUnavailable(response, requestId, corsHeaders);
+          return;
+        }
+        sendJson(response, 503, { error: { code: "CHANGE_REQUESTS_UNAVAILABLE", message: "Change-request queue is unavailable." } }, requestId, corsHeaders);
+        return;
+      }
+
+      try {
+        const state = searchParams.get("state") || undefined;
+        const items = await changeRequestService.listRequests({ state, limit: 100 });
+        if (!Array.isArray(items) || items.length > 100) throw new Error("Invalid change-request queue");
+        const recorded = await recordAdminAttempt(
+          auditWriter, principal, pathname, requestId,
+          "admin.change_request.list.succeeded", "success", { returnedCount: items.length },
+        );
+        if (!recorded) {
+          auditUnavailable(response, requestId, corsHeaders);
+          return;
+        }
+        sendJson(response, 200, { items }, requestId, corsHeaders);
+      } catch {
+        const recorded = await recordAdminAttempt(
+          auditWriter, principal, pathname, requestId,
+          "admin.change_request.list.failed", "failure", {},
+        );
+        if (!recorded) {
+          auditUnavailable(response, requestId, corsHeaders);
+          return;
+        }
+        sendJson(response, 503, { error: { code: "CHANGE_REQUESTS_UNAVAILABLE", message: "Change-request queue is unavailable." } }, requestId, corsHeaders);
       }
       return;
     }
