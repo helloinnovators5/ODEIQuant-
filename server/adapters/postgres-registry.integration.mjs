@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from "jose";
 import { createPostgresPool, createPostgresRegistry } from "./postgres-registry.mjs";
 import { createPostgresAuthorizer } from "./postgres-authorization.mjs";
 import { createPostgresAuditWriter } from "./postgres-audit.mjs";
+import { createOidcBearerAuthenticator } from "./oidc-authentication.mjs";
 
 test("PostgreSQL registry adapter reads the migrated schema and only current-version evidence", async (t) => {
   assert.ok(process.env.DATABASE_URL, "DATABASE_URL must target the ephemeral PostgreSQL CI service");
@@ -91,6 +93,47 @@ test("PostgreSQL registry adapter reads the migrated schema and only current-ver
   assert.equal(await authorize({ subject: "ci-rbac-active-subject" }, "admin:write"), false);
   assert.equal(await authorize({ subject: "ci-rbac-inactive-subject" }, "admin:read"), false);
   assert.equal(await authorize({ subject: "unknown-subject" }, "admin:read"), false);
+
+  const issuer = "https://identity.odeiquant.example/issuer";
+  const audience = "odei-quant-admin-api";
+  const keyPair = await generateKeyPair("RS256", { modulusLength: 2048 });
+  const publicJwk = await exportJWK(keyPair.publicKey);
+  publicJwk.kid = "odei-ci-oidc-key";
+  publicJwk.alg = "RS256";
+  publicJwk.use = "sig";
+  const localJwks = createLocalJWKSet({ keys: [publicJwk] });
+  const token = await new SignJWT({ acr: "urn:odei:mfa", amr: ["pwd", "otp"] })
+    .setProtectedHeader({ alg: "RS256", kid: "odei-ci-oidc-key" })
+    .setIssuer(issuer)
+    .setAudience(audience)
+    .setSubject("ci-rbac-active-subject")
+    .setIssuedAt()
+    .setExpirationTime("5m")
+    .sign(keyPair.privateKey);
+  const oidcAuthenticate = createOidcBearerAuthenticator({
+    issuer,
+    audience,
+    jwksUrl: "https://identity.odeiquant.example/issuer/jwks",
+    requiredAcr: "urn:odei:mfa",
+    pool,
+    jwks: localJwks,
+  });
+  assert.deepEqual(
+    await oidcAuthenticate({ headers: { authorization: `Bearer ${token}` } }),
+    { subject: "ci-rbac-active-subject", adminUserId: userId },
+  );
+  const inactiveToken = await new SignJWT({ acr: "urn:odei:mfa", amr: ["pwd", "otp"] })
+    .setProtectedHeader({ alg: "RS256", kid: "odei-ci-oidc-key" })
+    .setIssuer(issuer)
+    .setAudience(audience)
+    .setSubject("ci-rbac-inactive-subject")
+    .setIssuedAt()
+    .setExpirationTime("5m")
+    .sign(keyPair.privateKey);
+  assert.equal(
+    await oidcAuthenticate({ headers: { authorization: `Bearer ${inactiveToken}` } }),
+    null,
+  );
 
   const auditWriter = createPostgresAuditWriter(pool);
   const auditEvent = await auditWriter.write({
