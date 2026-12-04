@@ -207,8 +207,32 @@ BEGIN
 END;
 $;
 
+-- TRUNCATE must not bypass append-only protections on evidence, approvals or audit history.
+DO $
+BEGIN
+  BEGIN
+    TRUNCATE control_plane.module_evidence;
+    RAISE EXCEPTION 'module evidence truncate gate failed';
+  EXCEPTION WHEN SQLSTATE '55000' THEN
+    NULL;
+  END;
+  BEGIN
+    TRUNCATE control_plane.approvals;
+    RAISE EXCEPTION 'approval truncate gate failed';
+  EXCEPTION WHEN SQLSTATE '55000' THEN
+    NULL;
+  END;
+  BEGIN
+    TRUNCATE control_plane.audit_events;
+    RAISE EXCEPTION 'audit truncate gate failed';
+  EXCEPTION WHEN SQLSTATE '55000' THEN
+    NULL;
+  END;
+END;
+$;
+
 -- Module evidence and audit history are append-only.
-DO $$
+DO $
 BEGIN
   INSERT INTO control_plane.module_evidence
     (id, module_id, module_version, evidence_kind, outcome, reference)
