@@ -19,6 +19,19 @@ describe("administrative API client fail-closed behavior", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("rejects absolute, protocol-relative, and backslash API paths before network access", async () => {
+    vi.stubEnv("VITE_API_BASE_URL", "https://api.example.test");
+    vi.resetModules();
+    const { apiRequest: request } = await import("./api");
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+
+    for (const path of ["https://attacker.example/collect", "//attacker.example/collect", "/\\\\attacker.example/collect"]) {
+      await expect(request(path)).rejects.toMatchObject({ name: "ApiError", status: 400 });
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("does not disclose response or credential details in API errors", () => {
     const error = new ApiError("ODEI Quant API request failed (403).", 403);
     expect(error.message).not.toContain("token");
