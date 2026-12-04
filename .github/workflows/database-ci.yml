@@ -11,6 +11,8 @@ on:
     branches: [main]
     paths:
       - "database/**"
+      - "server/adapters/**"
+      - "package.json"
       - ".github/workflows/database-ci.yml"
 
 permissions:
