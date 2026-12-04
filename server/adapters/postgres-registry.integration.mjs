@@ -5,6 +5,8 @@ import { createPostgresPool, createPostgresRegistry } from "./postgres-registry.
 import { createPostgresAuthorizer } from "./postgres-authorization.mjs";
 import { createPostgresAuditWriter } from "./postgres-audit.mjs";
 import { createOidcBearerAuthenticator } from "./oidc-authentication.mjs";
+import { createPostgresConfigurationRegistry } from "./postgres-configuration.mjs";
+import { createPostgresDemoDataRegistry } from "./postgres-demo-data.mjs";
 
 test("PostgreSQL registry adapter reads the migrated schema and only current-version evidence", async (t) => {
   assert.ok(process.env.DATABASE_URL, "DATABASE_URL must target the ephemeral PostgreSQL CI service");
@@ -134,6 +136,39 @@ test("PostgreSQL registry adapter reads the migrated schema and only current-ver
     await oidcAuthenticate({ headers: { authorization: `Bearer ${inactiveToken}` } }),
     null,
   );
+
+  await pool.query(
+    `INSERT INTO control_plane.environment_config
+       (id, variable_name, classification, scope, environment, secret_reference, sync_state, last_synced_at)
+     VALUES ($1, 'CI_DEMO_API_KEY', 'secret', 'ci-test', 'development',
+             'secret-manager://ci/opaque-reference', 'synced', now())
+     ON CONFLICT (variable_name, scope, environment) DO NOTHING`,
+    ["00000000-0000-4000-8000-000000000081"],
+  );
+  const configurationRegistry = createPostgresConfigurationRegistry(pool);
+  const variables = await configurationRegistry.getVariables();
+  const ciVariable = variables.find((item) => item.name === "CI_DEMO_API_KEY");
+  assert.ok(ciVariable);
+  assert.equal(ciVariable.secretReference, "secret-manager://ci/opaque-reference");
+  assert.equal(Object.hasOwn(ciVariable, "secretValue"), false);
+
+  await pool.query(
+    `INSERT INTO demo_data.datasets (id, scope_id, synthetic, state)
+     VALUES
+       ($1, 'ci-synthetic-ready', TRUE, 'ready'),
+       ($2, 'ci-synthetic-disabled', TRUE, 'disabled')
+     ON CONFLICT (id) DO NOTHING`,
+    [
+      "00000000-0000-4000-8000-000000000082",
+      "00000000-0000-4000-8000-000000000083",
+    ],
+  );
+  const demoDataRegistry = createPostgresDemoDataRegistry(pool);
+  const demoSnapshot = await demoDataRegistry.getSnapshot();
+  assert.equal(demoSnapshot.enabled, true);
+  assert.equal(demoSnapshot.visible, true);
+  assert.equal(demoSnapshot.datasets.every((dataset) => dataset.synthetic === true), true);
+  assert.ok(demoSnapshot.datasets.some((dataset) => dataset.scopeId === "ci-synthetic-ready"));
 
   const auditWriter = createPostgresAuditWriter(pool);
   const auditEvent = await auditWriter.write({
