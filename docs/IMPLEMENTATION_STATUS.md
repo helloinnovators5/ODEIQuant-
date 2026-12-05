@@ -14,6 +14,14 @@ ODEI Quant currently has a working **Vite + React + TypeScript frontend foundati
 
 It does **not** yet have the server-side platform required to operate privileged administration, persist authoritative module evidence, synchronize Vercel configuration, manage real demo-data jobs, or run the quant/trading services. The UI and API contract are foundations, not completed production services.
 
+## OQ-01–OQ-24 implementation kickoff (5 December 2026)
+
+All 24 module workstreams have now been opened in code through `server/modules/catalog.mjs`. The catalog contains the canonical module names, initial dependency graph, module-specific acceptance scope and graph validation. It explicitly distinguishes `workstreamState: active` from `deliveryStatus: Not started`; this kickoff does not inflate the authoritative MAD verified-built count.
+
+The first executable module slice is OQ-07 Technical Analysis: deterministic SMA, EMA, Wilder RSI and MACD calculations with input validation, aligned warm-up semantics and unit tests. The workstream plan is recorded in [OQ_MODULE_IMPLEMENTATION_KICKOFF.md](OQ_MODULE_IMPLEMENTATION_KICKOFF.md).
+
+**Current acceptance boundary:** OQ-01–OQ-24 are active workstreams, but no module is yet Verified built. The OQ-07 calculation package is not yet connected to licensed market-data ingestion, runtime deployment, security review or signed module acceptance. Other module-specific capabilities remain to be implemented in dependency order.
+
 ## Verified dashboard baseline
 
 | Measure | Current value | Meaning |
