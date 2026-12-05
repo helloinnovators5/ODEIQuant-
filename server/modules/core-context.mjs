@@ -5,6 +5,14 @@ const EVENT_TYPE = /^[a-z][a-z0-9]*(?:[._-][a-z0-9]+){1,7}$/;
 const AGGREGATE_TYPE = /^[A-Z][A-Za-z0-9]{1,63}$/;
 const MAX_EVENT_BYTES = 64 * 1024;
 
+function deepFreeze(value) {
+  if (value && typeof value === "object" && !Object.isFrozen(value)) {
+    for (const child of Object.values(value)) deepFreeze(child);
+    Object.freeze(value);
+  }
+  return value;
+}
+
 function requireUuid(value, label) {
   if (typeof value !== "string" || !UUID.test(value)) {
     throw new TypeError(`${label} must be a valid UUID.`);
@@ -100,7 +108,7 @@ export function createCoreDomainEvent({
     actorId: context.actorId,
     correlationId: context.correlationId,
     occurredAt: occurredAt.toISOString(),
-    payload: Object.freeze(safePayload),
+    payload: deepFreeze(safePayload),
   });
 }
 
