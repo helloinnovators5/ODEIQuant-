@@ -85,7 +85,7 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
   }
 
   if (["POST", "PUT", "PATCH", "DELETE"].includes(method)) {
-    headers.set("X-CSRF-Token", getCsrfToken());
+    headers.set("X-ODEI-CSRF-Token", getCsrfToken());
   }
 
   const response = await fetch(requestUrl, {
