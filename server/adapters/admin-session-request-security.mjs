@@ -45,9 +45,26 @@ export function createAdminSessionRequestSecurity({
     } catch {
       throw new Error("Administrative session authentication is unavailable.");
     }
-    if (!session || typeof session.adminUserId !== "string"
-      || typeof session.subject !== "string" || typeof session.issuer !== "string"
-      || typeof session.mfaContext !== "string") return null;
+    if (!session
+      || typeof session.adminUserId !== "string"
+      || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(session.adminUserId)
+      || typeof session.subject !== "string" || session.subject.length < 1
+      || session.subject.length > 255 || /[\\u0000-\\u001f\\u007f]/.test(session.subject)
+      || typeof session.issuer !== "string" || session.issuer.length < 1
+      || session.issuer.length > 500 || /[\\u0000-\\u0020\\u007f]/.test(session.issuer)
+      || typeof session.mfaContext !== "string" || session.mfaContext.length < 1
+      || session.mfaContext.length > 256 || /[\\u0000-\\u001f\\u007f]/.test(session.mfaContext)
+      || !Number.isSafeInteger(session.authTime) || session.authTime < 1
+      || session.authTime > Math.floor(Date.now() / 1000) + 30) return null;
+
+    let issuerUrl;
+    try {
+      issuerUrl = new URL(session.issuer);
+    } catch {
+      return null;
+    }
+    if (issuerUrl.protocol !== "https:" || issuerUrl.username || issuerUrl.password
+      || issuerUrl.search || issuerUrl.hash) return null;
 
     const principal = Object.freeze({
       adminUserId: session.adminUserId,
