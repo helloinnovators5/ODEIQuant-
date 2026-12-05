@@ -168,6 +168,42 @@ BEGIN
 END;
 $tenant_workspace_constraints$;
 
+-- An authenticated session may persist only a workspace with an active
+-- membership. The selection is server-side state and is checked by a DB trigger.
+INSERT INTO control_plane.admin_sessions
+  (id, admin_user_id, issuer, external_subject, session_id_hash, csrf_token_hash,
+   auth_time, mfa_context, idle_expires_at, expires_at)
+VALUES
+  ('00000000-0000-4000-8000-000000000130',
+   '00000000-0000-0000-0000-000000000010',
+   'https://identity.example.invalid', 'test-requester',
+   repeat('a', 64), repeat('b', 64),
+   now() - interval '1 minute', 'urn:odei:mfa',
+   now() + interval '15 minutes', now() + interval '8 hours');
+
+UPDATE control_plane.admin_sessions
+   SET selected_workspace_id = '00000000-0000-4000-8000-000000000110'
+ WHERE id = '00000000-0000-4000-8000-000000000130';
+
+DO $session_workspace_selection$
+BEGIN
+  IF (SELECT selected_workspace_id FROM control_plane.admin_sessions
+       WHERE id = '00000000-0000-4000-8000-000000000130')
+     <> '00000000-0000-4000-8000-000000000110'::uuid THEN
+    RAISE EXCEPTION 'valid session workspace selection was not persisted';
+  END IF;
+
+  BEGIN
+    UPDATE control_plane.admin_sessions
+       SET selected_workspace_id = '00000000-0000-4000-8000-000000000111'
+     WHERE id = '00000000-0000-4000-8000-000000000130';
+    RAISE EXCEPTION 'session accepted a workspace without active administrator membership';
+  EXCEPTION WHEN check_violation THEN
+    NULL;
+  END;
+END;
+$session_workspace_selection$;
+
 INSERT INTO control_plane.change_requests
   (id, requester_id, operation, target_reference, request_fingerprint, change_reason, payload)
 VALUES
