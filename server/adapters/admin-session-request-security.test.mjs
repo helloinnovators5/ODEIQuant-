@@ -1,0 +1,154 @@
+import { describe, expect, it, vi } from "vitest";
+import { createAdminSessionRequestSecurity } from "./admin-session-request-security.mjs";
+
+const sessionId = Buffer.alloc(32, 9).toString("base64url");
+const csrfToken = Buffer.alloc(32, 8).toString("base64url");
+const cookie = `__Host-odei_admin_session=${sessionId}`;
+const origin = "https://admin.odeiquant.example";
+const session = {
+  adminUserId: "11111111-1111-4111-8111-111111111111",
+  subject: "verified-oidc-subject",
+  issuer: "https://identity.example.test",
+  authTime: new Date().toISOString(),
+  mfaContext: "urn:odei:mfa",
+};
+
+function createSecurity(overrides = {}) {
+  const sessionService = {
+    getSession: vi.fn(async () => session),
+    verifyCsrfToken: vi.fn(async () => true),
+    revokeSession: vi.fn(async () => true),
+    ...overrides,
+  };
+  return {
+    sessionService,
+    security: createAdminSessionRequestSecurity({
+      sessionService,
+      allowedOrigins: [origin],
+    }),
+  };
+}
+
+describe("administrative session request security", () => {
+  it("authenticates only a valid opaque cookie backed by an active session", async () => {
+    const { security, sessionService } = createSecurity();
+    const principal = await security.authenticate({ headers: { cookie } });
+    expect(principal).toMatchObject({
+      adminUserId: session.adminUserId,
+      subject: session.subject,
+      issuer: session.issuer,
+      mfaContext: session.mfaContext,
+    });
+    expect(sessionService.getSession).toHaveBeenCalledWith(sessionId);
+    expect(JSON.stringify(principal)).not.toContain(sessionId);
+  });
+
+  it("does not query the session store for missing or malformed cookies", async () => {
+    const { security, sessionService } = createSecurity();
+    await expect(security.authenticate({ headers: {} })).resolves.toBeNull();
+    await expect(security.authenticate({ headers: { cookie: "__Host-odei_admin_session=bad" } }))
+      .resolves.toBeNull();
+    expect(sessionService.getSession).not.toHaveBeenCalled();
+  });
+
+  it("rejects expired, revoked, or otherwise unavailable sessions", async () => {
+    const { security } = createSecurity({ getSession: vi.fn(async () => null) });
+    await expect(security.authenticate({ headers: { cookie } })).resolves.toBeNull();
+  });
+
+  it("requires the same authenticated principal, cookie, trusted origin and CSRF token", async () => {
+    const { security, sessionService } = createSecurity();
+    const principal = await security.authenticate({ headers: { cookie } });
+    const request = {
+      method: "POST",
+      headers: {
+        cookie,
+        origin,
+        "sec-fetch-site": "same-origin",
+        "x-odei-csrf-token": csrfToken,
+      },
+    };
+    await expect(security.verifyMutationCsrf(request, principal)).resolves.toBe(true);
+    expect(sessionService.verifyCsrfToken).toHaveBeenCalledWith(sessionId, csrfToken);
+    await expect(security.verifyMutationCsrf(request, { ...principal })).resolves.toBe(false);
+  });
+
+  it("rejects missing or untrusted origin, cross-site fetches, token and cookie mismatches", async () => {
+    const { security, sessionService } = createSecurity();
+    const principal = await security.authenticate({ headers: { cookie } });
+    const valid = {
+      method: "POST",
+      headers: { cookie, origin, "x-odei-csrf-token": csrfToken },
+    };
+    for (const request of [
+      { ...valid, headers: { ...valid.headers, origin: undefined } },
+      { ...valid, headers: { ...valid.headers, origin: "https://attacker.example" } },
+      { ...valid, headers: { ...valid.headers, "sec-fetch-site": "cross-site" } },
+      { ...valid, headers: { ...valid.headers, "x-odei-csrf-token": "bad" } },
+      { ...valid, headers: { ...valid.headers, "x-odei-csrf-token": `${"A".repeat(42)}B` } },
+      { ...valid, headers: { ...valid.headers, cookie: "__Host-odei_admin_session=bad" } },
+    ]) {
+      await expect(security.verifyMutationCsrf(request, principal)).resolves.toBe(false);
+    }
+    expect(sessionService.verifyCsrfToken).not.toHaveBeenCalled();
+  });
+
+  it("rejects non-mutating methods and principals from another authenticator", async () => {
+    const { security } = createSecurity();
+    const principal = await security.authenticate({ headers: { cookie } });
+    await expect(security.verifyMutationCsrf({
+      method: "GET",
+      headers: { cookie, origin, "x-odei-csrf-token": csrfToken },
+    }, principal)).resolves.toBe(false);
+    await expect(security.verifyMutationCsrf({
+      method: "POST",
+      headers: { cookie, origin, "x-odei-csrf-token": csrfToken },
+    }, {})).resolves.toBe(false);
+  });
+
+  it("fails closed when session lookup or CSRF persistence is unavailable", async () => {
+    const lookup = createSecurity({ getSession: vi.fn(async () => { throw new Error("db details"); }) });
+    await expect(lookup.security.authenticate({ headers: { cookie } }))
+      .rejects.toThrow("Administrative session authentication is unavailable.");
+
+    const csrf = createSecurity({ verifyCsrfToken: vi.fn(async () => { throw new Error("db details"); }) });
+    const principal = await csrf.security.authenticate({ headers: { cookie } });
+    await expect(csrf.security.verifyMutationCsrf({
+      method: "POST",
+      headers: { cookie, origin, "x-odei-csrf-token": csrfToken },
+    }, principal)).rejects.toThrow("Administrative CSRF verification is unavailable.");
+  });
+
+  it("revokes only the session bound to the authenticated principal", async () => {
+    const { security, sessionService } = createSecurity();
+    const principal = await security.authenticate({ headers: { cookie } });
+    await expect(security.revokeCurrentSession(principal)).resolves.toBe(true);
+    expect(sessionService.revokeSession).toHaveBeenCalledWith({
+      sessionId,
+      actorId: session.adminUserId,
+      reason: "administrator_logout",
+    });
+    await expect(security.revokeCurrentSession({ ...principal })).resolves.toBe(false);
+  });
+
+  it("fails closed when session revocation persistence is unavailable", async () => {
+    const { security } = createSecurity({
+      revokeSession: vi.fn(async () => { throw new Error("db details"); }),
+    });
+    const principal = await security.authenticate({ headers: { cookie } });
+    await expect(security.revokeCurrentSession(principal))
+      .rejects.toThrow("Administrative session revocation is unavailable.");
+  });
+  it("rejects unsafe origin configuration", () => {
+    const sessionService = { getSession: vi.fn(), verifyCsrfToken: vi.fn() };
+    expect(() => createAdminSessionRequestSecurity({ sessionService, allowedOrigins: [] })).toThrow();
+    expect(() => createAdminSessionRequestSecurity({
+      sessionService,
+      allowedOrigins: ["https://admin.example/path"],
+    })).toThrow();
+    expect(() => createAdminSessionRequestSecurity({
+      sessionService,
+      allowedOrigins: ["http://admin.example"],
+    })).toThrow();
+  });
+});
