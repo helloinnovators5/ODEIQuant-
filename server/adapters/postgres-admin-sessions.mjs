@@ -58,7 +58,7 @@ function mapSession(row) {
     adminUserId: row.admin_user_id,
     issuer: row.issuer,
     subject: row.external_subject,
-    authTime: new Date(row.auth_time).toISOString(),
+    authTime: Math.floor(new Date(row.auth_time).getTime() / 1000),
     mfaContext: row.mfa_context,
     createdAt: new Date(row.created_at).toISOString(),
     lastSeenAt: new Date(row.last_seen_at).toISOString(),
