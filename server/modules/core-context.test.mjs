@@ -107,17 +107,69 @@ describe("OQ-01 tenant-bound core context and domain events", () => {
     });
     expect(context.tenantId).toBe(principal.tenantId);
     expect(context.workspaceId).toBe(principal.workspaceId);
+    expect(context.membershipId).toBe("00000000-0000-4000-8000-000000000006");
+    expect(context.role).toBe("workspace_admin");
     expect(Object.isFrozen(context)).toBe(true);
     const event = createCoreDomainEvent({
       context, type: "portfolio.position.updated", aggregateType: "Portfolio",
       aggregateId, payload: {},
     });
+    expect(event.membershipId).toBe(context.membershipId);
     await expect(dispatchTenantScopedEvent({
       context, event, handler: async () => "authorized",
     })).resolves.toBe("authorized");
     expect(resolveTenantWorkspace).toHaveBeenCalledWith(
       { adminUserId: principal.adminUserId }, principal.workspaceId,
     );
+  });
+
+  it("rejects event dispatch across distinct memberships in the same workspace", async () => {
+    const resolve = (membershipId) => async () => ({
+      adminUserId: principal.adminUserId,
+      tenantId: principal.tenantId,
+      workspaceId: principal.workspaceId,
+      membershipId,
+      role: "workspace_admin",
+    });
+    const firstContext = await createCoreRequestContextForWorkspace({
+      principal: { adminUserId: principal.adminUserId },
+      workspaceId: principal.workspaceId,
+      resolveTenantWorkspace: resolve("00000000-0000-4000-8000-000000000006"),
+      requestId,
+    });
+    const secondContext = await createCoreRequestContextForWorkspace({
+      principal: { adminUserId: principal.adminUserId },
+      workspaceId: principal.workspaceId,
+      resolveTenantWorkspace: resolve("00000000-0000-4000-8000-000000000007"),
+      requestId: "00000000-0000-4000-8000-000000000008",
+    });
+    const event = createCoreDomainEvent({
+      context: firstContext,
+      type: "portfolio.position.updated",
+      aggregateType: "Portfolio",
+      aggregateId,
+      payload: {},
+    });
+    const handler = vi.fn(async () => "handled");
+    await expect(dispatchTenantScopedEvent({
+      context: secondContext, event, handler,
+    })).rejects.toThrow(/Cross-tenant/);
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it("rejects malformed tenant identity, mismatched workspace and unsupported role bindings", async () => {
+    const invalidMemberships = [
+      { adminUserId: principal.adminUserId, tenantId: "not-a-tenant-uuid", workspaceId: principal.workspaceId, membershipId: "00000000-0000-4000-8000-000000000006", role: "workspace_admin" },
+      { adminUserId: principal.adminUserId, tenantId: principal.tenantId, workspaceId: "00000000-0000-4000-8000-000000000099", membershipId: "00000000-0000-4000-8000-000000000006", role: "workspace_admin" },
+      { adminUserId: principal.adminUserId, tenantId: principal.tenantId, workspaceId: principal.workspaceId, membershipId: "00000000-0000-4000-8000-000000000006", role: "superuser" },
+    ];
+    for (const membership of invalidMemberships) {
+      await expect(createCoreRequestContextForWorkspace({
+        principal: { adminUserId: principal.adminUserId },
+        workspaceId: principal.workspaceId,
+        resolveTenantWorkspace: async () => membership,
+      })).rejects.toThrow();
+    }
   });
 
   it("does not create context when membership is missing or bound to another administrator", async () => {

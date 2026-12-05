@@ -27,6 +27,8 @@ No tenant ID is accepted from request bodies, query parameters or unverified hea
 
 ## Remaining security work
 
-The resolver is not yet wired into the authenticated HTTP request lifecycle. The application still needs a trusted session-bound workspace selection, request middleware that resolves membership on each relevant request, permission checks scoped to that membership, and transaction-bound authorization/audit. This schema is not an identity provider, session service, tenant provisioning workflow, or authorization grant by itself.
+The branded request context now preserves the database-derived `membershipId` and allowlisted `role` alongside actor, tenant and workspace identity. Domain-event envelopes retain the membership ID as provenance, and dispatch rejects an event whose membership provenance differs from its branded context. This prevents the resolver result from being silently discarded between context creation and downstream processing.
+
+The role in a context is an authorization input snapshot, **not a durable grant**: permission-sensitive operations must revalidate current membership and policy within the transaction that performs the operation. The resolver is still not wired into the authenticated HTTP request lifecycle. The application still needs a trusted session-bound workspace selection, request middleware that resolves membership on each relevant request, permission checks scoped to that membership, and transaction-bound authorization/audit. This schema is not an identity provider, session service, tenant provisioning workflow, or authorization grant by itself.
 
 OQ-01 remains unaccepted and is not marked Verified built. No live trading, broker, custody, payment or production environment is enabled by this work.
