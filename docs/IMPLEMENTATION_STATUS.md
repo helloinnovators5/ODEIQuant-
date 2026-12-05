@@ -18,9 +18,9 @@ It does **not** yet have the server-side platform required to operate privileged
 
 All 24 module workstreams have now been opened in code through `server/modules/catalog.mjs`. The catalog contains the canonical module names, initial dependency graph, module-specific acceptance scope and graph validation. It explicitly distinguishes `workstreamState: active` from `deliveryStatus: Not started`; this kickoff does not inflate the authoritative MAD verified-built count.
 
-The first executable module slice is OQ-07 Technical Analysis: deterministic SMA, EMA, Wilder RSI and MACD calculations with input validation, aligned warm-up semantics and unit tests. The second is OQ-13 Backtesting: a pure lagged-signal simulator with turnover-based fee/slippage, equity curve, drawdown and return metrics, and invalid-path rejection. The workstream plan is recorded in [OQ_MODULE_IMPLEMENTATION_KICKOFF.md](OQ_MODULE_IMPLEMENTATION_KICKOFF.md).
+The first executable module slice is OQ-07 Technical Analysis: deterministic SMA, EMA, Wilder RSI and MACD calculations with input validation, aligned warm-up semantics and unit tests. The second is OQ-13 Backtesting: a pure lagged-signal simulator with turnover-based fee/slippage, equity curve, drawdown and return metrics, and invalid-path rejection. The third is OQ-08 Quant Research: mean, sample/population variance, covariance, Pearson correlation and ordinary least-squares regression with input validation. The workstream plan is recorded in [OQ_MODULE_IMPLEMENTATION_KICKOFF.md](OQ_MODULE_IMPLEMENTATION_KICKOFF.md).
 
-**Current acceptance boundary:** OQ-01–OQ-24 are active workstreams, but no module is yet Verified built. The OQ-07 and OQ-13 calculation packages are not yet connected to licensed market-data ingestion, runtime deployment, security review or signed module acceptance. Other module-specific capabilities remain to be implemented in dependency order.
+**Current acceptance boundary:** OQ-01–OQ-24 are active workstreams, but no module is yet Verified built. The OQ-07, OQ-08 and OQ-13 calculation packages are not yet connected to licensed market-data ingestion, runtime deployment, security review or signed module acceptance. Other module-specific capabilities remain to be implemented in dependency order.
 
 ## Verified dashboard baseline
 
