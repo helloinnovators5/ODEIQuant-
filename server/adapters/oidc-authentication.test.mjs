@@ -141,7 +141,7 @@ describe("OIDC MFA bearer authenticator", () => {
       ["pwd", "pwd"],
       ["pwd", 7],
       ["pwd", "x".repeat(81)],
-      ["pwd", "bad\\u0000method"],
+      ["pwd", "bad\u0000method"],
       Array.from({ length: 17 }, (_, index) => `method-${index}`),
     ];
     for (const amr of malformedAmr) {
