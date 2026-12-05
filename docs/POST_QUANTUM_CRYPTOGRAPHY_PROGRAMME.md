@@ -374,3 +374,10 @@ Primary standards and government guidance reviewed on 5 December 2026:
 ### Research limitations
 
 This is a standards and policy investigation, not a penetration test, cryptographic audit, legal opinion, vendor attestation or production deployment assessment. The research reviewed repository source files and public primary-source material. It did not inspect production traffic, cloud account settings, secret-manager contents, private keys, deployed certificates, vendor contracts, the complete NISF 2026 toolkit, or every third-party dependency. Those must be inspected through authorised access during the inventory phase.
+
+
+## 14. Solana ecosystem assessment
+
+The dedicated [Solana Post-Quantum Assessment](SOLANA_POST_QUANTUM_ASSESSMENT.md) extends this programme with a source-linked review of Solana's 2026 asset-recovery and Quantumglow announcements, Ed25519-PoKoS, candidate signature families, application-level vault/verifier projects, transaction/runtime constraints, protocol milestones and ODEI-specific integration controls.
+
+Solana must be tracked as an external ecosystem dependency. Announced roadmap dates, experimental code, test-cluster results, application-level PQ verifiers and protocol activation are distinct evidence states. ODEI Quant must not claim a Solana integration or quantum-safe status until the exact wallet, RPC, program, network feature activation, cryptographic profile and end-to-end operating path have been independently verified.
