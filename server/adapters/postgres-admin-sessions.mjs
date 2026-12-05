@@ -75,19 +75,26 @@ function mapSession(row) {
 export function createPostgresAdminSessionService(pool, {
   idleTimeoutSeconds = 900,
   absoluteTimeoutSeconds = 28_800,
+  maxAuthenticationAgeSeconds = 300,
 } = {}) {
   if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
     throw new Error("A PostgreSQL pool with connect() and query() is required.");
   }
   if (!Number.isInteger(idleTimeoutSeconds) || idleTimeoutSeconds < 60 || idleTimeoutSeconds > 3_600
     || !Number.isInteger(absoluteTimeoutSeconds) || absoluteTimeoutSeconds < 300
-    || absoluteTimeoutSeconds > 43_200 || idleTimeoutSeconds > absoluteTimeoutSeconds) {
+    || absoluteTimeoutSeconds > 43_200 || idleTimeoutSeconds > absoluteTimeoutSeconds
+    || !Number.isInteger(maxAuthenticationAgeSeconds) || maxAuthenticationAgeSeconds < 60
+    || maxAuthenticationAgeSeconds > 900) {
     throw new Error("Administrative session timeout policy is invalid.");
   }
 
   return {
     async createSession(identity) {
       validateIdentity(identity);
+      const now = Math.floor(Date.now() / 1000);
+      if (now - identity.authTime > maxAuthenticationAgeSeconds) {
+        throw new Error("Administrative session requires a recent MFA-authenticated login.");
+      }
       const sessionId = randomBytes(32).toString("base64url");
       const csrfToken = randomBytes(32).toString("base64url");
       const id = randomUUID();
