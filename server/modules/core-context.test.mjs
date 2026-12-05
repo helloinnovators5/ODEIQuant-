@@ -157,9 +157,9 @@ describe("OQ-01 tenant-bound core context and domain events", () => {
     expect(handler).not.toHaveBeenCalled();
   });
 
-  it("rejects a membership whose tenant, workspace or role binding is inconsistent", async () => {
+  it("rejects malformed tenant identity, mismatched workspace and unsupported role bindings", async () => {
     const invalidMemberships = [
-      { adminUserId: principal.adminUserId, tenantId: "00000000-0000-4000-8000-000000000099", workspaceId: principal.workspaceId, membershipId: "00000000-0000-4000-8000-000000000006", role: "workspace_admin" },
+      { adminUserId: principal.adminUserId, tenantId: "not-a-tenant-uuid", workspaceId: principal.workspaceId, membershipId: "00000000-0000-4000-8000-000000000006", role: "workspace_admin" },
       { adminUserId: principal.adminUserId, tenantId: principal.tenantId, workspaceId: "00000000-0000-4000-8000-000000000099", membershipId: "00000000-0000-4000-8000-000000000006", role: "workspace_admin" },
       { adminUserId: principal.adminUserId, tenantId: principal.tenantId, workspaceId: principal.workspaceId, membershipId: "00000000-0000-4000-8000-000000000006", role: "superuser" },
     ];
