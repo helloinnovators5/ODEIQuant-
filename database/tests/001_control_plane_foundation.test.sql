@@ -12,8 +12,8 @@ BEGIN
   IF missing_or_invalid <> 0 THEN
     RAISE EXCEPTION 'migration checksum ledger has % missing or invalid entries', missing_or_invalid;
   END IF;
-  IF (SELECT count(*) FROM control_plane.schema_migrations) <> 6 THEN
-    RAISE EXCEPTION 'expected exactly six recorded migrations';
+  IF (SELECT count(*) FROM control_plane.schema_migrations) <> 7 THEN
+    RAISE EXCEPTION 'expected exactly seven recorded migrations';
   END IF;
 END;
 $checksum_ledger$;
@@ -88,6 +88,63 @@ $permission_catalog$;
 INSERT INTO control_plane.admin_users (id, external_subject, email) VALUES
   ('00000000-0000-0000-0000-000000000010', 'test-requester', 'requester@example.invalid'),
   ('00000000-0000-0000-0000-000000000011', 'test-approver', 'approver@example.invalid');
+
+-- Tenant and workspace membership is anchored to active administrator records,
+-- and the composite foreign key prevents a workspace being assigned to another tenant.
+INSERT INTO control_plane.tenants (id, tenant_key, display_name) VALUES
+  ('00000000-0000-4000-8000-000000000100', 'ci-tenant-one', 'CI Tenant One'),
+  ('00000000-0000-4000-8000-000000000101', 'ci-tenant-two', 'CI Tenant Two');
+INSERT INTO control_plane.workspaces (id, tenant_id, workspace_key, display_name) VALUES
+  ('00000000-0000-4000-8000-000000000110',
+   '00000000-0000-4000-8000-000000000100', 'primary', 'Primary Workspace'),
+  ('00000000-0000-4000-8000-000000000111',
+   '00000000-0000-4000-8000-000000000101', 'primary', 'Other Tenant Workspace');
+INSERT INTO control_plane.tenant_workspace_memberships
+  (id, admin_user_id, tenant_id, workspace_id, role_key)
+VALUES
+  ('00000000-0000-4000-8000-000000000120',
+   '00000000-0000-0000-0000-000000000010',
+   '00000000-0000-4000-8000-000000000100',
+   '00000000-0000-4000-8000-000000000110', 'tenant_admin');
+
+DO $tenant_workspace_constraints$
+BEGIN
+  BEGIN
+    INSERT INTO control_plane.tenant_workspace_memberships
+      (id, admin_user_id, tenant_id, workspace_id, role_key)
+    VALUES
+      ('00000000-0000-4000-8000-000000000121',
+       '00000000-0000-0000-0000-000000000011',
+       '00000000-0000-4000-8000-000000000101',
+       '00000000-0000-4000-8000-000000000110', 'workspace_admin');
+    RAISE EXCEPTION 'membership accepted a workspace owned by a different tenant';
+  EXCEPTION WHEN foreign_key_violation THEN
+    NULL;
+  END;
+
+  BEGIN
+    INSERT INTO control_plane.tenant_workspace_memberships
+      (id, admin_user_id, tenant_id, workspace_id, role_key, state, revoked_at)
+    VALUES
+      ('00000000-0000-4000-8000-000000000122',
+       '00000000-0000-0000-0000-000000000011',
+       '00000000-0000-4000-8000-000000000100',
+       '00000000-0000-4000-8000-000000000110', 'workspace_viewer', 'revoked', NULL);
+    RAISE EXCEPTION 'revoked membership accepted without a revocation timestamp';
+  EXCEPTION WHEN check_violation THEN
+    NULL;
+  END;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM control_plane.tenant_workspace_memberships
+    WHERE admin_user_id = '00000000-0000-0000-0000-000000000010'
+      AND workspace_id = '00000000-0000-4000-8000-000000000110'
+      AND state = 'active'
+  ) THEN
+    RAISE EXCEPTION 'valid active tenant/workspace membership was not persisted';
+  END IF;
+END;
+$tenant_workspace_constraints$;
 
 INSERT INTO control_plane.change_requests
   (id, requester_id, operation, target_reference, request_fingerprint, change_reason, payload)
