@@ -24,6 +24,7 @@ Use a server-managed opaque session. The browser receives only a high-entropy ra
 ## CSRF and browser request policy
 
 - For every unsafe method (POST, PUT, PATCH, DELETE), require a valid authenticated session, exact allowlisted Origin, a session-bound CSRF token in a dedicated header, and a same-origin custom request header policy.
+- The current browser API client uses the exact header name `X-ODEI-CSRF-Token`, matching `admin-session-request-security.mjs`, and rejects tokens that are not 43-character base64url strings before making an unsafe request. This is a client/adapter contract alignment only: the backend does not yet issue the token or connect the verifier to HTTP routes.
 - Compare the submitted token using constant-time comparison after strict length/encoding validation. Bind it to the resolved server-side session; reject missing, malformed, stale, cross-session or replayed tokens according to the selected token rotation policy.
 - Reject unsafe requests with absent or untrusted Origin. Do not use wildcard CORS, reflected origins, credentialed cross-origin access or permissive content types.
 - Require JSON content type for JSON mutation routes; enforce a small explicit body-size limit, reject malformed JSON and unknown fields, and validate path IDs and operation-specific schemas before calling domain services.
