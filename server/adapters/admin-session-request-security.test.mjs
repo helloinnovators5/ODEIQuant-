@@ -47,7 +47,7 @@ describe("administrative session request security", () => {
     for (const invalidSession of [
       { ...session, adminUserId: "not-a-uuid" },
       { ...session, subject: "" },
-      { ...session, subject: "bad\\nsubject" },
+      { ...session, subject: "bad\nsubject" },
       { ...session, issuer: "http://identity.example.test" },
       { ...session, issuer: "https://identity.example.test/path?unexpected=1" },
       { ...session, authTime: new Date().toISOString() },
