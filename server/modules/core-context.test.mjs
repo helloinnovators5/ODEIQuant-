@@ -107,17 +107,35 @@ describe("OQ-01 tenant-bound core context and domain events", () => {
     });
     expect(context.tenantId).toBe(principal.tenantId);
     expect(context.workspaceId).toBe(principal.workspaceId);
+    expect(context.membershipId).toBe("00000000-0000-4000-8000-000000000006");
+    expect(context.role).toBe("workspace_admin");
     expect(Object.isFrozen(context)).toBe(true);
     const event = createCoreDomainEvent({
       context, type: "portfolio.position.updated", aggregateType: "Portfolio",
       aggregateId, payload: {},
     });
+    expect(event.membershipId).toBe(context.membershipId);
     await expect(dispatchTenantScopedEvent({
       context, event, handler: async () => "authorized",
     })).resolves.toBe("authorized");
     expect(resolveTenantWorkspace).toHaveBeenCalledWith(
       { adminUserId: principal.adminUserId }, principal.workspaceId,
     );
+  });
+
+  it("rejects a membership whose tenant, workspace or role binding is inconsistent", async () => {
+    const invalidMemberships = [
+      { adminUserId: principal.adminUserId, tenantId: "00000000-0000-4000-8000-000000000099", workspaceId: principal.workspaceId, membershipId: "00000000-0000-4000-8000-000000000006", role: "workspace_admin" },
+      { adminUserId: principal.adminUserId, tenantId: principal.tenantId, workspaceId: "00000000-0000-4000-8000-000000000099", membershipId: "00000000-0000-4000-8000-000000000006", role: "workspace_admin" },
+      { adminUserId: principal.adminUserId, tenantId: principal.tenantId, workspaceId: principal.workspaceId, membershipId: "00000000-0000-4000-8000-000000000006", role: "superuser" },
+    ];
+    for (const membership of invalidMemberships) {
+      await expect(createCoreRequestContextForWorkspace({
+        principal: { adminUserId: principal.adminUserId },
+        workspaceId: principal.workspaceId,
+        resolveTenantWorkspace: async () => membership,
+      })).rejects.toThrow();
+    }
   });
 
   it("does not create context when membership is missing or bound to another administrator", async () => {
