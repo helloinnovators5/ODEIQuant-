@@ -338,10 +338,88 @@ export function createAdminServer({
     }
 
     if (request.method === "POST" && CHANGE_REQUEST_MUTATION_PATH.test(pathname)) {
+      if (typeof auditWriter?.write !== "function") {
+        auditUnavailable(response, requestId, corsHeaders);
+        return;
+      }
+      if (typeof authenticate !== "function" || typeof authorize !== "function") {
+        const recorded = await recordAdminAttempt(
+          auditWriter, null, pathname, requestId,
+          "admin.authentication.unavailable", "failure", { reason: "adapter_not_configured" },
+        );
+        if (!recorded) {
+          auditUnavailable(response, requestId, corsHeaders);
+          return;
+        }
+        sendJson(response, 503, { error: { code: "AUTHENTICATION_UNAVAILABLE", message: "Administrative authentication is not configured." } }, requestId, corsHeaders);
+        return;
+      }
+
+      let principal;
+      try {
+        principal = await authenticate(request);
+      } catch {
+        const recorded = await recordAdminAttempt(
+          auditWriter, null, pathname, requestId,
+          "admin.authentication.failed", "failure", { reason: "authentication_adapter_failed" },
+        );
+        if (!recorded) {
+          auditUnavailable(response, requestId, corsHeaders);
+          return;
+        }
+        sendJson(response, 503, { error: { code: "AUTHENTICATION_UNAVAILABLE", message: "Administrative authentication is unavailable." } }, requestId, corsHeaders);
+        return;
+      }
+      if (!principal) {
+        const recorded = await recordAdminAttempt(
+          auditWriter, null, pathname, requestId,
+          "admin.change_request.mutation.denied", "denied", { reason: "unauthenticated" },
+        );
+        if (!recorded) {
+          auditUnavailable(response, requestId, corsHeaders);
+          return;
+        }
+        sendJson(response, 401, { error: { code: "UNAUTHORIZED", message: "Authentication is required." } }, requestId, corsHeaders);
+        return;
+      }
+
+      const requiredPermission = pathname === CHANGE_REQUESTS_PATH
+        ? "admin:change_request:create"
+        : pathname.endsWith("/decision")
+          ? "admin:change_request:decide"
+          : "admin:change_request:cancel";
+      let permitted = false;
+      try {
+        permitted = await authorize(principal, requiredPermission);
+      } catch {
+        const recorded = await recordAdminAttempt(
+          auditWriter, principal, pathname, requestId,
+          "admin.authorization.failed", "failure", { permission: requiredPermission },
+        );
+        if (!recorded) {
+          auditUnavailable(response, requestId, corsHeaders);
+          return;
+        }
+        sendJson(response, 503, { error: { code: "AUTHORIZATION_UNAVAILABLE", message: "Administrative authorization is unavailable." } }, requestId, corsHeaders);
+        return;
+      }
+      if (permitted !== true) {
+        const recorded = await recordAdminAttempt(
+          auditWriter, principal, pathname, requestId,
+          "admin.change_request.mutation.denied", "denied", { permission: requiredPermission },
+        );
+        if (!recorded) {
+          auditUnavailable(response, requestId, corsHeaders);
+          return;
+        }
+        sendJson(response, 403, { error: { code: "FORBIDDEN", message: "The required change-request permission is not granted." } }, requestId, corsHeaders);
+        return;
+      }
+
       const recorded = await recordAdminAttempt(
-        auditWriter, null, pathname, requestId,
+        auditWriter, principal, pathname, requestId,
         "admin.change_request.mutation.disabled", "failure",
-        { reason: "session_bound_csrf_verifier_not_configured" },
+        { permission: requiredPermission, reason: "session_bound_csrf_verifier_not_configured" },
       );
       if (!recorded) {
         auditUnavailable(response, requestId, corsHeaders);
