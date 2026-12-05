@@ -131,7 +131,7 @@ export function createOidcBearerAuthenticator({
 
     try {
       const result = await pool.query(`
-        `SELECT id
+        SELECT id
            FROM control_plane.admin_users
           WHERE external_subject = $1
             AND active = TRUE
