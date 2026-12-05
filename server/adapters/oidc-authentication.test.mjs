@@ -129,6 +129,40 @@ describe("OIDC MFA bearer authenticator", () => {
     expect(lookups).toBe(0);
   });
 
+  it("rejects malformed optional MFA claims even when the other claim satisfies policy", async () => {
+    let lookups = 0;
+    const authenticate = createAuthenticator({
+      query: async () => { lookups += 1; return { rows: [{ id: adminUserId }] }; },
+    });
+
+    const malformedAmr = [
+      "otp",
+      [],
+      ["pwd", "pwd"],
+      ["pwd", 7],
+      ["pwd", "x".repeat(81)],
+      ["pwd", "bad\\u0000method"],
+      Array.from({ length: 17 }, (_, index) => `method-${index}`),
+    ];
+    for (const amr of malformedAmr) {
+      const token = await makeToken({ amr });
+      expect(await authenticate({ headers: { authorization: `Bearer ${token}` } })).toBeNull();
+    }
+
+    const malformedAcr = await makeToken({ acr: ["urn:odei:mfa"] });
+    expect(await authenticate({ headers: { authorization: `Bearer ${malformedAcr}` } })).toBeNull();
+    expect(lookups).toBe(0);
+  });
+
+  it("allows a valid ACR policy when an optional AMR claim is absent", async () => {
+    const authenticate = createAuthenticator({
+      query: async () => ({ rows: [{ id: adminUserId }] }),
+    });
+    const token = await makeToken({ amr: undefined });
+    const principal = await authenticate({ headers: { authorization: `Bearer ${token}` } });
+    expect(principal).toMatchObject({ adminUserId, mfaContext: "urn:odei:mfa" });
+  });
+
   it("requires every configured AMR method, not merely one", async () => {
     let lookups = 0;
     const authenticate = createAuthenticator({
