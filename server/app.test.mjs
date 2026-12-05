@@ -374,12 +374,13 @@ describe("administrative HTTP foundation", () => {
 
   it("keeps every documented change-request mutation route explicitly disabled and audited", async () => {
     const events = [];
+    const checkedPermissions = [];
     let serviceCalls = 0;
     const mutation = async () => { serviceCalls += 1; };
     await start({
       auditWriter: { write: async (event) => { events.push(event); } },
-      authenticate: async () => ({ adminUserId: "00000000-0000-4000-8000-000000000051" }),
-      authorize: async () => true,
+      authenticate: async () => ({ subject: "verified-admin-subject", adminUserId: "00000000-0000-4000-8000-000000000051" }),
+      authorize: async (_principal, permission) => { checkedPermissions.push(permission); return true; },
       changeRequestService: {
         createRequest: mutation,
         decideRequest: mutation,
@@ -403,9 +404,46 @@ describe("administrative HTTP foundation", () => {
     }
 
     expect(serviceCalls).toBe(0);
+    expect(checkedPermissions).toEqual([
+      "admin:change_request:create",
+      "admin:change_request:decide",
+      "admin:change_request:cancel",
+    ]);
     expect(events).toHaveLength(3);
+    expect(events.every((event) => event.actorId === "00000000-0000-4000-8000-000000000051")).toBe(true);
     expect(events.every((event) => event.action === "admin.change_request.mutation.disabled")).toBe(true);
     expect(events.every((event) => event.metadata.reason === "session_bound_csrf_verifier_not_configured")).toBe(true);
+  });
+
+  it("denies unauthenticated and unprivileged mutation attempts before the disabled-route response", async () => {
+    const events = [];
+    let serviceCalls = 0;
+    await start({
+      auditWriter: { write: async (event) => { events.push(event); } },
+      authenticate: async (request) => request.headers.authorization === "Bearer valid"
+        ? { subject: "verified-admin-subject", adminUserId: "00000000-0000-4000-8000-000000000051" }
+        : null,
+      authorize: async (_principal, permission) => permission === "admin:change_request:create",
+      changeRequestService: { createRequest: async () => { serviceCalls += 1; } },
+    });
+
+    const unauthenticated = await fetch(`${baseUrl}/v1/admin/change-requests`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{}",
+    });
+    expect(unauthenticated.status).toBe(401);
+
+    const forbidden = await fetch(`${baseUrl}/v1/admin/change-requests/00000000-0000-4000-8000-000000000061/decision`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer valid" },
+      body: "{}",
+    });
+    expect(forbidden.status).toBe(403);
+    expect(serviceCalls).toBe(0);
+    expect(events.map((event) => event.outcome)).toEqual(["denied", "denied"]);
+    expect(events[0].metadata.reason).toBe("unauthenticated");
+    expect(events[1].metadata.permission).toBe("admin:change_request:decide");
   });
 
   it("does not acknowledge disabled mutations when the audit writer is unavailable", async () => {
