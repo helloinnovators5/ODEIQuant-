@@ -21,7 +21,7 @@ export function createPostgresTenantWorkspaceResolver(pool) {
     try {
       client = await pool.connect();
       const result = await client.query(
-        `SELECT tenant.id AS tenant_id,
+        `SELECT admin.id AS admin_user_id,\n                tenant.id AS tenant_id,
                 workspace.id AS workspace_id,
                 membership.id AS membership_id,
                 membership.role_key
@@ -47,7 +47,7 @@ export function createPostgresTenantWorkspaceResolver(pool) {
       if (![row.tenant_id, row.workspace_id, row.membership_id].every(value => UUID.test(value ?? ""))
         || typeof row.role_key !== "string") return null;
       return Object.freeze({
-        tenantId: row.tenant_id,
+        adminUserId: row.admin_user_id,\n        tenantId: row.tenant_id,
         workspaceId: row.workspace_id,
         membershipId: row.membership_id,
         role: row.role_key,
