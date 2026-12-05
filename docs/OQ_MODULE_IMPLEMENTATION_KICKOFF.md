@@ -53,10 +53,14 @@ The initial technical-analysis implementation is deliberately provider-independe
 
 Input periods and price values are validated. No future observations are read, no missing warm-up values are forward-filled, and no external market feed is assumed. The calculation package is not a trading signal recommendation and does not submit orders.
 
+## Second executable vertical slice: OQ-13
+
+The initial backtesting core is a pure signal simulator. It applies each target exposure one period after the signal is observed, preventing same-period look-ahead. It models turnover-based fees and slippage, maintains an equity curve and reports total return, maximum drawdown, period volatility, annualized Sharpe (undefined for zero volatility), total costs and turnover events. Invalid inputs and non-positive equity paths are rejected. It has no broker, exchange, wallet or order-management integration.
+
 ## Sequencing and safety
 
 1. Establish the module catalog and dependency graph (OQ-01 cross-module foundation).
-2. Build pure deterministic research primitives (OQ-07), then reproducible research and backtesting (OQ-08/OQ-13).
+2. Build pure deterministic research primitives (OQ-07) and a lagged-signal simulation core (OQ-13), then reproducible research (OQ-08) and the broader bias-aware historical engine.
 3. Establish ODEI ID/session/RBAC/ABAC and independent risk controls before any execution workflow (OQ-02/OQ-18).
 4. Implement paper trading with synthetic-only storage and prove live connectors are unreachable (OQ-14).
 5. Build order/gateway/ledger/treasury integrations only behind independent authorization, reconciliation and legal gates.
