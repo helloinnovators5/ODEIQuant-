@@ -2,9 +2,12 @@ BEGIN;
 
 -- Backend sessions store only SHA-256 digests of opaque browser credentials.
 -- Raw session cookies and CSRF tokens must never be persisted.
+ALTER TABLE control_plane.admin_users
+  ADD CONSTRAINT admin_users_id_subject_uq UNIQUE (id, external_subject);
+
 CREATE TABLE control_plane.admin_sessions (
   id uuid PRIMARY KEY,
-  admin_user_id uuid NOT NULL REFERENCES control_plane.admin_users(id),
+  admin_user_id uuid NOT NULL,
   issuer text NOT NULL CHECK (length(trim(issuer)) BETWEEN 1 AND 500),
   external_subject text NOT NULL CHECK (length(trim(external_subject)) BETWEEN 1 AND 255),
   session_id_hash text NOT NULL UNIQUE
@@ -19,6 +22,8 @@ CREATE TABLE control_plane.admin_sessions (
   expires_at timestamptz NOT NULL,
   revoked_at timestamptz,
   revocation_reason text,
+  FOREIGN KEY (admin_user_id, external_subject)
+    REFERENCES control_plane.admin_users (id, external_subject),
   CHECK (last_seen_at >= created_at),
   CHECK (auth_time <= created_at),
   CHECK (idle_expires_at > created_at),
@@ -27,6 +32,10 @@ CREATE TABLE control_plane.admin_sessions (
   CHECK ((revoked_at IS NULL AND revocation_reason IS NULL)
       OR (revoked_at IS NOT NULL AND length(trim(revocation_reason)) BETWEEN 1 AND 120))
 );
+
+CREATE TRIGGER admin_sessions_no_delete
+  BEFORE DELETE ON control_plane.admin_sessions
+  FOR EACH ROW EXECUTE FUNCTION control_plane.reject_history_mutation();
 
 CREATE TRIGGER admin_sessions_no_truncate
   BEFORE TRUNCATE ON control_plane.admin_sessions
