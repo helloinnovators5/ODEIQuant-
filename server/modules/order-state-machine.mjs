@@ -42,6 +42,7 @@ export function createSimulatedOrder(input) {
     || !["buy", "sell"].includes(input.side)
     || !INSTRUMENT.test(input.instrumentId ?? "")
     || !["market", "limit"].includes(input.orderType)
+    || (input.executionMode !== undefined && input.executionMode !== "simulation")
     || typeof input.quantity !== "string" || !QUANTITY.test(input.quantity)
     || /^0(?:\.0+)?$/.test(input.quantity)) {
     throw new TypeError("Simulation order identity or order terms are invalid.");
@@ -77,6 +78,7 @@ export async function transitionSimulatedOrder({
     throw new Error("Order state transition is not permitted.");
   }
 
+  let riskPolicyVersion;
   if (nextStatus === "risk_approved" || nextStatus === "submitted") {
     if (typeof authorizeRisk !== "function") {
       throw new Error("Independent risk authorization is required.");
@@ -86,6 +88,7 @@ export async function transitionSimulatedOrder({
       || typeof decision.policyVersion !== "string" || decision.policyVersion.length < 1) {
       throw new Error("Independent risk authorization denied the order.");
     }
+    riskPolicyVersion = decision.policyVersion;
   }
 
   if (["partially_filled", "filled", "cancelled", "expired", "failed"].includes(nextStatus)) {
@@ -102,8 +105,7 @@ export async function transitionSimulatedOrder({
     ...order,
     status: nextStatus,
     version: order.version + 1,
-    ...(nextStatus === "risk_approved" || nextStatus === "submitted"
-      ? { riskPolicyVersion: "rechecked" } : {}),
+    ...(riskPolicyVersion ? { riskPolicyVersion } : {}),
   });
 }
 
