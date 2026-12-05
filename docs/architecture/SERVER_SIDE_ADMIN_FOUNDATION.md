@@ -48,6 +48,10 @@ Required invariants:
 - Demo datasets are synthetic, explicitly namespaced, and technically prevented from joining or mutating real financial/customer datasets.
 - Trading intelligence and broker/trading assets remain separate from ODELPay HUB payment execution, customer funds, and company funds.
 
+### Permission catalogue and grants
+
+Migration `006_admin_permission_catalog` creates canonical permission definitions for MAD reads, configuration metadata, Demo Data metadata and change-request read/create/decide/cancel operations. This is a vocabulary catalogue only: it does not create roles, assign users, or grant any permission. The PostgreSQL authorizer remains deny-by-default until an independently governed role-assignment/bootstrap workflow exists. A fresh database therefore has the permission names available but no administrator is implicitly authorized.
+
 ## 4. API behavior
 
 Use the existing `docs/admin-api.openapi.yaml` as a contract input, then reconcile it with the persistent schema before implementation. The API must:
