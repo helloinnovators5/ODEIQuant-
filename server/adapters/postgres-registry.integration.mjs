@@ -351,11 +351,12 @@ test("PostgreSQL control-plane adapters enforce registry, OIDC, RBAC, audit and 
     idleTimeoutSeconds: 900,
     absoluteTimeoutSeconds: 28_800,
   });
+  const sessionAuthTime = Math.floor(Date.now() / 1000) - 5;
   const createdSession = await sessions.createSession({
     adminUserId: userId,
     issuer,
     subject: "ci-rbac-active-subject",
-    authTime: Math.floor(Date.now() / 1000) - 5,
+    authTime: sessionAuthTime,
     mfaContext: "urn:odei:mfa",
   });
   assert.match(createdSession.sessionId, /^[A-Za-z0-9_-]{43}$/);
@@ -374,6 +375,8 @@ test("PostgreSQL control-plane adapters enforce registry, OIDC, RBAC, audit and 
 
   const loadedSession = await sessions.getSession(createdSession.sessionId);
   assert.equal(loadedSession.id, createdSession.session.id);
+  assert.equal(loadedSession.authTime, sessionAuthTime);
+  assert.equal(typeof loadedSession.authTime, "number");
   assert.equal(await sessions.verifyCsrfToken(createdSession.sessionId, createdSession.csrfToken), true);
   assert.equal(await sessions.verifyCsrfToken(createdSession.sessionId, "A".repeat(43)), false);
 
