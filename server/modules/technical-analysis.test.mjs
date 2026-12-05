@@ -1,0 +1,50 @@
+import { describe, expect, it } from "vitest";
+import {
+  exponentialMovingAverage,
+  movingAverageConvergenceDivergence,
+  relativeStrengthIndex,
+  simpleMovingAverage,
+} from "./technical-analysis.mjs";
+
+describe("OQ-07 deterministic technical analysis", () => {
+  it("calculates aligned SMA values without look-ahead or forward-filled warm-up", () => {
+    expect(simpleMovingAverage([1, 2, 3, 4, 5], 3)).toEqual([null, null, 2, 3, 4]);
+  });
+
+  it("seeds EMA with the initial simple average and applies standard smoothing", () => {
+    expect(exponentialMovingAverage([1, 2, 3, 4, 5], 3)).toEqual([null, null, 2, 3, 4]);
+    expect(exponentialMovingAverage([2, 4, 8, 16], 2)).toEqual([null, 3, 6.333333333333333, 12.777777777777777]);
+  });
+
+  it("calculates Wilder RSI and handles gain-only, loss-only and flat windows", () => {
+    expect(relativeStrengthIndex([1, 2, 3, 4, 5], 2)).toEqual([null, null, 100, 100, 100]);
+    expect(relativeStrengthIndex([5, 4, 3, 2, 1], 2)).toEqual([null, null, 0, 0, 0]);
+    expect(relativeStrengthIndex([5, 5, 5, 5], 2)).toEqual([null, null, 50, 50]);
+  });
+
+  it("returns aligned MACD, signal and histogram series with null warm-up", () => {
+    const result = movingAverageConvergenceDivergence(
+      Array.from({ length: 40 }, (_, index) => 100 + index),
+      { fastPeriod: 3, slowPeriod: 5, signalPeriod: 2 },
+    );
+    expect(result.macd).toHaveLength(40);
+    expect(result.signal).toHaveLength(40);
+    expect(result.histogram).toHaveLength(40);
+    expect(result.macd.slice(0, 4)).toEqual([null, null, null, null]);
+    expect(result.signal.slice(0, 5)).toEqual([null, null, null, null, null]);
+    expect(result.histogram.every((value, index) => value === null
+      ? result.macd[index] === null || result.signal[index] === null
+      : Number.isFinite(value))).toBe(true);
+  });
+
+  it("rejects invalid, non-finite, non-positive and insufficient input", () => {
+    expect(() => simpleMovingAverage([], 2)).toThrow();
+    expect(() => simpleMovingAverage([1, 2, Number.NaN], 2)).toThrow();
+    expect(() => simpleMovingAverage([1, 0, 2], 2)).toThrow();
+    expect(() => simpleMovingAverage([1, 2], 3)).toThrow();
+    expect(() => relativeStrengthIndex([1, 2], 2)).toThrow();
+    expect(() => movingAverageConvergenceDivergence([1, 2, 3], {
+      fastPeriod: 2, slowPeriod: 2, signalPeriod: 1,
+    })).toThrow(/fastPeriod/);
+  });
+});
