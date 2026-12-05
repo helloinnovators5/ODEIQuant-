@@ -21,7 +21,7 @@ describe("OQ-15 simulation-only order state machine", () => {
   });
 
   it("rejects live mode, invalid identity and non-positive quantity", () => {
-    expect(() => createSimulatedOrder({ ...input, executionMode: "live" })).not.toThrow();
+    expect(() => createSimulatedOrder({ ...input, executionMode: "live" })).toThrow(/invalid/);
     expect(() => createSimulatedOrder({ ...input, orderId: "not-a-uuid" })).toThrow();
     expect(() => createSimulatedOrder({ ...input, quantity: "0" })).toThrow();
   });
@@ -44,6 +44,7 @@ describe("OQ-15 simulation-only order state machine", () => {
       order: approved, nextStatus: "submitted", authorizeRisk: allow,
     });
     expect(submitted.status).toBe("submitted");
+    expect(submitted.riskPolicyVersion).toBe("risk-v1");
     expect(allow).toHaveBeenCalledTimes(2);
   });
 
