@@ -10,6 +10,8 @@ Migration `007_admin_session_foundation` adds opaque administrative sessions. On
 
 Migration `008_admin_session_workspace_selection` adds nullable `selected_workspace_id` with a foreign key to the workspace registry. A database trigger rejects changing the selection to a workspace unless the same administrator has an active membership and the tenant and workspace are active. A selected workspace can later become suspended or the membership can be revoked; protected requests must therefore re-resolve membership rather than treating the stored selector as a permanent grant.
 
+The branch also includes the PostgreSQL opaque-session repository, secure host-only cookie helpers, an authenticated-session request-security adapter, a recent-MFA session bootstrap boundary, and their unit tests. The request-security adapter exposes the selected workspace from persisted session state and binds workspace-selection calls to the exact principal object created from the authenticated cookie; it never exposes the raw session credential on the principal.
+
 `createPostgresAdminSessionWorkspaceService(pool).selectWorkspace({ sessionId, actorId, workspaceId })`:
 - accepts only canonical 256-bit base64url session credentials and UUID identifiers;
 - hashes the session credential before lookup;
