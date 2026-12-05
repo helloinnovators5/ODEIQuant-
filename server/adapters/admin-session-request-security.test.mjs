@@ -9,7 +9,7 @@ const session = {
   adminUserId: "11111111-1111-4111-8111-111111111111",
   subject: "verified-oidc-subject",
   issuer: "https://identity.example.test",
-  authTime: new Date().toISOString(),
+  authTime: Math.floor(Date.now() / 1000) - 5,
   mfaContext: "urn:odei:mfa",
 };
 
@@ -41,6 +41,22 @@ describe("administrative session request security", () => {
     });
     expect(sessionService.getSession).toHaveBeenCalledWith(sessionId);
     expect(JSON.stringify(principal)).not.toContain(sessionId);
+  });
+
+  it("rejects malformed persisted identity and authentication metadata", async () => {
+    for (const invalidSession of [
+      { ...session, adminUserId: "not-a-uuid" },
+      { ...session, subject: "" },
+      { ...session, subject: "bad\\nsubject" },
+      { ...session, issuer: "http://identity.example.test" },
+      { ...session, issuer: "https://identity.example.test/path?unexpected=1" },
+      { ...session, authTime: new Date().toISOString() },
+      { ...session, authTime: Math.floor(Date.now() / 1000) + 3_600 },
+      { ...session, mfaContext: "" },
+    ]) {
+      const { security } = createSecurity({ getSession: vi.fn(async () => invalidSession) });
+      await expect(security.authenticate({ headers: { cookie } })).resolves.toBeNull();
+    }
   });
 
   it("does not query the session store for missing or malformed cookies", async () => {
