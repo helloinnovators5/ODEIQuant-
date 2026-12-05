@@ -23,6 +23,7 @@ const ADMIN_USER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]
 const CONFIGURATION_PATH = "/v1/admin/configuration/variables";
 const DEMO_DATA_PATH = "/v1/admin/demo-data";
 const CHANGE_REQUESTS_PATH = "/v1/admin/change-requests";
+const CHANGE_REQUEST_MUTATION_PATH = /^\/v1\/admin\/change-requests(?:\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/(?:decision|cancel))?$/i;
 const ADMIN_PATHS = new Set(["/v1/admin/dashboard", "/v1/admin/modules", CONFIGURATION_PATH, DEMO_DATA_PATH, CHANGE_REQUESTS_PATH]);
 const CONFIG_CLASSIFICATIONS = new Set(["public", "internal", "confidential", "secret"]);
 const ENVIRONMENTS = new Set(["development", "preview", "production"]);
@@ -255,7 +256,7 @@ export function createAdminServer({
 
     if (origin) {
       if (!origins.has(origin)) {
-        if (ADMIN_PATHS.has(pathname)) {
+        if (ADMIN_PATHS.has(pathname) || CHANGE_REQUEST_MUTATION_PATH.test(pathname)) {
           const recorded = await recordAdminAttempt(
             auditWriter, null, pathname, requestId,
             "admin.origin.denied", "denied", { reason: "origin_not_allowlisted" },
@@ -333,6 +334,25 @@ export function createAdminServer({
         requestId,
         corsHeaders,
       );
+      return;
+    }
+
+    if (request.method === "POST" && CHANGE_REQUEST_MUTATION_PATH.test(pathname)) {
+      const recorded = await recordAdminAttempt(
+        auditWriter, null, pathname, requestId,
+        "admin.change_request.mutation.disabled", "failure",
+        { reason: "session_bound_csrf_verifier_not_configured" },
+      );
+      if (!recorded) {
+        auditUnavailable(response, requestId, corsHeaders);
+        return;
+      }
+      sendJson(response, 503, {
+        error: {
+          code: "MUTATION_SECURITY_NOT_CONFIGURED",
+          message: "Change-request mutations are disabled until session-bound CSRF verification is configured.",
+        },
+      }, requestId, corsHeaders);
       return;
     }
 
