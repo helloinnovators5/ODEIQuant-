@@ -120,7 +120,7 @@ describe("administrative API client fail-closed behavior", () => {
 
     expect(fetchMock).toHaveBeenCalledOnce();
     const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(new Headers(init.headers).get("X-CSRF-Token")).toBe(csrf.content);
+    expect(new Headers(init.headers).get("X-ODEI-CSRF-Token")).toBe(csrf.content);
     expect(init.credentials).toBe("include");
   });
 
