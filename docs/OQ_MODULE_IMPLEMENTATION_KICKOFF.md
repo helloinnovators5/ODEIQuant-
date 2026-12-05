@@ -53,6 +53,18 @@ The initial technical-analysis implementation is deliberately provider-independe
 
 Input periods and price values are validated. No future observations are read, no missing warm-up values are forward-filled, and no external market feed is assumed. The calculation package is not a trading signal recommendation and does not submit orders.
 
+## Fourth executable vertical slice: OQ-01
+
+The core-context package derives an immutable actor/tenant/workspace/correlation context only from a verified principal. It creates versioned, size-bounded domain-event envelopes with immutable nested payloads and rejects dispatch when tenant or workspace ownership differs. Tenant and workspace IDs are not accepted from request payloads. This is a reusable contract foundation; the current HTTP identity adapter does not yet supply tenant/workspace claims, so it is not wired into request middleware or persistence.
+
+## Fifth executable vertical slice: OQ-05
+
+The market-data package normalizes provider-supplied OHLCV observations using exact decimal strings (up to 12 fractional digits), validates provider/instrument/interval metadata and OHLC ordering, preserves provider/source/receipt provenance, and classifies freshness with bounded age thresholds. It does not connect to a licensed provider, stream, historical database or failover service.
+
+## Sixth executable vertical slice: OQ-18
+
+The risk-engine package provides a deterministic fail-closed proposal evaluator for account/strategy enablement, kill-switch state, market-data freshness, absolute exposure, daily loss and drawdown limits. Invalid or missing policy inputs are rejected. It is not yet a separately deployed risk service, persistent kill switch, or mandatory authorization gate in any order path.
+
 ## Second executable vertical slice: OQ-13
 
 The initial backtesting core is a pure signal simulator. It applies each target exposure one period after the signal is observed, preventing same-period look-ahead. It models turnover-based fees and slippage, maintains an equity curve and reports total return, maximum drawdown, period volatility, annualized Sharpe (undefined for zero volatility), total costs and turnover events. Invalid inputs and non-positive equity paths are rejected. It has no broker, exchange, wallet or order-management integration.
@@ -63,9 +75,9 @@ The research-statistics package adds deterministic arithmetic mean, sample/popul
 
 ## Sequencing and safety
 
-1. Establish the module catalog and dependency graph (OQ-01 cross-module foundation).
+1. Integrate the OQ-01 trusted tenant/workspace context into verified identity, persistence and event middleware without accepting caller-supplied tenant IDs.
 2. Build pure deterministic research primitives (OQ-07), reproducible statistics (OQ-08) and a lagged-signal simulation core (OQ-13), then the broader bias-aware historical engine.
-3. Establish ODEI ID/session/RBAC/ABAC and independent risk controls before any execution workflow (OQ-02/OQ-18).
+3. Integrate OQ-18 as a mandatory independent pre-execution authorization service and persistent kill switch after OQ-02/OQ-04 policy identity is available.
 4. Implement paper trading with synthetic-only storage and prove live connectors are unreachable (OQ-14).
 5. Build order/gateway/ledger/treasury integrations only behind independent authorization, reconciliation and legal gates.
 6. Continue OQ-03/04/05/06/09/10/11/12/15/16/17/19/20/21/22/23/24 in dependency order with isolated tests and evidence.
