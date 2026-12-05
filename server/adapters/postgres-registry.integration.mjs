@@ -98,6 +98,48 @@ test("PostgreSQL control-plane adapters enforce registry, OIDC, RBAC, audit and 
   assert.equal(await authorize({ subject: "ci-rbac-inactive-subject" }, "admin:read"), false);
   assert.equal(await authorize({ subject: "unknown-subject" }, "admin:read"), false);
 
+  // Resolve tenant/workspace from server-side membership, never from a client tenant claim.
+  const tenantId = "00000000-0000-4000-8000-000000000091";
+  const workspaceId = "00000000-0000-4000-8000-000000000092";
+  const membershipId = "00000000-0000-4000-8000-000000000093";
+  await pool.query(
+    `INSERT INTO control_plane.tenants (id, tenant_key, display_name)
+     VALUES ($1, 'ci-tenant', 'CI Tenant')
+     ON CONFLICT (id) DO NOTHING`,
+    [tenantId],
+  );
+  await pool.query(
+    `INSERT INTO control_plane.workspaces (id, tenant_id, workspace_key, display_name)
+     VALUES ($1, $2, 'ci-workspace', 'CI Workspace')
+     ON CONFLICT (id) DO NOTHING`,
+    [workspaceId, tenantId],
+  );
+  await pool.query(
+    `INSERT INTO control_plane.tenant_workspace_memberships
+       (id, admin_user_id, tenant_id, workspace_id, role_key)
+     VALUES ($1, $2, $3, $4, 'workspace_admin')
+     ON CONFLICT (admin_user_id, workspace_id) DO NOTHING`,
+    [membershipId, userId, tenantId, workspaceId],
+  );
+  const { createPostgresTenantWorkspaceResolver } = await import("./postgres-tenant-workspaces.mjs");
+  const resolveTenantWorkspace = createPostgresTenantWorkspaceResolver(pool);
+  assert.deepEqual(
+    await resolveTenantWorkspace({ subject: "ci-rbac-active-subject" }, workspaceId),
+    { tenantId, workspaceId, membershipId, role: "workspace_admin" },
+  );
+  assert.equal(await resolveTenantWorkspace({ subject: "ci-rbac-inactive-subject" }, workspaceId), null);
+  assert.equal(await resolveTenantWorkspace({ subject: "unknown-subject" }, workspaceId), null);
+  await pool.query(
+    "UPDATE control_plane.tenant_workspace_memberships SET state = 'suspended' WHERE id = $1",
+    [membershipId],
+  );
+  assert.equal(await resolveTenantWorkspace({ subject: "ci-rbac-active-subject" }, workspaceId), null);
+  await pool.query(
+    "UPDATE control_plane.tenant_workspace_memberships SET state = 'revoked', revoked_at = now() WHERE id = $1",
+    [membershipId],
+  );
+  assert.equal(await resolveTenantWorkspace({ subject: "ci-rbac-active-subject" }, workspaceId), null);
+
   const issuer = "https://identity.odeiquant.example/issuer";
   const audience = "odei-quant-admin-api";
   const keyPair = await generateKeyPair("RS256", { modulusLength: 2048 });
