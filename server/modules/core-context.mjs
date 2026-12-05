@@ -4,6 +4,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 const EVENT_TYPE = /^[a-z][a-z0-9]*(?:[._-][a-z0-9]+){1,7}$/;
 const AGGREGATE_TYPE = /^[A-Z][A-Za-z0-9]{1,63}$/;
 const MAX_EVENT_BYTES = 64 * 1024;
+const trustedContexts = new WeakSet();
+const trustedEvents = new WeakSet();
 
 function deepFreeze(value) {
   if (value && typeof value === "object" && !Object.isFrozen(value)) {
@@ -38,13 +40,15 @@ export function createCoreRequestContext({ principal, requestId = randomUUID(), 
     throw new TypeError("The request clock must return a valid Date.");
   }
 
-  return Object.freeze({
+  const context = Object.freeze({
     actorId,
     tenantId,
     workspaceId,
     correlationId,
     receivedAt: instant.toISOString(),
   });
+  trustedContexts.add(context);
+  return context;
 }
 
 /**
@@ -61,7 +65,7 @@ export function createCoreDomainEvent({
   occurredAt = new Date(),
   version = 1,
 } = {}) {
-  if (!context || typeof context !== "object"
+  if (!context || typeof context !== "object" || !trustedContexts.has(context)
     || !UUID.test(context.actorId ?? "")
     || !UUID.test(context.tenantId ?? "")
     || !UUID.test(context.workspaceId ?? "")
@@ -97,7 +101,7 @@ export function createCoreDomainEvent({
     throw new RangeError("Event payload exceeds the 64 KiB limit.");
   }
   const safePayload = JSON.parse(serialized);
-  return Object.freeze({
+  const event = Object.freeze({
     eventId: normalizedEventId,
     type,
     version,
@@ -110,12 +114,14 @@ export function createCoreDomainEvent({
     occurredAt: occurredAt.toISOString(),
     payload: deepFreeze(safePayload),
   });
+  trustedEvents.add(event);
+  return event;
 }
 
 /** Enforce tenant/workspace ownership before invoking a domain handler. */
 export async function dispatchTenantScopedEvent({ context, event, handler } = {}) {
   if (typeof handler !== "function") throw new TypeError("A domain event handler is required.");
-  if (!context || !event
+  if (!context || !event || !trustedContexts.has(context) || !trustedEvents.has(event)
     || event.tenantId !== context.tenantId
     || event.workspaceId !== context.workspaceId) {
     throw new Error("Cross-tenant or cross-workspace event dispatch is forbidden.");
