@@ -213,7 +213,7 @@ describe("OIDC MFA bearer authenticator", () => {
     };
     for (const requiredAmr of [
       ["pwd", "pwd"],
-      ["otp", "bad\\u0000method"],
+      ["otp", "bad\u0000method"],
       Array.from({ length: 17 }, (_, index) => `method-${index}`),
       ["x".repeat(81)],
     ]) {
