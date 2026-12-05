@@ -1,6 +1,6 @@
 # Server-Side Admin Foundation — Architecture Decision Record
 
-- Status: Proposed; implementation is not present
+- Status: Accepted as the target architecture; partial server-side implementation exists, while deployment and provider integrations remain unimplemented
 - Date: 2026-12-03
 - Scope: MAC, MAD, environment configuration, approvals, audit, Demo Data
 - Decision owners: ODEI Quant project maintainers
@@ -9,9 +9,9 @@
 
 Privileged administration must execute only in a separately deployed server-side control plane. The Vite/React browser application is an untrusted client. It may display authorized metadata and submit requests, but it must never receive provider credentials, secret values, signing keys, database administrator credentials, or authority to perform privileged operations directly.
 
-The initial server implementation should be a TypeScript service with a versioned HTTP API, a relational database, and a queue/worker boundary for slow or externally privileged operations. Keep the existing Vite + React + TypeScript frontend; this decision does not authorize a framework migration.
+The target server implementation is a TypeScript service with a versioned HTTP API, a relational database, and a queue/worker boundary for slow or externally privileged operations. The current repository contains a Node.js ESM JavaScript server prototype and PostgreSQL foundations; migration of the server implementation to TypeScript and the queue/worker boundary are not complete. Keep the existing Vite + React + TypeScript frontend; this decision does not authorize a framework migration.
 
-This is an architecture decision, not a claim that the service, database, queue, or integrations currently exist.
+This is the target architecture, not evidence of production deployment or completion of every control-plane capability. Repository implementation status is tracked separately in `docs/IMPLEMENTATION_STATUS.md`; do not infer operational availability from this ADR.
 
 ## 2. Trust boundaries
 
