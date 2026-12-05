@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-  createCoreDomainEvent,\n  createCoreRequestContextForWorkspace,
+  createCoreDomainEvent,
+  createCoreRequestContextForWorkspace,
   createCoreRequestContext,
   dispatchTenantScopedEvent,
 } from "./core-context.mjs";
