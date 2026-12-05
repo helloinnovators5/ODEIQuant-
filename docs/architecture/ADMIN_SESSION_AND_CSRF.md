@@ -1,6 +1,6 @@
 # Administrative Backend Sessions and CSRF Design
 
-- Status: Session persistence schema implemented in migration 007; lifecycle service and HTTP integration not implemented
+- Status: Session persistence schema and PostgreSQL repository service implemented; HTTP session/cookie integration and CSRF request enforcement not implemented
 - Scope: ODEI Quant administrative browser sessions and unsafe HTTP mutations
 - Security posture: fail closed until implementation and independent verification
 
@@ -32,7 +32,7 @@ Use a server-managed opaque session. The browser receives only a high-entropy ra
 
 ## Persistence and transaction requirements
 
-Migration `007_admin_session_foundation.sql` now creates `control_plane.admin_sessions` with hashed session/CSRF credentials, administrator-plus-subject binding, issuer/MFA context, activity and expiry timestamps, and permanent revocation fields. It prevents mutation of session identity/authentication context, backwards activity/idle-expiry movement, deletion and truncation. PostgreSQL integration assertions cover hashed credential storage, immutable session identity, monotonic activity, permanent revocation and append-only retention. This is persistence groundwork only; it does not authenticate or establish sessions.\n\nThe session schema should include at minimum:
+Migration `007_admin_session_foundation.sql` now creates `control_plane.admin_sessions` with hashed session/CSRF credentials, administrator-plus-subject binding, issuer/MFA context, activity and expiry timestamps, and permanent revocation fields. It prevents mutation of session identity/authentication context, backwards activity/idle-expiry movement, deletion and truncation. PostgreSQL integration assertions cover hashed credential storage, immutable session identity, monotonic activity, permanent revocation and append-only retention. The `server/adapters/postgres-admin-sessions.mjs` repository now creates 256-bit opaque credentials, stores only SHA-256 digests, resolves active sessions while extending idle expiry within the absolute limit, verifies CSRF tokens with constant-time digest comparison, and revokes sessions with an audit event in the same transaction. Its PostgreSQL integration test verifies credential hashing, session lookup, valid/invalid CSRF checks, revocation, denial after revocation and absence of raw credentials in audit records. This service accepts already-verified OIDC/MFA identity metadata; it does not itself authenticate or establish browser sessions.\n\nThe session schema should include at minimum:
 - Session ID hash (unique), administrator foreign key, issuer and subject binding.
 - Created, last-seen, idle-expiry and absolute-expiry timestamps.
 - Authentication time, MFA context/reference and session rotation lineage where needed.
