@@ -81,6 +81,26 @@ describe("OQ-01 tenant-bound core context and domain events", () => {
     );
   });
 
+  it("rejects structurally forged contexts and events before handler invocation", async () => {
+    const context = createCoreRequestContext({ principal, requestId });
+    const event = createCoreDomainEvent({
+      context, type: "portfolio.position.updated", aggregateType: "Portfolio",
+      aggregateId, payload: {},
+    });
+    const handler = vi.fn(async () => "handled");
+    const forgedContext = { ...context };
+    const forgedEvent = { ...event };
+    expect(() => createCoreDomainEvent({
+      context: forgedContext, type: "portfolio.position.updated", aggregateType: "Portfolio",
+      aggregateId, payload: {},
+    })).toThrow(/validated core request context/);
+    await expect(dispatchTenantScopedEvent({ context: forgedContext, event, handler }))
+      .rejects.toThrow(/Cross-tenant/);
+    await expect(dispatchTenantScopedEvent({ context, event: forgedEvent, handler }))
+      .rejects.toThrow(/Cross-tenant/);
+    expect(handler).not.toHaveBeenCalled();
+  });
+
   it("prevents cross-tenant and cross-workspace event dispatch before handler invocation", async () => {
     const context = createCoreRequestContext({ principal, requestId });
     const event = createCoreDomainEvent({
