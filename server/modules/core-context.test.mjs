@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-  createCoreDomainEvent,
+  createCoreDomainEvent,\n  createCoreRequestContextForWorkspace,
   createCoreRequestContext,
   dispatchTenantScopedEvent,
 } from "./core-context.mjs";
@@ -87,6 +87,56 @@ describe("OQ-01 tenant-bound core context and domain events", () => {
     await expect(dispatchTenantScopedEvent({ context, event: forgedEvent, handler }))
       .rejects.toThrow(/Cross-tenant/);
     expect(handler).not.toHaveBeenCalled();
+  });
+
+
+  it("creates branded core context only after database membership resolution", async () => {
+    const resolveTenantWorkspace = vi.fn(async (_principal, selectedWorkspaceId) => ({
+      adminUserId: principal.adminUserId,
+      tenantId: principal.tenantId,
+      workspaceId: selectedWorkspaceId,
+      membershipId: "00000000-0000-4000-8000-000000000006",
+      role: "workspace_admin",
+    }));
+    const context = await createCoreRequestContextForWorkspace({
+      principal: { adminUserId: principal.adminUserId },
+      workspaceId: principal.workspaceId,
+      resolveTenantWorkspace,
+      requestId,
+    });
+    expect(context.tenantId).toBe(principal.tenantId);
+    expect(context.workspaceId).toBe(principal.workspaceId);
+    expect(Object.isFrozen(context)).toBe(true);
+    const event = createCoreDomainEvent({
+      context, type: "portfolio.position.updated", aggregateType: "Portfolio",
+      aggregateId, payload: {},
+    });
+    await expect(dispatchTenantScopedEvent({
+      context, event, handler: async () => "authorized",
+    })).resolves.toBe("authorized");
+    expect(resolveTenantWorkspace).toHaveBeenCalledWith(
+      { adminUserId: principal.adminUserId }, principal.workspaceId,
+    );
+  });
+
+  it("does not create context when membership is missing or bound to another administrator", async () => {
+    const absent = async () => null;
+    await expect(createCoreRequestContextForWorkspace({
+      principal: { adminUserId: principal.adminUserId },
+      workspaceId: principal.workspaceId,
+      resolveTenantWorkspace: absent,
+    })).resolves.toBeNull();
+    await expect(createCoreRequestContextForWorkspace({
+      principal: { adminUserId: principal.adminUserId },
+      workspaceId: principal.workspaceId,
+      resolveTenantWorkspace: async () => ({
+        adminUserId: "00000000-0000-4000-8000-000000000099",
+        tenantId: principal.tenantId,
+        workspaceId: principal.workspaceId,
+        membershipId: "00000000-0000-4000-8000-000000000006",
+        role: "workspace_admin",
+      }),
+    })).rejects.toThrow(/invalid identity binding/);
   });
 
   it("prevents cross-tenant and cross-workspace event dispatch before handler invocation", async () => {
