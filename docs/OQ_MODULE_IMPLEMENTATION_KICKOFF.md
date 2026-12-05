@@ -57,10 +57,14 @@ Input periods and price values are validated. No future observations are read, n
 
 The initial backtesting core is a pure signal simulator. It applies each target exposure one period after the signal is observed, preventing same-period look-ahead. It models turnover-based fees and slippage, maintains an equity curve and reports total return, maximum drawdown, period volatility, annualized Sharpe (undefined for zero volatility), total costs and turnover events. Invalid inputs and non-positive equity paths are rejected. It has no broker, exchange, wallet or order-management integration.
 
+## Third executable vertical slice: OQ-08
+
+The research-statistics package adds deterministic arithmetic mean, sample/population variance, paired covariance, Pearson correlation and ordinary least-squares regression. It validates finite observations, paired sample lengths and regression predictor variance; undefined correlation for a zero-variance sample is represented as `null`. Tests cover exact reference cases and invalid inputs.
+
 ## Sequencing and safety
 
 1. Establish the module catalog and dependency graph (OQ-01 cross-module foundation).
-2. Build pure deterministic research primitives (OQ-07) and a lagged-signal simulation core (OQ-13), then reproducible research (OQ-08) and the broader bias-aware historical engine.
+2. Build pure deterministic research primitives (OQ-07), reproducible statistics (OQ-08) and a lagged-signal simulation core (OQ-13), then the broader bias-aware historical engine.
 3. Establish ODEI ID/session/RBAC/ABAC and independent risk controls before any execution workflow (OQ-02/OQ-18).
 4. Implement paper trading with synthetic-only storage and prove live connectors are unreachable (OQ-14).
 5. Build order/gateway/ledger/treasury integrations only behind independent authorization, reconciliation and legal gates.
