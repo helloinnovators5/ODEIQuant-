@@ -8,6 +8,7 @@ import { createOidcBearerAuthenticator } from "./oidc-authentication.mjs";
 import { createPostgresConfigurationRegistry } from "./postgres-configuration.mjs";
 import { createPostgresDemoDataRegistry } from "./postgres-demo-data.mjs";
 import { createPostgresChangeRequestService } from "./postgres-change-requests.mjs";
+import { createPostgresAdminSessionService } from "./postgres-admin-sessions.mjs";
 
 test("PostgreSQL control-plane adapters enforce registry, OIDC, RBAC, audit and approvals", async (t) => {
   assert.ok(process.env.DATABASE_URL, "DATABASE_URL must target the ephemeral PostgreSQL CI service");
@@ -106,7 +107,8 @@ test("PostgreSQL control-plane adapters enforce registry, OIDC, RBAC, audit and 
   publicJwk.alg = "RS256";
   publicJwk.use = "sig";
   const localJwks = createLocalJWKSet({ keys: [publicJwk] });
-  const token = await new SignJWT({ acr: "urn:odei:mfa", amr: ["pwd", "otp"] })
+  const authTime = Math.floor(Date.now() / 1000);
+  const token = await new SignJWT({ acr: "urn:odei:mfa", amr: ["pwd", "otp"], auth_time: authTime })
     .setProtectedHeader({ alg: "RS256", kid: "odei-ci-oidc-key" })
     .setIssuer(issuer)
     .setAudience(audience)
@@ -124,7 +126,13 @@ test("PostgreSQL control-plane adapters enforce registry, OIDC, RBAC, audit and 
   });
   assert.deepEqual(
     await oidcAuthenticate({ headers: { authorization: `Bearer ${token}` } }),
-    { subject: "ci-rbac-active-subject", adminUserId: userId },
+    {
+      subject: "ci-rbac-active-subject",
+      adminUserId: userId,
+      issuer,
+      authTime,
+      mfaContext: "urn:odei:mfa",
+    },
   );
   const inactiveToken = await new SignJWT({ acr: "urn:odei:mfa", amr: ["pwd", "otp"] })
     .setProtectedHeader({ alg: "RS256", kid: "odei-ci-oidc-key" })
@@ -338,6 +346,74 @@ test("PostgreSQL control-plane adapters enforce registry, OIDC, RBAC, audit and 
     }),
     /forbidden field/,
   );
+
+  const sessions = createPostgresAdminSessionService(pool, {
+    idleTimeoutSeconds: 900,
+    absoluteTimeoutSeconds: 28_800,
+  });
+  const sessionAuthTime = Math.floor(Date.now() / 1000) - 5;
+  const createdSession = await sessions.createSession({
+    adminUserId: userId,
+    issuer,
+    subject: "ci-rbac-active-subject",
+    authTime: sessionAuthTime,
+    mfaContext: "urn:odei:mfa",
+  });
+  assert.match(createdSession.sessionId, /^[A-Za-z0-9_-]{43}$/);
+  assert.match(createdSession.csrfToken, /^[A-Za-z0-9_-]{43}$/);
+  assert.equal(createdSession.session.adminUserId, userId);
+
+  const storedSessionCredentials = await pool.query(
+    "SELECT session_id_hash, csrf_token_hash FROM control_plane.admin_sessions WHERE id = $1",
+    [createdSession.session.id],
+  );
+  assert.equal(storedSessionCredentials.rows.length, 1);
+  assert.match(storedSessionCredentials.rows[0].session_id_hash, /^[0-9a-f]{64}$/);
+  assert.match(storedSessionCredentials.rows[0].csrf_token_hash, /^[0-9a-f]{64}$/);
+  assert.notEqual(storedSessionCredentials.rows[0].session_id_hash, createdSession.sessionId);
+  assert.notEqual(storedSessionCredentials.rows[0].csrf_token_hash, createdSession.csrfToken);
+
+  const loadedSession = await sessions.getSession(createdSession.sessionId);
+  assert.equal(loadedSession.id, createdSession.session.id);
+  assert.equal(loadedSession.authTime, sessionAuthTime);
+  assert.equal(typeof loadedSession.authTime, "number");
+  assert.equal(await sessions.verifyCsrfToken(createdSession.sessionId, createdSession.csrfToken), true);
+  assert.equal(await sessions.verifyCsrfToken(createdSession.sessionId, "A".repeat(43)), false);
+
+  // A disabled administrator cannot revoke another administrator's session.
+  await assert.rejects(
+    sessions.revokeSession({
+      sessionId: createdSession.sessionId,
+      actorId: inactiveUserId,
+      reason: "administrator_revocation",
+    }),
+    /Administrative session revocation failed/,
+  );
+  assert.equal((await sessions.getSession(createdSession.sessionId)).id, createdSession.session.id);
+
+  assert.equal(await sessions.revokeSession({
+    sessionId: createdSession.sessionId,
+    actorId: userId,
+    reason: "administrator_logout",
+  }), true);
+  assert.equal(await sessions.getSession(createdSession.sessionId), null);
+  assert.equal(await sessions.verifyCsrfToken(createdSession.sessionId, createdSession.csrfToken), false);
+  assert.equal(await sessions.revokeSession({
+    sessionId: createdSession.sessionId,
+    actorId: userId,
+    reason: "administrator_logout",
+  }), false);
+
+  const sessionAudit = await pool.query(
+    "SELECT action, metadata FROM control_plane.audit_events WHERE target_reference = $1 ORDER BY occurred_at",
+    [`admin-session:${createdSession.session.id}`],
+  );
+  assert.deepEqual(sessionAudit.rows.map((row) => row.action), [
+    "admin.session.created",
+    "admin.session.revoked",
+  ]);
+  assert.equal(JSON.stringify(sessionAudit.rows).includes(createdSession.sessionId), false);
+  assert.equal(JSON.stringify(sessionAudit.rows).includes(createdSession.csrfToken), false);
 
   // A successful follow-up query proves the adapter released its pooled client.
   const probe = await pool.query("SELECT 1 AS healthy");

@@ -1,6 +1,6 @@
 # Server-Side Admin Foundation — Architecture Decision Record
 
-- Status: Proposed; implementation is not present
+- Status: Accepted as the target architecture; partial server-side implementation exists, while deployment and provider integrations remain unimplemented
 - Date: 2026-12-03
 - Scope: MAC, MAD, environment configuration, approvals, audit, Demo Data
 - Decision owners: ODEI Quant project maintainers
@@ -9,9 +9,9 @@
 
 Privileged administration must execute only in a separately deployed server-side control plane. The Vite/React browser application is an untrusted client. It may display authorized metadata and submit requests, but it must never receive provider credentials, secret values, signing keys, database administrator credentials, or authority to perform privileged operations directly.
 
-The initial server implementation should be a TypeScript service with a versioned HTTP API, a relational database, and a queue/worker boundary for slow or externally privileged operations. Keep the existing Vite + React + TypeScript frontend; this decision does not authorize a framework migration.
+The target server implementation is a TypeScript service with a versioned HTTP API, a relational database, and a queue/worker boundary for slow or externally privileged operations. The current repository contains a Node.js ESM JavaScript server prototype and PostgreSQL foundations; migration of the server implementation to TypeScript and the queue/worker boundary are not complete. Keep the existing Vite + React + TypeScript frontend; this decision does not authorize a framework migration.
 
-This is an architecture decision, not a claim that the service, database, queue, or integrations currently exist.
+This is the target architecture, not evidence of production deployment or completion of every control-plane capability. Repository implementation status is tracked separately in `docs/IMPLEMENTATION_STATUS.md`; do not infer operational availability from this ADR.
 
 ## 2. Trust boundaries
 
@@ -132,7 +132,11 @@ At minimum: authentication bypass; horizontal and vertical privilege escalation;
 
 ## 9. Current implementation boundary
 
-As of this decision, the repository contains a frontend, typed admin API client/contracts, and an OpenAPI contract. It does **not** contain the server, database, migrations, identity integration, worker, secret manager/KMS integration, Vercel integration, or persistent evidence registry. MAC/MAD privileged controls therefore remain non-operational and must stay disabled or clearly marked unavailable. All 24 modules remain unverified until evidence satisfies the gates above.
+The repository contains a working Vite + React + TypeScript frontend foundation and a partial Node.js ESM administrative HTTP/PostgreSQL foundation. The implementation includes conditional database wiring for registry, RBAC, audit, configuration metadata, Demo Data metadata and change-request queue reads; OIDC RS256/MFA bearer verification; a browser PKCE client; a transactional change-request service; PostgreSQL migrations and integration tests; hashed backend-session persistence with a five-minute maximum authentication-age gate for session creation; strict standalone session-cookie helpers; and a separately tested cookie-backed request-security adapter that resolves active sessions, enforces exact-origin, same-origin-fetch and session-bound CSRF checks, and can revoke only the current session associated with its authenticated principal. The request adapter is not wired into HTTP runtime.
+
+These components are not equivalent to an operational privileged control plane. The repository does not yet have a configured identity provider or database deployment, a backend OIDC callback/session bootstrap and logout lifecycle, runtime cookie/session middleware, CSRF issuance and request enforcement, ABAC policy runtime, governed role-grant/bootstrap workflows, transaction-bound HTTP mutation execution, a durable outbox/job executor or worker, a secret manager/KMS integration, Vercel provider integration, or production deployment. The change-request POST endpoints intentionally remain fail-closed and do not invoke the mutation service.
+
+MAC/MAD currently provide frontend and API foundations, not operational privileged controls. Configuration and Demo Data APIs are read-only metadata surfaces; no Vercel synchronization or Demo Data lifecycle jobs are enabled. All 24 OQ modules remain unverified until the evidence requirements in the master traceability register are met. The authoritative, detailed status and test boundary is maintained in `docs/IMPLEMENTATION_STATUS.md`; this ADR describes the target architecture and must not be interpreted as a production-readiness declaration.
 
 ## 10. Explicit non-goals
 

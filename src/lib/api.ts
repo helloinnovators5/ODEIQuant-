@@ -27,7 +27,7 @@ function getCsrfToken(): string {
     ? null
     : document.querySelector<HTMLMetaElement>('meta[name="odei-csrf-token"]')?.content;
 
-  if (!token || token.length < 16 || token.length > 512) {
+  if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token)) {
     throw new ApiError("Administrative session protection is unavailable. Refresh your authenticated session.", 403);
   }
   return token;
@@ -85,7 +85,7 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
   }
 
   if (["POST", "PUT", "PATCH", "DELETE"].includes(method)) {
-    headers.set("X-CSRF-Token", getCsrfToken());
+    headers.set("X-ODEI-CSRF-Token", getCsrfToken());
   }
 
   const response = await fetch(requestUrl, {
