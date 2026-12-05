@@ -45,7 +45,7 @@ describe("OQ-01 tenant-bound core context and domain events", () => {
       type: "portfolio.position.updated",
       aggregateType: "Portfolio",
       aggregateId,
-      payload: { symbol: "SOL-USD", quantity: "2.5" },
+      payload: { symbol: "SOL-USD", quantity: "2.5", metadata: { source: "fixture" } },
       eventId: "00000000-0000-4000-8000-000000000006",
       occurredAt: new Date("2026-12-05T00:00:00.000Z"),
     });
@@ -54,6 +54,7 @@ describe("OQ-01 tenant-bound core context and domain events", () => {
     expect(event.version).toBe(1);
     expect(Object.isFrozen(event)).toBe(true);
     expect(Object.isFrozen(event.payload)).toBe(true);
+    expect(Object.isFrozen(event.payload.metadata)).toBe(true);
   });
 
   it("rejects malformed event metadata, non-plain payloads and oversized payloads", () => {
