@@ -75,6 +75,8 @@ export function createAdminSessionRequestSecurity({
     // reject non-string values and any token outside canonical base64url shape.
     const csrfToken = request.headers?.[CSRF_HEADER];
     if (typeof csrfToken !== "string" || !TOKEN.test(csrfToken)) return false;
+    const decodedCsrfToken = Buffer.from(csrfToken, "base64url");
+    if (decodedCsrfToken.length !== 32 || decodedCsrfToken.toString("base64url") !== csrfToken) return false;
     if (readAdminSessionCookie(request.headers?.cookie) !== sessionId) return false;
 
     try {
