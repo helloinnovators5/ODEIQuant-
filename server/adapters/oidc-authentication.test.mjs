@@ -203,6 +203,38 @@ describe("OIDC MFA bearer authenticator", () => {
       .rejects.toThrow("OIDC administrator lookup is unavailable.");
   });
 
+  it("rejects ambiguous or unsafe MFA policy configuration", () => {
+    const base = {
+      issuer,
+      audience,
+      jwksUrl: "https://identity.odeiquant.example/issuer/jwks",
+      pool: { query: async () => ({ rows: [] }) },
+      jwks,
+    };
+    for (const requiredAmr of [
+      ["pwd", "pwd"],
+      ["otp", "bad\\u0000method"],
+      Array.from({ length: 17 }, (_, index) => `method-${index}`),
+      ["x".repeat(81)],
+    ]) {
+      expect(() => createOidcBearerAuthenticator({
+        ...base,
+        requiredAcr: undefined,
+        requiredAmr,
+      })).toThrow("required AMR values");
+    }
+    expect(() => createOidcBearerAuthenticator({
+      ...base,
+      requiredAcr: "",
+      requiredAmr: ["pwd"],
+    })).toThrow("required ACR");
+    expect(() => createOidcBearerAuthenticator({
+      ...base,
+      audience: "api\\nforged",
+      requiredAcr: "urn:odei:mfa",
+    })).toThrow("bounded");
+  });
+
   it("requires HTTPS issuer/JWKS on the same origin and an explicit MFA policy", () => {
     expect(() => createOidcBearerAuthenticator({
       issuer: "http://identity.example.test",
