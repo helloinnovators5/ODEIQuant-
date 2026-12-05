@@ -84,6 +84,7 @@ describe("administrative session request security", () => {
       { ...valid, headers: { ...valid.headers, origin: "https://attacker.example" } },
       { ...valid, headers: { ...valid.headers, "sec-fetch-site": "cross-site" } },
       { ...valid, headers: { ...valid.headers, "x-odei-csrf-token": "bad" } },
+      { ...valid, headers: { ...valid.headers, "x-odei-csrf-token": `${"A".repeat(42)}B` } },
       { ...valid, headers: { ...valid.headers, cookie: "__Host-odei_admin_session=bad" } },
     ]) {
       await expect(security.verifyMutationCsrf(request, principal)).resolves.toBe(false);
