@@ -10,6 +10,7 @@ const TOKEN = /^[A-Za-z0-9_-]{43}$/;
  */
 export function createAdminSessionRequestSecurity({
   sessionService,
+  workspaceSelectionService,
   allowedOrigins = [],
 } = {}) {
   if (typeof sessionService?.getSession !== "function"
@@ -35,6 +36,7 @@ export function createAdminSessionRequestSecurity({
 
   const origins = new Set(allowedOrigins);
   const principals = new WeakMap();
+  const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
   async function authenticate(request) {
     const sessionId = readAdminSessionCookie(request?.headers?.cookie);
@@ -55,7 +57,9 @@ export function createAdminSessionRequestSecurity({
       || typeof session.mfaContext !== "string" || session.mfaContext.length < 1
       || session.mfaContext.length > 256 || /[\u0000-\u001f\u007f]/.test(session.mfaContext)
       || !Number.isSafeInteger(session.authTime) || session.authTime < 1
-      || session.authTime > Math.floor(Date.now() / 1000) + 30) return null;
+      || session.authTime > Math.floor(Date.now() / 1000) + 30
+      || (session.selectedWorkspaceId !== null && session.selectedWorkspaceId !== undefined
+        && (typeof session.selectedWorkspaceId !== "string" || !UUID.test(session.selectedWorkspaceId)))) return null;
 
     let issuerUrl;
     try {
@@ -72,15 +76,17 @@ export function createAdminSessionRequestSecurity({
       issuer: session.issuer,
       authTime: session.authTime,
       mfaContext: session.mfaContext,
+      selectedWorkspaceId: session.selectedWorkspaceId ?? null,
     });
-    principals.set(principal, sessionId);
+    principals.set(principal, Object.freeze({ sessionId, adminUserId: session.adminUserId }));
     return principal;
   }
 
   async function verifyMutationCsrf(request, principal) {
-    const sessionId = principal && typeof principal === "object"
+    const binding = principal && typeof principal === "object"
       ? principals.get(principal)
       : undefined;
+    const sessionId = binding?.sessionId;
     if (!sessionId || !["POST", "PUT", "PATCH", "DELETE"].includes(request?.method)) return false;
 
     const origin = request.headers?.origin;
@@ -104,14 +110,15 @@ export function createAdminSessionRequestSecurity({
   }
 
   async function revokeCurrentSession(principal) {
-    const sessionId = principal && typeof principal === "object"
+    const binding = principal && typeof principal === "object"
       ? principals.get(principal)
       : undefined;
+    const sessionId = binding?.sessionId;
     if (!sessionId || typeof principal.adminUserId !== "string") return false;
     try {
       return await sessionService.revokeSession({
         sessionId,
-        actorId: principal.adminUserId,
+        actorId: binding.adminUserId,
         reason: "administrator_logout",
       }) === true;
     } catch {
@@ -122,5 +129,32 @@ export function createAdminSessionRequestSecurity({
   if (typeof sessionService.revokeSession !== "function") {
     throw new Error("Administrative session revocation is required.");
   }
-  return Object.freeze({ authenticate, verifyMutationCsrf, revokeCurrentSession });
+  async function selectWorkspace(principal, workspaceId) {
+    const binding = principal && typeof principal === "object"
+      ? principals.get(principal)
+      : undefined;
+    if (!binding || typeof workspaceSelectionService?.selectWorkspace !== "function"
+      || typeof workspaceId !== "string" || !UUID.test(workspaceId)) return null;
+    try {
+      const selected = await workspaceSelectionService.selectWorkspace({
+        sessionId: binding.sessionId,
+        actorId: binding.adminUserId,
+        workspaceId,
+      });
+      if (!selected || selected.workspaceId !== workspaceId
+        || !UUID.test(selected.tenantId ?? "")
+        || !UUID.test(selected.membershipId ?? "")
+        || typeof selected.role !== "string") return null;
+      return Object.freeze({
+        tenantId: selected.tenantId,
+        workspaceId: selected.workspaceId,
+        membershipId: selected.membershipId,
+        role: selected.role,
+      });
+    } catch {
+      throw new Error("Administrative workspace selection is unavailable.");
+    }
+  }
+
+  return Object.freeze({ authenticate, verifyMutationCsrf, revokeCurrentSession, selectWorkspace });
 }
