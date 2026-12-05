@@ -17,7 +17,7 @@ The migration runner discovers numbered SQL migrations automatically and retains
 
 `createPostgresTenantWorkspaceResolver(pool)` requires a validated principal subject and an explicitly selected workspace UUID. The workspace ID is only a selector: the tenant ID, workspace ownership and membership role are read from PostgreSQL. The query requires an active administrator, active membership, active tenant and active workspace. Missing, malformed, inactive, suspended, revoked or ambiguous membership returns `null`. Database failures return a sanitized error, and every acquired client is released.
 
-No tenant ID is accepted from request bodies, query parameters or unverified headers. The adapter returns a frozen context containing tenant, workspace, membership and role identifiers.
+No tenant ID is accepted from request bodies, query parameters or unverified headers. The adapter returns a frozen membership resolution containing administrator, tenant, workspace, membership and role identifiers. `createCoreRequestContextForWorkspace` composes that resolver with the branded OQ-01 context constructor: it normalizes administrator/workspace UUIDs, verifies that the resolved membership is bound to the authenticated administrator and selected workspace, validates the role, and only then issues a branded context. A missing membership returns no context.
 
 ## Verification
 
