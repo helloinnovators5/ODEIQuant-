@@ -136,7 +136,7 @@ BEGIN
       (id, admin_user_id, tenant_id, workspace_id, role_key)
     VALUES
       ('00000000-0000-4000-8000-000000000121',
-       '00000000-0000-0000-0000-000000000010',
+       '00000000-0000-0000-0000-000000000011',
        '00000000-0000-4000-8000-000000000101',
        '00000000-0000-4000-8000-000000000110', 'workspace_admin');
     RAISE EXCEPTION 'membership accepted a workspace owned by a different tenant';
