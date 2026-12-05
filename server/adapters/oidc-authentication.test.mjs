@@ -105,7 +105,7 @@ describe("OIDC MFA bearer authenticator", () => {
   it("preserves verified MFA context but never invents an authentication time", async () => {
     const authenticate = createAuthenticator({
       query: async () => ({ rows: [{ id: adminUserId }] }),
-    });
+    }, { requiredAcr: undefined, requiredAmr: ["pwd", "otp"] });
     const token = await makeToken({ auth_time: undefined, acr: undefined });
     const principal = await authenticate({ headers: { authorization: `Bearer ${token}` } });
     expect(principal).toMatchObject({
