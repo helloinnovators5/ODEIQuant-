@@ -17,6 +17,7 @@ function createSecurity(overrides = {}) {
   const sessionService = {
     getSession: vi.fn(async () => session),
     verifyCsrfToken: vi.fn(async () => true),
+    revokeSession: vi.fn(async () => true),
     ...overrides,
   };
   return {
@@ -118,6 +119,26 @@ describe("administrative session request security", () => {
     }, principal)).rejects.toThrow("Administrative CSRF verification is unavailable.");
   });
 
+  it("revokes only the session bound to the authenticated principal", async () => {
+    const { security, sessionService } = createSecurity();
+    const principal = await security.authenticate({ headers: { cookie } });
+    await expect(security.revokeCurrentSession(principal)).resolves.toBe(true);
+    expect(sessionService.revokeSession).toHaveBeenCalledWith({
+      sessionId,
+      actorId: session.adminUserId,
+      reason: "administrator_logout",
+    });
+    await expect(security.revokeCurrentSession({ ...principal })).resolves.toBe(false);
+  });
+
+  it("fails closed when session revocation persistence is unavailable", async () => {
+    const { security } = createSecurity({
+      revokeSession: vi.fn(async () => { throw new Error("db details"); }),
+    });
+    const principal = await security.authenticate({ headers: { cookie } });
+    await expect(security.revokeCurrentSession(principal))
+      .rejects.toThrow("Administrative session revocation is unavailable.");
+  });
   it("rejects unsafe origin configuration", () => {
     const sessionService = { getSession: vi.fn(), verifyCsrfToken: vi.fn() };
     expect(() => createAdminSessionRequestSecurity({ sessionService, allowedOrigins: [] })).toThrow();
