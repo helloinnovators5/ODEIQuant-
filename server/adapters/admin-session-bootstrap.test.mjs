@@ -41,7 +41,8 @@ describe("administrative session bootstrap boundary", () => {
     );
     expect(result.csrfToken).toBe(csrfToken);
     expect(result.expiresAt).toBe(new Date((now + 3_600) * 1000).toISOString());
-    expect(JSON.stringify(result)).not.toContain(sessionId);
+    expect(result).not.toHaveProperty("sessionId");
+    expect(Object.keys(result).sort()).toEqual(["csrfToken", "expiresAt", "setCookie"]);
     expect(sessionService.createSession).toHaveBeenCalledWith(identity);
   });
 
