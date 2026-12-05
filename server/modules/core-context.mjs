@@ -1,0 +1,124 @@
+import { randomUUID } from "node:crypto";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const EVENT_TYPE = /^[a-z][a-z0-9]*(?:[._-][a-z0-9]+){1,7}$/;
+const AGGREGATE_TYPE = /^[A-Z][A-Za-z0-9]{1,63}$/;
+const MAX_EVENT_BYTES = 64 * 1024;
+
+function deepFreeze(value) {
+  if (value && typeof value === "object" && !Object.isFrozen(value)) {
+    for (const child of Object.values(value)) deepFreeze(child);
+    Object.freeze(value);
+  }
+  return value;
+}
+
+function requireUuid(value, label) {
+  if (typeof value !== "string" || !UUID.test(value)) {
+    throw new TypeError(`${label} must be a valid UUID.`);
+  }
+  return value.toLowerCase();
+}
+
+/**
+ * Build an immutable tenant/workspace context exclusively from a verified
+ * principal. Tenant and workspace identifiers are never accepted from an
+ * untrusted request body or query string.
+ */
+export function createCoreRequestContext({ principal, requestId = randomUUID(), now = () => new Date() } = {}) {
+  if (!principal || typeof principal !== "object" || Array.isArray(principal)) {
+    throw new TypeError("A verified principal is required.");
+  }
+  const actorId = requireUuid(principal.adminUserId, "principal.adminUserId");
+  const tenantId = requireUuid(principal.tenantId, "principal.tenantId");
+  const workspaceId = requireUuid(principal.workspaceId, "principal.workspaceId");
+  const correlationId = requireUuid(requestId, "requestId");
+  const instant = now();
+  if (!(instant instanceof Date) || !Number.isFinite(instant.getTime())) {
+    throw new TypeError("The request clock must return a valid Date.");
+  }
+
+  return Object.freeze({
+    actorId,
+    tenantId,
+    workspaceId,
+    correlationId,
+    receivedAt: instant.toISOString(),
+  });
+}
+
+/**
+ * Construct a versioned, tenant-bound event envelope. The envelope is
+ * immutable and payload size is bounded before an event can reach an adapter.
+ */
+export function createCoreDomainEvent({
+  context,
+  type,
+  aggregateType,
+  aggregateId,
+  payload,
+  eventId = randomUUID(),
+  occurredAt = new Date(),
+  version = 1,
+} = {}) {
+  if (!context || typeof context !== "object"
+    || !UUID.test(context.actorId ?? "")
+    || !UUID.test(context.tenantId ?? "")
+    || !UUID.test(context.workspaceId ?? "")
+    || !UUID.test(context.correlationId ?? "")) {
+    throw new TypeError("A validated core request context is required.");
+  }
+  if (typeof type !== "string" || !EVENT_TYPE.test(type) || type.length > 96) {
+    throw new TypeError("Event type is invalid.");
+  }
+  if (typeof aggregateType !== "string" || !AGGREGATE_TYPE.test(aggregateType)) {
+    throw new TypeError("Aggregate type is invalid.");
+  }
+  const normalizedAggregateId = requireUuid(aggregateId, "aggregateId");
+  const normalizedEventId = requireUuid(eventId, "eventId");
+  if (!Number.isSafeInteger(version) || version < 1 || version > 1_000) {
+    throw new RangeError("Event version must be a positive safe integer.");
+  }
+  if (!(occurredAt instanceof Date) || !Number.isFinite(occurredAt.getTime())) {
+    throw new TypeError("Event timestamp must be a valid Date.");
+  }
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)
+    || Object.getPrototypeOf(payload) !== Object.prototype) {
+    throw new TypeError("Event payload must be a plain object.");
+  }
+
+  let serialized;
+  try {
+    serialized = JSON.stringify(payload);
+  } catch {
+    throw new TypeError("Event payload must be JSON serializable.");
+  }
+  if (typeof serialized !== "string" || Buffer.byteLength(serialized, "utf8") > MAX_EVENT_BYTES) {
+    throw new RangeError("Event payload exceeds the 64 KiB limit.");
+  }
+  const safePayload = JSON.parse(serialized);
+  return Object.freeze({
+    eventId: normalizedEventId,
+    type,
+    version,
+    aggregateType,
+    aggregateId: normalizedAggregateId,
+    tenantId: context.tenantId,
+    workspaceId: context.workspaceId,
+    actorId: context.actorId,
+    correlationId: context.correlationId,
+    occurredAt: occurredAt.toISOString(),
+    payload: deepFreeze(safePayload),
+  });
+}
+
+/** Enforce tenant/workspace ownership before invoking a domain handler. */
+export async function dispatchTenantScopedEvent({ context, event, handler } = {}) {
+  if (typeof handler !== "function") throw new TypeError("A domain event handler is required.");
+  if (!context || !event
+    || event.tenantId !== context.tenantId
+    || event.workspaceId !== context.workspaceId) {
+    throw new Error("Cross-tenant or cross-workspace event dispatch is forbidden.");
+  }
+  return handler(event);
+}

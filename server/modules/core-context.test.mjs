@@ -1,0 +1,90 @@
+import { describe, expect, it, vi } from "vitest";
+import {
+  createCoreDomainEvent,
+  createCoreRequestContext,
+  dispatchTenantScopedEvent,
+} from "./core-context.mjs";
+
+const principal = {
+  adminUserId: "00000000-0000-4000-8000-000000000001",
+  tenantId: "00000000-0000-4000-8000-000000000002",
+  workspaceId: "00000000-0000-4000-8000-000000000003",
+};
+const requestId = "00000000-0000-4000-8000-000000000004";
+const aggregateId = "00000000-0000-4000-8000-000000000005";
+
+describe("OQ-01 tenant-bound core context and domain events", () => {
+  it("derives immutable tenant context from a verified principal", () => {
+    const context = createCoreRequestContext({
+      principal, requestId, now: () => new Date("2026-12-05T00:00:00.000Z"),
+    });
+    expect(context).toEqual({
+      actorId: principal.adminUserId,
+      tenantId: principal.tenantId,
+      workspaceId: principal.workspaceId,
+      correlationId: requestId,
+      receivedAt: "2026-12-05T00:00:00.000Z",
+    });
+    expect(Object.isFrozen(context)).toBe(true);
+  });
+
+  it("does not accept tenant or workspace identifiers without a verified principal", () => {
+    expect(() => createCoreRequestContext({ tenantId: principal.tenantId })).toThrow(/verified principal/);
+    expect(() => createCoreRequestContext({
+      principal: { ...principal, tenantId: "tenant-from-request" },
+    })).toThrow(/tenantId/);
+    expect(() => createCoreRequestContext({
+      principal, requestId: "not-a-uuid",
+    })).toThrow(/requestId/);
+  });
+
+  it("creates bounded, versioned, immutable tenant-scoped event envelopes", () => {
+    const context = createCoreRequestContext({ principal, requestId });
+    const event = createCoreDomainEvent({
+      context,
+      type: "portfolio.position.updated",
+      aggregateType: "Portfolio",
+      aggregateId,
+      payload: { symbol: "SOL-USD", quantity: "2.5", metadata: { source: "fixture" } },
+      eventId: "00000000-0000-4000-8000-000000000006",
+      occurredAt: new Date("2026-12-05T00:00:00.000Z"),
+    });
+    expect(event.tenantId).toBe(principal.tenantId);
+    expect(event.workspaceId).toBe(principal.workspaceId);
+    expect(event.version).toBe(1);
+    expect(Object.isFrozen(event)).toBe(true);
+    expect(Object.isFrozen(event.payload)).toBe(true);
+    expect(Object.isFrozen(event.payload.metadata)).toBe(true);
+  });
+
+  it("rejects malformed event metadata, non-plain payloads and oversized payloads", () => {
+    const context = createCoreRequestContext({ principal, requestId });
+    const base = {
+      context, type: "portfolio.position.updated", aggregateType: "Portfolio",
+      aggregateId, payload: { symbol: "SOL-USD" },
+    };
+    expect(() => createCoreDomainEvent({ ...base, type: "UPPERCASE" })).toThrow(/Event type/);
+    expect(() => createCoreDomainEvent({ ...base, version: 0 })).toThrow(/version/);
+    expect(() => createCoreDomainEvent({ ...base, payload: new Date() })).toThrow(/plain object/);
+    expect(() => createCoreDomainEvent({ ...base, payload: { blob: "x".repeat(65 * 1024) } })).toThrow(/64 KiB/);
+  });
+
+  it("prevents cross-tenant and cross-workspace event dispatch before handler invocation", async () => {
+    const context = createCoreRequestContext({ principal, requestId });
+    const event = createCoreDomainEvent({
+      context, type: "portfolio.position.updated", aggregateType: "Portfolio",
+      aggregateId, payload: {},
+    });
+    const handler = vi.fn(async () => "handled");
+    await expect(dispatchTenantScopedEvent({
+      context: { ...context, tenantId: "00000000-0000-4000-8000-000000000099" },
+      event, handler,
+    })).rejects.toThrow(/Cross-tenant/);
+    await expect(dispatchTenantScopedEvent({
+      context: { ...context, workspaceId: "00000000-0000-4000-8000-000000000099" },
+      event, handler,
+    })).rejects.toThrow(/Cross-tenant/);
+    expect(handler).not.toHaveBeenCalled();
+    await expect(dispatchTenantScopedEvent({ context, event, handler })).resolves.toBe("handled");
+  });
+});
