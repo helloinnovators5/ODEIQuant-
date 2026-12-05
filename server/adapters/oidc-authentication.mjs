@@ -107,6 +107,21 @@ export function createOidcBearerAuthenticator({
     if (Array.isArray(payload.aud) && payload.aud.length > 1 && payload.azp !== config.audience) {
       return null;
     }
+    // Validate optional MFA claims even when the configured policy is met by
+    // the other claim. A signed but malformed claim must never enter session
+    // metadata or be coerced into an authentication-context string.
+    if (payload.acr !== undefined
+      && (typeof payload.acr !== "string" || payload.acr.length < 1 || payload.acr.length > 256
+        || /[\\u0000-\\u001f\\u007f]/.test(payload.acr))) {
+      return null;
+    }
+    if (payload.amr !== undefined
+      && (!Array.isArray(payload.amr) || payload.amr.length < 1 || payload.amr.length > 16
+        || payload.amr.some((method) => typeof method !== "string" || method.length < 1
+          || method.length > 80 || /[\\u0000-\\u001f\\u007f]/.test(method))
+        || new Set(payload.amr).size !== payload.amr.length)) {
+      return null;
+    }
     if (config.requiredAcr && payload.acr !== config.requiredAcr) return null;
     if (config.requiredAmr.length > 0
       && (!Array.isArray(payload.amr) || !config.requiredAmr.every((method) => payload.amr.includes(method)))) {
@@ -119,10 +134,6 @@ export function createOidcBearerAuthenticator({
     if (payload.auth_time !== undefined
       && (!Number.isSafeInteger(payload.auth_time) || payload.auth_time < 1
         || payload.auth_time > now + clockToleranceSeconds)) {
-      return null;
-    }
-    if (payload.acr !== undefined
-      && (typeof payload.acr !== "string" || payload.acr.length < 1 || payload.acr.length > 256)) {
       return null;
     }
     const mfaContext = typeof payload.acr === "string"
