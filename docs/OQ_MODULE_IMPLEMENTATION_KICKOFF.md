@@ -69,6 +69,10 @@ The risk-engine package provides a deterministic fail-closed proposal evaluator 
 
 The strategy-definition package accepts a bounded declarative AST rather than arbitrary source code. It allowlists comparison/boolean operators and indicator metrics, validates unique rule IDs and bounded tree complexity, requires explicit position/stop-loss/take-profit constraints, and deep-freezes the normalized versioned definition. It does not compile or execute strategy code, connect to an AI provider, or authorize deployment.
 
+## Eighth executable vertical slice: OQ-15
+
+The initial order-management foundation is an isolated simulation-only order aggregate and explicit state machine. It rejects live execution mode, validates tenant/workspace ownership fields and order terms, rechecks an injected independent risk authorizer before approval and simulated submission, and requires a simulation adapter for fill/cancel/expiry outcomes. It has no broker or exchange connector and does not itself route or submit an order.
+
 ## Second executable vertical slice: OQ-13
 
 The initial backtesting core is a pure signal simulator. It applies each target exposure one period after the signal is observed, preventing same-period look-ahead. It models turnover-based fees and slippage, maintains an equity curve and reports total return, maximum drawdown, period volatility, annualized Sharpe (undefined for zero volatility), total costs and turnover events. Invalid inputs and non-positive equity paths are rejected. It has no broker, exchange, wallet or order-management integration.
