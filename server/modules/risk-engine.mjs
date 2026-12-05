@@ -48,9 +48,6 @@ export function evaluateRiskProposal(input) {
   if (input.killSwitchActive) reasons.push("kill_switch_active");
   if (marketDataAgeMs > maxMarketDataAgeMs) reasons.push("market_data_stale");
   if (Math.abs(proposedExposure) > maxAbsoluteExposure) reasons.push("absolute_exposure_limit");
-  if (Math.abs(proposedExposure) > Math.abs(currentExposure) + maxAbsoluteExposure) {
-    reasons.push("incremental_exposure_limit");
-  }
   if (dailyLoss >= maxDailyLoss) reasons.push("daily_loss_limit");
   if (drawdown >= maxDrawdown) reasons.push("drawdown_limit");
 
@@ -65,6 +62,5 @@ export function evaluateRiskProposal(input) {
       drawdown,
       marketDataAgeMs,
     }),
-    evaluatedAt: new Date().toISOString(),
   });
 }
