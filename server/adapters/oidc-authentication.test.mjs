@@ -124,7 +124,7 @@ describe("OIDC MFA bearer authenticator", () => {
     });
     const future = await makeToken({ auth_time: Math.floor(Date.now() / 1000) + 60 });
     const malformed = await makeToken({ auth_time: "recently" });
-    const malformedSubject = await makeToken({}, { subject: "bad\\nsubject" });
+    const malformedSubject = await makeToken({}, { subject: "bad\nsubject" });
     expect(await authenticate({ headers: { authorization: `Bearer ${future}` } })).toBeNull();
     expect(await authenticate({ headers: { authorization: `Bearer ${malformed}` } })).toBeNull();
     expect(await authenticate({ headers: { authorization: `Bearer ${malformedSubject}` } })).toBeNull();
