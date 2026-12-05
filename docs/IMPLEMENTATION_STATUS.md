@@ -26,6 +26,12 @@ It does **not** yet have the server-side platform required to operate privileged
 
 The shared MAD summary calculation counts only modules explicitly marked **Verified built**. Frontend scaffolds, documentation, API contracts and tests of shared foundations do not cause a quant module to count as complete.
 
+## Post-quantum cryptography programme
+
+A global standards and architecture investigation has been added in [POST_QUANTUM_CRYPTOGRAPHY_PROGRAMME.md](POST_QUANTUM_CRYPTOGRAPHY_PROGRAMME.md). It proposes an ODEI-wide PQC and cryptographic-agility programme aligned to NIST FIPS 203/204/205, NIST IR 8547 (October 2026), IETF TLS hybrid work, and relevant UK, US, EU, Canadian, Australian and Ugandan guidance.
+
+**Implementation status: research/design only.** No PQC algorithm, hybrid TLS profile, certificate/signature format, KMS/HSM configuration, identity provider, cloud endpoint or production data-encryption setting has been changed. No production cryptographic inventory has yet been completed. Vendor support and deployed runtime capabilities remain unverified. Do not describe ODEI Quant as quantum-safe or PQC-enabled.
+
 ## Cross-cutting foundation status
 
 | Area | Repository status | What exists | What is still missing |
