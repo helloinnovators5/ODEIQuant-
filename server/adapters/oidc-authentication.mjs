@@ -101,6 +101,7 @@ export function createOidcBearerAuthenticator({
 
     const now = Math.floor(Date.now() / 1000);
     if (typeof payload.sub !== "string" || payload.sub.length < 1 || payload.sub.length > 255
+      || /[\u0000-\u001f\u007f]/.test(payload.sub)
       || typeof payload.exp !== "number" || !Number.isFinite(payload.exp) || payload.exp <= now
       || typeof payload.iat !== "number" || !Number.isFinite(payload.iat)
       || payload.iat > now + clockToleranceSeconds
