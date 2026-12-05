@@ -112,13 +112,13 @@ export function createOidcBearerAuthenticator({
     // metadata or be coerced into an authentication-context string.
     if (payload.acr !== undefined
       && (typeof payload.acr !== "string" || payload.acr.length < 1 || payload.acr.length > 256
-        || /[\\u0000-\\u001f\\u007f]/.test(payload.acr))) {
+        || /[\u0000-\u001f\u007f]/.test(payload.acr))) {
       return null;
     }
     if (payload.amr !== undefined
       && (!Array.isArray(payload.amr) || payload.amr.length < 1 || payload.amr.length > 16
         || payload.amr.some((method) => typeof method !== "string" || method.length < 1
-          || method.length > 80 || /[\\u0000-\\u001f\\u007f]/.test(method))
+          || method.length > 80 || /[\u0000-\u001f\u007f]/.test(method))
         || new Set(payload.amr).size !== payload.amr.length)) {
       return null;
     }
