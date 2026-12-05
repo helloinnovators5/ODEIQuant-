@@ -49,7 +49,7 @@ describe("OQ-13 deterministic signal backtesting", () => {
     expect(() => runSignalBacktest({ periodReturns: [0.1], targetPositions: [2] })).toThrow();
     expect(() => runSignalBacktest({ periodReturns: [0.1], targetPositions: [0], feeBps: -1 })).toThrow();
     expect(() => runSignalBacktest({
-      periodReturns: [10], targetPositions: [-1], initialCapital: 100,
+      periodReturns: [0, 10], targetPositions: [-1, -1], initialCapital: 100,
     })).toThrow(/non-positive/);
   });
 });
