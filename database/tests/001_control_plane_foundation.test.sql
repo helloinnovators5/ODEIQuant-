@@ -12,8 +12,8 @@ BEGIN
   IF missing_or_invalid <> 0 THEN
     RAISE EXCEPTION 'migration checksum ledger has % missing or invalid entries', missing_or_invalid;
   END IF;
-  IF (SELECT count(*) FROM control_plane.schema_migrations) <> 6 THEN
-    RAISE EXCEPTION 'expected exactly six recorded migrations';
+  IF (SELECT count(*) FROM control_plane.schema_migrations) <> 7 THEN
+    RAISE EXCEPTION 'expected exactly seven recorded migrations';
   END IF;
 END;
 $checksum_ledger$;
@@ -88,6 +88,77 @@ $permission_catalog$;
 INSERT INTO control_plane.admin_users (id, external_subject, email) VALUES
   ('00000000-0000-0000-0000-000000000010', 'test-requester', 'requester@example.invalid'),
   ('00000000-0000-0000-0000-000000000011', 'test-approver', 'approver@example.invalid');
+
+-- Backend session persistence accepts only credential digests and enforces
+-- immutable authentication identity plus permanent revocation.
+INSERT INTO control_plane.admin_sessions
+  (id, admin_user_id, issuer, external_subject, session_id_hash, csrf_token_hash,
+   auth_time, mfa_context, idle_expires_at, expires_at)
+VALUES
+  ('00000000-0000-0000-0000-000000000060',
+   '00000000-0000-0000-0000-000000000010',
+   'https://identity.example.invalid', 'test-requester',
+   repeat('a', 64), repeat('b', 64),
+   now() - interval '1 minute', 'urn:odei:mfa',
+   now() + interval '15 minutes', now() + interval '8 hours');
+
+DO $admin_session_guards$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM control_plane.admin_sessions
+    WHERE id = '00000000-0000-0000-0000-000000000060'
+      AND session_id_hash = repeat('a', 64)
+      AND csrf_token_hash = repeat('b', 64)
+  ) THEN
+    RAISE EXCEPTION 'hashed administrative session credentials were not stored';
+  END IF;
+
+  BEGIN
+    UPDATE control_plane.admin_sessions
+      SET session_id_hash = repeat('c', 64)
+      WHERE id = '00000000-0000-0000-0000-000000000060';
+    RAISE EXCEPTION 'session identifier digest mutation was allowed';
+  EXCEPTION WHEN check_violation THEN
+    NULL;
+  END;
+
+  BEGIN
+    UPDATE control_plane.admin_sessions
+      SET last_seen_at = created_at - interval '1 second'
+      WHERE id = '00000000-0000-0000-0000-000000000060';
+    RAISE EXCEPTION 'session activity timestamp moved backwards';
+  EXCEPTION WHEN check_violation THEN
+    NULL;
+  END;
+
+  UPDATE control_plane.admin_sessions
+    SET last_seen_at = now(),
+        idle_expires_at = now() + interval '30 minutes',
+        csrf_token_hash = repeat('d', 64)
+    WHERE id = '00000000-0000-0000-0000-000000000060';
+
+  UPDATE control_plane.admin_sessions
+    SET revoked_at = now(), revocation_reason = 'administrator_logout'
+    WHERE id = '00000000-0000-0000-0000-000000000060';
+
+  BEGIN
+    UPDATE control_plane.admin_sessions
+      SET revoked_at = NULL, revocation_reason = NULL
+      WHERE id = '00000000-0000-0000-0000-000000000060';
+    RAISE EXCEPTION 'revoked administrative session was reactivated';
+  EXCEPTION WHEN check_violation THEN
+    NULL;
+  END;
+
+  BEGIN
+    TRUNCATE control_plane.admin_sessions;
+    RAISE EXCEPTION 'administrative session history truncate was allowed';
+  EXCEPTION WHEN SQLSTATE '55000' THEN
+    NULL;
+  END;
+END;
+$admin_session_guards$;
+
 
 INSERT INTO control_plane.change_requests
   (id, requester_id, operation, target_reference, request_fingerprint, change_reason, payload)
