@@ -6,7 +6,7 @@
 
 ## Source-of-truth requirements
 
-The complete 39-page Version 1.0 + Version 2.0 blueprint is now preserved in [BLUEPRINT_SOURCE_TEXT.md](BLUEPRINT_SOURCE_TEXT.md). The [Server-Side Admin Foundation ADR](architecture/SERVER_SIDE_ADMIN_FOUNDATION.md) is merged into `main` and defines the required trust boundaries, persistent records, approval controls, Vercel worker model, Demo Data isolation, MAD evidence rules and staged release gates. The new [master requirements and acceptance traceability register](REQUIREMENTS_TRACEABILITY_MASTER.md) maps the original platform scope, OQ-01–OQ-24, mandatory MAC/MAD controls, financial/security invariants and delivery gates. These documents preserve requirements; they do not change implementation status.
+The complete 39-page Version 1.0 + Version 2.0 blueprint is now preserved in [BLUEPRINT_SOURCE_TEXT.md](BLUEPRINT_SOURCE_TEXT.md). The [Administrative Backend Sessions and CSRF Design](architecture/ADMIN_SESSION_AND_CSRF.md) records the proposed session lifecycle, cookie policy, CSRF checks, persistence requirements, test matrix and release gates; it is explicitly a design document, not an implemented capability. The [Server-Side Admin Foundation ADR](architecture/SERVER_SIDE_ADMIN_FOUNDATION.md) is merged into `main` and defines the required trust boundaries, persistent records, approval controls, Vercel worker model, Demo Data isolation, MAD evidence rules and staged release gates. The new [master requirements and acceptance traceability register](REQUIREMENTS_TRACEABILITY_MASTER.md) maps the original platform scope, OQ-01–OQ-24, mandatory MAC/MAD controls, financial/security invariants and delivery gates. These documents preserve requirements; they do not change implementation status.
 
 ## Executive status
 
