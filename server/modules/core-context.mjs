@@ -128,3 +128,44 @@ export async function dispatchTenantScopedEvent({ context, event, handler } = {}
   }
   return handler(event);
 }
+
+/**
+ * Resolve a trusted principal's explicitly selected workspace before creating
+ * a branded core context. The selector must come from trusted session state;
+ * membership and tenant identity are always revalidated by the resolver.
+ */
+export async function createCoreRequestContextForWorkspace({
+  principal,
+  workspaceId,
+  resolveTenantWorkspace,
+  requestId = randomUUID(),
+  now = () => new Date(),
+} = {}) {
+  if (!principal || typeof principal !== "object" || Array.isArray(principal)
+    || !UUID.test(principal.adminUserId ?? "")) {
+    throw new TypeError("A verified administrator principal is required.");
+  }
+  if (typeof resolveTenantWorkspace !== "function") {
+    throw new TypeError("A tenant/workspace membership resolver is required.");
+  }
+  requireUuid(workspaceId, "workspaceId");
+  const membership = await resolveTenantWorkspace(principal, workspaceId);
+  if (!membership) return null;
+  if (membership.adminUserId !== principal.adminUserId
+    || membership.workspaceId !== workspaceId
+    || !UUID.test(membership.tenantId ?? "")
+    || !UUID.test(membership.membershipId ?? "")
+    || typeof membership.role !== "string"
+    || !["tenant_owner", "tenant_admin", "workspace_admin", "workspace_member", "workspace_viewer"].includes(membership.role)) {
+    throw new Error("Tenant/workspace membership resolver returned an invalid identity binding.");
+  }
+  return createCoreRequestContext({
+    principal: {
+      adminUserId: principal.adminUserId,
+      tenantId: membership.tenantId,
+      workspaceId: membership.workspaceId,
+    },
+    requestId,
+    now,
+  });
+}
