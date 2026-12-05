@@ -158,18 +158,19 @@ export async function createCoreRequestContextForWorkspace({
   requestId = randomUUID(),
   now = () => new Date(),
 } = {}) {
-  if (!principal || typeof principal !== "object" || Array.isArray(principal)
-    || !UUID.test(principal.adminUserId ?? "")) {
+  if (!principal || typeof principal !== "object" || Array.isArray(principal)) {
     throw new TypeError("A verified administrator principal is required.");
   }
+  const adminUserId = requireUuid(principal.adminUserId, "principal.adminUserId");
   if (typeof resolveTenantWorkspace !== "function") {
     throw new TypeError("A tenant/workspace membership resolver is required.");
   }
-  requireUuid(workspaceId, "workspaceId");
-  const membership = await resolveTenantWorkspace(principal, workspaceId);
+  const normalizedWorkspaceId = requireUuid(workspaceId, "workspaceId");
+  const membershipPrincipal = { ...principal, adminUserId };
+  const membership = await resolveTenantWorkspace(membershipPrincipal, normalizedWorkspaceId);
   if (!membership) return null;
-  if (membership.adminUserId !== principal.adminUserId
-    || membership.workspaceId !== workspaceId
+  if (membership.adminUserId !== adminUserId
+    || membership.workspaceId !== normalizedWorkspaceId
     || !UUID.test(membership.tenantId ?? "")
     || !UUID.test(membership.membershipId ?? "")
     || typeof membership.role !== "string"
