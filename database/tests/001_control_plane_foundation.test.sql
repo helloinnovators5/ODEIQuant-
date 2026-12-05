@@ -151,6 +151,14 @@ BEGIN
   END;
 
   BEGIN
+    DELETE FROM control_plane.admin_sessions
+      WHERE id = '00000000-0000-0000-0000-000000000060';
+    RAISE EXCEPTION 'administrative session history deletion was allowed';
+  EXCEPTION WHEN SQLSTATE '55000' THEN
+    NULL;
+  END;
+
+  BEGIN
     TRUNCATE control_plane.admin_sessions;
     RAISE EXCEPTION 'administrative session history truncate was allowed';
   EXCEPTION WHEN SQLSTATE '55000' THEN
