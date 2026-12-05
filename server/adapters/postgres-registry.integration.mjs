@@ -107,7 +107,8 @@ test("PostgreSQL control-plane adapters enforce registry, OIDC, RBAC, audit and 
   publicJwk.alg = "RS256";
   publicJwk.use = "sig";
   const localJwks = createLocalJWKSet({ keys: [publicJwk] });
-  const token = await new SignJWT({ acr: "urn:odei:mfa", amr: ["pwd", "otp"] })
+  const authTime = Math.floor(Date.now() / 1000);
+  const token = await new SignJWT({ acr: "urn:odei:mfa", amr: ["pwd", "otp"], auth_time: authTime })
     .setProtectedHeader({ alg: "RS256", kid: "odei-ci-oidc-key" })
     .setIssuer(issuer)
     .setAudience(audience)
@@ -125,7 +126,13 @@ test("PostgreSQL control-plane adapters enforce registry, OIDC, RBAC, audit and 
   });
   assert.deepEqual(
     await oidcAuthenticate({ headers: { authorization: `Bearer ${token}` } }),
-    { subject: "ci-rbac-active-subject", adminUserId: userId },
+    {
+      subject: "ci-rbac-active-subject",
+      adminUserId: userId,
+      issuer,
+      authTime,
+      mfaContext: "urn:odei:mfa",
+    },
   );
   const inactiveToken = await new SignJWT({ acr: "urn:odei:mfa", amr: ["pwd", "otp"] })
     .setProtectedHeader({ alg: "RS256", kid: "odei-ci-oidc-key" })
