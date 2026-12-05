@@ -2,6 +2,7 @@ import { createRemoteJWKSet, jwtVerify } from "jose";
 
 function validateConfig({ issuer, audience, jwksUrl, requiredAcr, requiredAmr }) {
   if (typeof issuer !== "string" || issuer.length < 1 || issuer.length > 500
+    || /[\u0000-\u0020\u007f]/.test(issuer)
     || typeof audience !== "string" || audience.length < 1 || audience.length > 256
     || /[\u0000-\u0020\u007f]/.test(audience)
     || typeof jwksUrl !== "string" || jwksUrl.length < 1 || jwksUrl.length > 2_048) {
