@@ -230,7 +230,12 @@ describe("OIDC MFA bearer authenticator", () => {
     })).toThrow("required ACR");
     expect(() => createOidcBearerAuthenticator({
       ...base,
-      audience: "api\\nforged",
+      audience: "api\nforged",
+      requiredAcr: "urn:odei:mfa",
+    })).toThrow("bounded");
+    expect(() => createOidcBearerAuthenticator({
+      ...base,
+      issuer: "https://identity.odeiquant.example\n/issuer",
       requiredAcr: "urn:odei:mfa",
     })).toThrow("bounded");
   });
