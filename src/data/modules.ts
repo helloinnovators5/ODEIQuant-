@@ -11,6 +11,7 @@ export interface QuantModule {
   division: string;
   responsibility: string;
   status: ModuleStatus;
+  workstreamState: "active";
 }
 
 export const modules: QuantModule[] = [
