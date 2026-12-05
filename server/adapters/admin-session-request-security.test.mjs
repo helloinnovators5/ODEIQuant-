@@ -11,9 +11,10 @@ const session = {
   issuer: "https://identity.example.test",
   authTime: Math.floor(Date.now() / 1000) - 5,
   mfaContext: "urn:odei:mfa",
+  selectedWorkspaceId: null,
 };
 
-function createSecurity(overrides = {}) {
+function createSecurity(overrides = {}, workspaceSelectionService) {
   const sessionService = {
     getSession: vi.fn(async () => session),
     verifyCsrfToken: vi.fn(async () => true),
@@ -24,6 +25,7 @@ function createSecurity(overrides = {}) {
     sessionService,
     security: createAdminSessionRequestSecurity({
       sessionService,
+      workspaceSelectionService,
       allowedOrigins: [origin],
     }),
   };
@@ -38,9 +40,49 @@ describe("administrative session request security", () => {
       subject: session.subject,
       issuer: session.issuer,
       mfaContext: session.mfaContext,
+      selectedWorkspaceId: null,
     });
     expect(sessionService.getSession).toHaveBeenCalledWith(sessionId);
     expect(JSON.stringify(principal)).not.toContain(sessionId);
+  });
+
+  it("exposes only database-selected workspace state and binds selection to the authenticated cookie principal", async () => {
+    const selection = {
+      tenantId: "22222222-2222-4222-8222-222222222222",
+      workspaceId: "33333333-3333-4333-8333-333333333333",
+      membershipId: "44444444-4444-4444-8444-444444444444",
+      role: "workspace_admin",
+    };
+    const workspaceSelectionService = {
+      selectWorkspace: vi.fn(async () => selection),
+    };
+    const { security } = createSecurity({}, workspaceSelectionService);
+    const principal = await security.authenticate({ headers: { cookie } });
+    await expect(security.selectWorkspace(principal, selection.workspaceId)).resolves.toEqual(selection);
+    expect(workspaceSelectionService.selectWorkspace).toHaveBeenCalledWith({
+      sessionId,
+      actorId: session.adminUserId,
+      workspaceId: selection.workspaceId,
+    });
+    await expect(security.selectWorkspace({ ...principal }, selection.workspaceId)).resolves.toBeNull();
+    await expect(security.selectWorkspace(principal, "not-a-uuid")).resolves.toBeNull();
+
+    const persisted = createSecurity({
+      getSession: vi.fn(async () => ({ ...session, selectedWorkspaceId: selection.workspaceId })),
+    });
+    await expect(persisted.security.authenticate({ headers: { cookie } }))
+      .resolves.toMatchObject({ selectedWorkspaceId: selection.workspaceId });
+  });
+
+  it("fails closed when session-bound workspace selection persistence is unavailable", async () => {
+    const workspaceSelectionService = {
+      selectWorkspace: vi.fn(async () => { throw new Error("database detail"); }),
+    };
+    const { security } = createSecurity({}, workspaceSelectionService);
+    const principal = await security.authenticate({ headers: { cookie } });
+    await expect(security.selectWorkspace(
+      principal, "33333333-3333-4333-8333-333333333333",
+    )).rejects.toThrow("Administrative workspace selection is unavailable.");
   });
 
   it("rejects malformed persisted identity and authentication metadata", async () => {
