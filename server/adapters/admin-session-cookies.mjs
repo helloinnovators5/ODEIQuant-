@@ -36,7 +36,10 @@ export function clearAdminSessionCookie() {
  */
 export function readAdminSessionCookie(cookieHeader) {
   if (typeof cookieHeader !== "string" || cookieHeader.length > MAX_COOKIE_HEADER_LENGTH
-    || /[\\u0000-\\u001f\\u007f]/.test(cookieHeader)) {
+    || cookieHeader.split("").some((character) => {
+      const code = character.charCodeAt(0);
+      return code <= 0x1f || code === 0x7f;
+    })) {
     return null;
   }
 
