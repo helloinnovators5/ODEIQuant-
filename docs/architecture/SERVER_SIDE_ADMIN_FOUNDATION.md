@@ -132,7 +132,11 @@ At minimum: authentication bypass; horizontal and vertical privilege escalation;
 
 ## 9. Current implementation boundary
 
-As of this decision, the repository contains a frontend, typed admin API client/contracts, and an OpenAPI contract. It does **not** contain the server, database, migrations, identity integration, worker, secret manager/KMS integration, Vercel integration, or persistent evidence registry. MAC/MAD privileged controls therefore remain non-operational and must stay disabled or clearly marked unavailable. All 24 modules remain unverified until evidence satisfies the gates above.
+The repository contains a working Vite + React + TypeScript frontend foundation and a partial Node.js ESM administrative HTTP/PostgreSQL foundation. The implementation includes conditional database wiring for registry, RBAC, audit, configuration metadata, Demo Data metadata and change-request queue reads; OIDC RS256/MFA bearer verification; a browser PKCE client; a transactional change-request service; PostgreSQL migrations and integration tests; hashed backend-session persistence and a session repository; and strict standalone session-cookie helpers.
+
+These components are not equivalent to an operational privileged control plane. The repository does not yet have a configured identity provider or database deployment, a backend OIDC callback/session bootstrap and logout lifecycle, runtime cookie/session middleware, CSRF issuance and request enforcement, ABAC policy runtime, governed role-grant/bootstrap workflows, transaction-bound HTTP mutation execution, a durable outbox/job executor or worker, a secret manager/KMS integration, Vercel provider integration, or production deployment. The change-request POST endpoints intentionally remain fail-closed and do not invoke the mutation service.
+
+MAC/MAD currently provide frontend and API foundations, not operational privileged controls. Configuration and Demo Data APIs are read-only metadata surfaces; no Vercel synchronization or Demo Data lifecycle jobs are enabled. All 24 OQ modules remain unverified until the evidence requirements in the master traceability register are met. The authoritative, detailed status and test boundary is maintained in `docs/IMPLEMENTATION_STATUS.md`; this ADR describes the target architecture and must not be interpreted as a production-readiness declaration.
 
 ## 10. Explicit non-goals
 
