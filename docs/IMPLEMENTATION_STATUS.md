@@ -31,7 +31,7 @@ The shared MAD summary calculation counts only modules explicitly marked **Verif
 | Area | Repository status | What exists | What is still missing |
 |---|---|---|---|
 | Frontend foundation | Implemented | Vite, React, TypeScript application and build configuration | Production deployment and full platform screens |
-| MAD | Partial foundation | 24-module registry, dashboard summary calculations and tests | Authenticated authoritative backend data, per-module evidence, runtime health and operational telemetry |
+| MAD | Partial foundation | 24-module registry, dashboard summary calculations and tests; the dashboard overview renders the complete 24-row module status table rather than a truncated preview | Authenticated authoritative backend data, per-module evidence, runtime health and operational telemetry |
 | MAC | Partial foundation | Administrative interface/configuration surfaces, typed client contracts and transactional PostgreSQL change-request create/approve/reject/cancel service with immutable fingerprint and idempotency | Connected MAC routes/UI, configured identity/database, secret manager/KMS, Vercel worker, request executor/notification jobs and operational privileged controls |
 | Module registry | Frontend baseline | OQ-01–OQ-24 records, unique sequential IDs and tests | Server-side system of record, ownership/dependency data and evidence-backed lifecycle workflow |
 | Admin API client | Client contract implemented | Typed dashboard/module/configuration/demo-data calls; safe request handling; CSRF and idempotency requirements for mutations | Connected authenticated API service and server-side CSRF enforcement |
