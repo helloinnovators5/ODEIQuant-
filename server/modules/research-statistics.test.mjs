@@ -29,7 +29,7 @@ describe("OQ-08 reproducible research statistics", () => {
 
   it("rejects mismatched, too-short, non-finite and constant regression predictors", () => {
     expect(() => arithmeticMean([1])).toThrow();
-    expect(() => variance([1, 2], { sample: "yes" })).not.toThrow();
+    expect(() => variance([1, 2], { sample: "yes" })).toThrow(/sample must be a boolean/);
     expect(() => covariance([1, 2], [1])).toThrow();
     expect(() => pearsonCorrelation([1, Number.NaN], [2, 3])).toThrow();
     expect(() => ordinaryLeastSquares([2, 2, 2], [1, 2, 3])).toThrow(/non-zero variance/);
