@@ -40,7 +40,7 @@ describe("administrative session cookie boundary", () => {
     expect(readAdminSessionCookie("theme=dark")).toBeNull();
     expect(readAdminSessionCookie(`${cookieName}=not-a-session`)).toBeNull();
     expect(readAdminSessionCookie(`${cookieName}=${sessionId}; ${cookieName}=${sessionId}`)).toBeNull();
-    expect(readAdminSessionCookie(`${cookieName}=${sessionId.slice(0, -1)}A`)).toBeNull();
+    expect(readAdminSessionCookie(`${cookieName}=${sessionId.slice(0, -1)}!`)).toBeNull();
     expect(readAdminSessionCookie("x".repeat(8_193))).toBeNull();
     expect(readAdminSessionCookie(`${cookieName}=${sessionId}${String.fromCharCode(10)}`)).toBeNull();
   });
