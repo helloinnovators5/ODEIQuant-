@@ -24,6 +24,10 @@ function validateOpaqueToken(value, label) {
   if (typeof value !== "string" || !OPAQUE_TOKEN.test(value)) {
     throw new Error(`${label} must be a 256-bit base64url token.`);
   }
+  const decoded = Buffer.from(value, "base64url");
+  if (decoded.length !== 32 || decoded.toString("base64url") !== value) {
+    throw new Error(`${label} must be a canonical 256-bit base64url token.`);
+  }
 }
 
 function validateIdentity({ adminUserId, issuer, subject, authTime, mfaContext }) {
