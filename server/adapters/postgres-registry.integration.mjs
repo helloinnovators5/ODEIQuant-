@@ -377,6 +377,17 @@ test("PostgreSQL control-plane adapters enforce registry, OIDC, RBAC, audit and 
   assert.equal(await sessions.verifyCsrfToken(createdSession.sessionId, createdSession.csrfToken), true);
   assert.equal(await sessions.verifyCsrfToken(createdSession.sessionId, "A".repeat(43)), false);
 
+  // A disabled administrator cannot revoke another administrator's session.
+  await assert.rejects(
+    sessions.revokeSession({
+      sessionId: createdSession.sessionId,
+      actorId: inactiveUserId,
+      reason: "administrator_revocation",
+    }),
+    /Administrative session revocation failed/,
+  );
+  assert.equal((await sessions.getSession(createdSession.sessionId)).id, createdSession.session.id);
+
   assert.equal(await sessions.revokeSession({
     sessionId: createdSession.sessionId,
     actorId: userId,
