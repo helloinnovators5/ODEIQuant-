@@ -86,5 +86,24 @@ export function createAdminSessionRequestSecurity({
     }
   }
 
-  return Object.freeze({ authenticate, verifyMutationCsrf });
+  async function revokeCurrentSession(principal) {
+    const sessionId = principal && typeof principal === "object"
+      ? principals.get(principal)
+      : undefined;
+    if (!sessionId || typeof principal.adminUserId !== "string") return false;
+    try {
+      return await sessionService.revokeSession({
+        sessionId,
+        actorId: principal.adminUserId,
+        reason: "administrator_logout",
+      }) === true;
+    } catch {
+      throw new Error("Administrative session revocation is unavailable.");
+    }
+  }
+
+  if (typeof sessionService.revokeSession !== "function") {
+    throw new Error("Administrative session revocation is required.");
+  }
+  return Object.freeze({ authenticate, verifyMutationCsrf, revokeCurrentSession });
 }
