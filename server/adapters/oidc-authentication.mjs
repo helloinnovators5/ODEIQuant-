@@ -113,8 +113,24 @@ export function createOidcBearerAuthenticator({
       return null;
     }
 
+    // Preserve only signed, verified authentication context for the backend
+    // session bootstrap. auth_time is optional in OIDC access tokens; without
+    // it the caller must not create a session that claims a verified login time.
+    if (payload.auth_time !== undefined
+      && (!Number.isSafeInteger(payload.auth_time) || payload.auth_time < 1
+        || payload.auth_time > now + clockToleranceSeconds)) {
+      return null;
+    }
+    if (payload.acr !== undefined
+      && (typeof payload.acr !== "string" || payload.acr.length < 1 || payload.acr.length > 256)) {
+      return null;
+    }
+    const mfaContext = typeof payload.acr === "string"
+      ? payload.acr
+      : `amr:${[...payload.amr].sort().join("+")}`;
+
     try {
-      const result = await pool.query(
+      const result = await pool.query(`
         `SELECT id
            FROM control_plane.admin_users
           WHERE external_subject = $1
@@ -124,7 +140,13 @@ export function createOidcBearerAuthenticator({
       );
       const admin = result.rows[0];
       if (!admin || typeof admin.id !== "string") return null;
-      return { subject: payload.sub, adminUserId: admin.id };
+      return {
+        subject: payload.sub,
+        adminUserId: admin.id,
+        issuer: config.issuer,
+        authTime: Number.isSafeInteger(payload.auth_time) ? payload.auth_time : null,
+        mfaContext,
+      };
     } catch {
       throw new Error("OIDC administrator lookup is unavailable.");
     }
