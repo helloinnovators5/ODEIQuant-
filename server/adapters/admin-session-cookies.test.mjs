@@ -42,7 +42,7 @@ describe("administrative session cookie boundary", () => {
     expect(readAdminSessionCookie(`${cookieName}=${sessionId}; ${cookieName}=${sessionId}`)).toBeNull();
     expect(readAdminSessionCookie(`${cookieName}=${sessionId.slice(0, -1)}A`)).toBeNull();
     expect(readAdminSessionCookie("x".repeat(8_193))).toBeNull();
-    expect(readAdminSessionCookie(`${cookieName}=${sessionId}\\n`)).toBeNull();
+    expect(readAdminSessionCookie(`${cookieName}=${sessionId}${String.fromCharCode(10)}`)).toBeNull();
   });
 
   it("does not accept a malformed duplicate that omits its value separator", () => {
