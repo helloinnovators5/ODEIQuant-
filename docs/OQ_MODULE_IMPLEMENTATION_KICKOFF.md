@@ -55,7 +55,7 @@ Input periods and price values are validated. No future observations are read, n
 
 ## Fourth executable vertical slice: OQ-01
 
-The core-context package derives an immutable actor/tenant/workspace/correlation context only from a verified principal. It creates versioned, size-bounded domain-event envelopes with immutable nested payloads and rejects dispatch when tenant or workspace ownership differs. Tenant and workspace IDs are not accepted from request payloads. This is a reusable contract foundation; the current HTTP identity adapter does not yet supply tenant/workspace claims, so it is not wired into request middleware or persistence.
+The core-context package derives an immutable actor/tenant/workspace/correlation context only from a verified principal. It creates versioned, size-bounded domain-event envelopes with immutable nested payloads and rejects dispatch when tenant or workspace ownership differs. Tenant and workspace IDs are not accepted from request payloads. This is a reusable contract foundation; the current HTTP identity adapter does not yet supply tenant/workspace claims, so it is not wired into request middleware or persistence. Contexts and events are also tracked in module-private `WeakSet` registries: event creation rejects structurally copied contexts, and dispatch rejects copied/forged contexts or event envelopes before invoking a handler. This protects the in-process constructor boundary against accidental or untrusted structural objects; it is not a substitute for tenant/workspace membership resolution, durable event authorization, or HTTP integration.
 
 ## Fifth executable vertical slice: OQ-05
 
