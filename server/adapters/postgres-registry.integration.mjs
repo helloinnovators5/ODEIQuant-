@@ -57,7 +57,12 @@ test("PostgreSQL control-plane adapters enforce registry, OIDC, RBAC, audit and 
   const inactiveUserId = "00000000-0000-4000-8000-000000000042";
   const approverId = "00000000-0000-4000-8000-000000000045";
   const roleId = "00000000-0000-4000-8000-000000000043";
-  const permissionId = "00000000-0000-4000-8000-000000000044";
+  const permissionResult = await pool.query(
+    "SELECT id FROM control_plane.permissions WHERE permission_key = $1",
+    ["admin:read"],
+  );
+  assert.equal(permissionResult.rows.length, 1);
+  const permissionId = permissionResult.rows[0].id;
 
   await pool.query(
     `INSERT INTO control_plane.admin_users (id, external_subject, email, active)
@@ -73,12 +78,6 @@ test("PostgreSQL control-plane adapters enforce registry, OIDC, RBAC, audit and 
      VALUES ($1, 'ci_admin_reader', 'Ephemeral CI reader role')
      ON CONFLICT (id) DO NOTHING`,
     [roleId],
-  );
-  await pool.query(
-    `INSERT INTO control_plane.permissions (id, permission_key, description)
-     VALUES ($1, 'admin:read', 'Read administrative registry data')
-     ON CONFLICT (id) DO NOTHING`,
-    [permissionId],
   );
   await pool.query(
     `INSERT INTO control_plane.role_permissions (role_id, permission_id)
