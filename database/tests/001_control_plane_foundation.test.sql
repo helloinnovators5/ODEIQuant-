@@ -12,8 +12,8 @@ BEGIN
   IF missing_or_invalid <> 0 THEN
     RAISE EXCEPTION 'migration checksum ledger has % missing or invalid entries', missing_or_invalid;
   END IF;
-  IF (SELECT count(*) FROM control_plane.schema_migrations) <> 5 THEN
-    RAISE EXCEPTION 'expected exactly five recorded migrations';
+  IF (SELECT count(*) FROM control_plane.schema_migrations) <> 6 THEN
+    RAISE EXCEPTION 'expected exactly six recorded migrations';
   END IF;
 END;
 $checksum_ledger$;
@@ -51,6 +51,38 @@ BEGIN
   END;
 END;
 $checksum_immutability$;
+
+-- Administrative permission definitions are present after migration, but no
+-- role or user receives privileges implicitly.
+DO $permission_catalog$
+DECLARE permission_total integer;
+BEGIN
+  SELECT count(*) INTO permission_total
+    FROM control_plane.permissions
+   WHERE permission_key IN (
+     'admin:read',
+     'admin:configuration:read',
+     'admin:demo-data:read',
+     'admin:change_request:read',
+     'admin:change_request:create',
+     'admin:change_request:decide',
+     'admin:change_request:cancel'
+   );
+  IF permission_total <> 7 THEN
+    RAISE EXCEPTION 'expected seven canonical administrative permissions, found %', permission_total;
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+      FROM control_plane.role_permissions assignment
+      INNER JOIN control_plane.permissions permission
+        ON permission.id = assignment.permission_id
+     WHERE permission.permission_key LIKE 'admin:%'
+  ) THEN
+    RAISE EXCEPTION 'permission catalog migration must not grant roles implicitly';
+  END IF;
+END;
+$permission_catalog$;
 
 
 INSERT INTO control_plane.admin_users (id, external_subject, email) VALUES
