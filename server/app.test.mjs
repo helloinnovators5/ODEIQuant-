@@ -372,6 +372,56 @@ describe("administrative HTTP foundation", () => {
     expect((await response.json()).error.code).toBe("CHANGE_REQUESTS_UNAVAILABLE");
   });
 
+  it("keeps every documented change-request mutation route explicitly disabled and audited", async () => {
+    const events = [];
+    let serviceCalls = 0;
+    const mutation = async () => { serviceCalls += 1; };
+    await start({
+      auditWriter: { write: async (event) => { events.push(event); } },
+      authenticate: async () => ({ adminUserId: "00000000-0000-4000-8000-000000000051" }),
+      authorize: async () => true,
+      changeRequestService: {
+        createRequest: mutation,
+        decideRequest: mutation,
+        cancelRequest: mutation,
+      },
+    });
+
+    const paths = [
+      "/v1/admin/change-requests",
+      "/v1/admin/change-requests/00000000-0000-4000-8000-000000000061/decision",
+      "/v1/admin/change-requests/00000000-0000-4000-8000-000000000061/cancel",
+    ];
+    for (const path of paths) {
+      const response = await fetch(`${baseUrl}${path}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ requesterId: "attacker-controlled", decision: "approved" }),
+      });
+      expect(response.status).toBe(503);
+      expect((await response.json()).error.code).toBe("MUTATION_SECURITY_NOT_CONFIGURED");
+    }
+
+    expect(serviceCalls).toBe(0);
+    expect(events).toHaveLength(3);
+    expect(events.every((event) => event.action === "admin.change_request.mutation.disabled")).toBe(true);
+    expect(events.every((event) => event.metadata.reason === "session_bound_csrf_verifier_not_configured")).toBe(true);
+  });
+
+  it("does not acknowledge disabled mutations when the audit writer is unavailable", async () => {
+    await start({
+      auditWriter: { write: async () => { throw new Error("audit unavailable"); } },
+      changeRequestService: { createRequest: async () => { throw new Error("must not run"); } },
+    });
+    const response = await fetch(`${baseUrl}/v1/admin/change-requests`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{}",
+    });
+    expect(response.status).toBe(503);
+    expect((await response.json()).error.code).toBe("AUDIT_UNAVAILABLE");
+  });
+
   it("answers allowlisted browser preflight requests for bearer-authenticated GETs", async () => {
     await start({ allowedOrigins: ["https://admin.odeiquant.example"] });
     const response = await fetch(`${baseUrl}/v1/admin/dashboard`, {
