@@ -4,6 +4,7 @@ import { createPostgresTenantWorkspaceResolver } from "./postgres-tenant-workspa
 const principal = { subject: "oidc|verified-subject" };
 const workspaceId = "00000000-0000-4000-8000-000000000101";
 const row = {
+  admin_user_id: "00000000-0000-4000-8000-000000000041",
   tenant_id: "00000000-0000-4000-8000-000000000100",
   workspace_id: workspaceId,
   membership_id: "00000000-0000-4000-8000-000000000102",
@@ -22,6 +23,7 @@ describe("PostgreSQL tenant/workspace membership resolver", () => {
     });
     const result = await resolve(principal, workspaceId);
     expect(result).toEqual({
+      adminUserId: row.admin_user_id,
       tenantId: row.tenant_id,
       workspaceId,
       membershipId: row.membership_id,
