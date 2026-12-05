@@ -118,7 +118,7 @@ test("PostgreSQL control-plane adapters enforce registry, OIDC, RBAC, audit and 
     `INSERT INTO control_plane.tenant_workspace_memberships
        (id, admin_user_id, tenant_id, workspace_id, role_key)
      VALUES ($1, $2, $3, $4, 'workspace_admin')
-     ON CONFLICT (admin_user_id, workspace_id) DO NOTHING`,
+     ON CONFLICT (admin_user_id, workspace_id) DO UPDATE\n       SET state = 'active', revoked_at = NULL, updated_at = now()`,
     [membershipId, userId, tenantId, workspaceId],
   );
   const { createPostgresTenantWorkspaceResolver } = await import("./postgres-tenant-workspaces.mjs");
