@@ -23,6 +23,7 @@ export function arithmeticMean(values) {
 }
 
 export function variance(values, { sample = true } = {}) {
+  if (typeof sample !== "boolean") throw new TypeError("sample must be a boolean.");
   validateSample(values, "values");
   const divisor = values.length - (sample ? 1 : 0);
   if (divisor <= 0) throw new RangeError("Sample variance requires at least two observations.");
@@ -33,6 +34,7 @@ export function variance(values, { sample = true } = {}) {
 }
 
 export function covariance(x, y, { sample = true } = {}) {
+  if (typeof sample !== "boolean") throw new TypeError("sample must be a boolean.");
   pairedSamples(x, y);
   const divisor = x.length - (sample ? 1 : 0);
   if (divisor <= 0) throw new RangeError("Sample covariance requires at least two observations.");
