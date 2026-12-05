@@ -28,6 +28,10 @@ CREATE TABLE control_plane.admin_sessions (
       OR (revoked_at IS NOT NULL AND length(trim(revocation_reason)) BETWEEN 1 AND 120))
 );
 
+CREATE TRIGGER admin_sessions_no_truncate
+  BEFORE TRUNCATE ON control_plane.admin_sessions
+  FOR EACH STATEMENT EXECUTE FUNCTION control_plane.reject_history_mutation();
+
 CREATE INDEX admin_sessions_active_by_user_idx
   ON control_plane.admin_sessions (admin_user_id, expires_at)
   WHERE revoked_at IS NULL;
