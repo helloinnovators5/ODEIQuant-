@@ -189,6 +189,116 @@ BEGIN
 END;
 $tenant_workspace_constraints$;
 
+-- OQ-18 creates a fail-closed risk policy for every workspace. State can
+-- advance only through a versioned immutable event by an active member.
+DO $risk_policy_defaults$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM control_plane.risk_policy_state
+     WHERE workspace_id = '00000000-0000-4000-8000-000000000110'
+       AND tenant_id = '00000000-0000-4000-8000-000000000100'
+       AND policy_version = 1
+       AND kill_switch_enabled IS TRUE
+       AND execution_enabled IS FALSE
+       AND max_order_notional = 0
+       AND max_gross_exposure = 0
+       AND max_daily_loss = 0
+       AND max_drawdown = 0
+  ) THEN
+    RAISE EXCEPTION 'workspace risk policy did not initialize fail-closed';
+  END IF;
+END;
+$risk_policy_defaults$;
+
+INSERT INTO control_plane.risk_policy_events
+  (id, tenant_id, workspace_id, policy_version, actor_admin_user_id,
+   change_reason, request_fingerprint, kill_switch_enabled, execution_enabled,
+   max_order_notional, max_gross_exposure, max_daily_loss, max_drawdown)
+VALUES
+  ('00000000-0000-4000-8000-000000000140',
+   '00000000-0000-4000-8000-000000000100',
+   '00000000-0000-4000-8000-000000000110', 2,
+   '00000000-0000-0000-0000-000000000010',
+   'CI validates immutable risk policy event application',
+   repeat('d', 64), true, false, 1000, 5000, 250, 0.15);
+
+DO $risk_policy_event_gates$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM control_plane.risk_policy_state
+     WHERE workspace_id = '00000000-0000-4000-8000-000000000110'
+       AND policy_version = 2
+       AND kill_switch_enabled IS TRUE
+       AND execution_enabled IS FALSE
+       AND max_order_notional = 1000
+       AND max_gross_exposure = 5000
+       AND max_daily_loss = 250
+       AND max_drawdown = 0.15
+  ) THEN
+    RAISE EXCEPTION 'risk policy event did not atomically project its state';
+  END IF;
+
+  BEGIN
+    UPDATE control_plane.risk_policy_state
+       SET execution_enabled = true
+     WHERE workspace_id = '00000000-0000-4000-8000-000000000110';
+    RAISE EXCEPTION 'direct risk policy state mutation was allowed';
+  EXCEPTION WHEN SQLSTATE '55000' THEN
+    NULL;
+  END;
+
+  BEGIN
+    INSERT INTO control_plane.risk_policy_events
+      (id, tenant_id, workspace_id, policy_version, actor_admin_user_id,
+       change_reason, request_fingerprint, kill_switch_enabled, execution_enabled,
+       max_order_notional, max_gross_exposure, max_daily_loss, max_drawdown)
+    VALUES
+      ('00000000-0000-4000-8000-000000000141',
+       '00000000-0000-4000-8000-000000000100',
+       '00000000-0000-4000-8000-000000000110', 4,
+       '00000000-0000-0000-0000-000000000010',
+       'Out of sequence policy version rejected',
+       repeat('e', 64), true, false, 0, 0, 0, 0);
+    RAISE EXCEPTION 'out-of-sequence risk policy event was allowed';
+  EXCEPTION WHEN check_violation THEN
+    NULL;
+  END;
+
+  BEGIN
+    INSERT INTO control_plane.risk_policy_events
+      (id, tenant_id, workspace_id, policy_version, actor_admin_user_id,
+       change_reason, request_fingerprint, kill_switch_enabled, execution_enabled,
+       max_order_notional, max_gross_exposure, max_daily_loss, max_drawdown)
+    VALUES
+      ('00000000-0000-4000-8000-000000000142',
+       '00000000-0000-4000-8000-000000000100',
+       '00000000-0000-4000-8000-000000000110', 3,
+       '00000000-0000-0000-0000-000000000011',
+       'Unassigned administrator must not change risk policy',
+       repeat('f', 64), true, false, 0, 0, 0, 0);
+    RAISE EXCEPTION 'risk policy event accepted an administrator without membership';
+  EXCEPTION WHEN check_violation THEN
+    NULL;
+  END;
+
+  BEGIN
+    UPDATE control_plane.risk_policy_events
+       SET change_reason = 'tampered'
+     WHERE id = '00000000-0000-4000-8000-000000000140';
+    RAISE EXCEPTION 'risk policy event mutation was allowed';
+  EXCEPTION WHEN SQLSTATE '55000' THEN
+    NULL;
+  END;
+
+  BEGIN
+    TRUNCATE control_plane.risk_policy_events;
+    RAISE EXCEPTION 'risk policy event truncate was allowed';
+  EXCEPTION WHEN SQLSTATE '55000' THEN
+    NULL;
+  END;
+END;
+$risk_policy_event_gates$;
+
 -- An authenticated session may persist only a workspace with an active
 -- membership. The selection is server-side state and is checked by a DB trigger.
 INSERT INTO control_plane.admin_sessions
