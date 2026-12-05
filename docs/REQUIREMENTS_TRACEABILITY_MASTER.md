@@ -72,12 +72,12 @@ Allowed module states: Not started, In progress, Blocked, In review, Verified bu
 | ID | Mandatory requirement | Acceptance evidence | Current repository state |
 |---|---|---|---|
 | V2-01 | Preserve the complete original blueprint and scope | Original source retained and every scope area mapped in this register | Source text now versioned; implementation mapping documented |
-| V2-02 | MAC and MAD exist as distinct cross-cutting capabilities | MAC control-plane and MAD visibility flows with role separation | Frontend surfaces only |
-| V2-03 | MAD shows total, verified-built, remaining, percentage and all 24 module statuses | Values sourced from authoritative module/evidence records and calculation tests | Local registry/calculation baseline |
+| V2-02 | MAC and MAD exist as distinct cross-cutting capabilities | MAC control-plane and MAD visibility flows with role separation | Frontend surfaces plus partial audited read-only admin API foundations; privileged controls are not operational |
+| V2-03 | MAD shows total, verified-built, remaining, percentage and all 24 module statuses | Values sourced from authoritative module/evidence records and calculation tests | Frontend registry and tested summary calculations exist; persistent registry/evidence reads are partial, and all 24 modules remain unverified |
 | V2-04 | MAC is canonical inventory/control point for all environment variables | Owner, classification, scope, validation, version and secret-reference catalogue | Not operational |
 | V2-05 | Autonomous Vercel sync | Non-production project/environment mapping, approval, retries, idempotency, redacted logs, drift, deployment verification and rollback | Contract only; no worker |
 | V2-06 | Production sync is separately gated | Sensitive-variable approvals, least privilege, dual control and explicit release evidence | Not implemented; production remains disabled |
-| V2-07 | Demo Data ON/OFF, Hide/Show, Seed, Reset and Remove | Scoped permissions, audit, dataset versions, deterministic jobs and cleanup evidence | UI/contract only; locked |
+| V2-07 | Demo Data ON/OFF, Hide/Show, Seed, Reset and Remove | Scoped permissions, audit, dataset versions, deterministic jobs and cleanup evidence | UI/client contract and audited read-only synthetic dataset metadata API exist; lifecycle mutations/jobs remain unimplemented and locked |
 | V2-08 | Demo Data is isolated | Synthetic identities/data; isolation across APIs, database, jobs, cache, analytics and reporting; no live provider credentials | Not implemented |
 | V2-09 | Autonomous testing | Seed → test → verify → report → cleanup; evidence ingestion into MAD | CI foundation only |
 | V2-10 | Evidence-driven status | Owners, status transitions, health, dependencies, tests, security review and acceptance evidence | Not implemented |
