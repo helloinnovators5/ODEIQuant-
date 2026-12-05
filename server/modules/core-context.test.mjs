@@ -123,6 +123,40 @@ describe("OQ-01 tenant-bound core context and domain events", () => {
     );
   });
 
+  it("rejects event dispatch across distinct memberships in the same workspace", async () => {
+    const resolve = (membershipId) => async () => ({
+      adminUserId: principal.adminUserId,
+      tenantId: principal.tenantId,
+      workspaceId: principal.workspaceId,
+      membershipId,
+      role: "workspace_admin",
+    });
+    const firstContext = await createCoreRequestContextForWorkspace({
+      principal: { adminUserId: principal.adminUserId },
+      workspaceId: principal.workspaceId,
+      resolveTenantWorkspace: resolve("00000000-0000-4000-8000-000000000006"),
+      requestId,
+    });
+    const secondContext = await createCoreRequestContextForWorkspace({
+      principal: { adminUserId: principal.adminUserId },
+      workspaceId: principal.workspaceId,
+      resolveTenantWorkspace: resolve("00000000-0000-4000-8000-000000000007"),
+      requestId: "00000000-0000-4000-8000-000000000008",
+    });
+    const event = createCoreDomainEvent({
+      context: firstContext,
+      type: "portfolio.position.updated",
+      aggregateType: "Portfolio",
+      aggregateId,
+      payload: {},
+    });
+    const handler = vi.fn(async () => "handled");
+    await expect(dispatchTenantScopedEvent({
+      context: secondContext, event, handler,
+    })).rejects.toThrow(/Cross-tenant/);
+    expect(handler).not.toHaveBeenCalled();
+  });
+
   it("rejects a membership whose tenant, workspace or role binding is inconsistent", async () => {
     const invalidMemberships = [
       { adminUserId: principal.adminUserId, tenantId: "00000000-0000-4000-8000-000000000099", workspaceId: principal.workspaceId, membershipId: "00000000-0000-4000-8000-000000000006", role: "workspace_admin" },
