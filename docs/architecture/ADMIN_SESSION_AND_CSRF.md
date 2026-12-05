@@ -1,6 +1,6 @@
 # Administrative Backend Sessions and CSRF Design
 
-- Status: Proposed design; not implemented
+- Status: Session persistence schema implemented in migration 007; lifecycle service and HTTP integration not implemented
 - Scope: ODEI Quant administrative browser sessions and unsafe HTTP mutations
 - Security posture: fail closed until implementation and independent verification
 
@@ -32,7 +32,7 @@ Use a server-managed opaque session. The browser receives only a high-entropy ra
 
 ## Persistence and transaction requirements
 
-The session schema should include at minimum:
+Migration `007_admin_session_foundation.sql` now creates `control_plane.admin_sessions` with hashed session/CSRF credentials, administrator-plus-subject binding, issuer/MFA context, activity and expiry timestamps, and permanent revocation fields. It prevents mutation of session identity/authentication context, backwards activity/idle-expiry movement, deletion and truncation. PostgreSQL integration assertions cover hashed credential storage, immutable session identity, monotonic activity, permanent revocation and append-only retention. This is persistence groundwork only; it does not authenticate or establish sessions.\n\nThe session schema should include at minimum:
 - Session ID hash (unique), administrator foreign key, issuer and subject binding.
 - Created, last-seen, idle-expiry and absolute-expiry timestamps.
 - Authentication time, MFA context/reference and session rotation lineage where needed.
@@ -70,4 +70,4 @@ For a governed change request, perform session validation, current permission ch
 
 ## Current implementation facts
 
-The repository currently has an RS256 OIDC bearer-token verifier, a SPA PKCE client, PostgreSQL administrator/RBAC/audit foundations, and a fail-closed HTTP guard for change-request POST paths. It does not yet have a backend session cookie, session persistence/revocation, CSRF issuance or verification, OIDC callback exchange on the backend, or mutation transaction wiring. This document is a target design, not evidence that any of those controls exist.
+The repository currently has an RS256 OIDC bearer-token verifier, a SPA PKCE client, PostgreSQL administrator/RBAC/audit foundations, a session persistence schema (migration 007), and a fail-closed HTTP guard for change-request POST paths. It does not yet have a backend session cookie, session lifecycle/repository service, session issuance or revocation API, CSRF issuance or verification, OIDC callback exchange on the backend, or mutation transaction wiring. This document combines an implemented schema baseline with target-state design; it is not evidence that operational sessions or mutation controls exist.
