@@ -210,6 +210,12 @@ export function createPostgresAdminSessionService(pool, {
       try {
         client = await pool.connect();
         await client.query("BEGIN");
+        const actor = await client.query(
+          "SELECT id FROM control_plane.admin_users WHERE id = $1 AND active = TRUE FOR SHARE",
+          [actorId],
+        );
+        if (!actor.rows[0]) throw new Error("Revoking administrator is not active.");
+
         const result = await client.query(
           `UPDATE control_plane.admin_sessions
               SET revoked_at = clock_timestamp(), revocation_reason = $2
