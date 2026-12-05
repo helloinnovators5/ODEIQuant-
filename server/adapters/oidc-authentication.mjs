@@ -3,7 +3,7 @@ import { createRemoteJWKSet, jwtVerify } from "jose";
 function validateConfig({ issuer, audience, jwksUrl, requiredAcr, requiredAmr }) {
   if (typeof issuer !== "string" || issuer.length < 1 || issuer.length > 500
     || typeof audience !== "string" || audience.length < 1 || audience.length > 256
-    || /[\\u0000-\\u0020\\u007f]/.test(audience)
+    || /[\u0000-\u0020\u007f]/.test(audience)
     || typeof jwksUrl !== "string" || jwksUrl.length < 1 || jwksUrl.length > 2_048) {
     throw new Error("OIDC issuer, audience and JWKS URL are required and must be bounded.");
   }
@@ -31,12 +31,12 @@ function validateConfig({ issuer, audience, jwksUrl, requiredAcr, requiredAmr })
 
   if (requiredAcr !== undefined
     && (typeof requiredAcr !== "string" || requiredAcr.length < 1 || requiredAcr.length > 256
-      || /[\\u0000-\\u001f\\u007f]/.test(requiredAcr))) {
+      || /[\u0000-\u001f\u007f]/.test(requiredAcr))) {
     throw new Error("OIDC required ACR is invalid.");
   }
   if (!Array.isArray(requiredAmr) || requiredAmr.length > 16
     || requiredAmr.some((value) => typeof value !== "string" || value.length < 1 || value.length > 80
-      || /[\\u0000-\\u001f\\u007f]/.test(value))
+      || /[\u0000-\u001f\u007f]/.test(value))
     || new Set(requiredAmr).size !== requiredAmr.length) {
     throw new Error("OIDC required AMR values are invalid.");
   }
