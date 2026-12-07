@@ -10,7 +10,7 @@
     "typecheck": "tsc -b",
     "test": "vitest run",
     "start:server": "node server/index.mjs",
-    "test:postgres-registry": "node --test server/adapters/postgres-registry.integration.mjs"
+    "test:postgres-registry": "node --test server/adapters/postgres-registry.integration.mjs server/adapters/postgres-admin-oidc-transactions.integration.mjs"
   },
   "dependencies": {
     "react": "^19.1.0",
