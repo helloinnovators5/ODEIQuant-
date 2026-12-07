@@ -464,6 +464,7 @@ describe("administrative HTTP foundation", () => {
       auditWriter: { write: async event => { events.push(event); } },
       oidcLogin: {
         authorizationOrigins: ["https://identity.example.test"],
+        redirectUri: "https://admin.odeiquant.example/v1/auth/oidc/callback",
         beginLogin: async () => ({
           state,
           authorizationUrl: `https://identity.example.test/authorize?${params}`,
