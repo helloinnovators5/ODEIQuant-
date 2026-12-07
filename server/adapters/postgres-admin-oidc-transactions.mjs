@@ -1,8 +1,4 @@
-import {
-  createHash,
-  randomBytes,
-  randomUUID,
-} from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { insertPostgresAuditEvent } from "./postgres-audit.mjs";
 
 const HEX_SHA256 = /^[0-9a-f]{64}$/;
@@ -22,27 +18,41 @@ function canonicalToken(value) {
 
 function trustedHttpsUrl(value, label, { allowQuery = false } = {}) {
   let parsed;
-  try { parsed = new URL(value); } catch {
+  try {
+    parsed = new URL(value);
+  } catch {
     throw new Error(`${label} must be a valid HTTPS URL.`);
   }
-  if (parsed.protocol !== "https:" || parsed.username || parsed.password
-    || parsed.hash || (!allowQuery && parsed.search)) {
+  if (
+    parsed.protocol !== "https:" ||
+    parsed.username ||
+    parsed.password ||
+    parsed.hash ||
+    (!allowQuery && parsed.search)
+  ) {
     throw new Error(`${label} must be a trusted HTTPS URL.`);
   }
   return parsed;
 }
 
 function validateCiphertext(value) {
-  if (!(Buffer.isBuffer(value) || value instanceof Uint8Array)
-    || value.byteLength < 1 || value.byteLength > 16_384) {
+  if (
+    !(Buffer.isBuffer(value) || value instanceof Uint8Array) ||
+    value.byteLength < 1 ||
+    value.byteLength > 16_384
+  ) {
     throw new Error("KMS returned invalid encrypted transaction material.");
   }
   return Buffer.from(value);
 }
 
 function validateKeyReference(value) {
-  if (typeof value !== "string" || value.length < 1 || value.length > 500
-    || /[\u0000-\u0020\u007f]/.test(value)) {
+  if (
+    typeof value !== "string" ||
+    value.length < 1 ||
+    value.length > 500 ||
+    /[\u0000-\u0020\u007f]/.test(value)
+  ) {
     throw new Error("KMS returned an invalid encryption key reference.");
   }
   return value;
@@ -56,33 +66,51 @@ function validateKeyReference(value) {
  * its non-secret key reference, and a SHA-256 hash of state. Raw state,
  * nonce, and PKCE verifier are never persisted or audited.
  */
-export function createPostgresAdminOidcTransactionStore(pool, {
-  kms,
-  clientId,
-  issuer,
-  redirectUri,
-  authorizationEndpoint,
-  scope = "openid",
-  ttlSeconds = DEFAULT_TTL_SECONDS,
-  maxAuthenticationAgeSeconds = 300,
-  now = () => Math.floor(Date.now() / 1000),
-} = {}) {
-  if (!pool || typeof pool.connect !== "function"
-    || typeof kms?.encrypt !== "function" || typeof kms?.decrypt !== "function") {
+export function createPostgresAdminOidcTransactionStore(
+  pool,
+  {
+    kms,
+    clientId,
+    issuer,
+    redirectUri,
+    authorizationEndpoint,
+    scope = "openid",
+    ttlSeconds = DEFAULT_TTL_SECONDS,
+    maxAuthenticationAgeSeconds = 300,
+    now = () => Math.floor(Date.now() / 1000),
+  } = {},
+) {
+  if (
+    !pool ||
+    typeof pool.connect !== "function" ||
+    typeof kms?.encrypt !== "function" ||
+    typeof kms?.decrypt !== "function"
+  ) {
     throw new Error("PostgreSQL and authenticated-encryption KMS adapters are required.");
   }
-  if (typeof clientId !== "string" || clientId.length < 1 || clientId.length > 500
-    || /[\u0000-\u0020\u007f]/.test(clientId)) {
+  if (
+    typeof clientId !== "string" ||
+    clientId.length < 1 ||
+    clientId.length > 500 ||
+    /[\u0000-\u0020\u007f]/.test(clientId)
+  ) {
     throw new Error("OIDC client ID is invalid.");
   }
   trustedHttpsUrl(issuer, "OIDC issuer");
   trustedHttpsUrl(redirectUri, "OIDC redirect URI");
   trustedHttpsUrl(authorizationEndpoint, "OIDC authorization endpoint", { allowQuery: true });
-  if (!Number.isInteger(ttlSeconds) || ttlSeconds < 60 || ttlSeconds > MAX_TTL_SECONDS
-    || !Number.isInteger(maxAuthenticationAgeSeconds) || maxAuthenticationAgeSeconds < 60
-    || maxAuthenticationAgeSeconds > 900 || typeof now !== "function"
-    || typeof scope !== "string" || !scope.split(" ").includes("openid")
-    || /[\u0000-\u001f\u007f]/.test(scope)) {
+  if (
+    !Number.isInteger(ttlSeconds) ||
+    ttlSeconds < 60 ||
+    ttlSeconds > MAX_TTL_SECONDS ||
+    !Number.isInteger(maxAuthenticationAgeSeconds) ||
+    maxAuthenticationAgeSeconds < 60 ||
+    maxAuthenticationAgeSeconds > 900 ||
+    typeof now !== "function" ||
+    typeof scope !== "string" ||
+    !scope.split(" ").includes("openid") ||
+    /[\u0000-\u001f\u007f]/.test(scope)
+  ) {
     throw new Error("OIDC login transaction policy is invalid.");
   }
 
@@ -127,8 +155,15 @@ export function createPostgresAdminOidcTransactionStore(pool, {
              (id, state_hash, issuer, redirect_uri, encrypted_payload,
               encryption_key_reference, expires_at)
            VALUES ($1, $2, $3, $4, $5, $6, to_timestamp($7))`,
-          [id, stateHash, configuredIssuer, configuredRedirectUri,
-            ciphertext, keyReference, currentTime + ttlSeconds],
+          [
+            id,
+            stateHash,
+            configuredIssuer,
+            configuredRedirectUri,
+            ciphertext,
+            keyReference,
+            currentTime + ttlSeconds,
+          ],
         );
         await insertPostgresAuditEvent(client, {
           actorId: null,
@@ -139,7 +174,11 @@ export function createPostgresAdminOidcTransactionStore(pool, {
         });
         await client.query("COMMIT");
       } catch {
-        try { await client?.query("ROLLBACK"); } catch { /* sanitized failure */ }
+        try {
+          await client?.query("ROLLBACK");
+        } catch {
+          /* sanitized failure */
+        }
         throw new Error("OIDC login transaction persistence failed.");
       } finally {
         client?.release();
@@ -156,12 +195,20 @@ export function createPostgresAdminOidcTransactionStore(pool, {
       url.searchParams.set("nonce", nonce);
       url.searchParams.set("code_challenge", challenge);
       url.searchParams.set("code_challenge_method", "S256");
-      return Object.freeze({ state, authorizationUrl: url.toString(), expiresAt: new Date((currentTime + ttlSeconds) * 1000).toISOString() });
+      return Object.freeze({
+        state,
+        authorizationUrl: url.toString(),
+        expiresAt: new Date((currentTime + ttlSeconds) * 1000).toISOString(),
+      });
     },
 
     async consumeState({ stateHash, now: suppliedNow } = {}) {
-      if (typeof stateHash !== "string" || !HEX_SHA256.test(stateHash)
-        || !Number.isSafeInteger(suppliedNow) || suppliedNow < 1) {
+      if (
+        typeof stateHash !== "string" ||
+        !HEX_SHA256.test(stateHash) ||
+        !Number.isSafeInteger(suppliedNow) ||
+        suppliedNow < 1
+      ) {
         throw new Error("OIDC login state lookup input is invalid.");
       }
 
@@ -204,7 +251,11 @@ export function createPostgresAdminOidcTransactionStore(pool, {
         });
         await client.query("COMMIT");
       } catch {
-        try { await client?.query("ROLLBACK"); } catch { /* sanitized failure */ }
+        try {
+          await client?.query("ROLLBACK");
+        } catch {
+          /* sanitized failure */
+        }
         throw new Error("OIDC login transaction consumption failed.");
       } finally {
         client?.release();
@@ -228,9 +279,8 @@ export function createPostgresAdminOidcTransactionStore(pool, {
       }
       let payload;
       try {
-        const bytes = Buffer.isBuffer(plaintext) || plaintext instanceof Uint8Array
-          ? Buffer.from(plaintext)
-          : null;
+        const bytes =
+          Buffer.isBuffer(plaintext) || plaintext instanceof Uint8Array ? Buffer.from(plaintext) : null;
         if (!bytes || bytes.byteLength < 1 || bytes.byteLength > 4_096) throw new Error();
         payload = JSON.parse(bytes.toString("utf8"));
       } catch {

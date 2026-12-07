@@ -167,8 +167,10 @@ describe("administrative API client fail-closed behavior", () => {
     });
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
-    await expect(request("/v1/auth/logout", { method: "POST" }))
-      .rejects.toMatchObject({ name: "ApiError", status: 403 });
+    await expect(request("/v1/auth/logout", { method: "POST" })).rejects.toMatchObject({
+      name: "ApiError",
+      status: 403,
+    });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -187,9 +189,12 @@ describe("administrative API client fail-closed behavior", () => {
       cookie: "",
       querySelector: vi.fn(() => ({ content: "A".repeat(43) })),
     });
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(selected), {
-      status: 200, headers: { "content-type": "application/json" },
-    }));
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify(selected), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+    );
     vi.stubGlobal("fetch", fetchMock);
     await expect(selectAdminWorkspace(workspaceId)).resolves.toEqual(selected);
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
@@ -208,8 +213,10 @@ describe("administrative API client fail-closed behavior", () => {
     const { selectAdminWorkspace } = await import("./api");
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
-    await expect(selectAdminWorkspace("workspace-from-request"))
-      .rejects.toMatchObject({ name: "ApiError", status: 400 });
+    await expect(selectAdminWorkspace("workspace-from-request")).rejects.toMatchObject({
+      name: "ApiError",
+      status: 400,
+    });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 

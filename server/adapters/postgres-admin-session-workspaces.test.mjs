@@ -12,8 +12,11 @@ const membership = {
   role_key: "workspace_admin",
 };
 
-function createPool({ sessionRows = [{ id: "55555555-5555-4555-8555-555555555555" }],
-  membershipRows = [membership], failAudit = false } = {}) {
+function createPool({
+  sessionRows = [{ id: "55555555-5555-4555-8555-555555555555" }],
+  membershipRows = [membership],
+  failAudit = false,
+} = {}) {
   const calls = [];
   let released = false;
   const client = {
@@ -21,15 +24,19 @@ function createPool({ sessionRows = [{ id: "55555555-5555-4555-8555-555555555555
       calls.push({ sql, values });
       if (sql === "BEGIN" || sql === "COMMIT" || sql === "ROLLBACK") return { rows: [] };
       if (sql.includes("FROM control_plane.admin_sessions AS session")) return { rows: sessionRows };
-      if (sql.includes("FROM control_plane.tenant_workspace_memberships AS membership")) return { rows: membershipRows };
-      if (sql.includes("UPDATE control_plane.admin_sessions")) return { rows: [{ selected_workspace_id: workspaceId }] };
+      if (sql.includes("FROM control_plane.tenant_workspace_memberships AS membership"))
+        return { rows: membershipRows };
+      if (sql.includes("UPDATE control_plane.admin_sessions"))
+        return { rows: [{ selected_workspace_id: workspaceId }] };
       if (sql.includes("INSERT INTO control_plane.audit_events")) {
         if (failAudit) throw new Error("private audit database detail");
         return { rows: [{ id: "66666666-6666-4666-8666-666666666666", occurred_at: new Date() }] };
       }
-      throw new Error("Unexpected SQL in test: " + sql);
+      throw new Error(`Unexpected SQL in test: ${sql}`);
     }),
-    release() { released = true; },
+    release() {
+      released = true;
+    },
   };
   return {
     pool: { connect: vi.fn(async () => client) },
@@ -53,20 +60,21 @@ describe("PostgreSQL session-bound workspace selection", () => {
     });
     expect(Object.isFrozen(result)).toBe(true);
     expect(mock.calls[0].sql).toBe("BEGIN");
-    const sessionCall = mock.calls.find(call => call.sql.includes("FROM control_plane.admin_sessions AS session"));
-    expect(sessionCall.values).toEqual([
-      createHash("sha256").update(sessionId).digest("hex"),
-      actorId,
-    ]);
+    const sessionCall = mock.calls.find((call) =>
+      call.sql.includes("FROM control_plane.admin_sessions AS session"),
+    );
+    expect(sessionCall.values).toEqual([createHash("sha256").update(sessionId).digest("hex"), actorId]);
     expect(sessionCall.sql).toContain("session.revoked_at IS NULL");
     expect(sessionCall.sql).toContain("session.expires_at > clock_timestamp()");
     expect(sessionCall.sql).toContain("FOR UPDATE OF session, admin");
-    const membershipCall = mock.calls.find(call => call.sql.includes("FROM control_plane.tenant_workspace_memberships AS membership"));
+    const membershipCall = mock.calls.find((call) =>
+      call.sql.includes("FROM control_plane.tenant_workspace_memberships AS membership"),
+    );
     expect(membershipCall.values).toEqual([actorId, workspaceId]);
     expect(membershipCall.sql).toContain("membership.state = 'active'");
     expect(membershipCall.sql).toContain("tenant.state = 'active'");
     expect(membershipCall.sql).toContain("workspace.state = 'active'");
-    expect(mock.calls.some(call => call.sql.includes("INSERT INTO control_plane.audit_events"))).toBe(true);
+    expect(mock.calls.some((call) => call.sql.includes("INSERT INTO control_plane.audit_events"))).toBe(true);
     expect(mock.calls.at(-1).sql).toBe("COMMIT");
     expect(mock.wasReleased()).toBe(true);
   });
@@ -83,20 +91,25 @@ describe("PostgreSQL session-bound workspace selection", () => {
   it("fails closed when the session is expired, revoked, inactive or belongs to another administrator", async () => {
     const mock = createPool({ sessionRows: [] });
     const service = createPostgresAdminSessionWorkspaceService(mock.pool);
-    await expect(service.selectWorkspace({ sessionId, actorId, workspaceId }))
-      .rejects.toThrow("Administrative workspace selection failed.");
-    expect(mock.calls.some(call => call.sql.includes("tenant_workspace_memberships"))).toBe(false);
+    await expect(service.selectWorkspace({ sessionId, actorId, workspaceId })).rejects.toThrow(
+      "Administrative workspace selection failed.",
+    );
+    expect(mock.calls.some((call) => call.sql.includes("tenant_workspace_memberships"))).toBe(false);
     expect(mock.calls.at(-1).sql).toBe("ROLLBACK");
     expect(mock.wasReleased()).toBe(true);
   });
 
   it("rejects missing or ambiguous active membership without persisting selection", async () => {
-    for (const rows of [[], [membership, { ...membership, membership_id: "77777777-7777-4777-8777-777777777777" }]]) {
+    for (const rows of [
+      [],
+      [membership, { ...membership, membership_id: "77777777-7777-4777-8777-777777777777" }],
+    ]) {
       const mock = createPool({ membershipRows: rows });
       const service = createPostgresAdminSessionWorkspaceService(mock.pool);
-      await expect(service.selectWorkspace({ sessionId, actorId, workspaceId }))
-        .rejects.toThrow("Administrative workspace selection failed.");
-      expect(mock.calls.some(call => call.sql.includes("UPDATE control_plane.admin_sessions"))).toBe(false);
+      await expect(service.selectWorkspace({ sessionId, actorId, workspaceId })).rejects.toThrow(
+        "Administrative workspace selection failed.",
+      );
+      expect(mock.calls.some((call) => call.sql.includes("UPDATE control_plane.admin_sessions"))).toBe(false);
       expect(mock.calls.at(-1).sql).toBe("ROLLBACK");
     }
   });
@@ -104,9 +117,10 @@ describe("PostgreSQL session-bound workspace selection", () => {
   it("rolls back selection when immutable audit persistence fails", async () => {
     const mock = createPool({ failAudit: true });
     const service = createPostgresAdminSessionWorkspaceService(mock.pool);
-    await expect(service.selectWorkspace({ sessionId, actorId, workspaceId }))
-      .rejects.toThrow("Administrative workspace selection failed.");
-    expect(mock.calls.some(call => call.sql.includes("UPDATE control_plane.admin_sessions"))).toBe(true);
+    await expect(service.selectWorkspace({ sessionId, actorId, workspaceId })).rejects.toThrow(
+      "Administrative workspace selection failed.",
+    );
+    expect(mock.calls.some((call) => call.sql.includes("UPDATE control_plane.admin_sessions"))).toBe(true);
     expect(mock.calls.at(-1).sql).toBe("ROLLBACK");
     expect(mock.wasReleased()).toBe(true);
   });

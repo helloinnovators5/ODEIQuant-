@@ -11,9 +11,7 @@ const cookieName = "__Host-odei_admin_session";
 describe("administrative session cookie boundary", () => {
   it("serializes a host-only, HttpOnly, Secure, SameSite=Lax cookie with bounded lifetime", () => {
     const cookie = createAdminSessionCookie(sessionId, 900);
-    expect(cookie).toBe(
-      `${cookieName}=${sessionId}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=900`,
-    );
+    expect(cookie).toBe(`${cookieName}=${sessionId}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=900`);
     expect(cookie).not.toContain("Domain=");
   });
 

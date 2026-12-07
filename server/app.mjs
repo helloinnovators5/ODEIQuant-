@@ -78,11 +78,15 @@ function isCanonicalOpaqueToken(value) {
 }
 
 function readNamedCookie(cookieHeader, name) {
-  if (typeof cookieHeader !== "string" || cookieHeader.length > 8_192
-    || cookieHeader.split("").some(character => {
+  if (
+    typeof cookieHeader !== "string" ||
+    cookieHeader.length > 8_192 ||
+    cookieHeader.split("").some((character) => {
       const code = character.charCodeAt(0);
       return code <= 0x1f || code === 0x7f;
-    })) return null;
+    })
+  )
+    return null;
   let found = false;
   let value = null;
   for (const segment of cookieHeader.split(";")) {
@@ -110,25 +114,32 @@ function clearAdminSessionCookie() {
 }
 
 function localRedirectPath(value) {
-  return typeof value === "string" && value.startsWith("/")
-    && !value.startsWith("//") && !value.includes("?") && !value.includes("#")
-    && !value.split("").some(character => {
+  return (
+    typeof value === "string" &&
+    value.startsWith("/") &&
+    !value.startsWith("//") &&
+    !value.includes("?") &&
+    !value.includes("#") &&
+    !value.split("").some((character) => {
       const code = character.charCodeAt(0);
       return code === 0x5c || code <= 0x1f || code === 0x7f;
-    });
+    })
+  );
 }
 
 async function readCanonicalJsonObject(request, maximumBytes = 4_096) {
   const contentType = request.headers?.["content-type"];
-  const mediaType = typeof contentType === "string"
-    ? contentType.split(";")[0].trim().toLowerCase()
-    : "";
+  const mediaType = typeof contentType === "string" ? contentType.split(";")[0].trim().toLowerCase() : "";
   if (mediaType !== "application/json") throw new TypeError("A JSON request body is required.");
   const lengthHeader = request.headers?.["content-length"];
   if (lengthHeader !== undefined) {
     const declaredLength = Number(lengthHeader);
-    if (!Number.isSafeInteger(declaredLength) || declaredLength < 0
-      || String(declaredLength) !== lengthHeader || declaredLength > maximumBytes) {
+    if (
+      !Number.isSafeInteger(declaredLength) ||
+      declaredLength < 0 ||
+      String(declaredLength) !== lengthHeader ||
+      declaredLength > maximumBytes
+    ) {
       throw new RangeError("Request body exceeds the permitted size.");
     }
   }
@@ -143,12 +154,18 @@ async function readCanonicalJsonObject(request, maximumBytes = 4_096) {
   const source = Buffer.concat(chunks, total).toString("utf8");
   if (!source || source.length === 0) throw new TypeError("A JSON request body is required.");
   let value;
-  try { value = JSON.parse(source); } catch {
+  try {
+    value = JSON.parse(source);
+  } catch {
     throw new TypeError("Request body is not valid JSON.");
   }
-  if (!value || typeof value !== "object" || Array.isArray(value)
-    || Object.getPrototypeOf(value) !== Object.prototype
-    || JSON.stringify(value) !== source.trim()) {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    Object.getPrototypeOf(value) !== Object.prototype ||
+    JSON.stringify(value) !== source.trim()
+  ) {
     throw new TypeError("Request body must be a canonical JSON object.");
   }
   return value;
@@ -510,8 +527,20 @@ export function createAdminServer({
         );
         return;
       }
-      if (requestedHeaders.some((header) => !["authorization", "accept", "content-type", "x-odei-csrf-token"].includes(header))) {
-        sendJson(response, 400, { error: { code: "CORS_HEADER_NOT_ALLOWED", message: "A requested browser header is not allowed." } }, requestId, corsHeaders);
+      if (
+        requestedHeaders.some(
+          (header) => !["authorization", "accept", "content-type", "x-odei-csrf-token"].includes(header),
+        )
+      ) {
+        sendJson(
+          response,
+          400,
+          {
+            error: { code: "CORS_HEADER_NOT_ALLOWED", message: "A requested browser header is not allowed." },
+          },
+          requestId,
+          corsHeaders,
+        );
         return;
       }
 
@@ -561,26 +590,52 @@ export function createAdminServer({
     if (AUTH_PATHS.has(pathname)) {
       if (pathname === OIDC_START_PATH) {
         if (request.method !== "GET") {
-          sendJson(response, 405, { error: { code: "METHOD_NOT_ALLOWED", message: "Only GET is allowed." } }, requestId, {
-            ...corsHeaders, Allow: "GET", "Set-Cookie": clearOidcStateCookie(),
-          });
+          sendJson(
+            response,
+            405,
+            { error: { code: "METHOD_NOT_ALLOWED", message: "Only GET is allowed." } },
+            requestId,
+            {
+              ...corsHeaders,
+              Allow: "GET",
+              "Set-Cookie": clearOidcStateCookie(),
+            },
+          );
           return;
         }
-        if (typeof oidcLogin?.beginLogin !== "function"
-          || !Array.isArray(oidcLogin.authorizationOrigins)
-          || oidcLogin.authorizationOrigins.length < 1) {
-          sendJson(response, 503, { error: { code: "OIDC_LOGIN_UNAVAILABLE", message: "Administrative sign-in is not configured." } }, requestId, corsHeaders);
+        if (
+          typeof oidcLogin?.beginLogin !== "function" ||
+          !Array.isArray(oidcLogin.authorizationOrigins) ||
+          oidcLogin.authorizationOrigins.length < 1
+        ) {
+          sendJson(
+            response,
+            503,
+            {
+              error: { code: "OIDC_LOGIN_UNAVAILABLE", message: "Administrative sign-in is not configured." },
+            },
+            requestId,
+            corsHeaders,
+          );
           return;
         }
         let started;
         try {
           started = await oidcLogin.beginLogin();
         } catch {
-          sendJson(response, 503, { error: { code: "OIDC_LOGIN_UNAVAILABLE", message: "Administrative sign-in is unavailable." } }, requestId, corsHeaders);
+          sendJson(
+            response,
+            503,
+            { error: { code: "OIDC_LOGIN_UNAVAILABLE", message: "Administrative sign-in is unavailable." } },
+            requestId,
+            corsHeaders,
+          );
           return;
         }
         let authorizationUrl;
-        try { authorizationUrl = new URL(started?.authorizationUrl); } catch {
+        try {
+          authorizationUrl = new URL(started?.authorizationUrl);
+        } catch {
           authorizationUrl = null;
         }
         const state = started?.state;
@@ -593,37 +648,72 @@ export function createAdminServer({
         const challengeMethods = singleParameter("code_challenge_method");
         const nonces = singleParameter("nonce");
         const challenges = singleParameter("code_challenge");
-        if (!isCanonicalOpaqueToken(state)
-          || !authorizationUrl || authorizationUrl.protocol !== "https:"
-          || authorizationUrl.username || authorizationUrl.password || authorizationUrl.hash
-          || !oidcLogin.authorizationOrigins.includes(authorizationUrl.origin)
-          || stateParams.length !== 1 || stateParams[0] !== state
-          || responseTypes.length !== 1 || responseTypes[0] !== "code"
-          || clientIds.length !== 1 || !clientIds[0]
-          || redirectUris.length !== 1 || redirectUris[0] !== oidcLogin.redirectUri
-          || scopes.length !== 1 || !scopes[0].split(" ").includes("openid")
-          || challengeMethods.length !== 1 || challengeMethods[0] !== "S256"
-          || nonces.length !== 1 || !isCanonicalOpaqueToken(nonces[0])
-          || challenges.length !== 1 || !/^[A-Za-z0-9_-]{43}$/.test(challenges[0])) {
+        if (
+          !isCanonicalOpaqueToken(state) ||
+          !authorizationUrl ||
+          authorizationUrl.protocol !== "https:" ||
+          authorizationUrl.username ||
+          authorizationUrl.password ||
+          authorizationUrl.hash ||
+          !oidcLogin.authorizationOrigins.includes(authorizationUrl.origin) ||
+          stateParams.length !== 1 ||
+          stateParams[0] !== state ||
+          responseTypes.length !== 1 ||
+          responseTypes[0] !== "code" ||
+          clientIds.length !== 1 ||
+          !clientIds[0] ||
+          redirectUris.length !== 1 ||
+          redirectUris[0] !== oidcLogin.redirectUri ||
+          scopes.length !== 1 ||
+          !scopes[0].split(" ").includes("openid") ||
+          challengeMethods.length !== 1 ||
+          challengeMethods[0] !== "S256" ||
+          nonces.length !== 1 ||
+          !isCanonicalOpaqueToken(nonces[0]) ||
+          challenges.length !== 1 ||
+          !/^[A-Za-z0-9_-]{43}$/.test(challenges[0])
+        ) {
           const recorded = await recordAdminAttempt(
-            auditWriter, null, pathname, requestId,
-            "admin.oidc.login.start_failed", "failure", { reason: "invalid_authorization_request" },
+            auditWriter,
+            null,
+            pathname,
+            requestId,
+            "admin.oidc.login.start_failed",
+            "failure",
+            { reason: "invalid_authorization_request" },
           );
           if (!recorded) {
             auditUnavailable(response, requestId, corsHeaders);
             return;
           }
-          sendJson(response, 503, { error: { code: "OIDC_LOGIN_UNAVAILABLE", message: "Administrative sign-in is unavailable." } }, requestId, corsHeaders);
+          sendJson(
+            response,
+            503,
+            { error: { code: "OIDC_LOGIN_UNAVAILABLE", message: "Administrative sign-in is unavailable." } },
+            requestId,
+            corsHeaders,
+          );
           return;
         }
         const maxAge = cookieAge(started.expiresAt, 600);
         if (maxAge < 1) {
-          sendJson(response, 503, { error: { code: "OIDC_LOGIN_UNAVAILABLE", message: "Administrative sign-in is unavailable." } }, requestId, corsHeaders);
+          sendJson(
+            response,
+            503,
+            { error: { code: "OIDC_LOGIN_UNAVAILABLE", message: "Administrative sign-in is unavailable." } },
+            requestId,
+            corsHeaders,
+          );
           return;
         }
         const recorded = await recordAdminAttempt(
-          auditWriter, null, pathname, requestId,
-          "admin.oidc.login.started", "accepted", {},
+          auditWriter,
+          null,
+          pathname,
+          requestId,
+          "admin.oidc.login.started",
+          "accepted",
+          {},
         );
         if (!recorded) {
           auditUnavailable(response, requestId, corsHeaders);
@@ -646,48 +736,88 @@ export function createAdminServer({
 
       if (pathname === OIDC_CALLBACK_PATH) {
         if (request.method !== "GET") {
-          sendJson(response, 405, { error: { code: "METHOD_NOT_ALLOWED", message: "Only GET is allowed." } }, requestId, {
-            Allow: "GET", "Set-Cookie": clearOidcStateCookie(),
-          });
+          sendJson(
+            response,
+            405,
+            { error: { code: "METHOD_NOT_ALLOWED", message: "Only GET is allowed." } },
+            requestId,
+            {
+              Allow: "GET",
+              "Set-Cookie": clearOidcStateCookie(),
+            },
+          );
           return;
         }
         if (typeof oidcLogin?.callback?.handle !== "function") {
-          sendJson(response, 503, { error: { code: "OIDC_LOGIN_UNAVAILABLE", message: "Administrative sign-in is not configured." } }, requestId, {
-            "Set-Cookie": clearOidcStateCookie(),
-          });
+          sendJson(
+            response,
+            503,
+            {
+              error: { code: "OIDC_LOGIN_UNAVAILABLE", message: "Administrative sign-in is not configured." },
+            },
+            requestId,
+            {
+              "Set-Cookie": clearOidcStateCookie(),
+            },
+          );
           return;
         }
         const stateValues = searchParams.getAll("state");
         const cookieState = readNamedCookie(request.headers.cookie, OIDC_STATE_COOKIE);
-        if (stateValues.length !== 1 || !isCanonicalOpaqueToken(stateValues[0])
-          || !isCanonicalOpaqueToken(cookieState)) {
+        if (
+          stateValues.length !== 1 ||
+          !isCanonicalOpaqueToken(stateValues[0]) ||
+          !isCanonicalOpaqueToken(cookieState)
+        ) {
           const recorded = await recordAdminAttempt(
-            auditWriter, null, pathname, requestId,
-            "admin.oidc.callback.denied", "denied", { reason: "browser_state_binding_missing" },
+            auditWriter,
+            null,
+            pathname,
+            requestId,
+            "admin.oidc.callback.denied",
+            "denied",
+            { reason: "browser_state_binding_missing" },
           );
           if (!recorded) {
             auditUnavailable(response, requestId, { "Set-Cookie": clearOidcStateCookie() });
             return;
           }
-          sendJson(response, 401, { error: { code: "OIDC_STATE_INVALID", message: "Sign-in could not be verified. Start again." } }, requestId, {
-            "Set-Cookie": clearOidcStateCookie(),
-          });
+          sendJson(
+            response,
+            401,
+            { error: { code: "OIDC_STATE_INVALID", message: "Sign-in could not be verified. Start again." } },
+            requestId,
+            {
+              "Set-Cookie": clearOidcStateCookie(),
+            },
+          );
           return;
         }
         const expectedState = Buffer.from(cookieState, "base64url");
         const suppliedState = Buffer.from(stateValues[0], "base64url");
         if (expectedState.length !== suppliedState.length || !timingSafeEqual(expectedState, suppliedState)) {
           const recorded = await recordAdminAttempt(
-            auditWriter, null, pathname, requestId,
-            "admin.oidc.callback.denied", "denied", { reason: "browser_state_binding_mismatch" },
+            auditWriter,
+            null,
+            pathname,
+            requestId,
+            "admin.oidc.callback.denied",
+            "denied",
+            { reason: "browser_state_binding_mismatch" },
           );
           if (!recorded) {
             auditUnavailable(response, requestId, { "Set-Cookie": clearOidcStateCookie() });
             return;
           }
-          sendJson(response, 401, { error: { code: "OIDC_STATE_INVALID", message: "Sign-in could not be verified. Start again." } }, requestId, {
-            "Set-Cookie": clearOidcStateCookie(),
-          });
+          sendJson(
+            response,
+            401,
+            { error: { code: "OIDC_STATE_INVALID", message: "Sign-in could not be verified. Start again." } },
+            requestId,
+            {
+              "Set-Cookie": clearOidcStateCookie(),
+            },
+          );
           return;
         }
         let callbackResult;
@@ -704,34 +834,68 @@ export function createAdminServer({
         const csrfToken = callbackResult?.body?.csrfToken;
         const redirectTo = callbackResult?.body?.redirectTo;
         const maxAge = cookieAge(callbackResult?.body?.expiresAt);
-        if (callbackResult?.status !== 200 || typeof sessionCookie !== "string"
-          || !sessionCookie.startsWith("__Host-odei_admin_session=")
-          || !sessionCookie.includes("; HttpOnly") || !sessionCookie.includes("; Secure")
-          || !sessionCookie.includes("; SameSite=Lax")
-          || !isCanonicalOpaqueToken(csrfToken) || !localRedirectPath(redirectTo)
-          || maxAge < 1) {
+        if (
+          callbackResult?.status !== 200 ||
+          typeof sessionCookie !== "string" ||
+          !sessionCookie.startsWith("__Host-odei_admin_session=") ||
+          !sessionCookie.includes("; HttpOnly") ||
+          !sessionCookie.includes("; Secure") ||
+          !sessionCookie.includes("; SameSite=Lax") ||
+          !isCanonicalOpaqueToken(csrfToken) ||
+          !localRedirectPath(redirectTo) ||
+          maxAge < 1
+        ) {
           const status = [400, 401, 403].includes(callbackResult?.status) ? callbackResult.status : 503;
           const recorded = await recordAdminAttempt(
-            auditWriter, null, pathname, requestId,
-            "admin.oidc.callback.failed", status === 401 || status === 403 ? "denied" : "failure", {},
+            auditWriter,
+            null,
+            pathname,
+            requestId,
+            "admin.oidc.callback.failed",
+            status === 401 || status === 403 ? "denied" : "failure",
+            {},
           );
           if (!recorded) {
             auditUnavailable(response, requestId, { "Set-Cookie": clearOidcStateCookie() });
             return;
           }
-          sendJson(response, status, { error: { code: "OIDC_CALLBACK_FAILED", message: "Administrative sign-in could not be completed." } }, requestId, {
-            "Set-Cookie": clearOidcStateCookie(),
-          });
+          sendJson(
+            response,
+            status,
+            {
+              error: {
+                code: "OIDC_CALLBACK_FAILED",
+                message: "Administrative sign-in could not be completed.",
+              },
+            },
+            requestId,
+            {
+              "Set-Cookie": clearOidcStateCookie(),
+            },
+          );
           return;
         }
         const recorded = await recordAdminAttempt(
-          auditWriter, null, pathname, requestId,
-          "admin.oidc.callback.succeeded", "success", {},
+          auditWriter,
+          null,
+          pathname,
+          requestId,
+          "admin.oidc.callback.succeeded",
+          "success",
+          {},
         );
         if (!recorded) {
-          sendJson(response, 503, { error: { code: "AUDIT_UNAVAILABLE", message: "Administrative audit recording is unavailable." } }, requestId, {
-            "Set-Cookie": clearOidcStateCookie(),
-          });
+          sendJson(
+            response,
+            503,
+            {
+              error: { code: "AUDIT_UNAVAILABLE", message: "Administrative audit recording is unavailable." },
+            },
+            requestId,
+            {
+              "Set-Cookie": clearOidcStateCookie(),
+            },
+          );
           return;
         }
         response.writeHead(303, {
@@ -755,126 +919,340 @@ export function createAdminServer({
 
       if (pathname === WORKSPACE_SELECTION_PATH) {
         if (request.method !== "POST") {
-          sendJson(response, 405, { error: { code: "METHOD_NOT_ALLOWED", message: "Only POST is allowed." } }, requestId, {
-            ...corsHeaders, Allow: "POST",
-          });
+          sendJson(
+            response,
+            405,
+            { error: { code: "METHOD_NOT_ALLOWED", message: "Only POST is allowed." } },
+            requestId,
+            {
+              ...corsHeaders,
+              Allow: "POST",
+            },
+          );
           return;
         }
-        if (typeof sessionSecurity?.authenticate !== "function"
-          || typeof sessionSecurity?.verifyMutationCsrf !== "function"
-          || typeof sessionSecurity?.selectWorkspace !== "function") {
-          sendJson(response, 503, { error: { code: "SESSION_SECURITY_UNAVAILABLE", message: "Administrative workspace selection is unavailable." } }, requestId, corsHeaders);
+        if (
+          typeof sessionSecurity?.authenticate !== "function" ||
+          typeof sessionSecurity?.verifyMutationCsrf !== "function" ||
+          typeof sessionSecurity?.selectWorkspace !== "function"
+        ) {
+          sendJson(
+            response,
+            503,
+            {
+              error: {
+                code: "SESSION_SECURITY_UNAVAILABLE",
+                message: "Administrative workspace selection is unavailable.",
+              },
+            },
+            requestId,
+            corsHeaders,
+          );
           return;
         }
         let principal;
-        try { principal = await sessionSecurity.authenticate(request); } catch {
-          sendJson(response, 503, { error: { code: "SESSION_SECURITY_UNAVAILABLE", message: "Administrative session security is unavailable." } }, requestId, corsHeaders);
+        try {
+          principal = await sessionSecurity.authenticate(request);
+        } catch {
+          sendJson(
+            response,
+            503,
+            {
+              error: {
+                code: "SESSION_SECURITY_UNAVAILABLE",
+                message: "Administrative session security is unavailable.",
+              },
+            },
+            requestId,
+            corsHeaders,
+          );
           return;
         }
         if (!principal) {
-          sendJson(response, 401, { error: { code: "UNAUTHORIZED", message: "An active administrative session is required." } }, requestId, corsHeaders);
+          sendJson(
+            response,
+            401,
+            { error: { code: "UNAUTHORIZED", message: "An active administrative session is required." } },
+            requestId,
+            corsHeaders,
+          );
           return;
         }
         let csrfValid = false;
-        try { csrfValid = await sessionSecurity.verifyMutationCsrf(request, principal) === true; } catch {
-          sendJson(response, 503, { error: { code: "SESSION_SECURITY_UNAVAILABLE", message: "Administrative session security is unavailable." } }, requestId, corsHeaders);
+        try {
+          csrfValid = (await sessionSecurity.verifyMutationCsrf(request, principal)) === true;
+        } catch {
+          sendJson(
+            response,
+            503,
+            {
+              error: {
+                code: "SESSION_SECURITY_UNAVAILABLE",
+                message: "Administrative session security is unavailable.",
+              },
+            },
+            requestId,
+            corsHeaders,
+          );
           return;
         }
         if (!csrfValid) {
-          sendJson(response, 403, { error: { code: "CSRF_INVALID", message: "Administrative session protection failed." } }, requestId, corsHeaders);
+          sendJson(
+            response,
+            403,
+            { error: { code: "CSRF_INVALID", message: "Administrative session protection failed." } },
+            requestId,
+            corsHeaders,
+          );
           return;
         }
         let body;
-        try { body = await readCanonicalJsonObject(request); } catch (error) {
+        try {
+          body = await readCanonicalJsonObject(request);
+        } catch (error) {
           const status = error instanceof RangeError ? 413 : error instanceof TypeError ? 400 : 400;
-          sendJson(response, status, { error: { code: "BAD_REQUEST", message: "Workspace selection request is invalid." } }, requestId, corsHeaders);
+          sendJson(
+            response,
+            status,
+            { error: { code: "BAD_REQUEST", message: "Workspace selection request is invalid." } },
+            requestId,
+            corsHeaders,
+          );
           return;
         }
-        if (Object.keys(body).length !== 1 || typeof body.workspaceId !== "string"
-          || !ADMIN_USER_ID.test(body.workspaceId)) {
-          sendJson(response, 400, { error: { code: "BAD_REQUEST", message: "Only a valid workspaceId may be supplied." } }, requestId, corsHeaders);
+        if (
+          Object.keys(body).length !== 1 ||
+          typeof body.workspaceId !== "string" ||
+          !ADMIN_USER_ID.test(body.workspaceId)
+        ) {
+          sendJson(
+            response,
+            400,
+            { error: { code: "BAD_REQUEST", message: "Only a valid workspaceId may be supplied." } },
+            requestId,
+            corsHeaders,
+          );
           return;
         }
         let selected;
-        try { selected = await sessionSecurity.selectWorkspace(principal, body.workspaceId); } catch {
-          sendJson(response, 503, { error: { code: "WORKSPACE_SELECTION_UNAVAILABLE", message: "Workspace selection could not be completed." } }, requestId, corsHeaders);
+        try {
+          selected = await sessionSecurity.selectWorkspace(principal, body.workspaceId);
+        } catch {
+          sendJson(
+            response,
+            503,
+            {
+              error: {
+                code: "WORKSPACE_SELECTION_UNAVAILABLE",
+                message: "Workspace selection could not be completed.",
+              },
+            },
+            requestId,
+            corsHeaders,
+          );
           return;
         }
         if (!selected) {
-          sendJson(response, 403, { error: { code: "WORKSPACE_ACCESS_DENIED", message: "An active workspace membership is required." } }, requestId, corsHeaders);
+          sendJson(
+            response,
+            403,
+            {
+              error: {
+                code: "WORKSPACE_ACCESS_DENIED",
+                message: "An active workspace membership is required.",
+              },
+            },
+            requestId,
+            corsHeaders,
+          );
           return;
         }
-        sendJson(response, 200, {
-          tenantId: selected.tenantId,
-          workspaceId: selected.workspaceId,
-          membershipId: selected.membershipId,
-          role: selected.role,
-        }, requestId, corsHeaders);
+        sendJson(
+          response,
+          200,
+          {
+            tenantId: selected.tenantId,
+            workspaceId: selected.workspaceId,
+            membershipId: selected.membershipId,
+            role: selected.role,
+          },
+          requestId,
+          corsHeaders,
+        );
         return;
       }
 
       if (pathname === LOGOUT_PATH) {
         if (request.method !== "POST") {
-          sendJson(response, 405, { error: { code: "METHOD_NOT_ALLOWED", message: "Only POST is allowed." } }, requestId, {
-            ...corsHeaders, Allow: "POST",
-          });
+          sendJson(
+            response,
+            405,
+            { error: { code: "METHOD_NOT_ALLOWED", message: "Only POST is allowed." } },
+            requestId,
+            {
+              ...corsHeaders,
+              Allow: "POST",
+            },
+          );
           return;
         }
-        if (typeof sessionSecurity?.authenticate !== "function"
-          || typeof sessionSecurity?.verifyMutationCsrf !== "function"
-          || typeof sessionSecurity?.revokeCurrentSession !== "function") {
-          sendJson(response, 503, { error: { code: "SESSION_SECURITY_UNAVAILABLE", message: "Administrative session security is unavailable." } }, requestId, corsHeaders);
+        if (
+          typeof sessionSecurity?.authenticate !== "function" ||
+          typeof sessionSecurity?.verifyMutationCsrf !== "function" ||
+          typeof sessionSecurity?.revokeCurrentSession !== "function"
+        ) {
+          sendJson(
+            response,
+            503,
+            {
+              error: {
+                code: "SESSION_SECURITY_UNAVAILABLE",
+                message: "Administrative session security is unavailable.",
+              },
+            },
+            requestId,
+            corsHeaders,
+          );
           return;
         }
-        if ((request.headers["content-length"] && request.headers["content-length"] !== "0")
-          || request.headers["transfer-encoding"]) {
-          sendJson(response, 400, { error: { code: "BAD_REQUEST", message: "Logout does not accept a request body." } }, requestId, corsHeaders);
+        if (
+          (request.headers["content-length"] && request.headers["content-length"] !== "0") ||
+          request.headers["transfer-encoding"]
+        ) {
+          sendJson(
+            response,
+            400,
+            { error: { code: "BAD_REQUEST", message: "Logout does not accept a request body." } },
+            requestId,
+            corsHeaders,
+          );
           return;
         }
         let principal;
-        try { principal = await sessionSecurity.authenticate(request); } catch {
-          sendJson(response, 503, { error: { code: "SESSION_SECURITY_UNAVAILABLE", message: "Administrative session security is unavailable." } }, requestId, corsHeaders);
+        try {
+          principal = await sessionSecurity.authenticate(request);
+        } catch {
+          sendJson(
+            response,
+            503,
+            {
+              error: {
+                code: "SESSION_SECURITY_UNAVAILABLE",
+                message: "Administrative session security is unavailable.",
+              },
+            },
+            requestId,
+            corsHeaders,
+          );
           return;
         }
         if (!principal) {
-          sendJson(response, 401, { error: { code: "UNAUTHORIZED", message: "An active administrative session is required." } }, requestId, {
-            ...corsHeaders, "Set-Cookie": [clearAdminSessionCookie(), clearAdminCsrfCookie()],
-          });
+          sendJson(
+            response,
+            401,
+            { error: { code: "UNAUTHORIZED", message: "An active administrative session is required." } },
+            requestId,
+            {
+              ...corsHeaders,
+              "Set-Cookie": [clearAdminSessionCookie(), clearAdminCsrfCookie()],
+            },
+          );
           return;
         }
         let csrfValid = false;
-        try { csrfValid = await sessionSecurity.verifyMutationCsrf(request, principal) === true; } catch {
-          sendJson(response, 503, { error: { code: "SESSION_SECURITY_UNAVAILABLE", message: "Administrative session security is unavailable." } }, requestId, corsHeaders);
+        try {
+          csrfValid = (await sessionSecurity.verifyMutationCsrf(request, principal)) === true;
+        } catch {
+          sendJson(
+            response,
+            503,
+            {
+              error: {
+                code: "SESSION_SECURITY_UNAVAILABLE",
+                message: "Administrative session security is unavailable.",
+              },
+            },
+            requestId,
+            corsHeaders,
+          );
           return;
         }
         if (!csrfValid) {
-          const recorded = await recordAdminAttempt(auditWriter, principal, pathname, requestId,
-            "admin.session.logout.denied", "denied", { reason: "csrf_validation_failed" });
+          const recorded = await recordAdminAttempt(
+            auditWriter,
+            principal,
+            pathname,
+            requestId,
+            "admin.session.logout.denied",
+            "denied",
+            { reason: "csrf_validation_failed" },
+          );
           if (!recorded) {
             auditUnavailable(response, requestId, corsHeaders);
             return;
           }
-          sendJson(response, 403, { error: { code: "CSRF_INVALID", message: "Administrative session protection failed." } }, requestId, corsHeaders);
+          sendJson(
+            response,
+            403,
+            { error: { code: "CSRF_INVALID", message: "Administrative session protection failed." } },
+            requestId,
+            corsHeaders,
+          );
           return;
         }
         let revoked = false;
-        try { revoked = await sessionSecurity.revokeCurrentSession(principal) === true; } catch {
-          sendJson(response, 503, { error: { code: "SESSION_REVOCATION_UNAVAILABLE", message: "Administrative session revocation is unavailable." } }, requestId, corsHeaders);
+        try {
+          revoked = (await sessionSecurity.revokeCurrentSession(principal)) === true;
+        } catch {
+          sendJson(
+            response,
+            503,
+            {
+              error: {
+                code: "SESSION_REVOCATION_UNAVAILABLE",
+                message: "Administrative session revocation is unavailable.",
+              },
+            },
+            requestId,
+            corsHeaders,
+          );
           return;
         }
         if (!revoked) {
-          sendJson(response, 401, { error: { code: "SESSION_NOT_ACTIVE", message: "Administrative session is no longer active." } }, requestId, {
-            ...corsHeaders, "Set-Cookie": [clearAdminSessionCookie(), clearAdminCsrfCookie()],
-          });
+          sendJson(
+            response,
+            401,
+            { error: { code: "SESSION_NOT_ACTIVE", message: "Administrative session is no longer active." } },
+            requestId,
+            {
+              ...corsHeaders,
+              "Set-Cookie": [clearAdminSessionCookie(), clearAdminCsrfCookie()],
+            },
+          );
           return;
         }
-        const recorded = await recordAdminAttempt(auditWriter, principal, pathname, requestId,
-          "admin.session.logout.succeeded", "success", {});
+        const recorded = await recordAdminAttempt(
+          auditWriter,
+          principal,
+          pathname,
+          requestId,
+          "admin.session.logout.succeeded",
+          "success",
+          {},
+        );
         if (!recorded) {
-          sendJson(response, 503, { error: { code: "AUDIT_UNAVAILABLE", message: "Administrative audit recording is unavailable." } }, requestId, {
-            ...corsHeaders,
-            "Set-Cookie": [clearAdminSessionCookie(), clearAdminCsrfCookie()],
-          });
+          sendJson(
+            response,
+            503,
+            {
+              error: { code: "AUDIT_UNAVAILABLE", message: "Administrative audit recording is unavailable." },
+            },
+            requestId,
+            {
+              ...corsHeaders,
+              "Set-Cookie": [clearAdminSessionCookie(), clearAdminCsrfCookie()],
+            },
+          );
           return;
         }
         response.writeHead(204, {

@@ -1,9 +1,4 @@
-import {
-  createHash,
-  randomBytes,
-  randomUUID,
-  timingSafeEqual,
-} from "node:crypto";
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { insertPostgresAuditEvent } from "./postgres-audit.mjs";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -34,20 +29,37 @@ function validateIdentity({ adminUserId, issuer, subject, authTime, mfaContext }
   if (typeof adminUserId !== "string" || !UUID.test(adminUserId)) {
     throw new Error("Administrative session user ID must be a UUID.");
   }
-  if (typeof issuer !== "string" || issuer.length < 1 || issuer.length > 500
-    || !issuer.startsWith("https://") || /[\u0000-\u0020]/.test(issuer)) {
+  if (
+    typeof issuer !== "string" ||
+    issuer.length < 1 ||
+    issuer.length > 500 ||
+    !issuer.startsWith("https://") ||
+    /[\u0000-\u0020]/.test(issuer)
+  ) {
     throw new Error("Administrative session issuer is invalid.");
   }
-  if (typeof subject !== "string" || subject.length < 1 || subject.length > 255
-    || /[\u0000-\u001f]/.test(subject)) {
+  if (
+    typeof subject !== "string" ||
+    subject.length < 1 ||
+    subject.length > 255 ||
+    /[\u0000-\u001f]/.test(subject)
+  ) {
     throw new Error("Administrative session subject is invalid.");
   }
-  if (typeof authTime !== "number" || !Number.isSafeInteger(authTime)
-    || authTime < 1 || authTime > Math.floor(Date.now() / 1000) + 30) {
+  if (
+    typeof authTime !== "number" ||
+    !Number.isSafeInteger(authTime) ||
+    authTime < 1 ||
+    authTime > Math.floor(Date.now() / 1000) + 30
+  ) {
     throw new Error("Administrative session authentication time is invalid.");
   }
-  if (typeof mfaContext !== "string" || mfaContext.length < 1 || mfaContext.length > 256
-    || /[\u0000-\u001f]/.test(mfaContext)) {
+  if (
+    typeof mfaContext !== "string" ||
+    mfaContext.length < 1 ||
+    mfaContext.length > 256 ||
+    /[\u0000-\u001f]/.test(mfaContext)
+  ) {
     throw new Error("Administrative session MFA context is invalid.");
   }
 }
@@ -73,19 +85,25 @@ function mapSession(row) {
  * The caller must provide identity metadata only after trusted OIDC/MFA
  * validation. Raw credentials are returned once and never persisted or audited.
  */
-export function createPostgresAdminSessionService(pool, {
-  idleTimeoutSeconds = 900,
-  absoluteTimeoutSeconds = 28_800,
-  maxAuthenticationAgeSeconds = 300,
-} = {}) {
+export function createPostgresAdminSessionService(
+  pool,
+  { idleTimeoutSeconds = 900, absoluteTimeoutSeconds = 28_800, maxAuthenticationAgeSeconds = 300 } = {},
+) {
   if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
     throw new Error("A PostgreSQL pool with connect() and query() is required.");
   }
-  if (!Number.isInteger(idleTimeoutSeconds) || idleTimeoutSeconds < 60 || idleTimeoutSeconds > 3_600
-    || !Number.isInteger(absoluteTimeoutSeconds) || absoluteTimeoutSeconds < 300
-    || absoluteTimeoutSeconds > 43_200 || idleTimeoutSeconds > absoluteTimeoutSeconds
-    || !Number.isInteger(maxAuthenticationAgeSeconds) || maxAuthenticationAgeSeconds < 60
-    || maxAuthenticationAgeSeconds > 900) {
+  if (
+    !Number.isInteger(idleTimeoutSeconds) ||
+    idleTimeoutSeconds < 60 ||
+    idleTimeoutSeconds > 3_600 ||
+    !Number.isInteger(absoluteTimeoutSeconds) ||
+    absoluteTimeoutSeconds < 300 ||
+    absoluteTimeoutSeconds > 43_200 ||
+    idleTimeoutSeconds > absoluteTimeoutSeconds ||
+    !Number.isInteger(maxAuthenticationAgeSeconds) ||
+    maxAuthenticationAgeSeconds < 60 ||
+    maxAuthenticationAgeSeconds > 900
+  ) {
     throw new Error("Administrative session timeout policy is invalid.");
   }
 
@@ -118,10 +136,16 @@ export function createPostgresAdminSessionService(pool, {
            RETURNING id, admin_user_id, issuer, external_subject, auth_time,
                      mfa_context, selected_workspace_id, created_at, last_seen_at, idle_expires_at, expires_at`,
           [
-            id, identity.issuer, digest(sessionId), digest(csrfToken),
-            new Date(identity.authTime * 1000), identity.mfaContext,
-            idleTimeoutSeconds, absoluteTimeoutSeconds,
-            identity.adminUserId, identity.subject,
+            id,
+            identity.issuer,
+            digest(sessionId),
+            digest(csrfToken),
+            new Date(identity.authTime * 1000),
+            identity.mfaContext,
+            idleTimeoutSeconds,
+            absoluteTimeoutSeconds,
+            identity.adminUserId,
+            identity.subject,
           ],
         );
         const row = result.rows[0];
@@ -141,7 +165,11 @@ export function createPostgresAdminSessionService(pool, {
         await client.query("COMMIT");
         return { sessionId, csrfToken, session: mapSession(row) };
       } catch {
-        try { await client?.query("ROLLBACK"); } catch { /* preserve sanitized failure */ }
+        try {
+          await client?.query("ROLLBACK");
+        } catch {
+          /* preserve sanitized failure */
+        }
         throw new Error("Administrative session creation failed.");
       } finally {
         client?.release();
@@ -209,8 +237,7 @@ export function createPostgresAdminSessionService(pool, {
 
     async revokeSession({ sessionId, actorId, reason }) {
       validateOpaqueToken(sessionId, "Session identifier");
-      if (typeof actorId !== "string" || !UUID.test(actorId)
-        || !REVOCATION_REASONS.has(reason)) {
+      if (typeof actorId !== "string" || !UUID.test(actorId) || !REVOCATION_REASONS.has(reason)) {
         throw new Error("Administrative session revocation input is invalid.");
       }
 
@@ -248,7 +275,11 @@ export function createPostgresAdminSessionService(pool, {
         await client.query("COMMIT");
         return true;
       } catch {
-        try { await client?.query("ROLLBACK"); } catch { /* preserve sanitized failure */ }
+        try {
+          await client?.query("ROLLBACK");
+        } catch {
+          /* preserve sanitized failure */
+        }
         throw new Error("Administrative session revocation failed.");
       } finally {
         client?.release();

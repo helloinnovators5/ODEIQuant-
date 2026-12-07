@@ -32,13 +32,21 @@ export function createAdminOidcRuntimeLogin({
   callbackPath = "/v1/auth/oidc/callback",
   redirectTo = "/admin",
 } = {}) {
-  if (!pool || typeof pool.connect !== "function"
-    || typeof pool.query !== "function"
-    || !sessionBootstrap || typeof sessionBootstrap.establish !== "function"
-    || !Array.isArray(allowedOrigins) || allowedOrigins.length < 1
-    || typeof kms?.encrypt !== "function" || typeof kms?.decrypt !== "function"
-    || typeof clientSecretProvider?.getSecret !== "function") {
-    throw new Error("PostgreSQL, session bootstrap, trusted origins, KMS and client-secret providers are required.");
+  if (
+    !pool ||
+    typeof pool.connect !== "function" ||
+    typeof pool.query !== "function" ||
+    !sessionBootstrap ||
+    typeof sessionBootstrap.establish !== "function" ||
+    !Array.isArray(allowedOrigins) ||
+    allowedOrigins.length < 1 ||
+    typeof kms?.encrypt !== "function" ||
+    typeof kms?.decrypt !== "function" ||
+    typeof clientSecretProvider?.getSecret !== "function"
+  ) {
+    throw new Error(
+      "PostgreSQL, session bootstrap, trusted origins, KMS and client-secret providers are required.",
+    );
   }
 
   const transactionStore = createPostgresAdminOidcTransactionStore(pool, {

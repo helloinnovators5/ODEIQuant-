@@ -100,9 +100,11 @@ describe("server runtime wiring", () => {
     expect((await admin.json()).error.code).toBe("AUTHENTICATION_UNAVAILABLE");
 
     expect(lastPool.options.connectionString).toBe("postgres://odei:server-only-secret@127.0.0.1:5432/odei");
-    const authenticationFailureEvents = lastPool.events.filter((event) =>
-      event.sql.includes("INSERT INTO control_plane.audit_events")
-      && event.values[2] === "admin.authentication.failed");
+    const authenticationFailureEvents = lastPool.events.filter(
+      (event) =>
+        event.sql.includes("INSERT INTO control_plane.audit_events") &&
+        event.values[2] === "admin.authentication.failed",
+    );
     // Both the cookie-bearing request and the subsequent cookie-free request
     // fail closed and produce their own audit record.
     expect(authenticationFailureEvents).toHaveLength(2);
@@ -176,7 +178,7 @@ describe("server runtime wiring", () => {
       authorizationOrigins: ["https://identity.example.test"],
       redirectUri: "https://admin.odeiquant.example/v1/auth/oidc/callback",
     };
-    const factory = vi.fn(dependencies => {
+    const factory = vi.fn((dependencies) => {
       expect(dependencies.pool).toBe(lastPool);
       expect(dependencies.sessionBootstrap).toBeDefined();
       expect(dependencies.sessionSecurity).toBeDefined();
@@ -196,11 +198,13 @@ describe("server runtime wiring", () => {
   });
 
   it("rejects simultaneous OIDC login instance and factory injection", () => {
-    expect(() => createServerRuntime({
-      env: {},
-      oidcLogin: {},
-      oidcLoginFactory: () => ({}),
-    })).toThrow(/either an OIDC login adapter or an OIDC login factory/);
+    expect(() =>
+      createServerRuntime({
+        env: {},
+        oidcLogin: {},
+        oidcLoginFactory: () => ({}),
+      }),
+    ).toThrow(/either an OIDC login adapter or an OIDC login factory/);
   });
 
   it("requires a complete database-backed OIDC configuration and explicit MFA policy", () => {
@@ -246,14 +250,16 @@ describe("server runtime wiring", () => {
   });
 
   it("requires an explicitly injected OIDC login adapter to have database-backed browser session security", () => {
-    expect(() => createServerRuntime({
-      env: {},
-      oidcLogin: {
-        beginLogin: async () => ({}),
-        callback: { handle: async () => ({ status: 401 }) },
-        authorizationOrigins: ["https://identity.example.test"],
-      },
-    })).toThrow(/requires PostgreSQL, session security/);
+    expect(() =>
+      createServerRuntime({
+        env: {},
+        oidcLogin: {
+          beginLogin: async () => ({}),
+          callback: { handle: async () => ({ status: 401 }) },
+          authorizationOrigins: ["https://identity.example.test"],
+        },
+      }),
+    ).toThrow(/requires PostgreSQL, session security/);
   });
 
   it("validates exact browser origins and rejects wildcard or insecure remote origins", () => {

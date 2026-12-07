@@ -88,8 +88,12 @@ export function createPostgresAdminSessionWorkspaceService(pool) {
           throw new Error("An active workspace membership is required.");
         }
         const membership = membershipResult.rows[0];
-        if (![membership.tenant_id, membership.workspace_id, membership.membership_id]
-          .every(value => UUID.test(value ?? "")) || typeof membership.role_key !== "string") {
+        if (
+          ![membership.tenant_id, membership.workspace_id, membership.membership_id].every((value) =>
+            UUID.test(value ?? ""),
+          ) ||
+          typeof membership.role_key !== "string"
+        ) {
           throw new Error("Workspace membership identity is invalid.");
         }
 
@@ -124,7 +128,11 @@ export function createPostgresAdminSessionWorkspaceService(pool) {
           role: membership.role_key,
         });
       } catch {
-        try { await client?.query("ROLLBACK"); } catch { /* preserve sanitized failure */ }
+        try {
+          await client?.query("ROLLBACK");
+        } catch {
+          /* preserve sanitized failure */
+        }
         throw new Error("Administrative workspace selection failed.");
       } finally {
         client?.release();

@@ -49,7 +49,8 @@ describe("administrative session bootstrap boundary", () => {
   it("caps cookie lifetime at the supported maximum", async () => {
     const { bootstrap } = createBootstrap({
       createSession: vi.fn(async () => ({
-        sessionId, csrfToken,
+        sessionId,
+        csrfToken,
         session: { ...identity, expiresAt: new Date((now + 86_400) * 1000).toISOString() },
       })),
     });
@@ -77,17 +78,36 @@ describe("administrative session bootstrap boundary", () => {
 
   it("sanitizes session persistence failures", async () => {
     const { bootstrap } = createBootstrap({
-      createSession: vi.fn(async () => { throw new Error("database password"); }),
+      createSession: vi.fn(async () => {
+        throw new Error("database password");
+      }),
     });
-    await expect(bootstrap.establish(identity))
-      .rejects.toThrow("Administrative session establishment failed.");
+    await expect(bootstrap.establish(identity)).rejects.toThrow(
+      "Administrative session establishment failed.",
+    );
   });
 
   it("rejects malformed or mismatched session material returned by persistence", async () => {
     for (const created of [
-      { sessionId: "bad", csrfToken, session: { ...identity, expiresAt: new Date((now + 60) * 1000).toISOString() } },
-      { sessionId, csrfToken: "bad", session: { ...identity, expiresAt: new Date((now + 60) * 1000).toISOString() } },
-      { sessionId, csrfToken, session: { ...identity, adminUserId: "22222222-2222-4222-8222-222222222222", expiresAt: new Date((now + 60) * 1000).toISOString() } },
+      {
+        sessionId: "bad",
+        csrfToken,
+        session: { ...identity, expiresAt: new Date((now + 60) * 1000).toISOString() },
+      },
+      {
+        sessionId,
+        csrfToken: "bad",
+        session: { ...identity, expiresAt: new Date((now + 60) * 1000).toISOString() },
+      },
+      {
+        sessionId,
+        csrfToken,
+        session: {
+          ...identity,
+          adminUserId: "22222222-2222-4222-8222-222222222222",
+          expiresAt: new Date((now + 60) * 1000).toISOString(),
+        },
+      },
       { sessionId, csrfToken, session: { ...identity, expiresAt: new Date((now - 1) * 1000).toISOString() } },
     ]) {
       const { bootstrap } = createBootstrap({ createSession: vi.fn(async () => created) });
@@ -97,9 +117,11 @@ describe("administrative session bootstrap boundary", () => {
 
   it("rejects unsafe bootstrap policy configuration", () => {
     const sessionService = { createSession: vi.fn() };
-    expect(() => createAdminSessionBootstrap({ sessionService, maxAuthenticationAgeSeconds: 30 }))
-      .toThrow(/policy is invalid/);
-    expect(() => createAdminSessionBootstrap({ sessionService, now: "not-a-clock" }))
-      .toThrow(/policy is invalid/);
+    expect(() => createAdminSessionBootstrap({ sessionService, maxAuthenticationAgeSeconds: 30 })).toThrow(
+      /policy is invalid/,
+    );
+    expect(() => createAdminSessionBootstrap({ sessionService, now: "not-a-clock" })).toThrow(
+      /policy is invalid/,
+    );
   });
 });

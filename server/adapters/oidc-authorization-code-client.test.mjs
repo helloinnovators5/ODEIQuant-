@@ -49,8 +49,12 @@ function jsonResponse(value, contentType = "application/json") {
 
 async function createClient(options = {}) {
   const {
-    claims = {}, tokenResponse, poolRows = [{ id: adminUserId }],
-    secretProvider, fetchOverrides = {}, requiredAmr = ["pwd", "otp"],
+    claims = {},
+    tokenResponse,
+    poolRows = [{ id: adminUserId }],
+    secretProvider,
+    fetchOverrides = {},
+    requiredAmr = ["pwd", "otp"],
   } = options;
   const requiredAcr = Object.hasOwn(options, "requiredAcr") ? options.requiredAcr : "urn:odei:mfa";
   const idToken = await signedIdToken(claims);
@@ -58,8 +62,10 @@ async function createClient(options = {}) {
   const fetchImpl = vi.fn(async (url, options) => {
     requests.push({ url: String(url), options });
     if (String(url) === tokenEndpoint) {
-      return fetchOverrides.tokenResponse
-        ?? jsonResponse(tokenResponse ?? { id_token: idToken, access_token: "never-return-this" });
+      return (
+        fetchOverrides.tokenResponse ??
+        jsonResponse(tokenResponse ?? { id_token: idToken, access_token: "never-return-this" })
+      );
     }
     if (String(url) === jwksUri) {
       return fetchOverrides.jwksResponse ?? jsonResponse({ keys: [publicJwk] }, "application/jwk-set+json");
@@ -68,28 +74,46 @@ async function createClient(options = {}) {
   });
   const pool = { query: vi.fn(async () => ({ rows: poolRows })) };
   const client = createOidcAuthorizationCodeClient({
-    issuer, clientId, tokenEndpoint, jwksUri, redirectUri, pool,
+    issuer,
+    clientId,
+    tokenEndpoint,
+    jwksUri,
+    redirectUri,
+    pool,
     clientSecretProvider: secretProvider ?? { getSecret: vi.fn(async () => secret) },
-    requiredAcr, requiredAmr, fetchImpl, now: () => now,
+    requiredAcr,
+    requiredAmr,
+    fetchImpl,
+    now: () => now,
   });
   return { client, pool, fetchImpl, requests, idToken };
 }
 
 describe("OIDC authorization-code exchange and ID-token verification", () => {
-  beforeAll(() => { now = 1_800_000_000; });
+  beforeAll(() => {
+    now = 1_800_000_000;
+  });
 
   it("exchanges a code with PKCE and confidential-client authentication, verifies MFA claims and maps active admin", async () => {
     const { client, pool, fetchImpl, requests } = await createClient();
     const identity = await client.exchangeAndVerify({
-      code: "authorization+code/opaque==", codeVerifier, nonce, issuer, redirectUri,
+      code: "authorization+code/opaque==",
+      codeVerifier,
+      nonce,
+      issuer,
+      redirectUri,
     });
     expect(identity).toEqual({
-      issuer, nonce, adminUserId, subject, authTime: now - 20,
+      issuer,
+      nonce,
+      adminUserId,
+      subject,
+      authTime: now - 20,
       mfaContext: "urn:odei:mfa;otp,pwd",
     });
     expect(pool.query).toHaveBeenCalledWith(expect.stringContaining("control_plane.admin_users"), [subject]);
     expect(fetchImpl).toHaveBeenCalledTimes(2);
-    const tokenRequest = requests.find(item => item.url === tokenEndpoint);
+    const tokenRequest = requests.find((item) => item.url === tokenEndpoint);
     expect(tokenRequest.options.method).toBe("POST");
     expect(tokenRequest.options.redirect).toBe("error");
     expect(tokenRequest.options.body.get("grant_type")).toBe("authorization_code");
@@ -109,88 +133,179 @@ describe("OIDC authorization-code exchange and ID-token verification", () => {
       { acr: "urn:odei:password-only", amr: ["pwd"] },
     ]) {
       const { client, pool } = await createClient({ claims });
-      await expect(client.exchangeAndVerify({
-        code: "authorization-code", codeVerifier, nonce, issuer, redirectUri,
-      })).rejects.toThrow();
+      await expect(
+        client.exchangeAndVerify({
+          code: "authorization-code",
+          codeVerifier,
+          nonce,
+          issuer,
+          redirectUri,
+        }),
+      ).rejects.toThrow();
       expect(pool.query).not.toHaveBeenCalled();
     }
   });
 
   it("supports an ACR-only policy when the trusted issuer omits the optional AMR claim", async () => {
-    const { client } = await createClient({ claims: { amr: undefined }, requiredAcr: "urn:odei:mfa", requiredAmr: [] });
+    const { client } = await createClient({
+      claims: { amr: undefined },
+      requiredAcr: "urn:odei:mfa",
+      requiredAmr: [],
+    });
     const identity = await client.exchangeAndVerify({
-      code: "authorization-code", codeVerifier, nonce, issuer, redirectUri,
+      code: "authorization-code",
+      codeVerifier,
+      nonce,
+      issuer,
+      redirectUri,
     });
     expect(identity.mfaContext).toBe("urn:odei:mfa;");
   });
 
   it("supports an explicit AMR-only policy while still recording an assurance context", async () => {
-    const { client } = await createClient({ claims: { acr: undefined }, requiredAcr: undefined, requiredAmr: ["pwd", "otp"] });
+    const { client } = await createClient({
+      claims: { acr: undefined },
+      requiredAcr: undefined,
+      requiredAmr: ["pwd", "otp"],
+    });
     const identity = await client.exchangeAndVerify({
-      code: "authorization-code", codeVerifier, nonce, issuer, redirectUri,
+      code: "authorization-code",
+      codeVerifier,
+      nonce,
+      issuer,
+      redirectUri,
     });
     expect(identity.mfaContext).toBe("urn:odei:mfa:amr;otp,pwd");
   });
 
   it("rejects untrusted callback URI, wrong issuer and malformed authorization input", async () => {
     const { client, fetchImpl } = await createClient();
-    await expect(client.exchangeAndVerify({
-      code: "authorization-code", codeVerifier, nonce, issuer: "https://attacker.example", redirectUri,
-    })).rejects.toThrow(/transaction input is invalid/);
-    await expect(client.exchangeAndVerify({
-      code: "authorization-code", codeVerifier, nonce, issuer, redirectUri: "https://attacker.example/callback",
-    })).rejects.toThrow(/transaction input is invalid/);
-    await expect(client.exchangeAndVerify({
-      code: "authorization code", codeVerifier, nonce, issuer, redirectUri,
-    })).rejects.toThrow(/transaction input is invalid/);
+    await expect(
+      client.exchangeAndVerify({
+        code: "authorization-code",
+        codeVerifier,
+        nonce,
+        issuer: "https://attacker.example",
+        redirectUri,
+      }),
+    ).rejects.toThrow(/transaction input is invalid/);
+    await expect(
+      client.exchangeAndVerify({
+        code: "authorization-code",
+        codeVerifier,
+        nonce,
+        issuer,
+        redirectUri: "https://attacker.example/callback",
+      }),
+    ).rejects.toThrow(/transaction input is invalid/);
+    await expect(
+      client.exchangeAndVerify({
+        code: "authorization code",
+        codeVerifier,
+        nonce,
+        issuer,
+        redirectUri,
+      }),
+    ).rejects.toThrow(/transaction input is invalid/);
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
   it("sanitizes client-secret, token endpoint and JWKS failures", async () => {
     const unavailableSecret = await createClient({
-      secretProvider: { getSecret: vi.fn(async () => { throw new Error("raw secret provider details"); }) },
+      secretProvider: {
+        getSecret: vi.fn(async () => {
+          throw new Error("raw secret provider details");
+        }),
+      },
     });
-    await expect(unavailableSecret.client.exchangeAndVerify({
-      code: "authorization-code", codeVerifier, nonce, issuer, redirectUri,
-    })).rejects.toThrow("OIDC client credential retrieval is unavailable.");
+    await expect(
+      unavailableSecret.client.exchangeAndVerify({
+        code: "authorization-code",
+        codeVerifier,
+        nonce,
+        issuer,
+        redirectUri,
+      }),
+    ).rejects.toThrow("OIDC client credential retrieval is unavailable.");
     expect(unavailableSecret.fetchImpl).not.toHaveBeenCalled();
 
-    const rejectedToken = await createClient({ fetchOverrides: {
-      tokenResponse: new Response("provider internal details", { status: 401 }),
-    } });
-    await expect(rejectedToken.client.exchangeAndVerify({
-      code: "authorization-code", codeVerifier, nonce, issuer, redirectUri,
-    })).rejects.toThrow("OIDC authorization-code exchange failed.");
+    const rejectedToken = await createClient({
+      fetchOverrides: {
+        tokenResponse: new Response("provider internal details", { status: 401 }),
+      },
+    });
+    await expect(
+      rejectedToken.client.exchangeAndVerify({
+        code: "authorization-code",
+        codeVerifier,
+        nonce,
+        issuer,
+        redirectUri,
+      }),
+    ).rejects.toThrow("OIDC authorization-code exchange failed.");
 
-    const rejectedJwks = await createClient({ fetchOverrides: {
-      jwksResponse: new Response("not available", { status: 503 }),
-    } });
-    await expect(rejectedJwks.client.exchangeAndVerify({
-      code: "authorization-code", codeVerifier, nonce, issuer, redirectUri,
-    })).rejects.toThrow("OIDC ID token signature or registered claims are invalid.");
+    const rejectedJwks = await createClient({
+      fetchOverrides: {
+        jwksResponse: new Response("not available", { status: 503 }),
+      },
+    });
+    await expect(
+      rejectedJwks.client.exchangeAndVerify({
+        code: "authorization-code",
+        codeVerifier,
+        nonce,
+        issuer,
+        redirectUri,
+      }),
+    ).rejects.toThrow("OIDC ID token signature or registered claims are invalid.");
   });
 
   it("requires exactly one active administrator mapping", async () => {
     for (const poolRows of [[], [{ id: adminUserId }, { id: "22222222-2222-4222-8222-222222222222" }]]) {
       const { client } = await createClient({ poolRows });
-      await expect(client.exchangeAndVerify({
-        code: "authorization-code", codeVerifier, nonce, issuer, redirectUri,
-      })).rejects.toThrow("OIDC identity is not mapped to one active administrator.");
+      await expect(
+        client.exchangeAndVerify({
+          code: "authorization-code",
+          codeVerifier,
+          nonce,
+          issuer,
+          redirectUri,
+        }),
+      ).rejects.toThrow("OIDC identity is not mapped to one active administrator.");
     }
   });
 
   it("rejects unsafe endpoint origins, missing MFA policy and missing server-side secret provider", () => {
     const pool = { query: vi.fn() };
-    const base = { issuer, clientId, tokenEndpoint, jwksUri, redirectUri, pool,
-      clientSecretProvider: { getSecret: vi.fn(async () => secret) } };
-    expect(() => createOidcAuthorizationCodeClient({
-      ...base, tokenEndpoint: "https://attacker.example/token", requiredAcr: "mfa",
-    })).toThrow(/endpoint allowlist/);
-    expect(() => createOidcAuthorizationCodeClient({
-      ...base, requiredAcr: undefined, requiredAmr: [],
-    })).toThrow(/explicit MFA policy/);
-    expect(() => createOidcAuthorizationCodeClient({
-      ...base, clientSecretProvider: undefined, requiredAcr: "mfa",
-    })).toThrow(/secret provider/);
+    const base = {
+      issuer,
+      clientId,
+      tokenEndpoint,
+      jwksUri,
+      redirectUri,
+      pool,
+      clientSecretProvider: { getSecret: vi.fn(async () => secret) },
+    };
+    expect(() =>
+      createOidcAuthorizationCodeClient({
+        ...base,
+        tokenEndpoint: "https://attacker.example/token",
+        requiredAcr: "mfa",
+      }),
+    ).toThrow(/endpoint allowlist/);
+    expect(() =>
+      createOidcAuthorizationCodeClient({
+        ...base,
+        requiredAcr: undefined,
+        requiredAmr: [],
+      }),
+    ).toThrow(/explicit MFA policy/);
+    expect(() =>
+      createOidcAuthorizationCodeClient({
+        ...base,
+        clientSecretProvider: undefined,
+        requiredAcr: "mfa",
+      }),
+    ).toThrow(/secret provider/);
   });
 });

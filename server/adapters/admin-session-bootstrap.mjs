@@ -11,16 +11,27 @@ function isCanonicalToken(value) {
 }
 
 function validateVerifiedIdentity(identity, now, maxAuthenticationAgeSeconds) {
-  if (!identity || typeof identity !== "object"
-    || typeof identity.adminUserId !== "string" || !UUID.test(identity.adminUserId)
-    || typeof identity.issuer !== "string" || identity.issuer.length < 1
-    || identity.issuer.length > 500 || /[\u0000-\u0020\u007f]/.test(identity.issuer)
-    || typeof identity.subject !== "string" || identity.subject.length < 1
-    || identity.subject.length > 255 || /[\u0000-\u001f\u007f]/.test(identity.subject)
-    || !Number.isSafeInteger(identity.authTime) || identity.authTime < 1
-    || identity.authTime > now + 30
-    || typeof identity.mfaContext !== "string" || identity.mfaContext.length < 1
-    || identity.mfaContext.length > 256 || /[\u0000-\u001f\u007f]/.test(identity.mfaContext)) {
+  if (
+    !identity ||
+    typeof identity !== "object" ||
+    typeof identity.adminUserId !== "string" ||
+    !UUID.test(identity.adminUserId) ||
+    typeof identity.issuer !== "string" ||
+    identity.issuer.length < 1 ||
+    identity.issuer.length > 500 ||
+    /[\u0000-\u0020\u007f]/.test(identity.issuer) ||
+    typeof identity.subject !== "string" ||
+    identity.subject.length < 1 ||
+    identity.subject.length > 255 ||
+    /[\u0000-\u001f\u007f]/.test(identity.subject) ||
+    !Number.isSafeInteger(identity.authTime) ||
+    identity.authTime < 1 ||
+    identity.authTime > now + 30 ||
+    typeof identity.mfaContext !== "string" ||
+    identity.mfaContext.length < 1 ||
+    identity.mfaContext.length > 256 ||
+    /[\u0000-\u001f\u007f]/.test(identity.mfaContext)
+  ) {
     throw new Error("Verified administrative identity is invalid.");
   }
 
@@ -30,8 +41,14 @@ function validateVerifiedIdentity(identity, now, maxAuthenticationAgeSeconds) {
   } catch {
     throw new Error("Verified administrative identity is invalid.");
   }
-  if (issuer.protocol !== "https:" || issuer.username || issuer.password
-    || issuer.search || issuer.hash || now - identity.authTime > maxAuthenticationAgeSeconds) {
+  if (
+    issuer.protocol !== "https:" ||
+    issuer.username ||
+    issuer.password ||
+    issuer.search ||
+    issuer.hash ||
+    now - identity.authTime > maxAuthenticationAgeSeconds
+  ) {
     throw new Error("A recent MFA-authenticated identity from a trusted HTTPS issuer is required.");
   }
 }
@@ -50,9 +67,12 @@ export function createAdminSessionBootstrap({
   if (typeof sessionService?.createSession !== "function") {
     throw new Error("Administrative session creation service is required.");
   }
-  if (!Number.isInteger(maxAuthenticationAgeSeconds)
-    || maxAuthenticationAgeSeconds < 60 || maxAuthenticationAgeSeconds > 900
-    || typeof now !== "function") {
+  if (
+    !Number.isInteger(maxAuthenticationAgeSeconds) ||
+    maxAuthenticationAgeSeconds < 60 ||
+    maxAuthenticationAgeSeconds > 900 ||
+    typeof now !== "function"
+  ) {
     throw new Error("Administrative session bootstrap policy is invalid.");
   }
 
@@ -79,15 +99,15 @@ export function createAdminSessionBootstrap({
 
       const expiresAt = created?.session?.expiresAt;
       const expiry = typeof expiresAt === "string" ? Date.parse(expiresAt) : NaN;
-      const remainingSeconds = Number.isFinite(expiry)
-        ? Math.floor(expiry / 1000) - currentTime
-        : 0;
-      if (!isCanonicalToken(created?.sessionId)
-        || !isCanonicalToken(created?.csrfToken)
-        || created?.session?.adminUserId !== verifiedIdentity.adminUserId
-        || created?.session?.subject !== verifiedIdentity.subject
-        || created?.session?.issuer !== verifiedIdentity.issuer
-        || remainingSeconds < 1) {
+      const remainingSeconds = Number.isFinite(expiry) ? Math.floor(expiry / 1000) - currentTime : 0;
+      if (
+        !isCanonicalToken(created?.sessionId) ||
+        !isCanonicalToken(created?.csrfToken) ||
+        created?.session?.adminUserId !== verifiedIdentity.adminUserId ||
+        created?.session?.subject !== verifiedIdentity.subject ||
+        created?.session?.issuer !== verifiedIdentity.issuer ||
+        remainingSeconds < 1
+      ) {
         throw new Error("Administrative session establishment returned invalid session material.");
       }
 

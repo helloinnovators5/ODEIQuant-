@@ -544,7 +544,11 @@ describe("administrative HTTP foundation", () => {
     const events = [];
     await start({
       allowedOrigins: ["https://admin.odeiquant.example"],
-      auditWriter: { write: async event => { events.push(event); } },
+      auditWriter: {
+        write: async (event) => {
+          events.push(event);
+        },
+      },
       oidcLogin: {
         authorizationOrigins: ["https://identity.example.test"],
         redirectUri: "https://admin.odeiquant.example/v1/auth/oidc/callback",
@@ -562,8 +566,12 @@ describe("administrative HTTP foundation", () => {
     expect(response.status).toBe(302);
     expect(response.headers.get("location")).toBe(`https://identity.example.test/authorize?${params}`);
     const cookies = response.headers.getSetCookie();
-    expect(cookies.some(value => value.startsWith(`__Host-odei_oidc_state=${state};`))).toBe(true);
-    expect(cookies.some(value => value.includes("HttpOnly") && value.includes("Secure") && value.includes("SameSite=Lax"))).toBe(true);
+    expect(cookies.some((value) => value.startsWith(`__Host-odei_oidc_state=${state};`))).toBe(true);
+    expect(
+      cookies.some(
+        (value) => value.includes("HttpOnly") && value.includes("Secure") && value.includes("SameSite=Lax"),
+      ),
+    ).toBe(true);
     expect(events[0].action).toBe("admin.oidc.login.started");
   });
 
@@ -572,9 +580,13 @@ describe("administrative HTTP foundation", () => {
     const nonce = Buffer.alloc(32, 12).toString("base64url");
     const challenge = Buffer.alloc(32, 13).toString("base64url");
     const params = new URLSearchParams({
-      response_type: "code", client_id: "odei-admin",
+      response_type: "code",
+      client_id: "odei-admin",
       redirect_uri: "https://admin.odeiquant.example/v1/auth/oidc/callback",
-      scope: "openid", state, nonce, code_challenge: challenge,
+      scope: "openid",
+      state,
+      nonce,
+      code_challenge: challenge,
       code_challenge_method: "S256",
     });
     params.append("nonce", Buffer.alloc(32, 14).toString("base64url"));
@@ -584,7 +596,8 @@ describe("administrative HTTP foundation", () => {
         authorizationOrigins: ["https://identity.example.test"],
         redirectUri: "https://admin.odeiquant.example/v1/auth/oidc/callback",
         beginLogin: async () => ({
-          state, authorizationUrl: `https://identity.example.test/authorize?${params}`,
+          state,
+          authorizationUrl: `https://identity.example.test/authorize?${params}`,
           expiresAt: new Date(Date.now() + 300_000).toISOString(),
         }),
       },
@@ -620,12 +633,16 @@ describe("administrative HTTP foundation", () => {
     const events = [];
     await start({
       allowedOrigins: ["https://admin.odeiquant.example"],
-      auditWriter: { write: async event => { events.push(event); } },
+      auditWriter: {
+        write: async (event) => {
+          events.push(event);
+        },
+      },
       oidcLogin: {
         authorizationOrigins: ["https://identity.example.test"],
         beginLogin: async () => ({}),
         callback: {
-          handle: async request => {
+          handle: async (request) => {
             callbackRequest = request;
             return {
               status: 200,
@@ -653,9 +670,13 @@ describe("administrative HTTP foundation", () => {
     expect(response.headers.get("location")).toBe("/admin");
     expect(callbackRequest.headers.origin).toBeUndefined();
     const cookies = response.headers.getSetCookie();
-    expect(cookies.some(value => value.startsWith(`__Host-odei_admin_session=${sessionId};`))).toBe(true);
-    expect(cookies.some(value => value.startsWith(`__Host-odei_admin_csrf=${csrf};`) && !value.includes("HttpOnly"))).toBe(true);
-    expect(cookies.some(value => value.startsWith("__Host-odei_oidc_state=;"))).toBe(true);
+    expect(cookies.some((value) => value.startsWith(`__Host-odei_admin_session=${sessionId};`))).toBe(true);
+    expect(
+      cookies.some(
+        (value) => value.startsWith(`__Host-odei_admin_csrf=${csrf};`) && !value.includes("HttpOnly"),
+      ),
+    ).toBe(true);
+    expect(cookies.some((value) => value.startsWith("__Host-odei_oidc_state=;"))).toBe(true);
     expect(events[0].action).toBe("admin.oidc.callback.succeeded");
   });
 
@@ -676,7 +697,9 @@ describe("administrative HTTP foundation", () => {
     });
     expect(response.status).toBe(401);
     expect(callback).not.toHaveBeenCalled();
-    expect(response.headers.getSetCookie().some(value => value.startsWith("__Host-odei_oidc_state=;"))).toBe(true);
+    expect(
+      response.headers.getSetCookie().some((value) => value.startsWith("__Host-odei_oidc_state=;")),
+    ).toBe(true);
   });
 
   it("selects a workspace from the authenticated session using CSRF and database-derived membership", async () => {
@@ -692,11 +715,11 @@ describe("administrative HTTP foundation", () => {
     await start({
       allowedOrigins: ["https://admin.odeiquant.example"],
       sessionSecurity: {
-        authenticate: async request => {
+        authenticate: async (request) => {
           calls.push({ action: "authenticate", cookie: request.headers.cookie });
           return { adminUserId: "00000000-0000-4000-8000-000000000024" };
         },
-        verifyMutationCsrf: async request => request.headers["x-odei-csrf-token"] === csrf,
+        verifyMutationCsrf: async (request) => request.headers["x-odei-csrf-token"] === csrf,
         selectWorkspace: async (principal, selectedId) => {
           calls.push({ action: "select", principal, selectedId });
           return selectedId === workspaceId ? selected : null;
@@ -715,7 +738,7 @@ describe("administrative HTTP foundation", () => {
     });
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual(selected);
-    expect(calls.map(call => call.action)).toEqual(["authenticate", "select"]);
+    expect(calls.map((call) => call.action)).toEqual(["authenticate", "select"]);
     expect(calls[1].selectedId).toBe(workspaceId);
     expect(calls[1].principal.adminUserId).toBe("00000000-0000-4000-8000-000000000024");
   });
@@ -793,10 +816,18 @@ describe("administrative HTTP foundation", () => {
       allowedOrigins: ["https://admin.odeiquant.example"],
       sessionSecurity: {
         authenticate: async () => ({ adminUserId: "00000000-0000-4000-8000-000000000051" }),
-        verifyMutationCsrf: async request => request.headers["x-odei-csrf-token"] === Buffer.alloc(32, 10).toString("base64url"),
-        revokeCurrentSession: async principal => { calls.push(principal); return true; },
+        verifyMutationCsrf: async (request) =>
+          request.headers["x-odei-csrf-token"] === Buffer.alloc(32, 10).toString("base64url"),
+        revokeCurrentSession: async (principal) => {
+          calls.push(principal);
+          return true;
+        },
       },
-      auditWriter: { write: async event => { calls.push(event); } },
+      auditWriter: {
+        write: async (event) => {
+          calls.push(event);
+        },
+      },
     });
     const csrf = Buffer.alloc(32, 10).toString("base64url");
     const response = await fetch(`${baseUrl}/v1/auth/logout`, {
@@ -808,10 +839,10 @@ describe("administrative HTTP foundation", () => {
       },
     });
     expect(response.status).toBe(204);
-    expect(calls.some(value => value.action === "admin.session.logout.succeeded")).toBe(true);
+    expect(calls.some((value) => value.action === "admin.session.logout.succeeded")).toBe(true);
     const cookies = response.headers.getSetCookie();
-    expect(cookies.some(value => value.startsWith("__Host-odei_admin_session=;"))).toBe(true);
-    expect(cookies.some(value => value.startsWith("__Host-odei_admin_csrf=;"))).toBe(true);
+    expect(cookies.some((value) => value.startsWith("__Host-odei_admin_session=;"))).toBe(true);
+    expect(cookies.some((value) => value.startsWith("__Host-odei_admin_csrf=;"))).toBe(true);
   });
 
   it("does not revoke sessions when logout CSRF validation fails", async () => {
@@ -846,5 +877,4 @@ describe("administrative HTTP foundation", () => {
     expect(response.headers.get("access-control-allow-methods")).toBe("POST, OPTIONS");
     expect(response.headers.get("access-control-allow-headers")).toContain("X-ODEI-CSRF-Token");
   });
-
 });

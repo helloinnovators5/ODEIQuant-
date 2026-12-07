@@ -8,8 +8,11 @@ describe("OQ-01 through OQ-24 implementation workstream catalog", () => {
       Array.from({ length: 24 }, (_, index) => `OQ-${String(index + 1).padStart(2, "0")}`),
     );
     expect(OQ_MODULE_CATALOG.every((module) => module.workstreamState === "active")).toBe(true);
-    expect(OQ_MODULE_CATALOG.filter((module) => module.deliveryStatus === "In progress").map((module) => module.id))
-      .toEqual(["OQ-01", "OQ-02", "OQ-05", "OQ-07", "OQ-08", "OQ-13", "OQ-18"]);
+    expect(
+      OQ_MODULE_CATALOG.filter((module) => module.deliveryStatus === "In progress").map(
+        (module) => module.id,
+      ),
+    ).toEqual(["OQ-01", "OQ-02", "OQ-05", "OQ-07", "OQ-08", "OQ-13", "OQ-18"]);
     expect(OQ_MODULE_CATALOG.every((module) => module.deliveryStatus !== "Verified built")).toBe(true);
   });
 

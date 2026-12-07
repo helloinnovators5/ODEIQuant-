@@ -13,20 +13,26 @@ function isCanonicalOpaqueToken(value) {
 function safeHttpsUrl(value) {
   try {
     const parsed = new URL(value);
-    return parsed.protocol === "https:" && !parsed.username && !parsed.password
-      && !parsed.search && !parsed.hash;
+    return (
+      parsed.protocol === "https:" && !parsed.username && !parsed.password && !parsed.search && !parsed.hash
+    );
   } catch {
     return false;
   }
 }
 
 function safeLocalPath(value) {
-  return typeof value === "string" && value.startsWith("/")
-    && !value.startsWith("//") && !value.includes("?") && !value.includes("#")
-    && !value.split("").some(character => {
+  return (
+    typeof value === "string" &&
+    value.startsWith("/") &&
+    !value.startsWith("//") &&
+    !value.includes("?") &&
+    !value.includes("#") &&
+    !value.split("").some((character) => {
       const code = character.charCodeAt(0);
       return code === 0x5c || code <= 0x1f || code === 0x7f;
-    });
+    })
+  );
 }
 
 /**
@@ -53,28 +59,52 @@ export function createAdminOidcCallback({
   redirectTo = "/admin",
   now = () => Math.floor(Date.now() / 1000),
 } = {}) {
-  if (typeof transactionStore?.consumeState !== "function"
-    || typeof oidcClient?.exchangeAndVerify !== "function"
-    || typeof sessionBootstrap?.establish !== "function") {
-    throw new Error("Durable OIDC transaction, verified OIDC client and session bootstrap adapters are required.");
+  if (
+    typeof transactionStore?.consumeState !== "function" ||
+    typeof oidcClient?.exchangeAndVerify !== "function" ||
+    typeof sessionBootstrap?.establish !== "function"
+  ) {
+    throw new Error(
+      "Durable OIDC transaction, verified OIDC client and session bootstrap adapters are required.",
+    );
   }
-  if (!Array.isArray(trustedIssuers) || trustedIssuers.length === 0
-    || trustedIssuers.some((issuer) => !safeHttpsUrl(issuer) || new URL(issuer).search)
-    || typeof redirectUri !== "string" || !safeHttpsUrl(redirectUri) || new URL(redirectUri).search
-    || !Array.isArray(allowedOrigins) || allowedOrigins.length === 0
-    || allowedOrigins.some((origin) => {
+  if (
+    !Array.isArray(trustedIssuers) ||
+    trustedIssuers.length === 0 ||
+    trustedIssuers.some((issuer) => !safeHttpsUrl(issuer) || new URL(issuer).search) ||
+    typeof redirectUri !== "string" ||
+    !safeHttpsUrl(redirectUri) ||
+    new URL(redirectUri).search ||
+    !Array.isArray(allowedOrigins) ||
+    allowedOrigins.length === 0 ||
+    allowedOrigins.some((origin) => {
       try {
         const parsed = new URL(origin);
-        return parsed.protocol !== "https:" || parsed.origin !== origin
-          || parsed.username || parsed.password || parsed.pathname !== "/"
-          || parsed.search || parsed.hash;
-      } catch { return true; }
-    })) {
+        return (
+          parsed.protocol !== "https:" ||
+          parsed.origin !== origin ||
+          parsed.username ||
+          parsed.password ||
+          parsed.pathname !== "/" ||
+          parsed.search ||
+          parsed.hash
+        );
+      } catch {
+        return true;
+      }
+    })
+  ) {
     throw new Error("OIDC callback requires exact trusted HTTPS origins.");
   }
-  if (typeof callbackPath !== "string" || !callbackPath.startsWith("/")
-    || callbackPath.startsWith("//") || callbackPath.includes("?") || callbackPath.includes("#")
-    || !safeLocalPath(redirectTo) || typeof now !== "function") {
+  if (
+    typeof callbackPath !== "string" ||
+    !callbackPath.startsWith("/") ||
+    callbackPath.startsWith("//") ||
+    callbackPath.includes("?") ||
+    callbackPath.includes("#") ||
+    !safeLocalPath(redirectTo) ||
+    typeof now !== "function"
+  ) {
     throw new Error("OIDC callback route configuration is invalid.");
   }
 
@@ -107,8 +137,13 @@ export function createAdminOidcCallback({
       const states = url.searchParams.getAll("state");
       const codes = url.searchParams.getAll("code");
       const errors = url.searchParams.getAll("error");
-      if (states.length !== 1 || codes.length !== 1 || errors.length !== 0
-        || !isCanonicalOpaqueToken(states[0]) || !CODE.test(codes[0])) {
+      if (
+        states.length !== 1 ||
+        codes.length !== 1 ||
+        errors.length !== 0 ||
+        !isCanonicalOpaqueToken(states[0]) ||
+        !CODE.test(codes[0])
+      ) {
         return Object.freeze({ status: 400, headers: { "cache-control": "no-store" } });
       }
 
@@ -127,12 +162,18 @@ export function createAdminOidcCallback({
       } catch {
         return Object.freeze({ status: 503, headers: { "cache-control": "no-store" } });
       }
-      if (!transaction || !VERIFIER.test(transaction.codeVerifier ?? "")
-        || typeof transaction.nonce !== "string"
-        || transaction.nonce.length < 16 || transaction.nonce.length > 256
-        || typeof transaction.issuer !== "string" || !issuers.has(transaction.issuer)
-        || transaction.redirectUri !== configuredRedirectUri
-        || !Number.isSafeInteger(transaction.expiresAt) || transaction.expiresAt <= currentTime) {
+      if (
+        !transaction ||
+        !VERIFIER.test(transaction.codeVerifier ?? "") ||
+        typeof transaction.nonce !== "string" ||
+        transaction.nonce.length < 16 ||
+        transaction.nonce.length > 256 ||
+        typeof transaction.issuer !== "string" ||
+        !issuers.has(transaction.issuer) ||
+        transaction.redirectUri !== configuredRedirectUri ||
+        !Number.isSafeInteger(transaction.expiresAt) ||
+        transaction.expiresAt <= currentTime
+      ) {
         return Object.freeze({ status: 401, headers: { "cache-control": "no-store" } });
       }
 
@@ -148,8 +189,11 @@ export function createAdminOidcCallback({
       } catch {
         return Object.freeze({ status: 401, headers: { "cache-control": "no-store" } });
       }
-      if (!verifiedIdentity || verifiedIdentity.issuer !== transaction.issuer
-        || verifiedIdentity.nonce !== transaction.nonce) {
+      if (
+        !verifiedIdentity ||
+        verifiedIdentity.issuer !== transaction.issuer ||
+        verifiedIdentity.nonce !== transaction.nonce
+      ) {
         return Object.freeze({ status: 401, headers: { "cache-control": "no-store" } });
       }
 
@@ -159,18 +203,20 @@ export function createAdminOidcCallback({
       } catch {
         return Object.freeze({ status: 503, headers: { "cache-control": "no-store" } });
       }
-      if (typeof established?.setCookie !== "string"
-        || !established.setCookie.startsWith("__Host-odei_admin_session=")
-        || !established.setCookie.includes("; Path=/")
-        || !established.setCookie.includes("; HttpOnly")
-        || !established.setCookie.includes("; Secure")
-        || !established.setCookie.includes("; SameSite=Lax")
-        || established.setCookie.toLowerCase().includes("; domain=")
-        || !established.setCookie.includes("; Max-Age=")
-        || typeof established.csrfToken !== "string"
-        || !isCanonicalOpaqueToken(established.csrfToken)
-        || typeof established.expiresAt !== "string"
-        || Number.isNaN(Date.parse(established.expiresAt))) {
+      if (
+        typeof established?.setCookie !== "string" ||
+        !established.setCookie.startsWith("__Host-odei_admin_session=") ||
+        !established.setCookie.includes("; Path=/") ||
+        !established.setCookie.includes("; HttpOnly") ||
+        !established.setCookie.includes("; Secure") ||
+        !established.setCookie.includes("; SameSite=Lax") ||
+        established.setCookie.toLowerCase().includes("; domain=") ||
+        !established.setCookie.includes("; Max-Age=") ||
+        typeof established.csrfToken !== "string" ||
+        !isCanonicalOpaqueToken(established.csrfToken) ||
+        typeof established.expiresAt !== "string" ||
+        Number.isNaN(Date.parse(established.expiresAt))
+      ) {
         return Object.freeze({ status: 503, headers: { "cache-control": "no-store" } });
       }
 

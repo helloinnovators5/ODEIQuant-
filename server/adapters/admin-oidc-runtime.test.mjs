@@ -35,18 +35,20 @@ describe("complete OIDC runtime composition", () => {
   });
 
   it("fails closed when any server-only dependency is absent", () => {
-    expect(() => createAdminOidcRuntimeLogin({
-      pool: { connect: vi.fn(), query: vi.fn() },
-      sessionBootstrap: { establish: vi.fn() },
-      allowedOrigins: ["https://admin.example.test"],
-      issuer,
-      clientId: "odei-admin",
-      authorizationEndpoint: `${issuer}/authorize`,
-      tokenEndpoint: `${issuer}/token`,
-      jwksUri: `${issuer}/jwks`,
-      redirectUri,
-      authorizationOrigins: [issuer],
-      requiredAcr: "urn:odei:mfa",
-    })).toThrow(/KMS and client-secret providers/);
+    expect(() =>
+      createAdminOidcRuntimeLogin({
+        pool: { connect: vi.fn(), query: vi.fn() },
+        sessionBootstrap: { establish: vi.fn() },
+        allowedOrigins: ["https://admin.example.test"],
+        issuer,
+        clientId: "odei-admin",
+        authorizationEndpoint: `${issuer}/authorize`,
+        tokenEndpoint: `${issuer}/token`,
+        jwksUri: `${issuer}/jwks`,
+        redirectUri,
+        authorizationOrigins: [issuer],
+        requiredAcr: "urn:odei:mfa",
+      }),
+    ).toThrow(/KMS and client-secret providers/);
   });
 });

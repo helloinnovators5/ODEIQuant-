@@ -73,8 +73,9 @@ describe("OQ-01 tenant-bound core context and domain events", () => {
 
   it("clears tenant context when no workspace is selected or current membership has been revoked", async () => {
     const request = { coreContext: createCoreRequestContext({ principal, requestId }) };
-    await expect(attachCoreRequestContext(request, { adminUserId: principal.adminUserId }, vi.fn()))
-      .resolves.toBeNull();
+    await expect(
+      attachCoreRequestContext(request, { adminUserId: principal.adminUserId }, vi.fn()),
+    ).resolves.toBeNull();
     expect(request.coreContext).toBeNull();
     const selectedPrincipal = {
       adminUserId: principal.adminUserId,
@@ -83,16 +84,21 @@ describe("OQ-01 tenant-bound core context and domain events", () => {
     };
     await expect(attachCoreRequestContext(request, selectedPrincipal, async () => null)).resolves.toBeNull();
     expect(request.coreContext).toBeNull();
-    expect(() => requireCoreRequestContext(request)).toThrow(/database-verified tenant\/workspace request context/);
+    expect(() => requireCoreRequestContext(request)).toThrow(
+      /database-verified tenant\/workspace request context/,
+    );
   });
 
   it("exposes only a branded database-derived context to tenant-scoped request handlers", () => {
     const context = createCoreRequestContext({ principal, requestId });
     const request = { coreContext: context };
     expect(requireCoreRequestContext(request)).toBe(context);
-    expect(() => requireCoreRequestContext({ coreContext: { ...context } }))
-      .toThrow(/database-verified tenant\/workspace request context/);
-    expect(() => requireCoreRequestContext({})).toThrow(/database-verified tenant\/workspace request context/);
+    expect(() => requireCoreRequestContext({ coreContext: { ...context } })).toThrow(
+      /database-verified tenant\/workspace request context/,
+    );
+    expect(() => requireCoreRequestContext({})).toThrow(
+      /database-verified tenant\/workspace request context/,
+    );
   });
 
   it("creates bounded, versioned, immutable tenant-scoped event envelopes", () => {

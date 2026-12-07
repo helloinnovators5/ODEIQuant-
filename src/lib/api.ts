@@ -27,25 +27,37 @@ export class ApiError extends Error {
 
 function getCsrfToken(): string {
   if (typeof document === "undefined") {
-    throw new ApiError("Administrative session protection is unavailable. Refresh your authenticated session.", 403);
+    throw new ApiError(
+      "Administrative session protection is unavailable. Refresh your authenticated session.",
+      403,
+    );
   }
-  const csrfCookies = (typeof document.cookie === "string" ? document.cookie : "").split(";")
+  const csrfCookies = (typeof document.cookie === "string" ? document.cookie : "")
+    .split(";")
     .map((part) => part.trim())
     .filter((part) => part.startsWith("__Host-odei_admin_csrf="));
   if (csrfCookies.length > 1) {
-    throw new ApiError("Administrative session protection is ambiguous. Refresh your authenticated session.", 403);
+    throw new ApiError(
+      "Administrative session protection is ambiguous. Refresh your authenticated session.",
+      403,
+    );
   }
-  const cookieToken = csrfCookies.length === 1
-    ? csrfCookies[0].slice("__Host-odei_admin_csrf=".length)
-    : null;
+  const cookieToken =
+    csrfCookies.length === 1 ? csrfCookies[0].slice("__Host-odei_admin_csrf=".length) : null;
   const metaToken = document.querySelector<HTMLMetaElement>('meta[name="odei-csrf-token"]')?.content ?? null;
   const token = cookieToken ?? metaToken;
   if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token)) {
-    throw new ApiError("Administrative session protection is unavailable. Refresh your authenticated session.", 403);
+    throw new ApiError(
+      "Administrative session protection is unavailable. Refresh your authenticated session.",
+      403,
+    );
   }
   const decoded = atob(token.replace(/-/g, "+").replace(/_/g, "/"));
   if (decoded.length !== 32) {
-    throw new ApiError("Administrative session protection is invalid. Refresh your authenticated session.", 403);
+    throw new ApiError(
+      "Administrative session protection is invalid. Refresh your authenticated session.",
+      403,
+    );
   }
   return token;
 }

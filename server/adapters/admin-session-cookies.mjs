@@ -17,8 +17,7 @@ export function createAdminSessionCookie(sessionId, maxAgeSeconds) {
   if (!isSessionId(sessionId)) {
     throw new Error("Administrative session cookie identifier is invalid.");
   }
-  if (!Number.isSafeInteger(maxAgeSeconds)
-    || maxAgeSeconds < 1 || maxAgeSeconds > MAX_SESSION_AGE_SECONDS) {
+  if (!Number.isSafeInteger(maxAgeSeconds) || maxAgeSeconds < 1 || maxAgeSeconds > MAX_SESSION_AGE_SECONDS) {
     throw new Error("Administrative session cookie lifetime is invalid.");
   }
 
@@ -35,11 +34,14 @@ export function clearAdminSessionCookie() {
  * rather than choosing a value, preventing ambiguous proxy/browser parsing.
  */
 export function readAdminSessionCookie(cookieHeader) {
-  if (typeof cookieHeader !== "string" || cookieHeader.length > MAX_COOKIE_HEADER_LENGTH
-    || cookieHeader.split("").some((character) => {
+  if (
+    typeof cookieHeader !== "string" ||
+    cookieHeader.length > MAX_COOKIE_HEADER_LENGTH ||
+    cookieHeader.split("").some((character) => {
       const code = character.charCodeAt(0);
       return code <= 0x1f || code === 0x7f;
-    })) {
+    })
+  ) {
     return null;
   }
 

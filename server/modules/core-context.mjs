@@ -89,8 +89,13 @@ export async function attachCoreRequestContext(request, principal, resolveTenant
   if (!request || typeof request !== "object") {
     throw new TypeError("An HTTP request object is required.");
   }
-  if (!principal || typeof principal !== "object" || Array.isArray(principal)
-    || principal.selectedWorkspaceId === null || principal.selectedWorkspaceId === undefined) {
+  if (
+    !principal ||
+    typeof principal !== "object" ||
+    Array.isArray(principal) ||
+    principal.selectedWorkspaceId === null ||
+    principal.selectedWorkspaceId === undefined
+  ) {
     request.coreContext = null;
     return null;
   }

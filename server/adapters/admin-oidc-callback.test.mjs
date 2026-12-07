@@ -16,7 +16,8 @@ const identity = {
   mfaContext: "urn:odei:mfa",
 };
 const established = {
-  setCookie: "__Host-odei_admin_session=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=3600",
+  setCookie:
+    "__Host-odei_admin_session=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=3600",
   csrfToken: Buffer.alloc(32, 6).toString("base64url"),
   expiresAt: new Date(1_800_003_600_000).toISOString(),
 };
@@ -24,7 +25,11 @@ const established = {
 function setup(overrides = {}) {
   const transactionStore = {
     consumeState: vi.fn(async () => ({
-      codeVerifier, nonce, issuer, redirectUri, expiresAt: 1_800_000_100,
+      codeVerifier,
+      nonce,
+      issuer,
+      redirectUri,
+      expiresAt: 1_800_000_100,
     })),
     ...overrides.transactionStore,
   };
@@ -37,7 +42,9 @@ function setup(overrides = {}) {
     ...overrides.sessionBootstrap,
   };
   const callback = createAdminOidcCallback({
-    transactionStore, oidcClient, sessionBootstrap,
+    transactionStore,
+    oidcClient,
+    sessionBootstrap,
     allowedOrigins: ["https://admin.example.test"],
     trustedIssuers: [issuer],
     redirectUri,
@@ -62,7 +69,11 @@ describe("OIDC authorization-code callback boundary", () => {
       now: 1_800_000_000,
     });
     expect(oidcClient.exchangeAndVerify).toHaveBeenCalledWith({
-      code: "authorization-code", codeVerifier, nonce, issuer, redirectUri,
+      code: "authorization-code",
+      codeVerifier,
+      nonce,
+      issuer,
+      redirectUri,
     });
     expect(sessionBootstrap.establish).toHaveBeenCalledWith(identity);
     expect(result.headers["set-cookie"]).toContain("HttpOnly; Secure; SameSite=Lax");
@@ -78,14 +89,18 @@ describe("OIDC authorization-code callback boundary", () => {
     const result = await callback.handle(request(query));
     expect(result.status).toBe(200);
     expect(oidcClient.exchangeAndVerify).toHaveBeenCalledWith({
-      code, codeVerifier, nonce, issuer, redirectUri,
+      code,
+      codeVerifier,
+      nonce,
+      issuer,
+      redirectUri,
     });
   });
 
   it("rejects wrong methods, paths, origins, duplicate parameters and provider error responses", async () => {
     const { callback, transactionStore } = setup();
     expect((await callback.handle({ ...request(), method: "POST" })).status).toBe(405);
-    expect((await callback.handle({ ...request(), url: "/wrong?state=" + state + "&code=x" })).status).toBe(404);
+    expect((await callback.handle({ ...request(), url: `/wrong?state=${state}&code=x` })).status).toBe(404);
     expect((await callback.handle(request(undefined, { origin: "https://evil.example" }))).status).toBe(403);
     expect((await callback.handle(request(`state=${state}&state=${state}&code=x`))).status).toBe(400);
     expect((await callback.handle(request(`state=${state}&error=access_denied`))).status).toBe(400);
@@ -116,9 +131,27 @@ describe("OIDC authorization-code callback boundary", () => {
 
   it("sanitizes transaction, token-exchange and session errors", async () => {
     for (const overrides of [
-      { transactionStore: { consumeState: vi.fn(async () => { throw new Error("database secret"); }) } },
-      { oidcClient: { exchangeAndVerify: vi.fn(async () => { throw new Error("provider secret"); }) } },
-      { sessionBootstrap: { establish: vi.fn(async () => { throw new Error("database secret"); }) } },
+      {
+        transactionStore: {
+          consumeState: vi.fn(async () => {
+            throw new Error("database secret");
+          }),
+        },
+      },
+      {
+        oidcClient: {
+          exchangeAndVerify: vi.fn(async () => {
+            throw new Error("provider secret");
+          }),
+        },
+      },
+      {
+        sessionBootstrap: {
+          establish: vi.fn(async () => {
+            throw new Error("database secret");
+          }),
+        },
+      },
     ]) {
       const { callback } = setup(overrides);
       const result = await callback.handle(request());
@@ -129,18 +162,26 @@ describe("OIDC authorization-code callback boundary", () => {
 
   it("rejects malformed transaction material and unsafe callback configuration", async () => {
     const { callback } = setup({
-      transactionStore: { consumeState: vi.fn(async () => ({
-        codeVerifier: "short", nonce, issuer, redirectUri, expiresAt: 1_800_000_100,
-      })) },
+      transactionStore: {
+        consumeState: vi.fn(async () => ({
+          codeVerifier: "short",
+          nonce,
+          issuer,
+          redirectUri,
+          expiresAt: 1_800_000_100,
+        })),
+      },
     });
     expect((await callback.handle(request())).status).toBe(401);
-    expect(() => createAdminOidcCallback({
-      transactionStore: { consumeState: vi.fn() },
-      oidcClient: { exchangeAndVerify: vi.fn() },
-      sessionBootstrap: { establish: vi.fn() },
-      allowedOrigins: ["http://admin.example.test"],
-      trustedIssuers: [issuer],
-      redirectUri,
-    })).toThrow(/trusted HTTPS origins/);
+    expect(() =>
+      createAdminOidcCallback({
+        transactionStore: { consumeState: vi.fn() },
+        oidcClient: { exchangeAndVerify: vi.fn() },
+        sessionBootstrap: { establish: vi.fn() },
+        allowedOrigins: ["http://admin.example.test"],
+        trustedIssuers: [issuer],
+        redirectUri,
+      }),
+    ).toThrow(/trusted HTTPS origins/);
   });
 });

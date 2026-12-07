@@ -38,16 +38,23 @@ function createPool() {
       if (sql === "BEGIN" || sql === "COMMIT" || sql === "ROLLBACK") return { rows: [] };
       if (sql.includes("INSERT INTO control_plane.admin_oidc_login_transactions")) {
         const [id, stateHash, issuerValue, redirect, encrypted, keyRef, expiry] = params;
-        rows.set(stateHash, { id, state_hash: stateHash, issuer: issuerValue, redirect_uri: redirect,
-          encrypted_payload: encrypted, encryption_key_reference: keyRef,
-          expires_at: new Date(expiry * 1000), consumed_at: null });
+        rows.set(stateHash, {
+          id,
+          state_hash: stateHash,
+          issuer: issuerValue,
+          redirect_uri: redirect,
+          encrypted_payload: encrypted,
+          encryption_key_reference: keyRef,
+          expires_at: new Date(expiry * 1000),
+          consumed_at: null,
+        });
         return { rows: [] };
       }
       if (sql.includes("SELECT id, state_hash, issuer")) {
         return { rows: rows.has(params[0]) ? [rows.get(params[0])] : [] };
       }
       if (sql.includes("UPDATE control_plane.admin_oidc_login_transactions")) {
-        const row = [...rows.values()].find(item => item.id === params[0]);
+        const row = [...rows.values()].find((item) => item.id === params[0]);
         if (!row || row.consumed_at || row.expires_at.getTime() <= params[1] * 1000) return { rows: [] };
         row.consumed_at = new Date(params[1] * 1000);
         return { rows: [{ id: row.id }] };
@@ -56,7 +63,7 @@ function createPool() {
         audit.push(params);
         return { rows: [{ id: "audit-id", occurred_at: new Date() }] };
       }
-      throw new Error("Unexpected SQL in test: " + sql);
+      throw new Error(`Unexpected SQL in test: ${sql}`);
     }),
     release: vi.fn(),
   };
@@ -68,7 +75,11 @@ describe("PostgreSQL OIDC authorization transactions", () => {
     const pool = createPool();
     const kms = createKms();
     const store = createPostgresAdminOidcTransactionStore(pool, {
-      kms, clientId: "odei-admin", issuer, redirectUri, authorizationEndpoint,
+      kms,
+      clientId: "odei-admin",
+      issuer,
+      redirectUri,
+      authorizationEndpoint,
       now: () => 1_800_000_000,
     });
     const result = await store.beginLogin();
@@ -94,7 +105,11 @@ describe("PostgreSQL OIDC authorization transactions", () => {
     const pool = createPool();
     const kms = createKms();
     const store = createPostgresAdminOidcTransactionStore(pool, {
-      kms, clientId: "odei-admin", issuer, redirectUri, authorizationEndpoint,
+      kms,
+      clientId: "odei-admin",
+      issuer,
+      redirectUri,
+      authorizationEndpoint,
       now: () => 1_800_000_000,
     });
     const { authorizationUrl } = await store.beginLogin();
@@ -114,33 +129,49 @@ describe("PostgreSQL OIDC authorization transactions", () => {
     const pool = createPool();
     const kms = createKms();
     const store = createPostgresAdminOidcTransactionStore(pool, {
-      kms, clientId: "odei-admin", issuer, redirectUri, authorizationEndpoint,
+      kms,
+      clientId: "odei-admin",
+      issuer,
+      redirectUri,
+      authorizationEndpoint,
       now: () => 1_800_000_000,
     });
     const { authorizationUrl } = await store.beginLogin();
     const state = new URL(authorizationUrl).searchParams.get("state");
     const stateHash = createHash("sha256").update(state).digest("hex");
     expect(await store.consumeState({ stateHash, now: 1_800_000_301 })).toBeNull();
-    await expect(store.consumeState({ stateHash: "not-a-hash", now: 1_800_000_001 })).rejects.toThrow(/lookup input is invalid/);
-    expect(() => createPostgresAdminOidcTransactionStore(pool, {
-      kms, clientId: "odei-admin", issuer: "http://identity.example.test",
-      redirectUri, authorizationEndpoint,
-    })).toThrow(/HTTPS URL/);
+    await expect(store.consumeState({ stateHash: "not-a-hash", now: 1_800_000_001 })).rejects.toThrow(
+      /lookup input is invalid/,
+    );
+    expect(() =>
+      createPostgresAdminOidcTransactionStore(pool, {
+        kms,
+        clientId: "odei-admin",
+        issuer: "http://identity.example.test",
+        redirectUri,
+        authorizationEndpoint,
+      }),
+    ).toThrow(/HTTPS URL/);
   });
 
   it("burns a consumed transaction when authenticated decryption detects tampering", async () => {
     const pool = createPool();
     const kms = createKms();
     const store = createPostgresAdminOidcTransactionStore(pool, {
-      kms, clientId: "odei-admin", issuer, redirectUri, authorizationEndpoint,
+      kms,
+      clientId: "odei-admin",
+      issuer,
+      redirectUri,
+      authorizationEndpoint,
       now: () => 1_800_000_000,
     });
     const { authorizationUrl } = await store.beginLogin();
     const state = new URL(authorizationUrl).searchParams.get("state");
     const stateHash = createHash("sha256").update(state).digest("hex");
     pool.rows.get(stateHash).issuer = "https://attacker.example";
-    await expect(store.consumeState({ stateHash, now: 1_800_000_001 }))
-      .rejects.toThrow(/could not be decrypted/);
+    await expect(store.consumeState({ stateHash, now: 1_800_000_001 })).rejects.toThrow(
+      /could not be decrypted/,
+    );
     expect(pool.rows.get(stateHash).consumed_at).toBeTruthy();
     expect(await store.consumeState({ stateHash, now: 1_800_000_002 })).toBeNull();
     expect(kms.decrypt).toHaveBeenCalledTimes(1);
@@ -148,24 +179,56 @@ describe("PostgreSQL OIDC authorization transactions", () => {
 
   it("fails closed when KMS cannot encrypt or transaction storage fails", async () => {
     const pool = createPool();
-    const brokenKms = { encrypt: vi.fn(async () => { throw new Error("secret failure"); }), decrypt: vi.fn() };
+    const brokenKms = {
+      encrypt: vi.fn(async () => {
+        throw new Error("secret failure");
+      }),
+      decrypt: vi.fn(),
+    };
     const store = createPostgresAdminOidcTransactionStore(pool, {
-      kms: brokenKms, clientId: "odei-admin", issuer, redirectUri, authorizationEndpoint,
+      kms: brokenKms,
+      clientId: "odei-admin",
+      issuer,
+      redirectUri,
+      authorizationEndpoint,
     });
     await expect(store.beginLogin()).rejects.toThrow(/encryption is unavailable/);
-    const failingPool = { connect: vi.fn(async () => ({ query: vi.fn(async () => { throw new Error("database secret"); }), release() {} })) };
+    const failingPool = {
+      connect: vi.fn(async () => ({
+        query: vi.fn(async () => {
+          throw new Error("database secret");
+        }),
+        release() {},
+      })),
+    };
     const failingStore = createPostgresAdminOidcTransactionStore(failingPool, {
-      kms: createKms(), clientId: "odei-admin", issuer, redirectUri, authorizationEndpoint,
+      kms: createKms(),
+      clientId: "odei-admin",
+      issuer,
+      redirectUri,
+      authorizationEndpoint,
     });
     await expect(failingStore.beginLogin()).rejects.toThrow(/persistence failed/);
   });
 
   it("rejects invalid TTL, scope and missing KMS", () => {
-    expect(() => createPostgresAdminOidcTransactionStore(createPool(), {
-      clientId: "odei-admin", issuer, redirectUri, authorizationEndpoint,
-    })).toThrow(/KMS adapters/);
-    expect(() => createPostgresAdminOidcTransactionStore(createPool(), {
-      kms: createKms(), clientId: "odei-admin", issuer, redirectUri, authorizationEndpoint, ttlSeconds: 10,
-    })).toThrow(/policy is invalid/);
+    expect(() =>
+      createPostgresAdminOidcTransactionStore(createPool(), {
+        clientId: "odei-admin",
+        issuer,
+        redirectUri,
+        authorizationEndpoint,
+      }),
+    ).toThrow(/KMS adapters/);
+    expect(() =>
+      createPostgresAdminOidcTransactionStore(createPool(), {
+        kms: createKms(),
+        clientId: "odei-admin",
+        issuer,
+        redirectUri,
+        authorizationEndpoint,
+        ttlSeconds: 10,
+      }),
+    ).toThrow(/policy is invalid/);
   });
 });

@@ -56,7 +56,13 @@ function parseAllowedOrigins(value = "") {
  * issuer. It exposes the session bootstrap/security services to a trusted login
  * integration, but deliberately does not invent an ODEI ID callback or login flow.
  */
-export function createServerRuntime({ env = process.env, authenticate, PoolClass, oidcLogin, oidcLoginFactory } = {}) {
+export function createServerRuntime({
+  env = process.env,
+  authenticate,
+  PoolClass,
+  oidcLogin,
+  oidcLoginFactory,
+} = {}) {
   const allowedOrigins = parseAllowedOrigins(env.ADMIN_ALLOWED_ORIGINS ?? "");
   const pool = env.DATABASE_URL ? createPostgresPool({ env, PoolClass }) : null;
 
@@ -65,25 +71,20 @@ export function createServerRuntime({ env = process.env, authenticate, PoolClass
   const demoDataRegistry = pool ? createPostgresDemoDataRegistry(pool) : undefined;
   const changeRequestService = pool ? createPostgresChangeRequestService(pool) : undefined;
   const sessionService = pool ? createPostgresAdminSessionService(pool) : undefined;
-  const workspaceSelectionService = pool
-    ? createPostgresAdminSessionWorkspaceService(pool)
-    : undefined;
-  const tenantWorkspaceResolver = pool
-    ? createPostgresTenantWorkspaceResolver(pool)
-    : undefined;
-  const sessionBootstrap = sessionService
-    ? createAdminSessionBootstrap({ sessionService })
-    : undefined;
+  const workspaceSelectionService = pool ? createPostgresAdminSessionWorkspaceService(pool) : undefined;
+  const tenantWorkspaceResolver = pool ? createPostgresTenantWorkspaceResolver(pool) : undefined;
+  const sessionBootstrap = sessionService ? createAdminSessionBootstrap({ sessionService }) : undefined;
   // Browser-session CSRF enforcement is enabled only when an explicit trusted
   // origin allowlist exists. A session cookie is still authoritative below:
   // without this configuration it is rejected, never downgraded to bearer auth.
-  const sessionSecurity = sessionService && allowedOrigins.length > 0
-    ? createAdminSessionRequestSecurity({
-      sessionService,
-      workspaceSelectionService,
-      allowedOrigins,
-    })
-    : undefined;
+  const sessionSecurity =
+    sessionService && allowedOrigins.length > 0
+      ? createAdminSessionRequestSecurity({
+          sessionService,
+          workspaceSelectionService,
+          allowedOrigins,
+        })
+      : undefined;
   const authorize = pool ? createPostgresAuthorizer(pool) : undefined;
   const auditWriter = pool ? createPostgresAuditWriter(pool) : undefined;
   if (oidcLogin !== undefined && oidcLoginFactory !== undefined) {
@@ -92,7 +93,9 @@ export function createServerRuntime({ env = process.env, authenticate, PoolClass
   let resolvedOidcLogin = oidcLogin;
   if (oidcLoginFactory !== undefined) {
     if (typeof oidcLoginFactory !== "function" || !pool || !sessionBootstrap || !sessionSecurity) {
-      throw new Error("OIDC login factory requires PostgreSQL, session bootstrap and trusted browser session security.");
+      throw new Error(
+        "OIDC login factory requires PostgreSQL, session bootstrap and trusted browser session security.",
+      );
     }
     try {
       resolvedOidcLogin = oidcLoginFactory({
@@ -105,13 +108,20 @@ export function createServerRuntime({ env = process.env, authenticate, PoolClass
       throw new Error("Configured OIDC login integration could not be initialized.");
     }
   }
-  if (resolvedOidcLogin !== undefined && (!pool || !sessionBootstrap || !sessionSecurity
-    || typeof resolvedOidcLogin?.beginLogin !== "function"
-    || typeof resolvedOidcLogin?.callback?.handle !== "function"
-    || typeof resolvedOidcLogin?.redirectUri !== "string"
-    || !Array.isArray(resolvedOidcLogin?.authorizationOrigins)
-    || resolvedOidcLogin.authorizationOrigins.length < 1)) {
-    throw new Error("OIDC browser login requires PostgreSQL, session security, an audited login adapter and trusted authorization origins.");
+  if (
+    resolvedOidcLogin !== undefined &&
+    (!pool ||
+      !sessionBootstrap ||
+      !sessionSecurity ||
+      typeof resolvedOidcLogin?.beginLogin !== "function" ||
+      typeof resolvedOidcLogin?.callback?.handle !== "function" ||
+      typeof resolvedOidcLogin?.redirectUri !== "string" ||
+      !Array.isArray(resolvedOidcLogin?.authorizationOrigins) ||
+      resolvedOidcLogin.authorizationOrigins.length < 1)
+  ) {
+    throw new Error(
+      "OIDC browser login requires PostgreSQL, session security, an audited login adapter and trusted authorization origins.",
+    );
   }
 
   const oidcIssuer = env.OIDC_ISSUER;
@@ -134,49 +144,54 @@ export function createServerRuntime({ env = process.env, authenticate, PoolClass
     );
   }
 
-  const requiredAmr = typeof env.OIDC_REQUIRED_AMR === "string"
-    ? env.OIDC_REQUIRED_AMR.split(",").map((value) => value.trim()).filter(Boolean)
-    : [];
-  const resolvedAuthenticate = authenticate ?? (oidcConfigured
-    ? createOidcBearerAuthenticator({
-      issuer: oidcIssuer,
-      audience: oidcAudience,
-      jwksUrl: oidcJwksUrl,
-      requiredAcr: env.OIDC_REQUIRED_ACR || undefined,
-      requiredAmr,
-      pool,
-    })
-    : undefined);
+  const requiredAmr =
+    typeof env.OIDC_REQUIRED_AMR === "string"
+      ? env.OIDC_REQUIRED_AMR.split(",")
+          .map((value) => value.trim())
+          .filter(Boolean)
+      : [];
+  const resolvedAuthenticate =
+    authenticate ??
+    (oidcConfigured
+      ? createOidcBearerAuthenticator({
+          issuer: oidcIssuer,
+          audience: oidcAudience,
+          jwksUrl: oidcJwksUrl,
+          requiredAcr: env.OIDC_REQUIRED_ACR || undefined,
+          requiredAmr,
+          pool,
+        })
+      : undefined);
   // Browser sessions take precedence when the dedicated opaque cookie is present.
   // Bearer OIDC remains available for service clients and existing integrations.
   // An invalid session cookie never falls back to bearer authentication.
   const authenticateRequest = sessionService
     ? async (request) => {
-      const cookieHeader = request?.headers?.cookie;
-      const hasSessionCookie = typeof cookieHeader === "string"
-        && cookieHeader.split(";").some((part) =>
-          part.trim().startsWith("__Host-odei_admin_session="));
-      if (hasSessionCookie) {
-        if (!sessionSecurity) {
-          throw new Error("Administrative browser-session security is not configured.");
+        const cookieHeader = request?.headers?.cookie;
+        const hasSessionCookie =
+          typeof cookieHeader === "string" &&
+          cookieHeader.split(";").some((part) => part.trim().startsWith("__Host-odei_admin_session="));
+        if (hasSessionCookie) {
+          if (!sessionSecurity) {
+            throw new Error("Administrative browser-session security is not configured.");
+          }
+          const principal = await sessionSecurity.authenticate(request);
+          if (!principal) {
+            request.coreContext = null;
+            return null;
+          }
+          try {
+            await attachCoreRequestContext(request, principal, tenantWorkspaceResolver);
+          } catch {
+            throw new Error("Tenant/workspace request context resolution is unavailable.");
+          }
+          return principal;
         }
-        const principal = await sessionSecurity.authenticate(request);
-        if (!principal) {
-          request.coreContext = null;
-          return null;
+        if (typeof resolvedAuthenticate !== "function") {
+          throw new Error("Administrative bearer authentication is not configured.");
         }
-        try {
-          await attachCoreRequestContext(request, principal, tenantWorkspaceResolver);
-        } catch {
-          throw new Error("Tenant/workspace request context resolution is unavailable.");
-        }
-        return principal;
+        return resolvedAuthenticate(request);
       }
-      if (typeof resolvedAuthenticate !== "function") {
-        throw new Error("Administrative bearer authentication is not configured.");
-      }
-      return resolvedAuthenticate(request);
-    }
     : resolvedAuthenticate;
 
   const readiness = async () => {

@@ -84,10 +84,10 @@ test("PostgreSQL OIDC login transactions encrypt verifier material and enforce o
       ORDER BY occurred_at`,
     [`oidc-login-transaction:${stored.rows[0].id}`],
   );
-  assert.deepEqual(audit.rows.map(row => row.action), [
-    "admin.oidc.login_transaction.created",
-    "admin.oidc.login_transaction.consumed",
-  ]);
+  assert.deepEqual(
+    audit.rows.map((row) => row.action),
+    ["admin.oidc.login_transaction.created", "admin.oidc.login_transaction.consumed"],
+  );
 
   await assert.rejects(
     pool.query(
@@ -99,10 +99,7 @@ test("PostgreSQL OIDC login transactions encrypt verifier material and enforce o
     (error) => error.code === "23514",
   );
   await assert.rejects(
-    pool.query(
-      "DELETE FROM control_plane.admin_oidc_login_transactions WHERE state_hash = $1",
-      [stateHash],
-    ),
+    pool.query("DELETE FROM control_plane.admin_oidc_login_transactions WHERE state_hash = $1", [stateHash]),
     (error) => error.code === "55000",
   );
 });

@@ -13,24 +13,35 @@ export function createAdminSessionRequestSecurity({
   workspaceSelectionService,
   allowedOrigins = [],
 } = {}) {
-  if (typeof sessionService?.getSession !== "function"
-    || typeof sessionService?.verifyCsrfToken !== "function") {
+  if (
+    typeof sessionService?.getSession !== "function" ||
+    typeof sessionService?.verifyCsrfToken !== "function"
+  ) {
     throw new Error("Administrative session lookup and CSRF verification are required.");
   }
-  if (!Array.isArray(allowedOrigins) || allowedOrigins.length === 0
-    || allowedOrigins.some((origin) => {
+  if (
+    !Array.isArray(allowedOrigins) ||
+    allowedOrigins.length === 0 ||
+    allowedOrigins.some((origin) => {
       if (typeof origin !== "string") return true;
       try {
         const parsed = new URL(origin);
-        const loopback = parsed.protocol === "http:"
-          && ["localhost", "127.0.0.1", "[::1]"].includes(parsed.hostname);
-        return (parsed.protocol !== "https:" && !loopback)
-          || parsed.origin !== origin || parsed.username || parsed.password
-          || parsed.pathname !== "/" || parsed.search || parsed.hash;
+        const loopback =
+          parsed.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(parsed.hostname);
+        return (
+          (parsed.protocol !== "https:" && !loopback) ||
+          parsed.origin !== origin ||
+          parsed.username ||
+          parsed.password ||
+          parsed.pathname !== "/" ||
+          parsed.search ||
+          parsed.hash
+        );
       } catch {
         return true;
       }
-    })) {
+    })
+  ) {
     throw new Error("Administrative session security requires exact trusted origins.");
   }
 
@@ -47,19 +58,30 @@ export function createAdminSessionRequestSecurity({
     } catch {
       throw new Error("Administrative session authentication is unavailable.");
     }
-    if (!session
-      || typeof session.adminUserId !== "string"
-      || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(session.adminUserId)
-      || typeof session.subject !== "string" || session.subject.length < 1
-      || session.subject.length > 255 || /[\u0000-\u001f\u007f]/.test(session.subject)
-      || typeof session.issuer !== "string" || session.issuer.length < 1
-      || session.issuer.length > 500 || /[\u0000-\u0020\u007f]/.test(session.issuer)
-      || typeof session.mfaContext !== "string" || session.mfaContext.length < 1
-      || session.mfaContext.length > 256 || /[\u0000-\u001f\u007f]/.test(session.mfaContext)
-      || !Number.isSafeInteger(session.authTime) || session.authTime < 1
-      || session.authTime > Math.floor(Date.now() / 1000) + 30
-      || (session.selectedWorkspaceId !== null && session.selectedWorkspaceId !== undefined
-        && (typeof session.selectedWorkspaceId !== "string" || !UUID.test(session.selectedWorkspaceId)))) return null;
+    if (
+      !session ||
+      typeof session.adminUserId !== "string" ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(session.adminUserId) ||
+      typeof session.subject !== "string" ||
+      session.subject.length < 1 ||
+      session.subject.length > 255 ||
+      /[\u0000-\u001f\u007f]/.test(session.subject) ||
+      typeof session.issuer !== "string" ||
+      session.issuer.length < 1 ||
+      session.issuer.length > 500 ||
+      /[\u0000-\u0020\u007f]/.test(session.issuer) ||
+      typeof session.mfaContext !== "string" ||
+      session.mfaContext.length < 1 ||
+      session.mfaContext.length > 256 ||
+      /[\u0000-\u001f\u007f]/.test(session.mfaContext) ||
+      !Number.isSafeInteger(session.authTime) ||
+      session.authTime < 1 ||
+      session.authTime > Math.floor(Date.now() / 1000) + 30 ||
+      (session.selectedWorkspaceId !== null &&
+        session.selectedWorkspaceId !== undefined &&
+        (typeof session.selectedWorkspaceId !== "string" || !UUID.test(session.selectedWorkspaceId)))
+    )
+      return null;
 
     let issuerUrl;
     try {
@@ -67,8 +89,14 @@ export function createAdminSessionRequestSecurity({
     } catch {
       return null;
     }
-    if (issuerUrl.protocol !== "https:" || issuerUrl.username || issuerUrl.password
-      || issuerUrl.search || issuerUrl.hash) return null;
+    if (
+      issuerUrl.protocol !== "https:" ||
+      issuerUrl.username ||
+      issuerUrl.password ||
+      issuerUrl.search ||
+      issuerUrl.hash
+    )
+      return null;
 
     const principal = Object.freeze({
       adminUserId: session.adminUserId,
@@ -83,9 +111,7 @@ export function createAdminSessionRequestSecurity({
   }
 
   async function verifyMutationCsrf(request, principal) {
-    const binding = principal && typeof principal === "object"
-      ? principals.get(principal)
-      : undefined;
+    const binding = principal && typeof principal === "object" ? principals.get(principal) : undefined;
     const sessionId = binding?.sessionId;
     if (!sessionId || !["POST", "PUT", "PATCH", "DELETE"].includes(request?.method)) return false;
 
@@ -103,24 +129,24 @@ export function createAdminSessionRequestSecurity({
     if (readAdminSessionCookie(request.headers?.cookie) !== sessionId) return false;
 
     try {
-      return await sessionService.verifyCsrfToken(sessionId, csrfToken) === true;
+      return (await sessionService.verifyCsrfToken(sessionId, csrfToken)) === true;
     } catch {
       throw new Error("Administrative CSRF verification is unavailable.");
     }
   }
 
   async function revokeCurrentSession(principal) {
-    const binding = principal && typeof principal === "object"
-      ? principals.get(principal)
-      : undefined;
+    const binding = principal && typeof principal === "object" ? principals.get(principal) : undefined;
     const sessionId = binding?.sessionId;
     if (!sessionId || typeof principal.adminUserId !== "string") return false;
     try {
-      return await sessionService.revokeSession({
-        sessionId,
-        actorId: binding.adminUserId,
-        reason: "administrator_logout",
-      }) === true;
+      return (
+        (await sessionService.revokeSession({
+          sessionId,
+          actorId: binding.adminUserId,
+          reason: "administrator_logout",
+        })) === true
+      );
     } catch {
       throw new Error("Administrative session revocation is unavailable.");
     }
@@ -130,21 +156,28 @@ export function createAdminSessionRequestSecurity({
     throw new Error("Administrative session revocation is required.");
   }
   async function selectWorkspace(principal, workspaceId) {
-    const binding = principal && typeof principal === "object"
-      ? principals.get(principal)
-      : undefined;
-    if (!binding || typeof workspaceSelectionService?.selectWorkspace !== "function"
-      || typeof workspaceId !== "string" || !UUID.test(workspaceId)) return null;
+    const binding = principal && typeof principal === "object" ? principals.get(principal) : undefined;
+    if (
+      !binding ||
+      typeof workspaceSelectionService?.selectWorkspace !== "function" ||
+      typeof workspaceId !== "string" ||
+      !UUID.test(workspaceId)
+    )
+      return null;
     try {
       const selected = await workspaceSelectionService.selectWorkspace({
         sessionId: binding.sessionId,
         actorId: binding.adminUserId,
         workspaceId,
       });
-      if (!selected || selected.workspaceId !== workspaceId
-        || !UUID.test(selected.tenantId ?? "")
-        || !UUID.test(selected.membershipId ?? "")
-        || typeof selected.role !== "string") return null;
+      if (
+        !selected ||
+        selected.workspaceId !== workspaceId ||
+        !UUID.test(selected.tenantId ?? "") ||
+        !UUID.test(selected.membershipId ?? "") ||
+        typeof selected.role !== "string"
+      )
+        return null;
       return Object.freeze({
         tenantId: selected.tenantId,
         workspaceId: selected.workspaceId,

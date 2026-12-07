@@ -4,9 +4,15 @@ function exactHttpsOrigin(origin) {
   if (typeof origin !== "string") return false;
   try {
     const parsed = new URL(origin);
-    return parsed.protocol === "https:" && parsed.origin === origin
-      && !parsed.username && !parsed.password
-      && parsed.pathname === "/" && !parsed.search && !parsed.hash;
+    return (
+      parsed.protocol === "https:" &&
+      parsed.origin === origin &&
+      !parsed.username &&
+      !parsed.password &&
+      parsed.pathname === "/" &&
+      !parsed.search &&
+      !parsed.hash
+    );
   } catch {
     return false;
   }
@@ -27,20 +33,31 @@ export function createAdminOidcLogin({
   callbackPath = "/v1/auth/oidc/callback",
   redirectTo = "/admin",
 } = {}) {
-  if (callbackPath !== "/v1/auth/oidc/callback"
-    || typeof transactionStore?.beginLogin !== "function"
-    || typeof transactionStore?.consumeState !== "function"
-    || !Array.isArray(authorizationOrigins) || authorizationOrigins.length < 1
-    || authorizationOrigins.some(origin => !exactHttpsOrigin(origin))) {
+  if (
+    callbackPath !== "/v1/auth/oidc/callback" ||
+    typeof transactionStore?.beginLogin !== "function" ||
+    typeof transactionStore?.consumeState !== "function" ||
+    !Array.isArray(authorizationOrigins) ||
+    authorizationOrigins.length < 1 ||
+    authorizationOrigins.some((origin) => !exactHttpsOrigin(origin))
+  ) {
     throw new Error("Durable OIDC transactions and exact authorization endpoint origins are required.");
   }
   let parsedRedirectUri;
-  try { parsedRedirectUri = new URL(redirectUri); } catch {
+  try {
+    parsedRedirectUri = new URL(redirectUri);
+  } catch {
     throw new Error("OIDC login requires an exact HTTPS callback URI.");
   }
-  if (parsedRedirectUri.protocol !== "https:" || parsedRedirectUri.username
-    || parsedRedirectUri.password || parsedRedirectUri.search || parsedRedirectUri.hash
-    || parsedRedirectUri.pathname !== callbackPath || parsedRedirectUri.toString() !== redirectUri) {
+  if (
+    parsedRedirectUri.protocol !== "https:" ||
+    parsedRedirectUri.username ||
+    parsedRedirectUri.password ||
+    parsedRedirectUri.search ||
+    parsedRedirectUri.hash ||
+    parsedRedirectUri.pathname !== callbackPath ||
+    parsedRedirectUri.toString() !== redirectUri
+  ) {
     throw new Error("OIDC login requires an exact HTTPS callback URI.");
   }
   const callback = createAdminOidcCallback({
