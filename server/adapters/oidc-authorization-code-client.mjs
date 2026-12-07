@@ -238,7 +238,7 @@ export function createOidcAuthorizationCodeClient({
   return Object.freeze({
     async exchangeAndVerify({ code, codeVerifier, nonce, issuer: transactionIssuer, redirectUri } = {}) {
       if (typeof code !== "string" || code.length < 1 || code.length > 2_048
-        || !/^[\\x21-\\x7e]+$/.test(code)
+        || !/^[!-~]+$/.test(code)
         || typeof codeVerifier !== "string" || !/^[A-Za-z0-9_-]{43,128}$/.test(codeVerifier)
         || typeof nonce !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(nonce)
         || transactionIssuer !== issuer
