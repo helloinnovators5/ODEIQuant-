@@ -89,8 +89,7 @@ export async function transitionSimulatedOrder({ order, nextStatus, authorizeRis
     }
     const decision = await authorizeRisk(order);
     if (
-      !decision ||
-      decision.allowed !== true ||
+      decision?.allowed !== true ||
       typeof decision.policyVersion !== "string" ||
       decision.policyVersion.length < 1
     ) {
@@ -104,7 +103,7 @@ export async function transitionSimulatedOrder({ order, nextStatus, authorizeRis
       throw new Error("A simulation outcome adapter is required for this transition.");
     }
     const result = await simulateOutcome(Object.freeze({ ...order }), nextStatus);
-    if (!result || result.accepted !== true) {
+    if (result?.accepted !== true) {
       throw new Error("Simulation outcome was not accepted.");
     }
   }

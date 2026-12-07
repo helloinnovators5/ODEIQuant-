@@ -13,7 +13,7 @@ import {
   type DemoDataSnapshot,
   type ChangeRequestSummary,
 } from "./lib/adminApi";
-import { createIdentityClient, readIdentityConfiguration } from "./lib/identity";
+import { createIdentityClient, inspectIdentityConfiguration } from "./lib/identity";
 
 type Page = "dashboard" | "modules" | "approvals" | "configuration" | "demo";
 
@@ -44,16 +44,29 @@ function App() {
   const [identityError, setIdentityError] = useState("");
 
   const identitySetup = useMemo(() => {
+    const inspection = inspectIdentityConfiguration(import.meta.env, window.location.origin);
+    if (!inspection.configuration) {
+      return { client: null, error: inspection.error ?? "", missing: inspection.missing };
+    }
     try {
-      const configuration = readIdentityConfiguration(import.meta.env, window.location.origin);
-      return { client: configuration ? createIdentityClient(configuration) : null, error: "" };
+      return { client: createIdentityClient(inspection.configuration), error: "", missing: [] };
     } catch (error) {
       return {
         client: null,
         error: error instanceof Error ? error.message : "OIDC configuration is invalid.",
+        missing: [],
       };
     }
   }, []);
+
+  // The unconfigured banner names the exact settings an operator still has to supply. Naming
+  // them is the difference between a dead end and a five-minute fix.
+  const identitySetupHint =
+    identitySetup.missing.length > 0
+      ? `Administrator sign-in needs these public OIDC SPA settings in .env.local: ${identitySetup.missing.join(
+          ", ",
+        )}. Run npm run verify:oidc, then rebuild: VITE_ values are inlined at build time.`
+      : "Configure the public OIDC SPA settings to enable administrator sign-in.";
 
   useEffect(() => {
     let active = true;
@@ -166,21 +179,21 @@ function App() {
     }
   };
 
-  const activeModules = useMemo(
-    () =>
-      serverModules
-        ? modules.map((baseline) => {
-            const remote = serverModules.find((item) => item.id === baseline.id)!;
-            return {
-              ...baseline,
-              name: remote.name,
-              status: remote.status,
-              division: remote.owner ?? baseline.division,
-            };
-          })
-        : modules,
-    [serverModules],
-  );
+  const activeModules = useMemo(() => {
+    if (!serverModules) return modules;
+    const remoteById = new Map<string, AdminModule>(serverModules.map((item) => [item.id, item]));
+    return modules.map((baseline) => {
+      const remote = remoteById.get(baseline.id);
+      return remote
+        ? {
+            ...baseline,
+            name: remote.name,
+            status: remote.status,
+            division: remote.owner ?? baseline.division,
+          }
+        : baseline;
+    });
+  }, [serverModules]);
   const localSummary = getModuleSummary(activeModules);
   const verified =
     apiState === "connected" && dashboardSnapshot
@@ -231,6 +244,7 @@ function App() {
         <nav aria-label="Main navigation">
           {nav.map((item) => (
             <button
+              type="button"
               key={item.id}
               className={`nav-item ${page === item.id ? "active" : ""}`}
               onClick={() => setPage(item.id)}
@@ -297,6 +311,7 @@ function App() {
             </span>
             {identitySetup.client && (
               <button
+                type="button"
                 className="identity-action"
                 onClick={() => void handleIdentityAction()}
                 disabled={identityState === "checking"}
@@ -324,10 +339,7 @@ function App() {
         {identityState === "unconfigured" && (
           <div className="identity-alert">
             <strong>Identity provider not configured</strong>
-            <span>
-              Only the local, unverified repository baseline is shown. Configure the public OIDC SPA settings
-              to enable administrator sign-in.
-            </span>
+            <span>Only the local, unverified repository baseline is shown. {identitySetupHint}</span>
           </div>
         )}
         {page === "dashboard" && (
@@ -437,7 +449,7 @@ function App() {
                   <h2>Module delivery status</h2>
                   <p>All {modules.length} blueprint modules · latest registry snapshot</p>
                 </div>
-                <button className="text-button" onClick={() => setPage("modules")}>
+                <button type="button" className="text-button" onClick={() => setPage("modules")}>
                   View full registry <span>→</span>
                 </button>
               </div>
