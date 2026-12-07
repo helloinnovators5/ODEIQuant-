@@ -47,8 +47,12 @@ function jsonResponse(value, contentType = "application/json") {
   });
 }
 
-async function createClient({ claims = {}, tokenResponse, poolRows = [{ id: adminUserId }],
-  secretProvider, fetchOverrides = {}, requiredAcr = "urn:odei:mfa", requiredAmr = ["pwd", "otp"] } = {}) {
+async function createClient(options = {}) {
+  const {
+    claims = {}, tokenResponse, poolRows = [{ id: adminUserId }],
+    secretProvider, fetchOverrides = {}, requiredAmr = ["pwd", "otp"],
+  } = options;
+  const requiredAcr = Object.hasOwn(options, "requiredAcr") ? options.requiredAcr : "urn:odei:mfa";
   const idToken = await signedIdToken(claims);
   const requests = [];
   const fetchImpl = vi.fn(async (url, options) => {
