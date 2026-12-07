@@ -60,6 +60,16 @@ npx vitest run --project server     # server suites only
 npx vitest run --project frontend   # UI suites only
 ```
 
+`npm run dev` also prints the LAN URL and a QR code for phone testing. Set
+`VITE_API_BASE_URL=same-origin` so the app calls `/v1` on the origin that served it; Vite
+proxies that prefix to `VITE_API_PROXY_TARGET`. The API's `ADMIN_ALLOWED_ORIGINS` still
+accepts only HTTPS origins or loopback HTTP, so LAN `http://` works for reads while
+mutations and OIDC need an HTTPS origin — see
+[README](README.md#mobile-and-lan-development).
+
+When you add a navigation destination, add it to the single `nav` array in `src/App.tsx`: the
+sidebar and the mobile bottom bar both render from it.
+
 Do not add an ESLint or Prettier configuration. Biome is the single lint/format authority;
 `typescript-eslint` cannot be adopted while TypeScript is pinned to `~7.0.2`, because its
 8.x line peer-requires `<6.1.0`.

@@ -25,8 +25,32 @@ const statusClass: Record<ModuleStatus, string> = {
   "Verified built": "green",
 };
 
+const SIDEBAR_STATE_KEY = "odei.sidebar.collapsed";
+
+/**
+ * Collapsing the sidebar is a display preference, so it is remembered instead of reset on every
+ * reload. Both accesses are wrapped: private browsing and blocked cookies make `localStorage`
+ * throw, and a lost preference must never cost the operator the whole shell.
+ */
+function readSidebarCollapsed(): boolean {
+  try {
+    return window.localStorage.getItem(SIDEBAR_STATE_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
+function persistSidebarCollapsed(collapsed: boolean): void {
+  try {
+    window.localStorage.setItem(SIDEBAR_STATE_KEY, String(collapsed));
+  } catch {
+    return;
+  }
+}
+
 function App() {
   const [page, setPage] = useState<Page>("dashboard");
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarCollapsed);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("All statuses");
   const [serverModules, setServerModules] = useState<AdminModule[] | null>(null);
@@ -42,6 +66,10 @@ function App() {
   >("checking");
   const [identityLabel, setIdentityLabel] = useState("Platform Admin");
   const [identityError, setIdentityError] = useState("");
+
+  useEffect(() => {
+    persistSidebarCollapsed(sidebarCollapsed);
+  }, [sidebarCollapsed]);
 
   const identitySetup = useMemo(() => {
     const inspection = inspectIdentityConfiguration(import.meta.env, window.location.origin);
@@ -219,23 +247,34 @@ function App() {
   );
 
   const nav = [
-    { id: "dashboard" as const, label: "Overview", icon: "◫" },
-    { id: "modules" as const, label: "Module registry", icon: "▦" },
-    { id: "approvals" as const, label: "Approvals", icon: "✓" },
-    { id: "configuration" as const, label: "Configuration", icon: "⚙" },
-    { id: "demo" as const, label: "Demo data", icon: "◇" },
+    { id: "dashboard" as const, label: "Overview", short: "Overview", icon: "◫" },
+    { id: "modules" as const, label: "Module registry", short: "Modules", icon: "▦" },
+    { id: "approvals" as const, label: "Approvals", short: "Approvals", icon: "✓" },
+    { id: "configuration" as const, label: "Configuration", short: "Config", icon: "⚙" },
+    { id: "demo" as const, label: "Demo data", short: "Demo", icon: "◇" },
   ];
 
   return (
     <div className="app-shell">
-      <aside className="sidebar">
+      <aside id="app-sidebar" className={`sidebar${sidebarCollapsed ? " is-collapsed" : ""}`}>
         <div className="brand-lockup">
           <div className="brand-mark">OQ</div>
-          <div>
+          <div className="brand-copy">
             <strong>ODEI Quant</strong>
             <span>PLATFORM CONTROL</span>
           </div>
         </div>
+        <button
+          type="button"
+          className="sidebar-toggle"
+          onClick={() => setSidebarCollapsed((collapsed) => !collapsed)}
+          aria-expanded={!sidebarCollapsed}
+          aria-controls="app-sidebar"
+          aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+          title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+        >
+          <span aria-hidden="true">{sidebarCollapsed ? "▸" : "◂"}</span>
+        </button>
         <div className="workspace-label">WORKSPACE</div>
         <div className="workspace-switch">
           <span className="workspace-dot" /> ODEI Quant <span className="chevron">⌄</span>
@@ -248,9 +287,13 @@ function App() {
               key={item.id}
               className={`nav-item ${page === item.id ? "active" : ""}`}
               onClick={() => setPage(item.id)}
+              aria-current={page === item.id ? "page" : undefined}
+              title={sidebarCollapsed ? item.label : undefined}
             >
-              <span className="nav-icon">{item.icon}</span>
-              {item.label}
+              <span className="nav-icon" aria-hidden="true">
+                {item.icon}
+              </span>
+              <span className="nav-text">{item.label}</span>
               {item.id === "modules" && <span className="nav-count">{modules.length}</span>}
             </button>
           ))}
@@ -258,7 +301,7 @@ function App() {
         <div className="sidebar-bottom">
           <div className="secure-note">
             <span className="secure-dot" />
-            <div>
+            <div className="secure-copy">
               <strong>{identityState === "authenticated" ? "OIDC sign-in active" : "Safe mode"}</strong>
               <small>
                 {identityState === "authenticated"
@@ -271,7 +314,7 @@ function App() {
           </div>
           <div className="user-chip">
             <div className="avatar">OA</div>
-            <div>
+            <div className="user-copy">
               <strong>{identityLabel}</strong>
               <small>
                 {identityState === "authenticated" ? "Server authorization pending" : "Access unverified"}
@@ -777,6 +820,30 @@ function App() {
           <span>Vite + React + TypeScript · v0.1.0 · Initial foundation</span>
         </footer>
       </main>
+      {/*
+        Mobile primary navigation. Hidden by CSS above the small-screen breakpoint, where the
+        sidebar carries the same five destinations; keeping one component for both avoids the
+        sidebar and the bottom bar drifting apart as destinations change.
+      */}
+      <nav className="bottom-nav" aria-label="Primary">
+        {nav.map((item) => {
+          const current = page === item.id;
+          return (
+            <button
+              type="button"
+              key={item.id}
+              className={`bottom-nav-item ${current ? "active" : ""}`}
+              aria-current={current ? "page" : undefined}
+              onClick={() => setPage(item.id)}
+            >
+              <span className="bottom-nav-icon" aria-hidden="true">
+                {item.icon}
+              </span>
+              <span className="bottom-nav-label">{item.short}</span>
+            </button>
+          );
+        })}
+      </nav>
     </div>
   );
 }

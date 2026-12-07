@@ -1,4 +1,14 @@
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL?.replace(/\/$/, "");
+const SAME_ORIGIN_SENTINEL = "same-origin";
+const CONFIGURED_API_BASE_URL = import.meta.env.VITE_API_BASE_URL?.trim().replace(/\/$/, "") ?? "";
+/**
+ * `same-origin` sends every request to the origin that served the SPA.
+ *
+ * The Vite dev server forwards `/v1` to the loopback administrative API, so a phone on the
+ * LAN can use `http://<lan-ip>:5173` without a tunnel, a second insecure origin or a CORS
+ * exception; the browser only ever talks to the origin it loaded from.
+ */
+const SAME_ORIGIN = CONFIGURED_API_BASE_URL === SAME_ORIGIN_SENTINEL;
+const API_BASE_URL = SAME_ORIGIN ? "" : CONFIGURED_API_BASE_URL;
 
 export type ApiAccessTokenProvider = () => string | null | Promise<string | null>;
 
@@ -63,24 +73,24 @@ function getCsrfToken(): string {
 }
 
 export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
-  if (!API_BASE_URL) {
+  const origin = SAME_ORIGIN ? (typeof window === "undefined" ? "" : window.location.origin) : API_BASE_URL;
+  if (!origin) {
     throw new ApiError(
-      "API is not configured. Set VITE_API_BASE_URL to the trusted ODEI Quant service.",
+      "API is not configured. Set VITE_API_BASE_URL to the trusted ODEI Quant service, or to same-origin when the Vite dev server proxies /v1.",
       503,
     );
   }
 
   let baseUrl: URL;
   try {
-    baseUrl = new URL(API_BASE_URL);
+    baseUrl = new URL(origin);
     const localDevelopmentHost = ["localhost", "127.0.0.1", "[::1]"].includes(baseUrl.hostname);
-    if (
-      (baseUrl.protocol !== "https:" && !(localDevelopmentHost && baseUrl.protocol === "http:")) ||
-      baseUrl.username ||
-      baseUrl.password ||
-      baseUrl.search ||
-      baseUrl.hash
-    ) {
+    // A same-origin base cannot cross a trust boundary, so its scheme only has to be web-safe;
+    // a configured cross-origin base still has to be HTTPS unless it is loopback development.
+    const trustedScheme = SAME_ORIGIN
+      ? baseUrl.protocol === "https:" || baseUrl.protocol === "http:"
+      : baseUrl.protocol === "https:" || (localDevelopmentHost && baseUrl.protocol === "http:");
+    if (!trustedScheme || baseUrl.username || baseUrl.password || baseUrl.search || baseUrl.hash) {
       throw new Error("Untrusted API base URL");
     }
   } catch {
@@ -91,7 +101,8 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
     throw new ApiError("ODEI Quant API request path is invalid.", 400);
   }
 
-  const requestUrl = `${API_BASE_URL}${path}`;
+  const apiBase = SAME_ORIGIN ? baseUrl.origin : API_BASE_URL;
+  const requestUrl = `${apiBase}${path}`;
   try {
     if (new URL(requestUrl).origin !== baseUrl.origin) {
       throw new Error("Cross-origin API path");

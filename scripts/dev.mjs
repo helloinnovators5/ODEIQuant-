@@ -27,17 +27,28 @@
  *   VITE_DEV_PORT=5174 npm run dev   # start on another port
  *   npm run dev -- --bypass-lock     # start a second server while one is running
  *   npm run dev -- --open            # extra arguments go to Vite unchanged
+ *
+ * The wrapper also prints the URLs a phone can use, with a scannable QR code for the LAN
+ * one. `localhost` means the computer itself, so it is useless from a handset; the LAN
+ * address is the only URL that works across the room.
  */
 import { execFileSync, spawn } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { request } from "node:http";
 import { createRequire } from "node:module";
+import os from "node:os";
 import path from "node:path";
 
 const DEFAULT_PORT = 5173;
 const PROBE_TIMEOUT_MS = 1_500;
 const VITE_CLIENT_PATH = "/@vite/client";
 const LOCK_DIR_SEGMENTS = ["node_modules", ".vite", "lock"];
+const STARTUP_TIMEOUT_MS = 20_000;
+const STARTUP_POLL_MS = 250;
+/** Container, hypervisor and VPN adapters answer on a LAN-shaped address a phone cannot route to. */
+const VIRTUAL_INTERFACE =
+  /loopback|vethernet|vmware|virtualbox|hyper-v|docker|wsl|bluetooth|tailscale|zerotier|tap|tun/i;
+const PHYSICAL_INTERFACE = /wi-?fi|wlan|wireless|ethernet|eth\d|en\d/i;
 
 function resolvePort() {
   const configured = process.env.VITE_DEV_PORT?.trim();
@@ -149,6 +160,84 @@ function findDevLock(root) {
   return null;
 }
 
+/**
+ * The LAN IPv4 address a phone on the same network can reach, or `null`.
+ *
+ * Virtual adapters are skipped first because a developer machine is full of them and their
+ * addresses route nowhere from a handset; a Wi-Fi or Ethernet adapter wins over any remaining
+ * candidate.
+ */
+function findLanAddress() {
+  const candidates = [];
+  for (const [name, addresses] of Object.entries(os.networkInterfaces())) {
+    for (const address of addresses ?? []) {
+      const ipv4 = address.family === "IPv4" || address.family === 4;
+      if (!ipv4 || address.internal || address.address.startsWith("169.254.")) continue;
+      if (VIRTUAL_INTERFACE.test(name)) continue;
+      candidates.push({ name, address: address.address });
+    }
+  }
+  return candidates.find((entry) => PHYSICAL_INTERFACE.test(entry.name)) ?? candidates[0] ?? null;
+}
+
+/** Port Vite actually bound, read from its lock, so an explicit `--port` is reported honestly. */
+function resolveRunningPort(fallbackPort) {
+  const url = findDevLock(process.cwd())?.urls?.local?.[0];
+  if (typeof url !== "string") return fallbackPort;
+  try {
+    return Number(new URL(url).port) || fallbackPort;
+  } catch {
+    return fallbackPort;
+  }
+}
+
+/**
+ * Wait until a dev server for this project answers, then return the port it listens on.
+ *
+ * `null` means it never came up, which keeps a failed start from advertising a dead URL.
+ */
+async function waitForDevServer(port, timeoutMs = STARTUP_TIMEOUT_MS) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    for (const candidate of new Set([resolveRunningPort(port), port])) {
+      if (await probeDevServer(candidate)) return candidate;
+    }
+    await new Promise((resolve) => setTimeout(resolve, STARTUP_POLL_MS));
+  }
+  return null;
+}
+
+/** Print the local and LAN URLs, plus a QR code for the LAN one. Never fatal: it is a convenience. */
+async function printAccessBlock(port) {
+  const lan = findLanAddress();
+  const lines = ["", "ODEI Quant development URLs", `  This computer:   http://localhost:${port}/`];
+  if (lan) {
+    lines.push(`  Your network:    http://${lan.address}:${port}/   (${lan.name})`);
+    lines.push("", "Scan with a phone on the same Wi-Fi:");
+  } else {
+    lines.push("  No LAN IPv4 address found, so no phone on this network can reach this server.");
+  }
+  process.stdout.write(`${lines.join("\n")}\n`);
+  if (!lan) return;
+  try {
+    const { default: QRCode } = await import("qrcode");
+    const rendered = await QRCode.toString(`http://${lan.address}:${port}/`, {
+      type: "terminal",
+      small: true,
+    });
+    process.stdout.write(`${rendered}\n`);
+  } catch {
+    // A QR code is a convenience; an unavailable optional dependency must not fail the server.
+  }
+  process.stdout.write(
+    [
+      "Open the network URL, not localhost: localhost is this computer, not the phone.",
+      "The API follows that origin when VITE_API_BASE_URL=same-origin (Vite proxies /v1).",
+      "",
+    ].join("\n"),
+  );
+}
+
 async function main() {
   let port;
   try {
@@ -180,6 +269,7 @@ async function main() {
         "",
       ].join("\n"),
     );
+    await printAccessBlock(resolveRunningPort(port));
     return 0;
   }
 
@@ -211,13 +301,22 @@ async function main() {
     process.on(signal, () => child.kill(signal));
   }
 
-  return new Promise((resolve) => {
+  // Subscribe before waiting for readiness: a server that dies immediately still has to
+  // resolve this promise, and the access block is printed from a separate task so that a
+  // slow start never delays reporting a genuine failure.
+  const exit = new Promise((resolve) => {
     child.on("error", (error) => {
       process.stderr.write(`Unable to start Vite: ${error.message}\n`);
       resolve(1);
     });
     child.on("exit", (code, signal) => resolve(signal ? 1 : (code ?? 0)));
   });
+
+  void waitForDevServer(port).then((startedPort) => {
+    if (startedPort !== null) return printAccessBlock(startedPort);
+  });
+
+  return exit;
 }
 
 process.exit(await main());

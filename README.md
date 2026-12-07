@@ -45,7 +45,7 @@ npm run typecheck       # tsc -b over src/ and the Vite config
 npm run lint            # biome lint .
 npm run format:check    # biome format . (report only, writes nothing)
 npm run verify:blueprint # guards preserved blueprint numbering and the 39 page boundaries
-npm test                # vitest run: 213 Node + 63 jsdom tests across 36 files
+npm test                # vitest run: 213 Node + 71 jsdom tests across 36 files
 npm run build           # tsc -b && vite build
 npm audit --audit-level=moderate  # dependency advisory gate
 ```
@@ -95,6 +95,48 @@ curl.exe -s http://127.0.0.1:8080/v1/health                              # {"sta
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the full gate list, migration rules and
 review expectations.
+
+### Mobile and LAN development
+
+`npm run dev` binds `0.0.0.0` and prints both URLs plus a QR code for the network one, so a
+phone on the same Wi-Fi can open the app by scanning it. `localhost` is the computer itself
+and never resolves to the phone, which is the single most common reason a handset shows a
+connection error.
+
+Set `VITE_API_BASE_URL=same-origin` to let the app call the API on the origin it was loaded
+from. Vite forwards `/v1` to `VITE_API_PROXY_TARGET` (default `http://127.0.0.1:8080`), so the
+browser never contacts a second host:
+
+```bash
+npm run start:server                    # API on 127.0.0.1:8080
+VITE_API_BASE_URL=same-origin npm run dev
+```
+
+That proxy is a server-side hop on this machine, so the phone reaches the API through
+`http://<lan-ip>:5173/v1/...` without a tunnel, a public URL or a CORS exception.
+`same-origin` is also the right value behind an HTTPS tunnel, because it never hard-codes a
+host name.
+
+The proxy does not lift the API's own origin policy. `ADMIN_ALLOWED_ORIGINS` accepts exact
+HTTPS origins or loopback HTTP only, so reads work over the plain-HTTP LAN URL while
+mutations and the OIDC round-trip still require an HTTPS origin on that allowlist. For full
+parity, front the dev server with a tunnel and allowlist the tunnel origin:
+
+```bash
+cloudflared tunnel --url http://localhost:5173   # prints an https://<name>.trycloudflare.com URL
+ADMIN_ALLOWED_ORIGINS=https://<name>.trycloudflare.com npm run start:server
+```
+
+A quick tunnel is a public URL that anyone holding it can reach, so use it deliberately and
+shut it down when finished. `VITE_OIDC_REDIRECT_URI` must also be registered against that
+exact origin, otherwise the provider returns the browser to the wrong host.
+
+Opening the LAN URL while the loopback issuer is configured is expected to show the banner
+`OIDC redirect URI must be a trusted HTTPS URL on the application origin`. The redirect URI
+is bound to `http://localhost:5173`, and the shell compares it against `window.location.origin`
+strictly, so the phone correctly refuses to start a sign-in it cannot complete. Browsing,
+navigation and read-only API calls are unaffected. To sign in from a handset, use the tunnel
+recipe above with the tunnel origin set as the redirect URI.
 
 ## Authoritative requirements and current status
 

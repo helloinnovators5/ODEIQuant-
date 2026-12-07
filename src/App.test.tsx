@@ -1,7 +1,14 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
+
+/**
+ * The shell renders both navigations so CSS can pick one per breakpoint, which means an
+ * unscoped button query can match two elements. Each test names the navigation it drives.
+ */
+const sidebarNav = () => within(screen.getByRole("navigation", { name: "Main navigation" }));
+const bottomNav = () => within(screen.getByRole("navigation", { name: "Primary" }));
 
 /**
  * These tests pin the honest-baseline behaviour of the MAD/MAC shell: with no
@@ -58,7 +65,7 @@ describe("App shell", () => {
     const user = userEvent.setup();
     render(<App />);
 
-    await user.click(screen.getByRole("button", { name: /Module registry/ }));
+    await user.click(sidebarNav().getByRole("button", { name: /Module registry/ }));
 
     expect(screen.getByRole("heading", { level: 1, name: "Module registry" })).toBeInTheDocument();
     expect(screen.getByText("24 of 24 modules")).toBeInTheDocument();
@@ -73,7 +80,7 @@ describe("App shell", () => {
     const user = userEvent.setup();
     render(<App />);
 
-    await user.click(screen.getByRole("button", { name: /Module registry/ }));
+    await user.click(sidebarNav().getByRole("button", { name: /Module registry/ }));
     await user.type(screen.getByLabelText("Search modules"), "backtest");
     expect(screen.getByText("1 of 24 modules")).toBeInTheDocument();
     expect(screen.getByText("Backtesting Engine")).toBeInTheDocument();
@@ -87,7 +94,7 @@ describe("App shell", () => {
     const user = userEvent.setup();
     render(<App />);
 
-    await user.click(screen.getByRole("button", { name: /Approvals/ }));
+    await user.click(sidebarNav().getByRole("button", { name: /Approvals/ }));
 
     expect(screen.getByRole("heading", { level: 1, name: "Change-request queue" })).toBeInTheDocument();
     expect(screen.getByText("Approval queue unavailable")).toBeInTheDocument();
@@ -98,7 +105,7 @@ describe("App shell", () => {
     const user = userEvent.setup();
     render(<App />);
 
-    await user.click(screen.getByRole("button", { name: /Configuration/ }));
+    await user.click(sidebarNav().getByRole("button", { name: /Configuration/ }));
 
     expect(screen.getByRole("heading", { level: 1, name: "Configuration control" })).toBeInTheDocument();
     expect(screen.getByText("Configuration writes are locked")).toBeInTheDocument();
@@ -109,11 +116,141 @@ describe("App shell", () => {
     const user = userEvent.setup();
     render(<App />);
 
-    await user.click(screen.getByRole("button", { name: /Demo data/ }));
+    await user.click(sidebarNav().getByRole("button", { name: /Demo data/ }));
 
     expect(screen.getByRole("heading", { level: 1, name: "Demo data manager" })).toBeInTheDocument();
     expect(screen.getByText("Demo data is OFF by default")).toBeInTheDocument();
     expect(screen.getByText("UNAVAILABLE")).toBeInTheDocument();
     expect(screen.getAllByText("LOCKED")).toHaveLength(4);
+  });
+});
+
+describe("Mobile bottom navigation", () => {
+  it("offers every primary destination in the bottom bar", () => {
+    render(<App />);
+
+    const items = bottomNav().getAllByRole("button");
+    expect(items).toHaveLength(5);
+    expect(items.map((item) => item.textContent)).toEqual([
+      "◫Overview",
+      "▦Modules",
+      "✓Approvals",
+      "⚙Config",
+      "◇Demo",
+    ]);
+  });
+
+  it("moves between destinations and marks only the current one", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    expect(bottomNav().getByRole("button", { name: /Overview/ })).toHaveAttribute("aria-current", "page");
+
+    await user.click(bottomNav().getByRole("button", { name: /Modules/ }));
+
+    expect(screen.getByRole("heading", { level: 1, name: "Module registry" })).toBeInTheDocument();
+    expect(bottomNav().getByRole("button", { name: /Modules/ })).toHaveAttribute("aria-current", "page");
+    expect(bottomNav().getByRole("button", { name: /Overview/ })).not.toHaveAttribute("aria-current");
+    expect(
+      bottomNav()
+        .getAllByRole("button")
+        .filter((item) => item.getAttribute("aria-current") === "page"),
+    ).toHaveLength(1);
+  });
+
+  it("keeps the sidebar and the bottom bar on the same destination", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(sidebarNav().getByRole("button", { name: /Demo data/ }));
+
+    expect(bottomNav().getByRole("button", { name: /Demo/ })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("heading", { level: 1, name: "Demo data manager" })).toBeInTheDocument();
+  });
+});
+
+/**
+ * The rail is a width change driven by one class, and the frontend project runs with `css: false`,
+ * so the stylesheet itself is never applied here. What is asserted instead is the contract the CSS
+ * depends on: the toggle's state, the class that narrows the column, and the fact that clipping the
+ * labels leaves both the glyph and the accessible name of every destination intact.
+ */
+describe("Collapsible sidebar", () => {
+  const labels = ["Overview", "Module registry", "Approvals", "Configuration", "Demo data"];
+  const collapseToggle = () => screen.getByRole("button", { name: "Collapse sidebar" });
+  const expandToggle = () => screen.getByRole("button", { name: "Expand sidebar" });
+  const sidebar = () => document.getElementById("app-sidebar");
+
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    window.localStorage.clear();
+  });
+
+  it("starts expanded and narrows to an icon rail on demand", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    expect(collapseToggle()).toHaveAttribute("aria-expanded", "true");
+    expect(sidebar()).not.toHaveClass("is-collapsed");
+
+    await user.click(collapseToggle());
+
+    expect(expandToggle()).toHaveAttribute("aria-expanded", "false");
+    expect(sidebar()).toHaveClass("is-collapsed");
+
+    await user.click(expandToggle());
+
+    expect(collapseToggle()).toHaveAttribute("aria-expanded", "true");
+    expect(sidebar()).not.toHaveClass("is-collapsed");
+  });
+
+  it("keeps every destination glyph and its accessible name while collapsed", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(collapseToggle());
+
+    const items = sidebarNav().getAllByRole("button");
+    expect(items).toHaveLength(labels.length);
+    labels.forEach((label, index) => {
+      // One visible glyph per destination, and the label still present but clipped, which is what
+      // keeps the accessible name available once the rail hides the text.
+      const icon = items[index].querySelector(".nav-icon");
+      expect(icon).not.toBeNull();
+      expect(icon?.textContent?.trim()).toHaveLength(1);
+      expect(items[index]).toHaveAccessibleName(new RegExp(label));
+    });
+
+    await user.click(sidebarNav().getByRole("button", { name: /Module registry/ }));
+
+    expect(screen.getByRole("heading", { level: 1, name: "Module registry" })).toBeInTheDocument();
+  });
+
+  it("remembers the collapsed rail across a remount", async () => {
+    const user = userEvent.setup();
+    const first = render(<App />);
+
+    await user.click(collapseToggle());
+    first.unmount();
+
+    render(<App />);
+
+    expect(expandToggle()).toHaveAttribute("aria-expanded", "false");
+    expect(sidebar()).toHaveClass("is-collapsed");
+  });
+
+  it("stays expanded when the stored preference cannot be read", () => {
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("storage disabled");
+    });
+
+    render(<App />);
+
+    expect(collapseToggle()).toHaveAttribute("aria-expanded", "true");
+    expect(sidebar()).not.toHaveClass("is-collapsed");
   });
 });

@@ -19,6 +19,25 @@ describe("administrative API client fail-closed behavior", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("sends same-origin mode to the origin that served the SPA so a LAN device needs no second API host", async () => {
+    vi.stubEnv("VITE_API_BASE_URL", "same-origin");
+    vi.resetModules();
+    const { apiRequest: request } = await import("./api");
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ totalModules: 24 }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(request("/v1/admin/dashboard")).resolves.toEqual({ totalModules: 24 });
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(`${window.location.origin}/v1/admin/dashboard`);
+    expect(init.credentials).toBe("include");
+  });
+
   it("rejects insecure non-local API origins before sending credentials", async () => {
     vi.stubEnv("VITE_API_BASE_URL", "http://api.example.test");
     vi.resetModules();
