@@ -49,7 +49,7 @@ test("PostgreSQL OIDC login transactions encrypt verifier material and enforce o
 
   const stateHash = createHash("sha256").update(state).digest("hex");
   const stored = await pool.query(
-    `SELECT state_hash, encrypted_payload, encryption_key_reference, consumed_at
+    `SELECT id, state_hash, encrypted_payload, encryption_key_reference, consumed_at
        FROM control_plane.admin_oidc_login_transactions
       WHERE state_hash = $1`,
     [stateHash],
@@ -82,19 +82,10 @@ test("PostgreSQL OIDC login transactions encrypt verifier material and enforce o
     `SELECT action FROM control_plane.audit_events
       WHERE target_reference = $1
       ORDER BY occurred_at`,
-    [`oidc-login-transaction:${stored.rows[0].id ?? "missing"}`],
+    [`oidc-login-transaction:${stored.rows[0].id}`],
   );
-  // Audit records are also verified by counting the two event actions below;
-  // transaction identifiers remain internal and are not returned to browsers.
-  const actions = await pool.query(
-    `SELECT action FROM control_plane.audit_events
-      WHERE action IN ('admin.oidc.login_transaction.created',
-                       'admin.oidc.login_transaction.consumed')
-        AND occurred_at > to_timestamp($1)
-      ORDER BY occurred_at`,
-    [now - 1],
-  );
-  assert.ok(actions.rows.some(row => row.action === "admin.oidc.login_transaction.created"));
-  assert.ok(actions.rows.some(row => row.action === "admin.oidc.login_transaction.consumed"));
-  assert.ok(Array.isArray(audit.rows));
+  assert.deepEqual(audit.rows.map(row => row.action), [
+    "admin.oidc.login_transaction.created",
+    "admin.oidc.login_transaction.consumed",
+  ]);
 });
