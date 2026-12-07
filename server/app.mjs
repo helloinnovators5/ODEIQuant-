@@ -316,8 +316,8 @@ export function createAdminServer({
       return;
     }
 
-    if (origin) {
-      if (!origins.has(origin) && pathname !== OIDC_CALLBACK_PATH) {
+    if (origin && pathname !== OIDC_CALLBACK_PATH) {
+      if (!origins.has(origin)) {
         if (ADMIN_PATHS.has(pathname) || AUTH_PATHS.has(pathname)) {
           const recorded = await recordAdminAttempt(
             auditWriter, null, pathname, requestId,
