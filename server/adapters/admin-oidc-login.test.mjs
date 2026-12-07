@@ -25,6 +25,19 @@ describe("administrative OIDC login composition", () => {
     expect(login.authorizationOrigins).toEqual(["https://identity.example.test"]);
   });
 
+  it("rejects a callback path that the HTTP server does not register", () => {
+    expect(() => createAdminOidcLogin({
+      transactionStore: { beginLogin: vi.fn(), consumeState: vi.fn() },
+      oidcClient: { exchangeAndVerify: vi.fn() },
+      sessionBootstrap: { establish: vi.fn() },
+      allowedOrigins: ["https://admin.example.test"],
+      trustedIssuers: [issuer],
+      redirectUri,
+      authorizationOrigins: [issuer],
+      callbackPath: "/custom/oidc/callback",
+    })).toThrow(/Durable OIDC transactions/);
+  });
+
   it("rejects missing transaction adapters and non-HTTPS authorization origins", () => {
     expect(() => createAdminOidcLogin({
       transactionStore: {}, oidcClient: { exchangeAndVerify: vi.fn() },
