@@ -74,8 +74,19 @@ describe("server runtime wiring", () => {
     });
 
     expect(runtime.sessionBootstrap).toBeDefined();
-    expect(runtime.sessionSecurity).toBeDefined();
+    // Cookie sessions require an explicit trusted-origin policy. The database
+    // adapter may be present without enabling browser-cookie authentication.
+    expect(runtime.sessionSecurity).toBeUndefined();
     expect(runtime.workspaceSelectionService).toBeDefined();
+
+    const cookieRequest = await fetch(`${baseUrl}/v1/admin/dashboard`, {
+      headers: {
+        cookie: "__Host-odei_admin_session=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        authorization: "Bearer not.a.valid.token",
+      },
+    });
+    expect(cookieRequest.status).toBe(401);
+    expect((await cookieRequest.json()).error.code).toBe("UNAUTHORIZED");
 
     const ready = await fetch(`${baseUrl}/v1/ready`);
     expect(ready.status).toBe(503);
