@@ -161,9 +161,12 @@ export function createAdminOidcCallback({
       }
       if (typeof established?.setCookie !== "string"
         || !established.setCookie.startsWith("__Host-odei_admin_session=")
+        || !established.setCookie.includes("; Path=/")
         || !established.setCookie.includes("; HttpOnly")
         || !established.setCookie.includes("; Secure")
         || !established.setCookie.includes("; SameSite=Lax")
+        || /;\\s*Domain=/i.test(established.setCookie)
+        || !/;\\s*Max-Age=[1-9][0-9]*/i.test(established.setCookie)
         || typeof established.csrfToken !== "string"
         || !isCanonicalOpaqueToken(established.csrfToken)
         || typeof established.expiresAt !== "string"
