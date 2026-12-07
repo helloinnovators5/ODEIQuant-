@@ -16,7 +16,7 @@
 
 ## Cookie deployment constraint
 
-The session and CSRF cookies are host-only `__Host-` cookies with `SameSite=Lax`. The SPA and API must be deployed same-site so browser requests carry the session cookie. The SPA can read the CSRF cookie directly only when it shares the API host; for a split-subdomain deployment, a trusted CSRF meta-token bootstrap must be supplied to the SPA before enabling browser mutations. Do not broaden cookie Domain scope or weaken SameSite to bypass this constraint. This deployment topology has not yet been verified.
+The session and CSRF cookies are host-only `__Host-` cookies with `SameSite=Lax`. The SPA and API must be deployed same-origin: the session-security adapter requires a same-origin Fetch Metadata signal, and the host-only CSRF cookie must be readable by the SPA. A split-origin or split-subdomain deployment is not supported by this route contract. Do not broaden cookie Domain scope or weaken SameSite to bypass this constraint. This deployment topology has not yet been verified.
 
 ## Runtime boundary
 
