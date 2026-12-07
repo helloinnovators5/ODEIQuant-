@@ -99,8 +99,11 @@ export function createServerRuntime({ env = process.env, authenticate, PoolClass
   // An invalid session cookie never falls back to bearer authentication.
   const authenticateRequest = sessionSecurity
     ? async (request) => {
-      const sessionCookie = readAdminSessionCookie(request?.headers?.cookie);
-      if (sessionCookie) return sessionSecurity.authenticate(request);
+      const cookieHeader = request?.headers?.cookie;
+      const hasSessionCookie = typeof cookieHeader === "string"
+        && cookieHeader.split(";").some((part) =>
+          part.trim().startsWith("__Host-odei_admin_session="));
+      if (hasSessionCookie) return sessionSecurity.authenticate(request);
       return typeof resolvedAuthenticate === "function"
         ? resolvedAuthenticate(request)
         : null;
