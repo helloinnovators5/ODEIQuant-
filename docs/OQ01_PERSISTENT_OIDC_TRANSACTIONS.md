@@ -29,7 +29,7 @@ The KMS contract must authenticate the supplied context as AEAD additional authe
 ## Remaining acceptance gates
 
 1. Configure an approved KMS/secrets service and implement its concrete adapter, key rotation and availability policy.
-2. Implement the trusted OIDC discovery/client adapter, authorization-code exchange and ID-token verification (signature, issuer, audience/azp, expiry/issued-at, nonce, auth_time and required MFA claims).
+2. The provider-neutral confidential OIDC authorization-code client and ID-token verifier are now implemented in [OQ01_OIDC_CODE_EXCHANGE.md](OQ01_OIDC_CODE_EXCHANGE.md); still configure and pin the approved ODEI ID discovery metadata, endpoints, client ID, MFA policy and secret provider.
 3. Compose the transaction store with the callback and session bootstrap in an HTTP login initiation/callback route; deliver CSRF state safely to the browser and implement logout/revocation.
 4. Configure ODEI ID issuer, client ID, exact redirect URI, allowed origins, MFA policy and deployment secrets.
 5. Run controlled-provider end-to-end tests, security review, deployment and operational acceptance.
