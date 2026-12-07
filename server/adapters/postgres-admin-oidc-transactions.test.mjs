@@ -127,6 +127,24 @@ describe("PostgreSQL OIDC authorization transactions", () => {
     })).toThrow(/HTTPS URL/);
   });
 
+  it("burns a consumed transaction when authenticated decryption detects tampering", async () => {
+    const pool = createPool();
+    const kms = createKms();
+    const store = createPostgresAdminOidcTransactionStore(pool, {
+      kms, clientId: "odei-admin", issuer, redirectUri, authorizationEndpoint,
+      now: () => 1_800_000_000,
+    });
+    const { authorizationUrl } = await store.beginLogin();
+    const state = new URL(authorizationUrl).searchParams.get("state");
+    const stateHash = createHash("sha256").update(state).digest("hex");
+    pool.rows.get(stateHash).issuer = "https://attacker.example";
+    await expect(store.consumeState({ stateHash, now: 1_800_000_001 }))
+      .rejects.toThrow(/could not be decrypted/);
+    expect(pool.rows.get(stateHash).consumed_at).toBeTruthy();
+    expect(await store.consumeState({ stateHash, now: 1_800_000_002 })).toBeNull();
+    expect(kms.decrypt).toHaveBeenCalledTimes(1);
+  });
+
   it("fails closed when KMS cannot encrypt or transaction storage fails", async () => {
     const pool = createPool();
     const brokenKms = { encrypt: vi.fn(async () => { throw new Error("secret failure"); }), decrypt: vi.fn() };
