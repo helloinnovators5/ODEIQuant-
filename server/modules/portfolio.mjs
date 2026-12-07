@@ -1,0 +1,116 @@
+/**
+ * OQ-17 Portfolio Management: exact valuation, exposure and attribution in
+ * integer minor units. Positions are accepted only when every price is present,
+ * because a silently missing price would misstate the book.
+ */
+const INSTRUMENT = /^[A-Z0-9.:-]{2,32}$/;
+
+function requirePosition(position) {
+  if (!position || typeof position !== "object" || Array.isArray(position)) {
+    throw new TypeError("Every position must be an object.");
+  }
+  if (typeof position.instrument !== "string" || !INSTRUMENT.test(position.instrument)) {
+    throw new TypeError("Every position requires an upper-case market symbol.");
+  }
+  if (!Number.isSafeInteger(position.quantity) || position.quantity === 0) {
+    throw new RangeError("Position quantity must be a non-zero integer number of units.");
+  }
+  if (!Number.isSafeInteger(position.averageCostMinor) || position.averageCostMinor < 0) {
+    throw new RangeError("Position averageCostMinor must be a non-negative integer.");
+  }
+  return position;
+}
+
+function priceFor(instrument, pricesMinor) {
+  const price = pricesMinor[instrument];
+  if (!Number.isSafeInteger(price) || price <= 0) {
+    throw new RangeError(`A positive integer price is required for ${instrument}.`);
+  }
+  return price;
+}
+
+function requirePositions(positions) {
+  if (!Array.isArray(positions) || positions.length === 0) {
+    throw new TypeError("At least one position is required.");
+  }
+  const seen = new Set();
+  for (const position of positions) {
+    requirePosition(position);
+    if (seen.has(position.instrument)) {
+      throw new RangeError(`Duplicate position for ${position.instrument}.`);
+    }
+    seen.add(position.instrument);
+  }
+  return positions;
+}
+
+/** Market value, cost basis and unrealised P&L for the whole book. */
+export function valuePortfolio({ positions, pricesMinor, cashMinor = 0 } = {}) {
+  requirePositions(positions);
+  if (!pricesMinor || typeof pricesMinor !== "object" || Array.isArray(pricesMinor)) {
+    throw new TypeError("A price table is required.");
+  }
+  if (!Number.isSafeInteger(cashMinor)) throw new RangeError("cashMinor must be an integer.");
+
+  let marketValueMinor = 0;
+  let costBasisMinor = 0;
+  for (const position of positions) {
+    marketValueMinor += position.quantity * priceFor(position.instrument, pricesMinor);
+    costBasisMinor += position.quantity * position.averageCostMinor;
+  }
+  return Object.freeze({
+    marketValueMinor,
+    costBasisMinor,
+    unrealizedPnlMinor: marketValueMinor - costBasisMinor,
+    equityMinor: cashMinor + marketValueMinor,
+  });
+}
+
+/** Long, short, gross and net exposure, separating notional from direction. */
+export function describeExposure({ positions, pricesMinor } = {}) {
+  requirePositions(positions);
+  let longMinor = 0;
+  let shortMinor = 0;
+  for (const position of positions) {
+    const value = Math.abs(position.quantity) * priceFor(position.instrument, pricesMinor);
+    if (position.quantity > 0) longMinor += value;
+    else shortMinor += value;
+  }
+  const grossMinor = longMinor + shortMinor;
+  const weights = positions
+    .map((position) =>
+      Object.freeze({
+        instrument: position.instrument,
+        weightBps: Math.round(
+          (Math.abs(position.quantity) * priceFor(position.instrument, pricesMinor) * 10_000) / grossMinor,
+        ),
+      }),
+    )
+    .sort((left, right) => right.weightBps - left.weightBps);
+  return Object.freeze({
+    longMinor,
+    shortMinor,
+    grossMinor,
+    netMinor: longMinor - shortMinor,
+    weights: Object.freeze(weights),
+  });
+}
+
+/** Per-instrument contribution to the change in market value, in basis points. */
+export function attributePerformance({ positions, pricesMinor, previousPricesMinor } = {}) {
+  requirePositions(positions);
+  if (!previousPricesMinor || typeof previousPricesMinor !== "object") {
+    throw new TypeError("A previous price table is required.");
+  }
+  const contributions = positions.map((position) => {
+    const deltaMinor =
+      position.quantity *
+      (priceFor(position.instrument, pricesMinor) - priceFor(position.instrument, previousPricesMinor));
+    return Object.freeze({ instrument: position.instrument, deltaMinor });
+  });
+  const totalDeltaMinor = contributions.reduce((total, entry) => total + entry.deltaMinor, 0);
+  return Object.freeze({
+    totalDeltaMinor,
+    contributions: Object.freeze(contributions),
+  });
+}

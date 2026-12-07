@@ -1,0 +1,79 @@
+import { describe, expect, it } from "vitest";
+import { BASIS_COST_MODEL, detectBasisOpportunity } from "./arbitrage.mjs";
+
+const base = {
+  legs: [
+    {
+      venue: "ALPHA",
+      side: "buy",
+      priceMinor: 10_000,
+      feeBps: 5,
+      latencyMs: 10,
+      depthUnits: 500,
+      quoteAgeMs: 100,
+    },
+    {
+      venue: "BETA",
+      side: "sell",
+      priceMinor: 10_200,
+      feeBps: 5,
+      latencyMs: 10,
+      depthUnits: 400,
+      quoteAgeMs: 100,
+    },
+  ],
+  maxLatencyMs: 50,
+  maxQuoteAgeMs: 500,
+  minDepthUnits: 100,
+  slippageBps: 2,
+};
+
+describe("OQ-12 arbitrage engine", () => {
+  it("detects a basis trade after subtracting both fees and slippage", () => {
+    const result = detectBasisOpportunity(base);
+    expect(result.opportunity).toBe(true);
+    expect(result.buyVenue).toBe("ALPHA");
+    expect(result.sellVenue).toBe("BETA");
+    expect(result.grossEdgeBps).toBe(200);
+    expect(result.netEdgeBps).toBe(186);
+    expect(result.executableUnits).toBe(400);
+    expect(result.notionalMinor).toBe(4_000_000);
+    expect(result.simulationOnly).toBe(true);
+    expect(BASIS_COST_MODEL).toContain("both_venue_fees");
+  });
+
+  it("rejects stale quotes, excess latency and thin depth", () => {
+    const stale = detectBasisOpportunity({
+      ...base,
+      maxQuoteAgeMs: 50,
+    });
+    expect(stale.opportunity).toBe(false);
+    expect(stale.reasons).toEqual(["ALPHA_stale_quote", "BETA_stale_quote"]);
+
+    const slow = detectBasisOpportunity({ ...base, maxLatencyMs: 5 });
+    expect(slow.reasons).toEqual(["ALPHA_latency_exceeded", "BETA_latency_exceeded"]);
+
+    const thin = detectBasisOpportunity({ ...base, minDepthUnits: 450 });
+    expect(thin.reasons).toEqual(["BETA_insufficient_depth"]);
+  });
+
+  it("rejects an edge that does not survive costs", () => {
+    const flat = detectBasisOpportunity({
+      ...base,
+      legs: [base.legs[0], { ...base.legs[1], priceMinor: 10_010 }],
+    });
+    expect(flat.netEdgeBps).toBe(-4);
+    expect(flat.reasons).toEqual(["edge_below_costs"]);
+  });
+
+  it("validates legs and cost parameters", () => {
+    expect(() => detectBasisOpportunity({ ...base, legs: [base.legs[0]] })).toThrow(/two venue legs/);
+    expect(() =>
+      detectBasisOpportunity({ ...base, legs: [base.legs[0], { ...base.legs[1], venue: "beta" }] }),
+    ).toThrow(/venue/);
+    expect(() =>
+      detectBasisOpportunity({ ...base, legs: [base.legs[0], { ...base.legs[1], side: "buy" }] }),
+    ).toThrow(/buy leg and one sell leg/);
+    expect(() => detectBasisOpportunity({ ...base, slippageBps: 5_000 })).toThrow(/slippageBps/);
+  });
+});

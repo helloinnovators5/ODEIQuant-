@@ -1,5 +1,14 @@
 export type ModuleStatus = "Not started" | "In progress" | "Blocked" | "In review" | "Verified built";
 
+/** Status colour classes, shared by every screen that renders a delivery state. */
+export const statusClass: Record<ModuleStatus, string> = {
+  "Not started": "muted",
+  "In progress": "blue",
+  Blocked: "red",
+  "In review": "amber",
+  "Verified built": "green",
+};
+
 export interface QuantModule {
   id: string;
   name: string;

@@ -1,0 +1,55 @@
+import { describe, expect, it } from "vitest";
+import { attributePerformance, describeExposure, valuePortfolio } from "./portfolio.mjs";
+
+const positions = [
+  { instrument: "AAPL", quantity: 100, averageCostMinor: 1_000 },
+  { instrument: "MSFT", quantity: -50, averageCostMinor: 2_000 },
+];
+const pricesMinor = { AAPL: 1_200, MSFT: 1_800 };
+
+describe("OQ-17 portfolio management", () => {
+  it("values long and short positions exactly, including cash", () => {
+    expect(valuePortfolio({ positions, pricesMinor, cashMinor: 500_000 })).toEqual({
+      marketValueMinor: 30_000,
+      costBasisMinor: 0,
+      unrealizedPnlMinor: 30_000,
+      equityMinor: 530_000,
+    });
+  });
+
+  it("separates long, short, gross and net exposure with weights", () => {
+    const exposure = describeExposure({ positions, pricesMinor });
+    expect(exposure.longMinor).toBe(120_000);
+    expect(exposure.shortMinor).toBe(90_000);
+    expect(exposure.grossMinor).toBe(210_000);
+    expect(exposure.netMinor).toBe(30_000);
+    expect(exposure.weights.map((weight) => weight.instrument)).toEqual(["AAPL", "MSFT"]);
+    expect(exposure.weights[0].weightBps + exposure.weights[1].weightBps).toBe(10_000);
+  });
+
+  it("attributes the change in market value per instrument", () => {
+    const attribution = attributePerformance({
+      positions,
+      pricesMinor,
+      previousPricesMinor: { AAPL: 1_100, MSFT: 1_700 },
+    });
+    expect(attribution.totalDeltaMinor).toBe(5_000);
+    expect(attribution.contributions).toEqual([
+      { instrument: "AAPL", deltaMinor: 10_000 },
+      { instrument: "MSFT", deltaMinor: -5_000 },
+    ]);
+  });
+
+  it("refuses missing prices, duplicate positions and zero quantity", () => {
+    expect(() => valuePortfolio({ positions, pricesMinor: { AAPL: 1_200 } })).toThrow(
+      /price is required for MSFT/,
+    );
+    expect(() => valuePortfolio({ positions: [positions[0], positions[0]], pricesMinor })).toThrow(
+      /Duplicate position/,
+    );
+    expect(() => valuePortfolio({ positions: [], pricesMinor })).toThrow(/At least one position/);
+    expect(() =>
+      valuePortfolio({ positions: [{ instrument: "AAPL", quantity: 0, averageCostMinor: 1 }], pricesMinor }),
+    ).toThrow(/non-zero integer/);
+  });
+});

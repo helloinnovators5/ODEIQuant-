@@ -1,0 +1,69 @@
+import { describe, expect, it } from "vitest";
+import {
+  authorizeApiKey,
+  checkApiVersion,
+  describeDeveloperContract,
+  signWebhook,
+  verifyWebhook,
+  webhookRetryDelays,
+} from "./developer-platform.mjs";
+
+const SECRET = "odei-webhook-secret-2026";
+
+describe("OQ-22 developer platform", () => {
+  it("authorizes scoped keys and denies revoked or unscoped keys", () => {
+    const key = {
+      id: "key-1",
+      environment: "sandbox",
+      scopes: ["orders:read", "orders:write"],
+      revoked: false,
+    };
+    expect(authorizeApiKey({ key, requiredScope: "orders:read" }).allowed).toBe(true);
+    expect(authorizeApiKey({ key, requiredScope: "billing:write" }).reasons).toEqual(["scope_missing"]);
+    expect(authorizeApiKey({ key: { ...key, revoked: true }, requiredScope: "orders:read" }).reasons).toEqual(
+      ["key_revoked"],
+    );
+    expect(() =>
+      authorizeApiKey({ key: { ...key, environment: "local" }, requiredScope: "orders:read" }),
+    ).toThrow(/environment/);
+  });
+
+  it("round-trips a webhook signature and rejects tampering and replay", () => {
+    const timestampMs = 1_000_000;
+    const body = JSON.stringify({ event: "order.filled", id: "ord-1" });
+    const { header } = signWebhook({ body, secret: SECRET, timestampMs });
+
+    expect(verifyWebhook({ body, secret: SECRET, header, nowMs: timestampMs + 1_000 })).toEqual({
+      valid: true,
+      reason: null,
+    });
+    expect(verifyWebhook({ body: `${body} `, secret: SECRET, header, nowMs: timestampMs + 1_000 })).toEqual({
+      valid: false,
+      reason: "signature_mismatch",
+    });
+    expect(verifyWebhook({ body, secret: SECRET, header, nowMs: timestampMs + 600_000 })).toEqual({
+      valid: false,
+      reason: "timestamp_outside_tolerance",
+    });
+    expect(verifyWebhook({ body, secret: SECRET, header: "v1=abc", nowMs: timestampMs })).toEqual({
+      valid: false,
+      reason: "malformed_header",
+    });
+  });
+
+  it("negotiates API versions and publishes the retry ladder", () => {
+    expect(checkApiVersion({ requested: "2026-01-01" }).supported).toBe(true);
+    expect(checkApiVersion({ requested: "2025-01-01" }).supported).toBe(false);
+    expect(checkApiVersion().requested).toBe("2026-07-01");
+    expect(webhookRetryDelays({ attempts: 3 })).toEqual([1_000, 5_000, 25_000]);
+    expect(() => webhookRetryDelays({ attempts: 0 })).toThrow(/attempts/);
+  });
+
+  it("requires an adequately long secret and a bounded body", () => {
+    expect(() => signWebhook({ body: "{}", secret: "short", timestampMs: 1 })).toThrow(/secret/);
+    expect(() => signWebhook({ body: "", secret: SECRET, timestampMs: 1 })).toThrow(/body/);
+    const contract = describeDeveloperContract();
+    expect(contract.signatureAlgorithm).toBe("HMAC-SHA256");
+    expect(contract.versions).toHaveLength(2);
+  });
+});

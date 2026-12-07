@@ -1,0 +1,116 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
+
+/**
+ * OQ-22 Developer Platform: scoped API keys, signed webhooks and version
+ * negotiation. Signatures are HMAC-SHA256 over `timestamp.body` and compared in
+ * constant time with a bounded clock skew.
+ */
+const API_VERSIONS = Object.freeze(["2026-01-01", "2026-07-01"]);
+const ENVIRONMENTS = new Set(["sandbox", "production"]);
+
+function requireSecret(secret) {
+  if (typeof secret !== "string" || secret.length < 16 || secret.length > 256) {
+    throw new TypeError("A webhook secret of 16 to 256 characters is required.");
+  }
+  return secret;
+}
+
+function signPayload({ secret, timestampMs, body }) {
+  return createHmac("sha256", secret).update(`${timestampMs}.${body}`).digest("hex");
+}
+
+/** Authorize a key against one required scope; revoked keys deny immediately. */
+export function authorizeApiKey({ key, requiredScope } = {}) {
+  if (!key || typeof key !== "object") throw new TypeError("An API key record is required.");
+  if (typeof requiredScope !== "string" || requiredScope.length === 0) {
+    throw new TypeError("A required scope is required.");
+  }
+  if (!ENVIRONMENTS.has(key.environment))
+    throw new RangeError("Key environment must be sandbox or production.");
+  if (!Array.isArray(key.scopes)) throw new TypeError("key.scopes must be an array.");
+  const reasons = [];
+  if (key.revoked === true) reasons.push("key_revoked");
+  if (!key.scopes.includes(requiredScope)) reasons.push("scope_missing");
+  return Object.freeze({
+    allowed: reasons.length === 0,
+    keyId: typeof key.id === "string" ? key.id : null,
+    environment: key.environment,
+    reasons: Object.freeze(reasons),
+  });
+}
+
+/** Build the `t=<ms>,v1=<hex>` header a signed webhook must carry. */
+export function signWebhook({ body, secret, timestampMs } = {}) {
+  if (typeof body !== "string" || body.length === 0 || body.length > 1_000_000) {
+    throw new TypeError("A non-empty webhook body of at most 1 MB is required.");
+  }
+  if (!Number.isSafeInteger(timestampMs) || timestampMs <= 0) {
+    throw new RangeError("timestampMs must be a positive integer.");
+  }
+  const signature = signPayload({ secret: requireSecret(secret), timestampMs, body });
+  return Object.freeze({ signature, header: `t=${timestampMs},v1=${signature}` });
+}
+
+/** Verify a signature and reject replays outside the tolerance window. */
+export function verifyWebhook({ body, secret, header, nowMs, toleranceMs = 300_000 } = {}) {
+  if (typeof body !== "string" || body.length === 0) throw new TypeError("A webhook body is required.");
+  if (typeof header !== "string") throw new TypeError("A signature header is required.");
+  if (!Number.isSafeInteger(nowMs)) throw new RangeError("nowMs must be an integer timestamp.");
+  if (!Number.isSafeInteger(toleranceMs) || toleranceMs < 0 || toleranceMs > 900_000) {
+    throw new RangeError("toleranceMs must be an integer between 0 and 900000.");
+  }
+  const parts = new Map(
+    header
+      .split(",")
+      .map((part) => part.trim().split("="))
+      .filter((pair) => pair.length === 2),
+  );
+  const timestampMs = Number(parts.get("t"));
+  const provided = parts.get("v1");
+  if (
+    !Number.isSafeInteger(timestampMs) ||
+    typeof provided !== "string" ||
+    !/^[0-9a-f]{64}$/.test(provided)
+  ) {
+    return Object.freeze({ valid: false, reason: "malformed_header" });
+  }
+  if (Math.abs(nowMs - timestampMs) > toleranceMs) {
+    return Object.freeze({ valid: false, reason: "timestamp_outside_tolerance" });
+  }
+  const expected = signPayload({ secret: requireSecret(secret), timestampMs, body });
+  const valid = timingSafeEqual(Buffer.from(expected, "hex"), Buffer.from(provided, "hex"));
+  return Object.freeze({ valid, reason: valid ? null : "signature_mismatch" });
+}
+
+/** Only a supported version is served; the caller must upgrade otherwise. */
+export function checkApiVersion({ requested } = {}) {
+  const version = requested ?? API_VERSIONS[API_VERSIONS.length - 1];
+  return Object.freeze({
+    supported: API_VERSIONS.includes(version),
+    requested: version,
+    latest: API_VERSIONS[API_VERSIONS.length - 1],
+    supportedVersions: API_VERSIONS,
+  });
+}
+
+/** Bounded webhook retry ladder, expressed in milliseconds. */
+export function webhookRetryDelays({ attempts = 5 } = {}) {
+  if (!Number.isSafeInteger(attempts) || attempts < 1 || attempts > 10) {
+    throw new RangeError("attempts must be an integer between 1 and 10.");
+  }
+  const delays = [];
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    delays.push(Math.min(3_600_000, 1_000 * 5 ** attempt));
+  }
+  return Object.freeze(delays);
+}
+
+export function describeDeveloperContract() {
+  return Object.freeze({
+    versions: API_VERSIONS,
+    environments: Object.freeze([...ENVIRONMENTS]),
+    signatureAlgorithm: "HMAC-SHA256",
+    signatureHeader: "t=<timestampMs>,v1=<hex>",
+    maxClockSkewMs: 900_000,
+  });
+}

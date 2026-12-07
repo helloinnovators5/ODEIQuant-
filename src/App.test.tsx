@@ -169,6 +169,52 @@ describe("Mobile bottom navigation", () => {
   });
 });
 
+describe("Module registry drill-down", () => {
+  it("offers a screen for every one of the 24 modules", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(sidebarNav().getByRole("button", { name: /Module registry/ }));
+
+    const openers = screen.getAllByRole("button", { name: /^Open OQ-/ });
+    expect(openers).toHaveLength(24);
+    expect(openers[0]).toHaveAccessibleName("Open OQ-01 Quant Core");
+    expect(openers[23]).toHaveAccessibleName("Open OQ-24 Institutional & White Label");
+  });
+
+  it("opens a module, keeps the fail-closed statement, and returns to the registry", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(sidebarNav().getByRole("button", { name: /Module registry/ }));
+    await user.click(screen.getByRole("button", { name: "Open OQ-01 Quant Core" }));
+
+    expect(screen.getByRole("heading", { level: 1, name: "Quant Core" })).toBeInTheDocument();
+    expect(screen.getByText(/Module Registry \/ OQ-01/)).toBeInTheDocument();
+    expect(screen.getByText("Reads only · every write still needs an approval path")).toBeInTheDocument();
+    // Without a reachable report API the screen must degrade to the registry baseline.
+    expect(screen.getByText("Implementation evidence unavailable")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /Back to registry/ }));
+
+    expect(screen.getByRole("heading", { level: 1, name: "Module registry" })).toBeInTheDocument();
+  });
+
+  it("leaves the opened module when another destination is chosen", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(sidebarNav().getByRole("button", { name: /Module registry/ }));
+    await user.click(screen.getByRole("button", { name: /^Open OQ-16/ }));
+    expect(screen.getByRole("heading", { level: 1 })).not.toHaveTextContent("Module registry");
+
+    await user.click(sidebarNav().getByRole("button", { name: /Approvals/ }));
+    await user.click(sidebarNav().getByRole("button", { name: /Module registry/ }));
+
+    expect(screen.getByRole("heading", { level: 1, name: "Module registry" })).toBeInTheDocument();
+  });
+});
+
 /**
  * The rail is a width change driven by one class, and the frontend project runs with `css: false`,
  * so the stylesheet itself is never applied here. What is asserted instead is the contract the CSS
@@ -252,5 +298,77 @@ describe("Collapsible sidebar", () => {
 
     expect(collapseToggle()).toHaveAttribute("aria-expanded", "true");
     expect(sidebar()).not.toHaveClass("is-collapsed");
+  });
+});
+
+/**
+ * Below 680px the sidebar is a fixed rail with an overlay drawer, and jsdom has no layout, so the
+ * viewport is stubbed through `matchMedia` - the one signal the component reads to decide what a
+ * phone should be given. The rail opens by default there, a chosen destination closes the drawer,
+ * and the scrim dismisses it, all while the bottom bar stays a second way in.
+ */
+describe("Phone sidebar", () => {
+  const stubViewport = (narrow: boolean) => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: narrow,
+      media: query,
+      onchange: null,
+      addListener: () => {},
+      removeListener: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => false,
+    }));
+  };
+  const sidebar = () => document.getElementById("app-sidebar");
+
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    window.localStorage.clear();
+  });
+
+  it("opens as the icon rail so a phone lands on the dashboard, not on a menu", () => {
+    stubViewport(true);
+
+    render(<App />);
+
+    expect(screen.getByRole("button", { name: "Expand sidebar" })).toHaveAttribute("aria-expanded", "false");
+    expect(sidebar()).toHaveClass("is-collapsed");
+    expect(screen.getByRole("heading", { level: 1, name: "Platform overview" })).toBeInTheDocument();
+    expect(sidebarNav().getAllByRole("button")).toHaveLength(5);
+  });
+
+  it("closes the drawer once a destination is chosen", async () => {
+    const user = userEvent.setup();
+    stubViewport(true);
+    render(<App />);
+
+    await user.click(screen.getByRole("button", { name: "Expand sidebar" }));
+    expect(sidebar()).not.toHaveClass("is-collapsed");
+
+    await user.click(sidebarNav().getByRole("button", { name: /Approvals/ }));
+
+    expect(screen.getByRole("heading", { level: 1, name: "Change-request queue" })).toBeInTheDocument();
+    expect(sidebar()).toHaveClass("is-collapsed");
+  });
+
+  it("dismisses the drawer from the scrim and leaves the bottom bar working", async () => {
+    const user = userEvent.setup();
+    stubViewport(true);
+    render(<App />);
+
+    await user.click(screen.getByRole("button", { name: "Expand sidebar" }));
+    await user.click(screen.getByRole("button", { name: "Close sidebar" }));
+
+    expect(sidebar()).toHaveClass("is-collapsed");
+
+    await user.click(bottomNav().getByRole("button", { name: /Demo/ }));
+
+    expect(screen.getByRole("heading", { level: 1, name: "Demo data manager" })).toBeInTheDocument();
+    expect(sidebar()).toHaveClass("is-collapsed");
   });
 });

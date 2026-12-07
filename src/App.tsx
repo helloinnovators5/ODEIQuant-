@@ -1,5 +1,12 @@
-import { useEffect, useMemo, useState } from "react";
-import { modules, type ModuleStatus } from "./data/modules";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ModuleScreen } from "./components/ModuleScreen";
+import { modules, statusClass } from "./data/modules";
+import {
+  getModuleReports,
+  indexModuleReports,
+  type ModuleReport,
+  type ModuleReportIndex,
+} from "./lib/moduleReports";
 import { getModuleSummary } from "./lib/moduleSummary";
 import {
   getAdminModules,
@@ -17,32 +24,43 @@ import { createIdentityClient, inspectIdentityConfiguration } from "./lib/identi
 
 type Page = "dashboard" | "modules" | "approvals" | "configuration" | "demo";
 
-const statusClass: Record<ModuleStatus, string> = {
-  "Not started": "muted",
-  "In progress": "blue",
-  Blocked: "red",
-  "In review": "amber",
-  "Verified built": "green",
-};
-
+const NARROW_VIEWPORT_QUERY = "(max-width: 680px)";
 const SIDEBAR_STATE_KEY = "odei.sidebar.collapsed";
 
 /**
- * Collapsing the sidebar is a display preference, so it is remembered instead of reset on every
- * reload. Both accesses are wrapped: private browsing and blocked cookies make `localStorage`
- * throw, and a lost preference must never cost the operator the whole shell.
+ * Below this width the sidebar is a fixed rail with an overlay drawer rather than a column in the
+ * flow, and it has to open as the rail: a phone that greeted its owner with a drawer across the
+ * page would be showing the menu instead of the dashboard.
  */
+function isNarrowViewport(): boolean {
+  return typeof window.matchMedia === "function" && window.matchMedia(NARROW_VIEWPORT_QUERY).matches;
+}
+
+/**
+ * Collapsing the sidebar is a display preference, so it is remembered instead of reset on every
+ * reload. Narrow and wide screens keep separate entries: a phone that always opens as a rail must
+ * not also decide that the desktop sidebar is collapsed, and the reverse would cover a phone's
+ * page on load. Both accesses are wrapped, because private browsing and blocked cookies make
+ * `localStorage` throw, and a lost preference must never cost the operator the whole shell.
+ */
+function sidebarStorageKey(): string {
+  return isNarrowViewport() ? `${SIDEBAR_STATE_KEY}.narrow` : SIDEBAR_STATE_KEY;
+}
+
 function readSidebarCollapsed(): boolean {
+  let stored: string | null = null;
   try {
-    return window.localStorage.getItem(SIDEBAR_STATE_KEY) === "true";
+    stored = window.localStorage.getItem(sidebarStorageKey());
   } catch {
-    return false;
+    return isNarrowViewport();
   }
+  if (stored === "true" || stored === "false") return stored === "true";
+  return isNarrowViewport();
 }
 
 function persistSidebarCollapsed(collapsed: boolean): void {
   try {
-    window.localStorage.setItem(SIDEBAR_STATE_KEY, String(collapsed));
+    window.localStorage.setItem(sidebarStorageKey(), String(collapsed));
   } catch {
     return;
   }
@@ -66,10 +84,50 @@ function App() {
   >("checking");
   const [identityLabel, setIdentityLabel] = useState("Platform Admin");
   const [identityError, setIdentityError] = useState("");
+  const [moduleReports, setModuleReports] = useState<ModuleReportIndex | null>(null);
+  const [moduleReportState, setModuleReportState] = useState<"loading" | "ready" | "unavailable">("loading");
+  const [moduleReportError, setModuleReportError] = useState("");
+  const [openModuleId, setOpenModuleId] = useState<string | null>(null);
 
   useEffect(() => {
     persistSidebarCollapsed(sidebarCollapsed);
   }, [sidebarCollapsed]);
+
+  const sidebarMenuRef = useRef<HTMLDivElement>(null);
+
+  // The drawer and the rail share one scrolling column, so a drawer left scrolled down to its
+  // footer would hand the rail an offset that hides the first destinations above its own top edge.
+  // Collapsing therefore returns the menu to its first row, which is also where the active
+  // highlight is most likely to be found.
+  useEffect(() => {
+    if (!sidebarCollapsed) return;
+    const menu = sidebarMenuRef.current;
+    if (menu) menu.scrollTop = 0;
+  }, [sidebarCollapsed]);
+
+  // Implementation evidence is public, read-only catalog metadata, so it is fetched once for the
+  // whole shell instead of per screen: the registry needs it to account for all 24 engines and each
+  // module screen needs the same record. A failure is not fatal - every screen keeps the registry
+  // baseline and states that the evidence is unavailable rather than implying the module is whole.
+  useEffect(() => {
+    let active = true;
+    getModuleReports()
+      .then((index) => {
+        if (!active) return;
+        setModuleReports(index);
+        setModuleReportState("ready");
+      })
+      .catch(() => {
+        if (!active) return;
+        setModuleReportState("unavailable");
+        setModuleReportError(
+          "The read-only module report API did not answer. Run npm run start:server alongside the app to load engine, self-check and provider-seam evidence; until then the registry baseline is the only source shown.",
+        );
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const identitySetup = useMemo(() => {
     const inspection = inspectIdentityConfiguration(import.meta.env, window.location.origin);
@@ -246,6 +304,27 @@ function App() {
     [activeModules, query, statusFilter],
   );
 
+  // The registry row and the module screen read from the same index, so an operator can never be
+  // told one export count in the table and a different one after opening the module.
+  const reportsById = useMemo(
+    () => (moduleReports ? indexModuleReports(moduleReports.modules) : null),
+    [moduleReports],
+  );
+  const openModule = openModuleId ? (activeModules.find((item) => item.id === openModuleId) ?? null) : null;
+
+  const pageLabel =
+    page === "dashboard"
+      ? "Master Admin Dashboard"
+      : page === "approvals"
+        ? "Approval Queue"
+        : page === "configuration"
+          ? "Master Admin Console"
+          : page === "demo"
+            ? "Demo Data Manager"
+            : openModule
+              ? `Module Registry / ${openModule.id}`
+              : "Module Registry";
+
   const nav = [
     { id: "dashboard" as const, label: "Overview", short: "Overview", icon: "◫" },
     { id: "modules" as const, label: "Module registry", short: "Modules", icon: "▦" },
@@ -254,16 +333,20 @@ function App() {
     { id: "demo" as const, label: "Demo data", short: "Demo", icon: "◇" },
   ];
 
+  // Choosing a destination is what a phone's drawer exists for, so acting on one returns the menu
+  // to its rail; leaving it open would hide the page the operator just asked for. On a wide screen
+  // the sidebar never moves, so this is a no-op there.
+  const selectPage = (destination: Page) => {
+    setPage(destination);
+    setOpenModuleId(null);
+    if (isNarrowViewport()) setSidebarCollapsed(true);
+  };
+
   return (
     <div className="app-shell">
       <aside id="app-sidebar" className={`sidebar${sidebarCollapsed ? " is-collapsed" : ""}`}>
-        <div className="brand-lockup">
-          <div className="brand-mark">OQ</div>
-          <div className="brand-copy">
-            <strong>ODEI Quant</strong>
-            <span>PLATFORM CONTROL</span>
-          </div>
-        </div>
+        {/* The toggle sits outside the scrolling menu below, because it has to overhang the
+            sidebar's edge and a scroll container would clip it. */}
         <button
           type="button"
           className="sidebar-toggle"
@@ -275,69 +358,80 @@ function App() {
         >
           <span aria-hidden="true">{sidebarCollapsed ? "▸" : "◂"}</span>
         </button>
-        <div className="workspace-label">WORKSPACE</div>
-        <div className="workspace-switch">
-          <span className="workspace-dot" /> ODEI Quant <span className="chevron">⌄</span>
-        </div>
-        <div className="nav-label">CONTROL PLANE</div>
-        <nav aria-label="Main navigation">
-          {nav.map((item) => (
-            <button
-              type="button"
-              key={item.id}
-              className={`nav-item ${page === item.id ? "active" : ""}`}
-              onClick={() => setPage(item.id)}
-              aria-current={page === item.id ? "page" : undefined}
-              title={sidebarCollapsed ? item.label : undefined}
-            >
-              <span className="nav-icon" aria-hidden="true">
-                {item.icon}
-              </span>
-              <span className="nav-text">{item.label}</span>
-              {item.id === "modules" && <span className="nav-count">{modules.length}</span>}
-            </button>
-          ))}
-        </nav>
-        <div className="sidebar-bottom">
-          <div className="secure-note">
-            <span className="secure-dot" />
-            <div className="secure-copy">
-              <strong>{identityState === "authenticated" ? "OIDC sign-in active" : "Safe mode"}</strong>
-              <small>
-                {identityState === "authenticated"
-                  ? "Server authorization still required"
-                  : identityState === "unconfigured"
-                    ? "Identity provider not configured"
-                    : "Administrative access unverified"}
-              </small>
+        {/* Scrolls on its own: on a short viewport the menu is taller than the rail, and letting it
+            push out of the box would paint the last destinations over the bottom bar. */}
+        <div className="sidebar-menu" ref={sidebarMenuRef}>
+          <div className="brand-lockup">
+            <div className="brand-mark">OQ</div>
+            <div className="brand-copy">
+              <strong>ODEI Quant</strong>
+              <span>PLATFORM CONTROL</span>
             </div>
           </div>
-          <div className="user-chip">
-            <div className="avatar">OA</div>
-            <div className="user-copy">
-              <strong>{identityLabel}</strong>
-              <small>
-                {identityState === "authenticated" ? "Server authorization pending" : "Access unverified"}
-              </small>
+          <div className="workspace-label">WORKSPACE</div>
+          <div className="workspace-switch">
+            <span className="workspace-dot" /> ODEI Quant <span className="chevron">⌄</span>
+          </div>
+          <div className="nav-label">CONTROL PLANE</div>
+          <nav aria-label="Main navigation">
+            {nav.map((item) => (
+              <button
+                type="button"
+                key={item.id}
+                className={`nav-item ${page === item.id ? "active" : ""}`}
+                onClick={() => selectPage(item.id)}
+                aria-current={page === item.id ? "page" : undefined}
+                title={sidebarCollapsed ? item.label : undefined}
+              >
+                <span className="nav-icon" aria-hidden="true">
+                  {item.icon}
+                </span>
+                <span className="nav-text">{item.label}</span>
+                {item.id === "modules" && <span className="nav-count">{modules.length}</span>}
+              </button>
+            ))}
+          </nav>
+          <div className="sidebar-bottom">
+            <div className="secure-note">
+              <span className="secure-dot" />
+              <div className="secure-copy">
+                <strong>{identityState === "authenticated" ? "OIDC sign-in active" : "Safe mode"}</strong>
+                <small>
+                  {identityState === "authenticated"
+                    ? "Server authorization still required"
+                    : identityState === "unconfigured"
+                      ? "Identity provider not configured"
+                      : "Administrative access unverified"}
+                </small>
+              </div>
             </div>
-            <span className="chevron">⋯</span>
+            <div className="user-chip">
+              <div className="avatar">OA</div>
+              <div className="user-copy">
+                <strong>{identityLabel}</strong>
+                <small>
+                  {identityState === "authenticated" ? "Server authorization pending" : "Access unverified"}
+                </small>
+              </div>
+              <span className="chevron">⋯</span>
+            </div>
           </div>
         </div>
       </aside>
+      {/* Present at every width but only reachable below the breakpoint, where the sidebar is an
+          overlay drawer: tapping the dimmed page behind it is the expected way to dismiss it. */}
+      <button
+        type="button"
+        className="sidebar-scrim"
+        tabIndex={-1}
+        aria-label="Close sidebar"
+        onClick={() => setSidebarCollapsed(true)}
+      />
 
       <main className="main-area">
         <header className="topbar">
           <div className="breadcrumbs">
-            ODEI Quant <span>/</span>{" "}
-            {page === "dashboard"
-              ? "Master Admin Dashboard"
-              : page === "modules"
-                ? "Module Registry"
-                : page === "approvals"
-                  ? "Approval Queue"
-                  : page === "configuration"
-                    ? "Master Admin Console"
-                    : "Demo Data Manager"}
+            ODEI Quant <span>/</span> {pageLabel}
           </div>
           <div className="topbar-right">
             <span className="environment-pill">
@@ -501,7 +595,17 @@ function App() {
           </section>
         )}
 
-        {page === "modules" && (
+        {page === "modules" && openModule && (
+          <ModuleScreen
+            baseline={openModule}
+            report={reportsById?.get(openModule.id) ?? null}
+            reportState={moduleReportState}
+            reportError={moduleReportError}
+            onBack={() => setOpenModuleId(null)}
+          />
+        )}
+
+        {page === "modules" && !openModule && (
           <section className="page-content">
             <div className="page-heading">
               <div>
@@ -516,12 +620,42 @@ function App() {
               <div>
                 <strong>All 24 implementation workstreams are active</strong>
                 <p>
-                  Work has begun across OQ-01–OQ-24. Delivery status remains unverified until module-specific
-                  implementation, automated tests, integration, security review and acceptance evidence are
-                  connected to the authoritative registry.
+                  Every module now has a deterministic domain engine in the repository. Delivery status stays
+                  unverified until integration, security review and acceptance evidence are connected to the
+                  authoritative registry, so implementation evidence is reported separately below. Open any
+                  module to see its engine, its runtime self-check and the provider seams that still need real
+                  credentials.
                 </p>
               </div>
             </div>
+            {moduleReports && (
+              <div className="metrics-grid config-metrics">
+                <Metric
+                  label="Domain engines"
+                  value={String(moduleReports.summary.implemented).padStart(2, "0")}
+                  helper="Deterministic services in the repository"
+                  icon="⌘"
+                />
+                <Metric
+                  label="Self-checks passing"
+                  value={String(moduleReports.summary.selfChecksPassing).padStart(2, "0")}
+                  helper="Executed by the read-only report API"
+                  icon="✓"
+                />
+                <Metric
+                  label="Adapter interfaces"
+                  value={String(moduleReports.summary.adapterInterfaces).padStart(2, "0")}
+                  helper="Provider contracts awaiting credentials"
+                  icon="⇄"
+                />
+                <Metric
+                  label="Exported functions"
+                  value={String(moduleReports.summary.totalExports)}
+                  helper="Across all reported engines"
+                  icon="▤"
+                />
+              </div>
+            )}
             <div className="filter-row">
               <input
                 aria-label="Search modules"
@@ -545,8 +679,16 @@ function App() {
                 {visibleModules.length} of {modules.length} modules
               </span>
             </div>
+            <p className="table-hint">
+              Swipe sideways inside the table for division, status and evidence columns.
+            </p>
             <div className="panel table-panel">
-              <ModuleTable rows={visibleModules} showDivision />
+              <ModuleTable
+                rows={visibleModules}
+                showDivision
+                evidence={reportsById}
+                onOpen={setOpenModuleId}
+              />
             </div>
           </section>
         )}
@@ -834,7 +976,7 @@ function App() {
               key={item.id}
               className={`bottom-nav-item ${current ? "active" : ""}`}
               aria-current={current ? "page" : undefined}
-              onClick={() => setPage(item.id)}
+              onClick={() => selectPage(item.id)}
             >
               <span className="bottom-nav-icon" aria-hidden="true">
                 {item.icon}
@@ -998,7 +1140,17 @@ function DemoDatasetTable({ rows }: { rows: DemoDataSnapshot["datasets"] }) {
     </div>
   );
 }
-function ModuleTable({ rows, showDivision = false }: { rows: typeof modules; showDivision?: boolean }) {
+function ModuleTable({
+  rows,
+  showDivision = false,
+  evidence = null,
+  onOpen,
+}: {
+  rows: typeof modules;
+  showDivision?: boolean;
+  evidence?: Map<string, ModuleReport> | null;
+  onOpen?: (id: string) => void;
+}) {
   return (
     <div className="table-scroll">
       <table>
@@ -1007,33 +1159,70 @@ function ModuleTable({ rows, showDivision = false }: { rows: typeof modules; sho
             <th>MODULE</th>
             <th>RESPONSIBILITY</th>
             {showDivision && <th>DIVISION</th>}
+            {evidence && <th>IMPLEMENTATION</th>}
             <th>DELIVERY STATUS</th>
             <th>WORKSTREAM</th>
+            {onOpen && <th>EVIDENCE</th>}
           </tr>
         </thead>
         <tbody>
-          {rows.map((item) => (
-            <tr key={item.id}>
-              <td>
-                <span className="module-id">{item.id}</span>
-                <strong>{item.name}</strong>
-              </td>
-              <td className="responsibility">{item.responsibility}</td>
-              {showDivision && <td className="division-cell">{item.division}</td>}
-              <td>
-                <span className={`status-pill ${statusClass[item.status]}`}>
-                  <i />
-                  {item.status}
-                </span>
-              </td>
-              <td>
-                <span className="status-pill blue">
-                  <i />
-                  {item.workstreamState === "active" ? "Active" : "Not opened"}
-                </span>
-              </td>
-            </tr>
-          ))}
+          {rows.map((item) => {
+            const report = evidence?.get(item.id) ?? null;
+            return (
+              <tr key={item.id}>
+                <td>
+                  <span className="module-id">{item.id}</span>
+                  <strong>{item.name}</strong>
+                </td>
+                <td className="responsibility">{item.responsibility}</td>
+                {showDivision && <td className="division-cell">{item.division}</td>}
+                {evidence && (
+                  <td className="implementation-cell">
+                    {report ? (
+                      <>
+                        <span
+                          className={`status-pill ${report.selfCheck.status === "pass" ? "green" : "red"}`}
+                        >
+                          <i />
+                          {report.selfCheck.status === "pass" ? "Self-check pass" : "Self-check fail"}
+                        </span>
+                        <small>{report.implementation.exportCount} exports</small>
+                      </>
+                    ) : (
+                      <span className="status-pill muted">
+                        <i />
+                        No report
+                      </span>
+                    )}
+                  </td>
+                )}
+                <td>
+                  <span className={`status-pill ${statusClass[item.status]}`}>
+                    <i />
+                    {item.status}
+                  </span>
+                </td>
+                <td>
+                  <span className="status-pill blue">
+                    <i />
+                    {item.workstreamState === "active" ? "Active" : "Not opened"}
+                  </span>
+                </td>
+                {onOpen && (
+                  <td>
+                    <button
+                      type="button"
+                      className="row-action"
+                      onClick={() => onOpen(item.id)}
+                      aria-label={`Open ${item.id} ${item.name}`}
+                    >
+                      Open <span aria-hidden="true">→</span>
+                    </button>
+                  </td>
+                )}
+              </tr>
+            );
+          })}
         </tbody>
       </table>
       {rows.length === 0 && <div className="empty-state compact">No modules match the current filters.</div>}

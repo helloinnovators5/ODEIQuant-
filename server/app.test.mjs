@@ -1027,3 +1027,50 @@ describe("administrative HTTP foundation", () => {
     expect(response.headers.get("access-control-allow-headers")).toContain("X-ODEI-CSRF-Token");
   });
 });
+
+describe("public module reports", () => {
+  it("serves all 24 module reports with passing self-checks and no credentials", async () => {
+    const audited = [];
+    await start({
+      auditWriter: {
+        write: async (event) => {
+          audited.push(event);
+          return { auditEventId: "test-audit-id", occurredAt: "2026-12-04T00:00:00.000Z" };
+        },
+      },
+    });
+    const response = await fetch(`${baseUrl}/v1/module-reports`);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+    const body = await response.json();
+    expect(body.modules).toHaveLength(24);
+    expect(body.summary).toMatchObject({ totalModules: 24, implemented: 24, selfChecksPassing: 24 });
+    expect(body.modules.every((report) => report.selfCheck.status === "pass")).toBe(true);
+    expect(audited).toEqual([]);
+  });
+
+  it("serves a single module report and rejects unknown identifiers", async () => {
+    await start();
+    const found = await fetch(`${baseUrl}/v1/module-reports/OQ-19`);
+    expect(found.status).toBe(200);
+    const report = await found.json();
+    expect(report.id).toBe("OQ-19");
+    expect(report.implementation.engine).toBe("server/modules/ledger.mjs");
+    expect(report.selfCheck.status).toBe("pass");
+
+    const missing = await fetch(`${baseUrl}/v1/module-reports/OQ-25`);
+    expect(missing.status).toBe(404);
+    expect((await missing.json()).error.code).toBe("NOT_FOUND");
+
+    const traversal = await fetch(`${baseUrl}/v1/module-reports/..%2Fadmin%2Fdashboard`);
+    expect(traversal.status).toBe(404);
+  });
+
+  it("refuses to mutate a read-only module report", async () => {
+    await start();
+    const response = await fetch(`${baseUrl}/v1/module-reports`, { method: "POST" });
+    expect(response.status).toBe(405);
+    expect(response.headers.get("allow")).toBe("GET");
+    expect((await response.json()).error.code).toBe("METHOD_NOT_ALLOWED");
+  });
+});

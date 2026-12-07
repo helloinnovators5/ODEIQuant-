@@ -5,6 +5,9 @@ dist-ssr
 .env
 .env.*
 !.env.example
+# Development defaults are public and belong in the repository; `.env.development.local`
+# stays ignored for this machine's loopback issuer.
+!.env.development
 .DS_Store
 *.tsbuildinfo
 

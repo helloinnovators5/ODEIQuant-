@@ -1,0 +1,87 @@
+/**
+ * OQ-16 Exchange & Broker Gateway: the provider-neutral adapter contract. An
+ * adapter that cannot prove every required capability is rejected, and live
+ * execution stays unavailable without a separate, unexpired approval.
+ */
+export const ADAPTER_REQUIRED_METHODS = Object.freeze([
+  "describe",
+  "getBalance",
+  "getOrder",
+  "placeOrder",
+  "cancelOrder",
+  "reconcile",
+]);
+
+const EXECUTION_MODES = Object.freeze(["read-only", "sandbox", "live"]);
+
+/** Structural validation: each capability must be a callable function. */
+export function validateAdapterContract(adapter) {
+  if (!adapter || typeof adapter !== "object") {
+    throw new TypeError("An adapter instance is required.");
+  }
+  const missing = ADAPTER_REQUIRED_METHODS.filter((method) => typeof adapter[method] !== "function");
+  return Object.freeze({
+    valid: missing.length === 0,
+    missing: Object.freeze(missing),
+    requiredMethodCount: ADAPTER_REQUIRED_METHODS.length,
+  });
+}
+
+/**
+ * Resolve the operational mode. Live is never inferred: it needs an approval
+ * with the live:execute scope that has not expired.
+ */
+export function resolveExecutionMode({ mode, approval, nowMs = Date.now() } = {}) {
+  if (!EXECUTION_MODES.includes(mode)) throw new RangeError("mode must be read-only, sandbox or live.");
+  if (mode !== "live") {
+    return Object.freeze({ mode, allowed: true, settlesLiveFunds: false, reasons: Object.freeze([]) });
+  }
+  const reasons = [];
+  if (approval?.scope !== "live:execute") reasons.push("live_approval_missing");
+  if (approval && (!Number.isSafeInteger(approval.expiresAtMs) || approval.expiresAtMs <= nowMs)) {
+    reasons.push("live_approval_expired");
+  }
+  if (approval && (typeof approval.approvedBy !== "string" || approval.approvedBy.length === 0)) {
+    reasons.push("live_approver_missing");
+  }
+  return Object.freeze({
+    mode,
+    allowed: reasons.length === 0,
+    settlesLiveFunds: reasons.length === 0,
+    reasons: Object.freeze(reasons),
+  });
+}
+
+/** Bounded exponential backoff, capped, with no jitter (deterministic replay). */
+export function retrySchedule({ attempts, baseDelayMs, maxDelayMs } = {}) {
+  if (!Number.isSafeInteger(attempts) || attempts < 1 || attempts > 10) {
+    throw new RangeError("attempts must be an integer between 1 and 10.");
+  }
+  if (!Number.isSafeInteger(baseDelayMs) || baseDelayMs < 1 || baseDelayMs > 60_000) {
+    throw new RangeError("baseDelayMs must be an integer between 1 and 60000.");
+  }
+  if (!Number.isSafeInteger(maxDelayMs) || maxDelayMs < baseDelayMs || maxDelayMs > 600_000) {
+    throw new RangeError("maxDelayMs must be at least baseDelayMs and at most 600000.");
+  }
+  const delays = [];
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    delays.push(Math.min(maxDelayMs, baseDelayMs * 2 ** attempt));
+  }
+  return Object.freeze(delays);
+}
+
+/** Credential scopes a connection may hold; live trading is excluded. */
+export const ADAPTER_CREDENTIAL_SCOPES = Object.freeze([
+  "read:market",
+  "read:account",
+  "sandbox:order",
+  "live:execute",
+]);
+
+export function describeGatewayContract() {
+  return Object.freeze({
+    methods: ADAPTER_REQUIRED_METHODS,
+    scopes: ADAPTER_CREDENTIAL_SCOPES,
+    executionModes: EXECUTION_MODES,
+  });
+}

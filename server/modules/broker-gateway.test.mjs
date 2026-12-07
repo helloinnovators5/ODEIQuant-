@@ -1,0 +1,66 @@
+import { describe, expect, it } from "vitest";
+import {
+  ADAPTER_REQUIRED_METHODS,
+  describeGatewayContract,
+  resolveExecutionMode,
+  retrySchedule,
+  validateAdapterContract,
+} from "./broker-gateway.mjs";
+
+function completeAdapter() {
+  return Object.fromEntries(ADAPTER_REQUIRED_METHODS.map((method) => [method, () => undefined]));
+}
+
+describe("OQ-16 exchange and broker gateway", () => {
+  it("accepts a complete adapter contract and names what is missing", () => {
+    expect(validateAdapterContract(completeAdapter())).toEqual({
+      valid: true,
+      missing: [],
+      requiredMethodCount: ADAPTER_REQUIRED_METHODS.length,
+    });
+    const partial = validateAdapterContract({ describe: () => undefined, getBalance: () => undefined });
+    expect(partial.valid).toBe(false);
+    expect(partial.missing).toContain("placeOrder");
+    expect(partial.missing).toContain("reconcile");
+    expect(() => validateAdapterContract(null)).toThrow(/adapter instance/);
+  });
+
+  it("never settles live funds without a valid live approval", () => {
+    expect(resolveExecutionMode({ mode: "read-only" })).toEqual({
+      mode: "read-only",
+      allowed: true,
+      settlesLiveFunds: false,
+      reasons: [],
+    });
+    expect(resolveExecutionMode({ mode: "sandbox" }).allowed).toBe(true);
+    expect(resolveExecutionMode({ mode: "live" }).reasons).toEqual(["live_approval_missing"]);
+    expect(
+      resolveExecutionMode({
+        mode: "live",
+        approval: { scope: "live:execute", approvedBy: "risk-1", expiresAtMs: 100 },
+        nowMs: 200,
+      }).reasons,
+    ).toEqual(["live_approval_expired"]);
+    expect(
+      resolveExecutionMode({
+        mode: "live",
+        approval: { scope: "live:execute", approvedBy: "risk-1", expiresAtMs: 5_000 },
+        nowMs: 1_000,
+      }).allowed,
+    ).toBe(true);
+    expect(() => resolveExecutionMode({ mode: "yolo" })).toThrow(/read-only, sandbox or live/);
+  });
+
+  it("produces a deterministic capped retry schedule", () => {
+    expect(retrySchedule({ attempts: 4, baseDelayMs: 100, maxDelayMs: 500 })).toEqual([100, 200, 400, 500]);
+    expect(() => retrySchedule({ attempts: 0, baseDelayMs: 100, maxDelayMs: 500 })).toThrow(/attempts/);
+    expect(() => retrySchedule({ attempts: 3, baseDelayMs: 100, maxDelayMs: 50 })).toThrow(/maxDelayMs/);
+  });
+
+  it("publishes the provider-neutral contract for integrators", () => {
+    const contract = describeGatewayContract();
+    expect(contract.methods).toEqual(ADAPTER_REQUIRED_METHODS);
+    expect(contract.scopes).toContain("sandbox:order");
+    expect(contract.executionModes).toEqual(["read-only", "sandbox", "live"]);
+  });
+});
