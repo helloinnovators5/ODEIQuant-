@@ -596,6 +596,114 @@ describe("administrative HTTP foundation", () => {
     expect(response.headers.getSetCookie().some(value => value.startsWith("__Host-odei_oidc_state=;"))).toBe(true);
   });
 
+  it("selects a workspace from the authenticated session using CSRF and database-derived membership", async () => {
+    const csrf = Buffer.alloc(32, 21).toString("base64url");
+    const workspaceId = "00000000-0000-4000-8000-000000000021";
+    const selected = {
+      tenantId: "00000000-0000-4000-8000-000000000022",
+      workspaceId,
+      membershipId: "00000000-0000-4000-8000-000000000023",
+      role: "workspace_admin",
+    };
+    const calls = [];
+    await start({
+      allowedOrigins: ["https://admin.odeiquant.example"],
+      sessionSecurity: {
+        authenticate: async request => {
+          calls.push({ action: "authenticate", cookie: request.headers.cookie });
+          return { adminUserId: "00000000-0000-4000-8000-000000000024" };
+        },
+        verifyMutationCsrf: async request => request.headers["x-odei-csrf-token"] === csrf,
+        selectWorkspace: async (principal, selectedId) => {
+          calls.push({ action: "select", principal, selectedId });
+          return selectedId === workspaceId ? selected : null;
+        },
+      },
+    });
+    const response = await fetch(`${baseUrl}/v1/auth/workspace-selection`, {
+      method: "POST",
+      headers: {
+        Origin: "https://admin.odeiquant.example",
+        Cookie: "__Host-odei_admin_session=opaque",
+        "Content-Type": "application/json",
+        "X-ODEI-CSRF-Token": csrf,
+      },
+      body: JSON.stringify({ workspaceId }),
+    });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual(selected);
+    expect(calls.map(call => call.action)).toEqual(["authenticate", "select"]);
+    expect(calls[1].selectedId).toBe(workspaceId);
+    expect(calls[1].principal.adminUserId).toBe("00000000-0000-4000-8000-000000000024");
+  });
+
+  it("rejects client-supplied tenant, role or extra workspace-selection fields", async () => {
+    const selectWorkspace = vi.fn(async () => ({}));
+    await start({
+      allowedOrigins: ["https://admin.odeiquant.example"],
+      sessionSecurity: {
+        authenticate: async () => ({ adminUserId: "00000000-0000-4000-8000-000000000024" }),
+        verifyMutationCsrf: async () => true,
+        selectWorkspace,
+      },
+    });
+    const response = await fetch(`${baseUrl}/v1/auth/workspace-selection`, {
+      method: "POST",
+      headers: {
+        Origin: "https://admin.odeiquant.example",
+        Cookie: "__Host-odei_admin_session=opaque",
+        "Content-Type": "application/json",
+        "X-ODEI-CSRF-Token": Buffer.alloc(32, 22).toString("base64url"),
+      },
+      body: JSON.stringify({
+        workspaceId: "00000000-0000-4000-8000-000000000021",
+        tenantId: "00000000-0000-4000-8000-000000000022",
+        role: "tenant_owner",
+      }),
+    });
+    expect(response.status).toBe(400);
+    expect(selectWorkspace).not.toHaveBeenCalled();
+  });
+
+  it("requires CSRF validation before workspace selection and rejects untrusted membership", async () => {
+    const selectWorkspace = vi.fn(async () => null);
+    await start({
+      allowedOrigins: ["https://admin.odeiquant.example"],
+      sessionSecurity: {
+        authenticate: async () => ({ adminUserId: "00000000-0000-4000-8000-000000000024" }),
+        verifyMutationCsrf: async () => false,
+        selectWorkspace,
+      },
+    });
+    const response = await fetch(`${baseUrl}/v1/auth/workspace-selection`, {
+      method: "POST",
+      headers: {
+        Origin: "https://admin.odeiquant.example",
+        Cookie: "__Host-odei_admin_session=opaque",
+        "Content-Type": "application/json",
+        "X-ODEI-CSRF-Token": Buffer.alloc(32, 23).toString("base64url"),
+      },
+      body: JSON.stringify({ workspaceId: "00000000-0000-4000-8000-000000000021" }),
+    });
+    expect(response.status).toBe(403);
+    expect(selectWorkspace).not.toHaveBeenCalled();
+  });
+
+  it("allows workspace-selection preflight only for POST and the CSRF/content-type headers", async () => {
+    await start({ allowedOrigins: ["https://admin.odeiquant.example"] });
+    const response = await fetch(`${baseUrl}/v1/auth/workspace-selection`, {
+      method: "OPTIONS",
+      headers: {
+        Origin: "https://admin.odeiquant.example",
+        "Access-Control-Request-Method": "POST",
+        "Access-Control-Request-Headers": "content-type, x-odei-csrf-token",
+      },
+    });
+    expect(response.status).toBe(204);
+    expect(response.headers.get("access-control-allow-methods")).toBe("POST, OPTIONS");
+    expect(response.headers.get("access-control-allow-headers")).toContain("Content-Type");
+  });
+
   it("revokes an administrative session on logout only after origin and CSRF verification", async () => {
     const calls = [];
     await start({

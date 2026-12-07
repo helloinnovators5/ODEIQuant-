@@ -11,6 +11,8 @@ import { createPostgresAdminSessionService } from "./adapters/postgres-admin-ses
 import { createPostgresAdminSessionWorkspaceService } from "./adapters/postgres-admin-session-workspaces.mjs";
 import { createAdminSessionBootstrap } from "./adapters/admin-session-bootstrap.mjs";
 import { createAdminSessionRequestSecurity } from "./adapters/admin-session-request-security.mjs";
+import { createPostgresTenantWorkspaceResolver } from "./adapters/postgres-tenant-workspaces.mjs";
+import { attachCoreRequestContext } from "./modules/core-context.mjs";
 
 function parseAllowedOrigins(value = "") {
   if (typeof value !== "string") throw new Error("ADMIN_ALLOWED_ORIGINS must be a comma-separated origin list.");
@@ -55,6 +57,9 @@ export function createServerRuntime({ env = process.env, authenticate, PoolClass
   const sessionService = pool ? createPostgresAdminSessionService(pool) : undefined;
   const workspaceSelectionService = pool
     ? createPostgresAdminSessionWorkspaceService(pool)
+    : undefined;
+  const tenantWorkspaceResolver = pool
+    ? createPostgresTenantWorkspaceResolver(pool)
     : undefined;
   const sessionBootstrap = sessionService
     ? createAdminSessionBootstrap({ sessionService })
@@ -137,7 +142,17 @@ export function createServerRuntime({ env = process.env, authenticate, PoolClass
         if (!sessionSecurity) {
           throw new Error("Administrative browser-session security is not configured.");
         }
-        return sessionSecurity.authenticate(request);
+        const principal = await sessionSecurity.authenticate(request);
+        if (!principal) {
+          request.coreContext = null;
+          return null;
+        }
+        try {
+          await attachCoreRequestContext(request, principal, tenantWorkspaceResolver);
+        } catch {
+          throw new Error("Tenant/workspace request context resolution is unavailable.");
+        }
+        return principal;
       }
       if (typeof resolvedAuthenticate !== "function") {
         throw new Error("Administrative bearer authentication is not configured.");
@@ -179,6 +194,7 @@ export function createServerRuntime({ env = process.env, authenticate, PoolClass
     sessionSecurity,
     oidcLogin: resolvedOidcLogin,
     workspaceSelectionService,
+    tenantWorkspaceResolver,
     async close() {
       if (pool) await pool.end();
     },
