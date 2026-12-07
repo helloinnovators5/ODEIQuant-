@@ -49,10 +49,10 @@ function validateClaims(payload, {
   if (requiredAcr && payload.acr !== requiredAcr) {
     throw new Error("OIDC ID token MFA assurance validation failed.");
   }
-  const methods = payload.amr;
-  if (!Array.isArray(methods) || methods.length < 1
+  const methods = payload.amr === undefined ? [] : payload.amr;
+  if (!Array.isArray(methods)
     || methods.some(value => typeof value !== "string" || value.length < 1
-      || value.length > 80 || /[\u0000-\u001f\u007f]/.test(value))
+      || value.length > 80 || /[\\u0000-\\u001f\\u007f]/.test(value))
     || !requiredAmr.every(method => methods.includes(method))) {
     throw new Error("OIDC ID token MFA method validation failed.");
   }
