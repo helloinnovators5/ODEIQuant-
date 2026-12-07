@@ -4,6 +4,12 @@ const STATE = /^[A-Za-z0-9_-]{43}$/;
 const CODE = /^[!-~]{1,2048}$/;
 const VERIFIER = /^[A-Za-z0-9._~-]{43,128}$/;
 
+function isCanonicalOpaqueToken(value) {
+  if (typeof value !== "string" || !STATE.test(value)) return false;
+  const decoded = Buffer.from(value, "base64url");
+  return decoded.length === 32 && decoded.toString("base64url") === value;
+}
+
 function safeHttpsUrl(value) {
   try {
     const parsed = new URL(value);
@@ -102,7 +108,7 @@ export function createAdminOidcCallback({
       const codes = url.searchParams.getAll("code");
       const errors = url.searchParams.getAll("error");
       if (states.length !== 1 || codes.length !== 1 || errors.length !== 0
-        || !STATE.test(states[0]) || !CODE.test(codes[0])) {
+        || !isCanonicalOpaqueToken(states[0]) || !CODE.test(codes[0])) {
         return Object.freeze({ status: 400, headers: { "cache-control": "no-store" } });
       }
 
@@ -159,7 +165,7 @@ export function createAdminOidcCallback({
         || !established.setCookie.includes("; Secure")
         || !established.setCookie.includes("; SameSite=Lax")
         || typeof established.csrfToken !== "string"
-        || !STATE.test(established.csrfToken)
+        || !isCanonicalOpaqueToken(established.csrfToken)
         || typeof established.expiresAt !== "string"
         || Number.isNaN(Date.parse(established.expiresAt))) {
         return Object.freeze({ status: 503, headers: { "cache-control": "no-store" } });
