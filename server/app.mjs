@@ -92,7 +92,11 @@ function clearAdminSessionCookie() {
 
 function localRedirectPath(value) {
   return typeof value === "string" && value.startsWith("/")
-    && !value.startsWith("//") && !/[\\\\\\u0000-\\\\\\u001f\\\\\\u007f]/.test(value);
+    && !value.startsWith("//")
+    && !value.split("").some(character => {
+      const code = character.charCodeAt(0);
+      return character === "\\\\" || code <= 0x1f || code === 0x7f;
+    });
 }
 
 function cookieAge(expiresAt, maximum = 43_200) {
@@ -313,8 +317,8 @@ export function createAdminServer({
     }
 
     if (origin) {
-      if (!origins.has(origin)) {
-        if (ADMIN_PATHS.has(pathname)) {
+      if (!origins.has(origin) && pathname !== OIDC_CALLBACK_PATH) {
+        if (ADMIN_PATHS.has(pathname) || AUTH_PATHS.has(pathname)) {
           const recorded = await recordAdminAttempt(
             auditWriter, null, pathname, requestId,
             "admin.origin.denied", "denied", { reason: "origin_not_allowlisted" },
