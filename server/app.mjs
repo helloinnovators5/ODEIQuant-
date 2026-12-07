@@ -108,9 +108,12 @@ async function readCanonicalJsonObject(request, maximumBytes = 4_096) {
     : "";
   if (mediaType !== "application/json") throw new TypeError("A JSON request body is required.");
   const lengthHeader = request.headers?.["content-length"];
-  if (lengthHeader !== undefined
-    && (!/^\\d+$/.test(lengthHeader) || Number(lengthHeader) > maximumBytes)) {
-    throw new RangeError("Request body exceeds the permitted size.");
+  if (lengthHeader !== undefined) {
+    const declaredLength = Number(lengthHeader);
+    if (!Number.isSafeInteger(declaredLength) || declaredLength < 0
+      || String(declaredLength) !== lengthHeader || declaredLength > maximumBytes) {
+      throw new RangeError("Request body exceeds the permitted size.");
+    }
   }
   const chunks = [];
   let total = 0;
