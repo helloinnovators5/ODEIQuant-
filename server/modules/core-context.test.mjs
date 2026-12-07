@@ -4,6 +4,7 @@ import {
   createCoreRequestContextForWorkspace,
   createCoreRequestContext,
   dispatchTenantScopedEvent,
+  requireCoreRequestContext,
 } from "./core-context.mjs";
 
 const principal = {
@@ -37,6 +38,15 @@ describe("OQ-01 tenant-bound core context and domain events", () => {
     expect(() => createCoreRequestContext({
       principal, requestId: "not-a-uuid",
     })).toThrow(/requestId/);
+  });
+
+  it("exposes only a branded database-derived context to tenant-scoped request handlers", () => {
+    const context = createCoreRequestContext({ principal, requestId });
+    const request = { coreContext: context };
+    expect(requireCoreRequestContext(request)).toBe(context);
+    expect(() => requireCoreRequestContext({ coreContext: { ...context } }))
+      .toThrow(/database-verified tenant\/workspace request context/);
+    expect(() => requireCoreRequestContext({})).toThrow(/database-verified tenant\/workspace request context/);
   });
 
   it("creates bounded, versioned, immutable tenant-scoped event envelopes", () => {
