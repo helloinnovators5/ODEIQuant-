@@ -127,7 +127,7 @@ describe("OIDC authorization-code callback boundary", () => {
       transactionStore: { consumeState: vi.fn() },
       oidcClient: { exchangeAndVerify: vi.fn() },
       sessionBootstrap: { establish: vi.fn() },
-      allowedOrigins: ["https://admin.example.test"],
+      allowedOrigins: ["http://admin.example.test"],
       trustedIssuers: [issuer],
       redirectUri,
     })).toThrow(/trusted HTTPS origins/);
