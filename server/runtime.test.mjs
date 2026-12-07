@@ -97,10 +97,13 @@ describe("server runtime wiring", () => {
     expect((await admin.json()).error.code).toBe("AUTHENTICATION_UNAVAILABLE");
 
     expect(lastPool.options.connectionString).toBe("postgres://odei:server-only-secret@127.0.0.1:5432/odei");
-    expect(lastPool.events).toHaveLength(1);
-    expect(lastPool.events[0].sql).toContain("INSERT INTO control_plane.audit_events");
-    expect(lastPool.events[0].values[2]).toBe("admin.authentication.unavailable");
-    expect(lastPool.events[0].values[4]).toBe("failure");
+    const authenticationFailureEvents = lastPool.events.filter((event) =>
+      event.sql.includes("INSERT INTO control_plane.audit_events")
+      && event.values[2] === "admin.authentication.unavailable");
+    // Both the cookie-bearing request and the subsequent cookie-free request
+    // fail closed and produce their own audit record.
+    expect(authenticationFailureEvents).toHaveLength(2);
+    expect(authenticationFailureEvents.every((event) => event.values[4] === "failure")).toBe(true);
   });
 
   it("wires audited configuration and synthetic demo-data read APIs from PostgreSQL", async () => {
