@@ -15,6 +15,7 @@ class FakePool {
 
   async query(sql) {
     if (sql === "SELECT 1 AS healthy") return { rows: [{ healthy: 1 }] };
+    if (sql.includes("UPDATE control_plane.admin_sessions")) return { rows: [] };
     if (sql.includes("FROM control_plane.environment_config")) return { rows: [] };
     if (sql.includes("FROM demo_data.datasets")) return { rows: [] };
     if (sql.includes("FROM control_plane.change_requests")) return { rows: [] };
@@ -73,6 +74,21 @@ describe("server runtime wiring", () => {
       PoolClass: FakePool,
     });
 
+    expect(runtime.sessionBootstrap).toBeDefined();
+    // Cookie sessions require an explicit trusted-origin policy. The database
+    // adapter may be present without enabling browser-cookie authentication.
+    expect(runtime.sessionSecurity).toBeUndefined();
+    expect(runtime.workspaceSelectionService).toBeDefined();
+
+    const cookieRequest = await fetch(`${baseUrl}/v1/admin/dashboard`, {
+      headers: {
+        cookie: "__Host-odei_admin_session=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        authorization: "Bearer not.a.valid.token",
+      },
+    });
+    expect(cookieRequest.status).toBe(503);
+    expect((await cookieRequest.json()).error.code).toBe("AUTHENTICATION_UNAVAILABLE");
+
     const ready = await fetch(`${baseUrl}/v1/ready`);
     expect(ready.status).toBe(503);
     expect(await ready.json()).toEqual({ status: "not_ready" });
@@ -82,10 +98,43 @@ describe("server runtime wiring", () => {
     expect((await admin.json()).error.code).toBe("AUTHENTICATION_UNAVAILABLE");
 
     expect(lastPool.options.connectionString).toBe("postgres://odei:server-only-secret@127.0.0.1:5432/odei");
-    expect(lastPool.events).toHaveLength(1);
-    expect(lastPool.events[0].sql).toContain("INSERT INTO control_plane.audit_events");
-    expect(lastPool.events[0].values[2]).toBe("admin.authentication.unavailable");
-    expect(lastPool.events[0].values[4]).toBe("failure");
+    const authenticationFailureEvents = lastPool.events.filter((event) =>
+      event.sql.includes("INSERT INTO control_plane.audit_events")
+      && event.values[2] === "admin.authentication.failed");
+    // Both the cookie-bearing request and the subsequent cookie-free request
+    // fail closed and produce their own audit record.
+    expect(authenticationFailureEvents).toHaveLength(2);
+    expect(authenticationFailureEvents.every((event) => event.values[4] === "failure")).toBe(true);
+  });
+
+  it("keeps an invalid browser cookie authoritative over an otherwise valid bearer principal", async () => {
+    await listen({
+      env: {
+        DATABASE_URL: "postgres://odei:server-only-secret@127.0.0.1:5432/odei",
+        ADMIN_ALLOWED_ORIGINS: "https://admin.odeiquant.example",
+      },
+      PoolClass: FakePool,
+      authenticate: async () => ({
+        subject: "runtime-test-subject",
+        adminUserId: "00000000-0000-4000-8000-000000000061",
+      }),
+    });
+
+    expect(runtime.sessionSecurity).toBeDefined();
+
+    const bearerOnly = await fetch(`${baseUrl}/v1/admin/configuration/variables`, {
+      headers: { authorization: "Bearer trusted-test-principal" },
+    });
+    expect(bearerOnly.status).toBe(200);
+
+    const cookieAndBearer = await fetch(`${baseUrl}/v1/admin/configuration/variables`, {
+      headers: {
+        cookie: "__Host-odei_admin_session=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        authorization: "Bearer trusted-test-principal",
+      },
+    });
+    expect(cookieAndBearer.status).toBe(401);
+    expect((await cookieAndBearer.json()).error.code).toBe("UNAUTHORIZED");
   });
 
   it("wires audited configuration and synthetic demo-data read APIs from PostgreSQL", async () => {

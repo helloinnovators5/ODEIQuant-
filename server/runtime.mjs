@@ -7,6 +7,10 @@ import { createOidcBearerAuthenticator } from "./adapters/oidc-authentication.mj
 import { createPostgresConfigurationRegistry } from "./adapters/postgres-configuration.mjs";
 import { createPostgresDemoDataRegistry } from "./adapters/postgres-demo-data.mjs";
 import { createPostgresChangeRequestService } from "./adapters/postgres-change-requests.mjs";
+import { createPostgresAdminSessionService } from "./adapters/postgres-admin-sessions.mjs";
+import { createPostgresAdminSessionWorkspaceService } from "./adapters/postgres-admin-session-workspaces.mjs";
+import { createAdminSessionBootstrap } from "./adapters/admin-session-bootstrap.mjs";
+import { createAdminSessionRequestSecurity } from "./adapters/admin-session-request-security.mjs";
 
 function parseAllowedOrigins(value = "") {
   if (typeof value !== "string") throw new Error("ADMIN_ALLOWED_ORIGINS must be a comma-separated origin list.");
@@ -35,7 +39,8 @@ function parseAllowedOrigins(value = "") {
 /**
  * Build the HTTP runtime from server-only environment configuration.
  * Authentication may be injected or wired to an externally operated OIDC
- * issuer. This runtime does not implement ODEI ID login, token issuance or sessions.
+ * issuer. It exposes the session bootstrap/security services to a trusted login
+ * integration, but deliberately does not invent an ODEI ID callback or login flow.
  */
 export function createServerRuntime({ env = process.env, authenticate, PoolClass } = {}) {
   const allowedOrigins = parseAllowedOrigins(env.ADMIN_ALLOWED_ORIGINS ?? "");
@@ -47,6 +52,23 @@ export function createServerRuntime({ env = process.env, authenticate, PoolClass
   const configurationRegistry = pool ? createPostgresConfigurationRegistry(pool) : undefined;
   const demoDataRegistry = pool ? createPostgresDemoDataRegistry(pool) : undefined;
   const changeRequestService = pool ? createPostgresChangeRequestService(pool) : undefined;
+  const sessionService = pool ? createPostgresAdminSessionService(pool) : undefined;
+  const workspaceSelectionService = pool
+    ? createPostgresAdminSessionWorkspaceService(pool)
+    : undefined;
+  const sessionBootstrap = sessionService
+    ? createAdminSessionBootstrap({ sessionService })
+    : undefined;
+  // Browser-session CSRF enforcement is enabled only when an explicit trusted
+  // origin allowlist exists. A session cookie is still authoritative below:
+  // without this configuration it is rejected, never downgraded to bearer auth.
+  const sessionSecurity = sessionService && allowedOrigins.length > 0
+    ? createAdminSessionRequestSecurity({
+      sessionService,
+      workspaceSelectionService,
+      allowedOrigins,
+    })
+    : undefined;
   const authorize = pool ? createPostgresAuthorizer(pool) : undefined;
   const auditWriter = pool ? createPostgresAuditWriter(pool) : undefined;
 
@@ -75,8 +97,33 @@ export function createServerRuntime({ env = process.env, authenticate, PoolClass
       pool,
     })
     : undefined);
+  // Browser sessions take precedence when the dedicated opaque cookie is present.
+  // Bearer OIDC remains available for service clients and existing integrations.
+  // An invalid session cookie never falls back to bearer authentication.
+  const authenticateRequest = sessionService
+    ? async (request) => {
+      const cookieHeader = request?.headers?.cookie;
+      const hasSessionCookie = typeof cookieHeader === "string"
+        && cookieHeader.split(";").some((part) =>
+          part.trim().startsWith("__Host-odei_admin_session="));
+      if (hasSessionCookie) {
+        if (!sessionSecurity) {
+          throw new Error("Administrative browser-session security is not configured.");
+        }
+        return sessionSecurity.authenticate(request);
+      }
+      if (typeof resolvedAuthenticate !== "function") {
+        throw new Error("Administrative bearer authentication is not configured.");
+      }
+      return resolvedAuthenticate(request);
+    }
+    : resolvedAuthenticate;
+
   const readiness = async () => {
-    if (!pool) return false;
+    // The browser-session bootstrap is exposed for a trusted OIDC callback,
+    // but this runtime has no callback route until that flow is implemented.
+    // Do not advertise readiness until a trusted identity adapter is configured.
+    if (!pool || typeof resolvedAuthenticate !== "function") return false;
     try {
       await pool.query("SELECT 1 AS healthy");
       return true;
@@ -86,7 +133,7 @@ export function createServerRuntime({ env = process.env, authenticate, PoolClass
   };
 
   const server = createAdminServer({
-    authenticate: resolvedAuthenticate,
+    authenticate: authenticateRequest,
     authorize,
     registry,
     configurationRegistry,
@@ -99,6 +146,9 @@ export function createServerRuntime({ env = process.env, authenticate, PoolClass
 
   return {
     server,
+    sessionBootstrap,
+    sessionSecurity,
+    workspaceSelectionService,
     async close() {
       if (pool) await pool.end();
     },
