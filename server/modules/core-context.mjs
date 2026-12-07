@@ -174,6 +174,11 @@ export function createCoreDomainEvent({
   return event;
 }
 
+/** Return true only for an immutable event created by this module instance. */
+export function isTrustedCoreDomainEvent(event) {
+  return Boolean(event && typeof event === "object" && trustedEvents.has(event));
+}
+
 /** Enforce tenant/workspace ownership before invoking a domain handler. */
 export async function dispatchTenantScopedEvent({ context, event, handler } = {}) {
   if (typeof handler !== "function") throw new TypeError("A domain event handler is required.");
