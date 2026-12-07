@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createServerRuntime } from "./runtime.mjs";
 
 let runtime;
@@ -167,6 +167,40 @@ describe("server runtime wiring", () => {
     expect(
       lastPool.events.filter((event) => event.sql.includes("INSERT INTO control_plane.audit_events")),
     ).toHaveLength(3);
+  });
+
+  it("composes an injected OIDC login factory only after PostgreSQL and browser session security exist", async () => {
+    const oidcLogin = {
+      beginLogin: vi.fn(async () => ({})),
+      callback: { handle: vi.fn(async () => ({ status: 401 })) },
+      authorizationOrigins: ["https://identity.example.test"],
+      redirectUri: "https://admin.odeiquant.example/v1/auth/oidc/callback",
+    };
+    const factory = vi.fn(dependencies => {
+      expect(dependencies.pool).toBe(lastPool);
+      expect(dependencies.sessionBootstrap).toBeDefined();
+      expect(dependencies.sessionSecurity).toBeDefined();
+      expect(dependencies.allowedOrigins).toEqual(["https://admin.odeiquant.example"]);
+      return oidcLogin;
+    });
+    runtime = createServerRuntime({
+      env: {
+        DATABASE_URL: "postgres://odei:server-only-secret@127.0.0.1:5432/odei",
+        ADMIN_ALLOWED_ORIGINS: "https://admin.odeiquant.example",
+      },
+      PoolClass: FakePool,
+      oidcLoginFactory: factory,
+    });
+    expect(factory).toHaveBeenCalledOnce();
+    expect(runtime.oidcLogin).toBe(oidcLogin);
+  });
+
+  it("rejects simultaneous OIDC login instance and factory injection", () => {
+    expect(() => createServerRuntime({
+      env: {},
+      oidcLogin: {},
+      oidcLoginFactory: () => ({}),
+    })).toThrow(/either an OIDC login adapter or an OIDC login factory/);
   });
 
   it("requires a complete database-backed OIDC configuration and explicit MFA policy", () => {

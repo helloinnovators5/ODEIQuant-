@@ -54,7 +54,7 @@ function parseAllowedOrigins(value = "") {
  * issuer. It exposes the session bootstrap/security services to a trusted login
  * integration, but deliberately does not invent an ODEI ID callback or login flow.
  */
-export function createServerRuntime({ env = process.env, authenticate, PoolClass, oidcLogin } = {}) {
+export function createServerRuntime({ env = process.env, authenticate, PoolClass, oidcLogin, oidcLoginFactory } = {}) {
   const allowedOrigins = parseAllowedOrigins(env.ADMIN_ALLOWED_ORIGINS ?? "");
   const pool = env.DATABASE_URL ? createPostgresPool({ env, PoolClass }) : null;
 
@@ -81,12 +81,31 @@ export function createServerRuntime({ env = process.env, authenticate, PoolClass
     : undefined;
   const authorize = pool ? createPostgresAuthorizer(pool) : undefined;
   const auditWriter = pool ? createPostgresAuditWriter(pool) : undefined;
-  if (oidcLogin !== undefined && (!pool || !sessionBootstrap || !sessionSecurity
-    || typeof oidcLogin?.beginLogin !== "function"
-    || typeof oidcLogin?.callback?.handle !== "function"
-    || typeof oidcLogin?.redirectUri !== "string"
-    || !Array.isArray(oidcLogin?.authorizationOrigins)
-    || oidcLogin.authorizationOrigins.length < 1)) {
+  if (oidcLogin !== undefined && oidcLoginFactory !== undefined) {
+    throw new Error("Provide either an OIDC login adapter or an OIDC login factory, not both.");
+  }
+  let resolvedOidcLogin = oidcLogin;
+  if (oidcLoginFactory !== undefined) {
+    if (typeof oidcLoginFactory !== "function" || !pool || !sessionBootstrap || !sessionSecurity) {
+      throw new Error("OIDC login factory requires PostgreSQL, session bootstrap and trusted browser session security.");
+    }
+    try {
+      resolvedOidcLogin = oidcLoginFactory({
+        pool,
+        sessionBootstrap,
+        sessionSecurity,
+        allowedOrigins: Object.freeze([...allowedOrigins]),
+      });
+    } catch {
+      throw new Error("Configured OIDC login integration could not be initialized.");
+    }
+  }
+  if (resolvedOidcLogin !== undefined && (!pool || !sessionBootstrap || !sessionSecurity
+    || typeof resolvedOidcLogin?.beginLogin !== "function"
+    || typeof resolvedOidcLogin?.callback?.handle !== "function"
+    || typeof resolvedOidcLogin?.redirectUri !== "string"
+    || !Array.isArray(resolvedOidcLogin?.authorizationOrigins)
+    || resolvedOidcLogin.authorizationOrigins.length < 1)) {
     throw new Error("OIDC browser login requires PostgreSQL, session security, an audited login adapter and trusted authorization origins.");
   }
 
@@ -168,7 +187,7 @@ export function createServerRuntime({ env = process.env, authenticate, PoolClass
     auditWriter,
     readiness,
     allowedOrigins,
-    oidcLogin,
+    oidcLogin: resolvedOidcLogin,
     sessionSecurity,
   });
 
@@ -176,6 +195,7 @@ export function createServerRuntime({ env = process.env, authenticate, PoolClass
     server,
     sessionBootstrap,
     sessionSecurity,
+    oidcLogin: resolvedOidcLogin,
     workspaceSelectionService,
     async close() {
       if (pool) await pool.end();
