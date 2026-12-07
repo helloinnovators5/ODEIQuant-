@@ -20,7 +20,9 @@ const CHANGE_REQUESTS_PATH = "/v1/admin/change-requests";
 const OIDC_START_PATH = "/v1/auth/oidc/start";
 const OIDC_CALLBACK_PATH = "/v1/auth/oidc/callback";
 const LOGOUT_PATH = "/v1/auth/logout";
-const AUTH_PATHS = new Set([OIDC_START_PATH, OIDC_CALLBACK_PATH, LOGOUT_PATH]);
+const WORKSPACE_SELECTION_PATH = "/v1/auth/workspace-selection";
+const POST_AUTH_PATHS = new Set([LOGOUT_PATH, WORKSPACE_SELECTION_PATH]);
+const AUTH_PATHS = new Set([OIDC_START_PATH, OIDC_CALLBACK_PATH, ...POST_AUTH_PATHS]);
 const OIDC_STATE_COOKIE = "__Host-odei_oidc_state";
 const ADMIN_CSRF_COOKIE = "__Host-odei_admin_csrf";
 const ADMIN_SESSION_COOKIE = "__Host-odei_admin_session";
@@ -114,6 +116,42 @@ function localRedirectPath(value) {
       const code = character.charCodeAt(0);
       return code === 0x5c || code <= 0x1f || code === 0x7f;
     });
+}
+
+async function readCanonicalJsonObject(request, maximumBytes = 4_096) {
+  const contentType = request.headers?.["content-type"];
+  const mediaType = typeof contentType === "string"
+    ? contentType.split(";")[0].trim().toLowerCase()
+    : "";
+  if (mediaType !== "application/json") throw new TypeError("A JSON request body is required.");
+  const lengthHeader = request.headers?.["content-length"];
+  if (lengthHeader !== undefined) {
+    const declaredLength = Number(lengthHeader);
+    if (!Number.isSafeInteger(declaredLength) || declaredLength < 0
+      || String(declaredLength) !== lengthHeader || declaredLength > maximumBytes) {
+      throw new RangeError("Request body exceeds the permitted size.");
+    }
+  }
+  const chunks = [];
+  let total = 0;
+  for await (const chunk of request) {
+    const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    total += bytes.byteLength;
+    if (total > maximumBytes) throw new RangeError("Request body exceeds the permitted size.");
+    chunks.push(bytes);
+  }
+  const source = Buffer.concat(chunks, total).toString("utf8");
+  if (!source || source.length === 0) throw new TypeError("A JSON request body is required.");
+  let value;
+  try { value = JSON.parse(source); } catch {
+    throw new TypeError("Request body is not valid JSON.");
+  }
+  if (!value || typeof value !== "object" || Array.isArray(value)
+    || Object.getPrototypeOf(value) !== Object.prototype
+    || JSON.stringify(value) !== source.trim()) {
+    throw new TypeError("Request body must be a canonical JSON object.");
+  }
+  return value;
 }
 
 function cookieAge(expiresAt, maximum = 43_200) {
@@ -456,7 +494,7 @@ export function createAdminServer({
         );
         return;
       }
-      const expectedMethod = pathname === LOGOUT_PATH ? "POST" : "GET";
+      const expectedMethod = POST_AUTH_PATHS.has(pathname) ? "POST" : "GET";
       if (requestedMethod !== expectedMethod) {
         sendJson(
           response,
@@ -472,7 +510,7 @@ export function createAdminServer({
         );
         return;
       }
-      if (requestedHeaders.some((header) => !["authorization", "accept", "x-odei-csrf-token"].includes(header))) {
+      if (requestedHeaders.some((header) => !["authorization", "accept", "content-type", "x-odei-csrf-token"].includes(header))) {
         sendJson(response, 400, { error: { code: "CORS_HEADER_NOT_ALLOWED", message: "A requested browser header is not allowed." } }, requestId, corsHeaders);
         return;
       }
@@ -482,8 +520,8 @@ export function createAdminServer({
         "X-Content-Type-Options": "nosniff",
         "Referrer-Policy": "no-referrer",
         "X-Request-Id": requestId,
-        "Access-Control-Allow-Methods": pathname === LOGOUT_PATH ? "POST, OPTIONS" : "GET, OPTIONS",
-        "Access-Control-Allow-Headers": "Authorization, Accept, X-ODEI-CSRF-Token",
+        "Access-Control-Allow-Methods": POST_AUTH_PATHS.has(pathname) ? "POST, OPTIONS" : "GET, OPTIONS",
+        "Access-Control-Allow-Headers": "Authorization, Accept, Content-Type, X-ODEI-CSRF-Token",
         "Access-Control-Max-Age": "600",
         ...corsHeaders,
         Vary: "Origin, Access-Control-Request-Method, Access-Control-Request-Headers",
@@ -712,6 +750,66 @@ export function createAdminServer({
           ...corsHeaders,
         });
         response.end();
+        return;
+      }
+
+      if (pathname === WORKSPACE_SELECTION_PATH) {
+        if (request.method !== "POST") {
+          sendJson(response, 405, { error: { code: "METHOD_NOT_ALLOWED", message: "Only POST is allowed." } }, requestId, {
+            ...corsHeaders, Allow: "POST",
+          });
+          return;
+        }
+        if (typeof sessionSecurity?.authenticate !== "function"
+          || typeof sessionSecurity?.verifyMutationCsrf !== "function"
+          || typeof sessionSecurity?.selectWorkspace !== "function") {
+          sendJson(response, 503, { error: { code: "SESSION_SECURITY_UNAVAILABLE", message: "Administrative workspace selection is unavailable." } }, requestId, corsHeaders);
+          return;
+        }
+        let principal;
+        try { principal = await sessionSecurity.authenticate(request); } catch {
+          sendJson(response, 503, { error: { code: "SESSION_SECURITY_UNAVAILABLE", message: "Administrative session security is unavailable." } }, requestId, corsHeaders);
+          return;
+        }
+        if (!principal) {
+          sendJson(response, 401, { error: { code: "UNAUTHORIZED", message: "An active administrative session is required." } }, requestId, corsHeaders);
+          return;
+        }
+        let csrfValid = false;
+        try { csrfValid = await sessionSecurity.verifyMutationCsrf(request, principal) === true; } catch {
+          sendJson(response, 503, { error: { code: "SESSION_SECURITY_UNAVAILABLE", message: "Administrative session security is unavailable." } }, requestId, corsHeaders);
+          return;
+        }
+        if (!csrfValid) {
+          sendJson(response, 403, { error: { code: "CSRF_INVALID", message: "Administrative session protection failed." } }, requestId, corsHeaders);
+          return;
+        }
+        let body;
+        try { body = await readCanonicalJsonObject(request); } catch (error) {
+          const status = error instanceof RangeError ? 413 : error instanceof TypeError ? 400 : 400;
+          sendJson(response, status, { error: { code: "BAD_REQUEST", message: "Workspace selection request is invalid." } }, requestId, corsHeaders);
+          return;
+        }
+        if (Object.keys(body).length !== 1 || typeof body.workspaceId !== "string"
+          || !ADMIN_USER_ID.test(body.workspaceId)) {
+          sendJson(response, 400, { error: { code: "BAD_REQUEST", message: "Only a valid workspaceId may be supplied." } }, requestId, corsHeaders);
+          return;
+        }
+        let selected;
+        try { selected = await sessionSecurity.selectWorkspace(principal, body.workspaceId); } catch {
+          sendJson(response, 503, { error: { code: "WORKSPACE_SELECTION_UNAVAILABLE", message: "Workspace selection could not be completed." } }, requestId, corsHeaders);
+          return;
+        }
+        if (!selected) {
+          sendJson(response, 403, { error: { code: "WORKSPACE_ACCESS_DENIED", message: "An active workspace membership is required." } }, requestId, corsHeaders);
+          return;
+        }
+        sendJson(response, 200, {
+          tenantId: selected.tenantId,
+          workspaceId: selected.workspaceId,
+          membershipId: selected.membershipId,
+          role: selected.role,
+        }, requestId, corsHeaders);
         return;
       }
 

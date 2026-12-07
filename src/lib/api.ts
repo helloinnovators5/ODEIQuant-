@@ -140,3 +140,24 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
     throw new ApiError("ODEI Quant API returned invalid JSON.", 502);
   }
 }
+
+export interface AdminWorkspaceSelection {
+  tenantId: string;
+  workspaceId: string;
+  membershipId: string;
+  role: string;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Select a workspace through the authenticated server-side session; tenant and role are never client inputs. */
+export async function selectAdminWorkspace(workspaceId: string): Promise<AdminWorkspaceSelection> {
+  if (typeof workspaceId !== "string" || !UUID.test(workspaceId)) {
+    throw new ApiError("A valid workspace identifier is required.", 400);
+  }
+  return apiRequest<AdminWorkspaceSelection>("/v1/auth/workspace-selection", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ workspaceId }),
+  });
+}
