@@ -112,6 +112,14 @@ describe("OIDC authorization-code exchange and ID-token verification", () => {
     }
   });
 
+  it("supports an ACR-only policy when the trusted issuer omits the optional AMR claim", async () => {
+    const { client } = await createClient({ claims: { amr: undefined }, requiredAcr: "urn:odei:mfa", requiredAmr: [] });
+    const identity = await client.exchangeAndVerify({
+      code: "authorization-code", codeVerifier, nonce, issuer, redirectUri,
+    });
+    expect(identity.mfaContext).toBe("urn:odei:mfa;");
+  });
+
   it("supports an explicit AMR-only policy while still recording an assurance context", async () => {
     const { client } = await createClient({ claims: { acr: undefined }, requiredAcr: undefined, requiredAmr: ["pwd", "otp"] });
     const identity = await client.exchangeAndVerify({
