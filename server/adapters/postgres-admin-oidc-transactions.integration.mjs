@@ -88,4 +88,21 @@ test("PostgreSQL OIDC login transactions encrypt verifier material and enforce o
     "admin.oidc.login_transaction.created",
     "admin.oidc.login_transaction.consumed",
   ]);
+
+  await assert.rejects(
+    pool.query(
+      `UPDATE control_plane.admin_oidc_login_transactions
+          SET issuer = $2
+        WHERE state_hash = $1`,
+      [stateHash, "https://attacker.example.invalid"],
+    ),
+    (error) => error.code === "23514",
+  );
+  await assert.rejects(
+    pool.query(
+      "DELETE FROM control_plane.admin_oidc_login_transactions WHERE state_hash = $1",
+      [stateHash],
+    ),
+    (error) => error.code === "55000",
+  );
 });
