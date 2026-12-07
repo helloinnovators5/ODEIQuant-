@@ -182,7 +182,7 @@ export function createPostgresAdminOidcTransactionStore(pool, {
         }
         const consumed = await client.query(
           `UPDATE control_plane.admin_oidc_login_transactions
-              SET consumed_at = to_timestamp($2)
+              SET consumed_at = GREATEST(to_timestamp($2), created_at)
             WHERE id = $1 AND consumed_at IS NULL
               AND expires_at > to_timestamp($2)
             RETURNING id`,
