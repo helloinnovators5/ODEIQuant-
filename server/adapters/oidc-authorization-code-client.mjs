@@ -221,7 +221,8 @@ export function createOidcAuthorizationCodeClient({
         || document.keys.some(key => key?.kty !== "RSA" || (key?.use !== undefined && key.use !== "sig")
           || (key?.alg !== undefined && key.alg !== "RS256")
           || (key?.key_ops !== undefined && (!Array.isArray(key.key_ops)
-            || !key.key_ops.includes("verify") || key.key_ops.includes("sign")) )
+            || !key.key_ops.includes("verify") || key.key_ops.includes("sign")))
+          || ["d", "p", "q", "dp", "dq", "qi", "oth"].some(name => key?.[name] !== undefined)
           || typeof key?.kid !== "string" || key.kid.length < 1 || key.kid.length > 256)) {
         throw new Error("OIDC signing-key set is invalid.");
       }
