@@ -27,7 +27,8 @@ export function createAdminOidcLogin({
   callbackPath = "/v1/auth/oidc/callback",
   redirectTo = "/admin",
 } = {}) {
-  if (typeof transactionStore?.beginLogin !== "function"
+  if (callbackPath !== "/v1/auth/oidc/callback"
+    || typeof transactionStore?.beginLogin !== "function"
     || typeof transactionStore?.consumeState !== "function"
     || !Array.isArray(authorizationOrigins) || authorizationOrigins.length < 1
     || authorizationOrigins.some(origin => !exactHttpsOrigin(origin))) {
