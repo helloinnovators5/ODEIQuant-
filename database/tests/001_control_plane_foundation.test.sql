@@ -40,6 +40,27 @@ FROM control_plane.schema_migrations \gset
   \quit 3
 \endif
 
+DO $oidc_transaction_schema$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.tables
+     WHERE table_schema = 'control_plane'
+       AND table_name = 'admin_oidc_login_transactions'
+  ) THEN
+    RAISE EXCEPTION 'OIDC login transaction table is missing';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_trigger
+     WHERE tgrelid = 'control_plane.admin_oidc_login_transactions'::regclass
+       AND tgname = 'admin_oidc_login_transactions_lifecycle_guard'
+       AND NOT tgisinternal
+  ) THEN
+    RAISE EXCEPTION 'OIDC login transaction lifecycle guard is missing';
+  END IF;
+END;
+$oidc_transaction_schema$;
+
+
 -- Once stamped, a migration checksum and its ledger row cannot be rewritten,
 -- deleted, or removed through TRUNCATE. The runner's initial NULL -> hash
 -- backfill is the only permitted update.

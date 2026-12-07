@@ -20,7 +20,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "start:server": "node server/index.mjs",
-    "test:postgres-registry": "node --test server/adapters/postgres-registry.integration.mjs"
+    "test:postgres-registry": "node --test server/adapters/postgres-registry.integration.mjs server/adapters/postgres-admin-oidc-transactions.integration.mjs"
   },
   "dependencies": {
     "jose": "^6.1.3",
