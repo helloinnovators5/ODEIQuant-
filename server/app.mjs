@@ -426,19 +426,27 @@ export function createAdminServer({
           authorizationUrl = null;
         }
         const state = started?.state;
-        const stateParams = authorizationUrl?.searchParams.getAll("state") ?? [];
+        const singleParameter = (name) => authorizationUrl?.searchParams.getAll(name) ?? [];
+        const stateParams = singleParameter("state");
+        const responseTypes = singleParameter("response_type");
+        const clientIds = singleParameter("client_id");
+        const redirectUris = singleParameter("redirect_uri");
+        const scopes = singleParameter("scope");
+        const challengeMethods = singleParameter("code_challenge_method");
+        const nonces = singleParameter("nonce");
+        const challenges = singleParameter("code_challenge");
         if (!isCanonicalOpaqueToken(state)
           || !authorizationUrl || authorizationUrl.protocol !== "https:"
           || authorizationUrl.username || authorizationUrl.password || authorizationUrl.hash
           || !oidcLogin.authorizationOrigins.includes(authorizationUrl.origin)
           || stateParams.length !== 1 || stateParams[0] !== state
-          || authorizationUrl.searchParams.get("response_type") !== "code"
-          || !authorizationUrl.searchParams.get("client_id")
-          || authorizationUrl.searchParams.get("redirect_uri") !== oidcLogin.redirectUri
-          || !authorizationUrl.searchParams.get("scope")?.split(" ").includes("openid")
-          || authorizationUrl.searchParams.get("code_challenge_method") !== "S256"
-          || !isCanonicalOpaqueToken(authorizationUrl.searchParams.get("nonce"))
-          || !/^[A-Za-z0-9_-]{43}$/.test(authorizationUrl.searchParams.get("code_challenge") ?? "")) {
+          || responseTypes.length !== 1 || responseTypes[0] !== "code"
+          || clientIds.length !== 1 || !clientIds[0]
+          || redirectUris.length !== 1 || redirectUris[0] !== oidcLogin.redirectUri
+          || scopes.length !== 1 || !scopes[0].split(" ").includes("openid")
+          || challengeMethods.length !== 1 || challengeMethods[0] !== "S256"
+          || nonces.length !== 1 || !isCanonicalOpaqueToken(nonces[0])
+          || challenges.length !== 1 || !/^[A-Za-z0-9_-]{43}$/.test(challenges[0])) {
           const recorded = await recordAdminAttempt(
             auditWriter, null, pathname, requestId,
             "admin.oidc.login.start_failed", "failure", { reason: "invalid_authorization_request" },
