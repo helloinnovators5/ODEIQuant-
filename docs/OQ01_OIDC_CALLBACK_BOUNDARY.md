@@ -18,7 +18,7 @@ The accompanying Vitest suite covers successful code/PKCE/nonce binding, state h
 
 ## Explicit remaining gates
 
-- Implement and migrate the PostgreSQL-backed authorization transaction store, including cryptographically random state/nonce/PKCE generation, hash-only state persistence, expiry, atomic one-time consumption, issuer/redirect binding and append-only audit.
+- PostgreSQL-backed transaction storage is now implemented on a separate feature branch with migration 009, KMS-authenticated nonce/PKCE ciphertext, hash-only state persistence, expiry, atomic one-time consumption and append-only audit. See [OQ01_PERSISTENT_OIDC_TRANSACTIONS.md](OQ01_PERSISTENT_OIDC_TRANSACTIONS.md). It still requires a configured concrete KMS adapter and is not wired into runtime.
 - Implement the configured OIDC authorization initiation and token-exchange/ID-token verifier. The existing bearer JWT authenticator is not an authorization-code client and must not be repurposed as one.
 - Wire the callback into the HTTP server with strict request parsing, no-store response handling and session cookie delivery; wire a browser-safe CSRF bootstrap/delivery path.
 - Configure a real ODEI ID issuer, client ID, redirect URI, MFA policy, secret handling and trusted origins. No provider identity, credentials or endpoints are assumed by this branch.
