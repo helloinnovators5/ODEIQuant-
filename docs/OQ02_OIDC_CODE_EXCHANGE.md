@@ -1,6 +1,6 @@
-# OQ-01 — confidential OIDC code exchange and ID-token verification
+# OQ-02 — confidential OIDC code exchange and ID-token verification
 
-**Status:** Provider-neutral authorization-code exchange and verification adapter implemented on a feature branch. It is not configured or wired into the server runtime; OQ-01 remains incomplete.
+**Status:** Provider-neutral authorization-code exchange and verification adapter implemented on the OQ-02 feature branch. The runtime composition hook exists, but no approved ODEI ID provider, client credentials, KMS or secret provider is configured; OQ-02 remains incomplete.
 
 ## Implemented
 
