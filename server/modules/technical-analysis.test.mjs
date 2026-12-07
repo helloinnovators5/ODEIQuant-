@@ -13,7 +13,12 @@ describe("OQ-07 deterministic technical analysis", () => {
 
   it("seeds EMA with the initial simple average and applies standard smoothing", () => {
     expect(exponentialMovingAverage([1, 2, 3, 4, 5], 3)).toEqual([null, null, 2, 3, 4]);
-    expect(exponentialMovingAverage([2, 4, 8, 16], 2)).toEqual([null, 3, 6.333333333333333, 12.777777777777777]);
+    expect(exponentialMovingAverage([2, 4, 8, 16], 2)).toEqual([
+      null,
+      3,
+      6.333333333333333,
+      12.777777777777777,
+    ]);
   });
 
   it("calculates Wilder RSI and handles gain-only, loss-only and flat windows", () => {
@@ -32,9 +37,13 @@ describe("OQ-07 deterministic technical analysis", () => {
     expect(result.histogram).toHaveLength(40);
     expect(result.macd.slice(0, 4)).toEqual([null, null, null, null]);
     expect(result.signal.slice(0, 5)).toEqual([null, null, null, null, null]);
-    expect(result.histogram.every((value, index) => value === null
-      ? result.macd[index] === null || result.signal[index] === null
-      : Number.isFinite(value))).toBe(true);
+    expect(
+      result.histogram.every((value, index) =>
+        value === null
+          ? result.macd[index] === null || result.signal[index] === null
+          : Number.isFinite(value),
+      ),
+    ).toBe(true);
   });
 
   it("rejects invalid, non-finite, non-positive and insufficient input", () => {
@@ -43,8 +52,12 @@ describe("OQ-07 deterministic technical analysis", () => {
     expect(() => simpleMovingAverage([1, 0, 2], 2)).toThrow();
     expect(() => simpleMovingAverage([1, 2], 3)).toThrow();
     expect(() => relativeStrengthIndex([1, 2], 2)).toThrow();
-    expect(() => movingAverageConvergenceDivergence([1, 2, 3], {
-      fastPeriod: 2, slowPeriod: 2, signalPeriod: 1,
-    })).toThrow(/fastPeriod/);
+    expect(() =>
+      movingAverageConvergenceDivergence([1, 2, 3], {
+        fastPeriod: 2,
+        slowPeriod: 2,
+        signalPeriod: 1,
+      }),
+    ).toThrow(/fastPeriod/);
   });
 });

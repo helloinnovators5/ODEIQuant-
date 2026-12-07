@@ -7,8 +7,7 @@ function decimalToScaled(value, label, { allowZero = false } = {}) {
     throw new TypeError(`${label} must be a non-exponent decimal string with at most 12 fractional digits.`);
   }
   const [whole, fraction = ""] = value.split(".");
-  const scaled = (BigInt(whole) * 1_000_000_000_000n)
-    + BigInt(fraction.padEnd(12, "0"));
+  const scaled = BigInt(whole) * 1_000_000_000_000n + BigInt(fraction.padEnd(12, "0"));
   if (!allowZero && scaled <= 0n) throw new RangeError(`${label} must be greater than zero.`);
   return scaled;
 }
@@ -41,9 +40,13 @@ export function normalizeOhlcvBar(input) {
   const providerId = input.providerId;
   const instrumentId = input.instrumentId;
   const interval = input.interval;
-  if (typeof providerId !== "string" || !IDENTIFIER.test(providerId)
-    || typeof instrumentId !== "string" || !IDENTIFIER.test(instrumentId)
-    || !INTERVALS.has(interval)) {
+  if (
+    typeof providerId !== "string" ||
+    !IDENTIFIER.test(providerId) ||
+    typeof instrumentId !== "string" ||
+    !IDENTIFIER.test(instrumentId) ||
+    !INTERVALS.has(interval)
+  ) {
     throw new TypeError("Provider, instrument or interval metadata is invalid.");
   }
   const timestamp = validTimestamp(input.timestamp, "timestamp");
@@ -61,8 +64,13 @@ export function normalizeOhlcvBar(input) {
   const highScaled = decimalToScaled(high, "high");
   const lowScaled = decimalToScaled(low, "low");
   const closeScaled = decimalToScaled(close, "close");
-  if (highScaled < lowScaled || highScaled < openScaled || highScaled < closeScaled
-    || lowScaled > openScaled || lowScaled > closeScaled) {
+  if (
+    highScaled < lowScaled ||
+    highScaled < openScaled ||
+    highScaled < closeScaled ||
+    lowScaled > openScaled ||
+    lowScaled > closeScaled
+  ) {
     throw new RangeError("OHLC values violate high/low price ordering.");
   }
 
@@ -88,8 +96,13 @@ export function normalizeOhlcvBar(input) {
 /** Reject stale, future-dated and malformed observations fail-closed. */
 export function assessMarketDataFreshness({ bar, now = new Date(), maxAgeMs } = {}) {
   if (!bar || typeof bar !== "object") throw new TypeError("A normalized market-data bar is required.");
-  if (!(now instanceof Date) || !Number.isFinite(now.getTime())
-    || !Number.isSafeInteger(maxAgeMs) || maxAgeMs < 0 || maxAgeMs > 86_400_000) {
+  if (
+    !(now instanceof Date) ||
+    !Number.isFinite(now.getTime()) ||
+    !Number.isSafeInteger(maxAgeMs) ||
+    maxAgeMs < 0 ||
+    maxAgeMs > 86_400_000
+  ) {
     throw new TypeError("A valid clock and bounded freshness threshold are required.");
   }
   const sourceTime = validTimestamp(bar.timestamp, "bar.timestamp").getTime();

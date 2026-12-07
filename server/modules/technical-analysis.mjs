@@ -49,7 +49,7 @@ export function exponentialMovingAverage(values, period) {
   result[period - 1] = previous;
   const alpha = 2 / (period + 1);
   for (let index = period; index < values.length; index += 1) {
-    previous = (values[index] * alpha) + (previous * (1 - alpha));
+    previous = values[index] * alpha + previous * (1 - alpha);
     result[index] = previous;
   }
   return result;
@@ -81,7 +81,7 @@ export function relativeStrengthIndex(values, period = 14) {
     if (averageLoss === 0) return 100;
     if (averageGain === 0) return 0;
     const relativeStrength = averageGain / averageLoss;
-    return 100 - (100 / (1 + relativeStrength));
+    return 100 - 100 / (1 + relativeStrength);
   };
 
   result[period] = toRsi();
@@ -89,8 +89,8 @@ export function relativeStrengthIndex(values, period = 14) {
     const change = values[index] - values[index - 1];
     const gain = Math.max(change, 0);
     const loss = Math.max(-change, 0);
-    averageGain = ((averageGain * (period - 1)) + gain) / period;
-    averageLoss = ((averageLoss * (period - 1)) + loss) / period;
+    averageGain = (averageGain * (period - 1) + gain) / period;
+    averageLoss = (averageLoss * (period - 1) + loss) / period;
     result[index] = toRsi();
   }
   return result;
@@ -100,11 +100,10 @@ export function relativeStrengthIndex(values, period = 14) {
  * MACD line, signal line and histogram using EMA(fast)-EMA(slow).
  * Each returned series aligns with input and retains null warm-up periods.
  */
-export function movingAverageConvergenceDivergence(values, {
-  fastPeriod = 12,
-  slowPeriod = 26,
-  signalPeriod = 9,
-} = {}) {
+export function movingAverageConvergenceDivergence(
+  values,
+  { fastPeriod = 12, slowPeriod = 26, signalPeriod = 9 } = {},
+) {
   validateSeries(values);
   validatePeriod(fastPeriod, "fastPeriod");
   validatePeriod(slowPeriod, "slowPeriod");
@@ -118,8 +117,9 @@ export function movingAverageConvergenceDivergence(values, {
 
   const fast = exponentialMovingAverage(values, fastPeriod);
   const slow = exponentialMovingAverage(values, slowPeriod);
-  const macd = values.map((_, index) => fast[index] === null || slow[index] === null
-    ? null : fast[index] - slow[index]);
+  const macd = values.map((_, index) =>
+    fast[index] === null || slow[index] === null ? null : fast[index] - slow[index],
+  );
   const firstValid = slowPeriod - 1;
   const compactMacd = macd.slice(firstValid);
   if (signalPeriod > compactMacd.length) {
@@ -128,6 +128,7 @@ export function movingAverageConvergenceDivergence(values, {
   const compactSignal = exponentialMovingAverage(compactMacd, signalPeriod);
   const signal = Array(firstValid).fill(null).concat(compactSignal);
   const histogram = macd.map((value, index) =>
-    value === null || signal[index] === null ? null : value - signal[index]);
+    value === null || signal[index] === null ? null : value - signal[index],
+  );
   return { macd, signal, histogram };
 }

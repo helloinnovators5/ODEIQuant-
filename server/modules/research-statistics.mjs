@@ -63,7 +63,7 @@ export function ordinaryLeastSquares(x, y) {
   const varianceX = variance(x, { sample: false });
   if (varianceX === 0) throw new RangeError("Regression predictor must have non-zero variance.");
   const slope = covariance(x, y, { sample: false }) / varianceX;
-  const intercept = arithmeticMean(y) - (slope * arithmeticMean(x));
+  const intercept = arithmeticMean(y) - slope * arithmeticMean(x);
   const correlation = pearsonCorrelation(x, y);
   return Object.freeze({
     intercept,

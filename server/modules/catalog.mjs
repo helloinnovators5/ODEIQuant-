@@ -1,40 +1,282 @@
 const MODULES = [
-  ["OQ-01", "Quant Core", [], ["tenant/workspace isolation", "authoritative module registry and versioning", "event contracts and orchestration", "environment and feature-flag boundaries"]],
-  ["OQ-02", "Identity & Access", ["OQ-01"], ["ODEI ID trust integration", "MFA/passkey and session lifecycle", "RBAC/ABAC and delegated access", "scoped API credentials and revocation"]],
-  ["OQ-03", "Quant Administration", ["OQ-01", "OQ-02"], ["role-scoped user/account/provider administration", "policy and workspace lifecycle", "approval workflow integration", "immutable administrative audit"]],
-  ["OQ-04", "Compliance & Governance", ["OQ-01", "OQ-02", "OQ-03"], ["jurisdiction policy profiles", "KYC/KYB evidence references", "AML control and review workflow", "incident and decision audit"]],
-  ["OQ-05", "Market Data Engine", ["OQ-01", "OQ-02", "OQ-03"], ["licensed provider adapter contracts", "normalized tick/OHLCV/order-book schemas", "historical and streaming ingestion", "quality, freshness, provenance and failover"]],
-  ["OQ-06", "Market Intelligence", ["OQ-05"], ["attributed news and event ingestion", "economic calendar normalization", "sentiment/classification evaluation", "alert rules, delivery and deduplication"]],
-  ["OQ-07", "Technical Analysis", ["OQ-05"], ["deterministic indicator calculations", "validated price-series contracts", "missing-data and warm-up semantics", "reference vectors and numerical regression tests"]],
-  ["OQ-08", "Quant Research Lab", ["OQ-05", "OQ-07"], ["statistical and mathematical model library", "reproducible experiment definitions", "versioned datasets and experiment lineage", "numerical validation and benchmarks"]],
-  ["OQ-09", "AI Quant Engine", ["OQ-05", "OQ-06", "OQ-08"], ["model/provider abstraction and evaluation", "source-linked analysis and reporting", "prompt/data isolation and traceability", "human, policy and independent-risk gates"]],
-  ["OQ-10", "Strategy Studio", ["OQ-07", "OQ-08", "OQ-09"], ["visual and code strategy definitions", "immutable strategy versioning", "static validation and sandbox compilation", "review and deployment authorization"]],
-  ["OQ-11", "Algorithmic Trading Engine", ["OQ-10", "OQ-15", "OQ-18"], ["deterministic signal processing", "simulation-only orchestration by default", "independent pre-execution risk authorization", "replay, idempotency and emergency-stop tests"]],
-  ["OQ-12", "Arbitrage Engine", ["OQ-05", "OQ-16", "OQ-18"], ["cross-venue synchronized observations", "fees, latency and slippage modelling", "staleness and liquidity rejection", "simulation and independent risk gating"]],
-  ["OQ-13", "Backtesting Engine", ["OQ-05", "OQ-07", "OQ-10"], ["point-in-time historical data access", "no-look-ahead event simulation", "fees, spread, slippage and liquidity models", "reproducible metrics and benchmark suites"]],
-  ["OQ-14", "Paper Trading", ["OQ-13", "OQ-15", "OQ-18"], ["synthetic cash and virtual positions", "simulated order/fill lifecycle", "hard isolation from live connectors", "deterministic reset and reconciliation"]],
-  ["OQ-15", "Order Management System", ["OQ-16", "OQ-18"], ["validated order state machine", "idempotent submit/cancel and partial fills", "broker/exchange reconciliation contracts", "risk authorization before every eligible transition"]],
-  ["OQ-16", "Exchange & Broker Gateway", ["OQ-02", "OQ-03", "OQ-04", "OQ-05", "OQ-18"], ["provider-neutral adapter interface", "read-only and sandbox credential scopes", "timeouts, retries and reconciliation", "live execution disabled absent separate approval"]],
-  ["OQ-17", "Portfolio Management", ["OQ-05", "OQ-15", "OQ-19", "OQ-20"], ["precise valuation and position aggregation", "allocation, exposure and attribution", "reconciled realized/unrealized P&L", "tenant-scoped portfolio reporting"]],
-  ["OQ-18", "Risk Management Engine", ["OQ-02", "OQ-04", "OQ-05"], ["independent pre/post-trade policy evaluation", "account/strategy/connector limits", "fail-safe stops and global kill switch", "bypass-resistance and alerting evidence"]],
-  ["OQ-19", "Quant Ledger", ["OQ-15"], ["append-only double-entry journals", "decimal-safe amounts and balanced postings", "reversal/correction rather than destructive edits", "independent reconciliation and payment-ledger separation"]],
-  ["OQ-20", "Treasury & Settlement", ["OQ-16", "OQ-18", "OQ-19"], ["cash and settlement state tracking", "provider-confirmed settlement evidence", "segregated funding and approval workflows", "reconciliation distinct from payment success"]],
-  ["OQ-21", "Strategy Marketplace", ["OQ-04", "OQ-09", "OQ-10", "OQ-18"], ["approved strategy discovery and risk labels", "licence and entitlement enforcement", "version provenance and suspension controls", "performance disclosure and conflict safeguards"]],
-  ["OQ-22", "Developer Platform", ["OQ-01", "OQ-02", "OQ-04"], ["versioned REST/WebSocket contracts", "scoped API keys and sandbox identities", "signed webhooks with bounded retries", "compatibility, metering and documentation tests"]],
-  ["OQ-23", "Subscription & Billing", ["OQ-03", "OQ-19", "OQ-22"], ["plan and subscription state machine", "invoice and usage reconciliation", "decimal-safe pricing, tax and proration boundaries", "tenant-scoped billing audit"]],
-  ["OQ-24", "Institutional & White Label", ["OQ-02", "OQ-03", "OQ-04", "OQ-17", "OQ-18", "OQ-22", "OQ-23"], ["isolated enterprise workspaces and desks", "mandates and delegated approval controls", "institutional reporting and API isolation", "approved branding/integration governance"]],
+  [
+    "OQ-01",
+    "Quant Core",
+    [],
+    [
+      "tenant/workspace isolation",
+      "authoritative module registry and versioning",
+      "event contracts and orchestration",
+      "environment and feature-flag boundaries",
+    ],
+  ],
+  [
+    "OQ-02",
+    "Identity & Access",
+    ["OQ-01"],
+    [
+      "ODEI ID trust integration",
+      "MFA/passkey and session lifecycle",
+      "RBAC/ABAC and delegated access",
+      "scoped API credentials and revocation",
+    ],
+  ],
+  [
+    "OQ-03",
+    "Quant Administration",
+    ["OQ-01", "OQ-02"],
+    [
+      "role-scoped user/account/provider administration",
+      "policy and workspace lifecycle",
+      "approval workflow integration",
+      "immutable administrative audit",
+    ],
+  ],
+  [
+    "OQ-04",
+    "Compliance & Governance",
+    ["OQ-01", "OQ-02", "OQ-03"],
+    [
+      "jurisdiction policy profiles",
+      "KYC/KYB evidence references",
+      "AML control and review workflow",
+      "incident and decision audit",
+    ],
+  ],
+  [
+    "OQ-05",
+    "Market Data Engine",
+    ["OQ-01", "OQ-02", "OQ-03"],
+    [
+      "licensed provider adapter contracts",
+      "normalized tick/OHLCV/order-book schemas",
+      "historical and streaming ingestion",
+      "quality, freshness, provenance and failover",
+    ],
+  ],
+  [
+    "OQ-06",
+    "Market Intelligence",
+    ["OQ-05"],
+    [
+      "attributed news and event ingestion",
+      "economic calendar normalization",
+      "sentiment/classification evaluation",
+      "alert rules, delivery and deduplication",
+    ],
+  ],
+  [
+    "OQ-07",
+    "Technical Analysis",
+    ["OQ-05"],
+    [
+      "deterministic indicator calculations",
+      "validated price-series contracts",
+      "missing-data and warm-up semantics",
+      "reference vectors and numerical regression tests",
+    ],
+  ],
+  [
+    "OQ-08",
+    "Quant Research Lab",
+    ["OQ-05", "OQ-07"],
+    [
+      "statistical and mathematical model library",
+      "reproducible experiment definitions",
+      "versioned datasets and experiment lineage",
+      "numerical validation and benchmarks",
+    ],
+  ],
+  [
+    "OQ-09",
+    "AI Quant Engine",
+    ["OQ-05", "OQ-06", "OQ-08"],
+    [
+      "model/provider abstraction and evaluation",
+      "source-linked analysis and reporting",
+      "prompt/data isolation and traceability",
+      "human, policy and independent-risk gates",
+    ],
+  ],
+  [
+    "OQ-10",
+    "Strategy Studio",
+    ["OQ-07", "OQ-08", "OQ-09"],
+    [
+      "visual and code strategy definitions",
+      "immutable strategy versioning",
+      "static validation and sandbox compilation",
+      "review and deployment authorization",
+    ],
+  ],
+  [
+    "OQ-11",
+    "Algorithmic Trading Engine",
+    ["OQ-10", "OQ-15", "OQ-18"],
+    [
+      "deterministic signal processing",
+      "simulation-only orchestration by default",
+      "independent pre-execution risk authorization",
+      "replay, idempotency and emergency-stop tests",
+    ],
+  ],
+  [
+    "OQ-12",
+    "Arbitrage Engine",
+    ["OQ-05", "OQ-16", "OQ-18"],
+    [
+      "cross-venue synchronized observations",
+      "fees, latency and slippage modelling",
+      "staleness and liquidity rejection",
+      "simulation and independent risk gating",
+    ],
+  ],
+  [
+    "OQ-13",
+    "Backtesting Engine",
+    ["OQ-05", "OQ-07", "OQ-10"],
+    [
+      "point-in-time historical data access",
+      "no-look-ahead event simulation",
+      "fees, spread, slippage and liquidity models",
+      "reproducible metrics and benchmark suites",
+    ],
+  ],
+  [
+    "OQ-14",
+    "Paper Trading",
+    ["OQ-13", "OQ-15", "OQ-18"],
+    [
+      "synthetic cash and virtual positions",
+      "simulated order/fill lifecycle",
+      "hard isolation from live connectors",
+      "deterministic reset and reconciliation",
+    ],
+  ],
+  [
+    "OQ-15",
+    "Order Management System",
+    ["OQ-16", "OQ-18"],
+    [
+      "validated order state machine",
+      "idempotent submit/cancel and partial fills",
+      "broker/exchange reconciliation contracts",
+      "risk authorization before every eligible transition",
+    ],
+  ],
+  [
+    "OQ-16",
+    "Exchange & Broker Gateway",
+    ["OQ-02", "OQ-03", "OQ-04", "OQ-05", "OQ-18"],
+    [
+      "provider-neutral adapter interface",
+      "read-only and sandbox credential scopes",
+      "timeouts, retries and reconciliation",
+      "live execution disabled absent separate approval",
+    ],
+  ],
+  [
+    "OQ-17",
+    "Portfolio Management",
+    ["OQ-05", "OQ-15", "OQ-19", "OQ-20"],
+    [
+      "precise valuation and position aggregation",
+      "allocation, exposure and attribution",
+      "reconciled realized/unrealized P&L",
+      "tenant-scoped portfolio reporting",
+    ],
+  ],
+  [
+    "OQ-18",
+    "Risk Management Engine",
+    ["OQ-02", "OQ-04", "OQ-05"],
+    [
+      "independent pre/post-trade policy evaluation",
+      "account/strategy/connector limits",
+      "fail-safe stops and global kill switch",
+      "bypass-resistance and alerting evidence",
+    ],
+  ],
+  [
+    "OQ-19",
+    "Quant Ledger",
+    ["OQ-15"],
+    [
+      "append-only double-entry journals",
+      "decimal-safe amounts and balanced postings",
+      "reversal/correction rather than destructive edits",
+      "independent reconciliation and payment-ledger separation",
+    ],
+  ],
+  [
+    "OQ-20",
+    "Treasury & Settlement",
+    ["OQ-16", "OQ-18", "OQ-19"],
+    [
+      "cash and settlement state tracking",
+      "provider-confirmed settlement evidence",
+      "segregated funding and approval workflows",
+      "reconciliation distinct from payment success",
+    ],
+  ],
+  [
+    "OQ-21",
+    "Strategy Marketplace",
+    ["OQ-04", "OQ-09", "OQ-10", "OQ-18"],
+    [
+      "approved strategy discovery and risk labels",
+      "licence and entitlement enforcement",
+      "version provenance and suspension controls",
+      "performance disclosure and conflict safeguards",
+    ],
+  ],
+  [
+    "OQ-22",
+    "Developer Platform",
+    ["OQ-01", "OQ-02", "OQ-04"],
+    [
+      "versioned REST/WebSocket contracts",
+      "scoped API keys and sandbox identities",
+      "signed webhooks with bounded retries",
+      "compatibility, metering and documentation tests",
+    ],
+  ],
+  [
+    "OQ-23",
+    "Subscription & Billing",
+    ["OQ-03", "OQ-19", "OQ-22"],
+    [
+      "plan and subscription state machine",
+      "invoice and usage reconciliation",
+      "decimal-safe pricing, tax and proration boundaries",
+      "tenant-scoped billing audit",
+    ],
+  ],
+  [
+    "OQ-24",
+    "Institutional & White Label",
+    ["OQ-02", "OQ-03", "OQ-04", "OQ-17", "OQ-18", "OQ-22", "OQ-23"],
+    [
+      "isolated enterprise workspaces and desks",
+      "mandates and delegated approval controls",
+      "institutional reporting and API isolation",
+      "approved branding/integration governance",
+    ],
+  ],
 ];
 
-export const OQ_MODULE_CATALOG = Object.freeze(MODULES.map(([id, name, dependencies, acceptanceScope]) =>
-  Object.freeze({
-    id,
-    name,
-    dependencies: Object.freeze([...dependencies]),
-    acceptanceScope: Object.freeze([...acceptanceScope]),
-    workstreamState: "active",
-    deliveryStatus: "Not started",
-  }),
-));
+export const OQ_MODULE_CATALOG = Object.freeze(
+  MODULES.map(([id, name, dependencies, acceptanceScope]) =>
+    Object.freeze({
+      id,
+      name,
+      dependencies: Object.freeze([...dependencies]),
+      acceptanceScope: Object.freeze([...acceptanceScope]),
+      workstreamState: "active",
+      deliveryStatus: "Not started",
+    }),
+  ),
+);
 
 export function validateOqModuleCatalog(catalog = OQ_MODULE_CATALOG) {
   if (!Array.isArray(catalog) || catalog.length !== 24) {
@@ -43,11 +285,18 @@ export function validateOqModuleCatalog(catalog = OQ_MODULE_CATALOG) {
 
   const byId = new Map();
   for (const module of catalog) {
-    if (!module || !/^OQ-(0[1-9]|1[0-9]|2[0-4])$/.test(module.id)
-      || byId.has(module.id) || typeof module.name !== "string" || module.name.length < 2
-      || module.workstreamState !== "active" || module.deliveryStatus !== "Not started"
-      || !Array.isArray(module.dependencies) || !Array.isArray(module.acceptanceScope)
-      || module.acceptanceScope.length < 3) {
+    if (
+      !module ||
+      !/^OQ-(0[1-9]|1[0-9]|2[0-4])$/.test(module.id) ||
+      byId.has(module.id) ||
+      typeof module.name !== "string" ||
+      module.name.length < 2 ||
+      module.workstreamState !== "active" ||
+      module.deliveryStatus !== "Not started" ||
+      !Array.isArray(module.dependencies) ||
+      !Array.isArray(module.acceptanceScope) ||
+      module.acceptanceScope.length < 3
+    ) {
       throw new Error("The ODEI Quant module catalog contains an invalid module workstream.");
     }
     byId.set(module.id, module);

@@ -4,7 +4,7 @@ import { runSignalBacktest } from "./backtesting.mjs";
 describe("OQ-13 deterministic signal backtesting", () => {
   it("applies signals one full period later to prevent look-ahead", () => {
     const result = runSignalBacktest({
-      periodReturns: [0.10, 0.10],
+      periodReturns: [0.1, 0.1],
       targetPositions: [1, 0],
       initialCapital: 1_000,
     });
@@ -37,7 +37,9 @@ describe("OQ-13 deterministic signal backtesting", () => {
     expect(result.maxDrawdown).toBeLessThan(0);
     expect(result.annualizedSharpeRatio).not.toBeNull();
     const flat = runSignalBacktest({
-      periodReturns: [0, 0], targetPositions: [0, 0], initialCapital: 100,
+      periodReturns: [0, 0],
+      targetPositions: [0, 0],
+      initialCapital: 100,
     });
     expect(flat.annualizedSharpeRatio).toBeNull();
   });
@@ -48,8 +50,12 @@ describe("OQ-13 deterministic signal backtesting", () => {
     expect(() => runSignalBacktest({ periodReturns: [-1], targetPositions: [0] })).toThrow();
     expect(() => runSignalBacktest({ periodReturns: [0.1], targetPositions: [2] })).toThrow();
     expect(() => runSignalBacktest({ periodReturns: [0.1], targetPositions: [0], feeBps: -1 })).toThrow();
-    expect(() => runSignalBacktest({
-      periodReturns: [0, 10], targetPositions: [-1, -1], initialCapital: 100,
-    })).toThrow(/non-positive/);
+    expect(() =>
+      runSignalBacktest({
+        periodReturns: [0, 10],
+        targetPositions: [-1, -1],
+        initialCapital: 100,
+      }),
+    ).toThrow(/non-positive/);
   });
 });

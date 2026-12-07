@@ -33,21 +33,36 @@ describe("OQ-05 normalized market data and provenance", () => {
 
   it("rejects impossible OHLC ordering and future source timestamps", () => {
     expect(() => normalizeOhlcvBar({ ...base, high: "99" })).toThrow(/ordering/);
-    expect(() => normalizeOhlcvBar({
-      ...base, timestamp: "2026-12-05T12:01:00.000Z",
-    })).toThrow(/future/);
+    expect(() =>
+      normalizeOhlcvBar({
+        ...base,
+        timestamp: "2026-12-05T12:01:00.000Z",
+      }),
+    ).toThrow(/future/);
   });
 
   it("classifies fresh, stale and future observations", () => {
     const bar = normalizeOhlcvBar(base);
-    expect(assessMarketDataFreshness({
-      bar, now: new Date("2026-12-05T12:00:30.000Z"), maxAgeMs: 60_000,
-    }).fresh).toBe(true);
-    expect(assessMarketDataFreshness({
-      bar, now: new Date("2026-12-05T12:02:00.000Z"), maxAgeMs: 60_000,
-    })).toMatchObject({ fresh: false, reason: "stale" });
-    expect(assessMarketDataFreshness({
-      bar, now: new Date("2026-12-05T11:59:00.000Z"), maxAgeMs: 60_000,
-    })).toMatchObject({ fresh: false, reason: "future_timestamp" });
+    expect(
+      assessMarketDataFreshness({
+        bar,
+        now: new Date("2026-12-05T12:00:30.000Z"),
+        maxAgeMs: 60_000,
+      }).fresh,
+    ).toBe(true);
+    expect(
+      assessMarketDataFreshness({
+        bar,
+        now: new Date("2026-12-05T12:02:00.000Z"),
+        maxAgeMs: 60_000,
+      }),
+    ).toMatchObject({ fresh: false, reason: "stale" });
+    expect(
+      assessMarketDataFreshness({
+        bar,
+        now: new Date("2026-12-05T11:59:00.000Z"),
+        maxAgeMs: 60_000,
+      }),
+    ).toMatchObject({ fresh: false, reason: "future_timestamp" });
   });
 });

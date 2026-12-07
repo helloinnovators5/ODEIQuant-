@@ -16,18 +16,23 @@ const TRANSITIONS = Object.freeze({
 });
 
 function validOrder(order) {
-  return order && typeof order === "object"
-    && UUID.test(order.orderId ?? "")
-    && UUID.test(order.tenantId ?? "")
-    && UUID.test(order.workspaceId ?? "")
-    && order.synthetic === true
-    && order.executionMode === "simulation"
-    && ["buy", "sell"].includes(order.side)
-    && INSTRUMENT.test(order.instrumentId ?? "")
-    && ["market", "limit"].includes(order.orderType)
-    && typeof order.quantity === "string" && QUANTITY.test(order.quantity)
-    && Number.isSafeInteger(order.version) && order.version >= 1
-    && TRANSITIONS[order.status] instanceof Set;
+  return (
+    order &&
+    typeof order === "object" &&
+    UUID.test(order.orderId ?? "") &&
+    UUID.test(order.tenantId ?? "") &&
+    UUID.test(order.workspaceId ?? "") &&
+    order.synthetic === true &&
+    order.executionMode === "simulation" &&
+    ["buy", "sell"].includes(order.side) &&
+    INSTRUMENT.test(order.instrumentId ?? "") &&
+    ["market", "limit"].includes(order.orderType) &&
+    typeof order.quantity === "string" &&
+    QUANTITY.test(order.quantity) &&
+    Number.isSafeInteger(order.version) &&
+    order.version >= 1 &&
+    TRANSITIONS[order.status] instanceof Set
+  );
 }
 
 /**
@@ -35,16 +40,20 @@ function validOrder(order) {
  * broker, exchange, wallet or network adapter and cannot create live orders.
  */
 export function createSimulatedOrder(input) {
-  if (!input || typeof input !== "object"
-    || !UUID.test(input.orderId ?? "")
-    || !UUID.test(input.tenantId ?? "")
-    || !UUID.test(input.workspaceId ?? "")
-    || !["buy", "sell"].includes(input.side)
-    || !INSTRUMENT.test(input.instrumentId ?? "")
-    || !["market", "limit"].includes(input.orderType)
-    || (input.executionMode !== undefined && input.executionMode !== "simulation")
-    || typeof input.quantity !== "string" || !QUANTITY.test(input.quantity)
-    || /^0(?:\.0+)?$/.test(input.quantity)) {
+  if (
+    !input ||
+    typeof input !== "object" ||
+    !UUID.test(input.orderId ?? "") ||
+    !UUID.test(input.tenantId ?? "") ||
+    !UUID.test(input.workspaceId ?? "") ||
+    !["buy", "sell"].includes(input.side) ||
+    !INSTRUMENT.test(input.instrumentId ?? "") ||
+    !["market", "limit"].includes(input.orderType) ||
+    (input.executionMode !== undefined && input.executionMode !== "simulation") ||
+    typeof input.quantity !== "string" ||
+    !QUANTITY.test(input.quantity) ||
+    /^0(?:\.0+)?$/.test(input.quantity)
+  ) {
     throw new TypeError("Simulation order identity or order terms are invalid.");
   }
   return Object.freeze({
@@ -67,12 +76,7 @@ export function createSimulatedOrder(input) {
  * approval and simulated submission boundaries. Fill/cancel outcomes require
  * an injected simulator; no external execution path is available.
  */
-export async function transitionSimulatedOrder({
-  order,
-  nextStatus,
-  authorizeRisk,
-  simulateOutcome,
-} = {}) {
+export async function transitionSimulatedOrder({ order, nextStatus, authorizeRisk, simulateOutcome } = {}) {
   if (!validOrder(order)) throw new TypeError("A valid simulation-only order is required.");
   if (typeof nextStatus !== "string" || !TRANSITIONS[order.status].has(nextStatus)) {
     throw new Error("Order state transition is not permitted.");
@@ -84,8 +88,12 @@ export async function transitionSimulatedOrder({
       throw new Error("Independent risk authorization is required.");
     }
     const decision = await authorizeRisk(order);
-    if (!decision || decision.allowed !== true
-      || typeof decision.policyVersion !== "string" || decision.policyVersion.length < 1) {
+    if (
+      !decision ||
+      decision.allowed !== true ||
+      typeof decision.policyVersion !== "string" ||
+      decision.policyVersion.length < 1
+    ) {
       throw new Error("Independent risk authorization denied the order.");
     }
     riskPolicyVersion = decision.policyVersion;

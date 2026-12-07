@@ -23,7 +23,9 @@ describe("OQ-08 reproducible research statistics", () => {
 
   it("fits an ordinary least-squares line with intercept, slope and R-squared", () => {
     expect(ordinaryLeastSquares([1, 2, 3], [3, 5, 7])).toEqual({
-      intercept: 1, slope: 2, rSquared: 1,
+      intercept: 1,
+      slope: 2,
+      rSquared: 1,
     });
   });
 

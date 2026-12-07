@@ -34,11 +34,20 @@ export function evaluateRiskProposal(input) {
   const marketDataAgeMs = finite(input.marketDataAgeMs, "marketDataAgeMs");
   const maxMarketDataAgeMs = finite(input.maxMarketDataAgeMs, "maxMarketDataAgeMs");
 
-  if (maxAbsoluteExposure <= 0 || maxDailyLoss <= 0 || maxDrawdown <= 0 || maxDrawdown > 1
-    || dailyLoss < 0 || drawdown < 0 || drawdown > 1
-    || marketDataAgeMs < 0 || maxMarketDataAgeMs < 0
-    || !Number.isSafeInteger(marketDataAgeMs) || !Number.isSafeInteger(maxMarketDataAgeMs)
-    || maxMarketDataAgeMs > 86_400_000) {
+  if (
+    maxAbsoluteExposure <= 0 ||
+    maxDailyLoss <= 0 ||
+    maxDrawdown <= 0 ||
+    maxDrawdown > 1 ||
+    dailyLoss < 0 ||
+    drawdown < 0 ||
+    drawdown > 1 ||
+    marketDataAgeMs < 0 ||
+    maxMarketDataAgeMs < 0 ||
+    !Number.isSafeInteger(marketDataAgeMs) ||
+    !Number.isSafeInteger(maxMarketDataAgeMs) ||
+    maxMarketDataAgeMs > 86_400_000
+  ) {
     throw new RangeError("Risk policy limits or observed risk values are outside valid bounds.");
   }
 

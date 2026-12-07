@@ -25,7 +25,11 @@ function requireUuid(value, label) {
  * principal. Tenant and workspace identifiers are never accepted from an
  * untrusted request body or query string.
  */
-export function createCoreRequestContext({ principal, requestId = randomUUID(), now = () => new Date() } = {}) {
+export function createCoreRequestContext({
+  principal,
+  requestId = randomUUID(),
+  now = () => new Date(),
+} = {}) {
   if (!principal || typeof principal !== "object" || Array.isArray(principal)) {
     throw new TypeError("A verified principal is required.");
   }
@@ -61,11 +65,14 @@ export function createCoreDomainEvent({
   occurredAt = new Date(),
   version = 1,
 } = {}) {
-  if (!context || typeof context !== "object"
-    || !UUID.test(context.actorId ?? "")
-    || !UUID.test(context.tenantId ?? "")
-    || !UUID.test(context.workspaceId ?? "")
-    || !UUID.test(context.correlationId ?? "")) {
+  if (
+    !context ||
+    typeof context !== "object" ||
+    !UUID.test(context.actorId ?? "") ||
+    !UUID.test(context.tenantId ?? "") ||
+    !UUID.test(context.workspaceId ?? "") ||
+    !UUID.test(context.correlationId ?? "")
+  ) {
     throw new TypeError("A validated core request context is required.");
   }
   if (typeof type !== "string" || !EVENT_TYPE.test(type) || type.length > 96) {
@@ -82,8 +89,12 @@ export function createCoreDomainEvent({
   if (!(occurredAt instanceof Date) || !Number.isFinite(occurredAt.getTime())) {
     throw new TypeError("Event timestamp must be a valid Date.");
   }
-  if (!payload || typeof payload !== "object" || Array.isArray(payload)
-    || Object.getPrototypeOf(payload) !== Object.prototype) {
+  if (
+    !payload ||
+    typeof payload !== "object" ||
+    Array.isArray(payload) ||
+    Object.getPrototypeOf(payload) !== Object.prototype
+  ) {
     throw new TypeError("Event payload must be a plain object.");
   }
 
@@ -115,9 +126,12 @@ export function createCoreDomainEvent({
 /** Enforce tenant/workspace ownership before invoking a domain handler. */
 export async function dispatchTenantScopedEvent({ context, event, handler } = {}) {
   if (typeof handler !== "function") throw new TypeError("A domain event handler is required.");
-  if (!context || !event
-    || event.tenantId !== context.tenantId
-    || event.workspaceId !== context.workspaceId) {
+  if (
+    !context ||
+    !event ||
+    event.tenantId !== context.tenantId ||
+    event.workspaceId !== context.workspaceId
+  ) {
     throw new Error("Cross-tenant or cross-workspace event dispatch is forbidden.");
   }
   return handler(event);

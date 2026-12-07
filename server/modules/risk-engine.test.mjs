@@ -34,10 +34,17 @@ describe("OQ-18 independent fail-closed risk evaluation", () => {
       drawdown: 0.2,
     });
     expect(result.allowed).toBe(false);
-    expect(result.reasons).toEqual(expect.arrayContaining([
-      "account_disabled", "strategy_disabled", "kill_switch_active",
-      "market_data_stale", "absolute_exposure_limit", "daily_loss_limit", "drawdown_limit",
-    ]));
+    expect(result.reasons).toEqual(
+      expect.arrayContaining([
+        "account_disabled",
+        "strategy_disabled",
+        "kill_switch_active",
+        "market_data_stale",
+        "absolute_exposure_limit",
+        "daily_loss_limit",
+        "drawdown_limit",
+      ]),
+    );
   });
 
   it("fails closed when policy booleans or numerical observations are missing or invalid", () => {

@@ -22,8 +22,7 @@ function normalizeOperand(value) {
     }
     return { value: value.value };
   }
-  if (Object.keys(value).every((key) => ["metric", "period"].includes(key))
-    && METRICS.has(value.metric)) {
+  if (Object.keys(value).every((key) => ["metric", "period"].includes(key)) && METRICS.has(value.metric)) {
     const requiresPeriod = ["sma", "ema", "rsi"].includes(value.metric);
     if (requiresPeriod && (!Number.isSafeInteger(value.period) || value.period < 2 || value.period > 500)) {
       throw new RangeError("Indicator periods must be integers between 2 and 500.");
@@ -72,11 +71,19 @@ export function validateStrategyDefinition(input) {
   if (!input || typeof input !== "object" || Array.isArray(input)) {
     throw new TypeError("A strategy definition is required.");
   }
-  if (typeof input.strategyId !== "string" || !UUID.test(input.strategyId)
-    || !Number.isSafeInteger(input.version) || input.version < 1 || input.version > 1_000_000
-    || typeof input.name !== "string" || input.name.trim().length < 2 || input.name.length > 120
-    || typeof input.instrumentId !== "string" || !STRATEGY_KEY.test(input.instrumentId)
-    || !["1m", "5m", "15m", "30m", "1h", "4h", "1d", "1w"].includes(input.interval)) {
+  if (
+    typeof input.strategyId !== "string" ||
+    !UUID.test(input.strategyId) ||
+    !Number.isSafeInteger(input.version) ||
+    input.version < 1 ||
+    input.version > 1_000_000 ||
+    typeof input.name !== "string" ||
+    input.name.trim().length < 2 ||
+    input.name.length > 120 ||
+    typeof input.instrumentId !== "string" ||
+    !STRATEGY_KEY.test(input.instrumentId) ||
+    !["1m", "5m", "15m", "30m", "1h", "4h", "1d", "1w"].includes(input.interval)
+  ) {
     throw new TypeError("Strategy identity, version, instrument or interval is invalid.");
   }
   if (!Array.isArray(input.rules) || input.rules.length < 1 || input.rules.length > 20) {
@@ -88,19 +95,29 @@ export function validateStrategyDefinition(input) {
   const maxPositionFraction = input.risk.maxPositionFraction;
   const stopLossFraction = input.risk.stopLossFraction;
   const takeProfitFraction = input.risk.takeProfitFraction;
-  if (![maxPositionFraction, stopLossFraction, takeProfitFraction].every(Number.isFinite)
-    || maxPositionFraction <= 0 || maxPositionFraction > 1
-    || stopLossFraction <= 0 || stopLossFraction > 1
-    || takeProfitFraction <= 0 || takeProfitFraction > 10) {
+  if (
+    ![maxPositionFraction, stopLossFraction, takeProfitFraction].every(Number.isFinite) ||
+    maxPositionFraction <= 0 ||
+    maxPositionFraction > 1 ||
+    stopLossFraction <= 0 ||
+    stopLossFraction > 1 ||
+    takeProfitFraction <= 0 ||
+    takeProfitFraction > 10
+  ) {
     throw new RangeError("Strategy risk fractions are outside permitted bounds.");
   }
 
   const ruleIds = new Set();
   const state = { nodes: 0 };
   const rules = input.rules.map((rule) => {
-    if (!rule || typeof rule !== "object"
-      || typeof rule.id !== "string" || !/^[a-z][a-z0-9_-]{1,39}$/.test(rule.id)
-      || ruleIds.has(rule.id) || !["entry", "exit"].includes(rule.action)) {
+    if (
+      !rule ||
+      typeof rule !== "object" ||
+      typeof rule.id !== "string" ||
+      !/^[a-z][a-z0-9_-]{1,39}$/.test(rule.id) ||
+      ruleIds.has(rule.id) ||
+      !["entry", "exit"].includes(rule.action)
+    ) {
       throw new TypeError("Strategy rule identity or action is invalid.");
     }
     ruleIds.add(rule.id);

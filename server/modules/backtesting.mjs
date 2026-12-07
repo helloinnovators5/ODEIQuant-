@@ -4,9 +4,20 @@ function finiteNumber(value, label) {
   }
 }
 
-function validateInputs({ periodReturns, targetPositions, initialCapital, feeBps, slippageBps, periodsPerYear }) {
-  if (!Array.isArray(periodReturns) || periodReturns.length === 0
-    || !Array.isArray(targetPositions) || targetPositions.length !== periodReturns.length) {
+function validateInputs({
+  periodReturns,
+  targetPositions,
+  initialCapital,
+  feeBps,
+  slippageBps,
+  periodsPerYear,
+}) {
+  if (
+    !Array.isArray(periodReturns) ||
+    periodReturns.length === 0 ||
+    !Array.isArray(targetPositions) ||
+    targetPositions.length !== periodReturns.length
+  ) {
     throw new TypeError("Returns and target positions must be non-empty arrays of equal length.");
   }
   finiteNumber(initialCapital, "initialCapital");
@@ -61,7 +72,7 @@ export function runSignalBacktest({
     const nextPosition = index === 0 ? 0 : targetPositions[index - 1];
     const turnover = Math.abs(nextPosition - currentPosition);
     const transactionCostRate = turnover * costRate;
-    const strategyReturn = (nextPosition * periodReturns[index]) - transactionCostRate;
+    const strategyReturn = nextPosition * periodReturns[index] - transactionCostRate;
     const growthFactor = 1 + strategyReturn;
     if (!Number.isFinite(growthFactor) || growthFactor <= 0) {
       throw new RangeError("Simulated equity would become non-positive; backtest path rejected.");
@@ -76,22 +87,26 @@ export function runSignalBacktest({
     if (turnover > 0) trades += 1;
     currentPosition = nextPosition;
     peak = Math.max(peak, equity);
-    const drawdown = (equity / peak) - 1;
+    const drawdown = equity / peak - 1;
     periodStrategyReturns.push(strategyReturn);
-    equityCurve.push(Object.freeze({
-      period: index,
-      appliedPosition: nextPosition,
-      turnover,
-      costAmount,
-      strategyReturn,
-      equity,
-      drawdown,
-    }));
+    equityCurve.push(
+      Object.freeze({
+        period: index,
+        appliedPosition: nextPosition,
+        turnover,
+        costAmount,
+        strategyReturn,
+        equity,
+        drawdown,
+      }),
+    );
   }
 
-  const meanReturn = periodStrategyReturns.reduce((sum, value) => sum + value, 0) / periodStrategyReturns.length;
-  const variance = periodStrategyReturns.reduce((sum, value) => sum + ((value - meanReturn) ** 2), 0)
-    / periodStrategyReturns.length;
+  const meanReturn =
+    periodStrategyReturns.reduce((sum, value) => sum + value, 0) / periodStrategyReturns.length;
+  const variance =
+    periodStrategyReturns.reduce((sum, value) => sum + (value - meanReturn) ** 2, 0) /
+    periodStrategyReturns.length;
   const volatility = Math.sqrt(variance);
   const sharpeRatio = volatility === 0 ? null : (meanReturn / volatility) * Math.sqrt(periodsPerYear);
   const maxDrawdown = equityCurve.reduce((minimum, point) => Math.min(minimum, point.drawdown), 0);
@@ -99,7 +114,7 @@ export function runSignalBacktest({
   return Object.freeze({
     initialCapital,
     finalEquity: equity,
-    totalReturn: (equity / initialCapital) - 1,
+    totalReturn: equity / initialCapital - 1,
     maxDrawdown,
     meanPeriodReturn: meanReturn,
     periodVolatility: volatility,
