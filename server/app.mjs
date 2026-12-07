@@ -95,7 +95,7 @@ function localRedirectPath(value) {
     && !value.startsWith("//")
     && !value.split("").some(character => {
       const code = character.charCodeAt(0);
-      return character === "\\\\" || code <= 0x1f || code === 0x7f;
+      return code === 0x5c || code <= 0x1f || code === 0x7f;
     });
 }
 
