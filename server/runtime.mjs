@@ -103,14 +103,18 @@ export function createServerRuntime({ env = process.env, authenticate, PoolClass
         && cookieHeader.split(";").some((part) =>
           part.trim().startsWith("__Host-odei_admin_session="));
       if (hasSessionCookie) return sessionSecurity.authenticate(request);
-      return typeof resolvedAuthenticate === "function"
-        ? resolvedAuthenticate(request)
-        : null;
+      if (typeof resolvedAuthenticate !== "function") {
+        throw new Error("Administrative bearer authentication is not configured.");
+      }
+      return resolvedAuthenticate(request);
     }
     : resolvedAuthenticate;
 
   const readiness = async () => {
-    if (!pool) return false;
+    // The browser-session bootstrap is exposed for a trusted OIDC callback,
+    // but this runtime has no callback route until that flow is implemented.
+    // Do not advertise readiness until a trusted identity adapter is configured.
+    if (!pool || typeof resolvedAuthenticate !== "function") return false;
     try {
       await pool.query("SELECT 1 AS healthy");
       return true;
