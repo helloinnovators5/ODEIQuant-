@@ -33,6 +33,15 @@ export function createAdminOidcLogin({
     || authorizationOrigins.some(origin => !exactHttpsOrigin(origin))) {
     throw new Error("Durable OIDC transactions and exact authorization endpoint origins are required.");
   }
+  let parsedRedirectUri;
+  try { parsedRedirectUri = new URL(redirectUri); } catch {
+    throw new Error("OIDC login requires an exact HTTPS callback URI.");
+  }
+  if (parsedRedirectUri.protocol !== "https:" || parsedRedirectUri.username
+    || parsedRedirectUri.password || parsedRedirectUri.search || parsedRedirectUri.hash
+    || parsedRedirectUri.pathname !== callbackPath || parsedRedirectUri.toString() !== redirectUri) {
+    throw new Error("OIDC login requires an exact HTTPS callback URI.");
+  }
   const callback = createAdminOidcCallback({
     transactionStore,
     oidcClient,
