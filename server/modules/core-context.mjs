@@ -5,7 +5,11 @@ const EVENT_TYPE = /^[a-z][a-z0-9]*(?:[._-][a-z0-9]+){1,7}$/;
 const AGGREGATE_TYPE = /^[A-Z][A-Za-z0-9]{1,63}$/;
 const MAX_EVENT_BYTES = 64 * 1024;
 const MEMBERSHIP_ROLES = new Set([
-  "tenant_owner", "tenant_admin", "workspace_admin", "workspace_member", "workspace_viewer",
+  "tenant_owner",
+  "tenant_admin",
+  "workspace_admin",
+  "workspace_member",
+  "workspace_viewer",
 ]);
 const trustedContexts = new WeakSet();
 const trustedEvents = new WeakSet();
@@ -53,10 +57,12 @@ export function createCoreRequestContext({
   let membershipFields = {};
   if (membership !== undefined) {
     const membershipId = requireUuid(membership?.membershipId, "membership.membershipId");
-    if (requireUuid(membership?.adminUserId, "membership.adminUserId") !== actorId
-      || requireUuid(membership?.tenantId, "membership.tenantId") !== tenantId
-      || requireUuid(membership?.workspaceId, "membership.workspaceId") !== workspaceId
-      || !MEMBERSHIP_ROLES.has(membership?.role)) {
+    if (
+      requireUuid(membership?.adminUserId, "membership.adminUserId") !== actorId ||
+      requireUuid(membership?.tenantId, "membership.tenantId") !== tenantId ||
+      requireUuid(membership?.workspaceId, "membership.workspaceId") !== workspaceId ||
+      !MEMBERSHIP_ROLES.has(membership?.role)
+    ) {
       throw new TypeError("Database-derived membership does not match the request context.");
     }
     membershipFields = { membershipId, role: membership.role };
@@ -88,11 +94,15 @@ export function createCoreDomainEvent({
   occurredAt = new Date(),
   version = 1,
 } = {}) {
-  if (!context || typeof context !== "object" || !trustedContexts.has(context)
-    || !UUID.test(context.actorId ?? "")
-    || !UUID.test(context.tenantId ?? "")
-    || !UUID.test(context.workspaceId ?? "")
-    || !UUID.test(context.correlationId ?? "")) {
+  if (
+    !context ||
+    typeof context !== "object" ||
+    !trustedContexts.has(context) ||
+    !UUID.test(context.actorId ?? "") ||
+    !UUID.test(context.tenantId ?? "") ||
+    !UUID.test(context.workspaceId ?? "") ||
+    !UUID.test(context.correlationId ?? "")
+  ) {
     throw new TypeError("A validated core request context is required.");
   }
   if (typeof type !== "string" || !EVENT_TYPE.test(type) || type.length > 96) {
@@ -109,8 +119,12 @@ export function createCoreDomainEvent({
   if (!(occurredAt instanceof Date) || !Number.isFinite(occurredAt.getTime())) {
     throw new TypeError("Event timestamp must be a valid Date.");
   }
-  if (!payload || typeof payload !== "object" || Array.isArray(payload)
-    || Object.getPrototypeOf(payload) !== Object.prototype) {
+  if (
+    !payload ||
+    typeof payload !== "object" ||
+    Array.isArray(payload) ||
+    Object.getPrototypeOf(payload) !== Object.prototype
+  ) {
     throw new TypeError("Event payload must be a plain object.");
   }
 
@@ -145,10 +159,15 @@ export function createCoreDomainEvent({
 /** Enforce tenant/workspace ownership before invoking a domain handler. */
 export async function dispatchTenantScopedEvent({ context, event, handler } = {}) {
   if (typeof handler !== "function") throw new TypeError("A domain event handler is required.");
-  if (!context || !event || !trustedContexts.has(context) || !trustedEvents.has(event)
-    || event.tenantId !== context.tenantId
-    || event.workspaceId !== context.workspaceId
-    || event.membershipId !== context.membershipId) {
+  if (
+    !context ||
+    !event ||
+    !trustedContexts.has(context) ||
+    !trustedEvents.has(event) ||
+    event.tenantId !== context.tenantId ||
+    event.workspaceId !== context.workspaceId ||
+    event.membershipId !== context.membershipId
+  ) {
     throw new Error("Cross-tenant or cross-workspace event dispatch is forbidden.");
   }
   return handler(event);
@@ -177,11 +196,13 @@ export async function createCoreRequestContextForWorkspace({
   const membershipPrincipal = { ...principal, adminUserId };
   const membership = await resolveTenantWorkspace(membershipPrincipal, normalizedWorkspaceId);
   if (!membership) return null;
-  if (membership.adminUserId !== adminUserId
-    || membership.workspaceId !== normalizedWorkspaceId
-    || !UUID.test(membership.tenantId ?? "")
-    || !UUID.test(membership.membershipId ?? "")
-    || !MEMBERSHIP_ROLES.has(membership.role)) {
+  if (
+    membership.adminUserId !== adminUserId ||
+    membership.workspaceId !== normalizedWorkspaceId ||
+    !UUID.test(membership.tenantId ?? "") ||
+    !UUID.test(membership.membershipId ?? "") ||
+    !MEMBERSHIP_ROLES.has(membership.role)
+  ) {
     throw new Error("Tenant/workspace membership resolver returned an invalid identity binding.");
   }
   return createCoreRequestContext({
