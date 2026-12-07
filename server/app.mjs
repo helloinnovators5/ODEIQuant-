@@ -17,6 +17,8 @@ const ADMIN_USER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]
 const CONFIGURATION_PATH = "/v1/admin/configuration/variables";
 const DEMO_DATA_PATH = "/v1/admin/demo-data";
 const CHANGE_REQUESTS_PATH = "/v1/admin/change-requests";
+const CHANGE_REQUEST_MUTATION_PATH =
+  /^\/v1\/admin\/change-requests(?:\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/(?:decision|cancel))?$/i;
 const OIDC_START_PATH = "/v1/auth/oidc/start";
 const OIDC_CALLBACK_PATH = "/v1/auth/oidc/callback";
 const LOGOUT_PATH = "/v1/auth/logout";
@@ -455,7 +457,11 @@ export function createAdminServer({
 
     if (origin && pathname !== OIDC_CALLBACK_PATH) {
       if (!origins.has(origin)) {
-        if (ADMIN_PATHS.has(pathname) || AUTH_PATHS.has(pathname)) {
+        if (
+          ADMIN_PATHS.has(pathname) ||
+          AUTH_PATHS.has(pathname) ||
+          CHANGE_REQUEST_MUTATION_PATH.test(pathname)
+        ) {
           const recorded = await recordAdminAttempt(
             auditWriter,
             null,
@@ -1289,6 +1295,190 @@ export function createAdminServer({
           error: {
             code: "NOT_IMPLEMENTED",
             message: "This administrative mutation is defined by contract but is not implemented.",
+          },
+        },
+        requestId,
+        corsHeaders,
+      );
+      return;
+    }
+
+    if (request.method === "POST" && CHANGE_REQUEST_MUTATION_PATH.test(pathname)) {
+      if (typeof auditWriter?.write !== "function") {
+        auditUnavailable(response, requestId, corsHeaders);
+        return;
+      }
+      if (typeof authenticate !== "function" || typeof authorize !== "function") {
+        const recorded = await recordAdminAttempt(
+          auditWriter,
+          null,
+          pathname,
+          requestId,
+          "admin.authentication.unavailable",
+          "failure",
+          { reason: "adapter_not_configured" },
+        );
+        if (!recorded) {
+          auditUnavailable(response, requestId, corsHeaders);
+          return;
+        }
+        sendJson(
+          response,
+          503,
+          {
+            error: {
+              code: "AUTHENTICATION_UNAVAILABLE",
+              message: "Administrative authentication is not configured.",
+            },
+          },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+
+      let principal;
+      try {
+        principal = await authenticate(request);
+      } catch {
+        const recorded = await recordAdminAttempt(
+          auditWriter,
+          null,
+          pathname,
+          requestId,
+          "admin.authentication.failed",
+          "failure",
+          { reason: "authentication_adapter_failed" },
+        );
+        if (!recorded) {
+          auditUnavailable(response, requestId, corsHeaders);
+          return;
+        }
+        sendJson(
+          response,
+          503,
+          {
+            error: {
+              code: "AUTHENTICATION_UNAVAILABLE",
+              message: "Administrative authentication is unavailable.",
+            },
+          },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+      if (!principal) {
+        const recorded = await recordAdminAttempt(
+          auditWriter,
+          null,
+          pathname,
+          requestId,
+          "admin.change_request.mutation.denied",
+          "denied",
+          { reason: "unauthenticated" },
+        );
+        if (!recorded) {
+          auditUnavailable(response, requestId, corsHeaders);
+          return;
+        }
+        sendJson(
+          response,
+          401,
+          { error: { code: "UNAUTHORIZED", message: "Authentication is required." } },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+
+      const requiredPermission =
+        pathname === CHANGE_REQUESTS_PATH
+          ? "admin:change_request:create"
+          : pathname.endsWith("/decision")
+            ? "admin:change_request:decide"
+            : "admin:change_request:cancel";
+      let permitted = false;
+      try {
+        permitted = await authorize(principal, requiredPermission);
+      } catch {
+        const recorded = await recordAdminAttempt(
+          auditWriter,
+          principal,
+          pathname,
+          requestId,
+          "admin.authorization.failed",
+          "failure",
+          { permission: requiredPermission },
+        );
+        if (!recorded) {
+          auditUnavailable(response, requestId, corsHeaders);
+          return;
+        }
+        sendJson(
+          response,
+          503,
+          {
+            error: {
+              code: "AUTHORIZATION_UNAVAILABLE",
+              message: "Administrative authorization is unavailable.",
+            },
+          },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+      if (permitted !== true) {
+        const recorded = await recordAdminAttempt(
+          auditWriter,
+          principal,
+          pathname,
+          requestId,
+          "admin.change_request.mutation.denied",
+          "denied",
+          { permission: requiredPermission },
+        );
+        if (!recorded) {
+          auditUnavailable(response, requestId, corsHeaders);
+          return;
+        }
+        sendJson(
+          response,
+          403,
+          {
+            error: {
+              code: "FORBIDDEN",
+              message: "The required change-request permission is not granted.",
+            },
+          },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+
+      const recorded = await recordAdminAttempt(
+        auditWriter,
+        principal,
+        pathname,
+        requestId,
+        "admin.change_request.mutation.disabled",
+        "failure",
+        { permission: requiredPermission, reason: "session_bound_csrf_verifier_not_configured" },
+      );
+      if (!recorded) {
+        auditUnavailable(response, requestId, corsHeaders);
+        return;
+      }
+      sendJson(
+        response,
+        503,
+        {
+          error: {
+            code: "MUTATION_SECURITY_NOT_CONFIGURED",
+            message:
+              "Change-request mutations are disabled until session-bound CSRF verification is configured.",
           },
         },
         requestId,

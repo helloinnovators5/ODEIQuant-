@@ -7,6 +7,7 @@ Every non-obvious architectural choice in ODEI Quant is recorded here. A decisio
 | [Server-Side Admin Foundation](SERVER_SIDE_ADMIN_FOUNDATION.md) | Trust boundaries, control-plane records, approval gates, worker model, MAD evidence rules | Accepted |
 | [HTTP Service Foundation](HTTP_SERVICE_FOUNDATION.md) | Node HTTP boundary, authentication/authorization wiring, fail-closed behaviour | Accepted |
 | [Change Request Service](CHANGE_REQUEST_SERVICE.md) | Transactional create/approve/reject/cancel, immutable fingerprints, idempotency | Accepted |
+| [Administrative Sessions and CSRF](ADMIN_SESSION_AND_CSRF.md) | Opaque server sessions, cookie scope, session-bound CSRF, fail-closed mutation release gates | Accepted |
 | [Control-plane database platform](DATABASE_PLATFORM_DECISION.md) | PostgreSQL as the control-plane system of record; partial deviation from the blueprint's MongoDB mandate | Accepted |
 | [Frontend framework](FRONTEND_FRAMEWORK_DECISION.md) | Vite + React instead of the blueprint's Next.js shell | Accepted |
 

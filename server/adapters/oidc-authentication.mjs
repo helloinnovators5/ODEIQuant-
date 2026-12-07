@@ -3,12 +3,18 @@ import { createRemoteJWKSet, jwtVerify } from "jose";
 function validateConfig({ issuer, audience, jwksUrl, requiredAcr, requiredAmr }) {
   if (
     typeof issuer !== "string" ||
+    issuer.length < 1 ||
+    issuer.length > 500 ||
+    /[\u0000-\u0020\u007f]/.test(issuer) ||
     typeof audience !== "string" ||
     audience.length < 1 ||
     audience.length > 256 ||
-    typeof jwksUrl !== "string"
+    /[\u0000-\u0020\u007f]/.test(audience) ||
+    typeof jwksUrl !== "string" ||
+    jwksUrl.length < 1 ||
+    jwksUrl.length > 2_048
   ) {
-    throw new Error("OIDC issuer, audience and JWKS URL are required.");
+    throw new Error("OIDC issuer, audience and JWKS URL are required and must be bounded.");
   }
 
   let issuerUrl;
@@ -43,12 +49,26 @@ function validateConfig({ issuer, audience, jwksUrl, requiredAcr, requiredAmr })
     throw new Error("OIDC MFA policy requires OIDC_REQUIRED_ACR or OIDC_REQUIRED_AMR.");
   }
 
-  if (requiredAcr !== undefined && (typeof requiredAcr !== "string" || requiredAcr.length > 256)) {
+  if (
+    requiredAcr !== undefined &&
+    (typeof requiredAcr !== "string" ||
+      requiredAcr.length < 1 ||
+      requiredAcr.length > 256 ||
+      /[\u0000-\u001f\u007f]/.test(requiredAcr))
+  ) {
     throw new Error("OIDC required ACR is invalid.");
   }
   if (
     !Array.isArray(requiredAmr) ||
-    requiredAmr.some((value) => typeof value !== "string" || value.length < 1 || value.length > 80)
+    requiredAmr.length > 16 ||
+    requiredAmr.some(
+      (value) =>
+        typeof value !== "string" ||
+        value.length < 1 ||
+        value.length > 80 ||
+        /[\u0000-\u001f\u007f]/.test(value),
+    ) ||
+    new Set(requiredAmr).size !== requiredAmr.length
   ) {
     throw new Error("OIDC required AMR values are invalid.");
   }
@@ -121,6 +141,7 @@ export function createOidcBearerAuthenticator({
       typeof payload.sub !== "string" ||
       payload.sub.length < 1 ||
       payload.sub.length > 255 ||
+      /[\u0000-\u001f\u007f]/.test(payload.sub) ||
       typeof payload.exp !== "number" ||
       !Number.isFinite(payload.exp) ||
       payload.exp <= now ||
@@ -137,6 +158,34 @@ export function createOidcBearerAuthenticator({
     if (Array.isArray(payload.aud) && payload.aud.length > 1 && payload.azp !== config.audience) {
       return null;
     }
+    // Validate optional MFA claims even when the configured policy is met by
+    // the other claim. A signed but malformed claim must never enter session
+    // metadata or be coerced into an authentication-context string.
+    if (
+      payload.acr !== undefined &&
+      (typeof payload.acr !== "string" ||
+        payload.acr.length < 1 ||
+        payload.acr.length > 256 ||
+        /[\u0000-\u001f\u007f]/.test(payload.acr))
+    ) {
+      return null;
+    }
+    if (
+      payload.amr !== undefined &&
+      (!Array.isArray(payload.amr) ||
+        payload.amr.length < 1 ||
+        payload.amr.length > 16 ||
+        payload.amr.some(
+          (method) =>
+            typeof method !== "string" ||
+            method.length < 1 ||
+            method.length > 80 ||
+            /[\u0000-\u001f\u007f]/.test(method),
+        ) ||
+        new Set(payload.amr).size !== payload.amr.length)
+    ) {
+      return null;
+    }
     if (config.requiredAcr && payload.acr !== config.requiredAcr) return null;
     if (
       config.requiredAmr.length > 0 &&
@@ -144,6 +193,20 @@ export function createOidcBearerAuthenticator({
     ) {
       return null;
     }
+
+    // Preserve only signed, verified authentication context for the backend
+    // session bootstrap. auth_time is optional in OIDC access tokens; without
+    // it the caller must not create a session that claims a verified login time.
+    if (
+      payload.auth_time !== undefined &&
+      (!Number.isSafeInteger(payload.auth_time) ||
+        payload.auth_time < 1 ||
+        payload.auth_time > now + clockToleranceSeconds)
+    ) {
+      return null;
+    }
+    const mfaContext =
+      typeof payload.acr === "string" ? payload.acr : `amr:${[...payload.amr].sort().join("+")}`;
 
     try {
       const result = await pool.query(
@@ -156,7 +219,13 @@ export function createOidcBearerAuthenticator({
       );
       const admin = result.rows[0];
       if (!admin || typeof admin.id !== "string") return null;
-      return { subject: payload.sub, adminUserId: admin.id };
+      return {
+        subject: payload.sub,
+        adminUserId: admin.id,
+        issuer: config.issuer,
+        authTime: Number.isSafeInteger(payload.auth_time) ? payload.auth_time : null,
+        mfaContext,
+      };
     } catch {
       throw new Error("OIDC administrator lookup is unavailable.");
     }

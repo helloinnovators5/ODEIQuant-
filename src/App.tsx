@@ -453,7 +453,7 @@ function App() {
                   View full registry <span>→</span>
                 </button>
               </div>
-              <ModuleTable rows={activeModules.slice(0, 6)} />
+              <ModuleTable rows={activeModules} />
             </div>
           </section>
         )}
