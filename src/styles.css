@@ -48,7 +48,7 @@
   .sidebar.is-collapsed .nav-icon{width:auto;font-size:19px;color:#95abcb}
   .sidebar.is-collapsed .nav-item.active .nav-icon{color:#b5ceff}
   .sidebar.is-collapsed .nav-text{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-  .sidebar.is-collapsed .nav-count{position:absolute;top:3px;right:3px;margin:0;padding:0 4px;font-size:8px;line-height:13px;border-radius:7px}
+  .sidebar.is-collapsed .nav-count{position:absolute;top:1px;right:2px;margin:0;padding:0 4px;font-size:8px;line-height:11px;border-radius:6px}
   .sidebar.is-collapsed .secure-note{justify-content:center;padding:13px 0}
   .sidebar.is-collapsed .user-chip{justify-content:center;padding:16px 0 0}
 }
