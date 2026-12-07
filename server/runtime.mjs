@@ -150,6 +150,9 @@ export function createServerRuntime({
           .map((value) => value.trim())
           .filter(Boolean)
       : [];
+  // A loopback HTTP issuer is how a developer runs scripts/dev-oidc-issuer.mjs. It is opt-in,
+  // and it can never be enabled in a production process.
+  const allowInsecureLoopback = env.OIDC_ALLOW_INSECURE_LOOPBACK === "1" && env.NODE_ENV !== "production";
   const resolvedAuthenticate =
     authenticate ??
     (oidcConfigured
@@ -159,6 +162,7 @@ export function createServerRuntime({
           jwksUrl: oidcJwksUrl,
           requiredAcr: env.OIDC_REQUIRED_ACR || undefined,
           requiredAmr,
+          allowInsecureLoopback,
           pool,
         })
       : undefined);

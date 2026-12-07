@@ -1,9 +1,10 @@
 # Administrator sign-in: public OIDC SPA settings
 
 **Status:** configuration guide for an operator-supplied identity provider. This repository
-ships **no** provider registration, client ID or issuer. Administrator sign-in stays disabled
-until the settings below are supplied; that disabled state is the intended fail-closed
-default, not a defect.
+ships **no** production provider registration, client ID or issuer. Administrator sign-in stays
+disabled until the settings below are supplied; that disabled state is the intended fail-closed
+default, not a defect. For local development there is a real, loopback-only provider — see
+[§9](#9-local-development-provider).
 
 Read this before editing `.env.local`. Every value here is compiled into the browser bundle.
 
@@ -149,4 +150,58 @@ bar or history.
 - Never disable a server-side MFA or audience requirement to make a sign-in work.
 - Never copy a client ID from another environment. Register this deployment.
 - While no real provider is configured, sign-in must stay unavailable. A working-looking
-  sign-in against placeholder values is worse than a clearly disabled one.
+  sign-in against placeholder values is worse than a clearly disabled one. A loopback provider
+  that really signs tokens (§9) is not a placeholder; invented production values are.
+
+## 9. Local development provider
+
+The repository ships a real OpenID Provider for local development, so the sign-in path can be
+exercised end to end without an ODEI ID registration:
+
+```bash
+npm run dev:oidc     # terminal 1 — http://127.0.0.1:9400
+npm run dev          # terminal 2 — http://localhost:5173
+npm run verify:oidc -- --mode development
+```
+
+`.env.development.local` holds the matching SPA settings — not `.env.local`, which every mode
+loads and which would make `npm test` see a configured provider. It is git-ignored on purpose:
+those values describe one machine's loopback issuer and must never travel to another
+environment.
+
+What the provider is:
+
+- A genuine RS256 issuer — discovery document, JWKS, Authorization Code + PKCE (S256), one-time
+  codes, `acr`/`amr`/`auth_time` claims. Tokens it issues verify against
+  `server/adapters/oidc-authentication.mjs` with no bypass.
+- Loopback only: it binds `127.0.0.1`, rejects any other `Host`, and refuses redirect URIs that
+  are not loopback, so it cannot act as an open redirector.
+- Development only: it exits when `NODE_ENV=production`, and its RSA key is generated fresh at
+  every start — nothing is written to disk, and tokens stop verifying when it stops.
+
+Defaults you can override with environment variables: `OIDC_DEV_ISSUER_PORT` (9400),
+`OIDC_DEV_CLIENT_ID` (`odei-admin-dev`), `OIDC_DEV_AUDIENCE` (`urn:odei:admin-api`),
+`OIDC_DEV_SUBJECT` (`odei-dev-admin`), `OIDC_DEV_EMAIL` (`dev-admin@odei.local`).
+
+Point the API server at the same issuer in the shell that runs it:
+
+```bash
+OIDC_ISSUER=http://127.0.0.1:9400 \
+OIDC_AUDIENCE=urn:odei:admin-api \
+OIDC_JWKS_URL=http://127.0.0.1:9400/jwks \
+OIDC_REQUIRED_ACR=urn:odei:mfa \
+OIDC_ALLOW_INSECURE_LOOPBACK=1 \
+npm run start:server
+```
+
+`OIDC_ALLOW_INSECURE_LOOPBACK=1` is the only way an `http:` issuer is accepted, it only ever
+permits loopback hostnames, and it is ignored when `NODE_ENV=production`. Without it the server
+rejects the issuer with *must use the same trusted HTTPS origin* — which is the correct
+answer for every other issuer.
+
+The signing-in subject (`odei-dev-admin`) still needs a row in `control_plane.admin_users` with
+that `external_subject`, plus a role assignment, before any privileged route will authorize it.
+Signing in proves identity; it never grants access.
+
+This provider carries no production authority and is not an ODEI ID registration. Replace it
+with a real tenant registration (§2) before deploying anywhere.

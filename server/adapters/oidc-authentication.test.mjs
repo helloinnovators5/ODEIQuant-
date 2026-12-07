@@ -286,6 +286,43 @@ describe("OIDC MFA bearer authenticator", () => {
       }),
     ).toThrow("trusted HTTPS origin");
 
+    // The loopback exception is opt-in, never implicit.
+    expect(() =>
+      createOidcBearerAuthenticator({
+        issuer: "http://127.0.0.1:9400",
+        audience,
+        jwksUrl: "http://127.0.0.1:9400/jwks",
+        requiredAcr: "mfa",
+        pool: { query: async () => ({ rows: [] }) },
+        jwks,
+      }),
+    ).toThrow("trusted HTTPS origin");
+
+    // Opted in, it still refuses a non-loopback host over plain HTTP.
+    expect(() =>
+      createOidcBearerAuthenticator({
+        issuer: "http://identity.example.test",
+        audience,
+        jwksUrl: "http://identity.example.test/jwks",
+        requiredAcr: "mfa",
+        allowInsecureLoopback: true,
+        pool: { query: async () => ({ rows: [] }) },
+        jwks,
+      }),
+    ).toThrow("trusted HTTPS origin");
+
+    expect(() =>
+      createOidcBearerAuthenticator({
+        issuer: "http://127.0.0.1:9400",
+        audience,
+        jwksUrl: "http://127.0.0.1:9400/jwks",
+        requiredAcr: "mfa",
+        allowInsecureLoopback: true,
+        pool: { query: async () => ({ rows: [] }) },
+        jwks,
+      }),
+    ).not.toThrow();
+
     expect(() =>
       createOidcBearerAuthenticator({
         issuer,

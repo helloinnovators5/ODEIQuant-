@@ -1,6 +1,13 @@
 import { createRemoteJWKSet, jwtVerify } from "jose";
 
-function validateConfig({ issuer, audience, jwksUrl, requiredAcr, requiredAmr }) {
+const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+function isTrustedIssuerUrl(url, allowInsecureLoopback) {
+  if (url.protocol === "https:") return true;
+  return allowInsecureLoopback && url.protocol === "http:" && LOOPBACK_HOSTS.has(url.hostname);
+}
+
+function validateConfig({ issuer, audience, jwksUrl, requiredAcr, requiredAmr, allowInsecureLoopback }) {
   if (
     typeof issuer !== "string" ||
     issuer.length < 1 ||
@@ -27,8 +34,8 @@ function validateConfig({ issuer, audience, jwksUrl, requiredAcr, requiredAmr })
   }
 
   if (
-    issuerUrl.protocol !== "https:" ||
-    jwks.protocol !== "https:" ||
+    !isTrustedIssuerUrl(issuerUrl, allowInsecureLoopback) ||
+    !isTrustedIssuerUrl(jwks, allowInsecureLoopback) ||
     issuerUrl.username ||
     issuerUrl.password ||
     issuerUrl.search ||
@@ -86,12 +93,20 @@ export function createOidcBearerAuthenticator({
   jwksUrl,
   requiredAcr,
   requiredAmr = [],
+  allowInsecureLoopback = false,
   pool,
   jwks,
   clockToleranceSeconds = 5,
   maxTokenLifetimeSeconds = 3_600,
 } = {}) {
-  const config = validateConfig({ issuer, audience, jwksUrl, requiredAcr, requiredAmr });
+  const config = validateConfig({
+    issuer,
+    audience,
+    jwksUrl,
+    requiredAcr,
+    requiredAmr,
+    allowInsecureLoopback,
+  });
   if (!pool || typeof pool.query !== "function") {
     throw new Error("A PostgreSQL pool with query() is required for OIDC administrator lookup.");
   }
