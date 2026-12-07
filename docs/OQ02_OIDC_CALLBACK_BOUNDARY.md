@@ -1,27 +1,28 @@
 # OQ-02 — OIDC authorization-code callback boundary
 
-**Status:** Provider-neutral callback orchestration and security tests implemented on a draft feature branch. This is not a complete login integration or OQ-02 acceptance.
+**Status:** Provider-neutral callback, transaction-store, confidential code-exchange and browser-route foundations are implemented on the OQ-02 feature branch. This is not a configured ODEI ID integration or OQ-02 acceptance.
 
-## Implemented boundary
+## Implemented security chain
 
-`server/adapters/admin-oidc-callback.mjs` composes three injected, security-critical adapters:
+1. The PostgreSQL OIDC transaction store generates independent random state, nonce and PKCE verifier; persists only the SHA-256 state hash and KMS-authenticated nonce/verifier ciphertext; pins issuer and redirect URI; expires and atomically consumes state once; and writes append-only audit events.
+2. The confidential OIDC code-exchange client exchanges the authorization code using the PKCE verifier and injected client-secret provider, verifies RS256 ID-token signature and issuer/audience/azp/exp/iat/nonce/auth_time/ACR/AMR claims, and maps the subject to exactly one active administrator.
+3. The callback consumes the transaction before token exchange, verifies issuer/nonce again, and sends only verified identity metadata to the session bootstrap.
+4. Login/runtime composition adapters connect the transaction store, verifier and session bootstrap. The server runtime accepts an explicit login factory.
+5. HTTP routes bind state to a host-only HttpOnly cookie, set an opaque HttpOnly session cookie and a session-bound CSRF cookie, enforce the CSRF header on logout, revoke the current session and clear cookies.
 
-1. A durable transaction store whose `consumeState` operation atomically consumes a persisted one-time state record and returns the PKCE verifier, nonce, trusted issuer, fixed redirect URI and expiry.
-2. A trusted OIDC client whose `exchangeAndVerify` operation exchanges the authorization code and cryptographically validates the ID token (signature, issuer, audience/authorized party, expiry/issued-at, nonce, authentication time and configured MFA policy).
-3. The existing session bootstrap, which creates an opaque host-only Secure/HttpOnly/SameSite cookie and returns the session-bound CSRF token.
+No provider tokens are returned to the browser or persisted. Raw state, nonce and PKCE verifier are not stored in the database. The callback path, redirect URI, authorization origin and outbound token/JWKS origins are pinned to explicit configuration.
 
-The callback boundary hashes state before lookup, rejects duplicate/malformed state and code parameters, rejects untrusted request origins, pins issuers and the redirect URI to server configuration, enforces transaction expiry and PKCE verifier shape, checks the verified issuer and nonce again before session creation, and returns no-store responses with sanitized errors. It never accepts an ID/access token from the browser or returns provider tokens.
+## Verification
 
-## Tests
+Vitest tests cover transaction generation/replay/tampering, OIDC code exchange and claim verification, runtime composition, browser state binding, session/CSRF cookie delivery, logout revocation, origin handling and failure sanitization. PostgreSQL CI verifies migration 009, concurrent one-time consumption, audit persistence and immutable transaction records.
 
-The accompanying Vitest suite covers successful code/PKCE/nonce binding, state hashing and one-time consume invocation, wrong method/path/origin, duplicate parameters, provider error responses, missing transactions, issuer/nonce mismatch, sanitized adapter failures and unsafe configuration.
+## Remaining OQ-02 acceptance gates
 
-## Explicit remaining gates
+- Configure the approved ODEI ID issuer, client ID, authorization/token/JWKS endpoints, exact redirect URI and MFA policy.
+- Supply concrete, approved KMS and client-secret providers with rotation, access policies and monitoring.
+- Inject the configured login factory in the deployed runtime; the default service entrypoint does not enable browser login.
+- Validate same-origin SPA/API deployment and real-provider login, callback, MFA, session, CSRF and logout flows in a controlled tenant.
+- Implement passkey enrollment/recovery, refresh-token policy if approved, ABAC, delegated permissions and scoped API-credential lifecycle.
+- Complete independent security review and deployment acceptance.
 
-- PostgreSQL-backed transaction storage is now implemented on a separate feature branch with migration 009, KMS-authenticated nonce/PKCE ciphertext, hash-only state persistence, expiry, atomic one-time consumption and append-only audit. See [OQ02_PERSISTENT_OIDC_TRANSACTIONS.md](OQ02_PERSISTENT_OIDC_TRANSACTIONS.md). It still requires a configured concrete KMS adapter and is not wired into runtime.
-- Implement the configured OIDC authorization initiation and token-exchange/ID-token verifier. The existing bearer JWT authenticator is not an authorization-code client and must not be repurposed as one.
-- Wire the callback into the HTTP server with strict request parsing, no-store response handling and session cookie delivery; wire a browser-safe CSRF bootstrap/delivery path.
-- Configure a real ODEI ID issuer, client ID, redirect URI, MFA policy, secret handling and trusted origins. No provider identity, credentials or endpoints are assumed by this branch.
-- Add end-to-end tests against a controlled OIDC provider, database concurrency/replay tests, security review and deployed runtime evidence.
-
-The adapter is deliberately not exposed as a production route until the durable transaction store and cryptographic OIDC client are present. OQ-02 remains incomplete and all module acceptance remains evidence-gated.
+OQ-02 remains In progress, not Verified built. No external or production database migration or deployment has been performed.
