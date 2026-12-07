@@ -12,11 +12,36 @@ BEGIN
   IF missing_or_invalid <> 0 THEN
     RAISE EXCEPTION 'migration checksum ledger has % missing or invalid entries', missing_or_invalid;
   END IF;
-  IF (SELECT count(*) FROM control_plane.schema_migrations) <> 10 THEN
-    RAISE EXCEPTION 'expected exactly ten recorded migrations';
+  IF (SELECT count(*) FROM control_plane.schema_migrations) <> 11 THEN
+    RAISE EXCEPTION 'expected exactly eleven recorded migrations';
   END IF;
 END;
 $checksum_ledger$;
+
+DO $domain_event_schema$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.tables
+     WHERE table_schema = 'control_plane' AND table_name = 'domain_events'
+  ) THEN
+    RAISE EXCEPTION 'append-only domain event table is missing';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_trigger
+     WHERE tgrelid = 'control_plane.domain_events'::regclass
+       AND tgname = 'domain_events_active_membership_guard' AND NOT tgisinternal
+  ) THEN
+    RAISE EXCEPTION 'domain event active membership guard is missing';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_trigger
+     WHERE tgrelid = 'control_plane.domain_events'::regclass
+       AND tgname = 'domain_events_append_only' AND NOT tgisinternal
+  ) THEN
+    RAISE EXCEPTION 'domain event append-only guard is missing';
+  END IF;
+END;
+$domain_event_schema$;
 
 DO $oidc_transaction_schema$
 BEGIN
@@ -471,5 +496,75 @@ BEGIN
   END;
 END;
 $do_13$;
+
+-- Domain events require an active membership and are immutable after append.
+INSERT INTO control_plane.domain_events
+  (event_id, event_type, event_version, aggregate_type, aggregate_id,
+   tenant_id, workspace_id, actor_id, membership_id, correlation_id,
+   occurred_at, payload, payload_sha256)
+VALUES
+  ('00000000-0000-4000-8000-000000000130',
+   'core.workspace.updated', 1, 'Workspace',
+   '00000000-0000-4000-8000-000000000110',
+   '00000000-0000-4000-8000-000000000100',
+   '00000000-0000-4000-8000-000000000110',
+   '00000000-0000-4000-8000-000000000010',
+   '00000000-0000-4000-8000-000000000120',
+   '00000000-0000-4000-8000-000000000131',
+   now(), '{"source":"schema-test"}'::jsonb, repeat('a', 64));
+
+DO $domain_event_immutability$
+BEGIN
+  BEGIN
+    UPDATE control_plane.domain_events
+       SET event_type = 'core.workspace.tampered'
+     WHERE event_id = '00000000-0000-4000-8000-000000000130';
+    RAISE EXCEPTION 'domain event update was allowed';
+  EXCEPTION WHEN SQLSTATE '55000' THEN
+    NULL;
+  END;
+  BEGIN
+    DELETE FROM control_plane.domain_events
+     WHERE event_id = '00000000-0000-4000-8000-000000000130';
+    RAISE EXCEPTION 'domain event deletion was allowed';
+  EXCEPTION WHEN SQLSTATE '55000' THEN
+    NULL;
+  END;
+  BEGIN
+    TRUNCATE control_plane.domain_events;
+    RAISE EXCEPTION 'domain event truncate was allowed';
+  EXCEPTION WHEN SQLSTATE '55000' THEN
+    NULL;
+  END;
+END;
+$domain_event_immutability$;
+
+UPDATE control_plane.tenant_workspace_memberships
+   SET state = 'suspended'
+ WHERE id = '00000000-0000-4000-8000-000000000120';
+
+DO $domain_event_membership_guard$
+BEGIN
+  BEGIN
+    INSERT INTO control_plane.domain_events
+      (event_id, event_type, event_version, aggregate_type, aggregate_id,
+       tenant_id, workspace_id, actor_id, membership_id, correlation_id,
+       occurred_at, payload, payload_sha256)
+    VALUES
+      ('00000000-0000-4000-8000-000000000132',
+       'core.workspace.updated', 1, 'Workspace',
+       '00000000-0000-4000-8000-000000000110',
+       '00000000-0000-4000-8000-000000000100',
+       '00000000-0000-4000-8000-000000000110',
+       '00000000-0000-4000-8000-000000000010',
+       '00000000-0000-4000-8000-000000000120',
+       '00000000-0000-4000-8000-000000000133',
+       now(), '{"source":"must-be-rejected"}'::jsonb, repeat('b', 64));
+    RAISE EXCEPTION 'domain event accepted for suspended membership';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+END;
+$domain_event_membership_guard$;
 
 ROLLBACK;
