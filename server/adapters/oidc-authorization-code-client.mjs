@@ -58,7 +58,7 @@ function validateClaims(payload, {
   }
   if (payload.acr !== undefined && (typeof payload.acr !== "string"
     || payload.acr.length < 1 || payload.acr.length > 256
-    || /[\\u0000-\\u001f\\u007f]/.test(payload.acr))) {
+    || /[\u0000-\u001f\u007f]/.test(payload.acr))) {
     throw new Error("OIDC ID token MFA assurance context is invalid.");
   }
   return Object.freeze({
