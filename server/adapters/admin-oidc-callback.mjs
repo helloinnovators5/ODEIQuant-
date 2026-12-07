@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 
 const STATE = /^[A-Za-z0-9_-]{43}$/;
-const CODE = /^[A-Za-z0-9._~-]{1,2048}$/;
+const CODE = /^[!-~]{1,2048}$/;
 const VERIFIER = /^[A-Za-z0-9._~-]{43,128}$/;
 
 function safeHttpsUrl(value) {
