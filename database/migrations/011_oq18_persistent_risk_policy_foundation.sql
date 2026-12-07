@@ -146,6 +146,6 @@ CREATE TRIGGER risk_policy_events_no_truncate
   FOR EACH STATEMENT EXECUTE FUNCTION control_plane.reject_history_mutation();
 
 INSERT INTO control_plane.schema_migrations (version)
-VALUES ('009_oq18_persistent_risk_policy_foundation');
+VALUES ('011_oq18_persistent_risk_policy_foundation');
 
 COMMIT;

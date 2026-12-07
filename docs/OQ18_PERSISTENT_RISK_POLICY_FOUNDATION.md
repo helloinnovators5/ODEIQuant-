@@ -2,7 +2,7 @@
 
 ## Scope
 
-Migration `009_oq18_persistent_risk_policy_foundation.sql` establishes a tenant/workspace-scoped persistence boundary for risk policy state.
+Migration `011_oq18_persistent_risk_policy_foundation.sql` establishes a tenant/workspace-scoped persistence boundary for risk policy state.
 
 - Every existing and newly created workspace receives an initial policy.
 - Initial state is fail-closed: kill switch enabled, execution disabled, and all numeric limits set to zero.
