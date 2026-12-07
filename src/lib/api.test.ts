@@ -103,7 +103,7 @@ describe("administrative API client fail-closed behavior", () => {
     vi.stubEnv("VITE_API_BASE_URL", "https://api.example.test");
     vi.resetModules();
     const { apiRequest: request } = await import("./api");
-    const csrf = { content: "test-session-csrf-token-123456" };
+    const csrf = { content: "A".repeat(43) };
     vi.stubGlobal("document", { querySelector: vi.fn(() => csrf) });
 
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ accepted: true }), {
