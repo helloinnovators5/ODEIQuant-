@@ -11,7 +11,6 @@ import { createPostgresAdminSessionService } from "./adapters/postgres-admin-ses
 import { createPostgresAdminSessionWorkspaceService } from "./adapters/postgres-admin-session-workspaces.mjs";
 import { createAdminSessionBootstrap } from "./adapters/admin-session-bootstrap.mjs";
 import { createAdminSessionRequestSecurity } from "./adapters/admin-session-request-security.mjs";
-import { readAdminSessionCookie } from "./adapters/admin-session-cookies.mjs";
 
 function parseAllowedOrigins(value = "") {
   if (typeof value !== "string") throw new Error("ADMIN_ALLOWED_ORIGINS must be a comma-separated origin list.");
