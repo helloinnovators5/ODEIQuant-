@@ -20,7 +20,7 @@ The session and CSRF cookies are host-only `__Host-` cookies with `SameSite=Lax`
 
 ## Runtime boundary
 
-`createServerRuntime` accepts an explicit `oidcLogin` integration object only when PostgreSQL, session bootstrap, trusted browser origins and session security are configured. No OIDC client secret, KMS key, issuer, authorization origin or production endpoint is read from guessed defaults. The service entrypoint remains unavailable for browser login until a deployment injects the approved adapters.
+`createServerRuntime` accepts either an explicit `oidcLogin` integration object or a synchronous `oidcLoginFactory`, and only when PostgreSQL, session bootstrap, trusted browser origins and session security are configured. `createAdminOidcRuntimeLogin` composes the PostgreSQL transaction store, injected KMS, confidential OIDC client, injected client-secret provider and session bootstrap. No OIDC client secret, KMS key, issuer, authorization origin or production endpoint is read from guessed defaults. The service entrypoint remains unavailable for browser login until a deployment injects the approved factory and server-only providers.
 
 ## Remaining gates
 
