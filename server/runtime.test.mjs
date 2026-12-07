@@ -122,12 +122,12 @@ describe("server runtime wiring", () => {
 
     expect(runtime.sessionSecurity).toBeDefined();
 
-    const bearerOnly = await fetch(`${baseUrl}/v1/admin/dashboard`, {
+    const bearerOnly = await fetch(`${baseUrl}/v1/admin/configuration/variables`, {
       headers: { authorization: "Bearer trusted-test-principal" },
     });
     expect(bearerOnly.status).toBe(200);
 
-    const cookieAndBearer = await fetch(`${baseUrl}/v1/admin/dashboard`, {
+    const cookieAndBearer = await fetch(`${baseUrl}/v1/admin/configuration/variables`, {
       headers: {
         cookie: "__Host-odei_admin_session=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
         authorization: "Bearer trusted-test-principal",
