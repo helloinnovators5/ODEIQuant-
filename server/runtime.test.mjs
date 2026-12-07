@@ -99,7 +99,7 @@ describe("server runtime wiring", () => {
     expect(lastPool.options.connectionString).toBe("postgres://odei:server-only-secret@127.0.0.1:5432/odei");
     const authenticationFailureEvents = lastPool.events.filter((event) =>
       event.sql.includes("INSERT INTO control_plane.audit_events")
-      && event.values[2] === "admin.authentication.unavailable");
+      && event.values[2] === "admin.authentication.failed");
     // Both the cookie-bearing request and the subsequent cookie-free request
     // fail closed and produce their own audit record.
     expect(authenticationFailureEvents).toHaveLength(2);
