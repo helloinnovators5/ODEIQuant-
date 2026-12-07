@@ -50,7 +50,7 @@ function validateClaims(payload, {
     throw new Error("OIDC ID token MFA assurance validation failed.");
   }
   const methods = payload.amr === undefined ? [] : payload.amr;
-  if (!Array.isArray(methods)
+  if (!Array.isArray(methods) || methods.length > 10
     || methods.some(value => typeof value !== "string" || value.length < 1
       || value.length > 80 || /[\\u0000-\\u001f\\u007f]/.test(value))
     || !requiredAmr.every(method => methods.includes(method))) {
@@ -61,10 +61,12 @@ function validateClaims(payload, {
     || /[\u0000-\u001f\u007f]/.test(payload.acr))) {
     throw new Error("OIDC ID token MFA assurance context is invalid.");
   }
+  const mfaContext = `${payload.acr ?? "urn:odei:mfa:amr"};${[...methods].sort().join(",")}`;
+  if (mfaContext.length > 256) throw new Error("OIDC ID token MFA context is too large.");
   return Object.freeze({
     subject: payload.sub,
     authTime: payload.auth_time,
-    mfaContext: `${payload.acr ?? "urn:odei:mfa:amr"};${[...methods].sort().join(",")}`,
+    mfaContext,
   });
 }
 
@@ -181,7 +183,7 @@ export function createOidcAuthorizationCodeClient({
     || /[\u0000-\u001f\u007f]/.test(requiredAcr))) {
     throw new Error("OIDC required ACR policy is invalid.");
   }
-  if (!Array.isArray(requiredAmr) || requiredAmr.some(value =>
+  if (!Array.isArray(requiredAmr) || requiredAmr.length > 10 || requiredAmr.some(value =>
     typeof value !== "string" || value.length < 1 || value.length > 80
     || /[\u0000-\u001f\u007f]/.test(value))) {
     throw new Error("OIDC required AMR policy is invalid.");

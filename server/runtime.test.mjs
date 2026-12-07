@@ -203,6 +203,17 @@ describe("server runtime wiring", () => {
     expect(lastPool.events[0].values[4]).toBe("denied");
   });
 
+  it("requires an explicitly injected OIDC login adapter to have database-backed browser session security", () => {
+    expect(() => createServerRuntime({
+      env: {},
+      oidcLogin: {
+        beginLogin: async () => ({}),
+        callback: { handle: async () => ({ status: 401 }) },
+        authorizationOrigins: ["https://identity.example.test"],
+      },
+    })).toThrow(/requires PostgreSQL, session security/);
+  });
+
   it("validates exact browser origins and rejects wildcard or insecure remote origins", () => {
     expect(() => createServerRuntime({
       env: { ADMIN_ALLOWED_ORIGINS: "*" },

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createAdminServer } from "./app.mjs";
 
 let server;
@@ -444,4 +444,216 @@ describe("administrative HTTP foundation", () => {
     expect(allowed.headers.get("access-control-allow-origin")).toBe("https://admin.odeiquant.example");
     expect(allowed.headers.get("access-control-allow-credentials")).toBe("true");
   });
+  it("starts OIDC login with a browser-bound HttpOnly state cookie and a pinned authorization origin", async () => {
+    const state = Buffer.alloc(32, 1).toString("base64url");
+    const nonce = Buffer.alloc(32, 2).toString("base64url");
+    const challenge = Buffer.alloc(32, 3).toString("base64url");
+    const params = new URLSearchParams({
+      response_type: "code",
+      client_id: "odei-admin",
+      redirect_uri: "https://admin.odeiquant.example/v1/auth/oidc/callback",
+      scope: "openid",
+      state,
+      nonce,
+      code_challenge: challenge,
+      code_challenge_method: "S256",
+    });
+    const events = [];
+    await start({
+      allowedOrigins: ["https://admin.odeiquant.example"],
+      auditWriter: { write: async event => { events.push(event); } },
+      oidcLogin: {
+        authorizationOrigins: ["https://identity.example.test"],
+        redirectUri: "https://admin.odeiquant.example/v1/auth/oidc/callback",
+        beginLogin: async () => ({
+          state,
+          authorizationUrl: `https://identity.example.test/authorize?${params}`,
+          expiresAt: new Date(Date.now() + 300_000).toISOString(),
+        }),
+      },
+    });
+    const response = await fetch(`${baseUrl}/v1/auth/oidc/start`, {
+      redirect: "manual",
+      headers: { Origin: "https://admin.odeiquant.example" },
+    });
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe(`https://identity.example.test/authorize?${params}`);
+    const cookies = response.headers.getSetCookie();
+    expect(cookies.some(value => value.startsWith(`__Host-odei_oidc_state=${state};`))).toBe(true);
+    expect(cookies.some(value => value.includes("HttpOnly") && value.includes("Secure") && value.includes("SameSite=Lax"))).toBe(true);
+    expect(events[0].action).toBe("admin.oidc.login.started");
+  });
+
+  it("rejects duplicate OIDC authorization parameters before redirecting the browser", async () => {
+    const state = Buffer.alloc(32, 11).toString("base64url");
+    const nonce = Buffer.alloc(32, 12).toString("base64url");
+    const challenge = Buffer.alloc(32, 13).toString("base64url");
+    const params = new URLSearchParams({
+      response_type: "code", client_id: "odei-admin",
+      redirect_uri: "https://admin.odeiquant.example/v1/auth/oidc/callback",
+      scope: "openid", state, nonce, code_challenge: challenge,
+      code_challenge_method: "S256",
+    });
+    params.append("nonce", Buffer.alloc(32, 14).toString("base64url"));
+    await start({
+      allowedOrigins: ["https://admin.odeiquant.example"],
+      oidcLogin: {
+        authorizationOrigins: ["https://identity.example.test"],
+        redirectUri: "https://admin.odeiquant.example/v1/auth/oidc/callback",
+        beginLogin: async () => ({
+          state, authorizationUrl: `https://identity.example.test/authorize?${params}`,
+          expiresAt: new Date(Date.now() + 300_000).toISOString(),
+        }),
+      },
+    });
+    const response = await fetch(`${baseUrl}/v1/auth/oidc/start`, { redirect: "manual" });
+    expect(response.status).toBe(503);
+    expect(response.headers.get("location")).toBeNull();
+  });
+
+  it("rejects an OIDC authorization redirect outside the configured provider origin", async () => {
+    const state = Buffer.alloc(32, 4).toString("base64url");
+    await start({
+      allowedOrigins: ["https://admin.odeiquant.example"],
+      oidcLogin: {
+        authorizationOrigins: ["https://identity.example.test"],
+        beginLogin: async () => ({
+          state,
+          authorizationUrl: `https://attacker.example/authorize?state=${state}&response_type=code&code_challenge_method=S256&nonce=${state}&code_challenge=${state}`,
+          expiresAt: new Date(Date.now() + 300_000).toISOString(),
+        }),
+      },
+    });
+    const response = await fetch(`${baseUrl}/v1/auth/oidc/start`, { redirect: "manual" });
+    expect(response.status).toBe(503);
+    expect(response.headers.get("location")).toBeNull();
+  });
+
+  it("binds OIDC callback to the initiating browser cookie and issues session plus readable CSRF cookies", async () => {
+    const state = Buffer.alloc(32, 5).toString("base64url");
+    const csrf = Buffer.alloc(32, 6).toString("base64url");
+    const sessionId = Buffer.alloc(32, 7).toString("base64url");
+    let callbackRequest;
+    const events = [];
+    await start({
+      allowedOrigins: ["https://admin.odeiquant.example"],
+      auditWriter: { write: async event => { events.push(event); } },
+      oidcLogin: {
+        authorizationOrigins: ["https://identity.example.test"],
+        beginLogin: async () => ({}),
+        callback: {
+          handle: async request => {
+            callbackRequest = request;
+            return {
+              status: 200,
+              headers: {
+                "set-cookie": `__Host-odei_admin_session=${sessionId}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=3600`,
+              },
+              body: {
+                csrfToken: csrf,
+                expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+                redirectTo: "/admin",
+              },
+            };
+          },
+        },
+      },
+    });
+    const response = await fetch(`${baseUrl}/v1/auth/oidc/callback?state=${state}&code=authorization-code`, {
+      redirect: "manual",
+      headers: {
+        Origin: "https://identity.example.test",
+        Cookie: `__Host-odei_oidc_state=${state}`,
+      },
+    });
+    expect(response.status).toBe(303);
+    expect(response.headers.get("location")).toBe("/admin");
+    expect(callbackRequest.headers.origin).toBeUndefined();
+    const cookies = response.headers.getSetCookie();
+    expect(cookies.some(value => value.startsWith(`__Host-odei_admin_session=${sessionId};`))).toBe(true);
+    expect(cookies.some(value => value.startsWith(`__Host-odei_admin_csrf=${csrf};`) && !value.includes("HttpOnly"))).toBe(true);
+    expect(cookies.some(value => value.startsWith("__Host-odei_oidc_state=;"))).toBe(true);
+    expect(events[0].action).toBe("admin.oidc.callback.succeeded");
+  });
+
+  it("rejects missing or mismatched browser state before invoking the OIDC callback", async () => {
+    const state = Buffer.alloc(32, 8).toString("base64url");
+    const callback = vi.fn(async () => ({ status: 200 }));
+    await start({
+      auditWriter: { write: async () => ({}) },
+      oidcLogin: {
+        authorizationOrigins: ["https://identity.example.test"],
+        beginLogin: async () => ({}),
+        callback: { handle: callback },
+      },
+    });
+    const response = await fetch(`${baseUrl}/v1/auth/oidc/callback?state=${state}&code=authorization-code`, {
+      redirect: "manual",
+      headers: { Cookie: `__Host-odei_oidc_state=${Buffer.alloc(32, 9).toString("base64url")}` },
+    });
+    expect(response.status).toBe(401);
+    expect(callback).not.toHaveBeenCalled();
+    expect(response.headers.getSetCookie().some(value => value.startsWith("__Host-odei_oidc_state=;"))).toBe(true);
+  });
+
+  it("revokes an administrative session on logout only after origin and CSRF verification", async () => {
+    const calls = [];
+    await start({
+      allowedOrigins: ["https://admin.odeiquant.example"],
+      sessionSecurity: {
+        authenticate: async () => ({ adminUserId: "00000000-0000-4000-8000-000000000051" }),
+        verifyMutationCsrf: async request => request.headers["x-odei-csrf-token"] === Buffer.alloc(32, 10).toString("base64url"),
+        revokeCurrentSession: async principal => { calls.push(principal); return true; },
+      },
+      auditWriter: { write: async event => { calls.push(event); } },
+    });
+    const csrf = Buffer.alloc(32, 10).toString("base64url");
+    const response = await fetch(`${baseUrl}/v1/auth/logout`, {
+      method: "POST",
+      headers: {
+        Origin: "https://admin.odeiquant.example",
+        Cookie: "__Host-odei_admin_session=opaque",
+        "X-ODEI-CSRF-Token": csrf,
+      },
+    });
+    expect(response.status).toBe(204);
+    expect(calls.some(value => value.action === "admin.session.logout.succeeded")).toBe(true);
+    const cookies = response.headers.getSetCookie();
+    expect(cookies.some(value => value.startsWith("__Host-odei_admin_session=;"))).toBe(true);
+    expect(cookies.some(value => value.startsWith("__Host-odei_admin_csrf=;"))).toBe(true);
+  });
+
+  it("does not revoke sessions when logout CSRF validation fails", async () => {
+    const revoke = vi.fn(async () => true);
+    await start({
+      allowedOrigins: ["https://admin.odeiquant.example"],
+      sessionSecurity: {
+        authenticate: async () => ({ adminUserId: "00000000-0000-4000-8000-000000000051" }),
+        verifyMutationCsrf: async () => false,
+        revokeCurrentSession: revoke,
+      },
+    });
+    const response = await fetch(`${baseUrl}/v1/auth/logout`, {
+      method: "POST",
+      headers: { Origin: "https://admin.odeiquant.example", Cookie: "__Host-odei_admin_session=opaque" },
+    });
+    expect(response.status).toBe(403);
+    expect(revoke).not.toHaveBeenCalled();
+  });
+
+  it("allows only the explicit logout POST preflight and CSRF header", async () => {
+    await start({ allowedOrigins: ["https://admin.odeiquant.example"] });
+    const response = await fetch(`${baseUrl}/v1/auth/logout`, {
+      method: "OPTIONS",
+      headers: {
+        Origin: "https://admin.odeiquant.example",
+        "Access-Control-Request-Method": "POST",
+        "Access-Control-Request-Headers": "x-odei-csrf-token",
+      },
+    });
+    expect(response.status).toBe(204);
+    expect(response.headers.get("access-control-allow-methods")).toBe("POST, OPTIONS");
+    expect(response.headers.get("access-control-allow-headers")).toContain("X-ODEI-CSRF-Token");
+  });
+
 });
