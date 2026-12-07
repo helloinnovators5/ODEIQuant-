@@ -1,7 +1,7 @@
 # ODEI Quant — Current Implementation Status
 
 **Repository:** `helloinnovators5/ODEIQuant-`  
-**Branch snapshot:** `feat/oq01-session-bound-workspace-selection` (stacked under PR #68; not merged to `main`)  
+**Branch snapshot:** `feat/oq01-workspace-context-http-integration` (stacked under PR #68; not merged to `main`)  
 **Status type:** Repository-verified feature-branch snapshot; not a production-readiness declaration.
 
 ## Source-of-truth requirements
