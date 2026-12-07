@@ -74,6 +74,29 @@ export function createCoreRequestContext({
   return context;
 }
 
+/**
+ * Attach a fresh, branded tenant context to an authenticated request.
+ * The selected workspace comes only from trusted session state; membership,
+ * tenant and role are re-resolved from the database on every invocation.
+ */
+export async function attachCoreRequestContext(request, principal, resolveTenantWorkspace) {
+  if (!request || typeof request !== "object") {
+    throw new TypeError("An HTTP request object is required.");
+  }
+  if (!principal || typeof principal !== "object" || Array.isArray(principal)
+    || principal.selectedWorkspaceId === null || principal.selectedWorkspaceId === undefined) {
+    request.coreContext = null;
+    return null;
+  }
+  const context = await createCoreRequestContextForWorkspace({
+    principal,
+    workspaceId: principal.selectedWorkspaceId,
+    resolveTenantWorkspace,
+  });
+  request.coreContext = context;
+  return context;
+}
+
 /** Require a request context that was branded by the verified membership resolver. */
 export function requireCoreRequestContext(request) {
   const context = request?.coreContext;
