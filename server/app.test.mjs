@@ -484,6 +484,33 @@ describe("administrative HTTP foundation", () => {
     expect(events[0].action).toBe("admin.oidc.login.started");
   });
 
+  it("rejects duplicate OIDC authorization parameters before redirecting the browser", async () => {
+    const state = Buffer.alloc(32, 11).toString("base64url");
+    const nonce = Buffer.alloc(32, 12).toString("base64url");
+    const challenge = Buffer.alloc(32, 13).toString("base64url");
+    const params = new URLSearchParams({
+      response_type: "code", client_id: "odei-admin",
+      redirect_uri: "https://admin.odeiquant.example/v1/auth/oidc/callback",
+      scope: "openid", state, nonce, code_challenge: challenge,
+      code_challenge_method: "S256",
+    });
+    params.append("nonce", Buffer.alloc(32, 14).toString("base64url"));
+    await start({
+      allowedOrigins: ["https://admin.odeiquant.example"],
+      oidcLogin: {
+        authorizationOrigins: ["https://identity.example.test"],
+        redirectUri: "https://admin.odeiquant.example/v1/auth/oidc/callback",
+        beginLogin: async () => ({
+          state, authorizationUrl: `https://identity.example.test/authorize?${params}`,
+          expiresAt: new Date(Date.now() + 300_000).toISOString(),
+        }),
+      },
+    });
+    const response = await fetch(`${baseUrl}/v1/auth/oidc/start`, { redirect: "manual" });
+    expect(response.status).toBe(503);
+    expect(response.headers.get("location")).toBeNull();
+  });
+
   it("rejects an OIDC authorization redirect outside the configured provider origin", async () => {
     const state = Buffer.alloc(32, 4).toString("base64url");
     await start({
