@@ -85,8 +85,8 @@ describe("server runtime wiring", () => {
         authorization: "Bearer not.a.valid.token",
       },
     });
-    expect(cookieRequest.status).toBe(401);
-    expect((await cookieRequest.json()).error.code).toBe("UNAUTHORIZED");
+    expect(cookieRequest.status).toBe(503);
+    expect((await cookieRequest.json()).error.code).toBe("AUTHENTICATION_UNAVAILABLE");
 
     const ready = await fetch(`${baseUrl}/v1/ready`);
     expect(ready.status).toBe(503);
