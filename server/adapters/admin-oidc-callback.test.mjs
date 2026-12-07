@@ -71,6 +71,17 @@ describe("OIDC authorization-code callback boundary", () => {
     expect(JSON.stringify(result)).not.toContain("authorization-code");
   });
 
+  it("accepts opaque authorization codes containing visible ASCII punctuation", async () => {
+    const { callback, oidcClient } = setup();
+    const code = "authorization+code/opaque==";
+    const query = new URLSearchParams({ state, code }).toString();
+    const result = await callback.handle(request(query));
+    expect(result.status).toBe(200);
+    expect(oidcClient.exchangeAndVerify).toHaveBeenCalledWith({
+      code, codeVerifier, nonce, issuer, redirectUri,
+    });
+  });
+
   it("rejects wrong methods, paths, origins, duplicate parameters and provider error responses", async () => {
     const { callback, transactionStore } = setup();
     expect((await callback.handle({ ...request(), method: "POST" })).status).toBe(405);

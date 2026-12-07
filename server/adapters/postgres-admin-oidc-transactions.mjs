@@ -64,6 +64,7 @@ export function createPostgresAdminOidcTransactionStore(pool, {
   authorizationEndpoint,
   scope = "openid",
   ttlSeconds = DEFAULT_TTL_SECONDS,
+  maxAuthenticationAgeSeconds = 300,
   now = () => Math.floor(Date.now() / 1000),
 } = {}) {
   if (!pool || typeof pool.connect !== "function"
@@ -78,7 +79,8 @@ export function createPostgresAdminOidcTransactionStore(pool, {
   trustedHttpsUrl(redirectUri, "OIDC redirect URI");
   trustedHttpsUrl(authorizationEndpoint, "OIDC authorization endpoint", { allowQuery: true });
   if (!Number.isInteger(ttlSeconds) || ttlSeconds < 60 || ttlSeconds > MAX_TTL_SECONDS
-    || typeof now !== "function"
+    || !Number.isInteger(maxAuthenticationAgeSeconds) || maxAuthenticationAgeSeconds < 60
+    || maxAuthenticationAgeSeconds > 900 || typeof now !== "function"
     || typeof scope !== "string" || !scope.split(" ").includes("openid")
     || /[\u0000-\u001f\u007f]/.test(scope)) {
     throw new Error("OIDC login transaction policy is invalid.");
@@ -149,6 +151,7 @@ export function createPostgresAdminOidcTransactionStore(pool, {
       url.searchParams.set("client_id", clientId);
       url.searchParams.set("redirect_uri", configuredRedirectUri);
       url.searchParams.set("scope", scope);
+      url.searchParams.set("max_age", String(maxAuthenticationAgeSeconds));
       url.searchParams.set("state", state);
       url.searchParams.set("nonce", nonce);
       url.searchParams.set("code_challenge", challenge);
