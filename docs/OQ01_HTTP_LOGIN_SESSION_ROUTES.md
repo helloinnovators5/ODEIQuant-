@@ -14,6 +14,10 @@
 
 `src/lib/api.ts` now reads the browser-bound CSRF cookie (with the existing trusted meta-token fallback), validates its canonical 256-bit base64url shape, and sends `X-ODEI-CSRF-Token` on mutations. This matches the server session-security adapter's header contract.
 
+## Cookie deployment constraint
+
+The session and CSRF cookies are host-only `__Host-` cookies with `SameSite=Lax`. The SPA and API must be deployed same-site so browser requests carry the session cookie. The SPA can read the CSRF cookie directly only when it shares the API host; for a split-subdomain deployment, a trusted CSRF meta-token bootstrap must be supplied to the SPA before enabling browser mutations. Do not broaden cookie Domain scope or weaken SameSite to bypass this constraint. This deployment topology has not yet been verified.
+
 ## Runtime boundary
 
 `createServerRuntime` accepts an explicit `oidcLogin` integration object only when PostgreSQL, session bootstrap, trusted browser origins and session security are configured. No OIDC client secret, KMS key, issuer, authorization origin or production endpoint is read from guessed defaults. The service entrypoint remains unavailable for browser login until a deployment injects the approved adapters.
