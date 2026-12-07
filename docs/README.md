@@ -20,6 +20,7 @@ This folder contains the source blueprint, requirement baselines and engineering
 
 - [Administrator sign-in: public OIDC SPA settings](operations/OIDC_ADMIN_SIGNIN_SETUP.md) — how to register a public SPA client, which server variables must match it, and how to verify both with `npm run verify:oidc` before deploying.
 - [Branch prune runbook](operations/BRANCH_PRUNE_RUNBOOK.md) — approval-gated procedure for reducing the remote branch count. It deletes nothing on its own; every destructive step needs two named people and a hash-bound approval record.
+- [Branch prune record, 2026-12-07](operations/BRANCH_PRUNE_RECORD_2026-12-07.md) — the execution log for the first prune: 61 heads deleted with their tip SHAs, 19 kept and why, and the three runbook defects the run surfaced.
 - [Security policy](../SECURITY.md) — private vulnerability reporting, scope and rules of engagement.
 - [Contributing](../CONTRIBUTING.md) — quality gates, migration rules, API-route rules and review expectations.
 

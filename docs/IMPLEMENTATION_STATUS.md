@@ -73,7 +73,7 @@ The shared MAD summary calculation counts only modules explicitly marked **Verif
 
 Lint policy notes: `noControlCharactersInRegex` is disabled because several security regexes deliberately reject control characters; a single file-scoped override disables `useArrowFunction` in `src/lib/identity-client.test.ts` because the mocked constructors are invoked with `new`. Both are recorded here rather than as comments inside `biome.json`, which must remain strict JSON.
 
-**Known advisory:** `biome lint` reports six `noDescendingSpecificity` warnings against the minified `src/styles.css`. They are non-blocking and are not suppressed; reordering that stylesheet needs visual regression coverage first.
+**Known advisory:** none blocking. `biome lint` reports zero errors and zero warnings across 46 files as of 2026-12-07; the six `noDescendingSpecificity` warnings that previously appeared against the minified `src/styles.css` were fixed at the selector level (zero-specificity `:where()` wrappers plus two rule reorders) rather than suppressed, and each pair was checked against the component rules it could shadow.
 
 ## HTTP contract honesty
 

@@ -48,10 +48,11 @@ npm test                # vitest run: 74 Node + 54 jsdom tests
 npm run build           # tsc -b && vite build
 ```
 
-All five exit `0` on success, so they can be chained in a pre-push hook or a CI step. They
-emit two advisory notes that never fail the gate: `biome lint` reports zero errors and six
-`noDescendingSpecificity` warnings against the minified `src/styles.css`, and `vite build`
-prints bundle-timing detail.
+All five exit `0` on success, so they can be chained in a pre-push hook or a CI step.
+`biome lint` now reports zero errors and zero warnings; the six `noDescendingSpecificity`
+warnings that used to appear against the minified `src/styles.css` were removed by
+expressing the affected selectors at their true specificity rather than suppressing the
+rule. The only remaining advisory is `vite build` printing bundle-timing detail.
 
 `npm run format` rewrites files in place, and `npm run check` runs lint and format
 together — useful as a pre-commit inner loop, but neither belongs in CI because the first

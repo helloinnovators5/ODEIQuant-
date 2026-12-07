@@ -148,8 +148,9 @@ deletes the head branch on merge, and keep pull requests small enough to review.
 Bulk branch removal is **not** a normal cleanup you perform opportunistically. Follow
 [`docs/operations/BRANCH_PRUNE_RUNBOOK.md`](docs/operations/BRANCH_PRUNE_RUNBOOK.md): it
 requires a full clone, an inventory recorded with tip SHAs, two different named approvers,
-and archiving tags before deletion. There were 81 remote heads as of 2026-12-07; a
-one-person sweep is how work gets destroyed.
+and archiving tags before deletion. The backlog reached 81 remote heads by 2026-12-07; the
+first approved prune took it to 20, and [`docs/operations/BRANCH_PRUNE_RECORD_2026-12-07.md`](docs/operations/BRANCH_PRUNE_RECORD_2026-12-07.md)
+lists every deleted tip SHA. A one-person sweep is how work gets destroyed.
 
 ## Documentation claims
 
