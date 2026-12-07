@@ -155,7 +155,15 @@ export function createOidcAuthorizationCodeClient({
     throw new Error("OIDC endpoint origin allowlist is invalid.");
   }
   const tokenUrl = httpsUrl(tokenEndpoint, "OIDC token endpoint", endpointOrigins);
-  const configuredRedirectUri = httpsUrl(redirectUri, "OIDC redirect URI", endpointOrigins).toString();
+  let redirectUrl;
+  try { redirectUrl = new URL(redirectUri); } catch {
+    throw new Error("OIDC redirect URI must be a valid HTTPS URL.");
+  }
+  if (redirectUrl.protocol !== "https:" || redirectUrl.username || redirectUrl.password
+    || redirectUrl.search || redirectUrl.hash || redirectUrl.toString() !== redirectUri) {
+    throw new Error("OIDC redirect URI must be an exact HTTPS callback URL.");
+  }
+  const configuredRedirectUri = redirectUri;
   const jwksUrl = httpsUrl(jwksUri, "OIDC JWKS endpoint", endpointOrigins);
 
   if (typeof clientId !== "string" || clientId.length < 1 || clientId.length > 500
