@@ -7,6 +7,11 @@ import { createOidcBearerAuthenticator } from "./adapters/oidc-authentication.mj
 import { createPostgresConfigurationRegistry } from "./adapters/postgres-configuration.mjs";
 import { createPostgresDemoDataRegistry } from "./adapters/postgres-demo-data.mjs";
 import { createPostgresChangeRequestService } from "./adapters/postgres-change-requests.mjs";
+import { createPostgresAdminSessionService } from "./adapters/postgres-admin-sessions.mjs";
+import { createPostgresAdminSessionWorkspaceService } from "./adapters/postgres-admin-session-workspaces.mjs";
+import { createAdminSessionBootstrap } from "./adapters/admin-session-bootstrap.mjs";
+import { createAdminSessionRequestSecurity } from "./adapters/admin-session-request-security.mjs";
+import { readAdminSessionCookie } from "./adapters/admin-session-cookies.mjs";
 
 function parseAllowedOrigins(value = "") {
   if (typeof value !== "string") throw new Error("ADMIN_ALLOWED_ORIGINS must be a comma-separated origin list.");
@@ -47,6 +52,20 @@ export function createServerRuntime({ env = process.env, authenticate, PoolClass
   const configurationRegistry = pool ? createPostgresConfigurationRegistry(pool) : undefined;
   const demoDataRegistry = pool ? createPostgresDemoDataRegistry(pool) : undefined;
   const changeRequestService = pool ? createPostgresChangeRequestService(pool) : undefined;
+  const sessionService = pool ? createPostgresAdminSessionService(pool) : undefined;
+  const workspaceSelectionService = pool
+    ? createPostgresAdminSessionWorkspaceService(pool)
+    : undefined;
+  const sessionBootstrap = sessionService
+    ? createAdminSessionBootstrap({ sessionService })
+    : undefined;
+  const sessionSecurity = sessionService
+    ? createAdminSessionRequestSecurity({
+      sessionService,
+      workspaceSelectionService,
+      allowedOrigins,
+    })
+    : undefined;
   const authorize = pool ? createPostgresAuthorizer(pool) : undefined;
   const auditWriter = pool ? createPostgresAuditWriter(pool) : undefined;
 
@@ -75,6 +94,19 @@ export function createServerRuntime({ env = process.env, authenticate, PoolClass
       pool,
     })
     : undefined);
+  // Browser sessions take precedence when the dedicated opaque cookie is present.
+  // Bearer OIDC remains available for service clients and existing integrations.
+  // An invalid session cookie never falls back to bearer authentication.
+  const authenticateRequest = sessionSecurity
+    ? async (request) => {
+      const sessionCookie = readAdminSessionCookie(request?.headers?.cookie);
+      if (sessionCookie) return sessionSecurity.authenticate(request);
+      return typeof resolvedAuthenticate === "function"
+        ? resolvedAuthenticate(request)
+        : null;
+    }
+    : resolvedAuthenticate;
+
   const readiness = async () => {
     if (!pool) return false;
     try {
@@ -86,7 +118,7 @@ export function createServerRuntime({ env = process.env, authenticate, PoolClass
   };
 
   const server = createAdminServer({
-    authenticate: resolvedAuthenticate,
+    authenticate: authenticateRequest,
     authorize,
     registry,
     configurationRegistry,
