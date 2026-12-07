@@ -1,3 +1,6 @@
+const IN_PROGRESS_MODULES = new Set(["OQ-01", "OQ-02", "OQ-05", "OQ-07", "OQ-08", "OQ-13", "OQ-18"]);
+const DELIVERY_STATES = new Set(["Not started", "In progress", "Blocked", "In review"]);
+
 const MODULES = [
   ["OQ-01", "Quant Core", [], ["tenant/workspace isolation", "authoritative module registry and versioning", "event contracts and orchestration", "environment and feature-flag boundaries"]],
   ["OQ-02", "Identity & Access", ["OQ-01"], ["ODEI ID trust integration", "MFA/passkey and session lifecycle", "RBAC/ABAC and delegated access", "scoped API credentials and revocation"]],
@@ -32,7 +35,7 @@ export const OQ_MODULE_CATALOG = Object.freeze(MODULES.map(([id, name, dependenc
     dependencies: Object.freeze([...dependencies]),
     acceptanceScope: Object.freeze([...acceptanceScope]),
     workstreamState: "active",
-    deliveryStatus: "Not started",
+    deliveryStatus: IN_PROGRESS_MODULES.has(id) ? "In progress" : "Not started",
   }),
 ));
 
@@ -45,7 +48,7 @@ export function validateOqModuleCatalog(catalog = OQ_MODULE_CATALOG) {
   for (const module of catalog) {
     if (!module || !/^OQ-(0[1-9]|1[0-9]|2[0-4])$/.test(module.id)
       || byId.has(module.id) || typeof module.name !== "string" || module.name.length < 2
-      || module.workstreamState !== "active" || module.deliveryStatus !== "Not started"
+      || module.workstreamState !== "active" || !DELIVERY_STATES.has(module.deliveryStatus)
       || !Array.isArray(module.dependencies) || !Array.isArray(module.acceptanceScope)
       || module.acceptanceScope.length < 3) {
       throw new Error("The ODEI Quant module catalog contains an invalid module workstream.");
