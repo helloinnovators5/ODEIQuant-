@@ -155,7 +155,15 @@ test("PostgreSQL control-plane adapters enforce registry, OIDC, RBAC, audit and 
   publicJwk.alg = "RS256";
   publicJwk.use = "sig";
   const localJwks = createLocalJWKSet({ keys: [publicJwk] });
-  const token = await new SignJWT({ acr: "urn:odei:mfa", amr: ["pwd", "otp"] })
+  // auth_time is what the session bootstrap uses to bound a session's lifetime, so a
+  // bootstrap-capable principal has to carry it. A token without it still verifies, but
+  // reports authTime: null and is refused by the bootstrap rather than given an invented time.
+  const authenticatedAt = Math.floor(Date.now() / 1000);
+  const token = await new SignJWT({
+    acr: "urn:odei:mfa",
+    amr: ["pwd", "otp"],
+    auth_time: authenticatedAt,
+  })
     .setProtectedHeader({ alg: "RS256", kid: "odei-ci-oidc-key" })
     .setIssuer(issuer)
     .setAudience(audience)
@@ -174,7 +182,23 @@ test("PostgreSQL control-plane adapters enforce registry, OIDC, RBAC, audit and 
   assert.deepEqual(await oidcAuthenticate({ headers: { authorization: `Bearer ${token}` } }), {
     subject: "ci-rbac-active-subject",
     adminUserId: userId,
+    issuer,
+    authTime: authenticatedAt,
+    mfaContext: "urn:odei:mfa",
   });
+  const tokenWithoutAuthTime = await new SignJWT({ acr: "urn:odei:mfa", amr: ["pwd", "otp"] })
+    .setProtectedHeader({ alg: "RS256", kid: "odei-ci-oidc-key" })
+    .setIssuer(issuer)
+    .setAudience(audience)
+    .setSubject("ci-rbac-active-subject")
+    .setIssuedAt()
+    .setExpirationTime("5m")
+    .sign(keyPair.privateKey);
+  const withoutAuthTime = await oidcAuthenticate({
+    headers: { authorization: `Bearer ${tokenWithoutAuthTime}` },
+  });
+  assert.equal(withoutAuthTime.authTime, null);
+  assert.equal(withoutAuthTime.mfaContext, "urn:odei:mfa");
   const inactiveToken = await new SignJWT({ acr: "urn:odei:mfa", amr: ["pwd", "otp"] })
     .setProtectedHeader({ alg: "RS256", kid: "odei-ci-oidc-key" })
     .setIssuer(issuer)

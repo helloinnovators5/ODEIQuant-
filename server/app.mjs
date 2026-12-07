@@ -57,6 +57,15 @@ const DEMO_DATA_STATES = new Set([
   "failed",
 ]);
 const ENABLED_DEMO_STATES = new Set(["ready", "hidden", "seeding", "resetting", "removing"]);
+/** Mirrors the `state` enum published for GET /v1/admin/change-requests. */
+const CHANGE_REQUEST_STATES = new Set([
+  "awaiting-approval",
+  "approved",
+  "rejected",
+  "cancelled",
+  "completed",
+  "failed",
+]);
 
 function sendJson(response, status, body, requestId, extraHeaders = {}) {
   response.writeHead(status, {
@@ -1825,8 +1834,33 @@ export function createAdminServer({
         return;
       }
 
+      const requestedState = searchParams.get("state");
+      if (requestedState && !CHANGE_REQUEST_STATES.has(requestedState)) {
+        const recorded = await recordAdminAttempt(
+          auditWriter,
+          principal,
+          pathname,
+          requestId,
+          "admin.change_request.list.invalid_filter",
+          "denied",
+          { filterType: "state" },
+        );
+        if (!recorded) {
+          auditUnavailable(response, requestId, corsHeaders);
+          return;
+        }
+        sendJson(
+          response,
+          400,
+          { error: { code: "INVALID_FILTER", message: "Change-request state filter is invalid." } },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+
       try {
-        const state = searchParams.get("state") || undefined;
+        const state = requestedState || undefined;
         const records = await changeRequestService.listRequests({ state, limit: 100 });
         if (!Array.isArray(records) || records.length > 100) throw new Error("Invalid change-request queue");
         const items = records.map(projectChangeRequestSummary);

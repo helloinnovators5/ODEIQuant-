@@ -13,9 +13,37 @@ function validateSeries(values) {
   }
 }
 
+function validateSignedSeries(values) {
+  if (!Array.isArray(values) || values.length === 0) {
+    throw new TypeError("Derived series must be a non-empty array.");
+  }
+  if (values.some((value) => typeof value !== "number" || !Number.isFinite(value))) {
+    throw new TypeError("Derived series values must be finite numbers.");
+  }
+}
+
 function assertPeriodFits(period, length, label = "period") {
   validatePeriod(period, label);
   if (period > length) throw new RangeError(`${label} cannot exceed the price series length.`);
+}
+
+/**
+ * SMA-seeded exponential smoothing for any finite numeric series.
+ * Unlike the price series, derived indicator series such as the MACD line are
+ * signed, so no positivity rule is applied here.
+ */
+function smoothSeries(values, period) {
+  const result = Array(values.length).fill(null);
+  let seed = 0;
+  for (let index = 0; index < period; index += 1) seed += values[index];
+  let previous = seed / period;
+  result[period - 1] = previous;
+  const alpha = 2 / (period + 1);
+  for (let index = period; index < values.length; index += 1) {
+    previous = values[index] * alpha + previous * (1 - alpha);
+    result[index] = previous;
+  }
+  return result;
 }
 
 /**
@@ -42,17 +70,7 @@ export function simpleMovingAverage(values, period) {
 export function exponentialMovingAverage(values, period) {
   validateSeries(values);
   assertPeriodFits(period, values.length);
-  const result = Array(values.length).fill(null);
-  let seed = 0;
-  for (let index = 0; index < period; index += 1) seed += values[index];
-  let previous = seed / period;
-  result[period - 1] = previous;
-  const alpha = 2 / (period + 1);
-  for (let index = period; index < values.length; index += 1) {
-    previous = values[index] * alpha + previous * (1 - alpha);
-    result[index] = previous;
-  }
-  return result;
+  return smoothSeries(values, period);
 }
 
 /**
@@ -125,7 +143,10 @@ export function movingAverageConvergenceDivergence(
   if (signalPeriod > compactMacd.length) {
     throw new RangeError("signalPeriod cannot exceed the available MACD series length.");
   }
-  const compactSignal = exponentialMovingAverage(compactMacd, signalPeriod);
+  // The MACD line is signed: smooth it directly rather than reapplying the
+  // positive-price rule enforced by exponentialMovingAverage.
+  validateSignedSeries(compactMacd);
+  const compactSignal = smoothSeries(compactMacd, signalPeriod);
   const signal = Array(firstValid).fill(null).concat(compactSignal);
   const histogram = macd.map((value, index) =>
     value === null || signal[index] === null ? null : value - signal[index],

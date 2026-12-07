@@ -44,11 +44,13 @@ list to run before opening a pull request, and the list CI runs.
 npm run typecheck       # tsc -b over src/ and the Vite config
 npm run lint            # biome lint .
 npm run format:check    # biome format . (report only, writes nothing)
-npm test                # vitest run: 74 Node + 54 jsdom tests
+npm run verify:blueprint # guards preserved blueprint numbering and the 39 page boundaries
+npm test                # vitest run: 213 Node + 63 jsdom tests across 36 files
 npm run build           # tsc -b && vite build
+npm audit --audit-level=moderate  # dependency advisory gate
 ```
 
-All five exit `0` on success, so they can be chained in a pre-push hook or a CI step.
+All seven exit `0` on success, so they can be chained in a pre-push hook or a CI step.
 `biome lint` now reports zero errors and zero warnings; the six `noDescendingSpecificity`
 warnings that used to appear against the minified `src/styles.css` were removed by
 expressing the affected selectors at their true specificity rather than suppressing the

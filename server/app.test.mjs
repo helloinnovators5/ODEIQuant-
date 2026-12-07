@@ -416,6 +416,33 @@ describe("administrative HTTP foundation", () => {
     expect(events[0].metadata.returnedCount).toBe(1);
   });
 
+  it("rejects an unknown change-request state filter without querying the queue", async () => {
+    const events = [];
+    let queried = false;
+    await start({
+      auditWriter: {
+        write: async (event) => {
+          events.push(event);
+        },
+      },
+      authenticate: async () => ({ adminUserId: "00000000-0000-4000-8000-000000000051" }),
+      authorize: async (_principal, permission) => permission === "admin:change_request:read",
+      changeRequestService: {
+        listRequests: async () => {
+          queried = true;
+          return [];
+        },
+      },
+    });
+
+    const response = await fetch(`${baseUrl}/v1/admin/change-requests?state=deleted`);
+    expect(response.status).toBe(400);
+    expect((await response.json()).error.code).toBe("INVALID_FILTER");
+    expect(queried).toBe(false);
+    expect(events[0].action).toBe("admin.change_request.list.invalid_filter");
+    expect(events[0].outcome).toBe("denied");
+  });
+
   it("requires the dedicated change-request read permission", async () => {
     await start({
       authenticate: async () => ({ subject: "admin-1" }),

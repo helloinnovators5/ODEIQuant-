@@ -46,10 +46,33 @@ describe("OQ-07 deterministic technical analysis", () => {
     ).toBe(true);
   });
 
+  it("smooths the signed MACD line for falling prices", () => {
+    const result = movingAverageConvergenceDivergence(
+      Array.from({ length: 12 }, (_, index) => 200 - index * 5),
+      { fastPeriod: 3, slowPeriod: 5, signalPeriod: 2 },
+    );
+    expect(result.macd).toEqual([null, null, null, null, -5, -5, -5, -5, -5, -5, -5, -5]);
+    expect(result.signal).toEqual([null, null, null, null, null, -5, -5, -5, -5, -5, -5, -5]);
+    expect(result.histogram).toEqual([null, null, null, null, null, 0, 0, 0, 0, 0, 0, 0]);
+  });
+
+  it("keeps MACD finite when the signed line crosses zero", () => {
+    const result = movingAverageConvergenceDivergence(
+      [100, 102, 99, 103, 98, 104, 97, 105, 96, 106, 95, 107],
+      { fastPeriod: 2, slowPeriod: 4, signalPeriod: 3 },
+    );
+    expect(result.macd.slice(0, 3)).toEqual([null, null, null]);
+    expect(result.signal.slice(0, 5)).toEqual([null, null, null, null, null]);
+    const definedHistogram = result.histogram.slice(5);
+    expect(definedHistogram.length).toBeGreaterThan(0);
+    expect(definedHistogram.every((value) => Number.isFinite(value))).toBe(true);
+  });
+
   it("rejects invalid, non-finite, non-positive and insufficient input", () => {
     expect(() => simpleMovingAverage([], 2)).toThrow();
     expect(() => simpleMovingAverage([1, 2, Number.NaN], 2)).toThrow();
     expect(() => simpleMovingAverage([1, 0, 2], 2)).toThrow();
+    expect(() => exponentialMovingAverage([1, -1, 2], 2)).toThrow();
     expect(() => simpleMovingAverage([1, 2], 3)).toThrow();
     expect(() => relativeStrengthIndex([1, 2], 2)).toThrow();
     expect(() =>

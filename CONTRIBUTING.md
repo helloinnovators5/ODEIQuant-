@@ -44,15 +44,17 @@ Run all of these before opening a pull request. They are the same commands CI ru
 npm run typecheck       # tsc -b over src/ and the Vite config
 npm run lint            # biome lint .
 npm run format:check    # biome format . (no writes)
+npm run verify:blueprint # preserved blueprint numbering and page boundaries
 npm test                # vitest run: server (node) + frontend (jsdom) projects
 npm run build           # production bundle
+npm audit --audit-level=moderate  # dependency advisory gate
 ```
 
 Faster inner loop:
 
 ```bash
 npm run check                       # biome check: lint + format in one pass
-npm run format                      # biome check --write
+npm run format                      # biome format --write .
 npm run test:watch                  # vitest watch
 npx vitest run --project server     # server suites only
 npx vitest run --project frontend   # UI suites only
