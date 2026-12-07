@@ -26,7 +26,7 @@ function getCsrfToken(): string {
   if (typeof document === "undefined") {
     throw new ApiError("Administrative session protection is unavailable. Refresh your authenticated session.", 403);
   }
-  const csrfCookies = document.cookie.split(";")
+  const csrfCookies = (typeof document.cookie === "string" ? document.cookie : "").split(";")
     .map((part) => part.trim())
     .filter((part) => part.startsWith("__Host-odei_admin_csrf="));
   if (csrfCookies.length > 1) {
