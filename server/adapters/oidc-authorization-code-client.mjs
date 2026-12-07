@@ -56,21 +56,25 @@ function validateClaims(payload, {
     || !requiredAmr.every(method => methods.includes(method))) {
     throw new Error("OIDC ID token MFA method validation failed.");
   }
-  if (typeof payload.acr !== "string" || payload.acr.length < 1 || payload.acr.length > 256
-    || /[\u0000-\u001f\u007f]/.test(payload.acr)) {
+  if (payload.acr !== undefined && (typeof payload.acr !== "string"
+    || payload.acr.length < 1 || payload.acr.length > 256
+    || /[\\u0000-\\u001f\\u007f]/.test(payload.acr))) {
     throw new Error("OIDC ID token MFA assurance context is invalid.");
   }
   return Object.freeze({
     subject: payload.sub,
     authTime: payload.auth_time,
-    mfaContext: `${payload.acr};${[...methods].sort().join(",")}`,
+    mfaContext: `${payload.acr ?? "urn:odei:mfa:amr"};${[...methods].sort().join(",")}`,
   });
 }
 
 async function readJsonBounded(response, maximumBytes, label) {
   const contentType = response.headers?.get?.("content-type");
-  if (typeof contentType !== "string"
-    || !/^application\\/(?:json|[a-z0-9.+-]+\\+json)(?:\\s*;|$)/i.test(contentType)) {
+  const mediaType = typeof contentType === "string"
+    ? contentType.split(";")[0].trim().toLowerCase()
+    : "";
+  if (mediaType !== "application/json"
+    && !(mediaType.startsWith("application/") && mediaType.endsWith("+json"))) {
     throw new Error(`${label} response content type is invalid.`);
   }
   const declaredLength = response.headers?.get?.("content-length");
