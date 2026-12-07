@@ -28,10 +28,10 @@ The KMS contract must authenticate the supplied context as AEAD additional authe
 
 ## Remaining acceptance gates
 
-1. Configure an approved KMS/secrets service and implement its concrete adapter, key rotation and availability policy.
-2. The provider-neutral confidential OIDC authorization-code client and ID-token verifier are now implemented in [OQ02_OIDC_CODE_EXCHANGE.md](OQ02_OIDC_CODE_EXCHANGE.md); still configure and pin the approved ODEI ID discovery metadata, endpoints, client ID, MFA policy and secret provider.
-3. Compose the transaction store with the callback and session bootstrap in an HTTP login initiation/callback route; deliver CSRF state safely to the browser and implement logout/revocation.
-4. Configure ODEI ID issuer, client ID, exact redirect URI, allowed origins, MFA policy and deployment secrets.
-5. Run controlled-provider end-to-end tests, security review, deployment and operational acceptance.
+1. Configure an approved KMS/secrets service and implement its concrete authenticated-encryption adapter, key rotation and availability policy.
+2. Configure and pin approved ODEI ID discovery metadata, issuer, client ID, authorization/token/JWKS endpoints, exact redirect URI and MFA policy.
+3. Inject the composed login factory into the deployed runtime using the approved KMS and client-secret providers. The default service entrypoint deliberately leaves browser login disabled.
+4. Validate the same-origin SPA/API deployment and run controlled-provider login, callback, MFA, session, CSRF and logout tests.
+5. Complete independent security review, deployment and operational acceptance.
 
-No live identity-provider endpoint or secret is inferred. The transaction store is not wired to the production runtime and the callback is not exposed as an HTTP route. No database migration has been applied to an external or production database.
+No live identity-provider endpoint or secret is inferred. The transaction store, callback and HTTP routes are available in repository code but are not enabled in a deployed runtime. No database migration has been applied to an external or production database.
