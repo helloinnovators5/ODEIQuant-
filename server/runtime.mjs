@@ -12,7 +12,7 @@ import { createPostgresAdminSessionWorkspaceService } from "./adapters/postgres-
 import { createAdminSessionBootstrap } from "./adapters/admin-session-bootstrap.mjs";
 import { createAdminSessionRequestSecurity } from "./adapters/admin-session-request-security.mjs";
 import { createPostgresTenantWorkspaceResolver } from "./adapters/postgres-tenant-workspaces.mjs";
-import { createCoreRequestContextForWorkspace } from "./modules/core-context.mjs";
+import { attachCoreRequestContext } from "./modules/core-context.mjs";
 
 function parseAllowedOrigins(value = "") {
   if (typeof value !== "string") throw new Error("ADMIN_ALLOWED_ORIGINS must be a comma-separated origin list.");
@@ -147,18 +147,10 @@ export function createServerRuntime({ env = process.env, authenticate, PoolClass
           request.coreContext = null;
           return null;
         }
-        if (principal.selectedWorkspaceId) {
-          try {
-            request.coreContext = await createCoreRequestContextForWorkspace({
-              principal,
-              workspaceId: principal.selectedWorkspaceId,
-              resolveTenantWorkspace: tenantWorkspaceResolver,
-            });
-          } catch {
-            throw new Error("Tenant/workspace request context resolution is unavailable.");
-          }
-        } else {
-          request.coreContext = null;
+        try {
+          await attachCoreRequestContext(request, principal, tenantWorkspaceResolver);
+        } catch {
+          throw new Error("Tenant/workspace request context resolution is unavailable.");
         }
         return principal;
       }
