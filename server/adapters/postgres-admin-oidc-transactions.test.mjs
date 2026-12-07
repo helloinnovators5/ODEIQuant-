@@ -120,7 +120,7 @@ describe("PostgreSQL OIDC authorization transactions", () => {
     const state = new URL(authorizationUrl).searchParams.get("state");
     const stateHash = createHash("sha256").update(state).digest("hex");
     expect(await store.consumeState({ stateHash, now: 1_800_000_301 })).toBeNull();
-    expect(await store.consumeState({ stateHash: "not-a-hash", now: 1_800_000_001 })).toBeNull();
+    await expect(store.consumeState({ stateHash: "not-a-hash", now: 1_800_000_001 })).rejects.toThrow(/lookup input is invalid/);
     expect(() => createPostgresAdminOidcTransactionStore(pool, {
       kms, clientId: "odei-admin", issuer: "http://identity.example.test",
       redirectUri, authorizationEndpoint,
