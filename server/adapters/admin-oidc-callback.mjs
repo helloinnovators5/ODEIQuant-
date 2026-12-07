@@ -8,7 +8,7 @@ function safeHttpsUrl(value) {
   try {
     const parsed = new URL(value);
     return parsed.protocol === "https:" && !parsed.username && !parsed.password
-      && !parsed.hash;
+      && !parsed.search && !parsed.hash;
   } catch {
     return false;
   }
