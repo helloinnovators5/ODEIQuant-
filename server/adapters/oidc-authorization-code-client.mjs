@@ -10,7 +10,7 @@ function httpsUrl(value, label, allowedOrigins) {
     throw new Error(`${label} must be a valid HTTPS URL.`);
   }
   if (parsed.protocol !== "https:" || parsed.username || parsed.password
-    || parsed.hash || !allowedOrigins.has(parsed.origin)) {
+    || parsed.search || parsed.hash || !allowedOrigins.has(parsed.origin)) {
     throw new Error(`${label} is outside the configured HTTPS endpoint allowlist.`);
   }
   return parsed;
@@ -68,6 +68,11 @@ function validateClaims(payload, {
 }
 
 async function readJsonBounded(response, maximumBytes, label) {
+  const contentType = response.headers?.get?.("content-type");
+  if (typeof contentType !== "string"
+    || !/^application\\/(?:json|[a-z0-9.+-]+\\+json)(?:\\s*;|$)/i.test(contentType)) {
+    throw new Error(`${label} response content type is invalid.`);
+  }
   const declaredLength = response.headers?.get?.("content-length");
   if (declaredLength !== null && declaredLength !== undefined
     && (!/^\d+$/.test(declaredLength) || Number(declaredLength) > maximumBytes)) {
@@ -154,7 +159,7 @@ export function createOidcAuthorizationCodeClient({
     || typeof fetchImpl !== "function" || typeof now !== "function") {
     throw new Error("OIDC client, secret provider, fetch and administrator lookup configuration are required.");
   }
-  if ((!requiredAcr || requiredAcr.length === 0) && requiredAmr.length === 0) {
+  if (!Array.isArray(requiredAmr) || ((!requiredAcr || requiredAcr.length === 0) && requiredAmr.length === 0)) {
     throw new Error("OIDC authorization-code client requires an explicit MFA policy.");
   }
   if (requiredAcr !== undefined && (typeof requiredAcr !== "string"
@@ -199,8 +204,10 @@ export function createOidcAuthorizationCodeClient({
       }
       const document = await readJsonBounded(response, MAX_JWKS_RESPONSE_BYTES, "OIDC JWKS");
       if (!Array.isArray(document?.keys) || document.keys.length < 1 || document.keys.length > 20
-        || document.keys.some(key => key?.kty !== "RSA" || key?.use === "enc"
+        || document.keys.some(key => key?.kty !== "RSA" || (key?.use !== undefined && key.use !== "sig")
           || (key?.alg !== undefined && key.alg !== "RS256")
+          || (key?.key_ops !== undefined && (!Array.isArray(key.key_ops)
+            || !key.key_ops.includes("verify") || key.key_ops.includes("sign")) )
           || typeof key?.kid !== "string" || key.kid.length < 1 || key.kid.length > 256)) {
         throw new Error("OIDC signing-key set is invalid.");
       }
