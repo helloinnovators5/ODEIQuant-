@@ -1,3 +1,6 @@
+const IN_PROGRESS_MODULES = new Set(["OQ-01", "OQ-02", "OQ-05", "OQ-07", "OQ-08", "OQ-13", "OQ-18"]);
+const DELIVERY_STATES = new Set(["Not started", "In progress", "Blocked", "In review"]);
+
 const MODULES = [
   [
     "OQ-01",
@@ -265,18 +268,16 @@ const MODULES = [
   ],
 ];
 
-export const OQ_MODULE_CATALOG = Object.freeze(
-  MODULES.map(([id, name, dependencies, acceptanceScope]) =>
-    Object.freeze({
-      id,
-      name,
-      dependencies: Object.freeze([...dependencies]),
-      acceptanceScope: Object.freeze([...acceptanceScope]),
-      workstreamState: "active",
-      deliveryStatus: "Not started",
-    }),
-  ),
-);
+export const OQ_MODULE_CATALOG = Object.freeze(MODULES.map(([id, name, dependencies, acceptanceScope]) =>
+  Object.freeze({
+    id,
+    name,
+    dependencies: Object.freeze([...dependencies]),
+    acceptanceScope: Object.freeze([...acceptanceScope]),
+    workstreamState: "active",
+    deliveryStatus: IN_PROGRESS_MODULES.has(id) ? "In progress" : "Not started",
+  }),
+));
 
 export function validateOqModuleCatalog(catalog = OQ_MODULE_CATALOG) {
   if (!Array.isArray(catalog) || catalog.length !== 24) {
@@ -285,18 +286,11 @@ export function validateOqModuleCatalog(catalog = OQ_MODULE_CATALOG) {
 
   const byId = new Map();
   for (const module of catalog) {
-    if (
-      !module ||
-      !/^OQ-(0[1-9]|1[0-9]|2[0-4])$/.test(module.id) ||
-      byId.has(module.id) ||
-      typeof module.name !== "string" ||
-      module.name.length < 2 ||
-      module.workstreamState !== "active" ||
-      module.deliveryStatus !== "Not started" ||
-      !Array.isArray(module.dependencies) ||
-      !Array.isArray(module.acceptanceScope) ||
-      module.acceptanceScope.length < 3
-    ) {
+    if (!module || !/^OQ-(0[1-9]|1[0-9]|2[0-4])$/.test(module.id)
+      || byId.has(module.id) || typeof module.name !== "string" || module.name.length < 2
+      || module.workstreamState !== "active" || !DELIVERY_STATES.has(module.deliveryStatus)
+      || !Array.isArray(module.dependencies) || !Array.isArray(module.acceptanceScope)
+      || module.acceptanceScope.length < 3) {
       throw new Error("The ODEI Quant module catalog contains an invalid module workstream.");
     }
     byId.set(module.id, module);

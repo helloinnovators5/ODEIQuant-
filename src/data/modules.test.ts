@@ -45,8 +45,10 @@ describe("ODEI Quant module baseline", () => {
       "Institutional & White Label",
     ]);
   });
-  it("does not claim scaffolded modules are built", () => {
-    expect(modules.every((module) => module.status === "Not started")).toBe(true);
+  it("tracks partial implementation without claiming any module is verified built", () => {
+    const inProgress = modules.filter((module) => module.status === "In progress").map((module) => module.id);
+    expect(inProgress).toEqual(["OQ-01", "OQ-02", "OQ-05", "OQ-07", "OQ-08", "OQ-13", "OQ-18"]);
+    expect(modules.every((module) => module.status !== "Verified built")).toBe(true);
   });
   it("provides names and responsibilities for every module", () => {
     expect(modules.every((module) => module.name.trim() && module.responsibility.trim())).toBe(true);

@@ -15,7 +15,7 @@ export const modules: QuantModule[] = [
     name: "Quant Core",
     division: "Platform foundation",
     responsibility: "Orchestration, configuration, tenants, events and module registry",
-    status: "Not started",
+    status: "In progress",
     workstreamState: "active",
   },
   {
@@ -23,7 +23,7 @@ export const modules: QuantModule[] = [
     name: "Identity & Access",
     division: "Platform foundation",
     responsibility: "ODEI ID, MFA, roles, permissions and API credentials",
-    status: "Not started",
+    status: "In progress",
     workstreamState: "active",
   },
   {
@@ -47,7 +47,7 @@ export const modules: QuantModule[] = [
     name: "Market Data Engine",
     division: "Market intelligence",
     responsibility: "Real-time and historical market data",
-    status: "Not started",
+    status: "In progress",
     workstreamState: "active",
   },
   {
@@ -63,7 +63,7 @@ export const modules: QuantModule[] = [
     name: "Technical Analysis",
     division: "Research and strategy",
     responsibility: "Indicators, chart calculations and technical signals",
-    status: "Not started",
+    status: "In progress",
     workstreamState: "active",
   },
   {
@@ -71,7 +71,7 @@ export const modules: QuantModule[] = [
     name: "Quant Research Lab",
     division: "Research and strategy",
     responsibility: "Statistical analysis, experiments and mathematical models",
-    status: "Not started",
+    status: "In progress",
     workstreamState: "active",
   },
   {
@@ -111,7 +111,7 @@ export const modules: QuantModule[] = [
     name: "Backtesting Engine",
     division: "Execution and simulation",
     responsibility: "Historical simulation and performance evaluation",
-    status: "Not started",
+    status: "In progress",
     workstreamState: "active",
   },
   {
@@ -151,7 +151,7 @@ export const modules: QuantModule[] = [
     name: "Risk Management Engine",
     division: "Risk and finance",
     responsibility: "Pre-trade and post-trade limits, kill switches and monitoring",
-    status: "Not started",
+    status: "In progress",
     workstreamState: "active",
   },
   {
