@@ -59,7 +59,10 @@ export function createServerRuntime({ env = process.env, authenticate, PoolClass
   const sessionBootstrap = sessionService
     ? createAdminSessionBootstrap({ sessionService })
     : undefined;
-  const sessionSecurity = sessionService
+  // Browser-session CSRF enforcement is enabled only when an explicit trusted
+  // origin allowlist exists. A session cookie is still authoritative below:
+  // without this configuration it is rejected, never downgraded to bearer auth.
+  const sessionSecurity = sessionService && allowedOrigins.length > 0
     ? createAdminSessionRequestSecurity({
       sessionService,
       workspaceSelectionService,
@@ -97,13 +100,18 @@ export function createServerRuntime({ env = process.env, authenticate, PoolClass
   // Browser sessions take precedence when the dedicated opaque cookie is present.
   // Bearer OIDC remains available for service clients and existing integrations.
   // An invalid session cookie never falls back to bearer authentication.
-  const authenticateRequest = sessionSecurity
+  const authenticateRequest = sessionService
     ? async (request) => {
       const cookieHeader = request?.headers?.cookie;
       const hasSessionCookie = typeof cookieHeader === "string"
         && cookieHeader.split(";").some((part) =>
           part.trim().startsWith("__Host-odei_admin_session="));
-      if (hasSessionCookie) return sessionSecurity.authenticate(request);
+      if (hasSessionCookie) {
+        if (!sessionSecurity) {
+          throw new Error("Administrative browser-session security is not configured.");
+        }
+        return sessionSecurity.authenticate(request);
+      }
       if (typeof resolvedAuthenticate !== "function") {
         throw new Error("Administrative bearer authentication is not configured.");
       }
