@@ -80,6 +80,7 @@ describe("PostgreSQL OIDC authorization transactions", () => {
     expect(url.searchParams.get("code_challenge_method")).toBe("S256");
     expect(url.searchParams.get("code_challenge")).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect(url.searchParams.get("client_id")).toBe("odei-admin");
+    expect(url.searchParams.get("max_age")).toBe("300");
     const row = [...pool.rows.values()][0];
     expect(row.state_hash).toBe(createHash("sha256").update(state).digest("hex"));
     expect(row.state_hash).not.toBe(state);
