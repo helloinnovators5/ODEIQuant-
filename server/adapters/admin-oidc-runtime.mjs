@@ -1,0 +1,82 @@
+import { createAdminOidcLogin } from "./admin-oidc-login.mjs";
+import { createPostgresAdminOidcTransactionStore } from "./postgres-admin-oidc-transactions.mjs";
+import { createOidcAuthorizationCodeClient } from "./oidc-authorization-code-client.mjs";
+
+/**
+ * Build the complete provider-neutral OIDC login integration from already
+ * approved server-only dependencies. This factory deliberately accepts KMS
+ * and client-secret providers as injected capabilities; it never reads,
+ * creates, or guesses secrets, issuer metadata, or deployment endpoints.
+ */
+export function createAdminOidcRuntimeLogin({
+  pool,
+  sessionBootstrap,
+  allowedOrigins = [],
+  kms,
+  clientSecretProvider,
+  issuer,
+  clientId,
+  authorizationEndpoint,
+  tokenEndpoint,
+  jwksUri,
+  redirectUri,
+  authorizationOrigins = [],
+  allowedEndpointOrigins,
+  requiredAcr,
+  requiredAmr = [],
+  ttlSeconds = 300,
+  maxAuthenticationAgeSeconds = 300,
+  timeoutMs = 5_000,
+  fetchImpl = globalThis.fetch,
+  now = () => Math.floor(Date.now() / 1000),
+  callbackPath = "/v1/auth/oidc/callback",
+  redirectTo = "/admin",
+} = {}) {
+  if (!pool || typeof pool.connect !== "function"
+    || typeof pool.query !== "function"
+    || !sessionBootstrap || typeof sessionBootstrap.establish !== "function"
+    || !Array.isArray(allowedOrigins) || allowedOrigins.length < 1
+    || typeof kms?.encrypt !== "function" || typeof kms?.decrypt !== "function"
+    || typeof clientSecretProvider?.getSecret !== "function") {
+    throw new Error("PostgreSQL, session bootstrap, trusted origins, KMS and client-secret providers are required.");
+  }
+
+  const transactionStore = createPostgresAdminOidcTransactionStore(pool, {
+    kms,
+    clientId,
+    issuer,
+    redirectUri,
+    authorizationEndpoint,
+    ttlSeconds,
+    maxAuthenticationAgeSeconds,
+    now,
+  });
+  const oidcClient = createOidcAuthorizationCodeClient({
+    issuer,
+    clientId,
+    tokenEndpoint,
+    jwksUri,
+    redirectUri,
+    pool,
+    clientSecretProvider,
+    requiredAcr,
+    requiredAmr,
+    allowedEndpointOrigins,
+    fetchImpl,
+    now,
+    maxAuthenticationAgeSeconds,
+    timeoutMs,
+  });
+
+  return createAdminOidcLogin({
+    transactionStore,
+    oidcClient,
+    sessionBootstrap,
+    allowedOrigins,
+    trustedIssuers: [issuer],
+    redirectUri,
+    authorizationOrigins,
+    callbackPath,
+    redirectTo,
+  });
+}
