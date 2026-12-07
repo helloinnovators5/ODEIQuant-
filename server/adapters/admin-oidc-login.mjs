@@ -45,6 +45,7 @@ export function createAdminOidcLogin({
   });
   return Object.freeze({
     authorizationOrigins: Object.freeze([...new Set(authorizationOrigins)]),
+    redirectUri,
     beginLogin: () => transactionStore.beginLogin(),
     callback,
   });
