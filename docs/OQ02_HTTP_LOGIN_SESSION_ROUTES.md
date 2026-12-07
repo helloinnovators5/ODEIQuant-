@@ -6,7 +6,7 @@
 
 - `GET /v1/auth/oidc/start` invokes the injected transaction store, validates the generated authorization URL against exact configured provider origins, and redirects to the provider. It sets a short-lived `__Host-odei_oidc_state` cookie with `HttpOnly; Secure; SameSite=Lax; Path=/`.
 - `GET /v1/auth/oidc/callback` requires exactly one canonical state query value and a matching browser-bound state cookie (constant-time comparison) before invoking the callback verifier. The provider's Origin header is not treated as a browser CORS origin; the state-cookie binding is the CSRF control for this top-level redirect.
-- On successful callback, the server sets the opaque session cookie as HttpOnly, sets a session-bound `__Host-odei_admin_csrf` cookie readable by the same-site SPA, clears the transient state cookie, and redirects only to the callback's validated local path. All responses are no-store.
+- On successful callback, the server sets the opaque session cookie as HttpOnly, sets a session-bound `__Host-odei_admin_csrf` cookie readable by the same-origin SPA, clears the transient state cookie, and redirects only to the callback's validated local path. All responses are no-store.
 - `POST /v1/auth/logout` requires an active browser session, an allowlisted Origin and the database-verified `X-ODEI-CSRF-Token` header. It revokes the current session and clears session/CSRF cookies.
 - CORS preflight is narrowly scoped: read routes remain GET-only; logout alone permits POST and the CSRF header.
 
