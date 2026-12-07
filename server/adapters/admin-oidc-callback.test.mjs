@@ -39,6 +39,8 @@ function setup(overrides = {}) {
   const callback = createAdminOidcCallback({
     transactionStore, oidcClient, sessionBootstrap,
     allowedOrigins: ["https://admin.example.test"],
+    trustedIssuers: [issuer],
+    redirectUri,
     now: () => 1_800_000_000,
   });
   return { callback, transactionStore, oidcClient, sessionBootstrap };
@@ -125,7 +127,9 @@ describe("OIDC authorization-code callback boundary", () => {
       transactionStore: { consumeState: vi.fn() },
       oidcClient: { exchangeAndVerify: vi.fn() },
       sessionBootstrap: { establish: vi.fn() },
-      allowedOrigins: ["http://admin.example.test"],
+      allowedOrigins: ["https://admin.example.test"],
+      trustedIssuers: [issuer],
+      redirectUri,
     })).toThrow(/trusted HTTPS origins/);
   });
 });
