@@ -645,7 +645,10 @@ export function createAdminServer({
         const recorded = await recordAdminAttempt(auditWriter, principal, pathname, requestId,
           "admin.session.logout.succeeded", "success", {});
         if (!recorded) {
-          auditUnavailable(response, requestId, corsHeaders);
+          sendJson(response, 503, { error: { code: "AUDIT_UNAVAILABLE", message: "Administrative audit recording is unavailable." } }, requestId, {
+            ...corsHeaders,
+            "Set-Cookie": [clearAdminSessionCookie(), clearAdminCsrfCookie()],
+          });
           return;
         }
         response.writeHead(204, {
