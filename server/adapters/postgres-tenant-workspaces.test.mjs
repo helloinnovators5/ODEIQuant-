@@ -17,8 +17,13 @@ describe("PostgreSQL tenant/workspace membership resolver", () => {
     let released = false;
     const resolve = createPostgresTenantWorkspaceResolver({
       connect: async () => ({
-        query: async (sql, values) => { captured = { sql, values }; return { rows: [row] }; },
-        release() { released = true; },
+        query: async (sql, values) => {
+          captured = { sql, values };
+          return { rows: [row] };
+        },
+        release() {
+          released = true;
+        },
       }),
     });
     const result = await resolve(principal, workspaceId);
@@ -41,7 +46,10 @@ describe("PostgreSQL tenant/workspace membership resolver", () => {
   it("fails closed for absent, malformed or control-character principals and invalid workspace selectors", async () => {
     let connections = 0;
     const resolve = createPostgresTenantWorkspaceResolver({
-      connect: async () => { connections += 1; return { query: async () => ({ rows: [row] }), release() {} }; },
+      connect: async () => {
+        connections += 1;
+        return { query: async () => ({ rows: [row] }), release() {} };
+      },
     });
     expect(await resolve(null, workspaceId)).toBeNull();
     expect(await resolve({ subject: "bad\nsubject" }, workspaceId)).toBeNull();
@@ -62,12 +70,17 @@ describe("PostgreSQL tenant/workspace membership resolver", () => {
     let released = false;
     const resolve = createPostgresTenantWorkspaceResolver({
       connect: async () => ({
-        query: async () => { throw new Error("private database credentials"); },
-        release() { released = true; },
+        query: async () => {
+          throw new Error("private database credentials");
+        },
+        release() {
+          released = true;
+        },
       }),
     });
-    await expect(resolve(principal, workspaceId))
-      .rejects.toThrow("Tenant/workspace membership lookup failed.");
+    await expect(resolve(principal, workspaceId)).rejects.toThrow(
+      "Tenant/workspace membership lookup failed.",
+    );
     expect(released).toBe(true);
   });
 

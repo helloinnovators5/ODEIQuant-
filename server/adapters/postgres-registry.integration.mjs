@@ -127,10 +127,13 @@ test("PostgreSQL control-plane adapters enforce registry, OIDC, RBAC, audit and 
   );
   const { createPostgresTenantWorkspaceResolver } = await import("./postgres-tenant-workspaces.mjs");
   const resolveTenantWorkspace = createPostgresTenantWorkspaceResolver(pool);
-  assert.deepEqual(
-    await resolveTenantWorkspace({ subject: "ci-rbac-active-subject" }, workspaceId),
-    { adminUserId: userId, tenantId, workspaceId, membershipId, role: "workspace_admin" },
-  );
+  assert.deepEqual(await resolveTenantWorkspace({ subject: "ci-rbac-active-subject" }, workspaceId), {
+    adminUserId: userId,
+    tenantId,
+    workspaceId,
+    membershipId,
+    role: "workspace_admin",
+  });
   assert.equal(await resolveTenantWorkspace({ subject: "ci-rbac-inactive-subject" }, workspaceId), null);
   assert.equal(await resolveTenantWorkspace({ subject: "unknown-subject" }, workspaceId), null);
   await pool.query(

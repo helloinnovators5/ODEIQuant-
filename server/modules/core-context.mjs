@@ -169,12 +169,16 @@ export async function createCoreRequestContextForWorkspace({
   const membershipPrincipal = { ...principal, adminUserId };
   const membership = await resolveTenantWorkspace(membershipPrincipal, normalizedWorkspaceId);
   if (!membership) return null;
-  if (membership.adminUserId !== adminUserId
-    || membership.workspaceId !== normalizedWorkspaceId
-    || !UUID.test(membership.tenantId ?? "")
-    || !UUID.test(membership.membershipId ?? "")
-    || typeof membership.role !== "string"
-    || !["tenant_owner", "tenant_admin", "workspace_admin", "workspace_member", "workspace_viewer"].includes(membership.role)) {
+  if (
+    membership.adminUserId !== adminUserId ||
+    membership.workspaceId !== normalizedWorkspaceId ||
+    !UUID.test(membership.tenantId ?? "") ||
+    !UUID.test(membership.membershipId ?? "") ||
+    typeof membership.role !== "string" ||
+    !["tenant_owner", "tenant_admin", "workspace_admin", "workspace_member", "workspace_viewer"].includes(
+      membership.role,
+    )
+  ) {
     throw new Error("Tenant/workspace membership resolver returned an invalid identity binding.");
   }
   return createCoreRequestContext({
