@@ -155,6 +155,47 @@ describe("administrative API client fail-closed behavior", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("selects a workspace using only a workspace selector and the session CSRF contract", async () => {
+    vi.stubEnv("VITE_API_BASE_URL", "https://api.example.test");
+    vi.resetModules();
+    const { selectAdminWorkspace } = await import("./api");
+    const workspaceId = "00000000-0000-4000-8000-000000000021";
+    const selected = {
+      tenantId: "00000000-0000-4000-8000-000000000022",
+      workspaceId,
+      membershipId: "00000000-0000-4000-8000-000000000023",
+      role: "workspace_admin",
+    };
+    vi.stubGlobal("document", {
+      cookie: "",
+      querySelector: vi.fn(() => ({ content: "A".repeat(43) })),
+    });
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(selected), {
+      status: 200, headers: { "content-type": "application/json" },
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(selectAdminWorkspace(workspaceId)).resolves.toEqual(selected);
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("https://api.example.test/v1/auth/workspace-selection");
+    expect(init.method).toBe("POST");
+    expect(init.credentials).toBe("include");
+    expect(JSON.parse(String(init.body))).toEqual({ workspaceId });
+    const headers = new Headers(init.headers);
+    expect(headers.get("Content-Type")).toBe("application/json");
+    expect(headers.get("X-ODEI-CSRF-Token")).toBe("A".repeat(43));
+  });
+
+  it("rejects invalid workspace identifiers before making an API request", async () => {
+    vi.stubEnv("VITE_API_BASE_URL", "https://api.example.test");
+    vi.resetModules();
+    const { selectAdminWorkspace } = await import("./api");
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(selectAdminWorkspace("workspace-from-request"))
+      .rejects.toMatchObject({ name: "ApiError", status: 400 });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("sends an in-memory OIDC bearer token without persisting it", async () => {
     vi.stubEnv("VITE_API_BASE_URL", "https://api.example.test");
     vi.resetModules();
