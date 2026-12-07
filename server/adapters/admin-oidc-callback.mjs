@@ -4,11 +4,17 @@ const STATE = /^[A-Za-z0-9_-]{43}$/;
 const CODE = /^[!-~]{1,2048}$/;
 const VERIFIER = /^[A-Za-z0-9._~-]{43,128}$/;
 
+function isCanonicalOpaqueToken(value) {
+  if (typeof value !== "string" || !STATE.test(value)) return false;
+  const decoded = Buffer.from(value, "base64url");
+  return decoded.length === 32 && decoded.toString("base64url") === value;
+}
+
 function safeHttpsUrl(value) {
   try {
     const parsed = new URL(value);
     return parsed.protocol === "https:" && !parsed.username && !parsed.password
-      && !parsed.hash;
+      && !parsed.search && !parsed.hash;
   } catch {
     return false;
   }
@@ -16,7 +22,11 @@ function safeHttpsUrl(value) {
 
 function safeLocalPath(value) {
   return typeof value === "string" && value.startsWith("/")
-    && !value.startsWith("//") && !/[\\\u0000-\u001f\u007f]/.test(value);
+    && !value.startsWith("//") && !value.includes("?") && !value.includes("#")
+    && !value.split("").some(character => {
+      const code = character.charCodeAt(0);
+      return code === 0x5c || code <= 0x1f || code === 0x7f;
+    });
 }
 
 /**
@@ -98,7 +108,7 @@ export function createAdminOidcCallback({
       const codes = url.searchParams.getAll("code");
       const errors = url.searchParams.getAll("error");
       if (states.length !== 1 || codes.length !== 1 || errors.length !== 0
-        || !STATE.test(states[0]) || !CODE.test(codes[0])) {
+        || !isCanonicalOpaqueToken(states[0]) || !CODE.test(codes[0])) {
         return Object.freeze({ status: 400, headers: { "cache-control": "no-store" } });
       }
 
@@ -151,11 +161,14 @@ export function createAdminOidcCallback({
       }
       if (typeof established?.setCookie !== "string"
         || !established.setCookie.startsWith("__Host-odei_admin_session=")
+        || !established.setCookie.includes("; Path=/")
         || !established.setCookie.includes("; HttpOnly")
         || !established.setCookie.includes("; Secure")
         || !established.setCookie.includes("; SameSite=Lax")
+        || established.setCookie.toLowerCase().includes("; domain=")
+        || !established.setCookie.includes("; Max-Age=")
         || typeof established.csrfToken !== "string"
-        || !STATE.test(established.csrfToken)
+        || !isCanonicalOpaqueToken(established.csrfToken)
         || typeof established.expiresAt !== "string"
         || Number.isNaN(Date.parse(established.expiresAt))) {
         return Object.freeze({ status: 503, headers: { "cache-control": "no-store" } });

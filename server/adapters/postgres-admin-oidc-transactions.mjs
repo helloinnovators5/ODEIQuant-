@@ -156,7 +156,7 @@ export function createPostgresAdminOidcTransactionStore(pool, {
       url.searchParams.set("nonce", nonce);
       url.searchParams.set("code_challenge", challenge);
       url.searchParams.set("code_challenge_method", "S256");
-      return Object.freeze({ authorizationUrl: url.toString(), expiresAt: new Date((currentTime + ttlSeconds) * 1000).toISOString() });
+      return Object.freeze({ state, authorizationUrl: url.toString(), expiresAt: new Date((currentTime + ttlSeconds) * 1000).toISOString() });
     },
 
     async consumeState({ stateHash, now: suppliedNow } = {}) {

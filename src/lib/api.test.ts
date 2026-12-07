@@ -66,9 +66,7 @@ describe("administrative API client fail-closed behavior", () => {
     vi.stubEnv("VITE_API_BASE_URL", "https://api.example.test");
     vi.resetModules();
     const { apiRequest: request } = await import("./api");
-    vi.stubGlobal("document", {
-      querySelector: vi.fn(() => ({ content: "test-session-csrf-token-123456" })),
-    });
+    vi.stubGlobal("document", { querySelector: vi.fn(() => ({ content: "A".repeat(43) })) });
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 204 })));
 
     await expect(request("/v1/admin/demo-data/operations", { method: "DELETE" })).resolves.toBeUndefined();
@@ -118,7 +116,7 @@ describe("administrative API client fail-closed behavior", () => {
     vi.stubEnv("VITE_API_BASE_URL", "https://api.example.test");
     vi.resetModules();
     const { apiRequest: request } = await import("./api");
-    const csrf = { content: "test-session-csrf-token-123456" };
+    const csrf = { content: "A".repeat(43) };
     vi.stubGlobal("document", { querySelector: vi.fn(() => csrf) });
 
     const fetchMock = vi.fn().mockResolvedValue(
@@ -139,8 +137,39 @@ describe("administrative API client fail-closed behavior", () => {
 
     expect(fetchMock).toHaveBeenCalledOnce();
     const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(new Headers(init.headers).get("X-CSRF-Token")).toBe(csrf.content);
+    expect(new Headers(init.headers).get("X-ODEI-CSRF-Token")).toBe(csrf.content);
     expect(init.credentials).toBe("include");
+  });
+
+  it("reads the browser-bound CSRF cookie and prefers it over stale metadata", async () => {
+    vi.stubEnv("VITE_API_BASE_URL", "https://api.example.test");
+    vi.resetModules();
+    const { apiRequest: request } = await import("./api");
+    const cookieToken = "B".repeat(43);
+    vi.stubGlobal("document", {
+      cookie: `__Host-odei_admin_csrf=${cookieToken}`,
+      querySelector: vi.fn(() => ({ content: "A".repeat(43) })),
+    });
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", fetchMock);
+    await request("/v1/auth/logout", { method: "POST" });
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(new Headers(init.headers).get("X-ODEI-CSRF-Token")).toBe(cookieToken);
+  });
+
+  it("rejects duplicate browser-bound CSRF cookies before mutation requests", async () => {
+    vi.stubEnv("VITE_API_BASE_URL", "https://api.example.test");
+    vi.resetModules();
+    const { apiRequest: request } = await import("./api");
+    vi.stubGlobal("document", {
+      cookie: `__Host-odei_admin_csrf=${"A".repeat(43)}; __Host-odei_admin_csrf=${"B".repeat(43)}`,
+      querySelector: vi.fn(() => null),
+    });
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(request("/v1/auth/logout", { method: "POST" }))
+      .rejects.toMatchObject({ name: "ApiError", status: 403 });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("sends an in-memory OIDC bearer token without persisting it", async () => {

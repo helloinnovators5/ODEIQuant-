@@ -1,5 +1,5 @@
 import { createServer } from "node:http";
-import { randomUUID } from "node:crypto";
+import { randomUUID, timingSafeEqual } from "node:crypto";
 
 const MODULE_STATUSES = new Set(["Not started", "In progress", "Blocked", "In review", "Verified built"]);
 const SERVICE_HEALTH = new Set(["unknown", "healthy", "degraded", "unhealthy"]);
@@ -17,6 +17,13 @@ const ADMIN_USER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]
 const CONFIGURATION_PATH = "/v1/admin/configuration/variables";
 const DEMO_DATA_PATH = "/v1/admin/demo-data";
 const CHANGE_REQUESTS_PATH = "/v1/admin/change-requests";
+const OIDC_START_PATH = "/v1/auth/oidc/start";
+const OIDC_CALLBACK_PATH = "/v1/auth/oidc/callback";
+const LOGOUT_PATH = "/v1/auth/logout";
+const AUTH_PATHS = new Set([OIDC_START_PATH, OIDC_CALLBACK_PATH, LOGOUT_PATH]);
+const OIDC_STATE_COOKIE = "__Host-odei_oidc_state";
+const ADMIN_CSRF_COOKIE = "__Host-odei_admin_csrf";
+const ADMIN_SESSION_COOKIE = "__Host-odei_admin_session";
 const ADMIN_PATHS = new Set([
   "/v1/admin/dashboard",
   "/v1/admin/modules",
@@ -60,6 +67,60 @@ function sendJson(response, status, body, requestId, extraHeaders = {}) {
     ...extraHeaders,
   });
   response.end(JSON.stringify(body));
+}
+
+function isCanonicalOpaqueToken(value) {
+  if (typeof value !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(value)) return false;
+  const decoded = Buffer.from(value, "base64url");
+  return decoded.length === 32 && decoded.toString("base64url") === value;
+}
+
+function readNamedCookie(cookieHeader, name) {
+  if (typeof cookieHeader !== "string" || cookieHeader.length > 8_192
+    || cookieHeader.split("").some(character => {
+      const code = character.charCodeAt(0);
+      return code <= 0x1f || code === 0x7f;
+    })) return null;
+  let found = false;
+  let value = null;
+  for (const segment of cookieHeader.split(";")) {
+    const part = segment.trim();
+    const separator = part.indexOf("=");
+    const key = separator < 0 ? part : part.slice(0, separator).trim();
+    if (key !== name) continue;
+    if (found || separator < 0) return null;
+    found = true;
+    value = part.slice(separator + 1).trim();
+  }
+  return value;
+}
+
+function clearOidcStateCookie() {
+  return `${OIDC_STATE_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT`;
+}
+
+function clearAdminCsrfCookie() {
+  return `${ADMIN_CSRF_COOKIE}=; Path=/; Secure; SameSite=Lax; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT`;
+}
+
+function clearAdminSessionCookie() {
+  return `${ADMIN_SESSION_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT`;
+}
+
+function localRedirectPath(value) {
+  return typeof value === "string" && value.startsWith("/")
+    && !value.startsWith("//") && !value.includes("?") && !value.includes("#")
+    && !value.split("").some(character => {
+      const code = character.charCodeAt(0);
+      return code === 0x5c || code <= 0x1f || code === 0x7f;
+    });
+}
+
+function cookieAge(expiresAt, maximum = 43_200) {
+  const expiry = typeof expiresAt === "string" ? Date.parse(expiresAt) : NaN;
+  if (!Number.isFinite(expiry)) return 0;
+  const remaining = Math.floor((expiry - Date.now()) / 1000);
+  return Math.min(maximum, remaining);
 }
 
 function auditUnavailable(response, requestId, headers) {
@@ -311,6 +372,8 @@ export function createAdminServer({
   auditWriter,
   readiness,
   allowedOrigins = [],
+  oidcLogin,
+  sessionSecurity,
 } = {}) {
   const origins = new Set(allowedOrigins);
 
@@ -335,9 +398,9 @@ export function createAdminServer({
       return;
     }
 
-    if (origin) {
+    if (origin && pathname !== OIDC_CALLBACK_PATH) {
       if (!origins.has(origin)) {
-        if (ADMIN_PATHS.has(pathname)) {
+        if (ADMIN_PATHS.has(pathname) || AUTH_PATHS.has(pathname)) {
           const recorded = await recordAdminAttempt(
             auditWriter,
             null,
@@ -380,6 +443,7 @@ export function createAdminServer({
         "/v1/ready",
         ...ADMIN_PATHS,
         ...CONTRACT_ONLY_PATHS,
+        ...AUTH_PATHS,
       ]);
 
       if (!allowedPreflightPaths.has(pathname)) {
@@ -392,28 +456,24 @@ export function createAdminServer({
         );
         return;
       }
-      if (requestedMethod !== "GET") {
+      const expectedMethod = pathname === LOGOUT_PATH ? "POST" : "GET";
+      if (requestedMethod !== expectedMethod) {
         sendJson(
           response,
           405,
           {
-            error: { code: "CORS_METHOD_NOT_ALLOWED", message: "Only GET requests are allowed by this API." },
+            error: {
+              code: "CORS_METHOD_NOT_ALLOWED",
+              message: "The requested method is not allowed for this path.",
+            },
           },
           requestId,
           corsHeaders,
         );
         return;
       }
-      if (requestedHeaders.some((header) => !["authorization", "accept"].includes(header))) {
-        sendJson(
-          response,
-          400,
-          {
-            error: { code: "CORS_HEADER_NOT_ALLOWED", message: "A requested browser header is not allowed." },
-          },
-          requestId,
-          corsHeaders,
-        );
+      if (requestedHeaders.some((header) => !["authorization", "accept", "x-odei-csrf-token"].includes(header))) {
+        sendJson(response, 400, { error: { code: "CORS_HEADER_NOT_ALLOWED", message: "A requested browser header is not allowed." } }, requestId, corsHeaders);
         return;
       }
 
@@ -422,8 +482,8 @@ export function createAdminServer({
         "X-Content-Type-Options": "nosniff",
         "Referrer-Policy": "no-referrer",
         "X-Request-Id": requestId,
-        "Access-Control-Allow-Methods": "GET, OPTIONS",
-        "Access-Control-Allow-Headers": "Authorization, Accept",
+        "Access-Control-Allow-Methods": pathname === LOGOUT_PATH ? "POST, OPTIONS" : "GET, OPTIONS",
+        "Access-Control-Allow-Headers": "Authorization, Accept, X-ODEI-CSRF-Token",
         "Access-Control-Max-Age": "600",
         ...corsHeaders,
         Vary: "Origin, Access-Control-Request-Method, Access-Control-Request-Headers",
@@ -458,6 +518,278 @@ export function createAdminServer({
         corsHeaders,
       );
       return;
+    }
+
+    if (AUTH_PATHS.has(pathname)) {
+      if (pathname === OIDC_START_PATH) {
+        if (request.method !== "GET") {
+          sendJson(response, 405, { error: { code: "METHOD_NOT_ALLOWED", message: "Only GET is allowed." } }, requestId, {
+            ...corsHeaders, Allow: "GET", "Set-Cookie": clearOidcStateCookie(),
+          });
+          return;
+        }
+        if (typeof oidcLogin?.beginLogin !== "function"
+          || !Array.isArray(oidcLogin.authorizationOrigins)
+          || oidcLogin.authorizationOrigins.length < 1) {
+          sendJson(response, 503, { error: { code: "OIDC_LOGIN_UNAVAILABLE", message: "Administrative sign-in is not configured." } }, requestId, corsHeaders);
+          return;
+        }
+        let started;
+        try {
+          started = await oidcLogin.beginLogin();
+        } catch {
+          sendJson(response, 503, { error: { code: "OIDC_LOGIN_UNAVAILABLE", message: "Administrative sign-in is unavailable." } }, requestId, corsHeaders);
+          return;
+        }
+        let authorizationUrl;
+        try { authorizationUrl = new URL(started?.authorizationUrl); } catch {
+          authorizationUrl = null;
+        }
+        const state = started?.state;
+        const singleParameter = (name) => authorizationUrl?.searchParams.getAll(name) ?? [];
+        const stateParams = singleParameter("state");
+        const responseTypes = singleParameter("response_type");
+        const clientIds = singleParameter("client_id");
+        const redirectUris = singleParameter("redirect_uri");
+        const scopes = singleParameter("scope");
+        const challengeMethods = singleParameter("code_challenge_method");
+        const nonces = singleParameter("nonce");
+        const challenges = singleParameter("code_challenge");
+        if (!isCanonicalOpaqueToken(state)
+          || !authorizationUrl || authorizationUrl.protocol !== "https:"
+          || authorizationUrl.username || authorizationUrl.password || authorizationUrl.hash
+          || !oidcLogin.authorizationOrigins.includes(authorizationUrl.origin)
+          || stateParams.length !== 1 || stateParams[0] !== state
+          || responseTypes.length !== 1 || responseTypes[0] !== "code"
+          || clientIds.length !== 1 || !clientIds[0]
+          || redirectUris.length !== 1 || redirectUris[0] !== oidcLogin.redirectUri
+          || scopes.length !== 1 || !scopes[0].split(" ").includes("openid")
+          || challengeMethods.length !== 1 || challengeMethods[0] !== "S256"
+          || nonces.length !== 1 || !isCanonicalOpaqueToken(nonces[0])
+          || challenges.length !== 1 || !/^[A-Za-z0-9_-]{43}$/.test(challenges[0])) {
+          const recorded = await recordAdminAttempt(
+            auditWriter, null, pathname, requestId,
+            "admin.oidc.login.start_failed", "failure", { reason: "invalid_authorization_request" },
+          );
+          if (!recorded) {
+            auditUnavailable(response, requestId, corsHeaders);
+            return;
+          }
+          sendJson(response, 503, { error: { code: "OIDC_LOGIN_UNAVAILABLE", message: "Administrative sign-in is unavailable." } }, requestId, corsHeaders);
+          return;
+        }
+        const maxAge = cookieAge(started.expiresAt, 600);
+        if (maxAge < 1) {
+          sendJson(response, 503, { error: { code: "OIDC_LOGIN_UNAVAILABLE", message: "Administrative sign-in is unavailable." } }, requestId, corsHeaders);
+          return;
+        }
+        const recorded = await recordAdminAttempt(
+          auditWriter, null, pathname, requestId,
+          "admin.oidc.login.started", "accepted", {},
+        );
+        if (!recorded) {
+          auditUnavailable(response, requestId, corsHeaders);
+          return;
+        }
+        response.writeHead(302, {
+          "Cache-Control": "no-store",
+          "X-Content-Type-Options": "nosniff",
+          "Referrer-Policy": "no-referrer",
+          "X-Frame-Options": "DENY",
+          "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+          "X-Request-Id": requestId,
+          Location: authorizationUrl.toString(),
+          "Set-Cookie": `${OIDC_STATE_COOKIE}=${state}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`,
+          ...corsHeaders,
+        });
+        response.end();
+        return;
+      }
+
+      if (pathname === OIDC_CALLBACK_PATH) {
+        if (request.method !== "GET") {
+          sendJson(response, 405, { error: { code: "METHOD_NOT_ALLOWED", message: "Only GET is allowed." } }, requestId, {
+            Allow: "GET", "Set-Cookie": clearOidcStateCookie(),
+          });
+          return;
+        }
+        if (typeof oidcLogin?.callback?.handle !== "function") {
+          sendJson(response, 503, { error: { code: "OIDC_LOGIN_UNAVAILABLE", message: "Administrative sign-in is not configured." } }, requestId, {
+            "Set-Cookie": clearOidcStateCookie(),
+          });
+          return;
+        }
+        const stateValues = searchParams.getAll("state");
+        const cookieState = readNamedCookie(request.headers.cookie, OIDC_STATE_COOKIE);
+        if (stateValues.length !== 1 || !isCanonicalOpaqueToken(stateValues[0])
+          || !isCanonicalOpaqueToken(cookieState)) {
+          const recorded = await recordAdminAttempt(
+            auditWriter, null, pathname, requestId,
+            "admin.oidc.callback.denied", "denied", { reason: "browser_state_binding_missing" },
+          );
+          if (!recorded) {
+            auditUnavailable(response, requestId, { "Set-Cookie": clearOidcStateCookie() });
+            return;
+          }
+          sendJson(response, 401, { error: { code: "OIDC_STATE_INVALID", message: "Sign-in could not be verified. Start again." } }, requestId, {
+            "Set-Cookie": clearOidcStateCookie(),
+          });
+          return;
+        }
+        const expectedState = Buffer.from(cookieState, "base64url");
+        const suppliedState = Buffer.from(stateValues[0], "base64url");
+        if (expectedState.length !== suppliedState.length || !timingSafeEqual(expectedState, suppliedState)) {
+          const recorded = await recordAdminAttempt(
+            auditWriter, null, pathname, requestId,
+            "admin.oidc.callback.denied", "denied", { reason: "browser_state_binding_mismatch" },
+          );
+          if (!recorded) {
+            auditUnavailable(response, requestId, { "Set-Cookie": clearOidcStateCookie() });
+            return;
+          }
+          sendJson(response, 401, { error: { code: "OIDC_STATE_INVALID", message: "Sign-in could not be verified. Start again." } }, requestId, {
+            "Set-Cookie": clearOidcStateCookie(),
+          });
+          return;
+        }
+        let callbackResult;
+        try {
+          callbackResult = await oidcLogin.callback.handle({
+            method: request.method,
+            url: request.url,
+            headers: { ...request.headers, origin: undefined },
+          });
+        } catch {
+          callbackResult = null;
+        }
+        const sessionCookie = callbackResult?.headers?.["set-cookie"];
+        const csrfToken = callbackResult?.body?.csrfToken;
+        const redirectTo = callbackResult?.body?.redirectTo;
+        const maxAge = cookieAge(callbackResult?.body?.expiresAt);
+        if (callbackResult?.status !== 200 || typeof sessionCookie !== "string"
+          || !sessionCookie.startsWith("__Host-odei_admin_session=")
+          || !sessionCookie.includes("; HttpOnly") || !sessionCookie.includes("; Secure")
+          || !sessionCookie.includes("; SameSite=Lax")
+          || !isCanonicalOpaqueToken(csrfToken) || !localRedirectPath(redirectTo)
+          || maxAge < 1) {
+          const status = [400, 401, 403].includes(callbackResult?.status) ? callbackResult.status : 503;
+          const recorded = await recordAdminAttempt(
+            auditWriter, null, pathname, requestId,
+            "admin.oidc.callback.failed", status === 401 || status === 403 ? "denied" : "failure", {},
+          );
+          if (!recorded) {
+            auditUnavailable(response, requestId, { "Set-Cookie": clearOidcStateCookie() });
+            return;
+          }
+          sendJson(response, status, { error: { code: "OIDC_CALLBACK_FAILED", message: "Administrative sign-in could not be completed." } }, requestId, {
+            "Set-Cookie": clearOidcStateCookie(),
+          });
+          return;
+        }
+        const recorded = await recordAdminAttempt(
+          auditWriter, null, pathname, requestId,
+          "admin.oidc.callback.succeeded", "success", {},
+        );
+        if (!recorded) {
+          sendJson(response, 503, { error: { code: "AUDIT_UNAVAILABLE", message: "Administrative audit recording is unavailable." } }, requestId, {
+            "Set-Cookie": clearOidcStateCookie(),
+          });
+          return;
+        }
+        response.writeHead(303, {
+          "Cache-Control": "no-store",
+          "X-Content-Type-Options": "nosniff",
+          "Referrer-Policy": "no-referrer",
+          "X-Frame-Options": "DENY",
+          "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+          "X-Request-Id": requestId,
+          Location: redirectTo,
+          "Set-Cookie": [
+            sessionCookie,
+            `${ADMIN_CSRF_COOKIE}=${csrfToken}; Path=/; Secure; SameSite=Lax; Max-Age=${maxAge}`,
+            clearOidcStateCookie(),
+          ],
+          ...corsHeaders,
+        });
+        response.end();
+        return;
+      }
+
+      if (pathname === LOGOUT_PATH) {
+        if (request.method !== "POST") {
+          sendJson(response, 405, { error: { code: "METHOD_NOT_ALLOWED", message: "Only POST is allowed." } }, requestId, {
+            ...corsHeaders, Allow: "POST",
+          });
+          return;
+        }
+        if (typeof sessionSecurity?.authenticate !== "function"
+          || typeof sessionSecurity?.verifyMutationCsrf !== "function"
+          || typeof sessionSecurity?.revokeCurrentSession !== "function") {
+          sendJson(response, 503, { error: { code: "SESSION_SECURITY_UNAVAILABLE", message: "Administrative session security is unavailable." } }, requestId, corsHeaders);
+          return;
+        }
+        if ((request.headers["content-length"] && request.headers["content-length"] !== "0")
+          || request.headers["transfer-encoding"]) {
+          sendJson(response, 400, { error: { code: "BAD_REQUEST", message: "Logout does not accept a request body." } }, requestId, corsHeaders);
+          return;
+        }
+        let principal;
+        try { principal = await sessionSecurity.authenticate(request); } catch {
+          sendJson(response, 503, { error: { code: "SESSION_SECURITY_UNAVAILABLE", message: "Administrative session security is unavailable." } }, requestId, corsHeaders);
+          return;
+        }
+        if (!principal) {
+          sendJson(response, 401, { error: { code: "UNAUTHORIZED", message: "An active administrative session is required." } }, requestId, {
+            ...corsHeaders, "Set-Cookie": [clearAdminSessionCookie(), clearAdminCsrfCookie()],
+          });
+          return;
+        }
+        let csrfValid = false;
+        try { csrfValid = await sessionSecurity.verifyMutationCsrf(request, principal) === true; } catch {
+          sendJson(response, 503, { error: { code: "SESSION_SECURITY_UNAVAILABLE", message: "Administrative session security is unavailable." } }, requestId, corsHeaders);
+          return;
+        }
+        if (!csrfValid) {
+          const recorded = await recordAdminAttempt(auditWriter, principal, pathname, requestId,
+            "admin.session.logout.denied", "denied", { reason: "csrf_validation_failed" });
+          if (!recorded) {
+            auditUnavailable(response, requestId, corsHeaders);
+            return;
+          }
+          sendJson(response, 403, { error: { code: "CSRF_INVALID", message: "Administrative session protection failed." } }, requestId, corsHeaders);
+          return;
+        }
+        let revoked = false;
+        try { revoked = await sessionSecurity.revokeCurrentSession(principal) === true; } catch {
+          sendJson(response, 503, { error: { code: "SESSION_REVOCATION_UNAVAILABLE", message: "Administrative session revocation is unavailable." } }, requestId, corsHeaders);
+          return;
+        }
+        if (!revoked) {
+          sendJson(response, 401, { error: { code: "SESSION_NOT_ACTIVE", message: "Administrative session is no longer active." } }, requestId, {
+            ...corsHeaders, "Set-Cookie": [clearAdminSessionCookie(), clearAdminCsrfCookie()],
+          });
+          return;
+        }
+        const recorded = await recordAdminAttempt(auditWriter, principal, pathname, requestId,
+          "admin.session.logout.succeeded", "success", {});
+        if (!recorded) {
+          sendJson(response, 503, { error: { code: "AUDIT_UNAVAILABLE", message: "Administrative audit recording is unavailable." } }, requestId, {
+            ...corsHeaders,
+            "Set-Cookie": [clearAdminSessionCookie(), clearAdminCsrfCookie()],
+          });
+          return;
+        }
+        response.writeHead(204, {
+          "Cache-Control": "no-store",
+          "X-Content-Type-Options": "nosniff",
+          "Referrer-Policy": "no-referrer",
+          "X-Request-Id": requestId,
+          "Set-Cookie": [clearAdminSessionCookie(), clearAdminCsrfCookie()],
+          ...corsHeaders,
+        });
+        response.end();
+        return;
+      }
     }
 
     if (CONTRACT_ONLY_PATHS.has(pathname)) {

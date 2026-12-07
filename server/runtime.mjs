@@ -54,7 +54,7 @@ function parseAllowedOrigins(value = "") {
  * issuer. It exposes the session bootstrap/security services to a trusted login
  * integration, but deliberately does not invent an ODEI ID callback or login flow.
  */
-export function createServerRuntime({ env = process.env, authenticate, PoolClass } = {}) {
+export function createServerRuntime({ env = process.env, authenticate, PoolClass, oidcLogin } = {}) {
   const allowedOrigins = parseAllowedOrigins(env.ADMIN_ALLOWED_ORIGINS ?? "");
   const pool = env.DATABASE_URL ? createPostgresPool({ env, PoolClass }) : null;
 
@@ -81,6 +81,14 @@ export function createServerRuntime({ env = process.env, authenticate, PoolClass
     : undefined;
   const authorize = pool ? createPostgresAuthorizer(pool) : undefined;
   const auditWriter = pool ? createPostgresAuditWriter(pool) : undefined;
+  if (oidcLogin !== undefined && (!pool || !sessionBootstrap || !sessionSecurity
+    || typeof oidcLogin?.beginLogin !== "function"
+    || typeof oidcLogin?.callback?.handle !== "function"
+    || typeof oidcLogin?.redirectUri !== "string"
+    || !Array.isArray(oidcLogin?.authorizationOrigins)
+    || oidcLogin.authorizationOrigins.length < 1)) {
+    throw new Error("OIDC browser login requires PostgreSQL, session security, an audited login adapter and trusted authorization origins.");
+  }
 
   const oidcIssuer = env.OIDC_ISSUER;
   const oidcAudience = env.OIDC_AUDIENCE;
@@ -160,6 +168,8 @@ export function createServerRuntime({ env = process.env, authenticate, PoolClass
     auditWriter,
     readiness,
     allowedOrigins,
+    oidcLogin,
+    sessionSecurity,
   });
 
   return {
