@@ -6,7 +6,7 @@
 
 ## Evidence and status rules
 
-A requirement is complete only when its implementation exists, automated tests pass, security review is recorded where relevant, and acceptance evidence is linked. A UI, static fixture, mock, API type, documentation entry or passing frontend build is not sufficient. No OQ module is Verified built at the current baseline.
+A requirement is complete only when its implementation exists, automated tests pass, security review is recorded where relevant, and acceptance evidence is linked. A UI, static fixture, mock, API type, documentation entry or passing frontend build is not sufficient. OQ-01, OQ-02, OQ-05, OQ-07, OQ-08, OQ-13 and OQ-18 are In progress with partial implementation slices; the other 17 remain Not started. No OQ module is Verified built.
 
 Allowed module states: Not started, In progress, Blocked, In review, Verified built. MAD must calculate total, verified-built, remaining and completion from authoritative evidence-backed records. MAC/MAD are cross-cutting capabilities and do not replace the 24 OQ modules.
 
@@ -42,24 +42,24 @@ Allowed module states: Not started, In progress, Blocked, In review, Verified bu
 
 | ID | Blueprint module | Minimum functional acceptance scope | Required evidence | Status |
 |---|---|---|---|---|
-| OQ-01 | Quant Core | Tenants/workspaces, module registry, orchestration, configuration, events, integrations, feature flags and environment separation | Tenant isolation, event/API contracts, orchestration and recovery tests | Not started |
-| OQ-02 | Identity & Access | ODEI ID integration, MFA/passkeys, sessions/devices, RBAC/ABAC, delegated permissions and API credentials | Authentication/session tests, access matrix and privilege-escalation tests | Not started |
+| OQ-01 | Quant Core | Tenants/workspaces, module registry, orchestration, configuration, events, integrations, feature flags and environment separation | Tenant isolation, event/API contracts, orchestration and recovery tests | In progress |
+| OQ-02 | Identity & Access | ODEI ID integration, MFA/passkeys, sessions/devices, RBAC/ABAC, delegated permissions and API credentials | Authentication/session tests, access matrix and privilege-escalation tests | In progress |
 | OQ-03 | Quant Administration | Users, accounts, providers, policies, workspaces and operational administration | Role-scoped CRUD, approval and audit integration tests | Not started |
 | OQ-04 | Compliance & Governance | KYC/KYB references, AML controls, jurisdiction profiles, reviews, incidents and audit | Policy tests, audit evidence and legal review | Not started |
-| OQ-05 | Market Data Engine | Provider adapters, normalized market data, historical and real-time feeds, quality and distribution | Licensed source evidence, quality/freshness tests and adapter failover | Not started |
+| OQ-05 | Market Data Engine | Provider adapters, normalized market data, historical and real-time feeds, quality and distribution | Licensed source evidence, quality/freshness tests and adapter failover | In progress |
 | OQ-06 | Market Intelligence | News, economic events, sentiment, event classification and alerts | Source attribution, model evaluation and alert delivery tests | Not started |
-| OQ-07 | Technical Analysis | Indicators, chart calculations and technical signals | Deterministic reference tests and market-data edge-case tests | Not started |
-| OQ-08 | Quant Research Lab | Statistical analysis, experiments and mathematical models | Reproducible notebooks/jobs, numerical validation and experiment lineage | Not started |
+| OQ-07 | Technical Analysis | Indicators, chart calculations and technical signals | Deterministic reference tests and market-data edge-case tests | In progress |
+| OQ-08 | Quant Research Lab | Statistical analysis, experiments and mathematical models | Reproducible notebooks/jobs, numerical validation and experiment lineage | In progress |
 | OQ-09 | AI Quant Engine | AI-assisted research, analysis, reporting and monitoring | Model evaluation, traceability, safety and policy-gate tests | Not started |
 | OQ-10 | Strategy Studio | Visual, code-based and AI-assisted strategy creation and versioning | Strategy validation, version history and sandbox acceptance | Not started |
 | OQ-11 | Algorithmic Trading Engine | Signal processing and strategy execution orchestration | Simulation lifecycle, deterministic replay and independent risk approval | Not started |
 | OQ-12 | Arbitrage Engine | Cross-market price/basis opportunity monitoring | Feed synchronization, cost/slippage assumptions and simulation evidence | Not started |
-| OQ-13 | Backtesting Engine | Historical simulation and performance evaluation | Reproducible runs, look-ahead/bias controls and benchmark tests | Not started |
+| OQ-13 | Backtesting Engine | Historical simulation and performance evaluation | Reproducible runs, look-ahead/bias controls and benchmark tests | In progress |
 | OQ-14 | Paper Trading | Simulated orders and virtual portfolios | End-to-end simulated lifecycle and technical proof live connectors are unreachable | Not started |
 | OQ-15 | Order Management System | Order lifecycle, fills, cancellations and status | State-machine, idempotency, partial-fill and reconciliation tests | Not started |
 | OQ-16 | Exchange & Broker Gateway | Provider adapters and approved read-only/sandbox connectivity | Provider contract tests, credential-scope review and sandbox evidence | Not started |
 | OQ-17 | Portfolio Management | Allocation, valuation, exposure, attribution and portfolio reporting | Valuation/P&L reconciliation and exposure tests | Not started |
-| OQ-18 | Risk Management Engine | Independent pre/post-trade limits, monitoring, account/strategy/connector stops and global kill switch | Independent policy tests, bypass-resistance tests and tested emergency activation | Not started |
+| OQ-18 | Risk Management Engine | Independent pre/post-trade limits, monitoring, account/strategy/connector stops and global kill switch | Independent policy tests, bypass-resistance tests and tested emergency activation | In progress |
 | OQ-19 | Quant Ledger | Append-only double-entry trading accounting, positions, fees and reconciliation | Decimal precision, balanced journal, immutable correction and reconciliation tests | Not started |
 | OQ-20 | Treasury & Settlement | Cash tracking, broker settlement and approved funding workflows | Provider-confirmed settlement, approval and segregation tests | Not started |
 | OQ-21 | Strategy Marketplace | Approved strategy discovery, risk labels, licensing, versioning and distribution | Strategy evidence disclosure, licensing and suspension tests | Not started |
