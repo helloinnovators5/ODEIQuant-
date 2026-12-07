@@ -74,6 +74,7 @@ export function createServerRuntime({ env = process.env, authenticate, PoolClass
   if (oidcLogin !== undefined && (!pool || !sessionBootstrap || !sessionSecurity
     || typeof oidcLogin?.beginLogin !== "function"
     || typeof oidcLogin?.callback?.handle !== "function"
+    || typeof oidcLogin?.redirectUri !== "string"
     || !Array.isArray(oidcLogin?.authorizationOrigins)
     || oidcLogin.authorizationOrigins.length < 1)) {
     throw new Error("OIDC browser login requires PostgreSQL, session security, an audited login adapter and trusted authorization origins.");
