@@ -74,6 +74,15 @@ export function createCoreRequestContext({
   return context;
 }
 
+/** Require a request context that was branded by the verified membership resolver. */
+export function requireCoreRequestContext(request) {
+  const context = request?.coreContext;
+  if (!context || typeof context !== "object" || !trustedContexts.has(context)) {
+    throw new Error("A database-verified tenant/workspace request context is required.");
+  }
+  return context;
+}
+
 /**
  * Construct a versioned, tenant-bound event envelope. The envelope is
  * immutable and payload size is bounded before an event can reach an adapter.
