@@ -433,6 +433,9 @@ export function createAdminServer({
           || !oidcLogin.authorizationOrigins.includes(authorizationUrl.origin)
           || stateParams.length !== 1 || stateParams[0] !== state
           || authorizationUrl.searchParams.get("response_type") !== "code"
+          || !authorizationUrl.searchParams.get("client_id")
+          || authorizationUrl.searchParams.get("redirect_uri") !== oidcLogin.redirectUri
+          || !authorizationUrl.searchParams.get("scope")?.split(" ").includes("openid")
           || authorizationUrl.searchParams.get("code_challenge_method") !== "S256"
           || !isCanonicalOpaqueToken(authorizationUrl.searchParams.get("nonce"))
           || !/^[A-Za-z0-9_-]{43}$/.test(authorizationUrl.searchParams.get("code_challenge") ?? "")) {
