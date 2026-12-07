@@ -5,6 +5,7 @@ import {
   createCoreRequestContext,
   dispatchTenantScopedEvent,
   requireCoreRequestContext,
+  attachCoreRequestContext,
 } from "./core-context.mjs";
 
 const principal = {
@@ -13,6 +14,9 @@ const principal = {
   workspaceId: "00000000-0000-4000-8000-000000000003",
 };
 const requestId = "00000000-0000-4000-8000-000000000004";
+const principalId = "00000000-0000-4000-8000-000000000001";
+const principalTenantId = "00000000-0000-4000-8000-000000000002";
+const principalWorkspaceId = "00000000-0000-4000-8000-000000000003";
 const aggregateId = "00000000-0000-4000-8000-000000000005";
 
 describe("OQ-01 tenant-bound core context and domain events", () => {
@@ -38,6 +42,41 @@ describe("OQ-01 tenant-bound core context and domain events", () => {
     expect(() => createCoreRequestContext({
       principal, requestId: "not-a-uuid",
     })).toThrow(/requestId/);
+  });
+
+  it("attaches a fresh membership-derived context to every selected-workspace request", async () => {
+    const request = {};
+    const principal = {
+      adminUserId: principalId,
+      subject: "verified-oidc-subject",
+      selectedWorkspaceId: principalWorkspaceId,
+    };
+    const resolveTenantWorkspace = vi.fn(async (_principal, workspaceId) => ({
+      adminUserId: principalId,
+      tenantId: principalTenantId,
+      workspaceId,
+      membershipId: "00000000-0000-4000-8000-000000000031",
+      role: "workspace_admin",
+    }));
+    const context = await attachCoreRequestContext(request, principal, resolveTenantWorkspace);
+    expect(requireCoreRequestContext(request)).toBe(context);
+    expect(context.membershipId).toBe("00000000-0000-4000-8000-000000000031");
+    expect(resolveTenantWorkspace).toHaveBeenCalledWith(principal, principalWorkspaceId);
+  });
+
+  it("clears tenant context when no workspace is selected or current membership has been revoked", async () => {
+    const request = { coreContext: createCoreRequestContext({ principal, requestId }) };
+    await expect(attachCoreRequestContext(request, { adminUserId: principal.adminUserId }, vi.fn()))
+      .resolves.toBeNull();
+    expect(request.coreContext).toBeNull();
+    const selectedPrincipal = {
+      adminUserId: principal.adminUserId,
+      subject: "verified-oidc-subject",
+      selectedWorkspaceId: principal.workspaceId,
+    };
+    await expect(attachCoreRequestContext(request, selectedPrincipal, async () => null)).resolves.toBeNull();
+    expect(request.coreContext).toBeNull();
+    expect(() => requireCoreRequestContext(request)).toThrow(/database-verified tenant\/workspace request context/);
   });
 
   it("exposes only a branded database-derived context to tenant-scoped request handlers", () => {
