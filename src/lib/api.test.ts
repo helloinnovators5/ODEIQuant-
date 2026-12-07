@@ -135,7 +135,7 @@ describe("administrative API client fail-closed behavior", () => {
     });
     const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
     vi.stubGlobal("fetch", fetchMock);
-    await request("/v1/admin/session/logout", { method: "POST" });
+    await request("/v1/auth/logout", { method: "POST" });
     const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(new Headers(init.headers).get("X-ODEI-CSRF-Token")).toBe(cookieToken);
   });
@@ -150,7 +150,7 @@ describe("administrative API client fail-closed behavior", () => {
     });
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
-    await expect(request("/v1/admin/session/logout", { method: "POST" }))
+    await expect(request("/v1/auth/logout", { method: "POST" }))
       .rejects.toMatchObject({ name: "ApiError", status: 403 });
     expect(fetchMock).not.toHaveBeenCalled();
   });
