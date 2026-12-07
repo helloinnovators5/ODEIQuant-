@@ -8,20 +8,28 @@
  *   Error: Found another Vite dev process for this project at http://localhost:5173/ (PID 2656).
  *   Pass --bypass-lock to bypass this check.
  *
- * That message is accurate but it is not a failure the operator needs to resolve — the server
+ * That message is accurate but it is not a failure the operator needs to resolve -- the server
  * they asked for is already up, serving the same project from the same working tree. This
- * wrapper probes for it first and forwards to Vite only when the port is free, so a repeat
+ * wrapper looks for it first and forwards to Vite only when there is none, so a repeat
  * `npm run dev` reports the live URL with exit code 0 instead of a stack trace.
  *
- * The probe asks for `/@vite/client`, which only a Vite dev server answers. A foreign process
- * on the port is therefore reported as a port conflict rather than mistaken for a dev server.
+ * Two sources are consulted, because either one alone leaves a gap. Vite's own command lock
+ * (`<cacheDir>/lock/*.json`) is authoritative: it names the PID and the published URL, and it
+ * answers during the window before the server accepts connections. The HTTP probe on
+ * `/@vite/client` catches a server started with `--bypass-lock`, which takes no lock; only a
+ * Vite dev server answers that path, so a foreign process is never mistaken for one.
+ *
+ * The lock is per project and per mode, not per port, so another `VITE_DEV_PORT` does not
+ * avoid it. A genuine second server needs `--bypass-lock` and a free port.
  *
  * Usage:
  *   npm run dev                      # port 5173
- *   VITE_DEV_PORT=5174 npm run dev   # port 5174
+ *   VITE_DEV_PORT=5174 npm run dev   # start on another port
+ *   npm run dev -- --bypass-lock     # start a second server while one is running
  *   npm run dev -- --open            # extra arguments go to Vite unchanged
  */
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
+import { readdirSync, readFileSync } from "node:fs";
 import { request } from "node:http";
 import { createRequire } from "node:module";
 import path from "node:path";
@@ -29,6 +37,7 @@ import path from "node:path";
 const DEFAULT_PORT = 5173;
 const PROBE_TIMEOUT_MS = 1_500;
 const VITE_CLIENT_PATH = "/@vite/client";
+const LOCK_DIR_SEGMENTS = ["node_modules", ".vite", "lock"];
 
 function resolvePort() {
   const configured = process.env.VITE_DEV_PORT?.trim();
@@ -65,6 +74,81 @@ function probeDevServer(port) {
   });
 }
 
+/**
+ * Best-effort PID of whatever is listening on `port`, so the message can be acted on.
+ *
+ * Deliberately forgiving: a missing netstat/lsof, a timeout, or unfamiliar output yields
+ * `null`, and the caller simply omits the PID. Reporting must never become a crash.
+ */
+function findListenerPid(port) {
+  try {
+    if (process.platform === "win32") {
+      const output = execFileSync("netstat", ["-ano", "-p", "tcp"], {
+        encoding: "utf8",
+        timeout: 2_000,
+        windowsHide: true,
+      });
+      for (const line of output.split(/\r?\n/)) {
+        if (!/LISTENING/i.test(line)) continue;
+        const columns = line.trim().split(/\s+/);
+        if (columns.length < 5) continue;
+        if (columns[1].endsWith(`:${port}`)) return columns[columns.length - 1];
+      }
+      return null;
+    }
+    const output = execFileSync("lsof", ["-ti", `tcp:${port}`, "-sTCP:LISTEN"], {
+      encoding: "utf8",
+      timeout: 2_000,
+    });
+    const pid = output
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .find((line) => /^\d+$/.test(line));
+    return pid ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function isProcessAlive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error.code !== "ESRCH";
+  }
+}
+
+/**
+ * Vite's own record of a dev server already running for this project, or `null`.
+ *
+ * Vite writes one JSON record per command into `<cacheDir>/lock`, carrying the PID, the
+ * project root and the URLs it published. Records belonging to dead processes are skipped.
+ */
+function findDevLock(root) {
+  const lockDir = path.join(root, ...LOCK_DIR_SEGMENTS);
+  let files;
+  try {
+    files = readdirSync(lockDir);
+  } catch {
+    return null;
+  }
+  for (const file of files) {
+    if (!file.endsWith(".json")) continue;
+    let record;
+    try {
+      record = JSON.parse(readFileSync(path.join(lockDir, file), "utf8"));
+    } catch {
+      continue;
+    }
+    if (record?.command !== "dev" || typeof record.root !== "string") continue;
+    if (path.resolve(record.root) !== path.resolve(root)) continue;
+    if (typeof record.pid !== "number" || !isProcessAlive(record.pid)) continue;
+    return record;
+  }
+  return null;
+}
+
 async function main() {
   let port;
   try {
@@ -74,22 +158,51 @@ async function main() {
     return 2;
   }
 
-  if (await probeDevServer(port)) {
+  // A running dev server is a normal state, not an error, so report it and exit 0.
+  const bypassLock = process.argv.includes("--bypass-lock");
+  const lock = bypassLock ? null : findDevLock(process.cwd());
+  if (lock || (await probeDevServer(port))) {
+    const pid = lock?.pid ?? findListenerPid(port);
+    const url = lock?.urls?.local?.[0] ?? `http://localhost:${port}/`;
+    const stopCommand = pid
+      ? process.platform === "win32"
+        ? `Stop-Process -Id ${pid}`
+        : `kill ${pid}`
+      : null;
     process.stdout.write(
       [
-        `A Vite dev server for this project is already running at http://localhost:${port}/`,
+        `A Vite dev server for this project is already running at ${url}${pid ? ` (PID ${pid})` : ""}.`,
         "",
-        "Nothing else was started. Open that URL, or stop that server and rerun this command.",
-        "Set VITE_DEV_PORT=<port> to run a second dev server elsewhere.",
+        "Nothing else was started. Open that URL, or stop that server to start a fresh one:",
+        `  ${stopCommand ?? "Stop that server, then rerun this command."}`,
+        "",
+        "Vite allows one dev server per project, so another port does not avoid this. To run a second one anyway, add --bypass-lock:  npm run dev -- --bypass-lock",
         "",
       ].join("\n"),
     );
     return 0;
   }
 
+  // Vite's `exports` map does not publish `./bin/vite.js`, so the CLI cannot be resolved by
+  // subpath (`require.resolve("vite/bin/vite.js")` throws ERR_PACKAGE_PATH_NOT_EXPORTED on
+  // Vite 8). The package manifest is exported, and it still declares the binary, so resolve
+  // the binary relative to the manifest instead of hard-coding a path that may move.
   const require = createRequire(import.meta.url);
-  const viteBin = path.resolve(require.resolve("vite/bin/vite.js"));
-  const child = spawn(process.execPath, [viteBin, "--host", "0.0.0.0", ...process.argv.slice(2)], {
+  const manifestPath = require.resolve("vite/package.json");
+  const manifest = require(manifestPath);
+  const binEntry = typeof manifest.bin === "string" ? manifest.bin : manifest.bin?.vite;
+  if (typeof binEntry !== "string" || binEntry.length === 0) {
+    process.stderr.write("Unable to locate the Vite CLI: its manifest declares no `vite` binary.\n");
+    return 1;
+  }
+  const viteBin = path.resolve(path.dirname(manifestPath), binEntry);
+  // vite.config.ts pins the port with strictPort, so VITE_DEV_PORT has to be forwarded or the
+  // wrapper would probe one port while Vite served another. Extra arguments come last, so an
+  // explicit --port from the operator still wins.
+  const cliArgs = ["--host", "0.0.0.0"];
+  if (process.env.VITE_DEV_PORT?.trim()) cliArgs.push("--port", String(port));
+  cliArgs.push(...process.argv.slice(2));
+  const child = spawn(process.execPath, [viteBin, ...cliArgs], {
     stdio: "inherit",
     env: process.env,
   });
