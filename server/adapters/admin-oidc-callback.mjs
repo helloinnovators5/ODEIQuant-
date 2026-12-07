@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 
 const STATE = /^[A-Za-z0-9_-]{43}$/;
-const CODE = /^[A-Za-z0-9._~-]{1,2_048}$/;
+const CODE = /^[A-Za-z0-9._~-]{1,2048}$/;
 const VERIFIER = /^[A-Za-z0-9._~-]{43,128}$/;
 
 function safeHttpsUrl(value) {
@@ -37,6 +37,8 @@ export function createAdminOidcCallback({
   oidcClient,
   sessionBootstrap,
   allowedOrigins = [],
+  trustedIssuers = [],
+  redirectUri,
   callbackPath = "/v1/auth/oidc/callback",
   redirectTo = "/admin",
   now = () => Math.floor(Date.now() / 1000),
@@ -46,7 +48,10 @@ export function createAdminOidcCallback({
     || typeof sessionBootstrap?.establish !== "function") {
     throw new Error("Durable OIDC transaction, verified OIDC client and session bootstrap adapters are required.");
   }
-  if (!Array.isArray(allowedOrigins) || allowedOrigins.length === 0
+  if (!Array.isArray(trustedIssuers) || trustedIssuers.length === 0
+    || trustedIssuers.some((issuer) => !safeHttpsUrl(issuer) || new URL(issuer).search)
+    || typeof redirectUri !== "string" || !safeHttpsUrl(redirectUri) || new URL(redirectUri).search
+    || !Array.isArray(allowedOrigins) || allowedOrigins.length === 0
     || allowedOrigins.some((origin) => {
       try {
         const parsed = new URL(origin);
@@ -64,6 +69,8 @@ export function createAdminOidcCallback({
   }
 
   const origins = new Set(allowedOrigins);
+  const issuers = new Set(trustedIssuers);
+  const configuredRedirectUri = redirectUri;
   const configuredPath = callbackPath;
   const successPath = redirectTo;
 
@@ -113,8 +120,8 @@ export function createAdminOidcCallback({
       if (!transaction || !VERIFIER.test(transaction.codeVerifier ?? "")
         || typeof transaction.nonce !== "string"
         || transaction.nonce.length < 16 || transaction.nonce.length > 256
-        || typeof transaction.issuer !== "string" || !safeHttpsUrl(transaction.issuer)
-        || typeof transaction.redirectUri !== "string" || !safeHttpsUrl(transaction.redirectUri)
+        || typeof transaction.issuer !== "string" || !issuers.has(transaction.issuer)
+        || transaction.redirectUri !== configuredRedirectUri
         || !Number.isSafeInteger(transaction.expiresAt) || transaction.expiresAt <= currentTime) {
         return Object.freeze({ status: 401, headers: { "cache-control": "no-store" } });
       }
