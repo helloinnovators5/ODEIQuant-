@@ -92,7 +92,7 @@ function clearAdminSessionCookie() {
 
 function localRedirectPath(value) {
   return typeof value === "string" && value.startsWith("/")
-    && !value.startsWith("//")
+    && !value.startsWith("//") && !value.includes("?") && !value.includes("#")
     && !value.split("").some(character => {
       const code = character.charCodeAt(0);
       return code === 0x5c || code <= 0x1f || code === 0x7f;
