@@ -8,6 +8,10 @@
 
 The complete 39-page Version 1.0 + Version 2.0 blueprint is now preserved in [BLUEPRINT_SOURCE_TEXT.md](BLUEPRINT_SOURCE_TEXT.md). The [Server-Side Admin Foundation ADR](architecture/SERVER_SIDE_ADMIN_FOUNDATION.md) is merged into `main` and defines the required trust boundaries, persistent records, approval controls, Vercel worker model, Demo Data isolation, MAD evidence rules and staged release gates. The new [master requirements and acceptance traceability register](REQUIREMENTS_TRACEABILITY_MASTER.md) maps the original platform scope, OQ-01–OQ-24, mandatory MAC/MAD controls, financial/security invariants and delivery gates. These documents preserve requirements; they do not change implementation status.
 
+That preserved copy was cross-checked against the source blueprint word by word: both texts contain the same 11,209 words with identical counts, so nothing was dropped, duplicated or reordered except the cell order of wrapped table rows. One defect did surface and is fixed. Word writes list numbers at layout time, so the extraction had inherited a running sequence from earlier lists and started seven requirement lists above 1 (§22.1 at 9, §24.1 at 21, §29 at 31, §30 at 49, §32.1 at 52, §36.1 at 61, §39 at 70). Items are cited by number, so those lists now restart at 1 with their text untouched, and `npm run verify:blueprint` (wired into CI) fails if a future extraction renumbers a list or loses a page boundary.
+
+Two blueprint requirements are deliberately deviated from, and both deviations are recorded rather than left implicit in the [architecture decision record index](architecture/README.md): the control plane uses PostgreSQL rather than the blueprint's MongoDB ([DATABASE_PLATFORM_DECISION.md](architecture/DATABASE_PLATFORM_DECISION.md)) and the browser client remains Vite + React rather than the blueprint's Next.js shell ([FRONTEND_FRAMEWORK_DECISION.md](architecture/FRONTEND_FRAMEWORK_DECISION.md)). Where a document and the repository disagree, the ADR index is the place that resolves it.
+
 ## Executive status
 
 ODEI Quant currently has a working **Vite + React + TypeScript frontend foundation** with the MAC/MAD interface baseline, the OQ-01–OQ-24 registry, shared dashboard calculations, and a tested administrative API client contract.
@@ -39,11 +43,36 @@ The shared MAD summary calculation counts only modules explicitly marked **Verif
 | Environment-variable governance | Partial read-only foundation | PostgreSQL metadata adapter and audited `GET /v1/admin/configuration/variables`; opaque `secret://` references only; no secret values returned | Vercel target mapping, owner catalogue, secret manager/KMS, metadata writes, approvals, synchronization worker, drift checks and rollback |
 | Vercel synchronization | Not implemented | Contract for requesting governed sync | Worker, Vercel integration, allowlists, approvals, retries, drift checks, deployment verification and rollback |
 | Demo Data | Partial read-only foundation | PostgreSQL adapter and audited `GET /v1/admin/demo-data` for synthetic dataset metadata; derived enabled/visible summary | Governed ON/OFF, Hide/Show, Seed/Reset/Remove jobs, independent global control state, isolation enforcement, cleanup and operational audit evidence |
-| Autonomous testing | Partial CI foundation | GitHub Actions type-check, test, build and npm audit gate (moderate+ threshold) | End-to-end orchestration, isolated test tenants, evidence ingestion and cleanup proof |
+| Autonomous testing | Partial CI foundation | GitHub Actions type-check, Biome lint/format check, test, build and npm audit gate (moderate+ threshold); 128 automated tests across 17 files in two Vitest projects (74 Node, 54 jsdom/RTL) | End-to-end orchestration, isolated test tenants, evidence ingestion and cleanup proof |
 | Identity and privileged access | Partial OIDC/RBAC foundation | Browser Authorization Code + PKCE client, in-memory access-token storage, MFA ACR request, RS256 bearer verification, active admin subject lookup, deny-by-default PostgreSQL RBAC and migration-seeded canonical permission definitions | Configured identity provider, ODEI ID service, backend session cookies, refresh-token lifecycle, passkey enrollment/recovery, ABAC, role-management workflows, explicit role grants/bootstrap, CSRF and privileged approval service |
 | Quant/trading modules | Not implemented in this repository snapshot | Module definitions and responsibilities | Functional module services, integrations, independent risk controls and acceptance evidence |
 | Persistence, audit and observability | Partial repository foundation | PostgreSQL schema, registry/RBAC/audit adapters, transactional change-request/approval service, immutable fingerprint/idempotency and ephemeral PostgreSQL integration tests | Provisioned/configured database, HTTP-wired operations, request execution workers, durable metrics/logs/traces, alerting and recovery |
 | Production release | Not deployed/verified | CI build validation | Hosting configuration, backend, deployment verification, security review and release acceptance |
+
+## Engineering toolchain and quality gates
+
+| Concern | Tooling | Command | Notes |
+|---|---|---|---|
+| Language/type gate | TypeScript 7 (`tsc -b`) | `npm run typecheck` | Strict project references over `src/` and the Vite config. |
+| Lint + format | Biome 2 (`@biomejs/biome`) | `npm run lint`, `npm run format:check`, `npm run check` | One binary covers both linting and formatting. `typescript-eslint` cannot be used while `typescript` is pinned to `~7.0.2`, because its 8.x line peer-requires `<6.1.0`. |
+| Test runner | Vitest 5, two projects | `npm test` | `server` project runs `server/**/*.test.mjs` under Node; `frontend` project runs `src/**/*.test.{ts,tsx}` under jsdom with Testing Library. |
+| Unit/component tests | Node `node:test`-style suites + React Testing Library | `npx vitest run --project server` / `--project frontend` | `src/App.test.tsx` pins the honest baseline: 24 modules, 0 verified, no network call without an IdP, read-only approvals, locked demo data. |
+| Dependency integrity | Committed `package-lock.json` + `npm ci` | — | CI installs from the lockfile so a build cannot silently drift from the committed tree. |
+| Runtime support | `engines` field | — | Node `>=20.19.0 <21 || >=22.12.0`, the range Vite 8 and Vitest 5 support. |
+
+Lint policy notes: `noControlCharactersInRegex` is disabled because several security regexes deliberately reject control characters; a single file-scoped override disables `useArrowFunction` in `src/lib/identity-client.test.ts` because the mocked constructors are invoked with `new`. Both are recorded here rather than as comments inside `biome.json`, which must remain strict JSON.
+
+**Known advisory:** `biome lint` reports six `noDescendingSpecificity` warnings against the minified `src/styles.css`. They are non-blocking and are not suppressed; reordering that stylesheet needs visual regression coverage first.
+
+## HTTP contract honesty
+
+The published OpenAPI document previously described mutation routes that the service answered with `404`, which reads as "wrong URL" rather than "not built". The service now distinguishes the two:
+
+- Paths published by contract but not implemented (`POST /v1/admin/configuration/sync-requests`, `POST /v1/admin/demo-data/operations`) answer **`501 NOT_IMPLEMENTED`**, and the refusal is written to the administrative audit trail before the response.
+- Administrative read paths answer **`405 METHOD_NOT_ALLOWED`** with `Allow: GET` for any non-`GET` method.
+- A `404` now means only "not part of this contract".
+
+Both behaviours are covered by tests in `server/app.test.mjs` and described per operation by `x-implementation-status` in `docs/admin-api.openapi.yaml`. No state changes on either path.
 
 ## Server-side HTTP service foundation
 
@@ -60,7 +89,7 @@ A first server-side HTTP boundary is now implemented under `server/` and documen
 - A read-only PostgreSQL adapter queries the module registry and current-version evidence in one repeatable-read transaction. Remote database connections require verified TLS. `server/runtime.mjs` wires the pool and adapter only when a server-only `DATABASE_URL` is configured; no database URL is configured in this repository environment.
 - A PostgreSQL RBAC resolver maps a validated external identity subject to an active admin account, assigned roles and explicit permission rows; missing or malformed identity inputs deny access and database failures fail closed. Runtime wiring is conditional on database configuration. PostgreSQL CI verifies active assigned users are allowed, inactive users are denied and unassigned permissions are denied.
 - A PostgreSQL audit writer inserts append-only events, validates actor/action/target/outcome/request identifiers, recursively redacts sensitive metadata keys and enforces an 8 KiB metadata limit. It returns the persisted event ID/time and fails closed on persistence errors. PostgreSQL integration CI verifies redaction and that database-level UPDATE is rejected. The runtime wires it only when a server-only database URL is configured.
-- The browser includes a generic OIDC Authorization Code + PKCE client. OIDC transaction state is tab-scoped, access/ID-token user state is memory-only, refresh-token scope and silent renewal are disabled, and the client requests configured MFA ACR values. The API client supplies only a current in-memory access token; the server independently validates its signature and claims. No provider is configured, and this is not an ODEI ID service or backend session-cookie implementation.
+- The browser includes a generic OIDC Authorization Code + PKCE client. OIDC transaction state is tab-scoped, access/ID-token user state is memory-only, refresh-token scope and silent renewal are disabled, and the client requests configured MFA ACR values. The API client supplies only a current in-memory access token; the server independently validates its signature and claims. No provider is configured, and this is not an ODEI ID service or backend session-cookie implementation. The shell names every missing public setting in its unconfigured banner, and `npm run verify:oidc` replays the same validator against the values Vite will inline, so a wrong issuer or redirect URI is caught before a deploy; see [the administrator sign-in setup guide](operations/OIDC_ADMIN_SIGNIN_SETUP.md).
 - The HTTP factory now requires an audit-writer adapter for admin reads and records successful reads plus denied/failed authentication and authorization attempts before responding. Audit failure returns `AUDIT_UNAVAILABLE` and no admin data is returned. The standalone entrypoint intentionally does not inject this adapter, so it remains unavailable.
 - `server/runtime.mjs` now conditionally wires the PostgreSQL pool, registry, RBAC resolver and audit writer when a server-only `DATABASE_URL` is supplied, and closes the pool during graceful shutdown. No database URL is configured in this repository environment, and the standalone entrypoint still has no identity/session adapter; therefore readiness remains closed and administrative reads remain unavailable.
 - A configurable OIDC bearer verifier now checks RS256 signatures using the issuer-origin JWKS endpoint, validates issuer/audience/expiry/issued-at/authorized-party claims, requires an explicit MFA ACR or AMR policy, and maps the external subject to an active `admin_users` row. The browser API client accepts an in-memory token-provider callback and never stores tokens. No issuer/audience/JWKS/MFA settings or identity-provider integration are configured here; there is no login/callback, token issuance/refresh or browser session lifecycle.
@@ -68,7 +97,7 @@ A first server-side HTTP boundary is now implemented under `server/` and documen
 - PostgreSQL migration CI now runs the registry, RBAC, OIDC, audit and change-request adapters against the ephemeral PostgreSQL 16 database after applying all migrations. It verifies the 24 seeded module records, current-version evidence, active/inactive admin authorization, signed MFA token mapping, audit redaction/immutability, request idempotency, independent approval/rejection, cancellation and pooled-client release. It does not provision or contact an external database.
 - Vitest integration tests exercise liveness, readiness, missing adapters, authentication, authorization, dashboard calculation, module filtering, evidence enforcement, response projection, error sanitization and origin allowlisting.
 
-**Boundary:** these are HTTP service primitives, conditional PostgreSQL registry/RBAC/audit/configuration/demo-data/change-request adapters, an OIDC bearer-token verifier and a configurable SPA PKCE client, not a deployed or operational admin backend. No identity provider or database is configured; ODEI ID provider operations, backend session-cookie lifecycle, passkeys, CSRF-protected mutation routes, ABAC policy runtime, request executor/queue/worker, KMS, Vercel integration and production deployment remain absent. Configuration, Demo Data and change-request queue routes are read-only; change-request creation, approval/rejection, cancellation and request execution are not exposed through HTTP and no approved request is executed.
+**Boundary:** these are HTTP service primitives, conditional PostgreSQL registry/RBAC/audit/configuration/demo-data/change-request adapters, an OIDC bearer-token verifier and a configurable SPA PKCE client, not a deployed or operational admin backend. No identity provider or database is configured; ODEI ID provider operations, backend session-cookie lifecycle, passkeys, CSRF-protected mutation routes, ABAC policy runtime, request executor/queue/worker, KMS, Vercel integration and production deployment remain absent. Configuration, Demo Data and change-request queue routes are read-only; change-request creation, approval/rejection, cancellation and request execution are not exposed through HTTP and no approved request is executed. The two mutation routes published by the OpenAPI contract answer `501 NOT_IMPLEMENTED` and are audited, rather than `404`.
 
 ## PostgreSQL control-plane schema foundation
 
@@ -121,6 +150,16 @@ All 24 modules currently have the registry status **Not started**. This reflects
 | OQ-24 | Institutional & White Label | Not started |
 
 ## Automated verification evidence
+
+> **Read the run numbers below as history, not as the current pipeline.** They were produced
+> before the lint, format and `npm ci` gates were added. The workflow now runs, in order:
+> `npm ci` → `npm run lint` → `npm run format:check` → `npm run typecheck` → `npm test` →
+> `npm run build` → `npm audit`. A run that predates this list passing does not prove the
+> current gates pass; the first post-merge run is the baseline.
+>
+> The PostgreSQL workflow now also triggers on `server/**` (not just `server/adapters/**`)
+> and on `package-lock.json`, because `server/app.mjs` and `server/runtime.mjs` wire the
+> adapters together — a change there could break the suite with no adapter file touched.
 
 Canonical administrative permission catalog is PR #58, head commit `431f87aceab8466142e0df506b4916105692c8a1` (merged to `main` as `2d7ddb96ea4a3463f65718e289e3c8498e9dfed7`):
 - [Vite CI #47468807249](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/47468807249) — **success**. Dependency audit, TypeScript checks, test suite and production frontend build passed.
@@ -253,6 +292,17 @@ These runs validate repository checks on their respective commits. The latest me
 7. Implement isolated Demo Data lifecycle jobs and cleanup verification.
 8. Build autonomous test orchestration and publish evidence to MAD.
 9. Deliver each OQ module against its original blueprint acceptance criteria; only then transition it to Verified built.
+
+## Known residuals
+
+These are open, deliberate and recorded. None is a silent gap.
+
+| Residual | Detail |
+|---|---|
+| Six CSS lint warnings | `biome lint` reports `noDescendingSpecificity` against the minified `src/styles.css`. They are warnings, not errors, so the gate passes. Reordering that stylesheet needs visual regression coverage first; suppressing the rule would hide a real specificity hazard. |
+| Database suite not executable on this workstation | No `psql`, `pg_ctl` or container runtime is installed locally, so the schema suite runs only in CI. `database/scripts/test.sh` was verified against a stubbed `psql` for its four decision paths (healthy, ledger mismatch, missing `DATABASE_URL`, propagating a suite failure) and syntax-checked with `bash -n`. The SQL itself is unvalidated locally. |
+| Client-side routing | `docs/architecture/FRONTEND_FRAMEWORK_DECISION.md` records this as an open gap. The MAC/MAD surface is five hand-switched views; the decision must be made before the view count grows. |
+| Branch backlog | 81 remote heads as of 2026-12-07. Remediation is the approval-gated [`docs/operations/BRANCH_PRUNE_RUNBOOK.md`](operations/BRANCH_PRUNE_RUNBOOK.md); nothing was deleted by this work. |
 
 ## Status interpretation
 

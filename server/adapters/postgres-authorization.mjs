@@ -10,9 +10,13 @@ export function createPostgresAuthorizer(pool) {
 
   return async function authorize(principal, permissionKey) {
     const subject = principal?.subject;
-    if (typeof subject !== "string" || subject.length < 1 || subject.length > 255
-      || typeof permissionKey !== "string"
-      || !/^[a-z][a-z0-9:_-]{1,127}$/.test(permissionKey)) {
+    if (
+      typeof subject !== "string" ||
+      subject.length < 1 ||
+      subject.length > 255 ||
+      typeof permissionKey !== "string" ||
+      !/^[a-z][a-z0-9:_-]{1,127}$/.test(permissionKey)
+    ) {
       return false;
     }
 

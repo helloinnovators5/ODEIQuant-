@@ -12,26 +12,32 @@ function moduleRecords() {
     status: index === 0 ? "Verified built" : "Not started",
     owner: "Platform",
     health: "unknown",
-    evidence: index === 0 ? [
-      "implementation_deployed",
-      "unit_tests",
-      "integration_tests",
-      "security_review",
-      "acceptance_signoff",
-      "runtime_health",
-    ].map((kind) => ({
-      kind,
-      outcome: kind === "acceptance_signoff" ? "approved" : kind === "runtime_health" ? "healthy" : "pass",
-      reference: `ci://evidence/${kind}`,
-      recordedAt: "2026-12-04T00:00:00.000Z",
-    })) : [],
+    evidence:
+      index === 0
+        ? [
+            "implementation_deployed",
+            "unit_tests",
+            "integration_tests",
+            "security_review",
+            "acceptance_signoff",
+            "runtime_health",
+          ].map((kind) => ({
+            kind,
+            outcome:
+              kind === "acceptance_signoff" ? "approved" : kind === "runtime_health" ? "healthy" : "pass",
+            reference: `ci://evidence/${kind}`,
+            recordedAt: "2026-12-04T00:00:00.000Z",
+          }))
+        : [],
     secretValue: "must never leave the adapter",
   }));
 }
 
 async function start(options = {}) {
   server = createAdminServer({
-    auditWriter: { write: async () => ({ auditEventId: "test-audit-id", occurredAt: "2026-12-04T00:00:00.000Z" }) },
+    auditWriter: {
+      write: async () => ({ auditEventId: "test-audit-id", occurredAt: "2026-12-04T00:00:00.000Z" }),
+    },
     ...options,
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -44,11 +50,45 @@ beforeEach(async () => {
 
 afterEach(async () => {
   if (server?.listening) {
-    await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+    await new Promise((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
   }
 });
 
 describe("administrative HTTP foundation", () => {
+  it("rejects non-GET methods on read-only administrative resources with 405", async () => {
+    await start();
+    const response = await fetch(`${baseUrl}/v1/admin/dashboard`, { method: "DELETE" });
+    expect(response.status).toBe(405);
+    expect(response.headers.get("allow")).toBe("GET");
+    expect((await response.json()).error.code).toBe("METHOD_NOT_ALLOWED");
+  });
+
+  it("answers documented but unimplemented mutations with an explicit, audited 501", async () => {
+    const audited = [];
+    await start({
+      auditWriter: {
+        write: async (event) => {
+          audited.push(event);
+          return { auditEventId: "test-audit-id", occurredAt: "2026-12-04T00:00:00.000Z" };
+        },
+      },
+    });
+
+    for (const path of ["/v1/admin/configuration/sync-requests", "/v1/admin/demo-data/operations"]) {
+      const response = await fetch(`${baseUrl}${path}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ changeReason: "a valid change reason" }),
+      });
+      expect(response.status).toBe(501);
+      expect((await response.json()).error.code).toBe("NOT_IMPLEMENTED");
+    }
+
+    const recorded = audited.filter((event) => event.action === "admin.mutation.not_implemented");
+    expect(recorded).toHaveLength(2);
+    expect(recorded.every((event) => event.outcome === "denied")).toBe(true);
+  });
+
   it("serves a minimal public liveness response with security headers and request correlation", async () => {
     await start();
     const response = await fetch(`${baseUrl}/v1/health`);
@@ -78,7 +118,10 @@ describe("administrative HTTP foundation", () => {
     let authenticated = false;
     await start({
       auditWriter: null,
-      authenticate: async () => { authenticated = true; return { subject: "admin-1" }; },
+      authenticate: async () => {
+        authenticated = true;
+        return { subject: "admin-1" };
+      },
       authorize: async () => true,
       registry: { getModules: async () => records },
     });
@@ -91,7 +134,11 @@ describe("administrative HTTP foundation", () => {
   it("records unauthenticated denials before returning 401", async () => {
     const events = [];
     await start({
-      auditWriter: { write: async (event) => { events.push(event); } },
+      auditWriter: {
+        write: async (event) => {
+          events.push(event);
+        },
+      },
       authenticate: async () => null,
       authorize: async () => true,
     });
@@ -108,7 +155,11 @@ describe("administrative HTTP foundation", () => {
   it("records successful administrative reads before returning data", async () => {
     const events = [];
     await start({
-      auditWriter: { write: async (event) => { events.push(event); } },
+      auditWriter: {
+        write: async (event) => {
+          events.push(event);
+        },
+      },
       authenticate: async () => ({ adminUserId: "00000000-0000-4000-8000-000000000051" }),
       authorize: async () => true,
       registry: { getModules: async () => records },
@@ -198,7 +249,11 @@ describe("administrative HTTP foundation", () => {
     await start({
       authenticate: async () => ({ subject: "admin-1" }),
       authorize: async () => true,
-      registry: { getModules: async () => { throw new Error("database password leaked"); } },
+      registry: {
+        getModules: async () => {
+          throw new Error("database password leaked");
+        },
+      },
     });
     const response = await fetch(`${baseUrl}/v1/admin/dashboard`);
     expect(response.status).toBe(503);
@@ -210,21 +265,27 @@ describe("administrative HTTP foundation", () => {
   it("serves audited configuration metadata without exposing secret values", async () => {
     const events = [];
     await start({
-      auditWriter: { write: async (event) => { events.push(event); } },
+      auditWriter: {
+        write: async (event) => {
+          events.push(event);
+        },
+      },
       authenticate: async () => ({ adminUserId: "00000000-0000-4000-8000-000000000051" }),
       authorize: async (_principal, permission) => permission === "admin:configuration:read",
       configurationRegistry: {
-        getVariables: async () => [{
-          name: "VERCEL_TOKEN",
-          classification: "secret",
-          scope: "odeiquant-admin",
-          environment: "preview",
-          secretReference: "secret://opaque/vercel-token",
-          targets: ["vercel-preview"],
-          syncState: "synced",
-          lastSyncedAt: "2026-12-04T00:00:00.000Z",
-          secretValue: "must-never-be-returned",
-        }],
+        getVariables: async () => [
+          {
+            name: "VERCEL_TOKEN",
+            classification: "secret",
+            scope: "odeiquant-admin",
+            environment: "preview",
+            secretReference: "secret://opaque/vercel-token",
+            targets: ["vercel-preview"],
+            syncState: "synced",
+            lastSyncedAt: "2026-12-04T00:00:00.000Z",
+            secretValue: "must-never-be-returned",
+          },
+        ],
       },
     });
 
@@ -253,20 +314,26 @@ describe("administrative HTTP foundation", () => {
   it("serves audited synthetic demo-data metadata with consistent global state", async () => {
     const events = [];
     await start({
-      auditWriter: { write: async (event) => { events.push(event); } },
+      auditWriter: {
+        write: async (event) => {
+          events.push(event);
+        },
+      },
       authenticate: async () => ({ adminUserId: "00000000-0000-4000-8000-000000000051" }),
       authorize: async (_principal, permission) => permission === "admin:demo-data:read",
       demoDataRegistry: {
         getSnapshot: async () => ({
           enabled: true,
           visible: false,
-          datasets: [{
-            id: "00000000-0000-4000-8000-000000000091",
-            scopeId: "integration-tests",
-            synthetic: true,
-            state: "hidden",
-            createdAt: "2026-12-04T00:00:00.000Z",
-          }],
+          datasets: [
+            {
+              id: "00000000-0000-4000-8000-000000000091",
+              scopeId: "integration-tests",
+              synthetic: true,
+              state: "hidden",
+              createdAt: "2026-12-04T00:00:00.000Z",
+            },
+          ],
         }),
       },
     });
@@ -285,12 +352,18 @@ describe("administrative HTTP foundation", () => {
       authenticate: async () => ({ subject: "admin-1" }),
       authorize: async () => true,
       demoDataRegistry: {
-        getSnapshot: async () => ({ enabled: false, visible: false, datasets: [{
-          id: "00000000-0000-4000-8000-000000000092",
-          scopeId: "integration-tests",
-          synthetic: true,
-          state: "ready",
-        }] }),
+        getSnapshot: async () => ({
+          enabled: false,
+          visible: false,
+          datasets: [
+            {
+              id: "00000000-0000-4000-8000-000000000092",
+              scopeId: "integration-tests",
+              synthetic: true,
+              state: "ready",
+            },
+          ],
+        }),
       },
     });
     const response = await fetch(`${baseUrl}/v1/admin/demo-data`);
@@ -301,27 +374,33 @@ describe("administrative HTTP foundation", () => {
   it("serves an audited, allowlisted change-request approval queue", async () => {
     const events = [];
     await start({
-      auditWriter: { write: async (event) => { events.push(event); } },
+      auditWriter: {
+        write: async (event) => {
+          events.push(event);
+        },
+      },
       authenticate: async () => ({ adminUserId: "00000000-0000-4000-8000-000000000051" }),
       authorize: async (_principal, permission) => permission === "admin:change_request:read",
       changeRequestService: {
         listRequests: async ({ state, limit }) => {
           expect(state).toBe("awaiting-approval");
           expect(limit).toBe(100);
-          return [{
-            id: "00000000-0000-4000-8000-000000000061",
-            requesterId: "00000000-0000-4000-8000-000000000051",
-            operation: "environment_variable.sync",
-            targetReference: "vercel:preview:odei",
-            requestFingerprint: "a".repeat(64),
-            changeReason: "Update preview configuration after review.",
-            state: "awaiting-approval",
-            createdAt: "2026-12-04T00:00:00.000Z",
-            updatedAt: "2026-12-04T00:00:00.000Z",
-            approvalCount: 0,
-            payload: { secretReference: "secret://must-not-be-returned" },
-            idempotencyKey: "must-not-be-returned",
-          }];
+          return [
+            {
+              id: "00000000-0000-4000-8000-000000000061",
+              requesterId: "00000000-0000-4000-8000-000000000051",
+              operation: "environment_variable.sync",
+              targetReference: "vercel:preview:odei",
+              requestFingerprint: "a".repeat(64),
+              changeReason: "Update preview configuration after review.",
+              state: "awaiting-approval",
+              createdAt: "2026-12-04T00:00:00.000Z",
+              updatedAt: "2026-12-04T00:00:00.000Z",
+              approvalCount: 0,
+              payload: { secretReference: "secret://must-not-be-returned" },
+              idempotencyKey: "must-not-be-returned",
+            },
+          ];
         },
       },
     });
@@ -353,18 +432,20 @@ describe("administrative HTTP foundation", () => {
       authenticate: async () => ({ subject: "admin-1" }),
       authorize: async () => true,
       changeRequestService: {
-        listRequests: async () => [{
-          id: "not-a-uuid",
-          requesterId: "00000000-0000-4000-8000-000000000051",
-          operation: "environment_variable.sync",
-          targetReference: "vercel:preview:odei",
-          requestFingerprint: "invalid",
-          changeReason: "Review the request.",
-          state: "awaiting-approval",
-          createdAt: "invalid",
-          updatedAt: "invalid",
-          approvalCount: 0,
-        }],
+        listRequests: async () => [
+          {
+            id: "not-a-uuid",
+            requesterId: "00000000-0000-4000-8000-000000000051",
+            operation: "environment_variable.sync",
+            targetReference: "vercel:preview:odei",
+            requestFingerprint: "invalid",
+            changeReason: "Review the request.",
+            state: "awaiting-approval",
+            createdAt: "invalid",
+            updatedAt: "invalid",
+            approvalCount: 0,
+          },
+        ],
       },
     });
     const response = await fetch(`${baseUrl}/v1/admin/change-requests`);
@@ -439,7 +520,9 @@ describe("administrative HTTP foundation", () => {
     await start({ allowedOrigins: ["https://admin.odeiquant.example"] });
     const denied = await fetch(`${baseUrl}/v1/health`, { headers: { Origin: "https://attacker.example" } });
     expect(denied.status).toBe(403);
-    const allowed = await fetch(`${baseUrl}/v1/health`, { headers: { Origin: "https://admin.odeiquant.example" } });
+    const allowed = await fetch(`${baseUrl}/v1/health`, {
+      headers: { Origin: "https://admin.odeiquant.example" },
+    });
     expect(allowed.status).toBe(200);
     expect(allowed.headers.get("access-control-allow-origin")).toBe("https://admin.odeiquant.example");
     expect(allowed.headers.get("access-control-allow-credentials")).toBe("true");

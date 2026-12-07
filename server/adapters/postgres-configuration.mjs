@@ -24,15 +24,22 @@ export function createPostgresConfigurationRegistry(pool) {
             ORDER BY variable_name ASC, scope ASC, environment ASC
             LIMIT 10001`,
         );
-        if (result.rows.length > 10_000) throw new Error("Environment metadata exceeds the supported inventory limit.");
+        if (result.rows.length > 10_000)
+          throw new Error("Environment metadata exceeds the supported inventory limit.");
 
         return result.rows.map((row) => {
-          if (typeof row.variable_name !== "string" || !VARIABLE_NAME.test(row.variable_name)
-            || !CLASSIFICATIONS.has(row.classification)
-            || typeof row.scope !== "string" || row.scope.length < 1 || row.scope.length > 200
-            || !ENVIRONMENTS.has(row.environment)
-            || typeof row.secret_reference !== "string" || !OPAQUE_SECRET_REFERENCE.test(row.secret_reference)
-            || !SYNC_STATES.has(row.sync_state)) {
+          if (
+            typeof row.variable_name !== "string" ||
+            !VARIABLE_NAME.test(row.variable_name) ||
+            !CLASSIFICATIONS.has(row.classification) ||
+            typeof row.scope !== "string" ||
+            row.scope.length < 1 ||
+            row.scope.length > 200 ||
+            !ENVIRONMENTS.has(row.environment) ||
+            typeof row.secret_reference !== "string" ||
+            !OPAQUE_SECRET_REFERENCE.test(row.secret_reference) ||
+            !SYNC_STATES.has(row.sync_state)
+          ) {
             throw new Error("Invalid environment metadata record.");
           }
 

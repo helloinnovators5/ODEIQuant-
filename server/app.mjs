@@ -1,13 +1,7 @@
 import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
 
-const MODULE_STATUSES = new Set([
-  "Not started",
-  "In progress",
-  "Blocked",
-  "In review",
-  "Verified built",
-]);
+const MODULE_STATUSES = new Set(["Not started", "In progress", "Blocked", "In review", "Verified built"]);
 const SERVICE_HEALTH = new Set(["unknown", "healthy", "degraded", "unhealthy"]);
 const REQUIRED_EVIDENCE = new Set([
   "implementation_deployed",
@@ -23,11 +17,34 @@ const ADMIN_USER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]
 const CONFIGURATION_PATH = "/v1/admin/configuration/variables";
 const DEMO_DATA_PATH = "/v1/admin/demo-data";
 const CHANGE_REQUESTS_PATH = "/v1/admin/change-requests";
-const ADMIN_PATHS = new Set(["/v1/admin/dashboard", "/v1/admin/modules", CONFIGURATION_PATH, DEMO_DATA_PATH, CHANGE_REQUESTS_PATH]);
+const ADMIN_PATHS = new Set([
+  "/v1/admin/dashboard",
+  "/v1/admin/modules",
+  CONFIGURATION_PATH,
+  DEMO_DATA_PATH,
+  CHANGE_REQUESTS_PATH,
+]);
+/**
+ * Mutation routes that exist in the published OpenAPI contract but have no
+ * server implementation. They are answered explicitly instead of 404 so that
+ * integrators get an honest, documented response.
+ */
+const CONTRACT_ONLY_PATHS = new Set([
+  "/v1/admin/configuration/sync-requests",
+  "/v1/admin/demo-data/operations",
+]);
 const CONFIG_CLASSIFICATIONS = new Set(["public", "internal", "confidential", "secret"]);
 const ENVIRONMENTS = new Set(["development", "preview", "production"]);
 const SYNC_STATES = new Set(["not-synced", "queued", "synced", "drifted", "failed"]);
-const DEMO_DATA_STATES = new Set(["ready", "hidden", "disabled", "seeding", "resetting", "removing", "failed"]);
+const DEMO_DATA_STATES = new Set([
+  "ready",
+  "hidden",
+  "disabled",
+  "seeding",
+  "resetting",
+  "removing",
+  "failed",
+]);
 const ENABLED_DEMO_STATES = new Set(["ready", "hidden", "seeding", "resetting", "removing"]);
 
 function sendJson(response, status, body, requestId, extraHeaders = {}) {
@@ -46,19 +63,34 @@ function sendJson(response, status, body, requestId, extraHeaders = {}) {
 }
 
 function auditUnavailable(response, requestId, headers) {
-  sendJson(response, 503, {
-    error: {
-      code: "AUDIT_UNAVAILABLE",
-      message: "Administrative audit recording is unavailable.",
+  sendJson(
+    response,
+    503,
+    {
+      error: {
+        code: "AUDIT_UNAVAILABLE",
+        message: "Administrative audit recording is unavailable.",
+      },
     },
-  }, requestId, headers);
+    requestId,
+    headers,
+  );
 }
 
-async function recordAdminAttempt(auditWriter, principal, pathname, requestId, action, outcome, metadata = {}) {
+async function recordAdminAttempt(
+  auditWriter,
+  principal,
+  pathname,
+  requestId,
+  action,
+  outcome,
+  metadata = {},
+) {
   if (typeof auditWriter?.write !== "function") return false;
-  const actorId = typeof principal?.adminUserId === "string" && ADMIN_USER_ID.test(principal.adminUserId)
-    ? principal.adminUserId
-    : null;
+  const actorId =
+    typeof principal?.adminUserId === "string" && ADMIN_USER_ID.test(principal.adminUserId)
+      ? principal.adminUserId
+      : null;
   try {
     await auditWriter.write({
       actorId,
@@ -76,38 +108,49 @@ async function recordAdminAttempt(auditWriter, principal, pathname, requestId, a
 
 function projectEvidence(evidence) {
   if (!Array.isArray(evidence)) return [];
-  return evidence.map((item) => {
-    if (!item || typeof item !== "object"
-      || !REQUIRED_EVIDENCE.has(item.kind)
-      || !VALID_EVIDENCE_OUTCOMES.has(item.outcome)
-      || typeof item.reference !== "string"
-      || item.reference.length < 1 || item.reference.length > 500
-      || typeof item.recordedAt !== "string"
-      || Number.isNaN(Date.parse(item.recordedAt))) {
-      throw new Error("Invalid module evidence record");
-    }
-    return {
-      kind: item.kind,
-      reference: item.reference,
-      recordedAt: item.recordedAt,
-    };
-  }).slice(0, 100);
+  return evidence
+    .map((item) => {
+      if (
+        !item ||
+        typeof item !== "object" ||
+        !REQUIRED_EVIDENCE.has(item.kind) ||
+        !VALID_EVIDENCE_OUTCOMES.has(item.outcome) ||
+        typeof item.reference !== "string" ||
+        item.reference.length < 1 ||
+        item.reference.length > 500 ||
+        typeof item.recordedAt !== "string" ||
+        Number.isNaN(Date.parse(item.recordedAt))
+      ) {
+        throw new Error("Invalid module evidence record");
+      }
+      return {
+        kind: item.kind,
+        reference: item.reference,
+        recordedAt: item.recordedAt,
+      };
+    })
+    .slice(0, 100);
 }
 
 function projectModule(module) {
-  if (!module || typeof module !== "object"
-    || typeof module.id !== "string"
-    || !MODULE_ID.test(module.id)
-    || typeof module.name !== "string"
-    || !MODULE_STATUSES.has(module.status)) {
+  if (
+    !module ||
+    typeof module !== "object" ||
+    typeof module.id !== "string" ||
+    !MODULE_ID.test(module.id) ||
+    typeof module.name !== "string" ||
+    !MODULE_STATUSES.has(module.status)
+  ) {
     throw new Error("Invalid authoritative module record");
   }
 
   const evidence = projectEvidence(module.evidence ?? []);
   if (module.status === "Verified built") {
     const evidencedKinds = new Set(evidence.map((item) => item.kind));
-    if (REQUIRED_EVIDENCE.size !== evidencedKinds.size
-      || [...REQUIRED_EVIDENCE].some((kind) => !evidencedKinds.has(kind))) {
+    if (
+      REQUIRED_EVIDENCE.size !== evidencedKinds.size ||
+      [...REQUIRED_EVIDENCE].some((kind) => !evidencedKinds.has(kind))
+    ) {
       throw new Error("Verified module is missing required acceptance evidence");
     }
   }
@@ -124,18 +167,25 @@ function projectModule(module) {
 }
 
 function projectEnvironmentVariable(item) {
-  if (!item || typeof item !== "object"
-    || typeof item.name !== "string" || !/^[A-Z][A-Z0-9_]{1,127}$/.test(item.name)
-    || !CONFIG_CLASSIFICATIONS.has(item.classification)
-    || typeof item.scope !== "string" || item.scope.length < 1 || item.scope.length > 200
-    || !ENVIRONMENTS.has(item.environment)
-    || typeof item.secretReference !== "string"
-    || !/^(secret|kms|vault):\/\/[A-Za-z0-9][A-Za-z0-9._:/-]{0,449}$/.test(item.secretReference)
-    || !Array.isArray(item.targets) || item.targets.length > 25
-    || item.targets.some((target) => typeof target !== "string" || target.length < 1 || target.length > 200)
-    || !SYNC_STATES.has(item.syncState)
-    || (item.lastSyncedAt !== undefined
-      && (typeof item.lastSyncedAt !== "string" || Number.isNaN(Date.parse(item.lastSyncedAt))))) {
+  if (
+    !item ||
+    typeof item !== "object" ||
+    typeof item.name !== "string" ||
+    !/^[A-Z][A-Z0-9_]{1,127}$/.test(item.name) ||
+    !CONFIG_CLASSIFICATIONS.has(item.classification) ||
+    typeof item.scope !== "string" ||
+    item.scope.length < 1 ||
+    item.scope.length > 200 ||
+    !ENVIRONMENTS.has(item.environment) ||
+    typeof item.secretReference !== "string" ||
+    !/^(secret|kms|vault):\/\/[A-Za-z0-9][A-Za-z0-9._:/-]{0,449}$/.test(item.secretReference) ||
+    !Array.isArray(item.targets) ||
+    item.targets.length > 25 ||
+    item.targets.some((target) => typeof target !== "string" || target.length < 1 || target.length > 200) ||
+    !SYNC_STATES.has(item.syncState) ||
+    (item.lastSyncedAt !== undefined &&
+      (typeof item.lastSyncedAt !== "string" || Number.isNaN(Date.parse(item.lastSyncedAt))))
+  ) {
     throw new Error("Invalid environment metadata record");
   }
 
@@ -152,21 +202,31 @@ function projectEnvironmentVariable(item) {
 }
 
 function projectDemoDataSnapshot(snapshot) {
-  if (!snapshot || typeof snapshot !== "object"
-    || typeof snapshot.enabled !== "boolean"
-    || typeof snapshot.visible !== "boolean"
-    || !Array.isArray(snapshot.datasets) || snapshot.datasets.length > 1_000) {
+  if (
+    !snapshot ||
+    typeof snapshot !== "object" ||
+    typeof snapshot.enabled !== "boolean" ||
+    typeof snapshot.visible !== "boolean" ||
+    !Array.isArray(snapshot.datasets) ||
+    snapshot.datasets.length > 1_000
+  ) {
     throw new Error("Invalid demo-data snapshot");
   }
 
   const datasets = snapshot.datasets.map((dataset) => {
-    if (!dataset || typeof dataset !== "object"
-      || typeof dataset.id !== "string" || !ADMIN_USER_ID.test(dataset.id)
-      || typeof dataset.scopeId !== "string" || dataset.scopeId.length < 1 || dataset.scopeId.length > 200
-      || dataset.synthetic !== true
-      || !DEMO_DATA_STATES.has(dataset.state)
-      || (dataset.createdAt !== undefined
-        && (typeof dataset.createdAt !== "string" || Number.isNaN(Date.parse(dataset.createdAt))))) {
+    if (
+      !dataset ||
+      typeof dataset !== "object" ||
+      typeof dataset.id !== "string" ||
+      !ADMIN_USER_ID.test(dataset.id) ||
+      typeof dataset.scopeId !== "string" ||
+      dataset.scopeId.length < 1 ||
+      dataset.scopeId.length > 200 ||
+      dataset.synthetic !== true ||
+      !DEMO_DATA_STATES.has(dataset.state) ||
+      (dataset.createdAt !== undefined &&
+        (typeof dataset.createdAt !== "string" || Number.isNaN(Date.parse(dataset.createdAt))))
+    ) {
       throw new Error("Invalid synthetic demo dataset");
     }
     return {
@@ -188,18 +248,33 @@ function projectDemoDataSnapshot(snapshot) {
 
 function projectChangeRequestSummary(item) {
   const states = new Set(["awaiting-approval", "approved", "rejected", "cancelled", "completed", "failed"]);
-  if (!item || typeof item !== "object"
-    || typeof item.id !== "string" || !ADMIN_USER_ID.test(item.id)
-    || typeof item.requesterId !== "string" || !ADMIN_USER_ID.test(item.requesterId)
-    || typeof item.operation !== "string" || !/^[a-z][a-z0-9._:-]{1,127}$/.test(item.operation)
-    || typeof item.targetReference !== "string" || item.targetReference.length < 1 || item.targetReference.length > 500
-    || typeof item.requestFingerprint !== "string" || !/^[a-f0-9]{64}$/.test(item.requestFingerprint)
-    || typeof item.changeReason !== "string" || item.changeReason.length < 3 || item.changeReason.length > 500
-    || !states.has(item.state)
-    || typeof item.createdAt !== "string" || Number.isNaN(Date.parse(item.createdAt))
-    || typeof item.updatedAt !== "string" || Number.isNaN(Date.parse(item.updatedAt))
-    || !Number.isInteger(item.approvalCount) || item.approvalCount < 0 || item.approvalCount > 10_000
-    || (item.latestDecision !== undefined && !["approved", "rejected"].includes(item.latestDecision))) {
+  if (
+    !item ||
+    typeof item !== "object" ||
+    typeof item.id !== "string" ||
+    !ADMIN_USER_ID.test(item.id) ||
+    typeof item.requesterId !== "string" ||
+    !ADMIN_USER_ID.test(item.requesterId) ||
+    typeof item.operation !== "string" ||
+    !/^[a-z][a-z0-9._:-]{1,127}$/.test(item.operation) ||
+    typeof item.targetReference !== "string" ||
+    item.targetReference.length < 1 ||
+    item.targetReference.length > 500 ||
+    typeof item.requestFingerprint !== "string" ||
+    !/^[a-f0-9]{64}$/.test(item.requestFingerprint) ||
+    typeof item.changeReason !== "string" ||
+    item.changeReason.length < 3 ||
+    item.changeReason.length > 500 ||
+    !states.has(item.state) ||
+    typeof item.createdAt !== "string" ||
+    Number.isNaN(Date.parse(item.createdAt)) ||
+    typeof item.updatedAt !== "string" ||
+    Number.isNaN(Date.parse(item.updatedAt)) ||
+    !Number.isInteger(item.approvalCount) ||
+    item.approvalCount < 0 ||
+    item.approvalCount > 10_000 ||
+    (item.latestDecision !== undefined && !["approved", "rejected"].includes(item.latestDecision))
+  ) {
     throw new Error("Invalid change-request summary");
   }
 
@@ -221,7 +296,9 @@ function projectChangeRequestSummary(item) {
 function validRegistry(records) {
   if (!Array.isArray(records) || records.length !== 24) return false;
   const ids = new Set(records.map((record) => record?.id));
-  return ids.size === 24 && records.every((record) => typeof record?.id === "string" && MODULE_ID.test(record.id));
+  return (
+    ids.size === 24 && records.every((record) => typeof record?.id === "string" && MODULE_ID.test(record.id))
+  );
 }
 
 export function createAdminServer({
@@ -249,7 +326,12 @@ export function createAdminServer({
       pathname = parsed.pathname;
       searchParams = parsed.searchParams;
     } catch {
-      sendJson(response, 400, { error: { code: "BAD_REQUEST", message: "Request URL is invalid." } }, requestId);
+      sendJson(
+        response,
+        400,
+        { error: { code: "BAD_REQUEST", message: "Request URL is invalid." } },
+        requestId,
+      );
       return;
     }
 
@@ -257,15 +339,25 @@ export function createAdminServer({
       if (!origins.has(origin)) {
         if (ADMIN_PATHS.has(pathname)) {
           const recorded = await recordAdminAttempt(
-            auditWriter, null, pathname, requestId,
-            "admin.origin.denied", "denied", { reason: "origin_not_allowlisted" },
+            auditWriter,
+            null,
+            pathname,
+            requestId,
+            "admin.origin.denied",
+            "denied",
+            { reason: "origin_not_allowlisted" },
           );
           if (!recorded) {
             auditUnavailable(response, requestId, corsHeaders);
             return;
           }
         }
-        sendJson(response, 403, { error: { code: "ORIGIN_NOT_ALLOWED", message: "Request origin is not allowed." } }, requestId);
+        sendJson(
+          response,
+          403,
+          { error: { code: "ORIGIN_NOT_ALLOWED", message: "Request origin is not allowed." } },
+          requestId,
+        );
         return;
       }
       corsHeaders["Access-Control-Allow-Origin"] = origin;
@@ -276,21 +368,52 @@ export function createAdminServer({
     if (request.method === "OPTIONS") {
       const requestedMethod = request.headers["access-control-request-method"];
       const requestedHeadersValue = request.headers["access-control-request-headers"];
-      const requestedHeaders = typeof requestedHeadersValue === "string"
-        ? requestedHeadersValue.split(",").map((header) => header.trim().toLowerCase()).filter(Boolean)
-        : [];
-      const allowedPreflightPaths = new Set(["/v1/health", "/v1/ready", ...ADMIN_PATHS]);
+      const requestedHeaders =
+        typeof requestedHeadersValue === "string"
+          ? requestedHeadersValue
+              .split(",")
+              .map((header) => header.trim().toLowerCase())
+              .filter(Boolean)
+          : [];
+      const allowedPreflightPaths = new Set([
+        "/v1/health",
+        "/v1/ready",
+        ...ADMIN_PATHS,
+        ...CONTRACT_ONLY_PATHS,
+      ]);
 
       if (!allowedPreflightPaths.has(pathname)) {
-        sendJson(response, 404, { error: { code: "NOT_FOUND", message: "Resource not found." } }, requestId, corsHeaders);
+        sendJson(
+          response,
+          404,
+          { error: { code: "NOT_FOUND", message: "Resource not found." } },
+          requestId,
+          corsHeaders,
+        );
         return;
       }
       if (requestedMethod !== "GET") {
-        sendJson(response, 405, { error: { code: "CORS_METHOD_NOT_ALLOWED", message: "Only GET requests are allowed by this API." } }, requestId, corsHeaders);
+        sendJson(
+          response,
+          405,
+          {
+            error: { code: "CORS_METHOD_NOT_ALLOWED", message: "Only GET requests are allowed by this API." },
+          },
+          requestId,
+          corsHeaders,
+        );
         return;
       }
       if (requestedHeaders.some((header) => !["authorization", "accept"].includes(header))) {
-        sendJson(response, 400, { error: { code: "CORS_HEADER_NOT_ALLOWED", message: "A requested browser header is not allowed." } }, requestId, corsHeaders);
+        sendJson(
+          response,
+          400,
+          {
+            error: { code: "CORS_HEADER_NOT_ALLOWED", message: "A requested browser header is not allowed." },
+          },
+          requestId,
+          corsHeaders,
+        );
         return;
       }
 
@@ -317,12 +440,13 @@ export function createAdminServer({
     if (request.method === "GET" && pathname === "/v1/ready") {
       let ready = false;
       try {
-        ready = typeof authenticate === "function"
-          && typeof authorize === "function"
-          && typeof registry?.getModules === "function"
-          && typeof auditWriter?.write === "function"
-          && typeof readiness === "function"
-          && await readiness() === true;
+        ready =
+          typeof authenticate === "function" &&
+          typeof authorize === "function" &&
+          typeof registry?.getModules === "function" &&
+          typeof auditWriter?.write === "function" &&
+          typeof readiness === "function" &&
+          (await readiness()) === true;
       } catch {
         ready = false;
       }
@@ -336,8 +460,54 @@ export function createAdminServer({
       return;
     }
 
-    if (request.method !== "GET" || !ADMIN_PATHS.has(pathname)) {
-      sendJson(response, 404, { error: { code: "NOT_FOUND", message: "Resource not found." } }, requestId, corsHeaders);
+    if (CONTRACT_ONLY_PATHS.has(pathname)) {
+      const recorded = await recordAdminAttempt(
+        auditWriter,
+        null,
+        pathname,
+        requestId,
+        "admin.mutation.not_implemented",
+        "denied",
+        { method: request.method, reason: "contract_only_route" },
+      );
+      if (!recorded) {
+        auditUnavailable(response, requestId, corsHeaders);
+        return;
+      }
+      sendJson(
+        response,
+        501,
+        {
+          error: {
+            code: "NOT_IMPLEMENTED",
+            message: "This administrative mutation is defined by contract but is not implemented.",
+          },
+        },
+        requestId,
+        corsHeaders,
+      );
+      return;
+    }
+
+    if (!ADMIN_PATHS.has(pathname)) {
+      sendJson(
+        response,
+        404,
+        { error: { code: "NOT_FOUND", message: "Resource not found." } },
+        requestId,
+        corsHeaders,
+      );
+      return;
+    }
+
+    if (request.method !== "GET") {
+      sendJson(
+        response,
+        405,
+        { error: { code: "METHOD_NOT_ALLOWED", message: "This administrative resource accepts GET only." } },
+        requestId,
+        { ...corsHeaders, Allow: "GET" },
+      );
       return;
     }
 
@@ -348,14 +518,30 @@ export function createAdminServer({
 
     if (typeof authenticate !== "function" || typeof authorize !== "function") {
       const recorded = await recordAdminAttempt(
-        auditWriter, null, pathname, requestId,
-        "admin.authentication.unavailable", "failure", { reason: "adapter_not_configured" },
+        auditWriter,
+        null,
+        pathname,
+        requestId,
+        "admin.authentication.unavailable",
+        "failure",
+        { reason: "adapter_not_configured" },
       );
       if (!recorded) {
         auditUnavailable(response, requestId, corsHeaders);
         return;
       }
-      sendJson(response, 503, { error: { code: "AUTHENTICATION_UNAVAILABLE", message: "Administrative authentication is not configured." } }, requestId, corsHeaders);
+      sendJson(
+        response,
+        503,
+        {
+          error: {
+            code: "AUTHENTICATION_UNAVAILABLE",
+            message: "Administrative authentication is not configured.",
+          },
+        },
+        requestId,
+        corsHeaders,
+      );
       return;
     }
 
@@ -364,82 +550,157 @@ export function createAdminServer({
       principal = await authenticate(request);
     } catch {
       const recorded = await recordAdminAttempt(
-        auditWriter, null, pathname, requestId,
-        "admin.authentication.failed", "failure", { reason: "authentication_adapter_failed" },
+        auditWriter,
+        null,
+        pathname,
+        requestId,
+        "admin.authentication.failed",
+        "failure",
+        { reason: "authentication_adapter_failed" },
       );
       if (!recorded) {
         auditUnavailable(response, requestId, corsHeaders);
         return;
       }
-      sendJson(response, 503, { error: { code: "AUTHENTICATION_UNAVAILABLE", message: "Administrative authentication is unavailable." } }, requestId, corsHeaders);
+      sendJson(
+        response,
+        503,
+        {
+          error: {
+            code: "AUTHENTICATION_UNAVAILABLE",
+            message: "Administrative authentication is unavailable.",
+          },
+        },
+        requestId,
+        corsHeaders,
+      );
       return;
     }
     if (!principal) {
       const recorded = await recordAdminAttempt(
-        auditWriter, null, pathname, requestId,
-        "admin.read.denied", "denied", { reason: "unauthenticated" },
+        auditWriter,
+        null,
+        pathname,
+        requestId,
+        "admin.read.denied",
+        "denied",
+        { reason: "unauthenticated" },
       );
       if (!recorded) {
         auditUnavailable(response, requestId, corsHeaders);
         return;
       }
-      sendJson(response, 401, { error: { code: "UNAUTHORIZED", message: "Authentication is required." } }, requestId, corsHeaders);
+      sendJson(
+        response,
+        401,
+        { error: { code: "UNAUTHORIZED", message: "Authentication is required." } },
+        requestId,
+        corsHeaders,
+      );
       return;
     }
 
-    const requiredPermission = pathname === CONFIGURATION_PATH
-      ? "admin:configuration:read"
-      : pathname === DEMO_DATA_PATH ? "admin:demo-data:read"
-        : pathname === CHANGE_REQUESTS_PATH ? "admin:change_request:read" : "admin:read";
+    const requiredPermission =
+      pathname === CONFIGURATION_PATH
+        ? "admin:configuration:read"
+        : pathname === DEMO_DATA_PATH
+          ? "admin:demo-data:read"
+          : pathname === CHANGE_REQUESTS_PATH
+            ? "admin:change_request:read"
+            : "admin:read";
     let permitted = false;
     try {
       permitted = await authorize(principal, requiredPermission);
     } catch {
       const recorded = await recordAdminAttempt(
-        auditWriter, principal, pathname, requestId,
-        "admin.authorization.failed", "failure", { permission: requiredPermission },
+        auditWriter,
+        principal,
+        pathname,
+        requestId,
+        "admin.authorization.failed",
+        "failure",
+        { permission: requiredPermission },
       );
       if (!recorded) {
         auditUnavailable(response, requestId, corsHeaders);
         return;
       }
-      sendJson(response, 503, { error: { code: "AUTHORIZATION_UNAVAILABLE", message: "Administrative authorization is unavailable." } }, requestId, corsHeaders);
+      sendJson(
+        response,
+        503,
+        {
+          error: {
+            code: "AUTHORIZATION_UNAVAILABLE",
+            message: "Administrative authorization is unavailable.",
+          },
+        },
+        requestId,
+        corsHeaders,
+      );
       return;
     }
     if (permitted !== true) {
       const recorded = await recordAdminAttempt(
-        auditWriter, principal, pathname, requestId,
-        "admin.read.denied", "denied", { permission: requiredPermission },
+        auditWriter,
+        principal,
+        pathname,
+        requestId,
+        "admin.read.denied",
+        "denied",
+        { permission: requiredPermission },
       );
       if (!recorded) {
         auditUnavailable(response, requestId, corsHeaders);
         return;
       }
-      sendJson(response, 403, { error: { code: "FORBIDDEN", message: "Administrative read permission is required." } }, requestId, corsHeaders);
+      sendJson(
+        response,
+        403,
+        { error: { code: "FORBIDDEN", message: "Administrative read permission is required." } },
+        requestId,
+        corsHeaders,
+      );
       return;
     }
 
     if (pathname === CONFIGURATION_PATH) {
       if (typeof configurationRegistry?.getVariables !== "function") {
         const recorded = await recordAdminAttempt(
-          auditWriter, principal, pathname, requestId,
-          "admin.configuration.unavailable", "failure", {},
+          auditWriter,
+          principal,
+          pathname,
+          requestId,
+          "admin.configuration.unavailable",
+          "failure",
+          {},
         );
         if (!recorded) {
           auditUnavailable(response, requestId, corsHeaders);
           return;
         }
-        sendJson(response, 503, { error: { code: "CONFIGURATION_UNAVAILABLE", message: "Environment metadata is unavailable." } }, requestId, corsHeaders);
+        sendJson(
+          response,
+          503,
+          { error: { code: "CONFIGURATION_UNAVAILABLE", message: "Environment metadata is unavailable." } },
+          requestId,
+          corsHeaders,
+        );
         return;
       }
 
       try {
         const variables = await configurationRegistry.getVariables();
-        if (!Array.isArray(variables) || variables.length > 10_000) throw new Error("Invalid environment metadata collection");
+        if (!Array.isArray(variables) || variables.length > 10_000)
+          throw new Error("Invalid environment metadata collection");
         const items = variables.map(projectEnvironmentVariable);
         const recorded = await recordAdminAttempt(
-          auditWriter, principal, pathname, requestId,
-          "admin.configuration.read.succeeded", "success", { returnedCount: items.length },
+          auditWriter,
+          principal,
+          pathname,
+          requestId,
+          "admin.configuration.read.succeeded",
+          "success",
+          { returnedCount: items.length },
         );
         if (!recorded) {
           auditUnavailable(response, requestId, corsHeaders);
@@ -448,14 +709,25 @@ export function createAdminServer({
         sendJson(response, 200, { items }, requestId, corsHeaders);
       } catch {
         const recorded = await recordAdminAttempt(
-          auditWriter, principal, pathname, requestId,
-          "admin.configuration.read.failed", "failure", {},
+          auditWriter,
+          principal,
+          pathname,
+          requestId,
+          "admin.configuration.read.failed",
+          "failure",
+          {},
         );
         if (!recorded) {
           auditUnavailable(response, requestId, corsHeaders);
           return;
         }
-        sendJson(response, 503, { error: { code: "CONFIGURATION_UNAVAILABLE", message: "Environment metadata is unavailable." } }, requestId, corsHeaders);
+        sendJson(
+          response,
+          503,
+          { error: { code: "CONFIGURATION_UNAVAILABLE", message: "Environment metadata is unavailable." } },
+          requestId,
+          corsHeaders,
+        );
       }
       return;
     }
@@ -463,22 +735,40 @@ export function createAdminServer({
     if (pathname === DEMO_DATA_PATH) {
       if (typeof demoDataRegistry?.getSnapshot !== "function") {
         const recorded = await recordAdminAttempt(
-          auditWriter, principal, pathname, requestId,
-          "admin.demo_data.unavailable", "failure", {},
+          auditWriter,
+          principal,
+          pathname,
+          requestId,
+          "admin.demo_data.unavailable",
+          "failure",
+          {},
         );
         if (!recorded) {
           auditUnavailable(response, requestId, corsHeaders);
           return;
         }
-        sendJson(response, 503, { error: { code: "DEMO_DATA_UNAVAILABLE", message: "Synthetic demo-data metadata is unavailable." } }, requestId, corsHeaders);
+        sendJson(
+          response,
+          503,
+          {
+            error: { code: "DEMO_DATA_UNAVAILABLE", message: "Synthetic demo-data metadata is unavailable." },
+          },
+          requestId,
+          corsHeaders,
+        );
         return;
       }
 
       try {
         const snapshot = projectDemoDataSnapshot(await demoDataRegistry.getSnapshot());
         const recorded = await recordAdminAttempt(
-          auditWriter, principal, pathname, requestId,
-          "admin.demo_data.read.succeeded", "success", { returnedCount: snapshot.datasets.length },
+          auditWriter,
+          principal,
+          pathname,
+          requestId,
+          "admin.demo_data.read.succeeded",
+          "success",
+          { returnedCount: snapshot.datasets.length },
         );
         if (!recorded) {
           auditUnavailable(response, requestId, corsHeaders);
@@ -487,14 +777,27 @@ export function createAdminServer({
         sendJson(response, 200, snapshot, requestId, corsHeaders);
       } catch {
         const recorded = await recordAdminAttempt(
-          auditWriter, principal, pathname, requestId,
-          "admin.demo_data.read.failed", "failure", {},
+          auditWriter,
+          principal,
+          pathname,
+          requestId,
+          "admin.demo_data.read.failed",
+          "failure",
+          {},
         );
         if (!recorded) {
           auditUnavailable(response, requestId, corsHeaders);
           return;
         }
-        sendJson(response, 503, { error: { code: "DEMO_DATA_UNAVAILABLE", message: "Synthetic demo-data metadata is unavailable." } }, requestId, corsHeaders);
+        sendJson(
+          response,
+          503,
+          {
+            error: { code: "DEMO_DATA_UNAVAILABLE", message: "Synthetic demo-data metadata is unavailable." },
+          },
+          requestId,
+          corsHeaders,
+        );
       }
       return;
     }
@@ -502,14 +805,25 @@ export function createAdminServer({
     if (pathname === CHANGE_REQUESTS_PATH) {
       if (typeof changeRequestService?.listRequests !== "function") {
         const recorded = await recordAdminAttempt(
-          auditWriter, principal, pathname, requestId,
-          "admin.change_request.list.unavailable", "failure", {},
+          auditWriter,
+          principal,
+          pathname,
+          requestId,
+          "admin.change_request.list.unavailable",
+          "failure",
+          {},
         );
         if (!recorded) {
           auditUnavailable(response, requestId, corsHeaders);
           return;
         }
-        sendJson(response, 503, { error: { code: "CHANGE_REQUESTS_UNAVAILABLE", message: "Change-request queue is unavailable." } }, requestId, corsHeaders);
+        sendJson(
+          response,
+          503,
+          { error: { code: "CHANGE_REQUESTS_UNAVAILABLE", message: "Change-request queue is unavailable." } },
+          requestId,
+          corsHeaders,
+        );
         return;
       }
 
@@ -519,8 +833,13 @@ export function createAdminServer({
         if (!Array.isArray(records) || records.length > 100) throw new Error("Invalid change-request queue");
         const items = records.map(projectChangeRequestSummary);
         const recorded = await recordAdminAttempt(
-          auditWriter, principal, pathname, requestId,
-          "admin.change_request.list.succeeded", "success", { returnedCount: items.length },
+          auditWriter,
+          principal,
+          pathname,
+          requestId,
+          "admin.change_request.list.succeeded",
+          "success",
+          { returnedCount: items.length },
         );
         if (!recorded) {
           auditUnavailable(response, requestId, corsHeaders);
@@ -529,28 +848,55 @@ export function createAdminServer({
         sendJson(response, 200, { items }, requestId, corsHeaders);
       } catch {
         const recorded = await recordAdminAttempt(
-          auditWriter, principal, pathname, requestId,
-          "admin.change_request.list.failed", "failure", {},
+          auditWriter,
+          principal,
+          pathname,
+          requestId,
+          "admin.change_request.list.failed",
+          "failure",
+          {},
         );
         if (!recorded) {
           auditUnavailable(response, requestId, corsHeaders);
           return;
         }
-        sendJson(response, 503, { error: { code: "CHANGE_REQUESTS_UNAVAILABLE", message: "Change-request queue is unavailable." } }, requestId, corsHeaders);
+        sendJson(
+          response,
+          503,
+          { error: { code: "CHANGE_REQUESTS_UNAVAILABLE", message: "Change-request queue is unavailable." } },
+          requestId,
+          corsHeaders,
+        );
       }
       return;
     }
 
     if (!registry || typeof registry.getModules !== "function") {
       const recorded = await recordAdminAttempt(
-        auditWriter, principal, pathname, requestId,
-        "admin.registry.unavailable", "failure", {},
+        auditWriter,
+        principal,
+        pathname,
+        requestId,
+        "admin.registry.unavailable",
+        "failure",
+        {},
       );
       if (!recorded) {
         auditUnavailable(response, requestId, corsHeaders);
         return;
       }
-      sendJson(response, 503, { error: { code: "REGISTRY_UNAVAILABLE", message: "Authoritative module registry is not configured." } }, requestId, corsHeaders);
+      sendJson(
+        response,
+        503,
+        {
+          error: {
+            code: "REGISTRY_UNAVAILABLE",
+            message: "Authoritative module registry is not configured.",
+          },
+        },
+        requestId,
+        corsHeaders,
+      );
       return;
     }
 
@@ -570,8 +916,13 @@ export function createAdminServer({
           source: "authoritative-registry",
         };
         const recorded = await recordAdminAttempt(
-          auditWriter, principal, pathname, requestId,
-          "admin.read.succeeded", "success", { verifiedBuilt, totalModules: 24 },
+          auditWriter,
+          principal,
+          pathname,
+          requestId,
+          "admin.read.succeeded",
+          "success",
+          { verifiedBuilt, totalModules: 24 },
         );
         if (!recorded) {
           auditUnavailable(response, requestId, corsHeaders);
@@ -585,26 +936,43 @@ export function createAdminServer({
       const query = searchParams.get("q") ?? "";
       if ((status && !MODULE_STATUSES.has(status)) || query.length > 120) {
         const recorded = await recordAdminAttempt(
-          auditWriter, principal, pathname, requestId,
-          "admin.read.invalid_filter", "denied", { filterType: status ? "status" : "query" },
+          auditWriter,
+          principal,
+          pathname,
+          requestId,
+          "admin.read.invalid_filter",
+          "denied",
+          { filterType: status ? "status" : "query" },
         );
         if (!recorded) {
           auditUnavailable(response, requestId, corsHeaders);
           return;
         }
-        sendJson(response, 400, { error: { code: "INVALID_FILTER", message: "Module filters are invalid." } }, requestId, corsHeaders);
+        sendJson(
+          response,
+          400,
+          { error: { code: "INVALID_FILTER", message: "Module filters are invalid." } },
+          requestId,
+          corsHeaders,
+        );
         return;
       }
       const normalizedQuery = query.trim().toLocaleLowerCase();
       const items = modules.filter((module) => {
         const statusMatches = !status || module.status === status;
-        const queryMatches = !normalizedQuery
-          || `${module.id} ${module.name} ${module.owner ?? ""}`.toLocaleLowerCase().includes(normalizedQuery);
+        const queryMatches =
+          !normalizedQuery ||
+          `${module.id} ${module.name} ${module.owner ?? ""}`.toLocaleLowerCase().includes(normalizedQuery);
         return statusMatches && queryMatches;
       });
       const recorded = await recordAdminAttempt(
-        auditWriter, principal, pathname, requestId,
-        "admin.read.succeeded", "success", { returnedCount: items.length },
+        auditWriter,
+        principal,
+        pathname,
+        requestId,
+        "admin.read.succeeded",
+        "success",
+        { returnedCount: items.length },
       );
       if (!recorded) {
         auditUnavailable(response, requestId, corsHeaders);
@@ -613,14 +981,25 @@ export function createAdminServer({
       sendJson(response, 200, { items, total: items.length }, requestId, corsHeaders);
     } catch {
       const recorded = await recordAdminAttempt(
-        auditWriter, principal, pathname, requestId,
-        "admin.registry.failed", "failure", {},
+        auditWriter,
+        principal,
+        pathname,
+        requestId,
+        "admin.registry.failed",
+        "failure",
+        {},
       );
       if (!recorded) {
         auditUnavailable(response, requestId, corsHeaders);
         return;
       }
-      sendJson(response, 503, { error: { code: "REGISTRY_UNAVAILABLE", message: "Authoritative module data is unavailable." } }, requestId, corsHeaders);
+      sendJson(
+        response,
+        503,
+        { error: { code: "REGISTRY_UNAVAILABLE", message: "Authoritative module data is unavailable." } },
+        requestId,
+        corsHeaders,
+      );
     }
   });
 }

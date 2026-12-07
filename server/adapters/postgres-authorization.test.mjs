@@ -5,7 +5,10 @@ describe("PostgreSQL RBAC authorizer", () => {
   it("denies missing, malformed and overlong identity inputs without querying the database", async () => {
     let connections = 0;
     const authorize = createPostgresAuthorizer({
-      connect: async () => { connections += 1; return { query: async () => ({ rows: [{ permitted: true }] }), release() {} }; },
+      connect: async () => {
+        connections += 1;
+        return { query: async () => ({ rows: [{ permitted: true }] }), release() {} };
+      },
     });
 
     expect(await authorize(null, "admin:read")).toBe(false);
@@ -24,7 +27,9 @@ describe("PostgreSQL RBAC authorizer", () => {
           captured = { sql, values };
           return { rows: [{ permitted: true }] };
         },
-        release() { released = true; },
+        release() {
+          released = true;
+        },
       }),
     });
 
@@ -51,12 +56,17 @@ describe("PostgreSQL RBAC authorizer", () => {
     let released = false;
     const authorize = createPostgresAuthorizer({
       connect: async () => ({
-        query: async () => { throw new Error("database credential detail"); },
-        release() { released = true; },
+        query: async () => {
+          throw new Error("database credential detail");
+        },
+        release() {
+          released = true;
+        },
       }),
     });
-    await expect(authorize({ subject: "subject" }, "admin:read"))
-      .rejects.toThrow("Administrative permission lookup failed.");
+    await expect(authorize({ subject: "subject" }, "admin:read")).rejects.toThrow(
+      "Administrative permission lookup failed.",
+    );
     expect(released).toBe(true);
   });
 

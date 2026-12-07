@@ -1,0 +1,29 @@
+# Normalise line endings so the working tree matches what CI checks out.
+#
+# This Windows development machine runs with core.autocrlf=true, which converts LF to
+# CRLF on checkout. Biome enforces `lineEnding: "lf"`, and CI checks out LF on Linux, so
+# without this file `npm run format:check` passes in CI and fails locally on an untouched
+# clone. `eol=lf` here takes precedence over core.autocrlf.
+* text=auto eol=lf
+
+# Files that must keep their exact bytes.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.docx binary
+*.pdf binary
+
+# Shell scripts must run on Linux CI regardless of the checkout platform.
+*.sh text eol=lf
+
+# PowerShell scripts keep CRLF so Windows tooling treats them as native.
+*.ps1 text eol=crlf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# Lockfiles are generated; do not merge them line by line or let a tool reformat them.
+package-lock.json -diff linguist-generated

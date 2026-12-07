@@ -9,8 +9,33 @@ This folder contains the source blueprint, requirement baselines and engineering
 - [Current implementation status](IMPLEMENTATION_STATUS.md) — repository-verified status of MAC, MAD, infrastructure foundations, OQ-01–OQ-24, CI evidence and outstanding integrations.
 - [V2 requirements traceability](requirements-traceability.md) — concise control-plane implementation register.
 - [Architecture](architecture.md) — frontend/server boundaries, MAC/MAD responsibilities, security controls and financial isolation.
+- [Architecture decision records](architecture/README.md) — the binding index of every recorded architectural decision, including the two blueprint deviations (PostgreSQL control plane, Vite instead of Next.js). Read this before proposing an architecture change; a deviation must be recorded here, not applied silently.
+- [PostgreSQL control-plane database platform](architecture/DATABASE_PLATFORM_DECISION.md) — why the control plane is PostgreSQL when blueprint §6.1/§12.1/§34 mandate MongoDB, and what remains a MongoDB obligation.
+- [Frontend framework](architecture/FRONTEND_FRAMEWORK_DECISION.md) — why the client is Vite + React rather than the blueprint's Next.js shell.
+- [Server-side admin foundation](architecture/SERVER_SIDE_ADMIN_FOUNDATION.md) — trust boundaries, gates and the precise implemented/not-implemented boundary (§9).
 - [PostgreSQL change request service](architecture/CHANGE_REQUEST_SERVICE.md) — transactional request/approval/cancellation adapter, immutable fingerprints, secret-reference-only payloads and audit guarantees.
-- [Administrative API contract](admin-api.openapi.yaml) — OpenAPI contract for the current read/authentication foundation and future privileged mutation routes; it is not a deployed production API.
+- [Administrative API contract](admin-api.openapi.yaml) — OpenAPI contract for the current read/authentication foundation and future privileged mutation routes. Each operation carries `x-implementation-status`; `contract-only` operations answer `501`, not success.
+
+## Operations
+
+- [Administrator sign-in: public OIDC SPA settings](operations/OIDC_ADMIN_SIGNIN_SETUP.md) — how to register a public SPA client, which server variables must match it, and how to verify both with `npm run verify:oidc` before deploying.
+- [Branch prune runbook](operations/BRANCH_PRUNE_RUNBOOK.md) — approval-gated procedure for reducing the remote branch count. It deletes nothing on its own; every destructive step needs two named people and a hash-bound approval record.
+- [Security policy](../SECURITY.md) — private vulnerability reporting, scope and rules of engagement.
+- [Contributing](../CONTRIBUTING.md) — quality gates, migration rules, API-route rules and review expectations.
+
+## Source artefacts outside this folder
+
+The parent folder holds the original deliverables: `ODEI_Quant_Complete_Platform_Blueprint.docx`,
+`ODEI_Quant_Complete_Platform_Blueprint_v2.0.docx` and
+`ODEI_Quant_Trading_Platform_Roadmap.png`. Only the two DOCX files are authoritative;
+their text is preserved verbatim in
+[BLUEPRINT_SOURCE_TEXT.md](BLUEPRINT_SOURCE_TEXT.md).
+
+The roadmap PNG is a **non-authoritative AI-generated mockup**: its labels are not
+machine-legible (text renders as garbled glyphs, e.g. `Roofnmodln H Ramdmo`) and it
+contains no traceable identifiers. Do not cite it as a requirement, a schedule or
+evidence of completion. Where it appears to conflict with the blueprint or with
+`REQUIREMENTS_TRACEABILITY_MASTER.md`, the latter wins.
 
 ## Status rule
 

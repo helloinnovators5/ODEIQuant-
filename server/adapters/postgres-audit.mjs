@@ -3,7 +3,8 @@ import { randomUUID } from "node:crypto";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ACTION = /^[a-z][a-z0-9._:-]{1,127}$/;
 const OUTCOMES = new Set(["success", "denied", "failure", "accepted"]);
-const SENSITIVE_KEY = /(pass(word)?|secret|token|authorization|credential|private.?key|api.?key|cookie|session|dsn|connection.?string)/i;
+const SENSITIVE_KEY =
+  /(pass(word)?|secret|token|authorization|credential|private.?key|api.?key|cookie|session|dsn|connection.?string)/i;
 const MAX_METADATA_BYTES = 8_192;
 
 function sanitizeValue(value, depth, seen) {
@@ -28,9 +29,7 @@ function sanitizeValue(value, depth, seen) {
   const result = {};
   for (const [key, nested] of Object.entries(value).slice(0, 25)) {
     if (!/^[a-zA-Z0-9_.:-]{1,80}$/.test(key)) continue;
-    result[key] = SENSITIVE_KEY.test(key)
-      ? "[REDACTED]"
-      : sanitizeValue(nested, depth + 1, seen);
+    result[key] = SENSITIVE_KEY.test(key) ? "[REDACTED]" : sanitizeValue(nested, depth + 1, seen);
   }
   seen.delete(value);
   return result;
@@ -48,16 +47,24 @@ function validateInput(event) {
   if (typeof action !== "string" || !ACTION.test(action)) {
     throw new Error("Audit action is invalid.");
   }
-  if (typeof targetReference !== "string" || targetReference.length < 1
-    || targetReference.length > 500 || /[\u0000-\u001f]/.test(targetReference)) {
+  if (
+    typeof targetReference !== "string" ||
+    targetReference.length < 1 ||
+    targetReference.length > 500 ||
+    /[\u0000-\u001f]/.test(targetReference)
+  ) {
     throw new Error("Audit target reference is invalid.");
   }
   if (!OUTCOMES.has(outcome)) {
     throw new Error("Audit outcome is invalid.");
   }
-  if (requestId !== null && (typeof requestId !== "string"
-    || requestId.length < 1 || requestId.length > 128
-    || !/^[a-zA-Z0-9._:-]+$/.test(requestId))) {
+  if (
+    requestId !== null &&
+    (typeof requestId !== "string" ||
+      requestId.length < 1 ||
+      requestId.length > 128 ||
+      !/^[a-zA-Z0-9._:-]+$/.test(requestId))
+  ) {
     throw new Error("Audit request ID is invalid.");
   }
   if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) {

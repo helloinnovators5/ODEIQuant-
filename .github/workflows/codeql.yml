@@ -24,13 +24,18 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
+        # Keep this in step with the other workflows in this directory. A mixed checkout
+        # major is how one workflow silently stops reproducing the others.
+        uses: actions/checkout@v7
       - name: Initialize CodeQL
         uses: github/codeql-action/init@v4
         with:
           languages: javascript-typescript
           queries: security-extended
-      - name: Autobuild
-        uses: github/codeql-action/autobuild@v4
+          # JavaScript/TypeScript needs no compilation step. `autobuild` would try to
+          # detect a build system, and its heuristics on a Vite project add a failure mode
+          # (and wasted minutes) without improving the analysis. `none` is the supported
+          # build mode for interpreted and transpiled languages.
+          build-mode: none
       - name: Perform CodeQL analysis
         uses: github/codeql-action/analyze@v4

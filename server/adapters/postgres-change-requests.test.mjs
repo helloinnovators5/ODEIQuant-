@@ -27,7 +27,9 @@ function fakePool(handler) {
       calls.push({ sql, values });
       return handler(sql, values, calls);
     },
-    release() { released = true; },
+    release() {
+      released = true;
+    },
   };
   return {
     pool: { connect: async () => client },
@@ -40,40 +42,48 @@ describe("PostgreSQL change request service", () => {
   it("lists a bounded approval queue without exposing payloads or idempotency keys", async () => {
     let query;
     const service = createPostgresChangeRequestService({
-      connect: async () => { throw new Error("list must not acquire a transaction client"); },
+      connect: async () => {
+        throw new Error("list must not acquire a transaction client");
+      },
       query: async (sql, values) => {
         query = { sql, values };
-        return { rows: [{
-          id: requestId,
-          requester_id: requesterId,
-          operation: "environment_variable.sync",
-          target_reference: "vercel:preview:odei",
-          request_fingerprint: fingerprint,
-          change_reason: "Reviewed preview configuration update.",
-          state: "awaiting-approval",
-          created_at: new Date("2026-12-04T00:00:00.000Z"),
-          updated_at: new Date("2026-12-04T00:01:00.000Z"),
-          approval_count: 0,
-          latest_decision: null,
-          payload: { secretReference: "secret://must-not-be-returned" },
-          idempotency_key: "must-not-be-returned",
-        }] };
+        return {
+          rows: [
+            {
+              id: requestId,
+              requester_id: requesterId,
+              operation: "environment_variable.sync",
+              target_reference: "vercel:preview:odei",
+              request_fingerprint: fingerprint,
+              change_reason: "Reviewed preview configuration update.",
+              state: "awaiting-approval",
+              created_at: new Date("2026-12-04T00:00:00.000Z"),
+              updated_at: new Date("2026-12-04T00:01:00.000Z"),
+              approval_count: 0,
+              latest_decision: null,
+              payload: { secretReference: "secret://must-not-be-returned" },
+              idempotency_key: "must-not-be-returned",
+            },
+          ],
+        };
       },
     });
 
     const items = await service.listRequests({ state: "awaiting-approval", limit: 25 });
-    expect(items).toEqual([{
-      id: requestId,
-      requesterId,
-      operation: "environment_variable.sync",
-      targetReference: "vercel:preview:odei",
-      requestFingerprint: fingerprint,
-      changeReason: "Reviewed preview configuration update.",
-      state: "awaiting-approval",
-      createdAt: "2026-12-04T00:00:00.000Z",
-      updatedAt: "2026-12-04T00:01:00.000Z",
-      approvalCount: 0,
-    }]);
+    expect(items).toEqual([
+      {
+        id: requestId,
+        requesterId,
+        operation: "environment_variable.sync",
+        targetReference: "vercel:preview:odei",
+        requestFingerprint: fingerprint,
+        changeReason: "Reviewed preview configuration update.",
+        state: "awaiting-approval",
+        createdAt: "2026-12-04T00:00:00.000Z",
+        updatedAt: "2026-12-04T00:01:00.000Z",
+        approvalCount: 0,
+      },
+    ]);
     expect(query.values).toEqual(["awaiting-approval", 25]);
     expect(query.sql).not.toContain("idempotency_key");
     expect(query.sql).not.toContain("payload");
@@ -83,8 +93,13 @@ describe("PostgreSQL change request service", () => {
   it("validates change-request queue filters and page size", async () => {
     let queries = 0;
     const service = createPostgresChangeRequestService({
-      connect: async () => { throw new Error("not used"); },
-      query: async () => { queries += 1; return { rows: [] }; },
+      connect: async () => {
+        throw new Error("not used");
+      },
+      query: async () => {
+        queries += 1;
+        return { rows: [] };
+      },
     });
     await expect(service.listRequests({ state: "unknown" })).rejects.toThrow("state filter");
     await expect(service.listRequests({ limit: 101 })).rejects.toThrow("page size");
@@ -133,12 +148,14 @@ describe("PostgreSQL change request service", () => {
       }
       if (sql.includes("SELECT id, request_fingerprint, state, created_at")) {
         return {
-          rows: [{
-            id: requestId,
-            request_fingerprint: storedFingerprint,
-            state: "awaiting-approval",
-            created_at: new Date("2026-12-04T00:00:00.000Z"),
-          }],
+          rows: [
+            {
+              id: requestId,
+              request_fingerprint: storedFingerprint,
+              state: "awaiting-approval",
+              created_at: new Date("2026-12-04T00:00:00.000Z"),
+            },
+          ],
         };
       }
       if (sql.includes("INSERT INTO control_plane.audit_events")) {
@@ -157,42 +174,58 @@ describe("PostgreSQL change request service", () => {
     expect(insertCount).toBe(2);
     expect(auditCount).toBe(2);
 
-    await expect(service.createRequest({
-      ...baseInput,
-      payload: { environment: "production", variableName: "API_ENDPOINT" },
-    })).rejects.toThrow("creation failed");
+    await expect(
+      service.createRequest({
+        ...baseInput,
+        payload: { environment: "production", variableName: "API_ENDPOINT" },
+      }),
+    ).rejects.toThrow("creation failed");
   });
 
   it("requires a safe idempotency key before database access", async () => {
     let connections = 0;
     const service = createPostgresChangeRequestService({
-      connect: async () => { connections += 1; return { query: async () => ({ rows: [] }), release() {} }; },
+      connect: async () => {
+        connections += 1;
+        return { query: async () => ({ rows: [] }), release() {} };
+      },
     });
-    await expect(service.createRequest({ ...baseInput, idempotencyKey: "short" }))
-      .rejects.toThrow("idempotency key");
-    await expect(service.createRequest({ ...baseInput, idempotencyKey: "contains spaces and punctuation" }))
-      .rejects.toThrow("idempotency key");
+    await expect(service.createRequest({ ...baseInput, idempotencyKey: "short" })).rejects.toThrow(
+      "idempotency key",
+    );
+    await expect(
+      service.createRequest({ ...baseInput, idempotencyKey: "contains spaces and punctuation" }),
+    ).rejects.toThrow("idempotency key");
     expect(connections).toBe(0);
   });
 
   it("rejects secret values, raw payloads and invalid request data before database access", async () => {
     let connections = 0;
     const service = createPostgresChangeRequestService({
-      connect: async () => { connections += 1; return { query: async () => ({ rows: [] }), release() {} }; },
+      connect: async () => {
+        connections += 1;
+        return { query: async () => ({ rows: [] }), release() {} };
+      },
     });
 
-    await expect(service.createRequest({
-      ...baseInput,
-      payload: { environment: "preview", value: "plaintext-secret" },
-    })).rejects.toThrow("forbidden field");
-    await expect(service.createRequest({
-      ...baseInput,
-      payload: { secretReference: "plaintext-secret" },
-    })).rejects.toThrow("secret-manager reference");
-    await expect(service.createRequest({
-      ...baseInput,
-      payload: { password: "plaintext-secret" },
-    })).rejects.toThrow("forbidden field");
+    await expect(
+      service.createRequest({
+        ...baseInput,
+        payload: { environment: "preview", value: "plaintext-secret" },
+      }),
+    ).rejects.toThrow("forbidden field");
+    await expect(
+      service.createRequest({
+        ...baseInput,
+        payload: { secretReference: "plaintext-secret" },
+      }),
+    ).rejects.toThrow("secret-manager reference");
+    await expect(
+      service.createRequest({
+        ...baseInput,
+        payload: { password: "plaintext-secret" },
+      }),
+    ).rejects.toThrow("forbidden field");
     expect(connections).toBe(0);
   });
 
@@ -200,14 +233,16 @@ describe("PostgreSQL change request service", () => {
     const fake = fakePool((sql, values) => {
       if (sql.includes("FROM control_plane.change_requests") && sql.includes("FOR UPDATE")) {
         return {
-          rows: [{
-            id: requestId,
-            requester_id: requesterId,
-            operation: baseInput.operation,
-            target_reference: baseInput.targetReference,
-            request_fingerprint: fingerprint,
-            state: "awaiting-approval",
-          }],
+          rows: [
+            {
+              id: requestId,
+              requester_id: requesterId,
+              operation: baseInput.operation,
+              target_reference: baseInput.targetReference,
+              request_fingerprint: fingerprint,
+              state: "awaiting-approval",
+            },
+          ],
         };
       }
       if (sql.includes("INSERT INTO control_plane.approvals")) {
@@ -242,25 +277,29 @@ describe("PostgreSQL change request service", () => {
     const fake = fakePool((sql) => {
       if (sql.includes("FROM control_plane.change_requests") && sql.includes("FOR UPDATE")) {
         return {
-          rows: [{
-            id: requestId,
-            requester_id: requesterId,
-            operation: baseInput.operation,
-            target_reference: baseInput.targetReference,
-            request_fingerprint: fingerprint,
-            state: "awaiting-approval",
-          }],
+          rows: [
+            {
+              id: requestId,
+              requester_id: requesterId,
+              operation: baseInput.operation,
+              target_reference: baseInput.targetReference,
+              request_fingerprint: fingerprint,
+              state: "awaiting-approval",
+            },
+          ],
         };
       }
       return { rows: [] };
     });
     const service = createPostgresChangeRequestService(fake.pool);
-    await expect(service.decideRequest({
-      changeRequestId: requestId,
-      approverId: requesterId,
-      decision: "approved",
-      reason: "I approve my own request.",
-    })).rejects.toThrow("decision failed");
+    await expect(
+      service.decideRequest({
+        changeRequestId: requestId,
+        approverId: requesterId,
+        decision: "approved",
+        reason: "I approve my own request.",
+      }),
+    ).rejects.toThrow("decision failed");
 
     expect(fake.calls.some((call) => call.sql.includes("INSERT INTO control_plane.approvals"))).toBe(false);
     expect(fake.calls.at(-1).sql).toBe("ROLLBACK");
@@ -271,13 +310,15 @@ describe("PostgreSQL change request service", () => {
     const fake = fakePool((sql, values) => {
       if (sql.includes("FROM control_plane.change_requests") && sql.includes("FOR UPDATE")) {
         return {
-          rows: [{
-            id: requestId,
-            requester_id: requesterId,
-            operation: baseInput.operation,
-            target_reference: baseInput.targetReference,
-            state: "awaiting-approval",
-          }],
+          rows: [
+            {
+              id: requestId,
+              requester_id: requesterId,
+              operation: baseInput.operation,
+              target_reference: baseInput.targetReference,
+              state: "awaiting-approval",
+            },
+          ],
         };
       }
       if (sql.startsWith("UPDATE control_plane.change_requests")) {
@@ -306,7 +347,8 @@ describe("PostgreSQL change request service", () => {
       if (sql.includes("INSERT INTO control_plane.change_requests")) {
         return { rows: [{ state: "awaiting-approval", created_at: new Date() }] };
       }
-      if (sql.includes("INSERT INTO control_plane.audit_events")) throw new Error("sensitive database failure");
+      if (sql.includes("INSERT INTO control_plane.audit_events"))
+        throw new Error("sensitive database failure");
       return { rows: [{ id: requesterId }] };
     });
     const service = createPostgresChangeRequestService(fake.pool);

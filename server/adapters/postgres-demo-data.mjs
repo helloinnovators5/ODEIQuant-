@@ -1,6 +1,4 @@
-const DATASET_STATES = new Set([
-  "ready", "hidden", "disabled", "seeding", "resetting", "removing", "failed",
-]);
+const DATASET_STATES = new Set(["ready", "hidden", "disabled", "seeding", "resetting", "removing", "failed"]);
 
 export function createPostgresDemoDataRegistry(pool) {
   if (!pool || typeof pool.query !== "function") {
@@ -21,14 +19,20 @@ export function createPostgresDemoDataRegistry(pool) {
             ORDER BY created_at DESC, id ASC
             LIMIT 1001`,
         );
-        if (result.rows.length > 1_000) throw new Error("Demo-data inventory exceeds the supported dataset limit.");
+        if (result.rows.length > 1_000)
+          throw new Error("Demo-data inventory exceeds the supported dataset limit.");
 
         const datasets = result.rows.map((row) => {
-          if (typeof row.id !== "string"
-            || typeof row.scope_id !== "string" || row.scope_id.length < 1 || row.scope_id.length > 200
-            || row.synthetic !== true
-            || !DATASET_STATES.has(row.state)
-            || !row.created_at || Number.isNaN(Date.parse(row.created_at))) {
+          if (
+            typeof row.id !== "string" ||
+            typeof row.scope_id !== "string" ||
+            row.scope_id.length < 1 ||
+            row.scope_id.length > 200 ||
+            row.synthetic !== true ||
+            !DATASET_STATES.has(row.state) ||
+            !row.created_at ||
+            Number.isNaN(Date.parse(row.created_at))
+          ) {
             throw new Error("Invalid synthetic demo dataset record.");
           }
 

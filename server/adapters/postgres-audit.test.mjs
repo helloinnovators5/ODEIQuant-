@@ -19,13 +19,17 @@ describe("PostgreSQL append-only audit writer", () => {
         query: async (sql, values) => {
           captured = { sql, values };
           return {
-            rows: [{
-              id: values[0],
-              occurred_at: new Date("2026-12-04T00:00:00.000Z"),
-            }],
+            rows: [
+              {
+                id: values[0],
+                occurred_at: new Date("2026-12-04T00:00:00.000Z"),
+              },
+            ],
           };
         },
-        release() { released = true; },
+        release() {
+          released = true;
+        },
       }),
     });
 
@@ -65,7 +69,9 @@ describe("PostgreSQL append-only audit writer", () => {
         captured = { sql, values };
         return { rows: [{ id: values[0], occurred_at: new Date("2026-12-04T00:00:00.000Z") }] };
       },
-      release() { released = true; },
+      release() {
+        released = true;
+      },
     };
 
     const result = await insertPostgresAuditEvent(client, validEvent);
@@ -78,7 +84,10 @@ describe("PostgreSQL append-only audit writer", () => {
   it("rejects malformed event fields before opening a database connection", async () => {
     let connections = 0;
     const writer = createPostgresAuditWriter({
-      connect: async () => { connections += 1; return { query: async () => ({ rows: [] }), release() {} }; },
+      connect: async () => {
+        connections += 1;
+        return { query: async () => ({ rows: [] }), release() {} };
+      },
     });
 
     await expect(writer.write({ ...validEvent, actorId: "not-a-uuid" })).rejects.toThrow("UUID");
@@ -113,18 +122,24 @@ describe("PostgreSQL append-only audit writer", () => {
     const oversizedMetadata = Object.fromEntries(
       Array.from({ length: 25 }, (_, index) => [`field-${index}`, "x".repeat(500)]),
     );
-    await expect(writer.write({
-      ...validEvent,
-      metadata: oversizedMetadata,
-    })).rejects.toThrow("size");
+    await expect(
+      writer.write({
+        ...validEvent,
+        metadata: oversizedMetadata,
+      }),
+    ).rejects.toThrow("size");
   });
 
   it("sanitizes database errors and releases the client", async () => {
     let released = false;
     const writer = createPostgresAuditWriter({
       connect: async () => ({
-        query: async () => { throw new Error("sensitive SQL or credential details"); },
-        release() { released = true; },
+        query: async () => {
+          throw new Error("sensitive SQL or credential details");
+        },
+        release() {
+          released = true;
+        },
       }),
     });
     await expect(writer.write(validEvent)).rejects.toThrow("Audit event persistence failed.");

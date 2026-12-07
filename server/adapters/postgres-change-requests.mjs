@@ -3,7 +3,8 @@ import { insertPostgresAuditEvent } from "./postgres-audit.mjs";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const OPERATION = /^[a-z][a-z0-9._:-]{1,127}$/;
-const SENSITIVE_KEY = /(password|token|authorization|credential|private.?key|api.?key|cookie|session|dsn|connection.?string|secret(?!ref(erence)?))/i;
+const SENSITIVE_KEY =
+  /(password|token|authorization|credential|private.?key|api.?key|cookie|session|dsn|connection.?string|secret(?!ref(erence)?))/i;
 const SECRET_REFERENCE = /^(secret|kms|vault):\/\/[a-zA-Z0-9._:/-]{1,450}$/;
 
 function canonicalize(value, depth = 0, seen = new WeakSet()) {
@@ -40,12 +41,17 @@ function canonicalize(value, depth = 0, seen = new WeakSet()) {
   seen.add(value);
   const result = {};
   for (const [key, nested] of entries.sort(([a], [b]) => a.localeCompare(b))) {
-    if (!/^[a-zA-Z][a-zA-Z0-9_.:-]{0,79}$/.test(key) || SENSITIVE_KEY.test(key)
-      || /^(value|raw|plaintext|content|data)$/i.test(key)) {
+    if (
+      !/^[a-zA-Z][a-zA-Z0-9_.:-]{0,79}$/.test(key) ||
+      SENSITIVE_KEY.test(key) ||
+      /^(value|raw|plaintext|content|data)$/i.test(key)
+    ) {
       throw new Error("Change request payload contains a forbidden field.");
     }
-    if (/^secret(ref|reference)$/i.test(key)
-      && (typeof nested !== "string" || !SECRET_REFERENCE.test(nested))) {
+    if (
+      /^secret(ref|reference)$/i.test(key) &&
+      (typeof nested !== "string" || !SECRET_REFERENCE.test(nested))
+    ) {
       throw new Error("Secret values are prohibited; provide a secret-manager reference only.");
     }
     result[key] = canonicalize(nested, depth + 1, seen);
@@ -55,8 +61,7 @@ function canonicalize(value, depth = 0, seen = new WeakSet()) {
 }
 
 function validateTargetReference(value) {
-  if (typeof value !== "string" || value.length < 1 || value.length > 500
-    || /[\u0000-\u001f]/.test(value)) {
+  if (typeof value !== "string" || value.length < 1 || value.length > 500 || /[\u0000-\u001f]/.test(value)) {
     throw new Error("Change request target reference is invalid.");
   }
   return value;
@@ -74,17 +79,24 @@ function validateRequestInput(input) {
     throw new Error("Change request input must be an object.");
   }
   const requesterId = validateUuid(input.requesterId, "requester ID");
-  if (typeof input.idempotencyKey !== "string"
-    || input.idempotencyKey.length < 16 || input.idempotencyKey.length > 128
-    || !/^[a-zA-Z0-9._:-]+$/.test(input.idempotencyKey)) {
+  if (
+    typeof input.idempotencyKey !== "string" ||
+    input.idempotencyKey.length < 16 ||
+    input.idempotencyKey.length > 128 ||
+    !/^[a-zA-Z0-9._:-]+$/.test(input.idempotencyKey)
+  ) {
     throw new Error("Change request idempotency key must contain 16 to 128 safe characters.");
   }
   if (typeof input.operation !== "string" || !OPERATION.test(input.operation)) {
     throw new Error("Change request operation is invalid.");
   }
   const targetReference = validateTargetReference(input.targetReference);
-  if (typeof input.changeReason !== "string" || input.changeReason.trim().length < 10
-    || input.changeReason.length > 500 || /[\u0000-\u001f]/.test(input.changeReason)) {
+  if (
+    typeof input.changeReason !== "string" ||
+    input.changeReason.trim().length < 10 ||
+    input.changeReason.length > 500 ||
+    /[\u0000-\u001f]/.test(input.changeReason)
+  ) {
     throw new Error("Change request reason must contain 10 to 500 safe characters.");
   }
   if (!input.payload || typeof input.payload !== "object" || Array.isArray(input.payload)) {
@@ -108,8 +120,12 @@ function validateRequestInput(input) {
 
 function validateCorrelationId(requestId) {
   if (requestId === undefined || requestId === null) return null;
-  if (typeof requestId !== "string" || requestId.length < 1 || requestId.length > 128
-    || !/^[a-zA-Z0-9._:-]+$/.test(requestId)) {
+  if (
+    typeof requestId !== "string" ||
+    requestId.length < 1 ||
+    requestId.length > 128 ||
+    !/^[a-zA-Z0-9._:-]+$/.test(requestId)
+  ) {
     throw new Error("Change request correlation ID is invalid.");
   }
   return requestId;
@@ -140,7 +156,12 @@ export function createPostgresChangeRequestService(pool) {
   return {
     async listRequests({ state, limit = 100 } = {}) {
       const allowedStates = new Set([
-        "awaiting-approval", "approved", "rejected", "cancelled", "completed", "failed",
+        "awaiting-approval",
+        "approved",
+        "rejected",
+        "cancelled",
+        "completed",
+        "failed",
       ]);
       if (state !== undefined && !allowedStates.has(state)) {
         throw new Error("Change request state filter is invalid.");
@@ -197,13 +218,17 @@ export function createPostgresChangeRequestService(pool) {
       const request = validateRequestInput(input);
       const correlationId = validateCorrelationId(input.requestId);
       const id = randomUUID();
-      const fingerprint = createHash("sha256").update(JSON.stringify({
-        requesterId: request.requesterId,
-        operation: request.operation,
-        targetReference: request.targetReference,
-        changeReason: request.changeReason,
-        payload: request.payload,
-      })).digest("hex");
+      const fingerprint = createHash("sha256")
+        .update(
+          JSON.stringify({
+            requesterId: request.requesterId,
+            operation: request.operation,
+            targetReference: request.targetReference,
+            changeReason: request.changeReason,
+            payload: request.payload,
+          }),
+        )
+        .digest("hex");
 
       let client;
       let transactionOpen = false;
@@ -300,8 +325,12 @@ export function createPostgresChangeRequestService(pool) {
       if (!["approved", "rejected"].includes(input.decision)) {
         throw new Error("Approval decision must be approved or rejected.");
       }
-      if (typeof input.reason !== "string" || input.reason.trim().length < 3
-        || input.reason.length > 500 || /[\u0000-\u001f]/.test(input.reason)) {
+      if (
+        typeof input.reason !== "string" ||
+        input.reason.trim().length < 3 ||
+        input.reason.length > 500 ||
+        /[\u0000-\u001f]/.test(input.reason)
+      ) {
         throw new Error("Approval reason must contain 3 to 500 safe characters.");
       }
       const correlationId = validateCorrelationId(input.requestId);
@@ -321,7 +350,7 @@ export function createPostgresChangeRequestService(pool) {
           [changeRequestId],
         );
         const request = requestResult.rows[0];
-        if (!request || request.state !== "awaiting-approval") {
+        if (request?.state !== "awaiting-approval") {
           throw new Error("Change request is not awaiting approval.");
         }
         if (request.requester_id === approverId) {
@@ -380,11 +409,16 @@ export function createPostgresChangeRequestService(pool) {
     },
 
     async cancelRequest(input) {
-      if (!input || typeof input !== "object") throw new Error("Change request cancellation input is invalid.");
+      if (!input || typeof input !== "object")
+        throw new Error("Change request cancellation input is invalid.");
       const changeRequestId = validateUuid(input.changeRequestId, "request ID");
       const requesterId = validateUuid(input.requesterId, "requester ID");
-      if (typeof input.reason !== "string" || input.reason.trim().length < 3
-        || input.reason.length > 500 || /[\u0000-\u001f]/.test(input.reason)) {
+      if (
+        typeof input.reason !== "string" ||
+        input.reason.trim().length < 3 ||
+        input.reason.length > 500 ||
+        /[\u0000-\u001f]/.test(input.reason)
+      ) {
         throw new Error("Cancellation reason must contain 3 to 500 safe characters.");
       }
       const correlationId = validateCorrelationId(input.requestId);
@@ -404,8 +438,11 @@ export function createPostgresChangeRequestService(pool) {
           [changeRequestId],
         );
         const request = requestResult.rows[0];
-        if (!request || request.requester_id !== requesterId
-          || !["awaiting-approval", "approved", "failed"].includes(request.state)) {
+        if (
+          !request ||
+          request.requester_id !== requesterId ||
+          !["awaiting-approval", "approved", "failed"].includes(request.state)
+        ) {
           throw new Error("Change request cannot be cancelled by this requester.");
         }
         await requireActiveAdmin(client, requesterId, "Requester");

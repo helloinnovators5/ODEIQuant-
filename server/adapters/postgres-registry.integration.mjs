@@ -49,7 +49,10 @@ test("PostgreSQL control-plane adapters enforce registry, OIDC, RBAC, audit and 
 
   const currentModule = modules.find((module) => module.id === "OQ-01");
   assert.equal(currentModule.status, "Not started");
-  assert.deepEqual(currentModule.evidence.map((item) => item.kind), ["unit_tests"]);
+  assert.deepEqual(
+    currentModule.evidence.map((item) => item.kind),
+    ["unit_tests"],
+  );
   assert.equal(currentModule.evidence[0].reference, "ci://postgres-registry/current-version");
   assert.equal(modules.find((module) => module.id === "OQ-02").evidence.length, 0);
 
@@ -122,10 +125,10 @@ test("PostgreSQL control-plane adapters enforce registry, OIDC, RBAC, audit and 
     pool,
     jwks: localJwks,
   });
-  assert.deepEqual(
-    await oidcAuthenticate({ headers: { authorization: `Bearer ${token}` } }),
-    { subject: "ci-rbac-active-subject", adminUserId: userId },
-  );
+  assert.deepEqual(await oidcAuthenticate({ headers: { authorization: `Bearer ${token}` } }), {
+    subject: "ci-rbac-active-subject",
+    adminUserId: userId,
+  });
   const inactiveToken = await new SignJWT({ acr: "urn:odei:mfa", amr: ["pwd", "otp"] })
     .setProtectedHeader({ alg: "RS256", kid: "odei-ci-oidc-key" })
     .setIssuer(issuer)
@@ -134,10 +137,7 @@ test("PostgreSQL control-plane adapters enforce registry, OIDC, RBAC, audit and 
     .setIssuedAt()
     .setExpirationTime("5m")
     .sign(keyPair.privateKey);
-  assert.equal(
-    await oidcAuthenticate({ headers: { authorization: `Bearer ${inactiveToken}` } }),
-    null,
-  );
+  assert.equal(await oidcAuthenticate({ headers: { authorization: `Bearer ${inactiveToken}` } }), null);
 
   await pool.query(
     `INSERT INTO control_plane.environment_config
@@ -160,16 +160,16 @@ test("PostgreSQL control-plane adapters enforce registry, OIDC, RBAC, audit and 
        ($1, 'ci-synthetic-ready', TRUE, 'ready'),
        ($2, 'ci-synthetic-disabled', TRUE, 'disabled')
      ON CONFLICT (id) DO NOTHING`,
-    [
-      "00000000-0000-4000-8000-000000000082",
-      "00000000-0000-4000-8000-000000000083",
-    ],
+    ["00000000-0000-4000-8000-000000000082", "00000000-0000-4000-8000-000000000083"],
   );
   const demoDataRegistry = createPostgresDemoDataRegistry(pool);
   const demoSnapshot = await demoDataRegistry.getSnapshot();
   assert.equal(demoSnapshot.enabled, true);
   assert.equal(demoSnapshot.visible, true);
-  assert.equal(demoSnapshot.datasets.every((dataset) => dataset.synthetic === true), true);
+  assert.equal(
+    demoSnapshot.datasets.every((dataset) => dataset.synthetic === true),
+    true,
+  );
   assert.ok(demoSnapshot.datasets.some((dataset) => dataset.scopeId === "ci-synthetic-ready"));
 
   const auditWriter = createPostgresAuditWriter(pool);
@@ -194,7 +194,9 @@ test("PostgreSQL control-plane adapters enforce registry, OIDC, RBAC, audit and 
   assert.equal(auditRow.rows[0].metadata.accessToken, "[REDACTED]");
   assert.equal(auditRow.rows[0].metadata.nested.password, "[REDACTED]");
   await assert.rejects(
-    pool.query("UPDATE control_plane.audit_events SET outcome = 'tampered' WHERE id = $1", [auditEvent.auditEventId]),
+    pool.query("UPDATE control_plane.audit_events SET outcome = 'tampered' WHERE id = $1", [
+      auditEvent.auditEventId,
+    ]),
     (error) => error.code === "55000",
   );
 
@@ -234,10 +236,10 @@ test("PostgreSQL control-plane adapters enforce registry, OIDC, RBAC, audit and 
   );
   assert.equal(idempotencyCount.rows[0].count, 1);
   await assert.rejects(
-    pool.query(
-      "UPDATE control_plane.change_requests SET idempotency_key = $2 WHERE id = $1",
-      [createdRequest.id, "ci-change-create-0002"],
-    ),
+    pool.query("UPDATE control_plane.change_requests SET idempotency_key = $2 WHERE id = $1", [
+      createdRequest.id,
+      "ci-change-create-0002",
+    ]),
     (error) => error.code === "23514",
   );
 

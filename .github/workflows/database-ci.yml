@@ -4,15 +4,20 @@ on:
   pull_request:
     paths:
       - "database/**"
-      - "server/adapters/**"
+      # Every server module, not only the adapters: app.mjs and runtime.mjs wire the
+      # PostgreSQL adapters together, so a change there can break this suite while the
+      # adapters themselves are untouched.
+      - "server/**"
       - "package.json"
+      - "package-lock.json"
       - ".github/workflows/database-ci.yml"
   push:
     branches: [main]
     paths:
       - "database/**"
-      - "server/adapters/**"
+      - "server/**"
       - "package.json"
+      - "package-lock.json"
       - ".github/workflows/database-ci.yml"
 
 permissions:
@@ -41,8 +46,11 @@ jobs:
         uses: actions/setup-node@v6
         with:
           node-version: 22
+          cache: npm
       - name: Install server runtime dependencies
-        run: npm install --omit=dev
+        # `npm ci` fails if package.json and package-lock.json disagree, so the dependency
+        # tree under test is exactly the committed one.
+        run: npm ci --omit=dev
       - name: Audit server runtime dependencies
         run: npm audit --omit=dev --audit-level=moderate
       - name: Install PostgreSQL client
@@ -88,9 +96,13 @@ jobs:
           }
           echo "Migration checksum drift was rejected as expected."
       - name: Verify schema invariants
+        # database/scripts/test.sh derives the expected migration count from
+        # database/migrations/*.sql. Keep this wrapper as the entry point: invoking the SQL
+        # file directly now fails, because the count is a required parameter rather than a
+        # literal that goes stale when a migration is added.
         env:
           DATABASE_URL: postgresql://odei_test:test_only_password@127.0.0.1:5432/odei_control_plane_test
-        run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f database/tests/001_control_plane_foundation.test.sql
+        run: bash database/scripts/test.sh
       - name: Verify PostgreSQL registry adapter against the migrated database
         env:
           DATABASE_URL: postgresql://odei_test:test_only_password@127.0.0.1:5432/odei_control_plane_test

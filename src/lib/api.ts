@@ -16,34 +16,49 @@ export function setApiAccessTokenProvider(provider: ApiAccessTokenProvider | nul
 }
 
 export class ApiError extends Error {
-  constructor(message: string, public readonly status: number) {
+  constructor(
+    message: string,
+    public readonly status: number,
+  ) {
     super(message);
     this.name = "ApiError";
   }
 }
 
 function getCsrfToken(): string {
-  const token = typeof document === "undefined"
-    ? null
-    : document.querySelector<HTMLMetaElement>('meta[name="odei-csrf-token"]')?.content;
+  const token =
+    typeof document === "undefined"
+      ? null
+      : document.querySelector<HTMLMetaElement>('meta[name="odei-csrf-token"]')?.content;
 
   if (!token || token.length < 16 || token.length > 512) {
-    throw new ApiError("Administrative session protection is unavailable. Refresh your authenticated session.", 403);
+    throw new ApiError(
+      "Administrative session protection is unavailable. Refresh your authenticated session.",
+      403,
+    );
   }
   return token;
 }
 
 export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (!API_BASE_URL) {
-    throw new ApiError("API is not configured. Set VITE_API_BASE_URL to the trusted ODEI Quant service.", 503);
+    throw new ApiError(
+      "API is not configured. Set VITE_API_BASE_URL to the trusted ODEI Quant service.",
+      503,
+    );
   }
 
   let baseUrl: URL;
   try {
     baseUrl = new URL(API_BASE_URL);
     const localDevelopmentHost = ["localhost", "127.0.0.1", "[::1]"].includes(baseUrl.hostname);
-    if ((baseUrl.protocol !== "https:" && !(localDevelopmentHost && baseUrl.protocol === "http:"))
-      || baseUrl.username || baseUrl.password || baseUrl.search || baseUrl.hash) {
+    if (
+      (baseUrl.protocol !== "https:" && !(localDevelopmentHost && baseUrl.protocol === "http:")) ||
+      baseUrl.username ||
+      baseUrl.password ||
+      baseUrl.search ||
+      baseUrl.hash
+    ) {
       throw new Error("Untrusted API base URL");
     }
   } catch {
@@ -76,8 +91,11 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
       throw new ApiError("Administrative identity token is unavailable.", 401);
     }
     if (accessToken !== null) {
-      if (typeof accessToken !== "string" || accessToken.length > 8_192
-        || !/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(accessToken)) {
+      if (
+        typeof accessToken !== "string" ||
+        accessToken.length > 8_192 ||
+        !/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(accessToken)
+      ) {
         throw new ApiError("Administrative identity token is invalid.", 401);
       }
       headers.set("Authorization", `Bearer ${accessToken}`);
@@ -107,7 +125,7 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
   }
 
   try {
-    return await response.json() as T;
+    return (await response.json()) as T;
   } catch {
     throw new ApiError("ODEI Quant API returned invalid JSON.", 502);
   }

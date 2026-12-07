@@ -60,13 +60,15 @@ describe("PostgreSQL synthetic demo-data adapter", () => {
   it("fails closed on non-synthetic or malformed dataset records", async () => {
     const registry = createPostgresDemoDataRegistry({
       query: async () => ({
-        rows: [{
-          id: datasetId,
-          scope_id: "unsafe",
-          synthetic: false,
-          state: "ready",
-          created_at: new Date(),
-        }],
+        rows: [
+          {
+            id: datasetId,
+            scope_id: "unsafe",
+            synthetic: false,
+            state: "ready",
+            created_at: new Date(),
+          },
+        ],
       }),
     });
     await expect(registry.getSnapshot()).rejects.toThrow("Authoritative synthetic demo-data read failed.");

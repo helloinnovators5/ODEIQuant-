@@ -4,32 +4,102 @@ Vite + React + TypeScript frontend foundation for the ODEI Quant platform. The a
 
 ## Requirements
 
-- Node.js 20.19+ or 22.12+
-- npm
+- Node.js 20.19+ or 22.12+ (also declared in the `engines` field)
+- npm, using the committed `package-lock.json`
 
 ## Local development
 
 ```bash
-npm install
-cp .env.example .env.local
+npm ci
+```
+
+Use `npm ci`, not `npm install`. `npm install` can rewrite `package-lock.json`, and CI
+installs with `npm ci`, so a rewritten lockfile is how a local build and a CI build start
+diverging.
+
+Copy `.env.example` to `.env.local` if you want to configure an OIDC provider. This step is
+optional: without it the app runs against its safe unconfigured baseline and never calls
+the API.
+
+```powershell
+Copy-Item .env.example .env.local   # PowerShell
+```
+
+```bash
+cp .env.example .env.local          # bash/sh
+```
+
+Then start the dev server:
+
+```bash
 npm run dev
 ```
 
-## Validation
+## Quality gates
+
+Every command below terminates on its own and exits non-zero on failure. This is the
+list to run before opening a pull request, and the list CI runs.
 
 ```bash
-npm run typecheck
-npm test
-npm run build
-npm run preview
-npm run start:server
+npm run typecheck       # tsc -b over src/ and the Vite config
+npm run lint            # biome lint .
+npm run format:check    # biome format . (report only, writes nothing)
+npm test                # vitest run: 74 Node + 54 jsdom tests
+npm run build           # tsc -b && vite build
 ```
+
+All five exit `0` on success, so they can be chained in a pre-push hook or a CI step. They
+emit two advisory notes that never fail the gate: `biome lint` reports zero errors and six
+`noDescendingSpecificity` warnings against the minified `src/styles.css`, and `vite build`
+prints bundle-timing detail.
+
+`npm run format` rewrites files in place, and `npm run check` runs lint and format
+together — useful as a pre-commit inner loop, but neither belongs in CI because the first
+mutates the tree.
+
+### Why Biome, not ESLint
+
+Biome is the single lint *and* format authority. Do not add ESLint, Prettier or
+`typescript-eslint`: this repository pins `typescript` to `~7.0.2`, and
+`typescript-eslint` 8.x declares a peer range of `>=4.8.4 <6.1.0`, so installing it fails
+`npm install` with `ERESOLVE` and no compatible release exists. That is why the lint gate
+is Biome rather than the more common ESLint stack.
+
+## Running the servers
+
+These two commands start long-lived processes and do **not** exit on their own. Never
+place them in a gate list or a pre-commit hook; stop them with `Ctrl+C`.
+
+```bash
+npm run preview         # serves the built dist/ bundle
+npm run start:server    # Node administrative API, binds 127.0.0.1:8080
+```
+
+Smoke test the server in a second shell. `/v1/health` returning `200 {"status":"ok"}` is the
+liveness signal. `/v1/ready` is expected to return `503 {"status":"not_ready"}` until a
+database and identity adapter are configured — that is the fail-closed default, not a fault.
+
+`curl.exe` ships with Windows 10+ and gives identical output on PowerShell 5.1, PowerShell
+7 and bash, so it is the portable choice here. Do not use `Invoke-WebRequest`
+`-SkipHttpErrorCheck` for this: that parameter only exists in PowerShell 7+, and on
+Windows PowerShell 5.1 a `503` raises a terminating error before you can read the status.
+
+```bash
+curl.exe -s -o NUL -w "%{http_code}\n" http://127.0.0.1:8080/v1/health   # 200
+curl.exe -s -o NUL -w "%{http_code}\n" http://127.0.0.1:8080/v1/ready    # 503
+curl.exe -s http://127.0.0.1:8080/v1/health                              # {"status":"ok"}
+```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the full gate list, migration rules and
+review expectations.
 
 ## Authoritative requirements and current status
 
 The complete Version 1.0 blueprint and mandatory Version 2.0 supplement remain in force. The source is preserved in [searchable text form](docs/BLUEPRINT_SOURCE_TEXT.md). The [master requirements and acceptance traceability register](docs/REQUIREMENTS_TRACEABILITY_MASTER.md) maps the original product scope, all 24 modules, V2 control-plane requirements and release gates to evidence requirements.
 
-Read the [documentation index](docs/README.md) and [current implementation status](docs/IMPLEMENTATION_STATUS.md) before treating any capability as implemented.
+Read the [documentation index](docs/README.md) and [current implementation status](docs/IMPLEMENTATION_STATUS.md) before treating any capability as implemented. Architecture decisions, including the two deliberate blueprint deviations, are indexed in [docs/architecture/README.md](docs/architecture/README.md).
+
+Contribution rules are in [CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabilities privately per [SECURITY.md](SECURITY.md) — never in a public issue.
 
 ## Current implementation baseline
 
@@ -54,6 +124,8 @@ To connect a trusted external OIDC provider, set the public browser settings in 
 - `VITE_OIDC_REDIRECT_URI` and `VITE_OIDC_POST_LOGOUT_REDIRECT_URI`: exact same-origin callback URLs registered with the provider.
 - `VITE_OIDC_ACR_VALUES`: optional MFA assurance request; align it with the server's `OIDC_REQUIRED_ACR` when that policy is used.
 - `VITE_OIDC_RESOURCE`: OAuth resource identifier for the admin API; it must match the server's `OIDC_AUDIENCE` and the provider must issue an access token containing the configured audience.
+
+Run `npm run verify:oidc` after editing those values. It replays the SPA's own validation against the settings Vite will inline, prints the exact redirect URIs to register and names every missing setting, so a bad configuration fails on the command line instead of in front of a real administrator. Provider registration recipes, the matching server variables and the troubleshooting table are in [Administrator sign-in: public OIDC SPA settings](docs/operations/OIDC_ADMIN_SIGNIN_SETUP.md).
 
 The SPA uses Authorization Code + PKCE, stores transaction state in tab-scoped session storage, keeps user/access-token data in memory, requests no refresh-token scope and does not enable silent renewal. Reloading the page therefore requires a fresh sign-in. Server verification still independently validates RS256 signature, issuer, audience, time claims and configured MFA claims. The API must also be configured with server-only `DATABASE_URL`, `OIDC_ISSUER`, `OIDC_AUDIENCE`, `OIDC_JWKS_URL` and `OIDC_REQUIRED_ACR` or `OIDC_REQUIRED_AMR`. The provider must issue a Bearer JWT signed with RS256 and put the required API audience plus MFA assurance claim in that access token (not only the ID token); the API resource must match `OIDC_AUDIENCE`. The SPA also sets a no-referrer policy to avoid leaking authorization callback query parameters. No such production settings are supplied here.
 

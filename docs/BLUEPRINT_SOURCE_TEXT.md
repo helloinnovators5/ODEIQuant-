@@ -1,6 +1,8 @@
 # ODEI Quant — complete platform blueprint (searchable text edition)
 
 > Source: ODEI_Quant_Complete_Platform_Blueprint_v2.0.docx, 39 pages. This repository copy preserves the complete extracted text and page boundaries for requirements traceability and search. The original DOCX remains the authoritative formatted source in the project Library; embedded illustrations and page layout are not represented in this text edition. Do not interpret this target-state specification as evidence of implementation or regulatory authorisation.
+>
+> One extraction artifact has been corrected. Word numbers lists at layout time, so the first extraction inherited the running sequence from earlier lists and began seven lists above 1: §22.1 ran 9–20, §24.1 21–30, §29 31–48, §30 49–51, §32.1 52–60, §36.1 61–69 and §39 70–78. Those lists now restart at 1 so that their item numbers match the blueprint and each other; not one word of item text changed, and the item order is unchanged. `npm run verify:blueprint` fails the build if this happens again.
 
 <PARSED TEXT FOR PAGE: 1 / 39>
 OIPTECH | ODEI QUANT | MASTER PLATFORM BLUEPRINT
@@ -1081,21 +1083,21 @@ OIPTECH | ODEI QUANT | MASTER PLATFORM BLUEPRINT
 
 
 22.1 Critical failure scenarios
-9.     Provider accepts an order but the connection fails before confirmation.
-10. Order is partially filled.
-11. Client submits the same order twice.
-12. Market price becomes stale.
-13. Provider balance differs from platform balance.
-14. Risk limit is breached while a position is open.
+1.     Provider accepts an order but the connection fails before confirmation.
+2. Order is partially filled.
+3. Client submits the same order twice.
+4. Market price becomes stale.
+5. Provider balance differs from platform balance.
+6. Risk limit is breached while a position is open.
          CONFIDENTIAL WORKING BLUEPRINT • OIPTECH • December 2026 | Version 2.0 enhancement supplement
 <PARSED TEXT FOR PAGE: 21 / 39>
 OIPTECH | ODEI QUANT | MASTER PLATFORM BLUEPRINT
-15. Broker rejects an order.
-16. Strategy generates repeated signals.
-17. AI service becomes unavailable.
-18. Database or event stream is unavailable.
-19. User loses account access.
-20. Emergency trading shutdown is activated.
+7. Broker rejects an order.
+8. Strategy generates repeated signals.
+9. AI service becomes unavailable.
+10. Database or event stream is unavailable.
+11. User loses account access.
+12. Emergency trading shutdown is activated.
 Acceptance standard: no silent financial discrepancies, uncontrolled duplicate execution or unauthorised live
 orders.
 
@@ -1161,16 +1163,16 @@ OIPTECH | ODEI QUANT | MASTER PLATFORM BLUEPRINT
 
 
 24.1 End-to-end MVP acceptance demonstration
-21. User signs in through ODEI ID and creates a Quant workspace.
-22. User selects a supported instrument and views historical/live market information.
-23. User builds a moving-average strategy or creates one using the Python SDK.
-24. AI explains the strategy and produces a proposed test specification.
-25. User backtests the strategy using historical data, fees and slippage.
-26. Strategy runs against market data using simulated execution.
-27. Independent risk engine evaluates all simulated orders.
-28. Positions, balances, realised/unrealised P&L and ledger are updated.
-29. User generates a performance report with reproducible evidence.
-30. Administrators trace strategy, decisions, orders and financial records through audit.
+1. User signs in through ODEI ID and creates a Quant workspace.
+2. User selects a supported instrument and views historical/live market information.
+3. User builds a moving-average strategy or creates one using the Python SDK.
+4. AI explains the strategy and produces a proposed test specification.
+5. User backtests the strategy using historical data, fees and slippage.
+6. Strategy runs against market data using simulated execution.
+7. Independent risk engine evaluates all simulated orders.
+8. Positions, balances, realised/unrealised P&L and ledger are updated.
+9. User generates a performance report with reproducible evidence.
+10. Administrators trace strategy, decisions, orders and financial records through audit.
 All ten stages must work together. A collection of disconnected screens is not an accepted MVP.
 
 
@@ -1307,38 +1309,38 @@ OIPTECH | ODEI QUANT | MASTER PLATFORM BLUEPRINT
 
 
 29. Foundational project documents
-31. ODEI Quant Master Product Charter.
-32. Business Requirements Document.
-33. System Requirements Specification.
-34. Software Architecture Document.
-35. Database Schema and Data Dictionary.
-36. API Specification — OpenAPI 3.1.
-37. AI Governance Framework.
-38. Algorithmic Trading Policy.
-39. Risk Management Framework.
-40. Security Architecture.
-41. Regulatory Compliance Register.
-42. Data Protection and Privacy Framework.
-43. Exchange and Broker Integration Specifications.
-44. Testing and Quality Assurance Plan.
-45. Deployment and DevSecOps Manual.
-46. Business Continuity and Disaster Recovery Plan.
-47. Institutional Operations Manual.
-48. Product Roadmap and Release Register.
+1. ODEI Quant Master Product Charter.
+2. Business Requirements Document.
+3. System Requirements Specification.
+4. Software Architecture Document.
+5. Database Schema and Data Dictionary.
+6. API Specification — OpenAPI 3.1.
+7. AI Governance Framework.
+8. Algorithmic Trading Policy.
+9. Risk Management Framework.
+10. Security Architecture.
+11. Regulatory Compliance Register.
+12. Data Protection and Privacy Framework.
+13. Exchange and Broker Integration Specifications.
+14. Testing and Quality Assurance Plan.
+15. Deployment and DevSecOps Manual.
+16. Business Continuity and Disaster Recovery Plan.
+17. Institutional Operations Manual.
+18. Product Roadmap and Release Register.
 
 
 30. Final strategic recommendation
 ODEI Quant should become OIPTECH's independent quantitative finance and algorithmic trading
 infrastructure, connected to the wider ODEI ecosystem.
 
-49. Build intelligence before execution: reliable data, research, backtesting, paper trading and risk controls
+1. Build intelligence before execution: reliable data, research, backtesting, paper trading and risk controls
       precede live-money trading.
-50. Preserve financial boundaries: ODEI Quant manages trading intelligence and trading records; ODELPay
+2. Preserve financial boundaries: ODEI Quant manages trading intelligence and trading records; ODELPay
       HUB handles authorised payment and financial execution services.
        CONFIDENTIAL WORKING BLUEPRINT • OIPTECH • December 2026 | Version 2.0 enhancement supplement
 <PARSED TEXT FOR PAGE: 25 / 39>
 OIPTECH | ODEI QUANT | MASTER PLATFORM BLUEPRINT
-51. Build for institutions from the beginning: tenancy, governance, auditability, APIs, compliance and
+3. Build for institutions from the beginning: tenancy, governance, auditability, APIs, compliance and
     operational resilience are foundational.
 The first delivery target is ODEI Quant MVP 1.0: a complete working simulated trading lifecycle. Development
 should follow a no-cost-first approach where practical, without assuming additional paid infrastructure or live-
@@ -1707,10 +1709,10 @@ copy variables into the Vercel dashboard for routine operations.
 
 
 32.1 Configuration lifecycle
-52. Discover and register each required variable in a version-controlled configuration schema, including
+1. Discover and register each required variable in a version-controlled configuration schema, including
    key/name, description, service/module owner, type, required flag, environment scope, validation rule,
    sensitivity classification and rotation policy.
-53. Enter or rotate secret values through a protected MAC workflow. Store secret values in an approved secret
+2. Enter or rotate secret values through a protected MAC workflow. Store secret values in an approved secret
    manager/KMS or protected secret store; do not store plaintext secrets in application database documents,
    logs, Git, browser storage or source control.
 
@@ -1718,20 +1720,20 @@ copy variables into the Vercel dashboard for routine operations.
      CONFIDENTIAL WORKING BLUEPRINT • OIPTECH • December 2026 | Version 2.0 enhancement supplement
 <PARSED TEXT FOR PAGE: 31 / 39>
 OIPTECH | ODEI QUANT | MASTER PLATFORM BLUEPRINT
-54. Validate the proposed configuration before release: schema, format, required dependencies, environment
+3. Validate the proposed configuration before release: schema, format, required dependencies, environment
     scope, duplicate names, policy restrictions and secret presence.
-55. Resolve the target Vercel project and environment using an explicit, reviewed mapping. Keep
+4. Resolve the target Vercel project and environment using an explicit, reviewed mapping. Keep
     Development, Preview and Production isolated; never copy Production secrets into Preview or
     Development by default.
-56. Synchronize changes through an authenticated, least-privilege Vercel integration. Use idempotent
+5. Synchronize changes through an authenticated, least-privilege Vercel integration. Use idempotent
     operations, rate-limit handling, retries with backoff and safe reconciliation.
-57. Record sync intent, configuration version, target, actor/automation identity, timestamp, result, deployment
+6. Record sync intent, configuration version, target, actor/automation identity, timestamp, result, deployment
     reference and redacted error details in an append-only audit trail.
-58. Verify the target configuration state and trigger or associate the required deployment/redeployment where
+7. Verify the target configuration state and trigger or associate the required deployment/redeployment where
     Vercel requires it for changes to take effect.
-59. Detect drift between MAC's approved desired state and Vercel's observed state. Alert and reconcile only
+8. Detect drift between MAC's approved desired state and Vercel's observed state. Alert and reconcile only
     under the approved policy; never silently overwrite an unapproved change.
-60. Provide rollback to a prior approved configuration version. Secret rollback must respect revocation and
+9. Provide rollback to a prior approved configuration version. Secret rollback must respect revocation and
     rotation policy; a revoked credential must not be restored merely because it existed in an older version.
 
 
@@ -2145,21 +2147,21 @@ OIPTECH | ODEI QUANT | MASTER PLATFORM BLUEPRINT
 
 
 36.1 Mandatory release acceptance gates
-61. No module may be marked Built — Verified until its documented functional scope, integration tests,
+1. No module may be marked Built — Verified until its documented functional scope, integration tests,
     security review and acceptance evidence pass.
-62. MAD must display all 24 original modules, plus separate MAC/MAD and platform-wide capability readiness.
-63. MAC must be the approved central registry and control point for all ODEI Quant environment variables.
-64. Autonomous Vercel synchronization must be demonstrated in a non-production project/environment
+2. MAD must display all 24 original modules, plus separate MAC/MAD and platform-wide capability readiness.
+3. MAC must be the approved central registry and control point for all ODEI Quant environment variables.
+4. Autonomous Vercel synchronization must be demonstrated in a non-production project/environment
     before Production is enabled.
-65. Production sync must use approval policy for sensitive/high-impact variables and must never expose secret
+5. Production sync must use approval policy for sensitive/high-impact variables and must never expose secret
     values.
-66. Demo-data ON/OFF, Hide/Show, Seed, Reset and Remove controls must be demonstrated from MAC with
+6. Demo-data ON/OFF, Hide/Show, Seed, Reset and Remove controls must be demonstrated from MAC with
     audit evidence.
-67. Autonomous testing must complete using demo data and prove that no real customer data, real funds or
+7. Autonomous testing must complete using demo data and prove that no real customer data, real funds or
     live orders are affected.
-68. MAD must show accurate test and module statuses sourced from evidence, not manually asserted
+8. MAD must show accurate test and module statuses sourced from evidence, not manually asserted
     completion labels.
-69. All original MVP acceptance stages and original risk, compliance, ledger and security acceptance criteria
+9. All original MVP acceptance stages and original risk, compliance, ledger and security acceptance criteria
     remain mandatory.
 
 
@@ -2253,24 +2255,24 @@ or imply existing implementation.
 
 
 39. Final Version 2.0 non-negotiable requirements
-70. The project name is ODEI Quant throughout the product, documentation, repository naming, dashboards
+1. The project name is ODEI Quant throughout the product, documentation, repository naming, dashboards
       and deployment configuration.
-71. The ecosystem includes both Master Admin Console (MAC) and Master Admin Dashboard (MAD).
-72. All ODEI Quant environment variables are centrally inventoried and managed through MAC, with secure
+2. The ecosystem includes both Master Admin Console (MAC) and Master Admin Dashboard (MAD).
+3. All ODEI Quant environment variables are centrally inventoried and managed through MAC, with secure
       autonomous synchronization to mapped Vercel environments.
-73. MAC is the configuration control plane; MAD is the operational visibility and module-status dashboard.
-74. MAD displays the total number of modules, verified-built modules, remaining modules, completion
+4. MAC is the configuration control plane; MAD is the operational visibility and module-status dashboard.
+5. MAD displays the total number of modules, verified-built modules, remaining modules, completion
       percentage and full status of every OQ-01 through OQ-24 module.
         CONFIDENTIAL WORKING BLUEPRINT • OIPTECH • December 2026 | Version 2.0 enhancement supplement
 <PARSED TEXT FOR PAGE: 39 / 39>
 OIPTECH | ODEI QUANT | MASTER PLATFORM BLUEPRINT
-75. MAC controls demo data: Turn ON, Turn OFF, Hide, Show, Seed, Reset and Remove, with scoped
+6. MAC controls demo data: Turn ON, Turn OFF, Hide, Show, Seed, Reset and Remove, with scoped
     permissions and auditability.
-76. Demo data supports autonomous testing but is isolated from real users, production financial records,
+7. Demo data supports autonomous testing but is isolated from real users, production financial records,
     customer funds and live execution.
-77. No module is considered built merely because a screen, placeholder, route or scaffold exists. Verified
+8. No module is considered built merely because a screen, placeholder, route or scaffold exists. Verified
     completion requires working functionality and acceptance evidence.
-78. All original ODEI Quant blueprint requirements remain in force, including independent risk controls,
+9. All original ODEI Quant blueprint requirements remain in force, including independent risk controls,
     compliance gates, financial separation, auditability, security, jurisdiction-aware release and simulation-
     first delivery.
 

@@ -7,3 +7,21 @@ dist-ssr
 !.env.example
 .DS_Store
 *.tsbuildinfo
+
+# Test and tooling output
+coverage
+*.log
+
+# npm writes this when it aborts an install with ERESOLVE (e.g. the incompatible
+# typescript-eslint peer range). It is diagnostic noise, never a source file.
+_resolve-report.txt
+
+# Biome/CI diagnostics captured to disk during investigation
+.biome-lint.json
+.fmt.json
+
+# Scratch directories used to drive scripts against stub binaries. Never committed. Excluding
+# them here also keeps Biome's directory walk out of them, which matters on Windows: a stub
+# removed while a handle is still open leaves the name in a delete-pending state that cannot
+# be read, and an unreadable directory aborts the whole lint run.
+.tmp*/

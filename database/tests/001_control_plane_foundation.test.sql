@@ -1,4 +1,16 @@
 \set ON_ERROR_STOP on
+
+-- The expected ledger size is supplied by the caller and never hardcoded in this file.
+-- The number of migrations changes whenever the repository gains one, and a stale literal
+-- would fail this suite for a reason that has nothing to do with the schema.
+-- `database/scripts/test.sh` derives it from database/migrations/*.sql and passes it as
+-- `-v expected_migrations=<n>`.
+\if :{?expected_migrations}
+\else
+  \warn 'expected_migrations is not set. Run database/scripts/test.sh, or pass -v expected_migrations=<count of database/migrations/*.sql>.'
+  \quit 3
+\endif
+
 BEGIN;
 
 -- The runner must stamp every applied migration with a full SHA-256 checksum.
@@ -12,11 +24,21 @@ BEGIN
   IF missing_or_invalid <> 0 THEN
     RAISE EXCEPTION 'migration checksum ledger has % missing or invalid entries', missing_or_invalid;
   END IF;
-  IF (SELECT count(*) FROM control_plane.schema_migrations) <> 6 THEN
-    RAISE EXCEPTION 'expected exactly six recorded migrations';
-  END IF;
 END;
 $checksum_ledger$;
+
+-- Every migration present in the repository must be recorded, and no others. The check
+-- runs outside a DO block because psql does not expand variables inside dollar-quoted
+-- bodies. The comparison is emitted as the literal token `true`/`false` rather than a
+-- native boolean, because `\if` only accepts the documented words, not `t`/`f`.
+SELECT CASE WHEN count(*) = :expected_migrations THEN 'true' ELSE 'false' END AS migration_count_matches,
+       count(*) AS recorded_migrations
+FROM control_plane.schema_migrations \gset
+\if :migration_count_matches
+\else
+  \warn 'ledger records' :recorded_migrations 'migrations but the repository contains' :expected_migrations
+  \quit 3
+\endif
 
 -- Once stamped, a migration checksum and its ledger row cannot be rewritten,
 -- deleted, or removed through TRUNCATE. The runner's initial NULL -> hash

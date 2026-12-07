@@ -1,7 +1,8 @@
 # Server-Side Admin Foundation — Architecture Decision Record
 
-- Status: Proposed; implementation is not present
+- Status: Accepted; control-plane foundation partially implemented — see §9 for the exact boundary
 - Date: 2026-12-03
+- Last reviewed: 2026-12-07
 - Scope: MAC, MAD, environment configuration, approvals, audit, Demo Data
 - Decision owners: ODEI Quant project maintainers
 
@@ -132,7 +133,23 @@ At minimum: authentication bypass; horizontal and vertical privilege escalation;
 
 ## 9. Current implementation boundary
 
-As of this decision, the repository contains a frontend, typed admin API client/contracts, and an OpenAPI contract. It does **not** contain the server, database, migrations, identity integration, worker, secret manager/KMS integration, Vercel integration, or persistent evidence registry. MAC/MAD privileged controls therefore remain non-operational and must stay disabled or clearly marked unavailable. All 24 modules remain unverified until evidence satisfies the gates above.
+Reviewed 2026-12-07. The decision above is unchanged; this section records what now exists so that the record is not read as a claim of completeness.
+
+Implemented:
+
+- The separately deployed Node HTTP boundary in `server/` (no framework, fail-closed), with request IDs, strict CORS, security headers and uniform error envelopes.
+- OIDC RS256 bearer verification with MFA ACR/AMR enforcement, mapped onto deny-by-default RBAC roles.
+- The PostgreSQL 16 control-plane schema (`database/migrations/001`–`006`), including append-only audit tables, approval separation triggers, immutable decision fingerprints and SHA-256 migration checksums applied under an advisory lock.
+- The transactional change-request adapter (create/approve/reject/cancel) and the registry/audit read adapters.
+- Automated SQL invariant tests plus Node unit/integration tests, wired into CI.
+
+Not implemented, and therefore still unavailable:
+
+- Session cookie issuance and the CSRF bootstrap described in `docs/architecture.md` (`__Host-odei_session`, `meta[name="odei-csrf-token"]`). Authentication is bearer-token only.
+- Worker/queue runtime, KMS or secret-manager integration, Vercel integration, environment sync and Demo Data isolation.
+- The persistent evidence registry that would let a module reach `Verified built`.
+
+Consequences: administrative mutations remain gated. Routes published by `docs/admin-api.openapi.yaml` that have no implementation answer `501 NOT_IMPLEMENTED` (audited) rather than `404`, and non-`GET` methods on read-only administrative paths answer `405 METHOD_NOT_ALLOWED`. MAC/MAD privileged controls stay disabled or marked unavailable, and all 24 modules remain unverified until evidence satisfies the gates above. Authoritative status lives in [IMPLEMENTATION_STATUS.md](../IMPLEMENTATION_STATUS.md).
 
 ## 10. Explicit non-goals
 

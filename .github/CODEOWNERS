@@ -1,0 +1,43 @@
+# Code owners for ODEI Quant.
+#
+# CODEOWNERS syntax: the LAST matching pattern wins, so order the file from the
+# broadest default at the top to the most specific review requirement at the bottom.
+#
+# A review from a listed owner is required. Keep every entry a real GitHub handle or
+# team slug that has write access, otherwise GitHub silently ignores the rule and the
+# branch protection requirement it is paired with stops being enforceable.
+
+# Default owner for everything not listed below.
+*                                                   @helloinnovators5
+
+# Control-plane security surface. A change here alters an authorization decision,
+# an audit guarantee or a database-enforced invariant, so it needs an explicit owner
+# review and must not be merged on a self-approval.
+/server/                                            @helloinnovators5
+/database/migrations/                               @helloinnovators5
+/database/tests/                                    @helloinnovators5
+/database/scripts/                                  @helloinnovators5
+
+# Repository governance, supply chain and CI. Weakening a gate here silently weakens
+# every other gate, so these files are treated as security-relevant.
+/.github/                                           @helloinnovators5
+/SECURITY.md                                        @helloinnovators5
+/CONTRIBUTING.md                                    @helloinnovators5
+/package.json                                       @helloinnovators5
+/package-lock.json                                  @helloinnovators5
+/biome.json                                         @helloinnovators5
+/vite.config.ts                                     @helloinnovators5
+/vitest.config.ts                                   @helloinnovators5
+/tsconfig.json                                      @helloinnovators5
+/tsconfig.app.json                                  @helloinnovators5
+/tsconfig.node.json                                 @helloinnovators5
+
+# Recorded architectural decisions. Editing a decided record to change its meaning is
+# forbidden by docs/architecture/README.md; supersede it with a new record instead.
+/docs/architecture/                                 @helloinnovators5
+/docs/admin-api.openapi.yaml                        @helloinnovators5
+/docs/REQUIREMENTS_TRACEABILITY_MASTER.md           @helloinnovators5
+
+# The requirement and blueprint authorities are retained source documents. Changes are
+# expected only when the source delivery is replaced, and need the strictest review.
+/docs/BLUEPRINT_SOURCE_TEXT.md                      @helloinnovators5

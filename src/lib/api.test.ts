@@ -38,8 +38,10 @@ describe("administrative API client fail-closed behavior", () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
 
-    await expect(request("/v1/admin/demo-data/operations", { method: "POST" }))
-      .rejects.toMatchObject({ name: "ApiError", status: 403 });
+    await expect(request("/v1/admin/demo-data/operations", { method: "POST" })).rejects.toMatchObject({
+      name: "ApiError",
+      status: 403,
+    });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -50,7 +52,11 @@ describe("administrative API client fail-closed behavior", () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
 
-    for (const path of ["https://attacker.example/collect", "//attacker.example/collect", "/\\\\attacker.example/collect"]) {
+    for (const path of [
+      "https://attacker.example/collect",
+      "//attacker.example/collect",
+      "/\\\\attacker.example/collect",
+    ]) {
       await expect(request(path)).rejects.toMatchObject({ name: "ApiError", status: 400 });
     }
     expect(fetchMock).not.toHaveBeenCalled();
@@ -60,37 +66,46 @@ describe("administrative API client fail-closed behavior", () => {
     vi.stubEnv("VITE_API_BASE_URL", "https://api.example.test");
     vi.resetModules();
     const { apiRequest: request } = await import("./api");
-    vi.stubGlobal("document", { querySelector: vi.fn(() => ({ content: "test-session-csrf-token-123456" })) });
+    vi.stubGlobal("document", {
+      querySelector: vi.fn(() => ({ content: "test-session-csrf-token-123456" })),
+    });
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 204 })));
 
-    await expect(request("/v1/admin/demo-data/operations", { method: "DELETE" }))
-      .resolves.toBeUndefined();
+    await expect(request("/v1/admin/demo-data/operations", { method: "DELETE" })).resolves.toBeUndefined();
   });
 
   it("rejects successful responses that are not JSON", async () => {
     vi.stubEnv("VITE_API_BASE_URL", "https://api.example.test");
     vi.resetModules();
     const { apiRequest: request } = await import("./api");
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("<html>login</html>", {
-      status: 200,
-      headers: { "content-type": "text/html" },
-    })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response("<html>login</html>", {
+          status: 200,
+          headers: { "content-type": "text/html" },
+        }),
+      ),
+    );
 
-    await expect(request("/v1/admin/dashboard"))
-      .rejects.toMatchObject({ name: "ApiError", status: 502 });
+    await expect(request("/v1/admin/dashboard")).rejects.toMatchObject({ name: "ApiError", status: 502 });
   });
 
   it("rejects malformed JSON from a successful API response", async () => {
     vi.stubEnv("VITE_API_BASE_URL", "https://api.example.test");
     vi.resetModules();
     const { apiRequest: request } = await import("./api");
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("{broken", {
-      status: 200,
-      headers: { "content-type": "application/json" },
-    })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response("{broken", {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+      ),
+    );
 
-    await expect(request("/v1/admin/dashboard"))
-      .rejects.toMatchObject({ name: "ApiError", status: 502 });
+    await expect(request("/v1/admin/dashboard")).rejects.toMatchObject({ name: "ApiError", status: 502 });
   });
 
   it("does not disclose response or credential details in API errors", () => {
@@ -106,17 +121,21 @@ describe("administrative API client fail-closed behavior", () => {
     const csrf = { content: "test-session-csrf-token-123456" };
     vi.stubGlobal("document", { querySelector: vi.fn(() => csrf) });
 
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ accepted: true }), {
-      status: 200,
-      headers: { "content-type": "application/json" },
-    }));
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ accepted: true }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+    );
     vi.stubGlobal("fetch", fetchMock);
 
-    await expect(request("/v1/admin/demo-data/operations", {
-      method: "POST",
-      headers: { "Idempotency-Key": "test-idempotency-key-123456" },
-      body: JSON.stringify({ action: "hide", scopeId: "test-scope" }),
-    })).resolves.toEqual({ accepted: true });
+    await expect(
+      request("/v1/admin/demo-data/operations", {
+        method: "POST",
+        headers: { "Idempotency-Key": "test-idempotency-key-123456" },
+        body: JSON.stringify({ action: "hide", scopeId: "test-scope" }),
+      }),
+    ).resolves.toEqual({ accepted: true });
 
     expect(fetchMock).toHaveBeenCalledOnce();
     const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
@@ -130,10 +149,12 @@ describe("administrative API client fail-closed behavior", () => {
     const { apiRequest: request, setApiAccessTokenProvider } = await import("./api");
     const token = "header.payload.signature";
     setApiAccessTokenProvider(async () => token);
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ totalModules: 24 }), {
-      status: 200,
-      headers: { "content-type": "application/json" },
-    }));
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ totalModules: 24 }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+    );
     vi.stubGlobal("fetch", fetchMock);
 
     try {
@@ -155,12 +176,12 @@ describe("administrative API client fail-closed behavior", () => {
 
     try {
       setApiAccessTokenProvider(() => "not-a-jwt");
-      await expect(request("/v1/admin/dashboard"))
-        .rejects.toMatchObject({ name: "ApiError", status: 401 });
+      await expect(request("/v1/admin/dashboard")).rejects.toMatchObject({ name: "ApiError", status: 401 });
 
-      setApiAccessTokenProvider(() => { throw new Error("sensitive SDK details"); });
-      await expect(request("/v1/admin/dashboard"))
-        .rejects.toMatchObject({ name: "ApiError", status: 401 });
+      setApiAccessTokenProvider(() => {
+        throw new Error("sensitive SDK details");
+      });
+      await expect(request("/v1/admin/dashboard")).rejects.toMatchObject({ name: "ApiError", status: 401 });
       expect(fetchMock).not.toHaveBeenCalled();
     } finally {
       setApiAccessTokenProvider(null);
@@ -175,8 +196,10 @@ describe("administrative API client fail-closed behavior", () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
 
-    await expect(request("/v1/admin/demo-data/operations", { method: "POST" }))
-      .rejects.toMatchObject({ name: "ApiError", status: 403 });
+    await expect(request("/v1/admin/demo-data/operations", { method: "POST" })).rejects.toMatchObject({
+      name: "ApiError",
+      status: 403,
+    });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });

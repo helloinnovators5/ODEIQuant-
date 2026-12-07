@@ -1,9 +1,13 @@
 import { createRemoteJWKSet, jwtVerify } from "jose";
 
 function validateConfig({ issuer, audience, jwksUrl, requiredAcr, requiredAmr }) {
-  if (typeof issuer !== "string" || typeof audience !== "string"
-    || audience.length < 1 || audience.length > 256
-    || typeof jwksUrl !== "string") {
+  if (
+    typeof issuer !== "string" ||
+    typeof audience !== "string" ||
+    audience.length < 1 ||
+    audience.length > 256 ||
+    typeof jwksUrl !== "string"
+  ) {
     throw new Error("OIDC issuer, audience and JWKS URL are required.");
   }
 
@@ -16,23 +20,36 @@ function validateConfig({ issuer, audience, jwksUrl, requiredAcr, requiredAmr })
     throw new Error("OIDC issuer and JWKS URL must be valid URLs.");
   }
 
-  if (issuerUrl.protocol !== "https:" || jwks.protocol !== "https:"
-    || issuerUrl.username || issuerUrl.password || issuerUrl.search || issuerUrl.hash
-    || jwks.username || jwks.password || jwks.search || jwks.hash
-    || issuerUrl.origin !== jwks.origin) {
+  if (
+    issuerUrl.protocol !== "https:" ||
+    jwks.protocol !== "https:" ||
+    issuerUrl.username ||
+    issuerUrl.password ||
+    issuerUrl.search ||
+    issuerUrl.hash ||
+    jwks.username ||
+    jwks.password ||
+    jwks.search ||
+    jwks.hash ||
+    issuerUrl.origin !== jwks.origin
+  ) {
     throw new Error("OIDC issuer and JWKS must use the same trusted HTTPS origin.");
   }
 
-  if ((!requiredAcr || requiredAcr.length === 0)
-    && (!Array.isArray(requiredAmr) || requiredAmr.length === 0)) {
+  if (
+    (!requiredAcr || requiredAcr.length === 0) &&
+    (!Array.isArray(requiredAmr) || requiredAmr.length === 0)
+  ) {
     throw new Error("OIDC MFA policy requires OIDC_REQUIRED_ACR or OIDC_REQUIRED_AMR.");
   }
 
   if (requiredAcr !== undefined && (typeof requiredAcr !== "string" || requiredAcr.length > 256)) {
     throw new Error("OIDC required ACR is invalid.");
   }
-  if (!Array.isArray(requiredAmr)
-    || requiredAmr.some((value) => typeof value !== "string" || value.length < 1 || value.length > 80)) {
+  if (
+    !Array.isArray(requiredAmr) ||
+    requiredAmr.some((value) => typeof value !== "string" || value.length < 1 || value.length > 80)
+  ) {
     throw new Error("OIDC required AMR values are invalid.");
   }
 
@@ -64,15 +81,21 @@ export function createOidcBearerAuthenticator({
   if (!Number.isInteger(clockToleranceSeconds) || clockToleranceSeconds < 0 || clockToleranceSeconds > 30) {
     throw new Error("OIDC clock tolerance must be between 0 and 30 seconds.");
   }
-  if (!Number.isInteger(maxTokenLifetimeSeconds) || maxTokenLifetimeSeconds < 60 || maxTokenLifetimeSeconds > 3_600) {
+  if (
+    !Number.isInteger(maxTokenLifetimeSeconds) ||
+    maxTokenLifetimeSeconds < 60 ||
+    maxTokenLifetimeSeconds > 3_600
+  ) {
     throw new Error("OIDC maximum token lifetime must be between 60 and 3600 seconds.");
   }
 
-  const keyResolver = jwks ?? createRemoteJWKSet(new URL(config.jwksUrl), {
-    timeoutDuration: 5_000,
-    cooldownDuration: 30_000,
-    cacheMaxAge: 300_000,
-  });
+  const keyResolver =
+    jwks ??
+    createRemoteJWKSet(new URL(config.jwksUrl), {
+      timeoutDuration: 5_000,
+      cooldownDuration: 30_000,
+      cacheMaxAge: 300_000,
+    });
 
   return async function authenticate(request) {
     const authorization = request?.headers?.authorization;
@@ -94,12 +117,19 @@ export function createOidcBearerAuthenticator({
     }
 
     const now = Math.floor(Date.now() / 1000);
-    if (typeof payload.sub !== "string" || payload.sub.length < 1 || payload.sub.length > 255
-      || typeof payload.exp !== "number" || !Number.isFinite(payload.exp) || payload.exp <= now
-      || typeof payload.iat !== "number" || !Number.isFinite(payload.iat)
-      || payload.iat > now + clockToleranceSeconds
-      || payload.exp <= payload.iat
-      || payload.exp - payload.iat > maxTokenLifetimeSeconds) {
+    if (
+      typeof payload.sub !== "string" ||
+      payload.sub.length < 1 ||
+      payload.sub.length > 255 ||
+      typeof payload.exp !== "number" ||
+      !Number.isFinite(payload.exp) ||
+      payload.exp <= now ||
+      typeof payload.iat !== "number" ||
+      !Number.isFinite(payload.iat) ||
+      payload.iat > now + clockToleranceSeconds ||
+      payload.exp <= payload.iat ||
+      payload.exp - payload.iat > maxTokenLifetimeSeconds
+    ) {
       return null;
     }
 
@@ -108,8 +138,10 @@ export function createOidcBearerAuthenticator({
       return null;
     }
     if (config.requiredAcr && payload.acr !== config.requiredAcr) return null;
-    if (config.requiredAmr.length > 0
-      && (!Array.isArray(payload.amr) || !config.requiredAmr.every((method) => payload.amr.includes(method)))) {
+    if (
+      config.requiredAmr.length > 0 &&
+      (!Array.isArray(payload.amr) || !config.requiredAmr.every((method) => payload.amr.includes(method)))
+    ) {
       return null;
     }
 

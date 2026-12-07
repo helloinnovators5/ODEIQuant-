@@ -22,25 +22,32 @@ function moduleRows() {
 describe("PostgreSQL registry adapter", () => {
   it("requires a valid PostgreSQL URL and verified TLS for remote hosts", () => {
     expect(() => createPostgresPool({ env: {} })).toThrow("DATABASE_URL is required");
-    expect(() => createPostgresPool({ env: { DATABASE_URL: "https://db.example.test" } }))
-      .toThrow("PostgreSQL protocol");
+    expect(() => createPostgresPool({ env: { DATABASE_URL: "https://db.example.test" } })).toThrow(
+      "PostgreSQL protocol",
+    );
 
     class CapturePool {
-      constructor(options) { this.options = options; }
+      constructor(options) {
+        this.options = options;
+      }
     }
 
-    expect(() => createPostgresPool({
-      env: { DATABASE_URL: "postgres://user:secret@db.example.test/odei" },
-      PoolClass: CapturePool,
-    })).toThrow("DATABASE_SSL_MODE=verify-full");
+    expect(() =>
+      createPostgresPool({
+        env: { DATABASE_URL: "postgres://user:secret@db.example.test/odei" },
+        PoolClass: CapturePool,
+      }),
+    ).toThrow("DATABASE_SSL_MODE=verify-full");
 
-    expect(() => createPostgresPool({
-      env: {
-        DATABASE_URL: "postgres://user:secret@db.example.test/odei?sslmode=disable",
-        DATABASE_SSL_MODE: "verify-full",
-      },
-      PoolClass: CapturePool,
-    })).toThrow("verified TLS");
+    expect(() =>
+      createPostgresPool({
+        env: {
+          DATABASE_URL: "postgres://user:secret@db.example.test/odei?sslmode=disable",
+          DATABASE_SSL_MODE: "verify-full",
+        },
+        PoolClass: CapturePool,
+      }),
+    ).toThrow("verified TLS");
 
     const remote = createPostgresPool({
       env: {
@@ -72,7 +79,8 @@ describe("PostgreSQL registry adapter", () => {
             rows: evidenceKinds.map((kind) => ({
               module_id: "OQ-01",
               evidence_kind: kind,
-              outcome: kind === "acceptance_signoff" ? "approved" : kind === "runtime_health" ? "healthy" : "pass",
+              outcome:
+                kind === "acceptance_signoff" ? "approved" : kind === "runtime_health" ? "healthy" : "pass",
               reference: `ci://${kind}`,
               recorded_at: new Date("2026-12-04T00:00:00.000Z"),
             })),
@@ -80,7 +88,9 @@ describe("PostgreSQL registry adapter", () => {
         }
         return { rows: [] };
       },
-      release() { released = true; },
+      release() {
+        released = true;
+      },
     };
     const registry = createPostgresRegistry({ connect: async () => client });
     const modules = await registry.getModules();
@@ -108,11 +118,15 @@ describe("PostgreSQL registry adapter", () => {
         }
         return { rows: [] };
       },
-      release() { released = true; },
+      release() {
+        released = true;
+      },
     };
     const registry = createPostgresRegistry({ connect: async () => client });
 
-    await expect(registry.getModules()).rejects.toThrow("Authoritative PostgreSQL module registry read failed.");
+    await expect(registry.getModules()).rejects.toThrow(
+      "Authoritative PostgreSQL module registry read failed.",
+    );
     expect(calls.at(-1)).toBe("ROLLBACK");
     expect(released).toBe(true);
   });

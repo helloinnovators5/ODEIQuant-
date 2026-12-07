@@ -24,9 +24,7 @@ describe("administrative API contract client", () => {
   it("encodes module filters as query parameters", () => {
     getAdminModules({ status: "Blocked", q: "risk & controls" });
 
-    expect(mockedApiRequest).toHaveBeenCalledWith(
-      "/v1/admin/modules?status=Blocked&q=risk+%26+controls",
-    );
+    expect(mockedApiRequest).toHaveBeenCalledWith("/v1/admin/modules?status=Blocked&q=risk+%26+controls");
   });
 
   it("reads configuration metadata through the dedicated MAC endpoint", () => {
@@ -68,10 +66,12 @@ describe("administrative API contract client", () => {
   });
 
   it("rejects short idempotency keys before making a request", () => {
-    expect(() => requestDemoDataOperation(
-      { action: "hide", scopeId: "isolated-demo", changeReason: "Hide the isolated demonstration dataset" },
-      "too-short",
-    )).toThrow(/idempotency key/i);
+    expect(() =>
+      requestDemoDataOperation(
+        { action: "hide", scopeId: "isolated-demo", changeReason: "Hide the isolated demonstration dataset" },
+        "too-short",
+      ),
+    ).toThrow(/idempotency key/i);
 
     expect(mockedApiRequest).not.toHaveBeenCalled();
   });
@@ -99,56 +99,74 @@ describe("administrative API contract client", () => {
   });
 
   it("requires an auditable reason and exact confirmation before demo removal", () => {
-    expect(() => requestDemoDataOperation(
-      {
-        action: "remove",
-        scopeId: "isolated-demo",
-        datasetId: "synthetic-set-01",
-        confirmation: "yes",
-        changeReason: "Remove obsolete synthetic test data",
-      },
-      "demo-remove-operation-456",
-    )).toThrow(/exact confirmation/i);
+    expect(() =>
+      requestDemoDataOperation(
+        {
+          action: "remove",
+          scopeId: "isolated-demo",
+          datasetId: "synthetic-set-01",
+          confirmation: "yes",
+          changeReason: "Remove obsolete synthetic test data",
+        },
+        "demo-remove-operation-456",
+      ),
+    ).toThrow(/exact confirmation/i);
 
-    expect(() => requestDemoDataOperation(
-      { action: "hide", scopeId: "isolated-demo", changeReason: "short" },
-      "demo-hide-operation-456",
-    )).toThrow(/change reason/i);
+    expect(() =>
+      requestDemoDataOperation(
+        { action: "hide", scopeId: "isolated-demo", changeReason: "short" },
+        "demo-hide-operation-456",
+      ),
+    ).toThrow(/change reason/i);
 
     expect(mockedApiRequest).not.toHaveBeenCalled();
   });
 });
 
-
 describe("administrative API validation boundaries", () => {
   it("rejects short sync reasons before network access", () => {
-    expect(() => requestVercelConfigurationSync({
-      targetId: "preview-project",
-      environment: "preview",
-      variableReferences: ["vault://odei/preview/API_TOKEN"],
-      changeReason: "short",
-    }, "valid-idempotency-key-12345")).toThrow(/change reason/i);
+    expect(() =>
+      requestVercelConfigurationSync(
+        {
+          targetId: "preview-project",
+          environment: "preview",
+          variableReferences: ["vault://odei/preview/API_TOKEN"],
+          changeReason: "short",
+        },
+        "valid-idempotency-key-12345",
+      ),
+    ).toThrow(/change reason/i);
     expect(mockedApiRequest).not.toHaveBeenCalled();
   });
 
   it("rejects overlong idempotency keys before network access", () => {
-    expect(() => requestVercelConfigurationSync({
-      targetId: "preview-project",
-      environment: "preview",
-      variableReferences: ["vault://odei/preview/API_TOKEN"],
-      changeReason: "Rotate the preview API credential",
-    }, "x".repeat(129))).toThrow(/idempotency key/i);
+    expect(() =>
+      requestVercelConfigurationSync(
+        {
+          targetId: "preview-project",
+          environment: "preview",
+          variableReferences: ["vault://odei/preview/API_TOKEN"],
+          changeReason: "Rotate the preview API credential",
+        },
+        "x".repeat(129),
+      ),
+    ).toThrow(/idempotency key/i);
     expect(mockedApiRequest).not.toHaveBeenCalled();
   });
 
   it("rejects dataset removal unless the exact dataset-specific phrase is supplied", () => {
-    expect(() => requestDemoDataOperation({
-      action: "remove",
-      scopeId: "isolated-demo",
-      datasetId: "synthetic-set-01",
-      confirmation: "REMOVE synthetic-set-02",
-      changeReason: "Remove obsolete synthetic test data",
-    }, "demo-remove-operation-789")).toThrow(/exact confirmation/i);
+    expect(() =>
+      requestDemoDataOperation(
+        {
+          action: "remove",
+          scopeId: "isolated-demo",
+          datasetId: "synthetic-set-01",
+          confirmation: "REMOVE synthetic-set-02",
+          changeReason: "Remove obsolete synthetic test data",
+        },
+        "demo-remove-operation-789",
+      ),
+    ).toThrow(/exact confirmation/i);
     expect(mockedApiRequest).not.toHaveBeenCalled();
   });
 });

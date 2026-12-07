@@ -43,6 +43,14 @@ Demo data is OFF by default. The backend must support scoped ON/OFF, Hide/Show, 
 
 ## Browser session and CSRF contract
 
+> **Implementation status (2026-12-07): specified, not implemented.** The running
+> service authenticates with an OIDC RS256 bearer token only. It does not issue a
+> session cookie, does not serve a CSRF bootstrap, and does not yet accept
+> `credentials: "include"`. No state-changing route is reachable, so the gap cannot
+> be exploited today, but the contract below is a requirement on the service, not a
+> description of it. See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) and
+> §9 of [SERVER_SIDE_ADMIN_FOUNDATION.md](architecture/SERVER_SIDE_ADMIN_FOUNDATION.md).
+
 The administrative browser client uses a server-managed session cookie named
 `__Host-odei_session`. The production cookie must be Secure, HttpOnly,
 Path=/, host-only (no Domain attribute), and SameSite=Lax or stricter. The API

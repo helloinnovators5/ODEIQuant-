@@ -107,7 +107,7 @@ type DemoDataOperationRequest =
       scopeId: string;
       datasetId?: string;
       changeReason: string;
-    }
+    };
 
 function requireIdempotencyKey(key: string): string {
   if (key.trim().length < 16 || key.length > 128) {
@@ -117,8 +117,7 @@ function requireIdempotencyKey(key: string): string {
 }
 
 /** Read-only MAD data comes from the authenticated administrative API. */
-export const getDashboardSnapshot = () =>
-  apiRequest<DashboardSnapshot>("/v1/admin/dashboard");
+export const getDashboardSnapshot = () => apiRequest<DashboardSnapshot>("/v1/admin/dashboard");
 
 export const getAdminModules = (filters: { status?: ModuleStatus; q?: string } = {}) => {
   const params = new URLSearchParams();
@@ -132,8 +131,7 @@ export const getAdminModules = (filters: { status?: ModuleStatus; q?: string } =
 export const getEnvironmentVariableMetadata = () =>
   apiRequest<{ items: EnvironmentVariableMetadata[] }>("/v1/admin/configuration/variables");
 
-export const getDemoDataSnapshot = () =>
-  apiRequest<DemoDataSnapshot>("/v1/admin/demo-data");
+export const getDemoDataSnapshot = () => apiRequest<DemoDataSnapshot>("/v1/admin/demo-data");
 
 export const getChangeRequests = (state?: ChangeRequestSummary["state"]) => {
   const query = state ? `?state=${encodeURIComponent(state)}` : "";
@@ -159,10 +157,7 @@ export const requestVercelConfigurationSync = (request: SyncRequest, idempotency
   });
 };
 
-export const requestDemoDataOperation = (
-  request: DemoDataOperationRequest,
-  idempotencyKey: string,
-) => {
+export const requestDemoDataOperation = (request: DemoDataOperationRequest, idempotencyKey: string) => {
   if (request.changeReason.trim().length < 10) {
     throw new Error("A change reason of at least 10 characters is required.");
   }

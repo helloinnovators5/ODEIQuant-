@@ -9,27 +9,39 @@ import { createPostgresDemoDataRegistry } from "./adapters/postgres-demo-data.mj
 import { createPostgresChangeRequestService } from "./adapters/postgres-change-requests.mjs";
 
 function parseAllowedOrigins(value = "") {
-  if (typeof value !== "string") throw new Error("ADMIN_ALLOWED_ORIGINS must be a comma-separated origin list.");
+  if (typeof value !== "string")
+    throw new Error("ADMIN_ALLOWED_ORIGINS must be a comma-separated origin list.");
   if (value.trim() === "") return [];
 
-  return [...new Set(value.split(",").map((entry) => {
-    const origin = entry.trim();
-    let parsed;
-    try {
-      parsed = new URL(origin);
-    } catch {
-      throw new Error("ADMIN_ALLOWED_ORIGINS contains an invalid origin.");
-    }
-    const localHttp = parsed.protocol === "http:"
-      && ["localhost", "127.0.0.1", "[::1]"].includes(parsed.hostname);
-    if ((parsed.protocol !== "https:" && !localHttp)
-      || parsed.origin !== origin
-      || parsed.username || parsed.password
-      || parsed.pathname !== "/" || parsed.search || parsed.hash) {
-      throw new Error("ADMIN_ALLOWED_ORIGINS must contain exact HTTPS origins (or loopback HTTP origins).");
-    }
-    return origin;
-  }))];
+  return [
+    ...new Set(
+      value.split(",").map((entry) => {
+        const origin = entry.trim();
+        let parsed;
+        try {
+          parsed = new URL(origin);
+        } catch {
+          throw new Error("ADMIN_ALLOWED_ORIGINS contains an invalid origin.");
+        }
+        const localHttp =
+          parsed.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(parsed.hostname);
+        if (
+          (parsed.protocol !== "https:" && !localHttp) ||
+          parsed.origin !== origin ||
+          parsed.username ||
+          parsed.password ||
+          parsed.pathname !== "/" ||
+          parsed.search ||
+          parsed.hash
+        ) {
+          throw new Error(
+            "ADMIN_ALLOWED_ORIGINS must contain exact HTTPS origins (or loopback HTTP origins).",
+          );
+        }
+        return origin;
+      }),
+    ),
+  ];
 }
 
 /**
@@ -39,9 +51,7 @@ function parseAllowedOrigins(value = "") {
  */
 export function createServerRuntime({ env = process.env, authenticate, PoolClass } = {}) {
   const allowedOrigins = parseAllowedOrigins(env.ADMIN_ALLOWED_ORIGINS ?? "");
-  const pool = env.DATABASE_URL
-    ? createPostgresPool({ env, PoolClass })
-    : null;
+  const pool = env.DATABASE_URL ? createPostgresPool({ env, PoolClass }) : null;
 
   const registry = pool ? createPostgresRegistry(pool) : undefined;
   const configurationRegistry = pool ? createPostgresConfigurationRegistry(pool) : undefined;
@@ -53,28 +63,41 @@ export function createServerRuntime({ env = process.env, authenticate, PoolClass
   const oidcIssuer = env.OIDC_ISSUER;
   const oidcAudience = env.OIDC_AUDIENCE;
   const oidcJwksUrl = env.OIDC_JWKS_URL;
-  const oidcConfigured = [oidcIssuer, oidcAudience, oidcJwksUrl, env.OIDC_REQUIRED_ACR, env.OIDC_REQUIRED_AMR]
-    .some((value) => typeof value === "string" && value.trim().length > 0);
-  const hasCompleteOidcConfig = [oidcIssuer, oidcAudience, oidcJwksUrl]
-    .every((value) => typeof value === "string" && value.trim().length > 0);
+  const oidcConfigured = [
+    oidcIssuer,
+    oidcAudience,
+    oidcJwksUrl,
+    env.OIDC_REQUIRED_ACR,
+    env.OIDC_REQUIRED_AMR,
+  ].some((value) => typeof value === "string" && value.trim().length > 0);
+  const hasCompleteOidcConfig = [oidcIssuer, oidcAudience, oidcJwksUrl].every(
+    (value) => typeof value === "string" && value.trim().length > 0,
+  );
 
   if (oidcConfigured && (!pool || !hasCompleteOidcConfig || typeof authenticate === "function")) {
-    throw new Error("OIDC authentication requires DATABASE_URL and a complete, non-conflicting OIDC configuration.");
+    throw new Error(
+      "OIDC authentication requires DATABASE_URL and a complete, non-conflicting OIDC configuration.",
+    );
   }
 
-  const requiredAmr = typeof env.OIDC_REQUIRED_AMR === "string"
-    ? env.OIDC_REQUIRED_AMR.split(",").map((value) => value.trim()).filter(Boolean)
-    : [];
-  const resolvedAuthenticate = authenticate ?? (oidcConfigured
-    ? createOidcBearerAuthenticator({
-      issuer: oidcIssuer,
-      audience: oidcAudience,
-      jwksUrl: oidcJwksUrl,
-      requiredAcr: env.OIDC_REQUIRED_ACR || undefined,
-      requiredAmr,
-      pool,
-    })
-    : undefined);
+  const requiredAmr =
+    typeof env.OIDC_REQUIRED_AMR === "string"
+      ? env.OIDC_REQUIRED_AMR.split(",")
+          .map((value) => value.trim())
+          .filter(Boolean)
+      : [];
+  const resolvedAuthenticate =
+    authenticate ??
+    (oidcConfigured
+      ? createOidcBearerAuthenticator({
+          issuer: oidcIssuer,
+          audience: oidcAudience,
+          jwksUrl: oidcJwksUrl,
+          requiredAcr: env.OIDC_REQUIRED_ACR || undefined,
+          requiredAmr,
+          pool,
+        })
+      : undefined);
   const readiness = async () => {
     if (!pool) return false;
     try {

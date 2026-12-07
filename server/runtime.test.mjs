@@ -45,7 +45,9 @@ async function listen(options = {}) {
 
 afterEach(async () => {
   if (runtime?.server.listening) {
-    await new Promise((resolve, reject) => runtime.server.close((error) => error ? reject(error) : resolve()));
+    await new Promise((resolve, reject) =>
+      runtime.server.close((error) => (error ? reject(error) : resolve())),
+    );
   }
   await runtime?.close();
   lastPool = undefined;
@@ -113,23 +115,29 @@ describe("server runtime wiring", () => {
     expect(await requests.json()).toEqual({ items: [] });
 
     expect(lastPool.events.filter((event) => event.sql.includes("SELECT EXISTS"))).toHaveLength(3);
-    expect(lastPool.events.filter((event) => event.sql.includes("INSERT INTO control_plane.audit_events"))).toHaveLength(3);
+    expect(
+      lastPool.events.filter((event) => event.sql.includes("INSERT INTO control_plane.audit_events")),
+    ).toHaveLength(3);
   });
 
   it("requires a complete database-backed OIDC configuration and explicit MFA policy", () => {
-    expect(() => createServerRuntime({
-      env: { OIDC_ISSUER: "https://identity.odeiquant.example/issuer" },
-    })).toThrow("complete, non-conflicting OIDC configuration");
+    expect(() =>
+      createServerRuntime({
+        env: { OIDC_ISSUER: "https://identity.odeiquant.example/issuer" },
+      }),
+    ).toThrow("complete, non-conflicting OIDC configuration");
 
-    expect(() => createServerRuntime({
-      env: {
-        DATABASE_URL: "postgres://odei:server-only-secret@127.0.0.1:5432/odei",
-        OIDC_ISSUER: "https://identity.odeiquant.example/issuer",
-        OIDC_AUDIENCE: "odei-quant-admin-api",
-        OIDC_JWKS_URL: "https://identity.odeiquant.example/issuer/jwks",
-      },
-      PoolClass: FakePool,
-    })).toThrow("MFA policy");
+    expect(() =>
+      createServerRuntime({
+        env: {
+          DATABASE_URL: "postgres://odei:server-only-secret@127.0.0.1:5432/odei",
+          OIDC_ISSUER: "https://identity.odeiquant.example/issuer",
+          OIDC_AUDIENCE: "odei-quant-admin-api",
+          OIDC_JWKS_URL: "https://identity.odeiquant.example/issuer/jwks",
+        },
+        PoolClass: FakePool,
+      }),
+    ).toThrow("MFA policy");
   });
 
   it("wires configured OIDC bearer authentication and audits invalid tokens", async () => {
@@ -155,16 +163,22 @@ describe("server runtime wiring", () => {
   });
 
   it("validates exact browser origins and rejects wildcard or insecure remote origins", () => {
-    expect(() => createServerRuntime({
-      env: { ADMIN_ALLOWED_ORIGINS: "*" },
-    })).toThrow("invalid origin");
+    expect(() =>
+      createServerRuntime({
+        env: { ADMIN_ALLOWED_ORIGINS: "*" },
+      }),
+    ).toThrow("invalid origin");
 
-    expect(() => createServerRuntime({
-      env: { ADMIN_ALLOWED_ORIGINS: "http://admin.example.test" },
-    })).toThrow("exact HTTPS origins");
+    expect(() =>
+      createServerRuntime({
+        env: { ADMIN_ALLOWED_ORIGINS: "http://admin.example.test" },
+      }),
+    ).toThrow("exact HTTPS origins");
 
-    expect(() => createServerRuntime({
-      env: { ADMIN_ALLOWED_ORIGINS: "https://admin.example.test/path" },
-    })).toThrow("exact HTTPS origins");
+    expect(() =>
+      createServerRuntime({
+        env: { ADMIN_ALLOWED_ORIGINS: "https://admin.example.test/path" },
+      }),
+    ).toThrow("exact HTTPS origins");
   });
 });

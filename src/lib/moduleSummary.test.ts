@@ -15,10 +15,14 @@ describe("MAD module summary", () => {
   it("counts only Verified built as complete", () => {
     const mixed = modules.map((module, index) => ({
       ...module,
-      status: index === 0 ? "Verified built" as const
-        : index === 1 ? "In review" as const
-        : index === 2 ? "Blocked" as const
-        : module.status,
+      status:
+        index === 0
+          ? ("Verified built" as const)
+          : index === 1
+            ? ("In review" as const)
+            : index === 2
+              ? ("Blocked" as const)
+              : module.status,
     }));
 
     expect(getModuleSummary(mixed)).toEqual({

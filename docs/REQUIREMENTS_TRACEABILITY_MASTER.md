@@ -33,7 +33,7 @@ Allowed module states: Not started, In progress, Blocked, In review, Verified bu
 | Treasury and settlement | Cash tracking, settlement and approved funding workflows | Independent provider settlement evidence and approval tests | Not implemented |
 | Marketplace and developer ecosystem | Strategy discovery/licensing, APIs, WebSockets, SDKs, webhooks, sandbox and metering | API contract tests, licensing controls, credential scope and usage accounting | Not implemented |
 | Billing and institutional | Plans, invoices, metering, enterprise workspaces, mandates, desk permissions and white-label | Billing reconciliation, tenant/role isolation and enterprise acceptance | Not implemented |
-| Architecture and operations | MongoDB operational store, specialist market-data store where justified, cache, event streaming, durable workers, containers, observability, backups and recovery | Architecture decision records, integration tests, load tests, recovery drills and SLO reports | Not implemented |
+| Architecture and operations | MongoDB operational store, specialist market-data store where justified, cache, event streaming, durable workers, containers, observability, backups and recovery | Architecture decision records, integration tests, load tests, recovery drills and SLO reports | Not implemented — control plane is PostgreSQL, see [DATABASE_PLATFORM_DECISION](architecture/DATABASE_PLATFORM_DECISION.md) |
 | Security and resilience | Zero trust, encryption, least privilege, secret rotation/KMS, restricted provider keys, independent emergency controls and monitoring | Threat model, penetration/security review, secret-leak tests, incident and recovery drills | Not implemented |
 | Jurisdiction and compliance | Uganda-first assessment and jurisdiction-aware expansion; legal classification before regulated services | Written qualified legal/regulatory assessment for each service and jurisdiction | Not implemented |
 | Commercial model and governance | Subscription, API, marketplace, institutional and enterprise models; defined project roles and oversight | Approved commercial model, ownership matrix and operational governance | Not implemented |
@@ -63,9 +63,9 @@ Allowed module states: Not started, In progress, Blocked, In review, Verified bu
 | OQ-19 | Quant Ledger | Append-only double-entry trading accounting, positions, fees and reconciliation | Decimal precision, balanced journal, immutable correction and reconciliation tests | Not started |
 | OQ-20 | Treasury & Settlement | Cash tracking, broker settlement and approved funding workflows | Provider-confirmed settlement, approval and segregation tests | Not started |
 | OQ-21 | Strategy Marketplace | Approved strategy discovery, risk labels, licensing, versioning and distribution | Strategy evidence disclosure, licensing and suspension tests | Not started |
-| OQ-22 | Developer Hub | REST/WebSocket APIs, SDKs, webhooks, sandbox and metering | API compatibility, credential scope, webhook retry and metering tests | Not started |
-| OQ-23 | Billing | Plans, invoices, subscription lifecycle and usage metering | Invoice/usage reconciliation, proration and tenant billing tests | Not started |
-| OQ-24 | Institutional | Enterprise workspaces, mandates, desk permissions, reporting and white-label | Organisation isolation, mandate/approval and enterprise acceptance tests | Not started |
+| OQ-22 | Developer Platform | REST/WebSocket APIs, SDKs, webhooks, sandbox and metering | API compatibility, credential scope, webhook retry and metering tests | Not started |
+| OQ-23 | Subscription & Billing | Plans, invoices, subscription lifecycle and usage metering | Invoice/usage reconciliation, proration and tenant billing tests | Not started |
+| OQ-24 | Institutional & White Label | Enterprise workspaces, mandates, desk permissions, reporting and white-label | Organisation isolation, mandate/approval and enterprise acceptance tests | Not started |
 
 ## Version 2.0 mandatory control-plane requirements
 

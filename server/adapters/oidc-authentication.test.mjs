@@ -73,7 +73,10 @@ describe("OIDC MFA bearer authenticator", () => {
   it("rejects missing, malformed, expired, wrong-issuer and wrong-audience tokens", async () => {
     let lookups = 0;
     const authenticate = createAuthenticator({
-      query: async () => { lookups += 1; return { rows: [{ id: adminUserId }] }; },
+      query: async () => {
+        lookups += 1;
+        return { rows: [{ id: adminUserId }] };
+      },
     });
 
     expect(await authenticate({ headers: {} })).toBeNull();
@@ -96,9 +99,15 @@ describe("OIDC MFA bearer authenticator", () => {
 
   it("requires every configured AMR method, not merely one", async () => {
     let lookups = 0;
-    const authenticate = createAuthenticator({
-      query: async () => { lookups += 1; return { rows: [{ id: adminUserId }] }; },
-    }, { requiredAcr: undefined, requiredAmr: ["pwd", "otp"] });
+    const authenticate = createAuthenticator(
+      {
+        query: async () => {
+          lookups += 1;
+          return { rows: [{ id: adminUserId }] };
+        },
+      },
+      { requiredAcr: undefined, requiredAmr: ["pwd", "otp"] },
+    );
     const token = await makeToken({ acr: undefined, amr: ["pwd"] });
     expect(await authenticate({ headers: { authorization: `Bearer ${token}` } })).toBeNull();
     expect(lookups).toBe(0);
@@ -107,7 +116,10 @@ describe("OIDC MFA bearer authenticator", () => {
   it("requires the configured MFA assurance claim before database lookup", async () => {
     let lookups = 0;
     const authenticate = createAuthenticator({
-      query: async () => { lookups += 1; return { rows: [{ id: adminUserId }] }; },
+      query: async () => {
+        lookups += 1;
+        return { rows: [{ id: adminUserId }] };
+      },
     });
     const token = await makeToken({ acr: "urn:odei:password-only", amr: ["pwd"] });
     expect(await authenticate({ headers: { authorization: `Bearer ${token}` } })).toBeNull();
@@ -128,37 +140,46 @@ describe("OIDC MFA bearer authenticator", () => {
     expect(await unknown({ headers: { authorization: `Bearer ${token}` } })).toBeNull();
 
     const unavailable = createAuthenticator({
-      query: async () => { throw new Error("sensitive database connection detail"); },
+      query: async () => {
+        throw new Error("sensitive database connection detail");
+      },
     });
-    await expect(unavailable({ headers: { authorization: `Bearer ${token}` } }))
-      .rejects.toThrow("OIDC administrator lookup is unavailable.");
+    await expect(unavailable({ headers: { authorization: `Bearer ${token}` } })).rejects.toThrow(
+      "OIDC administrator lookup is unavailable.",
+    );
   });
 
   it("requires HTTPS issuer/JWKS on the same origin and an explicit MFA policy", () => {
-    expect(() => createOidcBearerAuthenticator({
-      issuer: "http://identity.example.test",
-      audience,
-      jwksUrl: "http://identity.example.test/jwks",
-      requiredAcr: "mfa",
-      pool: { query: async () => ({ rows: [] }) },
-      jwks,
-    })).toThrow("trusted HTTPS origin");
+    expect(() =>
+      createOidcBearerAuthenticator({
+        issuer: "http://identity.example.test",
+        audience,
+        jwksUrl: "http://identity.example.test/jwks",
+        requiredAcr: "mfa",
+        pool: { query: async () => ({ rows: [] }) },
+        jwks,
+      }),
+    ).toThrow("trusted HTTPS origin");
 
-    expect(() => createOidcBearerAuthenticator({
-      issuer,
-      audience,
-      jwksUrl: "https://keys.example.test/jwks",
-      requiredAcr: "mfa",
-      pool: { query: async () => ({ rows: [] }) },
-      jwks,
-    })).toThrow("same trusted HTTPS origin");
+    expect(() =>
+      createOidcBearerAuthenticator({
+        issuer,
+        audience,
+        jwksUrl: "https://keys.example.test/jwks",
+        requiredAcr: "mfa",
+        pool: { query: async () => ({ rows: [] }) },
+        jwks,
+      }),
+    ).toThrow("same trusted HTTPS origin");
 
-    expect(() => createOidcBearerAuthenticator({
-      issuer,
-      audience,
-      jwksUrl: "https://identity.odeiquant.example/issuer/jwks",
-      pool: { query: async () => ({ rows: [] }) },
-      jwks,
-    })).toThrow("MFA policy");
+    expect(() =>
+      createOidcBearerAuthenticator({
+        issuer,
+        audience,
+        jwksUrl: "https://identity.odeiquant.example/issuer/jwks",
+        pool: { query: async () => ({ rows: [] }) },
+        jwks,
+      }),
+    ).toThrow("MFA policy");
   });
 });

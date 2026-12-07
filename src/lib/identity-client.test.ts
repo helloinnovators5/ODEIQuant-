@@ -23,7 +23,9 @@ vi.mock("oidc-client-ts", () => ({
     else mocks.userStoreOptions = options;
     return {};
   }),
-  InMemoryWebStorage: vi.fn(function () { return {}; }),
+  InMemoryWebStorage: vi.fn(function () {
+    return {};
+  }),
 }));
 
 vi.mock("./api", () => ({
@@ -89,10 +91,17 @@ describe("OIDC identity client", () => {
   });
 
   it("processes authorization callbacks and removes code/state from the browser URL", async () => {
-    const user = { expired: false, token_type: "Bearer", access_token: "header.payload.signature", profile: { sub: "admin-subject" } };
+    const user = {
+      expired: false,
+      token_type: "Bearer",
+      access_token: "header.payload.signature",
+      profile: { sub: "admin-subject" },
+    };
     mocks.manager.signinCallback.mockResolvedValue(user);
     mocks.manager.getUser.mockResolvedValue(user);
-    const browser = createBrowser("https://admin.odeiquant.example/auth/callback?code=one-time-code&state=opaque-state");
+    const browser = createBrowser(
+      "https://admin.odeiquant.example/auth/callback?code=one-time-code&state=opaque-state",
+    );
     const client = createIdentityClient(configuration, browser);
 
     await expect(client.initialize()).resolves.toBe(user);

@@ -22,13 +22,26 @@ jobs:
         uses: actions/setup-node@v6
         with:
           node-version: 22
+          cache: npm
+      # `npm ci` installs exactly the committed lockfile and fails if package.json and
+      # package-lock.json disagree. `npm install` would silently resolve a different tree,
+      # so a green build here would not describe what a developer gets locally.
       - name: Install dependencies
-        run: npm install
-      - name: Audit installed dependency tree
-        run: npm audit --audit-level=moderate
+        run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Check formatting
+        run: npm run format:check
+      # Word numbers lists at layout time, so a re-extraction of the blueprint can silently renumber
+      # the requirements it preserves. This guard fails if a list no longer restarts at 1 or if the
+      # 39 page boundaries are not intact.
+      - name: Verify preserved blueprint text
+        run: npm run verify:blueprint
       - name: Type-check
         run: npm run typecheck
-      - name: Run registry tests
-        run: npm run test
+      - name: Run tests
+        run: npm test
       - name: Build Vite production bundle
         run: npm run build
+      - name: Audit installed dependency tree
+        run: npm audit --audit-level=moderate
