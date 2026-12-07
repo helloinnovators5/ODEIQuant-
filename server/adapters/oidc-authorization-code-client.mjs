@@ -122,6 +122,7 @@ export function createOidcAuthorizationCodeClient({
   clientId,
   tokenEndpoint,
   jwksUri,
+  redirectUri,
   pool,
   clientSecretProvider,
   requiredAcr,
@@ -154,6 +155,7 @@ export function createOidcAuthorizationCodeClient({
     throw new Error("OIDC endpoint origin allowlist is invalid.");
   }
   const tokenUrl = httpsUrl(tokenEndpoint, "OIDC token endpoint", endpointOrigins);
+  const configuredRedirectUri = httpsUrl(redirectUri, "OIDC redirect URI", endpointOrigins).toString();
   const jwksUrl = httpsUrl(jwksUri, "OIDC JWKS endpoint", endpointOrigins);
 
   if (typeof clientId !== "string" || clientId.length < 1 || clientId.length > 500
@@ -236,11 +238,11 @@ export function createOidcAuthorizationCodeClient({
   return Object.freeze({
     async exchangeAndVerify({ code, codeVerifier, nonce, issuer: transactionIssuer, redirectUri } = {}) {
       if (typeof code !== "string" || code.length < 1 || code.length > 2_048
-        || !/^[A-Za-z0-9._~-]+$/.test(code)
+        || !/^[\\x21-\\x7e]+$/.test(code)
         || typeof codeVerifier !== "string" || !/^[A-Za-z0-9_-]{43,128}$/.test(codeVerifier)
         || typeof nonce !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(nonce)
         || transactionIssuer !== issuer
-        || typeof redirectUri !== "string" || redirectUri.length < 1 || redirectUri.length > 2_048) {
+        || redirectUri !== configuredRedirectUri) {
         throw new Error("OIDC authorization-code transaction input is invalid.");
       }
       const currentTime = now();
