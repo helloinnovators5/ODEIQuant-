@@ -73,6 +73,10 @@ describe("server runtime wiring", () => {
       PoolClass: FakePool,
     });
 
+    expect(runtime.sessionBootstrap).toBeDefined();
+    expect(runtime.sessionSecurity).toBeDefined();
+    expect(runtime.workspaceSelectionService).toBeDefined();
+
     const ready = await fetch(`${baseUrl}/v1/ready`);
     expect(ready.status).toBe(503);
     expect(await ready.json()).toEqual({ status: "not_ready" });
