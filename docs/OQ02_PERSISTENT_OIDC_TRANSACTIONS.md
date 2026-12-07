@@ -4,7 +4,7 @@
 
 ## Persisted transaction model
 
-Migration `009_admin_oidc_login_transactions.sql` adds an append-only control-plane transaction table. It stores:
+Migration `010_admin_oidc_login_transactions.sql` adds an append-only control-plane transaction table. It stores:
 - a unique SHA-256 hash of the 256-bit random state;
 - the pinned HTTPS issuer and exact redirect URI;
 - KMS-authenticated ciphertext containing the random nonce and PKCE verifier;

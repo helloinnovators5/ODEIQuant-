@@ -14,7 +14,7 @@ No provider tokens are returned to the browser or persisted. Raw state, nonce an
 
 ## Verification
 
-Vitest tests cover transaction generation/replay/tampering, OIDC code exchange and claim verification, runtime composition, browser state binding, session/CSRF cookie delivery, logout revocation, origin handling and failure sanitization. PostgreSQL CI verifies migration 009, concurrent one-time consumption, audit persistence and immutable transaction records.
+Vitest tests cover transaction generation/replay/tampering, OIDC code exchange and claim verification, runtime composition, browser state binding, session/CSRF cookie delivery, logout revocation, origin handling and failure sanitization. PostgreSQL CI verifies migration 010, concurrent one-time consumption, audit persistence and immutable transaction records.
 
 ## Remaining OQ-02 acceptance gates
 

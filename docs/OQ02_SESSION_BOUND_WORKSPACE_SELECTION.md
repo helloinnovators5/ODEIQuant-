@@ -4,9 +4,9 @@
 
 ## Persistence model
 
-Migration 007 adds opaque administrative sessions. Only SHA-256 digests of the 256-bit session and CSRF tokens are stored. Session identity and authentication metadata are immutable, revocation is permanent, and session history cannot be deleted or truncated.
+Migration 008 adds opaque administrative sessions. Only SHA-256 digests of the 256-bit session and CSRF tokens are stored. Session identity and authentication metadata are immutable, revocation is permanent, and session history cannot be deleted or truncated.
 
-Migration 008 adds nullable selected_workspace_id with a foreign key to the workspace registry. A database trigger rejects changing the selection to a workspace unless the same administrator has an active membership and the tenant and workspace are active. A selected workspace can later become suspended or the membership can be revoked; protected requests must re-resolve membership rather than treating the stored selector as a permanent grant.
+Migration 009 adds nullable selected_workspace_id with a foreign key to the workspace registry. A database trigger rejects changing the selection to a workspace unless the same administrator has an active membership and the tenant and workspace are active. A selected workspace can later become suspended or the membership can be revoked; protected requests must re-resolve membership rather than treating the stored selector as a permanent grant.
 
 ## Session and workspace adapters
 

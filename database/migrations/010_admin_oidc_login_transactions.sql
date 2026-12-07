@@ -58,7 +58,7 @@ CREATE TRIGGER admin_oidc_login_transactions_lifecycle_guard
   FOR EACH ROW EXECUTE FUNCTION control_plane.enforce_admin_oidc_login_transaction_lifecycle();
 
 INSERT INTO control_plane.schema_migrations (version)
-VALUES ('009_admin_oidc_login_transactions')
+VALUES ('010_admin_oidc_login_transactions')
 ON CONFLICT (version) DO NOTHING;
 
 COMMIT;

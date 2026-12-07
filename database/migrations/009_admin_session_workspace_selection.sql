@@ -45,7 +45,7 @@ CREATE TRIGGER admin_sessions_workspace_membership_guard
   FOR EACH ROW EXECUTE FUNCTION control_plane.enforce_admin_session_workspace_membership();
 
 INSERT INTO control_plane.schema_migrations (version)
-VALUES ('008_admin_session_workspace_selection')
+VALUES ('009_admin_session_workspace_selection')
 ON CONFLICT (version) DO NOTHING;
 
 COMMIT;

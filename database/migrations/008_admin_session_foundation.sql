@@ -82,7 +82,7 @@ CREATE TRIGGER admin_sessions_lifecycle_guard
   FOR EACH ROW EXECUTE FUNCTION control_plane.enforce_admin_session_lifecycle();
 
 INSERT INTO control_plane.schema_migrations (version)
-VALUES ('007_admin_session_foundation')
+VALUES ('008_admin_session_foundation')
 ON CONFLICT (version) DO NOTHING;
 
 COMMIT;
