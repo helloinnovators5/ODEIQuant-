@@ -11,8 +11,8 @@
 import { describe, expect, it } from "vitest";
 import { ACCESS_ROLES, permissionsFor } from "./modules/access-control.mjs";
 import { DEFAULT_ROLE_ID, USER_ROLES, roleById } from "../src/data/roles.ts";
-import { WORKBENCH_MODULE_IDS } from "./workbench.mjs";
-import { WORKBENCH_SPECS } from "../src/data/workbench.ts";
+import { WORKBENCH_MODULE_IDS, runWorkbench } from "./workbench.mjs";
+import { WORKBENCH_SPECS, workbenchDefaults } from "../src/data/workbench.ts";
 
 describe("console roles and the access engine", () => {
   it("declares the same roles, in the same order", () => {
@@ -45,6 +45,14 @@ describe("workbench form and workbench server", () => {
         // A select whose default is not one of its options would run with a value the server refuses.
         if (field.options) expect(field.options).toContain(field.defaultValue);
       }
+    }
+  });
+
+  it("runs every form default through the engine without a validation error", async () => {
+    for (const [moduleId, spec] of Object.entries(WORKBENCH_SPECS)) {
+      const run = await runWorkbench(moduleId, new URLSearchParams(workbenchDefaults(spec)));
+      expect(run, `${moduleId} is served`).not.toBeNull();
+      expect(typeof run.result, `${moduleId} returns a result`).toBe("object");
     }
   });
 });

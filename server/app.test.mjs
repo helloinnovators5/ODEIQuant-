@@ -1097,7 +1097,7 @@ describe("public module workbench", () => {
 
   it("rejects an unknown module, a mutation and invalid input", async () => {
     await start();
-    const missing = await fetch(`${baseUrl}/v1/workbench/OQ-16?instrument=AAPL`);
+    const missing = await fetch(`${baseUrl}/v1/workbench/OQ-25?instrument=AAPL`);
     expect(missing.status).toBe(404);
     expect((await missing.json()).error.code).toBe("NOT_FOUND");
 

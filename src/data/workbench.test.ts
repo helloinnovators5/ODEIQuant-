@@ -1,17 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { WORKBENCH_SPECS, workbenchDefaults, workbenchSpecFor } from "./workbench";
 
-/** The eight modules whose engines need no external provider. */
-const SELF_CONTAINED = ["OQ-07", "OQ-08", "OQ-11", "OQ-13", "OQ-14", "OQ-15", "OQ-17", "OQ-18"];
+/** Every module in the catalog now answers a hand-supplied calculation. */
+const ALL_MODULES = Array.from({ length: 24 }, (_, index) => `OQ-${String(index + 1).padStart(2, "0")}`);
 
 describe("workbench specs", () => {
-  it("covers exactly the eight self-contained modules", () => {
-    expect(Object.keys(WORKBENCH_SPECS).sort()).toEqual([...SELF_CONTAINED].sort());
+  it("covers all twenty-four modules", () => {
+    expect(Object.keys(WORKBENCH_SPECS)).toEqual(ALL_MODULES);
   });
 
   it("ships a runnable default for every field", () => {
     for (const spec of Object.values(WORKBENCH_SPECS)) {
-      expect(spec.fields.length).toBeGreaterThanOrEqual(2);
+      // OQ-06 classifies a single headline, so a one-field form is legitimate here.
+      expect(spec.fields.length).toBeGreaterThanOrEqual(1);
       expect(spec.action.length).toBeGreaterThan(4);
       const defaults = workbenchDefaults(spec);
       for (const field of spec.fields) {
@@ -23,9 +24,8 @@ describe("workbench specs", () => {
     }
   });
 
-  it("offers no workbench for a module that waits on a provider", () => {
-    expect(workbenchSpecFor("OQ-16")).toBeNull();
-    expect(workbenchSpecFor("OQ-20")).toBeNull();
+  it("offers no workbench for a module outside the catalog", () => {
+    expect(workbenchSpecFor("OQ-25")).toBeNull();
     expect(workbenchSpecFor("OQ-07")?.action).toBe("Calculate indicators");
   });
 });

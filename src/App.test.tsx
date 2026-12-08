@@ -516,7 +516,7 @@ describe("Role dashboards and menus", () => {
     expect(sidebarNav().queryByRole("button", { name: /Demo data/ })).not.toBeInTheDocument();
   });
 
-  it("offers a live workbench on a self-contained module screen", async () => {
+  it("offers a live workbench on every module screen", async () => {
     const user = userEvent.setup();
     window.localStorage.clear();
     render(<App />);
@@ -527,9 +527,11 @@ describe("Role dashboards and menus", () => {
     expect(screen.getByRole("heading", { name: "Live workbench" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Calculate indicators" })).toBeInTheDocument();
 
+    // OQ-16 needs a provider to trade, but its contract still answers from supplied inputs.
     await user.click(screen.getByRole("button", { name: /Back to registry/ }));
     await user.click(screen.getByRole("button", { name: /Open OQ-16/ }));
 
-    expect(screen.queryByRole("heading", { name: "Live workbench" })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Live workbench" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Resolve mode" })).toBeInTheDocument();
   });
 });

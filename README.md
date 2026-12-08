@@ -53,7 +53,7 @@ npm run typecheck       # tsc -b over src/ and the Vite config
 npm run lint            # biome lint .
 npm run format:check    # biome format . (report only, writes nothing)
 npm run verify:blueprint # guards preserved blueprint numbering and the 39 page boundaries
-npm test                # vitest run: 312 Node + 128 jsdom tests across 61 files
+npm test                # vitest run: 329 Node + 128 jsdom tests across 61 files
 npm run build           # tsc -b && vite build
 npm audit --audit-level=moderate  # dependency advisory gate
 ```
@@ -109,18 +109,21 @@ curl.exe -s -o NUL -w "%{http_code}\n" http://127.0.0.1:8080/v1/module-reports/O
 curl.exe -s -o NUL -w "%{http_code}\n" http://127.0.0.1:8080/v1/module-reports/OQ-99 # 404
 ```
 
-The eight modules that need no external provider also expose a stateless calculation surface:
+Every module in the catalog exposes a stateless calculation surface that runs its real engine:
 
 ```bash
-curl.exe -s -o NUL -w "%{http_code}\n" "http://127.0.0.1:8080/v1/workbench/OQ-08?x=1,2,3,4,5&y=2,4,6,8,10" # 200
-curl.exe -s -o NUL -w "%{http_code}\n" http://127.0.0.1:8080/v1/workbench/OQ-16                             # 404
+curl.exe -s -o NUL -w "%{http_code}\n" "http://127.0.0.1:8080/v1/workbench/OQ-08?x=1,2,3,4,5&y=2,4,6,8,10"        # 200
+curl.exe -s -o NUL -w "%{http_code}\n" "http://127.0.0.1:8080/v1/workbench/OQ-24?instrument=AAPL"                   # 200
+curl.exe -s -o NUL -w "%{http_code}\n" http://127.0.0.1:8080/v1/workbench/OQ-25                                   # 404
 ```
 
 Any method other than `GET` on those paths answers `405` with `Allow: GET`, because there is
-no mutation to authorise; a `404` means the module id is outside OQ-01–OQ-24, or that the module
-needs a provider this repository does not have. A workbench request is rejected whole with `400`
-when a parameter is missing, non-numeric or outside the request budget — nothing is persisted and
-no tenant record is read, so `GET` is the only verb that can do anything.
+no mutation to authorise; a `404` means the module id is outside OQ-01–OQ-24. A workbench
+request is rejected whole with `400` when a parameter is missing, malformed or outside the
+request budget — nothing is persisted and no tenant record is read, so `GET` is the only verb
+that can do anything. The surfaces that need a provider model its contract instead of inventing
+one: OQ-16 resolves an execution mode and refuses `live` without a `live:execute` approval, and
+OQ-05 normalizes and ages a bar without claiming a feed.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the full gate list, migration rules and
 review expectations.
@@ -178,7 +181,7 @@ Contribution rules are in [CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabili
 ## Current implementation baseline
 
 - MAD: 24 static module records and local summary calculations; 7 In progress, 17 Not started, 0 Verified built.
-- Modules: every OQ-01–OQ-24 has a dependency-free deterministic engine in `server/modules/` with its own test file, a self-check recomputed on request, a public read-only report at `/v1/module-reports` and a screen reachable from the registry. The eight modules that need no provider (OQ-07, OQ-08, OQ-11, OQ-13, OQ-14, OQ-15, OQ-17, OQ-18) also carry a live workbench on their screen, which runs the real engine through `GET /v1/workbench/{moduleId}`; the rest show the provider seam they are waiting for instead of a form that could not answer. External brokers, KYC/KYB vendors, payment rails and AI models remain adapter seams; every mutation still requires an approval record and answers `409`/`503` without one.
+- Modules: every OQ-01–OQ-24 has a dependency-free deterministic engine in `server/modules/` with its own test file, a self-check recomputed on request, a public read-only report at `/v1/module-reports` and a screen reachable from the registry. All twenty-four also carry a live workbench on their screen, which runs the real engine through `GET /v1/workbench/{moduleId}` against a hand-supplied input contract; a parity test sends each form's defaults through the engine so no screen ships a form that cannot answer. The modules that depend on an outside provider model its contract rather than pretend to hold one — OQ-16 resolves an execution mode and refuses `live` without a `live:execute` approval, OQ-05 normalizes a supplied bar, OQ-12 prices a supplied book against every explicit cost. External brokers, KYC/KYB vendors, payment rails and AI models remain adapter seams; no module is marked Verified built, because no acceptance evidence exists; every mutation still requires an approval record and answers `409`/`503` without one.
 - Roles: the console previews five user categories (Tenant Owner, Tenant Admin, Workspace Admin, Workspace Member, Workspace Viewer) with exactly the grants the access engine holds for them. The topbar switcher changes the dashboard, the KPI set and the sidebar menu; the menu is a convenience, not a control, because the API denies anything a role does not hold.
 - Layout: sticky header and desktop sidebar, bottom navigation on phones, a scrollable registry table and no horizontal page overflow at 390 px. Every destination is tabbed and multi-card (`src/components/Tabs.tsx`), the interface fonts (DM Sans, Manrope) load from Google Fonts, and the dashboard is a role workspace with KPI cards, the role's focus list and its filtered menu.
 - MAC: audited read-only configuration metadata inventory API exists; responses expose opaque secret references only. Secret management, target mapping, approvals and Vercel sync remain unimplemented; privileged writes are locked.
