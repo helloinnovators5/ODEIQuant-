@@ -121,7 +121,71 @@ describe("App shell", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Demo data manager" })).toBeInTheDocument();
     expect(screen.getByText("Demo data is OFF by default")).toBeInTheDocument();
     expect(screen.getByText("UNAVAILABLE")).toBeInTheDocument();
+
+    // The lifecycle controls sit on their own tab now, and they must stay locked there.
+    await user.click(screen.getByRole("tab", { name: "Controls" }));
     expect(screen.getAllByText("LOCKED")).toHaveLength(4);
+  });
+});
+
+/**
+ * Every destination is a tabbed, multi-card page, so the tab model is part of the contract: a
+ * destination opens on the operational tab, a tab swap changes the visible panel, and returning
+ * to a destination never leaves the operator on a stale tab.
+ */
+describe("Tabbed destinations", () => {
+  it("gives every destination its own tab strip and opens on the operational tab", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    const overview = screen.getByRole("tablist", { name: "Overview sections" });
+    expect(within(overview).getAllByRole("tab")).toHaveLength(3);
+    expect(within(overview).getByRole("tab", { name: "Delivery" })).toHaveAttribute("aria-selected", "true");
+
+    await user.click(sidebarNav().getByRole("button", { name: /Module registry/ }));
+    expect(screen.getByRole("tablist", { name: "Registry sections" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Registry" })).toHaveAttribute("aria-selected", "true");
+
+    await user.click(sidebarNav().getByRole("button", { name: /Approvals/ }));
+    expect(screen.getByRole("tablist", { name: "Approval sections" })).toBeInTheDocument();
+
+    await user.click(sidebarNav().getByRole("button", { name: /Configuration/ }));
+    expect(screen.getByRole("tablist", { name: "Configuration sections" })).toBeInTheDocument();
+
+    await user.click(sidebarNav().getByRole("button", { name: /Demo data/ }));
+    expect(screen.getByRole("tablist", { name: "Demo data sections" })).toBeInTheDocument();
+  });
+
+  it("swaps the visible panel and returns to the default tab when the destination is re-entered", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    expect(screen.getByRole("heading", { name: "Build progress" })).toBeVisible();
+
+    await user.click(screen.getByRole("tab", { name: "Health" }));
+
+    expect(screen.getByRole("heading", { name: "Control plane health" })).toBeVisible();
+    // Hidden panels stay mounted but leave the accessibility tree, so a stale section is unreachable.
+    expect(screen.queryByRole("heading", { name: "Build progress" })).not.toBeInTheDocument();
+
+    await user.click(sidebarNav().getByRole("button", { name: /Module registry/ }));
+    await user.click(sidebarNav().getByRole("button", { name: /Overview/ }));
+
+    expect(screen.getByRole("tab", { name: "Delivery" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("summarises delivery per division as cards built from the same rows as the table", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(sidebarNav().getByRole("button", { name: /Module registry/ }));
+    await user.click(screen.getByRole("tab", { name: "Divisions" }));
+
+    // Only the visible panel is exposed, so the card headings cannot be confused with table cells.
+    const divisions = screen.getAllByRole("heading", { level: 3 });
+    expect(divisions.length).toBeGreaterThan(1);
+    expect(screen.getByRole("heading", { level: 3, name: "Platform foundation" })).toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
 });
 
@@ -170,6 +234,18 @@ describe("Mobile bottom navigation", () => {
 });
 
 describe("Module registry drill-down", () => {
+  it("reaches the registry from the dashboard with its first tab selected", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(screen.getByRole("button", { name: /View full registry/ }));
+
+    expect(screen.getByRole("heading", { level: 1, name: "Module registry" })).toBeInTheDocument();
+    // A shared tab state with a stale id would hide every panel and select no tab at all.
+    expect(screen.getByRole("tab", { name: "Registry", selected: true })).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /^Open OQ-/ })).toHaveLength(24);
+  });
+
   it("offers a screen for every one of the 24 modules", async () => {
     const user = userEvent.setup();
     render(<App />);

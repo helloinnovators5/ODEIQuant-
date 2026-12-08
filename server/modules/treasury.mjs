@@ -17,9 +17,9 @@ export function listSettlementStates() {
 }
 
 /**
- * Advance a settlement. "settled" additionally requires an unexpired approval
- * with the settlement:approve scope, so a provider callback alone cannot move
- * cash into a settled state.
+ * Advance a settlement. "settled" additionally requires an unexpired, attributed
+ * approval with the settlement:approve scope, so neither a provider callback nor
+ * an anonymous approval can move cash into a settled state.
  */
 export function advanceSettlement({ settlement, event, approval, nowMs = Date.now() } = {}) {
   if (!settlement || typeof settlement !== "object") throw new TypeError("A settlement is required.");
@@ -33,6 +33,8 @@ export function advanceSettlement({ settlement, event, approval, nowMs = Date.no
     if (approval?.scope !== "settlement:approve") reasons.push("settlement_approval_missing");
     else if (!Number.isSafeInteger(approval.expiresAtMs) || approval.expiresAtMs <= nowMs) {
       reasons.push("settlement_approval_expired");
+    } else if (typeof approval.approvedBy !== "string" || approval.approvedBy.length === 0) {
+      reasons.push("settlement_approver_missing");
     }
   }
   return Object.freeze({

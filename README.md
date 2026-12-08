@@ -17,9 +17,13 @@ Use `npm ci`, not `npm install`. `npm install` can rewrite `package-lock.json`, 
 installs with `npm ci`, so a rewritten lockfile is how a local build and a CI build start
 diverging.
 
-Copy `.env.example` to `.env.local` if you want to configure an OIDC provider. This step is
-optional: without it the app runs against its safe unconfigured baseline and never calls
-the API.
+OIDC sign-in is optional: copy `.env.example` to `.env.local` to configure a provider. Without
+it the app keeps its safe unconfigured identity baseline and never offers a sign-in.
+
+`.env.development` is committed and sets `VITE_API_BASE_URL=same-origin`, so `npm run dev`
+reads module evidence through the Vite proxy instead of failing closed with `503`. Vitest runs
+in `test` mode and does not load that file, so the client contract tests still prove that an
+unconfigured client never calls the network.
 
 ```powershell
 Copy-Item .env.example .env.local   # PowerShell
@@ -35,6 +39,10 @@ Then start the dev server:
 npm run dev
 ```
 
+Module evidence comes from the API. Run `npm run start:server` in a second shell first;
+otherwise the registry says `Implementation evidence unavailable` rather than showing
+numbers it cannot source.
+
 ## Quality gates
 
 Every command below terminates on its own and exits non-zero on failure. This is the
@@ -45,7 +53,7 @@ npm run typecheck       # tsc -b over src/ and the Vite config
 npm run lint            # biome lint .
 npm run format:check    # biome format . (report only, writes nothing)
 npm run verify:blueprint # guards preserved blueprint numbering and the 39 page boundaries
-npm test                # vitest run: 286 Node + 97 jsdom tests across 55 files
+npm test                # vitest run: 291 Node + 110 jsdom tests across 56 files
 npm run build           # tsc -b && vite build
 npm audit --audit-level=moderate  # dependency advisory gate
 ```
@@ -92,6 +100,17 @@ curl.exe -s -o NUL -w "%{http_code}\n" http://127.0.0.1:8080/v1/health   # 200
 curl.exe -s -o NUL -w "%{http_code}\n" http://127.0.0.1:8080/v1/ready    # 503
 curl.exe -s http://127.0.0.1:8080/v1/health                              # {"status":"ok"}
 ```
+
+The public module evidence surface is read-only and needs no identity:
+
+```bash
+curl.exe -s -o NUL -w "%{http_code}\n" http://127.0.0.1:8080/v1/module-reports     # 200
+curl.exe -s -o NUL -w "%{http_code}\n" http://127.0.0.1:8080/v1/module-reports/OQ-16 # 200
+curl.exe -s -o NUL -w "%{http_code}\n" http://127.0.0.1:8080/v1/module-reports/OQ-99 # 404
+```
+
+Any method other than `GET` on those paths answers `405` with `Allow: GET`, because there is
+no mutation to authorise; a `404` means the module id is outside OQ-01–OQ-24.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the full gate list, migration rules and
 review expectations.
@@ -148,7 +167,9 @@ Contribution rules are in [CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabili
 
 ## Current implementation baseline
 
-- MAD: 24 static module records and local summary calculations. All modules remain **Not started**; no module is Verified built.
+- MAD: 24 static module records and local summary calculations; 7 In progress, 17 Not started, 0 Verified built.
+- Modules: every OQ-01–OQ-24 has a dependency-free deterministic engine in `server/modules/` with its own test file, a self-check recomputed on request, a public read-only report at `/v1/module-reports` and a screen reachable from the registry. External brokers, KYC/KYB vendors, payment rails and AI models remain adapter seams; every mutation still requires an approval record and answers `409`/`503` without one.
+- Layout: sticky header and desktop sidebar, bottom navigation on phones, a scrollable registry table and no horizontal page overflow at 390 px. Every destination is tabbed and multi-card (`src/components/Tabs.tsx`), and the interface fonts (DM Sans, Manrope) load from Google Fonts.
 - MAC: audited read-only configuration metadata inventory API exists; responses expose opaque secret references only. Secret management, target mapping, approvals and Vercel sync remain unimplemented; privileged writes are locked.
 - Vercel sync: no worker or live integration is implemented.
 - Demo Data: audited read-only synthetic dataset metadata API exists; global enabled/visible flags are derived from per-dataset state. ON/OFF, Hide/Show, Seed/Reset/Remove jobs and lifecycle operations remain unimplemented and locked.

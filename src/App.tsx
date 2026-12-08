@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ModuleScreen } from "./components/ModuleScreen";
+import { Tabs } from "./components/Tabs";
 import { modules, statusClass } from "./data/modules";
 import {
   getModuleReports,
@@ -26,6 +27,90 @@ type Page = "dashboard" | "modules" | "approvals" | "configuration" | "demo";
 
 const NARROW_VIEWPORT_QUERY = "(max-width: 680px)";
 const SIDEBAR_STATE_KEY = "odei.sidebar.collapsed";
+
+/**
+ * The tab each destination opens on. Every page is split into tabbed card sections, and the first
+ * tab is the operational view: the question the destination exists to answer, answered on arrival
+ * rather than behind a click.
+ */
+const PAGE_TAB_DEFAULTS: Record<Page, string> = {
+  dashboard: "delivery",
+  modules: "registry",
+  approvals: "queue",
+  configuration: "inventory",
+  demo: "datasets",
+};
+
+/** Readiness milestones, rendered as cards in the readiness tab of the overview. */
+const MILESTONES = [
+  {
+    title: "Vite application foundation",
+    detail: "Repository initialized · React + TypeScript",
+    state: "done",
+  },
+  {
+    title: "MAC / MAD interface baseline",
+    detail: "Navigation, module registry and status views",
+    state: "done",
+  },
+  {
+    title: "Identity, persistence and audit APIs",
+    detail: "Requires secure backend implementation",
+    state: "pending",
+  },
+  {
+    title: "Vercel sync and governed demo data",
+    detail: "Requires server-side integrations",
+    state: "pending",
+  },
+] as const;
+
+/**
+ * The approval policy is enforced by the API, not by this console, so the console states the rules
+ * it is deferring to. Keeping them in one list means the policy tab cannot drift from the notice
+ * that tells operators the queue is read-only.
+ */
+const APPROVAL_RULES = [
+  {
+    title: "Two-person rule",
+    detail:
+      "A requester can never decide their own change request. The server rejects self-approval before any state changes.",
+  },
+  {
+    title: "Summaries only",
+    detail:
+      "Rows carry state, actor and timestamps. Request bodies, credential references and idempotency keys stay out of the browser.",
+  },
+  {
+    title: "Server-authoritative",
+    detail:
+      "This console renders what the API returned. A refusal from the policy engine stands, whatever the UI suggests.",
+  },
+  {
+    title: "Immutable trail",
+    detail:
+      "Decisions and refusals are appended to the audit log. Nothing in this interface can edit or erase an entry.",
+  },
+] as const;
+
+/** The configuration boundary, stated once so the notice, the table and the cards agree. */
+const SECURITY_BOUNDARIES = [
+  {
+    title: "Environment targeting",
+    detail:
+      "Every variable carries explicit target mappings, and a value is never applied to an environment it was not registered for.",
+  },
+  {
+    title: "Governed synchronisation",
+    detail:
+      "A change needs an approval record and an audit entry before the sync worker applies it to any target.",
+  },
+  {
+    title: "Least-privilege reads",
+    detail:
+      "Inventory queries are permission-checked per environment. An operator sees metadata only for the scopes they hold.",
+  },
+] as const;
 
 /**
  * Below this width the sidebar is a fixed rail with an overlay drawer rather than a column in the
@@ -88,6 +173,7 @@ function App() {
   const [moduleReportState, setModuleReportState] = useState<"loading" | "ready" | "unavailable">("loading");
   const [moduleReportError, setModuleReportError] = useState("");
   const [openModuleId, setOpenModuleId] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState(PAGE_TAB_DEFAULTS.dashboard);
 
   useEffect(() => {
     persistSidebarCollapsed(sidebarCollapsed);
@@ -304,6 +390,21 @@ function App() {
     [activeModules, query, statusFilter],
   );
 
+  // The registry table answers "what exists"; the divisions tab answers the next question, which is
+  // where delivery actually sits. Both read the same rows, so the card and the table cannot disagree.
+  const divisionSummaries = useMemo(() => {
+    const groups = new Map<string, { name: string; total: number; verified: number }>();
+    for (const item of activeModules) {
+      const group = groups.get(item.division) ?? { name: item.division, total: 0, verified: 0 };
+      group.total += 1;
+      if (item.status === "Verified built") group.verified += 1;
+      groups.set(item.division, group);
+    }
+    return [...groups.values()]
+      .map((group) => ({ ...group, percent: Math.round((group.verified / group.total) * 100) }))
+      .sort((left, right) => right.total - left.total || left.name.localeCompare(right.name));
+  }, [activeModules]);
+
   // The registry row and the module screen read from the same index, so an operator can never be
   // told one export count in the table and a different one after opening the module.
   const reportsById = useMemo(
@@ -339,6 +440,9 @@ function App() {
   const selectPage = (destination: Page) => {
     setPage(destination);
     setOpenModuleId(null);
+    // A destination always opens on its own first tab: arriving from the rail or the bar should
+    // show that page's operational view, not whichever section was left open on a previous visit.
+    setActiveTab(PAGE_TAB_DEFAULTS[destination]);
     if (isNarrowViewport()) setSidebarCollapsed(true);
   };
 
@@ -502,96 +606,110 @@ function App() {
                 </p>
               </div>
             </div>
-            <div className="metrics-grid">
-              <Metric
-                label="Total modules"
-                value={String(modules.length).padStart(2, "0")}
-                helper="OQ-01 through OQ-24"
-                icon="▦"
-              />
-              <Metric
-                label="Verified built"
-                value={String(verified).padStart(2, "0")}
-                helper="Evidence-backed only"
-                icon="✓"
-              />
-              <Metric
-                label="Remaining"
-                value={String(remaining).padStart(2, "0")}
-                helper="Not yet verified"
-                icon="◷"
-              />
-              <Metric label="Completion" value={`${progress}%`} helper="Verified / total modules" icon="↗" />
-            </div>
-            <div className="content-grid">
-              <div className="panel progress-panel">
-                <div className="panel-heading">
-                  <div>
-                    <h2>Build progress</h2>
-                    <p>Verified module delivery</p>
+            <Tabs
+              label="Overview sections"
+              tabs={[
+                { id: "delivery", label: "Delivery" },
+                { id: "health", label: "Health" },
+                { id: "readiness", label: "Readiness" },
+              ]}
+              activeId={activeTab}
+              onChange={setActiveTab}
+              panels={{
+                delivery: (
+                  <>
+                    <div className="metrics-grid">
+                      <Metric
+                        label="Total modules"
+                        value={String(modules.length).padStart(2, "0")}
+                        helper="OQ-01 through OQ-24"
+                        icon="▦"
+                      />
+                      <Metric
+                        label="Verified built"
+                        value={String(verified).padStart(2, "0")}
+                        helper="Evidence-backed only"
+                        icon="✓"
+                      />
+                      <Metric
+                        label="Remaining"
+                        value={String(remaining).padStart(2, "0")}
+                        helper="Not yet verified"
+                        icon="◷"
+                      />
+                      <Metric
+                        label="Completion"
+                        value={`${progress}%`}
+                        helper="Verified / total modules"
+                        icon="↗"
+                      />
+                    </div>
+                    <div className="panel progress-panel">
+                      <div className="panel-heading">
+                        <div>
+                          <h2>Build progress</h2>
+                          <p>Verified module delivery</p>
+                        </div>
+                        <span className="subtle-tag">
+                          {verified} / {modules.length} verified
+                        </span>
+                      </div>
+                      <div className="progress-track">
+                        <div style={{ width: `${progress}%` }} />
+                      </div>
+                      <div className="progress-foot">
+                        <span>{verified} verified modules</span>
+                        <strong>{remaining} remaining</strong>
+                      </div>
+                    </div>
+                    <div className="panel table-panel">
+                      <div className="panel-heading">
+                        <div>
+                          <h2>Module delivery status</h2>
+                          <p>All {modules.length} blueprint modules · latest registry snapshot</p>
+                        </div>
+                        <button type="button" className="text-button" onClick={() => selectPage("modules")}>
+                          View full registry <span>→</span>
+                        </button>
+                      </div>
+                      <ModuleTable rows={activeModules} />
+                    </div>
+                  </>
+                ),
+                health: (
+                  <div className="panel health-panel">
+                    <div className="panel-heading">
+                      <div>
+                        <h2>Control plane health</h2>
+                        <p>Service connection status</p>
+                      </div>
+                      <span className="health-badge">Not connected</span>
+                    </div>
+                    <HealthRow label="Identity & access" detail="ODEI ID / MFA / RBAC" />
+                    <HealthRow
+                      label="Configuration service"
+                      detail="Secret manager and environment inventory"
+                    />
+                    <HealthRow label="Vercel sync worker" detail="Server-side deployment integration" />
+                    <HealthRow label="Demo data service" detail="Isolated synthetic datasets" />
+                    <HealthRow label="Audit & evidence" detail="Immutable administrative event trail" />
                   </div>
-                  <span className="subtle-tag">
-                    {verified} / {modules.length} verified
-                  </span>
-                </div>
-                <div className="progress-track">
-                  <div style={{ width: `${progress}%` }} />
-                </div>
-                <div className="progress-foot">
-                  <span>{verified} verified modules</span>
-                  <strong>{remaining} remaining</strong>
-                </div>
-                <div className="divider" />
-                <div className="milestone-list">
-                  <Milestone
-                    title="Vite application foundation"
-                    detail="Repository initialized · React + TypeScript"
-                    state="done"
-                  />
-                  <Milestone
-                    title="MAC / MAD interface baseline"
-                    detail="Navigation, module registry and status views"
-                    state="done"
-                  />
-                  <Milestone
-                    title="Identity, persistence and audit APIs"
-                    detail="Requires secure backend implementation"
-                    state="pending"
-                  />
-                  <Milestone
-                    title="Vercel sync and governed demo data"
-                    detail="Requires server-side integrations"
-                    state="pending"
-                  />
-                </div>
-              </div>
-              <div className="panel health-panel">
-                <div className="panel-heading">
-                  <div>
-                    <h2>Control plane health</h2>
-                    <p>Service connection status</p>
+                ),
+                readiness: (
+                  <div className="card-grid">
+                    {MILESTONES.map((milestone) => (
+                      <div className="card" key={milestone.title}>
+                        <Milestone
+                          title={milestone.title}
+                          detail={milestone.detail}
+                          state={milestone.state}
+                        />
+                      </div>
+                    ))}
                   </div>
-                  <span className="health-badge">Not connected</span>
-                </div>
-                <HealthRow label="Identity & access" detail="ODEI ID / MFA / RBAC" />
-                <HealthRow label="Configuration service" detail="Secret manager and environment inventory" />
-                <HealthRow label="Vercel sync worker" detail="Server-side deployment integration" />
-                <HealthRow label="Demo data service" detail="Isolated synthetic datasets" />
-                <HealthRow label="Audit & evidence" detail="Immutable administrative event trail" />
-              </div>
-            </div>
-            <div className="panel table-panel">
-              <div className="panel-heading">
-                <div>
-                  <h2>Module delivery status</h2>
-                  <p>All {modules.length} blueprint modules · latest registry snapshot</p>
-                </div>
-                <button type="button" className="text-button" onClick={() => setPage("modules")}>
-                  View full registry <span>→</span>
-                </button>
-              </div>
-              <ModuleTable rows={activeModules} />
-            </div>
+                ),
+              }}
+            />
           </section>
         )}
 
@@ -628,68 +746,142 @@ function App() {
                 </p>
               </div>
             </div>
-            {moduleReports && (
-              <div className="metrics-grid config-metrics">
-                <Metric
-                  label="Domain engines"
-                  value={String(moduleReports.summary.implemented).padStart(2, "0")}
-                  helper="Deterministic services in the repository"
-                  icon="⌘"
-                />
-                <Metric
-                  label="Self-checks passing"
-                  value={String(moduleReports.summary.selfChecksPassing).padStart(2, "0")}
-                  helper="Executed by the read-only report API"
-                  icon="✓"
-                />
-                <Metric
-                  label="Adapter interfaces"
-                  value={String(moduleReports.summary.adapterInterfaces).padStart(2, "0")}
-                  helper="Provider contracts awaiting credentials"
-                  icon="⇄"
-                />
-                <Metric
-                  label="Exported functions"
-                  value={String(moduleReports.summary.totalExports)}
-                  helper="Across all reported engines"
-                  icon="▤"
-                />
-              </div>
-            )}
-            <div className="filter-row">
-              <input
-                aria-label="Search modules"
-                placeholder="Search by module, ID or responsibility…"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-              />
-              <select
-                aria-label="Filter by status"
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-              >
-                <option>All statuses</option>
-                <option>Not started</option>
-                <option>In progress</option>
-                <option>Blocked</option>
-                <option>In review</option>
-                <option>Verified built</option>
-              </select>
-              <span className="result-count">
-                {visibleModules.length} of {modules.length} modules
-              </span>
-            </div>
-            <p className="table-hint">
-              Swipe sideways inside the table for division, status and evidence columns.
-            </p>
-            <div className="panel table-panel">
-              <ModuleTable
-                rows={visibleModules}
-                showDivision
-                evidence={reportsById}
-                onOpen={setOpenModuleId}
-              />
-            </div>
+            <Tabs
+              label="Registry sections"
+              tabs={[
+                { id: "registry", label: "Registry" },
+                { id: "evidence", label: "Evidence" },
+                { id: "divisions", label: "Divisions" },
+              ]}
+              activeId={activeTab}
+              onChange={setActiveTab}
+              panels={{
+                registry: (
+                  <>
+                    <div className="filter-row">
+                      <input
+                        aria-label="Search modules"
+                        placeholder="Search by module, ID or responsibility…"
+                        value={query}
+                        onChange={(e) => setQuery(e.target.value)}
+                      />
+                      <select
+                        aria-label="Filter by status"
+                        value={statusFilter}
+                        onChange={(e) => setStatusFilter(e.target.value)}
+                      >
+                        <option>All statuses</option>
+                        <option>Not started</option>
+                        <option>In progress</option>
+                        <option>Blocked</option>
+                        <option>In review</option>
+                        <option>Verified built</option>
+                      </select>
+                      <span className="result-count">
+                        {visibleModules.length} of {modules.length} modules
+                      </span>
+                    </div>
+                    <p className="table-hint">
+                      Swipe sideways inside the table for division, status and evidence columns.
+                    </p>
+                    <div className="panel table-panel">
+                      <ModuleTable
+                        rows={visibleModules}
+                        showDivision
+                        evidence={reportsById}
+                        onOpen={setOpenModuleId}
+                      />
+                    </div>
+                  </>
+                ),
+                evidence: moduleReports ? (
+                  <>
+                    <div className="metrics-grid config-metrics">
+                      <Metric
+                        label="Domain engines"
+                        value={String(moduleReports.summary.implemented).padStart(2, "0")}
+                        helper="Deterministic services in the repository"
+                        icon="⌘"
+                      />
+                      <Metric
+                        label="Self-checks passing"
+                        value={String(moduleReports.summary.selfChecksPassing).padStart(2, "0")}
+                        helper="Executed by the read-only report API"
+                        icon="✓"
+                      />
+                      <Metric
+                        label="Adapter interfaces"
+                        value={String(moduleReports.summary.adapterInterfaces).padStart(2, "0")}
+                        helper="Provider contracts awaiting credentials"
+                        icon="⇄"
+                      />
+                      <Metric
+                        label="Exported functions"
+                        value={String(moduleReports.summary.totalExports)}
+                        helper="Across all reported engines"
+                        icon="▤"
+                      />
+                    </div>
+                    <div className="card-grid">
+                      {moduleReports.modules.map((report) => (
+                        <div className="card" key={report.id}>
+                          <div className="card-head">
+                            <h3>{report.id}</h3>
+                            <span
+                              className={`card-state ${report.selfCheck.status === "pass" ? "good" : "warn"}`}
+                            >
+                              {report.selfCheck.status === "pass" ? "PASS" : "CHECK"}
+                            </span>
+                          </div>
+                          <p>
+                            {report.implementation.exportCount} exported functions · {report.integration.mode}
+                          </p>
+                          <p className="card-note">
+                            {report.integration.providerSeams.length === 0
+                              ? "Self-contained engine"
+                              : `${report.integration.providerSeams.length} provider seams need credentials`}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <div className="panel">
+                    <div className="empty-state compact">
+                      <strong>
+                        {moduleReportState === "loading"
+                          ? "Loading engine evidence"
+                          : "The report API is not answering"}
+                      </strong>
+                      <p>
+                        {moduleReportState === "loading"
+                          ? "The read-only module report is being fetched; the registry baseline below is already authoritative for identity, division and delivery state."
+                          : moduleReportError ||
+                            "Engine evidence comes from the read-only module report endpoint. The registry baseline is unaffected and still describes every module."}
+                      </p>
+                    </div>
+                  </div>
+                ),
+                divisions: (
+                  <div className="card-grid">
+                    {divisionSummaries.map((division) => (
+                      <div className="card" key={division.name}>
+                        <div className="card-head">
+                          <h3>{division.name}</h3>
+                          <span className="card-count">{division.total}</span>
+                        </div>
+                        <p>
+                          {division.verified} verified · {division.total - division.verified} remaining
+                        </p>
+                        <div className="progress-track">
+                          <div style={{ width: `${division.percent}%` }} />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ),
+              }}
+            />
           </section>
         )}
 
@@ -713,70 +905,103 @@ function App() {
                 </p>
               </div>
             </div>
-            <div className="metrics-grid config-metrics">
-              <Metric
-                label="Visible requests"
-                value={changeRequests === null ? "—" : String(changeRequests.length)}
-                helper="Maximum 100 newest summaries"
-                icon="▤"
-              />
-              <Metric
-                label="Awaiting approval"
-                value={
-                  changeRequests === null
-                    ? "—"
-                    : String(changeRequests.filter((item) => item.state === "awaiting-approval").length)
-                }
-                helper="No execution occurs from this queue"
-                icon="◷"
-              />
-              <Metric
-                label="Approved"
-                value={
-                  changeRequests === null
-                    ? "—"
-                    : String(changeRequests.filter((item) => item.state === "approved").length)
-                }
-                helper="Approval is not execution"
-                icon="✓"
-              />
-              <Metric
-                label="Rejected"
-                value={
-                  changeRequests === null
-                    ? "—"
-                    : String(changeRequests.filter((item) => item.state === "rejected").length)
-                }
-                helper="Recorded decisions only"
-                icon="×"
-              />
-            </div>
-            <div className="panel table-panel">
-              <div className="panel-heading">
-                <div>
-                  <h2>Recent change requests</h2>
-                  <p>Payloads, secret references and idempotency keys are intentionally excluded.</p>
-                </div>
-                <span className="subtle-tag">
-                  {changeRequests === null ? "Queue unavailable" : `${changeRequests.length} requests`}
-                </span>
-              </div>
-              {changeRequests && changeRequests.length > 0 ? (
-                <ApprovalQueueTable rows={changeRequests} />
-              ) : (
-                <div className="empty-state">
-                  <div className="empty-icon">✓</div>
-                  <strong>
-                    {changeRequests === null ? "Approval queue unavailable" : "No change requests found"}
-                  </strong>
-                  <p>
-                    {changeRequests === null
-                      ? "The current administrator may lack the dedicated queue-read permission, or the database is unavailable."
-                      : "New governed requests will appear here when the request API is enabled."}
-                  </p>
-                </div>
-              )}
-            </div>
+            <Tabs
+              label="Approval sections"
+              tabs={[
+                { id: "queue", label: "Queue" },
+                { id: "policy", label: "Policy" },
+              ]}
+              activeId={activeTab}
+              onChange={setActiveTab}
+              panels={{
+                queue: (
+                  <>
+                    <div className="metrics-grid config-metrics">
+                      <Metric
+                        label="Visible requests"
+                        value={changeRequests === null ? "—" : String(changeRequests.length)}
+                        helper="Maximum 100 newest summaries"
+                        icon="▤"
+                      />
+                      <Metric
+                        label="Awaiting approval"
+                        value={
+                          changeRequests === null
+                            ? "—"
+                            : String(
+                                changeRequests.filter((item) => item.state === "awaiting-approval").length,
+                              )
+                        }
+                        helper="No execution occurs from this queue"
+                        icon="◷"
+                      />
+                      <Metric
+                        label="Approved"
+                        value={
+                          changeRequests === null
+                            ? "—"
+                            : String(changeRequests.filter((item) => item.state === "approved").length)
+                        }
+                        helper="Approval is not execution"
+                        icon="✓"
+                      />
+                      <Metric
+                        label="Rejected"
+                        value={
+                          changeRequests === null
+                            ? "—"
+                            : String(changeRequests.filter((item) => item.state === "rejected").length)
+                        }
+                        helper="Recorded decisions only"
+                        icon="×"
+                      />
+                    </div>
+                    <div className="panel table-panel">
+                      <div className="panel-heading">
+                        <div>
+                          <h2>Recent change requests</h2>
+                          <p>Payloads, secret references and idempotency keys are intentionally excluded.</p>
+                        </div>
+                        <span className="subtle-tag">
+                          {changeRequests === null
+                            ? "Queue unavailable"
+                            : `${changeRequests.length} requests`}
+                        </span>
+                      </div>
+                      {changeRequests && changeRequests.length > 0 ? (
+                        <ApprovalQueueTable rows={changeRequests} />
+                      ) : (
+                        <div className="empty-state">
+                          <div className="empty-icon">✓</div>
+                          <strong>
+                            {changeRequests === null
+                              ? "Approval queue unavailable"
+                              : "No change requests found"}
+                          </strong>
+                          <p>
+                            {changeRequests === null
+                              ? "The current administrator may lack the dedicated queue-read permission, or the database is unavailable."
+                              : "New governed requests will appear here when the request API is enabled."}
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  </>
+                ),
+                policy: (
+                  <div className="card-grid">
+                    {APPROVAL_RULES.map((rule) => (
+                      <div className="card" key={rule.title}>
+                        <div className="card-head">
+                          <h3>{rule.title}</h3>
+                        </div>
+                        <p>{rule.detail}</p>
+                      </div>
+                    ))}
+                  </div>
+                ),
+              }}
+            />
           </section>
         )}
 
@@ -800,66 +1025,101 @@ function App() {
                 </p>
               </div>
             </div>
-            <div className="metrics-grid config-metrics">
-              <Metric
-                label="Environment inventory"
-                value={environmentVariables === null ? "—" : String(environmentVariables.length)}
-                helper="Metadata only · values stay server-side"
-                icon="▤"
-              />
-              <Metric
-                label="Vercel targets"
-                value={
-                  environmentVariables === null
-                    ? "—"
-                    : String(new Set(environmentVariables.flatMap((item) => item.targets)).size)
-                }
-                helper="Target mappings not yet persisted"
-                icon="⇄"
-              />
-              <Metric label="Pending approvals" value="—" helper="Approval workflow not connected" icon="◷" />
-              <Metric label="Last sync" value="—" helper="No sync worker connected" icon="↻" />
-            </div>
-            <div className="panel table-panel">
-              <div className="panel-heading">
-                <div>
-                  <h2>Environment variable governance</h2>
-                  <p>
-                    Secret values remain server-side; this view displays metadata and opaque references only.
-                  </p>
-                </div>
-                <span className="subtle-tag">
-                  {environmentVariables === null
-                    ? "Inventory unavailable"
-                    : `${environmentVariables.length} variables`}
-                </span>
-              </div>
-              {environmentVariables && environmentVariables.length > 0 ? (
-                <EnvironmentTable rows={environmentVariables} />
-              ) : (
-                <div className="empty-state">
-                  <div className="empty-icon">⌘</div>
-                  <strong>
-                    {environmentVariables === null
-                      ? "Environment metadata unavailable"
-                      : "No environment metadata registered"}
-                  </strong>
-                  <p>
-                    {environmentVariables === null
-                      ? "The metadata API is unavailable or the current administrator lacks its dedicated read permission."
-                      : "MAC has no environment metadata records yet. Secret values will remain masked when metadata is added."}
-                  </p>
-                </div>
-              )}
-            </div>
-            <div className="panel security-panel">
-              <strong>Security boundary</strong>
-              <p>
-                Only public browser settings may use the <code>VITE_</code> prefix. Database URLs, API
-                secrets, signing keys and Vercel tokens belong in the server-side secret manager. Vite embeds{" "}
-                <code>VITE_</code> values in client bundles.
-              </p>
-            </div>
+            <Tabs
+              label="Configuration sections"
+              tabs={[
+                { id: "inventory", label: "Inventory" },
+                { id: "security", label: "Security" },
+              ]}
+              activeId={activeTab}
+              onChange={setActiveTab}
+              panels={{
+                inventory: (
+                  <>
+                    <div className="metrics-grid config-metrics">
+                      <Metric
+                        label="Environment inventory"
+                        value={environmentVariables === null ? "—" : String(environmentVariables.length)}
+                        helper="Metadata only · values stay server-side"
+                        icon="▤"
+                      />
+                      <Metric
+                        label="Vercel targets"
+                        value={
+                          environmentVariables === null
+                            ? "—"
+                            : String(new Set(environmentVariables.flatMap((item) => item.targets)).size)
+                        }
+                        helper="Target mappings not yet persisted"
+                        icon="⇄"
+                      />
+                      <Metric
+                        label="Pending approvals"
+                        value="—"
+                        helper="Approval workflow not connected"
+                        icon="◷"
+                      />
+                      <Metric label="Last sync" value="—" helper="No sync worker connected" icon="↻" />
+                    </div>
+                    <div className="panel table-panel">
+                      <div className="panel-heading">
+                        <div>
+                          <h2>Environment variable governance</h2>
+                          <p>
+                            Secret values remain server-side; this view displays metadata and opaque
+                            references only.
+                          </p>
+                        </div>
+                        <span className="subtle-tag">
+                          {environmentVariables === null
+                            ? "Inventory unavailable"
+                            : `${environmentVariables.length} variables`}
+                        </span>
+                      </div>
+                      {environmentVariables && environmentVariables.length > 0 ? (
+                        <EnvironmentTable rows={environmentVariables} />
+                      ) : (
+                        <div className="empty-state">
+                          <div className="empty-icon">⌘</div>
+                          <strong>
+                            {environmentVariables === null
+                              ? "Environment metadata unavailable"
+                              : "No environment metadata registered"}
+                          </strong>
+                          <p>
+                            {environmentVariables === null
+                              ? "The metadata API is unavailable or the current administrator lacks its dedicated read permission."
+                              : "MAC has no environment metadata records yet. Secret values will remain masked when metadata is added."}
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  </>
+                ),
+                security: (
+                  <>
+                    <div className="card-grid">
+                      {SECURITY_BOUNDARIES.map((boundary) => (
+                        <div className="card" key={boundary.title}>
+                          <div className="card-head">
+                            <h3>{boundary.title}</h3>
+                          </div>
+                          <p>{boundary.detail}</p>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="panel security-panel">
+                      <strong>Security boundary</strong>
+                      <p>
+                        Only public browser settings may use the <code>VITE_</code> prefix. Database URLs, API
+                        secrets, signing keys and Vercel tokens belong in the server-side secret manager. Vite
+                        embeds <code>VITE_</code> values in client bundles.
+                      </p>
+                    </div>
+                  </>
+                ),
+              }}
+            />
           </section>
         )}
 
@@ -883,78 +1143,101 @@ function App() {
                 </p>
               </div>
             </div>
-            <div className="demo-state-card">
-              <div className="demo-state-icon">◇</div>
-              <div className="demo-state-copy">
-                <span className="eyebrow">GLOBAL DEMO DATA STATE</span>
-                <h2>{demoDataSnapshot ? (demoDataSnapshot.enabled ? "ON" : "OFF") : "—"}</h2>
-                <p>
-                  {demoDataSnapshot
-                    ? `${demoDataSnapshot.datasets.length} synthetic datasets · visibility ${demoDataSnapshot.visible ? "shown" : "hidden"}`
-                    : "Demo-data metadata is unavailable or its dedicated read permission is missing."}
-                </p>
-              </div>
-              <span className="off-pill">
-                {demoDataSnapshot ? (demoDataSnapshot.enabled ? "ENABLED" : "DISABLED") : "UNAVAILABLE"}
-              </span>
-            </div>
-            <div className="panel table-panel">
-              <div className="panel-heading">
-                <div>
-                  <h2>Registered synthetic datasets</h2>
-                  <p>Read-only inventory; lifecycle operations remain disabled.</p>
-                </div>
-                <span className="subtle-tag">
-                  {demoDataSnapshot ? `${demoDataSnapshot.datasets.length} datasets` : "Unavailable"}
-                </span>
-              </div>
-              {demoDataSnapshot && demoDataSnapshot.datasets.length > 0 ? (
-                <DemoDatasetTable rows={demoDataSnapshot.datasets} />
-              ) : (
-                <div className="empty-state compact">
-                  <strong>
-                    {demoDataSnapshot
-                      ? "No synthetic datasets registered"
-                      : "Demo-data inventory unavailable"}
-                  </strong>
-                </div>
-              )}
-            </div>
-            <div className="panel table-panel">
-              <div className="panel-heading">
-                <div>
-                  <h2>Governance controls</h2>
-                  <p>Every action must be permission-checked and audit logged.</p>
-                </div>
-                <span className="subtle-tag">Locked</span>
-              </div>
-              <div className="control-list">
-                <ControlRow
-                  title="Turn ON / Turn OFF"
-                  detail="Enable or disable demo data for an approved scope."
-                />
-                <ControlRow
-                  title="Hide / Show"
-                  detail="Control demo data visibility without deleting datasets."
-                />
-                <ControlRow
-                  title="Seed / Reset"
-                  detail="Create or restore approved synthetic test fixtures."
-                />
-                <ControlRow
-                  title="Remove"
-                  detail="Permanently remove a dataset after confirmation and audit."
-                />
-              </div>
-            </div>
-            <div className="security-panel">
-              <strong>Isolation requirement</strong>
-              <p>
-                Demo datasets must never touch real customer accounts, production financial records, customer
-                funds, broker credentials or live execution. All demo operations require scoped permissions
-                and an immutable audit trail.
-              </p>
-            </div>
+            <Tabs
+              label="Demo data sections"
+              tabs={[
+                { id: "datasets", label: "Datasets" },
+                { id: "controls", label: "Controls" },
+              ]}
+              activeId={activeTab}
+              onChange={setActiveTab}
+              panels={{
+                datasets: (
+                  <>
+                    <div className="demo-state-card">
+                      <div className="demo-state-icon">◇</div>
+                      <div className="demo-state-copy">
+                        <span className="eyebrow">GLOBAL DEMO DATA STATE</span>
+                        <h2>{demoDataSnapshot ? (demoDataSnapshot.enabled ? "ON" : "OFF") : "—"}</h2>
+                        <p>
+                          {demoDataSnapshot
+                            ? `${demoDataSnapshot.datasets.length} synthetic datasets · visibility ${demoDataSnapshot.visible ? "shown" : "hidden"}`
+                            : "Demo-data metadata is unavailable or its dedicated read permission is missing."}
+                        </p>
+                      </div>
+                      <span className="off-pill">
+                        {demoDataSnapshot
+                          ? demoDataSnapshot.enabled
+                            ? "ENABLED"
+                            : "DISABLED"
+                          : "UNAVAILABLE"}
+                      </span>
+                    </div>
+                    <div className="panel table-panel">
+                      <div className="panel-heading">
+                        <div>
+                          <h2>Registered synthetic datasets</h2>
+                          <p>Read-only inventory; lifecycle operations remain disabled.</p>
+                        </div>
+                        <span className="subtle-tag">
+                          {demoDataSnapshot ? `${demoDataSnapshot.datasets.length} datasets` : "Unavailable"}
+                        </span>
+                      </div>
+                      {demoDataSnapshot && demoDataSnapshot.datasets.length > 0 ? (
+                        <DemoDatasetTable rows={demoDataSnapshot.datasets} />
+                      ) : (
+                        <div className="empty-state compact">
+                          <strong>
+                            {demoDataSnapshot
+                              ? "No synthetic datasets registered"
+                              : "Demo-data inventory unavailable"}
+                          </strong>
+                        </div>
+                      )}
+                    </div>
+                  </>
+                ),
+                controls: (
+                  <>
+                    <div className="panel table-panel">
+                      <div className="panel-heading">
+                        <div>
+                          <h2>Governance controls</h2>
+                          <p>Every action must be permission-checked and audit logged.</p>
+                        </div>
+                        <span className="subtle-tag">Locked</span>
+                      </div>
+                      <div className="control-list">
+                        <ControlRow
+                          title="Turn ON / Turn OFF"
+                          detail="Enable or disable demo data for an approved scope."
+                        />
+                        <ControlRow
+                          title="Hide / Show"
+                          detail="Control demo data visibility without deleting datasets."
+                        />
+                        <ControlRow
+                          title="Seed / Reset"
+                          detail="Create or restore approved synthetic test fixtures."
+                        />
+                        <ControlRow
+                          title="Remove"
+                          detail="Permanently remove a dataset after confirmation and audit."
+                        />
+                      </div>
+                    </div>
+                    <div className="panel security-panel">
+                      <strong>Isolation requirement</strong>
+                      <p>
+                        Demo datasets must never touch real customer accounts, production financial records,
+                        customer funds, broker credentials or live execution. All demo operations require
+                        scoped permissions and an immutable audit trail.
+                      </p>
+                    </div>
+                  </>
+                ),
+              }}
+            />
           </section>
         )}
         <footer className="footer">

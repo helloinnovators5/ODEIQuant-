@@ -37,7 +37,7 @@ const UUID_ACTOR = "3f2504e0-4f89-41d3-9a0c-0305e82c3301";
 const UUID_TENANT = "3f2504e0-4f89-41d3-9a0c-0305e82c3302";
 const UUID_WORKSPACE = "3f2504e0-4f89-41d3-9a0c-0305e82c3303";
 const UUID_REQUEST = "3f2504e0-4f89-41d3-9a0c-0305e82c3304";
-const SELF_CHECK_SECRET = "odei-self-check-secret-2026";
+const SELF_CHECK_KEY = "self-check-fixture-key-not-a-credential";
 
 const MODULE_METADATA = Object.freeze({
   "OQ-01": { division: "Platform foundation", seams: ["event-bus", "feature-flag-service"] },
@@ -132,12 +132,26 @@ function accepts(fn) {
   }
 }
 
+/**
+ * A self-check must fail, not merely observe, when the property it claims no longer holds. A check
+ * that only records a value would keep reporting "pass" after a fail-closed guard regressed, which
+ * is exactly the overstatement this evidence surface exists to prevent.
+ */
+function assertSelfCheck(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
 const SELF_CHECKS = Object.freeze({
   "OQ-01": () => {
     const context = coreContext.createCoreRequestContext({
       principal: { adminUserId: UUID_ACTOR, tenantId: UUID_TENANT, workspaceId: UUID_WORKSPACE },
       requestId: UUID_REQUEST,
     });
+    assertSelfCheck(
+      context.correlationId === UUID_REQUEST,
+      "the correlation id was not bound to the request",
+    );
+    assertSelfCheck(context.tenantId === UUID_TENANT, "the tenant was not bound to the request context");
     return {
       correlationIdBound: context.correlationId === UUID_REQUEST,
       tenantBound: context.tenantId === UUID_TENANT,
@@ -146,6 +160,8 @@ const SELF_CHECKS = Object.freeze({
   "OQ-02": () => {
     const model = accessControl.describeAccessModel();
     const denied = accessControl.evaluateAccess({ role: "workspace_viewer", action: "config:write" });
+    assertSelfCheck(model.length > 0, "the access model declares no roles");
+    assertSelfCheck(denied.allowed === false, "a workspace viewer was allowed to write configuration");
     return { roles: model.length, viewerDeniedConfigWrite: denied.allowed === false };
   },
   "OQ-03": () => {
@@ -160,6 +176,8 @@ const SELF_CHECKS = Object.freeze({
       maxNotionalMinorPerOrder: 1_000_000,
       sessionIdleTimeoutMs: 900_000,
     });
+    assertSelfCheck(transition.allowed === true, "a tenant owner could not activate a draft workspace");
+    assertSelfCheck(policy.valid === true, "a bounded account policy was rejected");
     return { draftToActiveAllowed: transition.allowed, policyValid: policy.valid };
   },
   "OQ-04": () => {
@@ -170,6 +188,8 @@ const SELF_CHECKS = Object.freeze({
       entityType: "company",
     });
     const screening = compliance.screenCounterparty({ name: "Acme Blocked-Entity Holdings" });
+    assertSelfCheck(jurisdiction.allowed === true, "a permitted Uganda equity trade was rejected");
+    assertSelfCheck(screening.hit === true, "a blocked-entity name was not screened out");
     return { ugandaEquityAllowed: jurisdiction.allowed, screenedHit: screening.hit };
   },
   "OQ-05": () => {
@@ -190,6 +210,8 @@ const SELF_CHECKS = Object.freeze({
       now: new Date("2026-12-07T09:00:02.000Z"),
       maxAgeMs: 60_000,
     });
+    assertSelfCheck(String(bar.close) === "100.5", "the normalised close did not keep the exact decimal");
+    assertSelfCheck(freshness.fresh === true, "a one-second-old bar was reported stale");
     return { normalizedClose: bar.close, fresh: freshness.fresh, ageMs: freshness.ageMs };
   },
   "OQ-06": () => {
@@ -199,6 +221,8 @@ const SELF_CHECKS = Object.freeze({
       { id: "a", fingerprint: "fp", receivedAtMs: 1_000 },
       { id: "b", fingerprint: "fp", receivedAtMs: 2_000 },
     ]);
+    assertSelfCheck(classified.category.length > 0, "a rate-hike headline was not classified");
+    assertSelfCheck(deduped.suppressedCount === 1, "a duplicate alert was not suppressed");
     return {
       category: classified.category,
       sentimentScore: sentiment.score,
@@ -210,6 +234,8 @@ const SELF_CHECKS = Object.freeze({
     const sma = technicalAnalysis.simpleMovingAverage(series, 5);
     const rsi = technicalAnalysis.relativeStrengthIndex(series, 14);
     const macd = technicalAnalysis.movingAverageConvergenceDivergence(series);
+    assertSelfCheck(Number.isFinite(sma[sma.length - 1]), "the SMA produced no finite value");
+    assertSelfCheck(Number.isFinite(rsi[rsi.length - 1]), "the RSI produced no finite value");
     return {
       smaLatest: sma[sma.length - 1],
       rsiLatest: Math.round(rsi[rsi.length - 1] * 1e6) / 1e6,
@@ -218,6 +244,10 @@ const SELF_CHECKS = Object.freeze({
   },
   "OQ-08": () => {
     const fit = researchStatistics.ordinaryLeastSquares([1, 2, 3], [3, 5, 7]);
+    assertSelfCheck(
+      Number.isFinite(fit.slope) && fit.slope > 0,
+      "least squares did not fit the rising series",
+    );
     return {
       slope: fit.slope,
       rSquared: fit.rSquared,
@@ -235,10 +265,15 @@ const SELF_CHECKS = Object.freeze({
       },
       policy: { minConfidence: 0.5, maxNotionalMinor: 1_000, allowedActions: ["analysis"] },
     });
+    assertSelfCheck(
+      decision.advisoryOnly === true,
+      "an AI proposal was treated as executable instead of advisory",
+    );
     return { decision: decision.decision, advisoryOnly: decision.advisoryOnly };
   },
   "OQ-10": () => {
     const rejectsMalformed = accepts(() => strategyDefinition.validateStrategyDefinition({}));
+    assertSelfCheck(rejectsMalformed === true, "a malformed strategy definition was accepted");
     return { rejectsMalformedDefinition: rejectsMalformed };
   },
   "OQ-11": () => {
@@ -251,10 +286,24 @@ const SELF_CHECKS = Object.freeze({
       riskEvaluation: { allowed: true, reasons: [] },
       idempotencyKey: "selfcheck_0001",
     });
+    const liveUnapproved = algorithmicTrading.createExecutionIntent({
+      strategyVersion: "self-check-1.0.0",
+      instrument: "AAPL",
+      side: "buy",
+      quantity: 10,
+      limitPriceMinor: 1_000,
+      riskEvaluation: { allowed: true, reasons: [] },
+      idempotencyKey: "selfcheck_0002",
+      mode: "live",
+    });
+    assertSelfCheck(intent.accepted === true, "a risk-approved intent was rejected");
+    assertSelfCheck(intent.simulationOnly === true, "an execution intent was not simulated");
+    assertSelfCheck(liveUnapproved.accepted === false, "a live intent was accepted without an approval");
     return {
       accepted: intent.accepted,
       simulationOnly: intent.simulationOnly,
       notionalMinor: intent.intent.notionalMinor,
+      liveBlockedWithoutApproval: liveUnapproved.accepted === false,
     };
   },
   "OQ-12": () => {
@@ -284,6 +333,11 @@ const SELF_CHECKS = Object.freeze({
       minDepthUnits: 100,
       slippageBps: 2,
     });
+    assertSelfCheck(result.opportunity === true, "a positive basis opportunity was not detected");
+    assertSelfCheck(
+      Number.isFinite(result.netEdgeBps) && result.netEdgeBps > 0,
+      "the net edge was not positive",
+    );
     return {
       opportunity: result.opportunity,
       netEdgeBps: result.netEdgeBps,
@@ -299,7 +353,12 @@ const SELF_CHECKS = Object.freeze({
       slippageBps: 5,
       periodsPerYear: 252,
     });
-    return { metrics: Object.keys(result).sort(), periods: 4 };
+    const metrics = Object.keys(result).sort();
+    for (const required of ["annualizedSharpeRatio", "equityCurve", "finalEquity", "maxDrawdown"]) {
+      assertSelfCheck(metrics.includes(required), `the backtest omitted ${required}`);
+    }
+    assertSelfCheck(Number.isFinite(result.maxDrawdown), "the backtest produced no finite drawdown");
+    return { metrics, periods: 4 };
   },
   "OQ-14": () => {
     const portfolio = paperTrading.createVirtualPortfolio({
@@ -310,10 +369,13 @@ const SELF_CHECKS = Object.freeze({
       portfolio,
       fill: { instrument: "AAPL", side: "buy", quantity: 100, priceMinor: 1_000 },
     });
+    const reset = paperTrading.resetPortfolio({ portfolio: filled });
+    assertSelfCheck(filled.cashMinor === 900_000, "the fill did not debit the virtual cash");
+    assertSelfCheck(reset.cashMinor === 1_000_000, "reset did not restore the starting cash");
     return {
       cashMinor: filled.cashMinor,
       positions: filled.positions.length,
-      resetDeterministic: paperTrading.resetPortfolio({ portfolio: filled }).cashMinor === 1_000_000,
+      resetDeterministic: reset.cashMinor === 1_000_000,
     };
   },
   "OQ-15": () => {
@@ -326,10 +388,13 @@ const SELF_CHECKS = Object.freeze({
       orderType: "market",
       quantity: "10",
     });
+    const filledIsTerminal = orderStateMachine.isTerminalOrderStatus("filled");
+    assertSelfCheck(order.executionMode === "simulation", "a simulated order was not marked as simulation");
+    assertSelfCheck(filledIsTerminal === true, "a filled order was not terminal");
     return {
       status: order.status,
       executionMode: order.executionMode,
-      filledIsTerminal: orderStateMachine.isTerminalOrderStatus("filled"),
+      filledIsTerminal,
     };
   },
   "OQ-16": () => {
@@ -338,6 +403,9 @@ const SELF_CHECKS = Object.freeze({
     );
     const contract = brokerGateway.validateAdapterContract(adapter);
     const live = brokerGateway.resolveExecutionMode({ mode: "live" });
+    assertSelfCheck(contract.valid === true, "a complete adapter contract was rejected");
+    assertSelfCheck(live.allowed === false, "live mode was allowed without an approval");
+    assertSelfCheck(live.settlesLiveFunds === false, "live funds would settle without an approval");
     return {
       adapterValid: contract.valid,
       liveAllowedWithoutApproval: live.allowed,
@@ -357,6 +425,8 @@ const SELF_CHECKS = Object.freeze({
       positions: [{ instrument: "AAPL", quantity: 100, averageCostMinor: 1_000 }],
       pricesMinor: { AAPL: 1_200 },
     });
+    assertSelfCheck(valued.equityMinor === 530_000, "equity did not match cash plus marked positions");
+    assertSelfCheck(exposure.netMinor === 120_000, "net exposure did not follow the marked position");
     return { equityMinor: valued.equityMinor, grossMinor: exposure.grossMinor, netMinor: exposure.netMinor };
   },
   "OQ-18": () => {
@@ -390,6 +460,12 @@ const SELF_CHECKS = Object.freeze({
       marketDataAgeMs: 1_000,
       maxMarketDataAgeMs: 60_000,
     });
+    assertSelfCheck(evaluation.allowed === true, "a proposal inside every limit was blocked");
+    assertSelfCheck(blocked.allowed === false, "the kill switch did not block a proposal");
+    assertSelfCheck(
+      blocked.reasons.includes("kill_switch_active"),
+      "the kill switch did not report its reason",
+    );
     return {
       allowed: evaluation.allowed,
       killSwitchBlocks: blocked.allowed === false,
@@ -406,24 +482,38 @@ const SELF_CHECKS = Object.freeze({
         { account: "liabilities:client", amountMinor: -100_000 },
       ],
     });
+    const assertion = ledger.assertBalancedJournal({ entries: [entry] });
+    assertSelfCheck(entry.debitTotalMinor === entry.creditTotalMinor, "journal debits and credits differ");
+    assertSelfCheck(assertion.balanced === true, "a balanced journal was reported unbalanced");
     return {
       debitTotalMinor: entry.debitTotalMinor,
       creditTotalMinor: entry.creditTotalMinor,
-      journalBalanced: ledger.assertBalancedJournal({ entries: [entry] }).balanced,
+      journalBalanced: assertion.balanced,
     };
   },
   "OQ-20": () => {
     const settlement = treasury.advanceSettlement({
       settlement: { state: "confirmed" },
       event: "settled",
-      approval: { scope: "settlement:approve", expiresAtMs: 5_000 },
+      approval: { scope: "settlement:approve", expiresAtMs: 5_000, approvedBy: UUID_ACTOR },
       nowMs: 1_000,
     });
     const unapproved = treasury.advanceSettlement({ settlement: { state: "confirmed" }, event: "settled" });
+    const unattributed = treasury.advanceSettlement({
+      settlement: { state: "confirmed" },
+      event: "settled",
+      approval: { scope: "settlement:approve", expiresAtMs: 5_000 },
+      nowMs: 1_000,
+    });
     const reconciliation = treasury.reconcileSettlement({ expectedMinor: 100_000, confirmedMinor: 100_000 });
+    assertSelfCheck(settlement.allowed === true, "an attributed, unexpired approval was not accepted");
+    assertSelfCheck(unapproved.allowed === false, "a settlement moved without an approval");
+    assertSelfCheck(unattributed.allowed === false, "an approval with no approver moved cash to settled");
+    assertSelfCheck(reconciliation.reconciled === true, "matching amounts were reported unreconciled");
     return {
       settleAllowedWithApproval: settlement.allowed,
       blockedWithoutApproval: unapproved.allowed === false,
+      blockedWithoutApprover: unattributed.allowed === false,
       reconciled: reconciliation.reconciled,
     };
   },
@@ -438,23 +528,36 @@ const SELF_CHECKS = Object.freeze({
       annualisedVolatilityPct: 18,
       leverage: 1.5,
     });
+    assertSelfCheck(entitlement.allowed === true, "an active entitlement was denied");
+    assertSelfCheck(risk.label === "moderate", "a 12%/18%/1.5x strategy was not labelled moderate");
     return { entitlementAllowed: entitlement.allowed, riskLabel: risk.label };
   },
   "OQ-22": () => {
     const signed = developerPlatform.signWebhook({
       body: JSON.stringify({ event: "self.check" }),
-      secret: SELF_CHECK_SECRET,
+      secret: SELF_CHECK_KEY,
       timestampMs: 1_000_000,
     });
     const verified = developerPlatform.verifyWebhook({
       body: JSON.stringify({ event: "self.check" }),
-      secret: SELF_CHECK_SECRET,
+      secret: SELF_CHECK_KEY,
       header: signed.header,
       nowMs: 1_001_000,
     });
+    const tampered = developerPlatform.verifyWebhook({
+      body: JSON.stringify({ event: "self.check", tampered: true }),
+      secret: SELF_CHECK_KEY,
+      header: signed.header,
+      nowMs: 1_001_000,
+    });
+    const versionSupported = developerPlatform.checkApiVersion({ requested: "2026-07-01" }).supported;
+    assertSelfCheck(verified.valid === true, "a correctly signed webhook did not verify");
+    assertSelfCheck(tampered.valid === false, "a tampered webhook body verified");
+    assertSelfCheck(versionSupported === true, "the current API version was reported unsupported");
     return {
       signatureValid: verified.valid,
-      versionSupported: developerPlatform.checkApiVersion({ requested: "2026-07-01" }).supported,
+      tamperedRejected: tampered.valid === false,
+      versionSupported,
     };
   },
   "OQ-23": () => {
@@ -469,6 +572,8 @@ const SELF_CHECKS = Object.freeze({
       taxBps: 1_800,
       invoiceTotalMinor: 118_000,
     });
+    assertSelfCheck(prorated.amountMinor === 50_000, "a half-period proration was not exact");
+    assertSelfCheck(invoice.reconciled === true, "an 18% tax invoice did not reconcile");
     return { proratedMinor: prorated.amountMinor, invoiceReconciled: invoice.reconciled };
   },
   "OQ-24": () => {
@@ -481,6 +586,15 @@ const SELF_CHECKS = Object.freeze({
       },
       order: { instrument: "AAPL", notionalMinor: 1_000_000, deskId: "desk-north" },
     });
+    const crossDesk = accepts(() =>
+      institutional.assertDeskIsolation({ actorDeskId: "desk-north", resourceDeskId: "desk-south" }),
+    );
+    assertSelfCheck(mandate.allowed === true, "an order inside the mandate was rejected");
+    assertSelfCheck(
+      mandate.requiresSecondApproval === false,
+      "an order below the threshold demanded a second approval",
+    );
+    assertSelfCheck(crossDesk === true, "cross-desk access was not refused");
     return { allowed: mandate.allowed, requiresSecondApproval: mandate.requiresSecondApproval };
   },
 });

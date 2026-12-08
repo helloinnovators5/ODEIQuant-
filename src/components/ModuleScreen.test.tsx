@@ -118,6 +118,27 @@ describe("Module screen", () => {
     expect(screen.getByText("No observations were recorded by this self-check.")).toBeInTheDocument();
   });
 
+  it("renders a list-valued observation as readable text instead of an array dump", () => {
+    render(
+      <ModuleScreen
+        baseline={core}
+        report={report({
+          selfCheck: {
+            status: "pass",
+            observed: { metrics: ["annualizedSharpeRatio", "maxDrawdown"], periods: 4 },
+            detail: null,
+          },
+        })}
+        reportState="ready"
+        reportError=""
+        onBack={() => {}}
+      />,
+    );
+
+    expect(screen.getByText("annualizedSharpeRatio, maxDrawdown")).toBeInTheDocument();
+    expect(screen.getByText("metrics")).toBeInTheDocument();
+  });
+
   it("returns to the registry from the screen's own control", async () => {
     const user = userEvent.setup();
     const onBack = vi.fn();

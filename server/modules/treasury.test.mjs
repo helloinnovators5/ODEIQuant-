@@ -20,7 +20,7 @@ describe("OQ-20 treasury and settlement", () => {
     expect(listSettlementStates()).toEqual(["instructed", "confirmed", "settled", "failed", "cancelled"]);
   });
 
-  it("will not settle without an unexpired settlement approval", () => {
+  it("will not settle without an unexpired, attributed settlement approval", () => {
     expect(advanceSettlement({ settlement: { state: "confirmed" }, event: "settled" }).reasons).toEqual([
       "settlement_approval_missing",
     ]);
@@ -37,6 +37,14 @@ describe("OQ-20 treasury and settlement", () => {
         settlement: { state: "confirmed" },
         event: "settled",
         approval: { scope: "settlement:approve", expiresAtMs: 5_000 },
+        nowMs: 1_000,
+      }).reasons,
+    ).toEqual(["settlement_approver_missing"]);
+    expect(
+      advanceSettlement({
+        settlement: { state: "confirmed" },
+        event: "settled",
+        approval: { scope: "settlement:approve", expiresAtMs: 5_000, approvedBy: "admin-1" },
         nowMs: 1_000,
       }).allowed,
     ).toBe(true);

@@ -17,6 +17,8 @@ export function createExecutionIntent({
   riskEvaluation,
   idempotencyKey,
   mode = "simulation",
+  approval,
+  nowMs = Date.now(),
 } = {}) {
   if (typeof strategyVersion !== "string" || !VERSION.test(strategyVersion)) {
     throw new TypeError("A versioned strategy definition is required.");
@@ -43,6 +45,15 @@ export function createExecutionIntent({
   if (!riskEvaluation.allowed) reasons.push("risk_denied");
   if (Array.isArray(riskEvaluation.reasons)) {
     for (const reason of riskEvaluation.reasons) reasons.push(`risk:${reason}`);
+  }
+  // Live is never inferred from a mode flag: the intent still needs the separate authorization,
+  // so an unapproved live intent is refused here as well as at dispatch.
+  if (mode === "live") {
+    try {
+      authorizeLiveExecution({ approval, nowMs });
+    } catch {
+      reasons.push("live_approval_invalid");
+    }
   }
 
   return Object.freeze({

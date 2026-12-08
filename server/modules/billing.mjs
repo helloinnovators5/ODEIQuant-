@@ -16,7 +16,7 @@ export function listSubscriptionStates() {
   return SUBSCRIPTION_STATES;
 }
 
-/** Advance a subscription; cancellation always needs a billing approval. */
+/** Advance a subscription; cancellation always needs an attributed billing approval. */
 export function advanceSubscription({ subscription, event, approval, nowMs = Date.now() } = {}) {
   if (!subscription || typeof subscription !== "object") {
     throw new TypeError("A subscription is required.");
@@ -31,6 +31,8 @@ export function advanceSubscription({ subscription, event, approval, nowMs = Dat
     if (approval?.scope !== "billing:approve") reasons.push("billing_approval_missing");
     else if (!Number.isSafeInteger(approval.expiresAtMs) || approval.expiresAtMs <= nowMs) {
       reasons.push("billing_approval_expired");
+    } else if (typeof approval.approvedBy !== "string" || approval.approvedBy.length === 0) {
+      reasons.push("billing_approver_missing");
     }
   }
   return Object.freeze({

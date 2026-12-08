@@ -6,6 +6,19 @@
     <meta name="referrer" content="no-referrer" />
     <meta name="theme-color" content="#0b1020" />
     <meta name="description" content="ODEI Quant platform control plane and operational dashboard." />
+    <!--
+      Google Fonts. DM Sans carries the interface text and Manrope carries headings, numbers and
+      brand marks, both named in styles.css. The two preconnects are what make this cheap: the TLS
+      handshake to the font hosts starts while the bundle is still downloading, and display=swap
+      means a slow font delay degrades to the fallback face instead of blocking the first paint.
+      Only the weights the stylesheet actually asks for are requested.
+    -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap"
+    />
     <title>ODEI Quant — Master Admin Dashboard</title>
   </head>
   <body>

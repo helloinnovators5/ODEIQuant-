@@ -26,6 +26,7 @@ security:
   - oidcBearer: []
 tags:
   - name: System
+  - name: Module Reports
   - name: Dashboard
   - name: Modules
   - name: Configuration
@@ -71,6 +72,56 @@ paths:
                 required: [status]
                 properties:
                   status: { type: string, const: not_ready }
+  /v1/module-reports:
+    get:
+      tags: [Module Reports]
+      security: []
+      summary: List implementation evidence for all 24 blueprint modules
+      description: |
+        Public, read-only evidence for OQ-01 through OQ-24: the engine file that implements
+        each module, its exported functions, its provider seams and the result of a
+        deterministic self-check that runs on request without a provider call.
+
+        No tenant data, credential or secret is exposed, and no mutation exists on this
+        path, so there is no approval flow to bypass. Answers `405 METHOD_NOT_ALLOWED` with
+        `Allow: GET` for any other method.
+      x-implementation-status: implemented
+      responses:
+        "200":
+          description: All 24 module reports with a summary of the evidence.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [summary, modules]
+                properties:
+                  summary: { $ref: "#/components/schemas/ModuleReportSummary" }
+                  modules:
+                    type: array
+                    minItems: 24
+                    maxItems: 24
+                    items: { $ref: "#/components/schemas/ModuleReport" }
+        "405": { $ref: "#/components/responses/MethodNotAllowed" }
+  /v1/module-reports/{moduleId}:
+    get:
+      tags: [Module Reports]
+      security: []
+      summary: Read implementation evidence for one blueprint module
+      x-implementation-status: implemented
+      parameters:
+        - in: path
+          name: moduleId
+          required: true
+          description: Catalog identity from OQ-01 through OQ-24.
+          schema: { type: string, pattern: "^OQ-(0[1-9]|1[0-9]|2[0-4])$" }
+      responses:
+        "200":
+          description: The requested module report.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ModuleReport" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "405": { $ref: "#/components/responses/MethodNotAllowed" }
   /v1/admin/dashboard:
     get:
       tags: [Dashboard]
@@ -303,6 +354,8 @@ components:
       description: Authenticated principal lacks the required permission or approval.
     BadRequest:
       description: Request validation failed.
+    NotFound:
+      description: The path is part of this contract but the requested resource does not exist.
     Conflict:
       description: Idempotency, state transition or concurrency conflict.
     MethodNotAllowed:
@@ -409,3 +462,66 @@ components:
         state: { type: string, enum: [queued, awaiting-approval, running, succeeded, failed, rejected, approved, cancelled] }
         acceptedAt: { type: string, format: date-time }
         auditEventId: { type: string }
+    ModuleReportSummary:
+      type: object
+      required: [totalModules, implemented, selfChecksPassing, adapterInterfaces, totalExports]
+      properties:
+        totalModules: { type: integer, const: 24 }
+        implemented: { type: integer, minimum: 0, maximum: 24 }
+        selfChecksPassing: { type: integer, minimum: 0, maximum: 24 }
+        adapterInterfaces: { type: integer, minimum: 0, maximum: 24 }
+        totalExports: { type: integer, minimum: 0 }
+    ModuleReport:
+      type: object
+      description: |
+        Implementation evidence for one blueprint module. `implementation.status` reports whether
+        a deterministic engine exists; it is deliberately separate from `deliveryStatus`, which
+        stays unverified until integration, security review and acceptance evidence exist.
+      required: [id, name, division, workstreamState, deliveryStatus, dependencies, acceptanceScope, implementation, integration, selfCheck]
+      properties:
+        id: { type: string, pattern: "^OQ-(0[1-9]|1[0-9]|2[0-4])$" }
+        name: { type: string }
+        division: { type: string }
+        workstreamState: { type: string }
+        deliveryStatus: { type: string, enum: [Not started, In progress, Blocked, In review, Verified built] }
+        dependencies:
+          type: array
+          items: { type: string, pattern: "^OQ-(0[1-9]|1[0-9]|2[0-4])$" }
+        acceptanceScope:
+          type: array
+          items: { type: string }
+        implementation:
+          type: object
+          required: [status, engine, exports, exportCount]
+          properties:
+            status: { type: string, enum: [implemented, not-implemented] }
+            engine: { type: string }
+            exports:
+              type: array
+              items: { type: string }
+            exportCount: { type: integer, minimum: 0 }
+        integration:
+          type: object
+          required: [mode, providerSeams, note]
+          properties:
+            mode: { type: string, enum: [self-contained, adapter-interface] }
+            providerSeams:
+              type: array
+              items: { type: string }
+            note: { type: string }
+        selfCheck:
+          type: object
+          required: [status, observed, detail]
+          properties:
+            status: { type: string, enum: [pass, fail, missing] }
+            observed:
+              type: object
+              description: Flat evidence only - a scalar or a list of scalars per key.
+              additionalProperties:
+                oneOf:
+                  - { type: string }
+                  - { type: number }
+                  - { type: boolean }
+                  - { type: array, items: { type: string } }
+            detail:
+              type: [string, "null"]

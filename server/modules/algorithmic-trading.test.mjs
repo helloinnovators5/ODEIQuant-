@@ -49,6 +49,22 @@ describe("OQ-11 algorithmic trading engine", () => {
     ).toThrow(/expired/);
   });
 
+  it("refuses a live intent that carries no separate approval", () => {
+    const unapproved = createExecutionIntent({ ...base, mode: "live" });
+    expect(unapproved.accepted).toBe(false);
+    expect(unapproved.simulationOnly).toBe(false);
+    expect(unapproved.reasons).toEqual(["live_approval_invalid"]);
+
+    const approved = createExecutionIntent({
+      ...base,
+      mode: "live",
+      approval: { scope: "live:execute", approvedBy: "risk-officer-1", expiresAtMs: 2_000 },
+      nowMs: 1_000,
+    });
+    expect(approved.accepted).toBe(true);
+    expect(approved.intent.mode).toBe("live");
+  });
+
   it("replays deterministically by idempotency key and rejects bad input", () => {
     const intent = createExecutionIntent(base).intent;
     expect(replayIntent(intent, { expectedIdempotencyKey: base.idempotencyKey }).replay).toBe(true);

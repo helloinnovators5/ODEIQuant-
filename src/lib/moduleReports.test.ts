@@ -45,15 +45,16 @@ function sampleReport(id = "OQ-01") {
 
 const ids = Array.from({ length: 24 }, (_, index) => `OQ-${String(index + 1).padStart(2, "0")}`);
 function sampleIndex() {
+  const modules = ids.map((id) => sampleReport(id));
   return {
     summary: {
-      totalModules: 24,
-      implemented: 24,
-      selfChecksPassing: 24,
-      adapterInterfaces: 16,
-      totalExports: 79,
+      totalModules: modules.length,
+      implemented: modules.filter((item) => item.implementation.status === "implemented").length,
+      selfChecksPassing: modules.filter((item) => item.selfCheck.status === "pass").length,
+      adapterInterfaces: modules.filter((item) => item.integration.mode === "adapter-interface").length,
+      totalExports: modules.reduce((total, item) => total + item.implementation.exportCount, 0),
     },
-    modules: ids.map((id) => sampleReport(id)),
+    modules,
   };
 }
 
@@ -83,6 +84,14 @@ describe("module report payload contract", () => {
     expect(() => parseModuleReport(payload)).toThrow(/exportCount/);
   });
 
+  it("rejects an implementation that claims no exported functions", () => {
+    const payload = sampleReport();
+    payload.implementation.exports = [];
+    payload.implementation.exportCount = 0;
+
+    expect(() => parseModuleReport(payload)).toThrow(/must agree with the exported function list/);
+  });
+
   it("rejects an integration mode the platform does not implement", () => {
     const payload = sampleReport();
     payload.integration.mode = "live-broker";
@@ -100,12 +109,39 @@ describe("module report payload contract", () => {
     expect(() => parseModuleReport(payload)).toThrow(/selfCheck.observed.ledger/);
   });
 
+  it("accepts a list-valued observation and normalises it to text", () => {
+    const payload = sampleReport();
+    payload.selfCheck.observed = {
+      metrics: ["sharpe", "drawdown", 3],
+    } as unknown as typeof payload.selfCheck.observed;
+
+    const report = parseModuleReport(payload);
+
+    expect(report.selfCheck.observed.metrics).toEqual(["sharpe", "drawdown", "3"]);
+  });
+
+  it("rejects a list that contains a nested object", () => {
+    const payload = sampleReport();
+    payload.selfCheck.observed = {
+      metrics: [{ name: "sharpe" }],
+    } as unknown as typeof payload.selfCheck.observed;
+
+    expect(() => parseModuleReport(payload)).toThrow(/selfCheck.observed.metrics\[0\]/);
+  });
+
   it("accepts the full index and indexes it by module identity", () => {
     const index = parseModuleReportIndex(sampleIndex());
 
     expect(index.modules).toHaveLength(24);
-    expect(index.summary.adapterInterfaces).toBe(16);
+    expect(index.summary.adapterInterfaces).toBe(24);
     expect(indexModuleReports(index.modules).get("OQ-24")?.id).toBe("OQ-24");
+  });
+
+  it("rejects a summary that does not add up from the module reports", () => {
+    const payload = sampleIndex();
+    payload.summary.selfChecksPassing = 1;
+
+    expect(() => parseModuleReportIndex(payload)).toThrow(/summary.selfChecksPassing/);
   });
 
   it("rejects a partial index instead of quietly dropping a module", () => {

@@ -1,5 +1,5 @@
 import { statusClass, type QuantModule } from "../data/modules";
-import type { ModuleReport } from "../lib/moduleReports";
+import type { ModuleReport, ObservationValue } from "../lib/moduleReports";
 
 /**
  * One screen per blueprint module.
@@ -44,6 +44,10 @@ function Fact({
       <small>{helper}</small>
     </div>
   );
+}
+
+function formatObservation(value: ObservationValue): string {
+  return Array.isArray(value) ? value.join(", ") : String(value);
 }
 
 function SelfCheckPill({ status }: { status: ModuleReport["selfCheck"]["status"] }) {
@@ -165,7 +169,7 @@ export function ModuleScreen({ baseline, report, reportState, reportError, onBac
                   {observations.map(([key, value]) => (
                     <div className="fact-row" key={key}>
                       <dt>{key}</dt>
-                      <dd>{String(value)}</dd>
+                      <dd>{formatObservation(value)}</dd>
                     </div>
                   ))}
                 </dl>

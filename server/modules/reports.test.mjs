@@ -47,4 +47,76 @@ describe("module report runtime", () => {
     expect(getModuleReport(18)).toBeNull();
     expect(getModuleReport()).toBeNull();
   });
+
+  /**
+   * The module screen renders observed values as text, so the report may only carry flat evidence:
+   * a scalar or a list of scalars. A nested object would reach the browser as "[object Object]" and,
+   * because the client rejects an index it cannot parse, would blank every module's evidence at
+   * once. That happened once: OQ-13 and OQ-18 reported arrays, so both halves of this contract are
+   * pinned here.
+   */
+  it("keeps every self-check observation flat enough for the client to render", () => {
+    const flat = listModuleReports().flatMap((report) =>
+      Object.entries(report.selfCheck.observed).map(([key, value]) => ({
+        id: report.id,
+        key,
+        value,
+      })),
+    );
+
+    expect(flat.length).toBeGreaterThan(24);
+    for (const { id, key, value } of flat) {
+      const label = `${id}.${key}`;
+      if (Array.isArray(value)) {
+        expect(value.length, `${label} must not be empty`).toBeGreaterThan(0);
+        for (const entry of value) {
+          expect(["string", "number", "boolean"], `${label} entry type`).toContain(typeof entry);
+        }
+      } else {
+        expect(["string", "number", "boolean"], `${label} type`).toContain(typeof value);
+      }
+    }
+  });
+
+  it("reports at least one list-valued observation, so the client keeps handling them", () => {
+    const listValued = listModuleReports().filter((report) =>
+      Object.values(report.selfCheck.observed).some((value) => Array.isArray(value)),
+    );
+    expect(listValued.map((report) => report.id)).toEqual(expect.arrayContaining(["OQ-13", "OQ-18"]));
+  });
+
+  /**
+   * "pass" must mean the property holds, not that the check ran. These are the values a screen
+   * reads as proof that a mutation is refused, so each one is pinned to its fail-closed outcome.
+   */
+  it("observes every fail-closed guard in its refused state", () => {
+    const byId = new Map(listModuleReports().map((report) => [report.id, report]));
+
+    expect(byId.get("OQ-10").selfCheck.observed.rejectsMalformedDefinition).toBe(true);
+    expect(byId.get("OQ-11").selfCheck.observed.liveBlockedWithoutApproval).toBe(true);
+    expect(byId.get("OQ-16").selfCheck.observed.liveAllowedWithoutApproval).toBe(false);
+    expect(byId.get("OQ-18").selfCheck.observed.killSwitchBlocks).toBe(true);
+    expect(byId.get("OQ-20").selfCheck.observed.blockedWithoutApproval).toBe(true);
+    expect(byId.get("OQ-20").selfCheck.observed.blockedWithoutApprover).toBe(true);
+    expect(byId.get("OQ-22").selfCheck.observed.tamperedRejected).toBe(true);
+    expect(byId.get("OQ-23").selfCheck.observed.invoiceReconciled).toBe(true);
+  });
+
+  it("reports a summary that adds up from the module reports", () => {
+    const reports = listModuleReports();
+    const summary = summarizeModuleReports();
+
+    expect(summary.implemented).toBe(
+      reports.filter((report) => report.implementation.status === "implemented").length,
+    );
+    expect(summary.selfChecksPassing).toBe(
+      reports.filter((report) => report.selfCheck.status === "pass").length,
+    );
+    expect(summary.adapterInterfaces).toBe(
+      reports.filter((report) => report.integration.mode === "adapter-interface").length,
+    );
+    expect(summary.totalExports).toBe(
+      reports.reduce((total, report) => total + report.implementation.exportCount, 0),
+    );
+  });
 });

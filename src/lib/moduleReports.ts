@@ -23,7 +23,12 @@ export type ModuleImplementationStatus = (typeof IMPLEMENTATION_STATUSES)[number
 export type ModuleIntegrationMode = (typeof INTEGRATION_MODES)[number];
 export type ModuleSelfCheckStatus = (typeof SELF_CHECK_STATUSES)[number];
 
-export type ObservationValue = string | boolean | number;
+/**
+ * A self-check observation is one measured fact. Engines may report either a single scalar or a
+ * list of names (the metrics a check covered, the reasons it blocked), which is still flat evidence
+ * - never an object graph, so nothing unbounded can ride in through this field.
+ */
+export type ObservationValue = string | boolean | number | readonly string[];
 
 export interface ModuleReport {
   id: string;
@@ -108,8 +113,17 @@ function parseObserved(value: unknown, path: string): Record<string, Observation
   const source = record(value, path);
   const observed: Record<string, ObservationValue> = {};
   for (const [key, item] of Object.entries(source)) {
+    if (Array.isArray(item)) {
+      observed[key] = item.map((entry, index) => {
+        if (typeof entry !== "string" && typeof entry !== "boolean" && typeof entry !== "number") {
+          fail(`${path}.${key}[${index}]`, "must be a string, boolean or number");
+        }
+        return String(entry);
+      });
+      continue;
+    }
     if (typeof item !== "string" && typeof item !== "boolean" && typeof item !== "number") {
-      fail(`${path}.${key}`, "must be a string, boolean or number");
+      fail(`${path}.${key}`, "must be a string, boolean, number or a list of those");
     }
     observed[key] = item;
   }
@@ -129,6 +143,11 @@ export function parseModuleReport(value: unknown): ModuleReport {
   if (exports.length !== exportCount) {
     fail(`${id}.implementation.exportCount`, "must equal the number of exported functions");
   }
+  const status = oneOf(implementation.status, IMPLEMENTATION_STATUSES, `${id}.implementation.status`);
+  // An engine with no exported function is not implemented, whatever the status field says.
+  if ((status === "implemented") !== exportCount > 0) {
+    fail(`${id}.implementation.status`, "must agree with the exported function list");
+  }
 
   return {
     id,
@@ -139,7 +158,7 @@ export function parseModuleReport(value: unknown): ModuleReport {
     dependencies: textList(source.dependencies, `${id}.dependencies`),
     acceptanceScope: textList(source.acceptanceScope, `${id}.acceptanceScope`),
     implementation: {
-      status: oneOf(implementation.status, IMPLEMENTATION_STATUSES, `${id}.implementation.status`),
+      status,
       engine: text(implementation.engine, `${id}.implementation.engine`),
       exports,
       exportCount,
@@ -186,6 +205,20 @@ export function parseModuleReportIndex(value: unknown): ModuleReportIndex {
   }
   if (summary.totalModules !== modules.length) {
     fail("summary.totalModules", "must equal the number of module reports");
+  }
+  // The headline counters are evidence too: a payload whose rows all say "not-implemented" must
+  // not be able to keep "24 implemented" in the summary.
+  const counted: ModuleReportSummary = {
+    totalModules: modules.length,
+    implemented: modules.filter((item) => item.implementation.status === "implemented").length,
+    selfChecksPassing: modules.filter((item) => item.selfCheck.status === "pass").length,
+    adapterInterfaces: modules.filter((item) => item.integration.mode === "adapter-interface").length,
+    totalExports: modules.reduce((total, item) => total + item.implementation.exportCount, 0),
+  };
+  for (const key of Object.keys(counted) as (keyof ModuleReportSummary)[]) {
+    if (summary[key] !== counted[key]) {
+      fail(`summary.${key}`, "must match the total from the module reports");
+    }
   }
   return { summary, modules };
 }

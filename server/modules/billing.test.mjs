@@ -8,7 +8,7 @@ import {
 } from "./billing.mjs";
 
 describe("OQ-23 subscription and billing", () => {
-  it("follows the subscription lifecycle and gates cancellation on approval", () => {
+  it("follows the subscription lifecycle and gates cancellation on an attributed approval", () => {
     expect(advanceSubscription({ subscription: { state: "trialing" }, event: "active" })).toEqual({
       allowed: true,
       from: "trialing",
@@ -26,6 +26,14 @@ describe("OQ-23 subscription and billing", () => {
         subscription: { state: "active" },
         event: "cancelled",
         approval: { scope: "billing:approve", expiresAtMs: 5_000 },
+        nowMs: 1_000,
+      }).reasons,
+    ).toEqual(["billing_approver_missing"]);
+    expect(
+      advanceSubscription({
+        subscription: { state: "active" },
+        event: "cancelled",
+        approval: { scope: "billing:approve", expiresAtMs: 5_000, approvedBy: "admin-1" },
         nowMs: 1_000,
       }).allowed,
     ).toBe(true);
