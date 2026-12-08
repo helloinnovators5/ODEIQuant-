@@ -174,7 +174,7 @@ recipe above with the tunnel origin set as the redirect URI.
 
 The complete Version 1.0 blueprint and mandatory Version 2.0 supplement remain in force. The source is preserved in [searchable text form](docs/BLUEPRINT_SOURCE_TEXT.md). The [master requirements and acceptance traceability register](docs/REQUIREMENTS_TRACEABILITY_MASTER.md) maps the original product scope, all 24 modules, V2 control-plane requirements and release gates to evidence requirements.
 
-Read the [documentation index](docs/README.md) and [current implementation status](docs/IMPLEMENTATION_STATUS.md) before treating any capability as implemented. Architecture decisions, including the two deliberate blueprint deviations, are indexed in [docs/architecture/README.md](docs/architecture/README.md).
+Read the [documentation index](docs/README.md) and [current implementation status](docs/IMPLEMENTATION_STATUS.md) before treating any capability as implemented. Architecture decisions, including the one remaining deliberate blueprint deviation (the Vite + React client), are indexed in [docs/architecture/README.md](docs/architecture/README.md). MongoDB is the native datastore ([record](docs/architecture/MONGODB_NATIVE_DATASTORE.md)); the PostgreSQL control plane shipped today is transitional.
 
 Contribution rules are in [CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabilities privately per [SECURITY.md](SECURITY.md) — never in a public issue.
 

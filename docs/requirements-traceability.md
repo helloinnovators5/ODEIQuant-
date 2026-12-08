@@ -13,7 +13,7 @@ This concise register translates the ODEI Quant Version 2.0 control-plane requir
 - The Version 2.0 requirements supplement the original platform scope; they do not silently remove original requirements.
 - A scaffold, screen or placeholder is not a completed module.
 - All sensitive configuration, privileged operations and integration credentials remain server-side.
-- The control plane persists to PostgreSQL, and the browser client is Vite + React. Both decisions deviate from the blueprint text and are recorded in the [architecture decision record index](architecture/README.md); no other deviation is authorised.
+- MongoDB is the native datastore for the platform. The control plane currently persists to PostgreSQL, which is transitional implementation rather than an accepted deviation ([MongoDB as the native datastore](architecture/MONGODB_NATIVE_DATASTORE.md)); the browser client is Vite + React, the one remaining recorded deviation. The client decision is listed in the [architecture decision record index](architecture/README.md); no other deviation is authorised.
 
 ## Control-plane acceptance register
 

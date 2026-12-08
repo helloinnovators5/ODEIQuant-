@@ -1,9 +1,14 @@
 # Control-plane database platform — Architecture Decision Record
 
-- Status: Accepted
+- Status: Superseded by [MongoDB as the native datastore](MONGODB_NATIVE_DATASTORE.md) (2026-12-07)
 - Date: 2026-12-07
 - Decision owners: ODEI Quant project maintainers
 - Supersedes, for the administrative control plane only: blueprint §6.1, §12.1 and §34 statements that MongoDB is the primary operational database
+
+> **Superseded — retained for history only.** This record's decision was withdrawn by the owner:
+> MongoDB is the native datastore platform-wide, with no control-plane carve-out. Read the
+> PostgreSQL description below as the state of the code, not as an accepted platform decision.
+> The binding record is [MongoDB as the native datastore](MONGODB_NATIVE_DATASTORE.md).
 
 ## 1. Context
 
@@ -13,7 +18,8 @@ The repository has implemented its first persistence layer as **PostgreSQL 16** 
 
 ## 2. Decision
 
-The administrative control plane uses PostgreSQL as its system of record.
+The administrative control plane uses PostgreSQL as its system of record. *(Withdrawn — see the
+supersession notice above. This describes the code that exists, not the accepted datastore.)*
 
 1. `database/migrations/*.sql` and `server/adapters/postgres-*.mjs` are the authoritative implementation for the control plane.
 2. The blueprint's MongoDB mandate is **not** withdrawn for the wider operational domain (users, strategies, orders, positions, portfolios). It remains an open, unimplemented target-state requirement for those domains.

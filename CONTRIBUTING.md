@@ -12,9 +12,11 @@ does not have, or that quietly weakens an authorization, audit or database gate.
   [`docs/REQUIREMENTS_TRACEABILITY_MASTER.md`](docs/REQUIREMENTS_TRACEABILITY_MASTER.md)
   maps every OQ module to its acceptance evidence. These are the requirements of record.
 - **Read the decisions.** [`docs/architecture/README.md`](docs/architecture/README.md)
-  indexes every accepted architecture decision. Two of them deviate from the blueprint
-  (PostgreSQL control plane, Vite instead of Next.js). Do not re-litigate an accepted
-  decision in a pull request; propose a superseding record instead.
+  indexes every architecture decision, superseded ones included. One record deviates from the
+  blueprint: the browser client is Vite + React instead of Next.js. MongoDB is the native
+  datastore ([MONGODB_NATIVE_DATASTORE.md](docs/architecture/MONGODB_NATIVE_DATASTORE.md)); the
+  PostgreSQL adapters shipped today are transitional. Do not re-litigate an accepted decision in a
+  pull request; propose a superseding record instead.
 - **Never mark a module Verified built.** Only acceptance evidence changes a module's
   status, and only the registry records it. A merged pull request, a passing test or a
   finished screen is not evidence.
