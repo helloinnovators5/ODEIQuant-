@@ -53,7 +53,7 @@ npm run typecheck       # tsc -b over src/ and the Vite config
 npm run lint            # biome lint .
 npm run format:check    # biome format . (report only, writes nothing)
 npm run verify:blueprint # guards preserved blueprint numbering and the 39 page boundaries
-npm test                # vitest run: 291 Node + 110 jsdom tests across 56 files
+npm test                # vitest run: 312 Node + 128 jsdom tests across 61 files
 npm run build           # tsc -b && vite build
 npm audit --audit-level=moderate  # dependency advisory gate
 ```
@@ -109,8 +109,18 @@ curl.exe -s -o NUL -w "%{http_code}\n" http://127.0.0.1:8080/v1/module-reports/O
 curl.exe -s -o NUL -w "%{http_code}\n" http://127.0.0.1:8080/v1/module-reports/OQ-99 # 404
 ```
 
+The eight modules that need no external provider also expose a stateless calculation surface:
+
+```bash
+curl.exe -s -o NUL -w "%{http_code}\n" "http://127.0.0.1:8080/v1/workbench/OQ-08?x=1,2,3,4,5&y=2,4,6,8,10" # 200
+curl.exe -s -o NUL -w "%{http_code}\n" http://127.0.0.1:8080/v1/workbench/OQ-16                             # 404
+```
+
 Any method other than `GET` on those paths answers `405` with `Allow: GET`, because there is
-no mutation to authorise; a `404` means the module id is outside OQ-01–OQ-24.
+no mutation to authorise; a `404` means the module id is outside OQ-01–OQ-24, or that the module
+needs a provider this repository does not have. A workbench request is rejected whole with `400`
+when a parameter is missing, non-numeric or outside the request budget — nothing is persisted and
+no tenant record is read, so `GET` is the only verb that can do anything.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the full gate list, migration rules and
 review expectations.
@@ -168,11 +178,12 @@ Contribution rules are in [CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabili
 ## Current implementation baseline
 
 - MAD: 24 static module records and local summary calculations; 7 In progress, 17 Not started, 0 Verified built.
-- Modules: every OQ-01–OQ-24 has a dependency-free deterministic engine in `server/modules/` with its own test file, a self-check recomputed on request, a public read-only report at `/v1/module-reports` and a screen reachable from the registry. External brokers, KYC/KYB vendors, payment rails and AI models remain adapter seams; every mutation still requires an approval record and answers `409`/`503` without one.
-- Layout: sticky header and desktop sidebar, bottom navigation on phones, a scrollable registry table and no horizontal page overflow at 390 px. Every destination is tabbed and multi-card (`src/components/Tabs.tsx`), and the interface fonts (DM Sans, Manrope) load from Google Fonts.
+- Modules: every OQ-01–OQ-24 has a dependency-free deterministic engine in `server/modules/` with its own test file, a self-check recomputed on request, a public read-only report at `/v1/module-reports` and a screen reachable from the registry. The eight modules that need no provider (OQ-07, OQ-08, OQ-11, OQ-13, OQ-14, OQ-15, OQ-17, OQ-18) also carry a live workbench on their screen, which runs the real engine through `GET /v1/workbench/{moduleId}`; the rest show the provider seam they are waiting for instead of a form that could not answer. External brokers, KYC/KYB vendors, payment rails and AI models remain adapter seams; every mutation still requires an approval record and answers `409`/`503` without one.
+- Roles: the console previews five user categories (Tenant Owner, Tenant Admin, Workspace Admin, Workspace Member, Workspace Viewer) with exactly the grants the access engine holds for them. The topbar switcher changes the dashboard, the KPI set and the sidebar menu; the menu is a convenience, not a control, because the API denies anything a role does not hold.
+- Layout: sticky header and desktop sidebar, bottom navigation on phones, a scrollable registry table and no horizontal page overflow at 390 px. Every destination is tabbed and multi-card (`src/components/Tabs.tsx`), the interface fonts (DM Sans, Manrope) load from Google Fonts, and the dashboard is a role workspace with KPI cards, the role's focus list and its filtered menu.
 - MAC: audited read-only configuration metadata inventory API exists; responses expose opaque secret references only. Secret management, target mapping, approvals and Vercel sync remain unimplemented; privileged writes are locked.
 - Vercel sync: no worker or live integration is implemented.
-- Demo Data: audited read-only synthetic dataset metadata API exists; global enabled/visible flags are derived from per-dataset state. ON/OFF, Hide/Show, Seed/Reset/Remove jobs and lifecycle operations remain unimplemented and locked.
+- Demo Data: the console opens with demo data ON, showing a labelled synthetic inventory bundled in the client when the audited read-only metadata API cannot answer. Demo data is a MAC surface: the MAC demo page, grouped under the `MASTER ADMIN CONSOLE` menu label, is the only place the inventory is read and the only place management controls are offered, and they remain unimplemented and locked. Nothing in the preview is written to a tenant.
 - Approvals: audited read-only change-request queue API exists with a bounded, sanitized summary. Request creation, approval/rejection, cancellation and execution are not yet exposed through HTTP.
 - The frontend now includes a generic OIDC Authorization Code + PKCE client, MFA ACR request support, explicit sign-in/sign-out controls and memory-only access-token storage. No OIDC provider is configured in this repository environment.
 - The administrative API client uses an in-memory bearer-token provider; a fail-closed Node HTTP foundation, RS256/MFA verifier and conditionally wired PostgreSQL registry/RBAC/audit adapters exist, but no database or identity provider is configured and the service is not an operational admin API.
@@ -203,6 +214,6 @@ The Vite app is a browser client only. It must communicate with a separately dep
 
 Vercel synchronization must run server-side and enforce project/environment allowlists, approvals, scoped credentials, idempotency, retries, drift detection, deployment verification, audit events and rollback procedures. It must be proven in non-production before Production is considered.
 
-Demo data must be synthetic, OFF by default and isolated from production customer data, financial records, funds, broker credentials and live execution. All lifecycle actions require scoped authorization and immutable audit records.
+Demo data must be synthetic and isolated from production customer data, financial records, funds, broker credentials and live execution. All demo-data management is handled in MAC and nowhere else. The console's bundled preview is ON by default so screens are not empty; the governed demo-data service itself must still default OFF, and every lifecycle action requires scoped authorization and immutable audit records.
 
 Trading intelligence and Quant Ledger remain separate from ODELPay HUB payment processing and customer-funds systems. Risk and compliance controls remain independent of AI. Live execution is a later, separately gated capability subject to legal, security and operational acceptance.

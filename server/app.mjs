@@ -1,6 +1,7 @@
 import { createServer } from "node:http";
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import { getModuleReport, listModuleReports, summarizeModuleReports } from "./modules/reports.mjs";
+import { runWorkbench } from "./workbench.mjs";
 
 const MODULE_STATUSES = new Set(["Not started", "In progress", "Blocked", "In review", "Verified built"]);
 const SERVICE_HEALTH = new Set(["unknown", "healthy", "degraded", "unhealthy"]);
@@ -16,6 +17,11 @@ const VALID_EVIDENCE_OUTCOMES = new Set(["pass", "approved", "healthy"]);
 const MODULE_ID = /^OQ-(0[1-9]|1[0-9]|2[0-4])$/;
 /** Read-only, unauthenticated capability catalogue: catalog metadata plus a deterministic engine self-check. */
 const JOINED_MODULES_PATH = "/v1/module-reports";
+/**
+ * Stateless calculation surface for the modules that need no provider. It is a
+ * read: nothing is persisted and the result is a pure function of the query.
+ */
+const WORKBENCH_PATH = "/v1/workbench";
 const ADMIN_USER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CONFIGURATION_PATH = "/v1/admin/configuration/variables";
 const DEMO_DATA_PATH = "/v1/admin/demo-data";
@@ -515,12 +521,17 @@ export function createAdminServer({
         "/v1/health",
         "/v1/ready",
         JOINED_MODULES_PATH,
+        WORKBENCH_PATH,
         ...ADMIN_PATHS,
         ...CONTRACT_ONLY_PATHS,
         ...AUTH_PATHS,
       ]);
 
-      if (!allowedPreflightPaths.has(pathname) && !pathname.startsWith(`${JOINED_MODULES_PATH}/`)) {
+      if (
+        !allowedPreflightPaths.has(pathname) &&
+        !pathname.startsWith(`${JOINED_MODULES_PATH}/`) &&
+        !pathname.startsWith(`${WORKBENCH_PATH}/`)
+      ) {
         sendJson(
           response,
           404,
@@ -641,6 +652,53 @@ export function createAdminServer({
         return;
       }
       sendJson(response, 200, report, requestId, corsHeaders);
+      return;
+    }
+
+    if (pathname === WORKBENCH_PATH || pathname.startsWith(`${WORKBENCH_PATH}/`)) {
+      if (request.method !== "GET") {
+        sendJson(
+          response,
+          405,
+          { error: { code: "METHOD_NOT_ALLOWED", message: "Workbench calculations are read-only." } },
+          requestId,
+          { ...corsHeaders, Allow: "GET" },
+        );
+        return;
+      }
+      const moduleId = pathname.startsWith(`${WORKBENCH_PATH}/`)
+        ? pathname.slice(WORKBENCH_PATH.length + 1)
+        : "";
+      let payload;
+      try {
+        payload = await runWorkbench(moduleId, searchParams);
+      } catch (error) {
+        const known = error instanceof TypeError || error instanceof RangeError;
+        sendJson(
+          response,
+          known ? 400 : 500,
+          {
+            error: {
+              code: known ? "INVALID_INPUT" : "CALCULATION_FAILED",
+              message: known ? error.message : "The workbench calculation could not be completed.",
+            },
+          },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+      if (!payload) {
+        sendJson(
+          response,
+          404,
+          { error: { code: "NOT_FOUND", message: "Resource not found." } },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+      sendJson(response, 200, payload, requestId, corsHeaders);
       return;
     }
 

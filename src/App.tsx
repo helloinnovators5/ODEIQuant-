@@ -1,7 +1,17 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { ModuleScreen } from "./components/ModuleScreen";
+import { RoleDashboard } from "./components/RoleDashboard";
 import { Tabs } from "./components/Tabs";
 import { modules, statusClass } from "./data/modules";
+import {
+  DESTINATIONS,
+  USER_ROLES,
+  destinationById,
+  roleById,
+  type DestinationId,
+  type UserRole,
+} from "./data/roles";
+import { DEMO_DATA_ENABLED_BY_DEFAULT, DEMO_DATASETS } from "./data/demo";
 import {
   getModuleReports,
   indexModuleReports,
@@ -23,10 +33,11 @@ import {
 } from "./lib/adminApi";
 import { createIdentityClient, inspectIdentityConfiguration } from "./lib/identity";
 
-type Page = "dashboard" | "modules" | "approvals" | "configuration" | "demo";
+type Page = DestinationId;
 
 const NARROW_VIEWPORT_QUERY = "(max-width: 680px)";
 const SIDEBAR_STATE_KEY = "odei.sidebar.collapsed";
+const ROLE_STATE_KEY = "odei.role";
 
 /**
  * The tab each destination opens on. Every page is split into tabbed card sections, and the first
@@ -151,8 +162,32 @@ function persistSidebarCollapsed(collapsed: boolean): void {
   }
 }
 
+/**
+ * The role is a preview of one user category, remembered like the sidebar preference. An unknown
+ * stored id falls back to the first role rather than to a blank menu.
+ */
+function readRole(): UserRole {
+  try {
+    const stored = window.localStorage.getItem(ROLE_STATE_KEY);
+    const role = stored ? roleById(stored) : null;
+    if (role) return role;
+  } catch {
+    return USER_ROLES[0];
+  }
+  return USER_ROLES[0];
+}
+
+function persistRole(id: string): void {
+  try {
+    window.localStorage.setItem(ROLE_STATE_KEY, id);
+  } catch {
+    return;
+  }
+}
+
 function App() {
   const [page, setPage] = useState<Page>("dashboard");
+  const [role, setRole] = useState<UserRole>(readRole);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarCollapsed);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("All statuses");
@@ -174,6 +209,11 @@ function App() {
   const [moduleReportError, setModuleReportError] = useState("");
   const [openModuleId, setOpenModuleId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState(PAGE_TAB_DEFAULTS.dashboard);
+  // Demo data opens ON so every screen has content without a configured backend. When the
+  // governed demo-data service answers, its snapshot replaces this labelled local preview.
+  const demoEnabled = demoDataSnapshot?.enabled ?? DEMO_DATA_ENABLED_BY_DEFAULT;
+  const demoVisible = demoDataSnapshot?.visible ?? true;
+  const demoDatasets = demoDataSnapshot?.datasets ?? DEMO_DATASETS;
 
   useEffect(() => {
     persistSidebarCollapsed(sidebarCollapsed);
@@ -426,13 +466,13 @@ function App() {
               ? `Module Registry / ${openModule.id}`
               : "Module Registry";
 
-  const nav = [
-    { id: "dashboard" as const, label: "Overview", short: "Overview", icon: "◫" },
-    { id: "modules" as const, label: "Module registry", short: "Modules", icon: "▦" },
-    { id: "approvals" as const, label: "Approvals", short: "Approvals", icon: "✓" },
-    { id: "configuration" as const, label: "Configuration", short: "Config", icon: "⚙" },
-    { id: "demo" as const, label: "Demo data", short: "Demo", icon: "◇" },
-  ];
+  // The sidebar is the menu this role holds. Filtering here is a convenience, not a control: the
+  // API enforces the same grants, so a destination a role cannot use is never offered at all.
+  const nav = DESTINATIONS.filter((item) => role.permissions.includes(item.permission));
+
+  // The first MAC destination the role can open is where the menu labels the group, so a role
+  // without approvals still sees configuration and demo data grouped under MAC.
+  const firstMacDestinationId = nav.find((item) => item.mac)?.id ?? null;
 
   // Choosing a destination is what a phone's drawer exists for, so acting on one returns the menu
   // to its rail; leaving it open would hide the page the operator just asked for. On a wide screen
@@ -444,6 +484,17 @@ function App() {
     // show that page's operational view, not whichever section was left open on a previous visit.
     setActiveTab(PAGE_TAB_DEFAULTS[destination]);
     if (isNarrowViewport()) setSidebarCollapsed(true);
+  };
+
+  // A role switch must not strand the console on a page the new role cannot open; the dashboard is
+  // the one destination every category holds.
+  const changeRole = (id: string) => {
+    const next = roleById(id);
+    if (!next) return;
+    setRole(next);
+    persistRole(next.id);
+    const current = destinationById(page);
+    if (current && !next.permissions.includes(current.permission)) selectPage("dashboard");
   };
 
   return (
@@ -479,20 +530,24 @@ function App() {
           <div className="nav-label">CONTROL PLANE</div>
           <nav aria-label="Main navigation">
             {nav.map((item) => (
-              <button
-                type="button"
-                key={item.id}
-                className={`nav-item ${page === item.id ? "active" : ""}`}
-                onClick={() => selectPage(item.id)}
-                aria-current={page === item.id ? "page" : undefined}
-                title={sidebarCollapsed ? item.label : undefined}
-              >
-                <span className="nav-icon" aria-hidden="true">
-                  {item.icon}
-                </span>
-                <span className="nav-text">{item.label}</span>
-                {item.id === "modules" && <span className="nav-count">{modules.length}</span>}
-              </button>
+              <Fragment key={item.id}>
+                {/* Approvals, configuration and demo data are MAC surfaces. Demo-data management
+                    exists nowhere else, so the group label is part of that boundary. */}
+                {item.id === firstMacDestinationId && <div className="nav-label">MASTER ADMIN CONSOLE</div>}
+                <button
+                  type="button"
+                  className={`nav-item ${page === item.id ? "active" : ""}`}
+                  onClick={() => selectPage(item.id)}
+                  aria-current={page === item.id ? "page" : undefined}
+                  title={sidebarCollapsed ? item.label : undefined}
+                >
+                  <span className="nav-icon" aria-hidden="true">
+                    {item.icon}
+                  </span>
+                  <span className="nav-text">{item.label}</span>
+                  {item.id === "modules" && <span className="nav-count">{modules.length}</span>}
+                </button>
+              </Fragment>
             ))}
           </nav>
           <div className="sidebar-bottom">
@@ -514,7 +569,7 @@ function App() {
               <div className="user-copy">
                 <strong>{identityLabel}</strong>
                 <small>
-                  {identityState === "authenticated" ? "Server authorization pending" : "Access unverified"}
+                  {role.label} · {identityState === "authenticated" ? "server-enforced" : "access unverified"}
                 </small>
               </div>
               <span className="chevron">⋯</span>
@@ -538,6 +593,20 @@ function App() {
             ODEI Quant <span>/</span> {pageLabel}
           </div>
           <div className="topbar-right">
+            <label className="role-switcher">
+              <span>ROLE</span>
+              <select
+                value={role.id}
+                onChange={(event) => changeRole(event.target.value)}
+                aria-label="Signed-in role preview"
+              >
+                {USER_ROLES.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
+            </label>
             <span className="environment-pill">
               <i /> DEVELOPMENT
             </span>
@@ -596,6 +665,12 @@ function App() {
                 {apiState === "connected" ? "Authoritative API registry" : "Local registry fallback · v0.1.0"}
               </div>
             </div>
+            <RoleDashboard
+              role={role}
+              reports={moduleReports}
+              changeRequests={changeRequests}
+              onNavigate={selectPage}
+            />
             <div className="notice">
               <span className="notice-icon">i</span>
               <div>
@@ -1129,17 +1204,24 @@ function App() {
               <div>
                 <div className="eyebrow">MASTER ADMIN CONSOLE · MAC</div>
                 <h1>Demo data manager</h1>
-                <p>Govern synthetic datasets used for isolated autonomous testing.</p>
+                <p>
+                  Manage synthetic datasets and their governance controls. Demo data is managed only inside
+                  MAC.
+                </p>
               </div>
-              <span className="health-badge">Safely disabled</span>
+              <div className="heading-tags">
+                <span className="health-badge">{demoEnabled ? "Demo data on" : "Safely disabled"}</span>
+                <span className="subtle-tag">MAC only</span>
+              </div>
             </div>
             <div className="notice">
               <span className="notice-icon">i</span>
               <div>
-                <strong>Demo data is OFF by default</strong>
+                <strong>Demo data is ON by default</strong>
                 <p>
-                  Controls remain locked until identity, audit, persistence and the isolated demo-data service
-                  are implemented and verified.
+                  Every screen opens with labelled synthetic datasets held in this bundle. This MAC page is
+                  the only place that reads or manages them; lifecycle controls stay locked until identity,
+                  audit, persistence and the isolated demo-data service are implemented and verified.
                 </p>
               </div>
             </div>
@@ -1158,40 +1240,28 @@ function App() {
                       <div className="demo-state-icon">◇</div>
                       <div className="demo-state-copy">
                         <span className="eyebrow">GLOBAL DEMO DATA STATE</span>
-                        <h2>{demoDataSnapshot ? (demoDataSnapshot.enabled ? "ON" : "OFF") : "—"}</h2>
+                        <h2>{demoEnabled ? "ON" : "OFF"}</h2>
                         <p>
                           {demoDataSnapshot
-                            ? `${demoDataSnapshot.datasets.length} synthetic datasets · visibility ${demoDataSnapshot.visible ? "shown" : "hidden"}`
-                            : "Demo-data metadata is unavailable or its dedicated read permission is missing."}
+                            ? `${demoDatasets.length} synthetic datasets · visibility ${demoVisible ? "shown" : "hidden"}`
+                            : `${demoDatasets.length} local synthetic datasets · the demo-data service did not answer, so this labelled preview ships with the bundle.`}
                         </p>
                       </div>
-                      <span className="off-pill">
-                        {demoDataSnapshot
-                          ? demoDataSnapshot.enabled
-                            ? "ENABLED"
-                            : "DISABLED"
-                          : "UNAVAILABLE"}
-                      </span>
+                      <span className="off-pill">{demoEnabled ? "ENABLED" : "DISABLED"}</span>
                     </div>
                     <div className="panel table-panel">
                       <div className="panel-heading">
                         <div>
                           <h2>Registered synthetic datasets</h2>
-                          <p>Read-only inventory; lifecycle operations remain disabled.</p>
+                          <p>Read-only inventory, managed in MAC; lifecycle operations remain locked.</p>
                         </div>
-                        <span className="subtle-tag">
-                          {demoDataSnapshot ? `${demoDataSnapshot.datasets.length} datasets` : "Unavailable"}
-                        </span>
+                        <span className="subtle-tag">{demoDatasets.length} datasets</span>
                       </div>
-                      {demoDataSnapshot && demoDataSnapshot.datasets.length > 0 ? (
-                        <DemoDatasetTable rows={demoDataSnapshot.datasets} />
+                      {demoDatasets.length > 0 ? (
+                        <DemoDatasetTable rows={demoDatasets} />
                       ) : (
                         <div className="empty-state compact">
-                          <strong>
-                            {demoDataSnapshot
-                              ? "No synthetic datasets registered"
-                              : "Demo-data inventory unavailable"}
-                          </strong>
+                          <strong>No synthetic datasets registered</strong>
                         </div>
                       )}
                     </div>
@@ -1202,8 +1272,8 @@ function App() {
                     <div className="panel table-panel">
                       <div className="panel-heading">
                         <div>
-                          <h2>Governance controls</h2>
-                          <p>Every action must be permission-checked and audit logged.</p>
+                          <h2>Governance controls · MAC</h2>
+                          <p>Managed only here; every action must be permission-checked and audit logged.</p>
                         </div>
                         <span className="subtle-tag">Locked</span>
                       </div>
@@ -1395,7 +1465,7 @@ function EnvironmentTable({ rows }: { rows: EnvironmentVariableMetadata[] }) {
     </div>
   );
 }
-function DemoDatasetTable({ rows }: { rows: DemoDataSnapshot["datasets"] }) {
+function DemoDatasetTable({ rows }: { rows: ReadonlyArray<DemoDataSnapshot["datasets"][number]> }) {
   return (
     <div className="table-scroll">
       <table>

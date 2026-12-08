@@ -1074,3 +1074,39 @@ describe("public module reports", () => {
     expect((await response.json()).error.code).toBe("METHOD_NOT_ALLOWED");
   });
 });
+
+describe("public module workbench", () => {
+  it("calculates a served module without credentials or audit records", async () => {
+    const audited = [];
+    await start({
+      auditWriter: {
+        write: async (event) => {
+          audited.push(event);
+          return { auditEventId: "test-audit-id", occurredAt: "2026-12-07T00:00:00.000Z" };
+        },
+      },
+    });
+    const response = await fetch(`${baseUrl}/v1/workbench/OQ-08?x=1,2,3,4,5&y=2,4,6,8,10`);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+    const body = await response.json();
+    expect(body.module).toBe("OQ-08");
+    expect(body.result.slope).toBeCloseTo(2, 10);
+    expect(audited).toEqual([]);
+  });
+
+  it("rejects an unknown module, a mutation and invalid input", async () => {
+    await start();
+    const missing = await fetch(`${baseUrl}/v1/workbench/OQ-16?instrument=AAPL`);
+    expect(missing.status).toBe(404);
+    expect((await missing.json()).error.code).toBe("NOT_FOUND");
+
+    const mutation = await fetch(`${baseUrl}/v1/workbench/OQ-08`, { method: "POST" });
+    expect(mutation.status).toBe(405);
+    expect(mutation.headers.get("allow")).toBe("GET");
+
+    const invalid = await fetch(`${baseUrl}/v1/workbench/OQ-08?x=1,1,1&y=1,2,3`);
+    expect(invalid.status).toBe(400);
+    expect((await invalid.json()).error.code).toBe("INVALID_INPUT");
+  });
+});

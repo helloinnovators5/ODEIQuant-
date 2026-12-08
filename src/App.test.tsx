@@ -112,18 +112,24 @@ describe("App shell", () => {
     expect(screen.getByText("Environment metadata unavailable")).toBeInTheDocument();
   });
 
-  it("keeps demo data off and locked by default", async () => {
+  it("manages demo data only in MAC, on by default and with locked controls", async () => {
     const user = userEvent.setup();
+    window.localStorage.clear();
     render(<App />);
 
     await user.click(sidebarNav().getByRole("button", { name: /Demo data/ }));
 
+    // Demo-data management is a MAC surface and nothing else; the page says so on arrival.
+    expect(screen.getByText("MASTER ADMIN CONSOLE · MAC")).toBeInTheDocument();
+    expect(screen.getByText("MAC only")).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1, name: "Demo data manager" })).toBeInTheDocument();
-    expect(screen.getByText("Demo data is OFF by default")).toBeInTheDocument();
-    expect(screen.getByText("UNAVAILABLE")).toBeInTheDocument();
+    expect(screen.getByText("Demo data is ON by default")).toBeInTheDocument();
+    expect(screen.getByText("ENABLED")).toBeInTheDocument();
+    expect(screen.getByText("mkt-eq-daily")).toBeInTheDocument();
 
     // The lifecycle controls sit on their own tab now, and they must stay locked there.
     await user.click(screen.getByRole("tab", { name: "Controls" }));
+    expect(screen.getByRole("heading", { level: 2, name: "Governance controls · MAC" })).toBeInTheDocument();
     expect(screen.getAllByText("LOCKED")).toHaveLength(4);
   });
 });
@@ -446,5 +452,84 @@ describe("Phone sidebar", () => {
 
     expect(screen.getByRole("heading", { level: 1, name: "Demo data manager" })).toBeInTheDocument();
     expect(sidebar()).toHaveClass("is-collapsed");
+  });
+});
+
+/**
+ * The five user categories each get their own dashboard and a sidebar built from the permissions
+ * they hold. The menu is a convenience; the tests pin that it changes with the role and that the
+ * console never strands an operator on a destination the new role cannot open.
+ */
+describe("Role dashboards and menus", () => {
+  const roleSelect = () => screen.getByRole("combobox", { name: "Signed-in role preview" });
+
+  it("gives each user category its own dashboard and a filtered sidebar", async () => {
+    const user = userEvent.setup();
+    window.localStorage.clear();
+    render(<App />);
+
+    expect(screen.getByRole("heading", { level: 2, name: "Tenant Owner dashboard" })).toBeInTheDocument();
+    expect(screen.getByText("8 permissions")).toBeInTheDocument();
+    expect(sidebarNav().getAllByRole("button")).toHaveLength(5);
+
+    await user.selectOptions(roleSelect(), "workspace_viewer");
+
+    expect(screen.getByRole("heading", { level: 2, name: "Workspace Viewer dashboard" })).toBeInTheDocument();
+    expect(screen.getByText("1 permission")).toBeInTheDocument();
+    // A viewer holds `module:read` alone, so the menu is exactly the two destinations that grant
+    // it: overview and the registry, whose badge carries the module count.
+    expect(
+      sidebarNav()
+        .getAllByRole("button")
+        .map((item) => item.textContent),
+    ).toEqual(["◫Overview", "▦Module registry24"]);
+    expect(window.localStorage.getItem("odei.role")).toBe("workspace_viewer");
+  });
+
+  it("returns to the dashboard when the new role cannot open the current page", async () => {
+    const user = userEvent.setup();
+    window.localStorage.clear();
+    render(<App />);
+
+    await user.click(sidebarNav().getByRole("button", { name: /Approvals/ }));
+    expect(screen.getByRole("heading", { level: 1, name: "Change-request queue" })).toBeInTheDocument();
+
+    await user.selectOptions(roleSelect(), "workspace_member");
+
+    expect(screen.getByRole("heading", { level: 1, name: "Platform overview" })).toBeInTheDocument();
+    expect(sidebarNav().getAllByRole("button")).toHaveLength(2);
+  });
+
+  it("groups the MAC surfaces under one label and hides them from read-only categories", async () => {
+    const user = userEvent.setup();
+    window.localStorage.clear();
+    render(<App />);
+
+    // Approvals, configuration and demo data are the Master Admin Console, and demo data is
+    // reachable from nowhere else, so the group label is part of the demo-data boundary.
+    expect(sidebarNav().getByText("MASTER ADMIN CONSOLE")).toBeInTheDocument();
+    expect(sidebarNav().getByRole("button", { name: /Demo data/ })).toBeInTheDocument();
+
+    await user.selectOptions(roleSelect(), "workspace_member");
+
+    expect(sidebarNav().queryByText("MASTER ADMIN CONSOLE")).not.toBeInTheDocument();
+    expect(sidebarNav().queryByRole("button", { name: /Demo data/ })).not.toBeInTheDocument();
+  });
+
+  it("offers a live workbench on a self-contained module screen", async () => {
+    const user = userEvent.setup();
+    window.localStorage.clear();
+    render(<App />);
+
+    await user.click(sidebarNav().getByRole("button", { name: /Module registry/ }));
+    await user.click(screen.getByRole("button", { name: /Open OQ-07/ }));
+
+    expect(screen.getByRole("heading", { name: "Live workbench" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Calculate indicators" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /Back to registry/ }));
+    await user.click(screen.getByRole("button", { name: /Open OQ-16/ }));
+
+    expect(screen.queryByRole("heading", { name: "Live workbench" })).not.toBeInTheDocument();
   });
 });

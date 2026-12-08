@@ -1,5 +1,7 @@
 import { statusClass, type QuantModule } from "../data/modules";
+import { workbenchSpecFor } from "../data/workbench";
 import type { ModuleReport, ObservationValue } from "../lib/moduleReports";
+import { Workbench } from "./Workbench";
 
 /**
  * One screen per blueprint module.
@@ -64,6 +66,9 @@ function SelfCheckPill({ status }: { status: ModuleReport["selfCheck"]["status"]
 export function ModuleScreen({ baseline, report, reportState, reportError, onBack }: ModuleScreenProps) {
   const seams = report?.integration.providerSeams ?? [];
   const observations = report ? Object.entries(report.selfCheck.observed) : [];
+  // The eight self-contained modules can be operated now; the rest stay sealed behind a provider
+  // seam, so they are not offered a form that could not answer.
+  const workbench = workbenchSpecFor(baseline.id);
 
   return (
     <section className="page-content module-screen">
@@ -100,6 +105,8 @@ export function ModuleScreen({ baseline, report, reportState, reportError, onBac
           </p>
         </div>
       </div>
+
+      {workbench && <Workbench spec={workbench} />}
 
       {report ? (
         <>

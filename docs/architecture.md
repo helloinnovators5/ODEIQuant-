@@ -29,7 +29,7 @@ Vite's `VITE_` prefix marks values for client-side exposure. Only non-sensitive 
 
 ## Demo data
 
-Demo data is OFF by default. The backend must support scoped ON/OFF, Hide/Show, Seed, Reset and Remove operations. All datasets are synthetic, tenant/scope isolated, auditable and barred from production financial records or live execution.
+The console's bundled synthetic preview is ON by default so every screen has content without a configured backend; the governed demo-data service itself must still default OFF. Demo data is a Master Admin Console (MAC) surface: the MAC demo page is the only place the inventory is read and the only place ON/OFF, Hide/Show, Seed, Reset and Remove are ever offered. All datasets are synthetic, tenant/scope isolated, auditable and barred from production financial records or live execution.
 
 ## Security prerequisites before production
 
