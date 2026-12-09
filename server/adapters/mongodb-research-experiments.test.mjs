@@ -21,10 +21,11 @@ function fakeCollection() {
     find: vi.fn((scope) => ({
       sort: () => ({
         limit: (limit) => ({
-          toArray: async () => [...rows.values()]
-            .filter((row) => row.tenantId === scope.tenantId && row.workspaceId === scope.workspaceId)
-            .sort((a, b) => b.createdAt - a.createdAt)
-            .slice(0, limit),
+          toArray: async () =>
+            [...rows.values()]
+              .filter((row) => row.tenantId === scope.tenantId && row.workspaceId === scope.workspaceId)
+              .sort((a, b) => b.createdAt - a.createdAt)
+              .slice(0, limit),
         }),
       }),
     })),
@@ -82,17 +83,25 @@ describe("MongoDB research experiment ledger", () => {
   it("returns replay for identical experiment lineage and conflict for changed lineage", async () => {
     const store = createMongoResearchExperimentStore({ collection: fakeCollection() });
     expect((await store.recordExperiment(record())).status).toBe("created");
-    expect((await store.recordExperiment(record({ metrics: { sharpe: 1.1, netReturn: 0.12, maxDrawdown: 0.08 } }))).status)
-      .toBe("replay");
-    expect((await store.recordExperiment(record({ metrics: { sharpe: 2, netReturn: 0.2, maxDrawdown: 0.04 } }))).status)
-      .toBe("conflict");
+    expect(
+      (await store.recordExperiment(record({ metrics: { sharpe: 1.1, netReturn: 0.12, maxDrawdown: 0.08 } })))
+        .status,
+    ).toBe("replay");
+    expect(
+      (await store.recordExperiment(record({ metrics: { sharpe: 2, netReturn: 0.2, maxDrawdown: 0.04 } })))
+        .status,
+    ).toBe("conflict");
   });
 
   it("rejects unfrozen datasets, invalid fingerprints, non-finite metrics and unsafe object keys", async () => {
     const store = createMongoResearchExperimentStore({ collection: fakeCollection() });
     await expect(store.recordExperiment(record({ datasetFrozen: false }))).rejects.toThrow(/frozen/);
-    await expect(store.recordExperiment(record({ datasetFingerprint: "not-a-hash" }))).rejects.toThrow(/fingerprint/);
-    await expect(store.recordExperiment(record({ metrics: { sharpe: Number.NaN } }))).rejects.toThrow(/finite/);
+    await expect(store.recordExperiment(record({ datasetFingerprint: "not-a-hash" }))).rejects.toThrow(
+      /fingerprint/,
+    );
+    await expect(store.recordExperiment(record({ metrics: { sharpe: Number.NaN } }))).rejects.toThrow(
+      /finite/,
+    );
     const unsafe = JSON.parse('{"__proto__":{"polluted":true}}');
     await expect(store.recordExperiment(record({ metadata: unsafe }))).rejects.toThrow(/forbidden/);
   });
@@ -101,13 +110,16 @@ describe("MongoDB research experiment ledger", () => {
     const collection = fakeCollection();
     const store = createMongoResearchExperimentStore({ collection });
     await store.recordExperiment(record());
-    await store.recordExperiment(record({
-      tenantId: "tenant-b",
-      experimentId: "experiment-002",
-    }));
+    await store.recordExperiment(
+      record({
+        tenantId: "tenant-b",
+        experimentId: "experiment-002",
+      }),
+    );
     expect(await store.listExperiments({ tenantId: "tenant-a", workspaceId: "workspace-a" })).toHaveLength(1);
-    await expect(store.listExperiments({ tenantId: "tenant-a", workspaceId: "workspace-a", limit: 101 }))
-      .rejects.toThrow(/between one and 100/);
+    await expect(
+      store.listExperiments({ tenantId: "tenant-a", workspaceId: "workspace-a", limit: 101 }),
+    ).rejects.toThrow(/between one and 100/);
   });
 
   it("sanitizes non-duplicate persistence failures", async () => {
