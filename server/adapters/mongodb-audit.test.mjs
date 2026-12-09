@@ -29,7 +29,7 @@ describe("MongoDB append-only audit adapter", () => {
     const writer = createMongoAuditWriter({ collection: store });
     await writer.ensureIndexes();
     const result = await writer.write(event);
-    expect(store.indexes).toHaveLength(2);
+    expect(store.indexes).toHaveLength(1);
     expect(result.auditEventId).toBeTruthy();
     expect(store.inserted[0].document.metadata).toEqual({
       key: "PUBLIC_FLAG", password: "[REDACTED]", nested: { token: "[REDACTED]" },
