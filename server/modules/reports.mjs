@@ -13,6 +13,7 @@ import * as institutional from "./institutional.mjs";
 import * as ledger from "./ledger.mjs";
 import * as marketData from "./market-data.mjs";
 import * as marketRegime from "./market-regime.mjs";
+import * as modelCouncil from "./model-council.mjs";
 import * as marketIntelligence from "./market-intelligence.mjs";
 import * as orderStateMachine from "./order-state-machine.mjs";
 import * as pendingLimitOrders from "./pending-limit-orders.mjs";
@@ -80,7 +81,7 @@ const ENGINES = Object.freeze({
   "OQ-06": marketIntelligence,
   "OQ-07": technicalAnalysis,
   "OQ-08": researchStatistics,
-  "OQ-09": aiQuant,
+  "OQ-09": Object.freeze({ ...aiQuant, ...modelCouncil }),
   "OQ-10": strategyDefinition,
   "OQ-11": algorithmicTrading,
   "OQ-12": arbitrage,
@@ -294,7 +295,9 @@ const SELF_CHECKS = Object.freeze({
       decision.advisoryOnly === true,
       "an AI proposal was treated as executable instead of advisory",
     );
-    return { decision: decision.decision, advisoryOnly: decision.advisoryOnly };
+    const supportedModels = modelCouncil.listSupportedCouncilModels();
+    assertSelfCheck(supportedModels.length >= 6, "the model council did not expose its supported provider catalogue");
+    return { decision: decision.decision, advisoryOnly: decision.advisoryOnly, councilModels: supportedModels.length, liveExecutionAuthorized: false };
   },
   "OQ-10": () => {
     const rejectsMalformed = accepts(() => strategyDefinition.validateStrategyDefinition({}));
