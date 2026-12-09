@@ -120,8 +120,9 @@ export function runSignalBacktest({
   const calmarRatio = maxDrawdown === 0 ? null : annualizedReturn / Math.abs(maxDrawdown);
   const sortedReturns = [...periodStrategyReturns].sort((a, b) => a - b);
   const tailIndex = Math.max(0, Math.ceil(sortedReturns.length * 0.05) - 1);
-  const valueAtRisk95 = Math.max(0, -sortedReturns[tailIndex]);
-  const tailReturns = sortedReturns.filter((value) => value <= valueAtRisk95);
+  const tailThreshold = sortedReturns[tailIndex];
+  const valueAtRisk95 = Math.max(0, -tailThreshold);
+  const tailReturns = sortedReturns.filter((value) => value <= tailThreshold);
   const expectedShortfall95 = Math.max(
     0,
     -tailReturns.reduce((sum, value) => sum + value, 0) / tailReturns.length,
