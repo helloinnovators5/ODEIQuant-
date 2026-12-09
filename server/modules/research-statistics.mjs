@@ -80,7 +80,7 @@ function meanNonEmpty(values) {
 function averageRanks(values) {
   const ordered = values.map((value, index) => ({ value, index })).sort((a, b) => a.value - b.value);
   const ranks = Array(values.length);
-  for (let start = 0; start < ordered.length;) {
+  for (let start = 0; start < ordered.length; ) {
     let end = start + 1;
     while (end < ordered.length && ordered[end].value === ordered[start].value) end += 1;
     const rank = (start + 1 + end) / 2;
@@ -107,12 +107,19 @@ export function evaluateFactorResearch({ observations, quantiles = 5 }) {
   const byDate = new Map();
   for (const row of observations) {
     if (
-      !row || typeof row !== "object" ||
-      typeof row.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(row.date) ||
-      typeof row.instrumentId !== "string" || !/^[A-Z0-9][A-Z0-9._:/-]{0,63}$/.test(row.instrumentId) ||
-      !Number.isFinite(row.factorValue) || !Number.isFinite(row.forwardReturn) ||
+      !row ||
+      typeof row !== "object" ||
+      typeof row.date !== "string" ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(row.date) ||
+      typeof row.instrumentId !== "string" ||
+      !/^[A-Z0-9][A-Z0-9._:/-]{0,63}$/.test(row.instrumentId) ||
+      !Number.isFinite(row.factorValue) ||
+      !Number.isFinite(row.forwardReturn) ||
       row.forwardReturn <= -1
-    ) throw new TypeError("Each factor row requires a date, instrument, finite factor and valid forward return.");
+    )
+      throw new TypeError(
+        "Each factor row requires a date, instrument, finite factor and valid forward return.",
+      );
     const key = `${row.date}|${row.instrumentId}`;
     if (uniqueKeys.has(key)) throw new TypeError("Duplicate instrument/date factor observation.");
     uniqueKeys.add(key);
