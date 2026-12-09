@@ -15,6 +15,7 @@ import * as ledger from "./ledger.mjs";
 import * as marketData from "./market-data.mjs";
 import * as marketRegime from "./market-regime.mjs";
 import * as modelCouncil from "./model-council.mjs";
+import * as nightlyResearchReview from "./nightly-research-review.mjs";
 import * as marketIntelligence from "./market-intelligence.mjs";
 import * as orderStateMachine from "./order-state-machine.mjs";
 import * as pendingLimitOrders from "./pending-limit-orders.mjs";
@@ -83,7 +84,7 @@ const ENGINES = Object.freeze({
   "OQ-06": marketIntelligence,
   "OQ-07": technicalAnalysis,
   "OQ-08": researchStatistics,
-  "OQ-09": Object.freeze({ ...aiQuant, ...modelCouncil }),
+  "OQ-09": Object.freeze({ ...aiQuant, ...modelCouncil, ...nightlyResearchReview }),
   "OQ-10": Object.freeze({ ...strategyDefinition, ...advancedStrategies }),
   "OQ-11": Object.freeze({ ...algorithmicTrading, ...advancedStrategies }),
   "OQ-12": arbitrage,
@@ -302,10 +303,24 @@ const SELF_CHECKS = Object.freeze({
       supportedModels.length >= 6,
       "the model council did not expose its supported provider catalogue",
     );
+    const review = nightlyResearchReview.buildNightlyReviewBatch({
+      reviewDate: "2026-12-09",
+      reviewId: "self-check-nightly",
+      candidates: [{
+        proposalId: "proposal-self-check", strategyId: "sma_crossover", strategyVersion: "1.0.0", fingerprint: "a".repeat(64),
+        changeSummary: "Tighten a trend confirmation threshold after a reproducible out-of-sample improvement.",
+        before: { netReturn: 0.1, sharpe: 0.8, maxDrawdown: 0.12 },
+        after: { netReturn: 0.15, sharpe: 1.0, maxDrawdown: 0.1 },
+        sameOutOfSampleWindow: true, feesIncluded: true, spreadIncluded: true, slippageIncluded: true,
+        fundingIncluded: true, leakageAuditPassed: true, reproducible: true,
+      }],
+    });
+    assertSelfCheck(review.proposals.length === 1 && review.autoApply === false, "nightly review did not produce a bounded human-reviewed proposal");
     return {
       decision: decision.decision,
       advisoryOnly: decision.advisoryOnly,
       councilModels: supportedModels.length,
+      nightlySuggestions: review.proposals.length,
       liveExecutionAuthorized: false,
     };
   },
