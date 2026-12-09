@@ -1,0 +1,52 @@
+# OQ-11–OQ-16 Trading and Execution Implementation
+
+**Workstream:** Trading and execution  
+**Modules:** OQ-11 Algorithmic Trading Engine; OQ-12 Arbitrage Engine; OQ-13 Backtesting Engine; OQ-14 Paper Trading; OQ-15 Order Management System; OQ-16 Exchange & Broker Gateway  
+**Branch:** work/trading-execution-oq11-oq16  
+**Implementation approach:** Build all six modules in parallel with verification. Passing acceptance verification is not a prerequisite to continuing implementation.
+
+## Delivery status
+
+All six modules are active workstreams in the module catalog. Existing domain engines and module-specific tests are retained. This implementation pass adds arithmetic safety and execution-readiness controls where identified below. It does not claim production readiness or live trading capability.
+
+| Module | Existing foundation | Changes in this workstream | Remaining implementation |
+|---|---|---|---|
+| OQ-11 | Declarative strategy-to-intent processing, risk decision input, simulation default, separate live approval, replay helper | Reject unsafe integer notional; replay detects same-key/different-payload conflicts when expected intent is supplied | Bind risk decision cryptographically or through trusted server-side request context; persistent intent/idempotency store; signal stream and scheduler; durable emergency-stop integration |
+| OQ-12 | Cross-venue buy/sell basis comparison; fees, two-sided slippage, quote age, latency and depth rejection | Reject notional overflow instead of returning an imprecise integer | Synchronized licensed venue feeds, per-venue health/failover, robust fee tiers and market impact, durable opportunity/replay records, independent risk handoff |
+| OQ-13 | Deterministic lagged-position backtest; one-period signal lag prevents look-ahead; fee/slippage turnover costs; equity and risk metrics | Existing engine retained; no new code in this pass | Point-in-time data adapter and survivorship/corporate-action handling; spread/liquidity/market-impact models; benchmark suite, reproducible dataset/run persistence and walk-forward evaluation |
+| OQ-14 | Immutable virtual portfolio, integer minor-unit cash/fills, average cost, realized/unrealized P&L, deterministic reset, simulation connector isolation | Guard notional, position, cost basis, cash, P&L, market value and equity arithmetic against unsafe integer overflow | Durable isolated paper accounts, fill/order event linkage, deterministic event replay, reconciliation and multi-currency valuation |
+| OQ-15 | Tenant/workspace-scoped synthetic order aggregate; explicit lifecycle; independent risk callback before approval and submission; injected simulation outcomes | Existing engine retained; no new code in this pass | Durable order repository, command idempotency and optimistic concurrency, cumulative partial-fill accounting, cancel/replace semantics, broker reconciliation and outbox/event delivery |
+| OQ-16 | Provider-neutral adapter contract, read-only/sandbox/live modes, bounded retry schedule and credential-scope catalogue | Live mode now also requires explicit server-side enablement, validated adapter and live:execute credential scope, in addition to an unexpired approval | Concrete provider adapters, server-side credential vault and rotation, signed/attested approval, provider health, rate limits, circuit breakers, idempotent submission and reconciliation |
+
+## Safety invariants
+
+1. Algorithmic intent generation and arbitrage detection do not themselves submit orders.
+2. Backtesting is a pure simulation and must not call broker, exchange, wallet or order-management adapters.
+3. Paper trading uses synthetic balances and positions and rejects connectors outside the simulation environment.
+4. OQ-15 simulation orders require an independent risk decision at both risk approval and submission boundaries.
+5. OQ-16 live mode is denied unless all four conditions hold: unexpired live:execute approval, explicit server-side live enablement, validated adapter, and credential scope containing live:execute.
+6. No credentials, provider identities, live approvals or production configuration are fabricated by this work.
+7. Safe-integer checks protect minor-unit financial arithmetic from silently rounded or overflowing JavaScript numbers. Decimal quantities and external provider decimal formats still require a dedicated decimal representation at integration boundaries.
+
+## Test additions
+
+- OQ-11: notional overflow and same-idempotency-key/different-payload conflict.
+- OQ-12: arbitrage notional overflow.
+- OQ-14: paper fill notional overflow.
+- OQ-16: live mode denied when operational readiness is incomplete; allowed by the pure gate only when each required readiness input is explicitly present.
+
+The repository CI must execute the full test suite, typecheck and production build for this branch. This document does not assert those checks have passed until a run reports success.
+
+## Operational boundary
+
+This branch does not activate live trading, connect to an exchange or broker, provision credentials, change Vercel, or move customer funds. Sandbox and read-only provider integration can be added behind server-side configuration. Live deployment remains separately controlled by operational authorization and security review.
+
+## Next implementation steps
+
+1. Wire OQ-11 signals to a trusted OQ-18 risk decision and durable idempotent execution-intent storage.
+2. Connect OQ-12 to OQ-05 normalized, timestamped market data and explicit per-venue execution-cost models.
+3. Add OQ-13 point-in-time data and reproducible run/dataset persistence.
+4. Add OQ-14 event-sourced paper account state and reconciliation against OQ-15 simulated fills.
+5. Add OQ-15 persistent order commands, version checks, partial-fill quantities and broker reconciliation.
+6. Implement OQ-16 provider adapters in read-only/sandbox mode first, with server-only credentials, health checks and bounded retries.
+7. Integrate all six modules through the common execution workflow and publish operational evidence to MAD.
