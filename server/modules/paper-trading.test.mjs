@@ -56,7 +56,10 @@ describe("OQ-14 paper trading", () => {
     expect(overspend.fillCount).toBe(0);
     expect(() =>
       applyFill({
-        portfolio: createVirtualPortfolio({ portfolioId: "paper-overflow", startingCashMinor: Number.MAX_SAFE_INTEGER }),
+        portfolio: createVirtualPortfolio({
+          portfolioId: "paper-overflow",
+          startingCashMinor: Number.MAX_SAFE_INTEGER,
+        }),
         fill: {
           instrument: "MSFT",
           side: "buy",
