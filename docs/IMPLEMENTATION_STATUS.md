@@ -1,5 +1,18 @@
 # ODEI Quant — Current Implementation Status
 
+## Current repository snapshot (8 December 2026)
+
+This section supersedes earlier dated counts and module-status tables below. The live catalog at [server/modules/catalog.mjs](../server/modules/catalog.mjs) is authoritative for delivery status.
+
+- **24 total modules; 12 In progress; 12 Not started; 0 Verified built.** In progress: OQ-01, OQ-02, OQ-05, OQ-07, OQ-08, OQ-11, OQ-12, OQ-13, OQ-14, OQ-15, OQ-16 and OQ-18. No module has all six acceptance-evidence categories.
+- The six native strategy templates are implemented as deterministic completed-candle evaluators. Their signals are not broker orders and do not establish profitability or production readiness.
+- OQ-15 now includes a deterministic pending-limit paper simulator for subsequent-bar touch, volume-capped partial fills, expiry and cancellation. The OQ-15 module report self-check exercises a subsequent-bar simulated fill. This is still a pure/in-memory slice: no durable order/fill aggregate, cash/inventory reservation, atomic persistence or per-fill risk authorization is connected.
+- Recent merged repository changes: PR #87/#88 (six versioned native strategy templates), #92 (pending-limit simulator), and #93 (OQ-15 report/self-check integration). Their merge does not mean acceptance verification passed; consult the current GitHub Actions run for CI state.
+- **MongoDB remains the accepted native datastore architecture, not the deployed runtime.** The current server runtime still wires PostgreSQL adapters; the MongoDB Node driver is not in the dependency lockfile, and no MongoDB runtime connection/client lifecycle or control-plane collection migration is complete. The existing MongoDB idempotency adapter remains a standalone adapter and is not wired into runtime.
+- MAC/Vercel synchronization and Demo Data lifecycle mutations remain incomplete. Existing admin API routes for configuration and demo-data are read-only; mutation contracts are explicitly not implemented. Do not treat the interface or ADR as an operational Vercel worker or secret manager.
+- Live trading remains disabled. No credentials or live broker/exchange route are inferred from strategy templates or paper execution.
+
+
 **Repository:** `helloinnovators5/ODEIQuant-`  
 **Branch snapshot:** `feat/oq01-workspace-context-http-integration` (stacked under PR #68; not merged to `main`)  
 **Status type:** Repository-verified feature-branch snapshot; not a production-readiness declaration.
@@ -20,13 +33,13 @@ It does **not** yet have the server-side platform required to operate privileged
 
 ## OQ-01–OQ-24 implementation kickoff (5 December 2026)
 
-All 24 module workstreams have now been opened in code through `server/modules/catalog.mjs`. The catalog contains the canonical module names, initial dependency graph, module-specific acceptance scope and graph validation. It distinguishes active workstreams from delivery status: seven partial module slices are In progress, 17 remain Not started, and none is Verified built.
+All 24 module workstreams have now been opened in code through `server/modules/catalog.mjs`. The catalog contains the canonical module names, initial dependency graph, module-specific acceptance scope and graph validation. It distinguishes active workstreams from delivery status: 12 partial module slices are In progress, 12 remain Not started, and none is Verified built.
 
 The first executable module slices are: OQ-07 Technical Analysis (deterministic SMA, EMA, Wilder RSI and MACD); OQ-13 Backtesting (lagged-signal simulation with fees/slippage, equity curve, drawdown and return metrics); OQ-08 Quant Research (statistics, covariance, correlation and OLS regression); OQ-01 Quant Core (verified-principal-derived tenant/workspace context, bounded immutable domain events, cross-tenant dispatch rejection and active-membership resolution); OQ-05 Market Data (exact-decimal OHLCV normalization, provenance and freshness); and OQ-18 Risk (deterministic fail-closed policy evaluation). These are partial slices, not complete modules.
 
 OQ-02 Identity & Access has a separate, provider-neutral foundation: PostgreSQL-backed opaque admin sessions and workspace selection; KMS-encrypted OIDC transaction storage with hash-only state and one-time consumption; confidential authorization-code exchange and RS256 ID-token verification; browser-bound state-cookie callback; HttpOnly session and session-bound CSRF cookies; logout revocation; and explicit runtime composition hooks. The implementation notes are in [OQ02_OIDC_CALLBACK_BOUNDARY.md](OQ02_OIDC_CALLBACK_BOUNDARY.md), [OQ02_PERSISTENT_OIDC_TRANSACTIONS.md](OQ02_PERSISTENT_OIDC_TRANSACTIONS.md), [OQ02_OIDC_CODE_EXCHANGE.md](OQ02_OIDC_CODE_EXCHANGE.md) and [OQ02_HTTP_LOGIN_SESSION_ROUTES.md](OQ02_HTTP_LOGIN_SESSION_ROUTES.md). It is not operationally enabled: no approved ODEI ID issuer/client, concrete KMS or secret-provider adapter, deployed runtime injection, passkey lifecycle or controlled-provider evidence is present.
 
-**Current acceptance boundary:** OQ-01, OQ-02, OQ-05, OQ-07, OQ-08, OQ-13 and OQ-18 have partial implementation and are In progress; no module is Verified built. OQ-01 now has database-derived tenant/workspace request context on authenticated browser-session requests and a protected workspace-selection route; full core orchestration, durable domain-event persistence, authoritative registry lifecycle and environment/feature-flag boundaries remain incomplete. OQ-02 has no approved/configured ODEI ID provider or concrete KMS/secret integration, deployed login runtime, passkeys, complete ABAC/delegation or API-credential lifecycle. OQ-05 has no licensed provider adapters or streaming/history persistence; OQ-18 is not yet a mandatory authorization gate in order paths. OQ-10 has no strategy persistence, sandbox runtime, review workflow or deployment authorization. OQ-15 is not connected to a persistent order store, OQ-16 gateway, fill reconciliation or any HTTP order route. OQ-07/OQ-08/OQ-13 are not yet connected to licensed market-data ingestion, full runtime deployment, security review or signed module acceptance. Other module-specific capabilities remain to be implemented in dependency order.
+**Current acceptance boundary:** OQ-01, OQ-02, OQ-05, OQ-07, OQ-08, OQ-11, OQ-12, OQ-13, OQ-14, OQ-15, OQ-16 and OQ-18 have partial implementation and are In progress; no module is Verified built. OQ-01 now has database-derived tenant/workspace request context on authenticated browser-session requests and a protected workspace-selection route; full core orchestration, durable domain-event persistence, authoritative registry lifecycle and environment/feature-flag boundaries remain incomplete. OQ-02 has no approved/configured ODEI ID provider or concrete KMS/secret integration, deployed login runtime, passkeys, complete ABAC/delegation or API-credential lifecycle. OQ-05 has no licensed provider adapters or streaming/history persistence; OQ-18 is not yet a mandatory authorization gate in order paths. OQ-10 has no strategy persistence, sandbox runtime, review workflow or deployment authorization. OQ-15 is not connected to a persistent order store, OQ-16 gateway, fill reconciliation or any HTTP order route. OQ-07/OQ-08/OQ-13 are not yet connected to licensed market-data ingestion, full runtime deployment, security review or signed module acceptance. Other module-specific capabilities remain to be implemented in dependency order.
 
 ## OQ-01–OQ-24 deterministic engines, module reports and module screens (7 December 2026)
 
@@ -44,7 +57,7 @@ All 24 modules now have an executable deterministic slice, a public read-only ev
 - **Development default.** A committed `.env.development` sets `VITE_API_BASE_URL=same-origin` (plus the Vite proxy target), so a fresh checkout reaches the API through the dev proxy instead of the fail-closed 503. Vitest runs in `test` mode and never loads that file, so the client contract tests still prove the unconfigured client never calls the network.
 - **Gates.** `biome check` clean across 141 files, `tsc -b` clean, 457 tests across 61 files (329 Node, 128 jsdom/RTL), production build and `verify:blueprint` pass.
 
-**What this is not:** no licensed market-data feed, broker/exchange route, KYC/KYB vendor, payment rail, AI model or PostgreSQL-backed per-module persistence is connected, and no module has independent security review or signed acceptance. See [the module register](#module-by-module-register): 7 In progress, 17 Not started, 0 Verified built.
+**What this is not:** no licensed market-data feed, broker/exchange route, KYC/KYB vendor, payment rail, AI model or PostgreSQL-backed per-module persistence is connected, and no module has independent security review or signed acceptance. See [the module register](#module-by-module-register): 12 In progress, 12 Not started, 0 Verified built.
 
 ## Verified dashboard baseline
 
@@ -54,7 +67,7 @@ All 24 modules now have an executable deterministic slice, a public read-only ev
 | Verified built | 0 | No module has the required implementation, integration, security and acceptance evidence |
 | Remaining | 24 | All 24 modules remain unverified |
 | Verified completion | 0% | 0 ÷ 24 |
-| Module registry state | 7 In progress, 17 Not started | Registry defaults plus the seven partial slices listed above; not a claim that any module is Verified built |
+| Module registry state | 12 In progress, 12 Not started | Current canonical catalog delivery statuses; not a claim that any module is Verified built |
 
 The shared MAD summary calculation counts only modules explicitly marked **Verified built**. Frontend scaffolds, documentation, API contracts and tests of shared foundations do not cause a quant module to count as complete.
 
@@ -157,7 +170,7 @@ Follow-up hardening merged after the initial schema foundation:
 
 ## Module-by-module register
 
-Seven modules have partial implementation slices and are **In progress**; the other 17 remain **Not started**. No module has complete acceptance evidence, so the Verified built count remains zero. These statuses describe delivery acceptance, not whether repository code exists: every row now has a deterministic engine, a passing self-check, a read-only report and a screen, and none of that is acceptance evidence.
+Twelve modules have partial implementation slices and are **In progress**; the other 12 remain **Not started**. No module has complete acceptance evidence, so the Verified built count remains zero. These statuses describe delivery acceptance, not whether repository code exists: every row now has a deterministic engine, a passing self-check, a read-only report and a screen, and none of that is acceptance evidence.
 
 | ID | Module | Current status |
 |---|---|---|
@@ -171,12 +184,12 @@ Seven modules have partial implementation slices and are **In progress**; the ot
 | OQ-08 | Quant Research Lab | In progress |
 | OQ-09 | AI Quant Engine | Not started |
 | OQ-10 | Strategy Studio | Not started |
-| OQ-11 | Algorithmic Trading Engine | Not started |
-| OQ-12 | Arbitrage Engine | Not started |
+| OQ-11 | Algorithmic Trading Engine | In progress |
+| OQ-12 | Arbitrage Engine | In progress |
 | OQ-13 | Backtesting Engine | In progress |
-| OQ-14 | Paper Trading | Not started |
-| OQ-15 | Order Management System | Not started |
-| OQ-16 | Exchange & Broker Gateway | Not started |
+| OQ-14 | Paper Trading | In progress |
+| OQ-15 | Order Management System | In progress |
+| OQ-16 | Exchange & Broker Gateway | In progress |
 | OQ-17 | Portfolio Management | Not started |
 | OQ-18 | Risk Management Engine | In progress |
 | OQ-19 | Quant Ledger | Not started |
