@@ -117,6 +117,25 @@ describe("OQ-14/OQ-15 pending limit order simulation", () => {
       }),
     ).toThrow(/safe integer/);
   });
+  it("derives partial-fill capacity from subsequent-bar volume when no override is supplied", () => {
+    const created = order();
+    const result = advancePendingLimitOrder({
+      order: created,
+      candle: { ...candle(95), volume: 20 },
+      barIndex: 6,
+      participationRate: 0.25,
+    });
+    expect(result.status).toBe("partially_filled");
+    expect(result.filledQuantity).toBe(5);
+    expect(result.remainingQuantity).toBe(5);
+    expect(result.reservedCashMinor).toBe(500);
+    expect(result.fillEvents[0]).toEqual({
+      barIndex: 6,
+      quantity: 5,
+      priceMinor: 100,
+      notionalMinor: 500,
+    });
+  });
   it("uses high-touch semantics for sell limit orders", () => {
     const sell = order({ side: "sell", availableCashMinor: 0 });
     const result = advancePendingLimitOrder({
