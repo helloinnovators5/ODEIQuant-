@@ -66,3 +66,27 @@ This is a deterministic quality gate, not a synchronized exchange feed. Actual
 clock synchronization, feed sequence validation, provider provenance, and
 licensed market-data connectivity remain integration work. OQ-12 remains
 simulation-only.
+
+
+## Native six-strategy template incorporation
+
+The separate OQ-10/OQ-11 native strategy evaluator is documented in
+`docs/OQ_CLASSIC_STRATEGY_TEMPLATES.md` and implemented in
+`server/modules/classic-strategy-templates.mjs`. It provides six built-in
+templates: SMA crossover, RSI reversion, RSI dip limit, trend pullback,
+20/10 breakout, and 5% trailing-stop trend.
+
+The evaluator accepts completed OHLCV candles, validates ordering and OHLC
+consistency, calculates its required SMA/RSI windows without future data, and
+emits immutable state-transition signals. The breakout uses only prior bars;
+signals are emitted after a completed candle and cannot be filled on that
+same candle. RSI Dip produces an expiring limit-order intent, not an assumed
+fill. The stop-loss template is explicitly close-based; intrabar gap and fill
+semantics belong to OQ-15 simulation.
+
+The catalog now records the corresponding implementation requirements under
+OQ-07, OQ-10, OQ-11, OQ-13, OQ-14, OQ-15 and OQ-18. This is a native
+strategy-evaluation slice, not proof that the scheduler, persistent strategy
+registry, historical data adapters, risk integration, pending-order simulator,
+or production execution lifecycle are complete. No third-party bot code is
+embedded and no live order is placed.
