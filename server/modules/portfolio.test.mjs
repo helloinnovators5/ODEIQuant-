@@ -52,4 +52,38 @@ describe("OQ-17 portfolio management", () => {
       valuePortfolio({ positions: [{ instrument: "AAPL", quantity: 0, averageCostMinor: 1 }], pricesMinor }),
     ).toThrow(/non-zero integer/);
   });
+  it("rejects unsafe integer overflow in valuation, exposure and attribution", () => {
+    const oversized = [{ instrument: "AAPL", quantity: Number.MAX_SAFE_INTEGER, averageCostMinor: 1 }];
+    expect(() =>
+      valuePortfolio({ positions: oversized, pricesMinor: { AAPL: 2 } }),
+    ).toThrow(/safe integer range/);
+    expect(() =>
+      describeExposure({ positions: oversized, pricesMinor: { AAPL: 2 } }),
+    ).toThrow(/safe integer range/);
+    expect(() =>
+      attributePerformance({
+        positions: oversized,
+        pricesMinor: { AAPL: 2 },
+        previousPricesMinor: { AAPL: 1 },
+      }),
+    ).toThrow(/safe integer range/);
+  });
+
+  it("rejects unsafe aggregate exposure and equity totals", () => {
+    const longAndShort = [
+      { instrument: "AAPL", quantity: Number.MAX_SAFE_INTEGER, averageCostMinor: 0 },
+      { instrument: "MSFT", quantity: -1, averageCostMinor: 0 },
+    ];
+    expect(() =>
+      describeExposure({ positions: longAndShort, pricesMinor: { AAPL: 1, MSFT: 1 } }),
+    ).toThrow(/safe integer range/);
+    expect(() =>
+      valuePortfolio({
+        positions: [{ instrument: "AAPL", quantity: 1, averageCostMinor: 0 }],
+        pricesMinor: { AAPL: 1 },
+        cashMinor: Number.MAX_SAFE_INTEGER,
+      }),
+    ).toThrow(/safe integer range/);
+  });
+
 });
