@@ -27,6 +27,9 @@ function validateCandle(candle) {
   ) {
     throw new RangeError("The completed candle has inconsistent OHLC values.");
   }
+  if (candle.volume !== undefined && (!Number.isFinite(candle.volume) || candle.volume < 0)) {
+    throw new RangeError("candle.volume must be finite and non-negative.");
+  }
 }
 
 /**
@@ -90,7 +93,13 @@ export function createPendingLimitOrder({
 }
 
 /** Advance one order by one completed candle. Replaying an already-seen bar is rejected. */
-export function advancePendingLimitOrder({ order, candle, barIndex, maxFillQuantity } = {}) {
+export function advancePendingLimitOrder({
+  order,
+  candle,
+  barIndex,
+  maxFillQuantity,
+  participationRate = 0.1,
+} = {}) {
   if (
     !order ||
     order.synthetic !== true ||
@@ -105,7 +114,16 @@ export function advancePendingLimitOrder({ order, candle, barIndex, maxFillQuant
   }
   validateCandle(candle);
   integer(barIndex, "barIndex", { min: order.submittedAtBar + 1 });
-  integer(maxFillQuantity, "maxFillQuantity");
+  const fillCapacity =
+    maxFillQuantity === undefined
+      ? (() => {
+          if (!Number.isFinite(participationRate) || participationRate <= 0 || participationRate > 1) {
+            throw new RangeError("participationRate must be greater than 0 and at most 1.");
+          }
+          const available = Math.floor((candle.volume ?? 0) * participationRate);
+          return integer(available, "volume-derived maxFillQuantity");
+        })()
+      : integer(maxFillQuantity, "maxFillQuantity");
   const lastBar = order.lastEvaluatedBar ?? order.submittedAtBar;
   if (barIndex <= lastBar) throw new RangeError("Limit-order bars must be strictly increasing.");
   if (barIndex > order.expiresAfterBar) {
@@ -119,7 +137,7 @@ export function advancePendingLimitOrder({ order, candle, barIndex, maxFillQuant
   }
   const touched =
     order.side === "buy" ? candle.low <= order.limitPriceMinor : candle.high >= order.limitPriceMinor;
-  const fillQuantity = touched ? Math.min(order.remainingQuantity, maxFillQuantity) : 0;
+  const fillQuantity = touched ? Math.min(order.remainingQuantity, fillCapacity) : 0;
   if (fillQuantity === 0) {
     return Object.freeze({ ...order, version: order.version + 1, lastEvaluatedBar: barIndex });
   }
