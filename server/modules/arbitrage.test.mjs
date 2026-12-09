@@ -86,4 +86,46 @@ describe("OQ-12 arbitrage engine", () => {
       }),
     ).toThrow(/safe integer range/);
   });
+  it("rejects unsynchronized cross-venue observations", () => {
+    const result = detectBasisOpportunity({
+      ...base,
+      observedAtMs: 10_000,
+      maxObservationSkewMs: 25,
+      legs: [
+        { ...base.legs[0], quoteTimestampMs: 9_950 },
+        { ...base.legs[1], quoteTimestampMs: 9_900 },
+      ],
+    });
+    expect(result.opportunity).toBe(false);
+    expect(result.reasons).toContain("cross_venue_observation_skew");
+  });
+
+  it("derives quote age from timestamps and rejects future or incomplete timestamps", () => {
+    const stale = detectBasisOpportunity({
+      ...base,
+      observedAtMs: 10_000,
+      maxQuoteAgeMs: 50,
+      legs: [
+        { ...base.legs[0], quoteTimestampMs: 9_900 },
+        { ...base.legs[1], quoteTimestampMs: 9_900 },
+      ],
+    });
+    expect(stale.reasons).toEqual(["ALPHA_stale_quote", "BETA_stale_quote"]);
+
+    expect(() =>
+      detectBasisOpportunity({
+        ...base,
+        observedAtMs: 10_000,
+        legs: [{ ...base.legs[0], quoteTimestampMs: 10_001 }, base.legs[1]],
+      }),
+    ).toThrow(/future/);
+
+    const incomplete = detectBasisOpportunity({
+      ...base,
+      observedAtMs: 10_000,
+      legs: [{ ...base.legs[0], quoteTimestampMs: 9_950 }, base.legs[1]],
+    });
+    expect(incomplete.reasons).toContain("incomplete_cross_venue_timestamps");
+  });
+
 });
