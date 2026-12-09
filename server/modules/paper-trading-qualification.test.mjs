@@ -5,8 +5,8 @@ function sessions(days = 30) {
   const start = Date.parse("2026-11-01T00:00:00Z");
   return Array.from({ length: days }, (_, index) => ({
     date: new Date(start + index * 86_400_000).toISOString().slice(0, 10),
-    marketDataHealthy: true, paperExecutionHealthy: true, ledgerReconciled: true, killSwitchTestPassed: true, notificationsHealthy: true,
-    tradeCount: index === 0 ? 2 : 0, tradeAlertsDelivered: index === 0 ? 2 : 0,
+    marketDataHealthy: true, paperExecutionHealthy: true, ledgerReconciled: true, killSwitchTestPassed: true, notificationsHealthy: true, telegramConfigured: true,
+    tradeCount: index === 0 ? 2 : 0, tradeAlertsDelivered: index === 0 ? 2 : 0, telegramAlertsDelivered: index === 0 ? 2 : 0,
     riskChecksRequired: 1, riskChecksPassed: 1, unresolvedSafetyIncidents: 0,
   }));
 }
@@ -17,6 +17,7 @@ describe("OQ-13/OQ-14 live-release qualification gate", () => {
     expect(result.liveExecutionAuthorized).toBe(false);
     expect(result.evidence.totalTrades).toBe(2);
     expect(result.evidence.totalAlerts).toBe(2);
+    expect(result.evidence.totalTelegramAlerts).toBe(2);
   });
   it("requires the exact go-live phrase, MFA, two approvals and scoped live credentials for a human review", () => {
     const result = evaluatePaperTradingQualification({ walkForward, paperSessions: sessions(), liveRequest: { phrase: "go live", actorId: "admin-1", mfaVerified: true, approvalIds: ["approval-risk", "approval-compliance"], riskPolicyVersion: "risk-v1", scopedLiveCredentialsReady: true, liveKillSwitchTestPassed: true } });
