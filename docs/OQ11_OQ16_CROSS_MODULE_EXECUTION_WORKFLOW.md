@@ -42,3 +42,10 @@ No external provider adapter is called. Live execution remains disabled. The wor
 - Missing idempotency adapter and unsafe notional rejection.
 
 The tests exercise the pure orchestration and an in-memory test adapter; they do not claim durable persistence or live provider integration.
+
+
+## Autonomous risk gate integration
+
+The current paper workflow now evaluates the strict autonomous OQ-18 gate before idempotency reservation, re-evaluates it at risk approval and submission, and checks again immediately before and during the fill transition. Missing daily-loss fraction, open-position count, protective-stop state or emergency-latch state fails closed. Defaults cap drawdown at 15%, daily loss at 3% of session-start equity and open positions at three.
+
+This is not yet a production risk service: the workflow receives a caller-supplied risk snapshot, the emergency latch is in-memory, and no MongoDB-backed transaction, fresh portfolio valuation service or independently refreshed market-risk feed is wired. Pending-limit partial fills also need the same mandatory per-fill risk gate before that OMS can be considered production ready.
