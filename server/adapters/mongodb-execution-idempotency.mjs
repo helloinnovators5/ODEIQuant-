@@ -10,7 +10,10 @@ function requiredString(value, label, maxLength = 128) {
 function canonicalize(value) {
   if (value === null || typeof value !== "object") return JSON.stringify(value);
   if (Array.isArray(value)) return `[${value.map(canonicalize).join(",")}]`;
-  return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${canonicalize(value[key])}`).join(",")}}`;
+  return `{${Object.keys(value)
+    .sort()
+    .map((key) => `${JSON.stringify(key)}:${canonicalize(value[key])}`)
+    .join(",")}}`;
 }
 
 function intentDigest(intent) {
@@ -60,11 +63,7 @@ export function createMongoExecutionIdempotencyStore({ collection } = {}) {
     };
 
     try {
-      const result = await collection.updateOne(
-        scope,
-        { $setOnInsert: record },
-        { upsert: true },
-      );
+      const result = await collection.updateOne(scope, { $setOnInsert: record }, { upsert: true });
       if (result?.upsertedCount === 1 || result?.upsertedId) {
         return Object.freeze({ status: "created" });
       }
