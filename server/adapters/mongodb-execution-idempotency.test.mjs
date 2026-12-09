@@ -1,0 +1,76 @@
+import { describe, expect, it, vi } from "vitest";
+import { createMongoExecutionIdempotencyStore } from "./mongodb-execution-idempotency.mjs";
+
+function fakeCollection() {
+  const records = new Map();
+  const keyOf = ({ tenantId, workspaceId, idempotencyKey }) =>
+    [tenantId, workspaceId, idempotencyKey].join("|");
+  return {
+    records,
+    createIndex: vi.fn(async (keys, options) => ({ keys, options })),
+    updateOne: vi.fn(async (scope, update) => {
+      const key = keyOf(scope);
+      if (records.has(key)) return { matchedCount: 1, upsertedCount: 0 };
+      records.set(key, structuredClone(update.$setOnInsert));
+      return { matchedCount: 0, upsertedCount: 1, upsertedId: key };
+    }),
+    findOne: vi.fn(async (scope) => records.get(keyOf(scope)) ?? null),
+  };
+}
+
+const scope = {
+  tenantId: "tenant-a",
+  workspaceId: "workspace-a",
+  idempotencyKey: "request-001",
+};
+
+describe("MongoDB execution idempotency store", () => {
+  it("requires the unique compound scope index", async () => {
+    const collection = fakeCollection();
+    const store = createMongoExecutionIdempotencyStore({ collection });
+    await store.ensureIndexes();
+    expect(collection.createIndex).toHaveBeenCalledWith(
+      { tenantId: 1, workspaceId: 1, idempotencyKey: 1 },
+      { unique: true, name: "uq_execution_idempotency_scope_key" },
+    );
+  });
+
+  it("creates once and returns replay for the same canonical intent", async () => {
+    const collection = fakeCollection();
+    const store = createMongoExecutionIdempotencyStore({ collection });
+    const first = await store.reserve({ ...scope, intent: { side: "buy", quantity: 3 } });
+    const replay = await store.reserve({ ...scope, intent: { quantity: 3, side: "buy" } });
+    expect(first.status).toBe("created");
+    expect(replay.status).toBe("replay");
+    expect(collection.records.size).toBe(1);
+  });
+
+  it("rejects a different intent using the same scoped key", async () => {
+    const store = createMongoExecutionIdempotencyStore({ collection: fakeCollection() });
+    await store.reserve({ ...scope, intent: { side: "buy", quantity: 3 } });
+    const result = await store.reserve({ ...scope, intent: { side: "sell", quantity: 3 } });
+    expect(result.status).toBe("conflict");
+  });
+
+  it("isolates keys by tenant and workspace", async () => {
+    const collection = fakeCollection();
+    const store = createMongoExecutionIdempotencyStore({ collection });
+    await store.reserve({ ...scope, intent: { side: "buy" } });
+    const otherTenant = await store.reserve({
+      ...scope,
+      tenantId: "tenant-b",
+      intent: { side: "sell" },
+    });
+    expect(otherTenant.status).toBe("created");
+    expect(collection.records.size).toBe(2);
+  });
+
+  it("does not swallow database errors", async () => {
+    const collection = fakeCollection();
+    collection.updateOne.mockRejectedValue(new Error("database unavailable"));
+    const store = createMongoExecutionIdempotencyStore({ collection });
+    await expect(store.reserve({ ...scope, intent: { side: "buy" } })).rejects.toThrow(
+      "database unavailable",
+    );
+  });
+});
