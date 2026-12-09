@@ -31,6 +31,10 @@
 
 ## Implementation delivered in this change
 
+### OQ-09/OQ-10/OQ-13 — durable experiment history adapter
+
+A MongoDB experiment-ledger adapter now records immutable, tenant/workspace-scoped experiment lineage. It requires a frozen dataset, dataset/code/configuration SHA-256 fingerprints, deterministic seed, strategy/version identity, source references and finite result metrics. A unique compound index prevents duplicate experiment IDs within a workspace; identical replays are idempotent and attempts to reuse an ID with changed lineage return a conflict. Reads are workspace-scoped and bounded. The adapter is deliberately injected with a MongoDB collection: it is unit-tested but is not yet wired to the server runtime or a configured MongoDB deployment, and does not itself run experiments or validate point-in-time data.
+
 ### OQ-08 — factor and forecast diagnostics
 
 The research statistics engine now includes:
@@ -41,7 +45,7 @@ The research statistics engine now includes:
 - Benjamini-Hochberg false-discovery-rate adjustment for a declared family of p-values.
 - Forecast MAE, RMSE, bias and directional accuracy against a supplied naive baseline.
 
-These functions validate row identity, finite values, duplicate instrument/date observations, sample bounds and quantile configuration. They deliberately do not claim capacity or decay estimates: those require explicit liquidity data and a defined forward horizon. Point-in-time universe construction, label alignment and overlapping-horizon inference remain caller responsibilities and are surfaced as caveats.
+These functions validate row identity, finite values, duplicate instrument/date observations, sample bounds and quantile configuration. The separate MongoDB experiment-ledger adapter preserves the frozen inputs and result lineage needed to make discovery runs reproducible. They deliberately do not claim capacity or decay estimates: those require explicit liquidity data and a defined forward horizon. Point-in-time universe construction, label alignment and overlapping-horizon inference remain caller responsibilities and are surfaced as caveats.
 
 ### OQ-13 — existing backtest boundary
 
