@@ -12,6 +12,7 @@ import * as developerPlatform from "./developer-platform.mjs";
 import * as institutional from "./institutional.mjs";
 import * as ledger from "./ledger.mjs";
 import * as marketData from "./market-data.mjs";
+import * as marketRegime from "./market-regime.mjs";
 import * as marketIntelligence from "./market-intelligence.mjs";
 import * as orderStateMachine from "./order-state-machine.mjs";
 import * as pendingLimitOrders from "./pending-limit-orders.mjs";
@@ -75,7 +76,7 @@ const ENGINES = Object.freeze({
   "OQ-02": accessControl,
   "OQ-03": administration,
   "OQ-04": compliance,
-  "OQ-05": marketData,
+  "OQ-05": Object.freeze({ ...marketData, ...marketRegime }),
   "OQ-06": marketIntelligence,
   "OQ-07": technicalAnalysis,
   "OQ-08": researchStatistics,
@@ -213,7 +214,30 @@ const SELF_CHECKS = Object.freeze({
     });
     assertSelfCheck(String(bar.close) === "100.5", "the normalised close did not keep the exact decimal");
     assertSelfCheck(freshness.fresh === true, "a one-second-old bar was reported stale");
-    return { normalizedClose: bar.close, fresh: freshness.fresh, ageMs: freshness.ageMs };
+    const regime = marketRegime.classifyMarketRegimes({
+      candles: Array.from({ length: 24 }, (_, index) => ({
+        timestamp: index + 1,
+        open: 100,
+        high: 101,
+        low: 99,
+        close: 100,
+      })),
+    });
+    assertSelfCheck(
+      regime.latest?.activeRegime === "ranging",
+      "three-bar regime confirmation did not activate ranging state",
+    );
+    assertSelfCheck(
+      regime.latest.permittedStrategies.includes("rsi_reversion"),
+      "ranging regime did not route to RSI reversion",
+    );
+    return {
+      normalizedClose: bar.close,
+      fresh: freshness.fresh,
+      ageMs: freshness.ageMs,
+      confirmedRegime: regime.latest.activeRegime,
+      regimeConfirmed: regime.latest.confirmed,
+    };
   },
   "OQ-06": () => {
     const classified = marketIntelligence.classifyEvent("Central bank signals rate hike");
@@ -495,9 +519,35 @@ const SELF_CHECKS = Object.freeze({
       blocked.reasons.includes("kill_switch_active"),
       "the kill switch did not report its reason",
     );
+    const autonomous = riskEngine.evaluateAutonomousRiskGate({
+      policyVersion: "self-check-1.0.0",
+      accountEnabled: true,
+      strategyEnabled: true,
+      killSwitchActive: false,
+      currentExposure: 0,
+      proposedExposure: 1,
+      maxAbsoluteExposure: 100_000,
+      dailyLoss: 0,
+      maxDailyLoss: 5_000,
+      dailyLossFraction: 0.01,
+      drawdown: 0.02,
+      maxDrawdown: 0.15,
+      marketDataAgeMs: 1_000,
+      maxMarketDataAgeMs: 60_000,
+      openPositions: 0,
+      maxOpenPositions: 3,
+      stopAttached: true,
+      emergencyStopLatched: false,
+    });
+    assertSelfCheck(autonomous.allowed === true, "a proposal inside autonomous risk limits was blocked");
+    const latch = riskEngine.createEmergencyStopLatch();
+    const latched = latch.observe({ drawdown: 0.15, dailyLossFraction: 0 });
+    assertSelfCheck(latched.latched === true, "15% drawdown did not latch the emergency stop");
     return {
       allowed: evaluation.allowed,
       killSwitchBlocks: blocked.allowed === false,
+      autonomousGateAllowsWithinLimits: autonomous.allowed,
+      emergencyLatchOn15Pct: latched.latched,
       reasons: blocked.reasons,
     };
   },

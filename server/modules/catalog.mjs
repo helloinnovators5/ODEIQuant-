@@ -68,6 +68,7 @@ const MODULES = [
       "normalized tick/OHLCV/order-book schemas",
       "historical and streaming ingestion",
       "quality, freshness, provenance and failover",
+      "calm/ranging/nervous/free-fall regime classification with three-bar confirmation and strategy routing",
     ],
   ],
   [
@@ -216,6 +217,8 @@ const MODULES = [
       "independent pre/post-trade policy evaluation",
       "account/strategy/connector limits",
       "fail-safe stops and global kill switch",
+      "15% maximum drawdown, 3% daily loss cap, three-position ceiling and protective stops",
+      "latched emergency shutdown requiring explicit manual restart",
       "independent risk authorization for every native strategy entry and exit intent",
       "bypass-resistance and alerting evidence",
     ],
