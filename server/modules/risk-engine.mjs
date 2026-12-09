@@ -57,8 +57,8 @@ export function evaluateAutonomousRiskGate(input) {
   const base = evaluateRiskProposal({ ...input, maxDrawdown });
   const reasons = [...base.reasons];
   if (dailyLossFraction >= maxDailyLossFraction) reasons.push("autonomous_daily_loss_limit");
-  if (openPositions >= maxOpenPositions && input.proposedExposure !== input.currentExposure) reasons.push("open_position_limit");
-  if (input.proposedExposure > input.currentExposure && !input.stopAttached) reasons.push("protective_stop_missing");
+  if (openPositions >= maxOpenPositions && Math.abs(input.proposedExposure) > Math.abs(input.currentExposure)) reasons.push("open_position_limit");
+  if (Math.abs(input.proposedExposure) > Math.abs(input.currentExposure) && !input.stopAttached) reasons.push("protective_stop_missing");
   if (input.emergencyStopLatched) reasons.push("emergency_stop_latched");
   return Object.freeze({ allowed: reasons.length === 0, policyVersion: base.policyVersion,
     reasons: Object.freeze([...new Set(reasons)]),
