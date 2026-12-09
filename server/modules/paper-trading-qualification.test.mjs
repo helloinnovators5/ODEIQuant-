@@ -31,8 +31,8 @@ function sessions(days = 30) {
     tradeCount: index === 0 ? 2 : 0,
     tradeAlertsDelivered: index === 0 ? 2 : 0,
     telegramAlertsDelivered: index === 0 ? 2 : 0,
-    riskChecksRequired: 1,
-    riskChecksPassed: 1,
+    riskChecksRequired: index === 0 ? 2 : 1,
+    riskChecksPassed: index === 0 ? 2 : 1,
     unresolvedSafetyIncidents: 0,
   }));
 }
