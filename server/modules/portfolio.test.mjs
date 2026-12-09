@@ -63,7 +63,7 @@ describe("OQ-17 portfolio management", () => {
     expect(() =>
       attributePerformance({
         positions: oversized,
-        pricesMinor: { AAPL: 2 },
+        pricesMinor: { AAPL: 3 },
         previousPricesMinor: { AAPL: 1 },
       }),
     ).toThrow(/safe integer range/);
