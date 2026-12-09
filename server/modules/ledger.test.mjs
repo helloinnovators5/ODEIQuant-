@@ -116,5 +116,4 @@ describe("OQ-19 quant ledger", () => {
       }),
     ).toThrow(/between 2 and 1000/);
   });
-
 });

@@ -3,8 +3,7 @@
  * Pure/in-memory: callers must persist each returned order version atomically
  * before production use. No broker or live execution path exists here.
  */
-const UUID =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const SYMBOL = /^[A-Z0-9][A-Z0-9._:/-]{0,63}$/;
 
 function positive(value, label) {
@@ -94,12 +93,7 @@ export function createPendingLimitOrder(input = {}) {
  * Process one later completed OHLCV bar. A touched limit fills at its limit
  * price, capped by floor(volume * participationRate). Missing volume means no fill.
  */
-export function processPendingLimitOrderBar({
-  order,
-  barIndex,
-  candle,
-  participationRate = 0.1,
-} = {}) {
+export function processPendingLimitOrderBar({ order, barIndex, candle, participationRate = 0.1 } = {}) {
   if (!validOrder(order)) {
     throw new TypeError("A valid pending simulation limit order is required.");
   }
@@ -144,9 +138,7 @@ export function processPendingLimitOrderBar({
   }
 
   const touched =
-    order.side === "buy"
-      ? candle.low <= order.limitPriceMinor
-      : candle.high >= order.limitPriceMinor;
+    order.side === "buy" ? candle.low <= order.limitPriceMinor : candle.high >= order.limitPriceMinor;
   const available = candle.volume === undefined ? 0 : Math.floor(candle.volume * participationRate);
   if (!Number.isSafeInteger(available)) {
     throw new RangeError("Bar executable volume exceeds the safe integer range.");
@@ -160,11 +152,7 @@ export function processPendingLimitOrderBar({
 
   const filledQuantity = order.filledQuantity + fillQuantity;
   const status =
-    filledQuantity === order.quantity
-      ? "filled"
-      : fillQuantity > 0
-        ? "partially_filled"
-        : order.status;
+    filledQuantity === order.quantity ? "filled" : fillQuantity > 0 ? "partially_filled" : order.status;
   const nextOrder = Object.freeze({
     ...order,
     filledQuantity,

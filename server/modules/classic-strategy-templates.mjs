@@ -16,12 +16,48 @@ const DEFAULTS = Object.freeze({
 });
 
 export const CLASSIC_STRATEGY_TEMPLATES = Object.freeze([
-  Object.freeze({ version: 1, id: "sma_crossover", name: "SMA Crossover", description: "Enter on fast SMA crossing above slow SMA; exit on reverse cross.", defaults: DEFAULTS.sma_crossover }),
-  Object.freeze({ version: 1, id: "rsi_reversion", name: "RSI Reversion", description: "Enter below RSI 35 and exit above RSI 60.", defaults: DEFAULTS.rsi_reversion }),
-  Object.freeze({ version: 1, id: "rsi_dip_limit", name: "RSI Dip Limit", description: "When RSI is weak, submit a limit-buy intent below the completed close.", defaults: DEFAULTS.rsi_dip_limit }),
-  Object.freeze({ version: 1, id: "trend_pullback", name: "Trend Pullback", description: "In a rising SMA trend, enter after a 1% pullback; exit when trend filter fails.", defaults: DEFAULTS.trend_pullback }),
-  Object.freeze({ version: 1, id: "breakout", name: "20/10 Breakout", description: "Enter above the prior 20-bar high; exit below the prior 10-bar low.", defaults: DEFAULTS.breakout }),
-  Object.freeze({ version: 1, id: "stop_loss_trend", name: "5% Stop-Loss Trend", description: "Enter in an SMA uptrend and exit at a 5% trailing close-based stop.", defaults: DEFAULTS.stop_loss_trend }),
+  Object.freeze({
+    version: 1,
+    id: "sma_crossover",
+    name: "SMA Crossover",
+    description: "Enter on fast SMA crossing above slow SMA; exit on reverse cross.",
+    defaults: DEFAULTS.sma_crossover,
+  }),
+  Object.freeze({
+    version: 1,
+    id: "rsi_reversion",
+    name: "RSI Reversion",
+    description: "Enter below RSI 35 and exit above RSI 60.",
+    defaults: DEFAULTS.rsi_reversion,
+  }),
+  Object.freeze({
+    version: 1,
+    id: "rsi_dip_limit",
+    name: "RSI Dip Limit",
+    description: "When RSI is weak, submit a limit-buy intent below the completed close.",
+    defaults: DEFAULTS.rsi_dip_limit,
+  }),
+  Object.freeze({
+    version: 1,
+    id: "trend_pullback",
+    name: "Trend Pullback",
+    description: "In a rising SMA trend, enter after a 1% pullback; exit when trend filter fails.",
+    defaults: DEFAULTS.trend_pullback,
+  }),
+  Object.freeze({
+    version: 1,
+    id: "breakout",
+    name: "20/10 Breakout",
+    description: "Enter above the prior 20-bar high; exit below the prior 10-bar low.",
+    defaults: DEFAULTS.breakout,
+  }),
+  Object.freeze({
+    version: 1,
+    id: "stop_loss_trend",
+    name: "5% Stop-Loss Trend",
+    description: "Enter in an SMA uptrend and exit at a 5% trailing close-based stop.",
+    defaults: DEFAULTS.stop_loss_trend,
+  }),
 ]);
 
 const STRATEGY_IDS = new Set(CLASSIC_STRATEGY_TEMPLATES.map((template) => template.id));
@@ -43,18 +79,31 @@ function normalizeCandles(candles) {
   return candles.map((candle, index) => {
     if (!candle || typeof candle !== "object") throw new TypeError(`candle[${index}] is invalid.`);
     const time = typeof candle.timestamp === "number" ? candle.timestamp : Date.parse(candle.timestamp);
-    if (!finite(time) || time <= previousTime) throw new RangeError("Candle timestamps must be valid and strictly increasing.");
+    if (!finite(time) || time <= previousTime)
+      throw new RangeError("Candle timestamps must be valid and strictly increasing.");
     previousTime = time;
     for (const field of ["open", "high", "low", "close"]) {
-      if (!finite(candle[field]) || candle[field] <= 0) throw new RangeError(`candle[${index}].${field} must be positive and finite.`);
+      if (!finite(candle[field]) || candle[field] <= 0)
+        throw new RangeError(`candle[${index}].${field} must be positive and finite.`);
     }
-    if (candle.high < Math.max(candle.open, candle.close) || candle.low > Math.min(candle.open, candle.close) || candle.low > candle.high) {
+    if (
+      candle.high < Math.max(candle.open, candle.close) ||
+      candle.low > Math.min(candle.open, candle.close) ||
+      candle.low > candle.high
+    ) {
       throw new RangeError(`candle[${index}] has inconsistent OHLC values.`);
     }
     if (candle.volume !== undefined && (!finite(candle.volume) || candle.volume < 0)) {
       throw new RangeError(`candle[${index}].volume must be finite and non-negative.`);
     }
-    return Object.freeze({ timestamp: candle.timestamp, open: candle.open, high: candle.high, low: candle.low, close: candle.close, volume: candle.volume ?? null });
+    return Object.freeze({
+      timestamp: candle.timestamp,
+      open: candle.open,
+      high: candle.high,
+      low: candle.low,
+      close: candle.close,
+      volume: candle.volume ?? null,
+    });
   });
 }
 function sma(values, period) {
@@ -70,13 +119,15 @@ function sma(values, period) {
 function rsi(values, period) {
   const out = Array(values.length).fill(null);
   for (let i = period; i < values.length; i += 1) {
-    let gains = 0, losses = 0;
+    let gains = 0,
+      losses = 0;
     for (let j = i - period + 1; j <= i; j += 1) {
       const change = values[j] - values[j - 1];
       if (change > 0) gains += change;
       else losses -= change;
     }
-    const averageGain = gains / period, averageLoss = losses / period;
+    const averageGain = gains / period,
+      averageLoss = losses / period;
     out[i] = averageLoss === 0 ? (averageGain === 0 ? 50 : 100) : 100 - 100 / (1 + averageGain / averageLoss);
   }
   return out;
@@ -96,23 +147,34 @@ function paramsFor(strategyId, supplied) {
     if (supplied !== undefined) throw new TypeError("params must be an object.");
   }
   if (strategyId === "sma_crossover") {
-    positiveInteger(params.fastPeriod, "fastPeriod"); positiveInteger(params.slowPeriod, "slowPeriod");
-    if (params.fastPeriod >= params.slowPeriod) throw new RangeError("fastPeriod must be less than slowPeriod.");
+    positiveInteger(params.fastPeriod, "fastPeriod");
+    positiveInteger(params.slowPeriod, "slowPeriod");
+    if (params.fastPeriod >= params.slowPeriod)
+      throw new RangeError("fastPeriod must be less than slowPeriod.");
   } else if (strategyId === "rsi_reversion") {
-    positiveInteger(params.period, "period"); fraction(params.entryBelow, "entryBelow", 99); fraction(params.exitAbove, "exitAbove", 100);
-    if (params.entryBelow >= params.exitAbove) throw new RangeError("RSI entry threshold must be below exit threshold.");
+    positiveInteger(params.period, "period");
+    fraction(params.entryBelow, "entryBelow", 99);
+    fraction(params.exitAbove, "exitAbove", 100);
+    if (params.entryBelow >= params.exitAbove)
+      throw new RangeError("RSI entry threshold must be below exit threshold.");
   } else if (strategyId === "rsi_dip_limit") {
-    positiveInteger(params.period, "period"); fraction(params.weakBelow, "weakBelow", 99);
+    positiveInteger(params.period, "period");
+    fraction(params.weakBelow, "weakBelow", 99);
     fraction(params.limitDiscount, "limitDiscount", 0.5);
-    if (!Number.isSafeInteger(params.expiryBars) || params.expiryBars < 1 || params.expiryBars > 100) throw new RangeError("expiryBars must be from 1 to 100.");
+    if (!Number.isSafeInteger(params.expiryBars) || params.expiryBars < 1 || params.expiryBars > 100)
+      throw new RangeError("expiryBars must be from 1 to 100.");
   } else if (strategyId === "trend_pullback") {
-    positiveInteger(params.fastPeriod, "fastPeriod"); positiveInteger(params.trendPeriod, "trendPeriod");
-    if (params.fastPeriod >= params.trendPeriod) throw new RangeError("fastPeriod must be less than trendPeriod.");
+    positiveInteger(params.fastPeriod, "fastPeriod");
+    positiveInteger(params.trendPeriod, "trendPeriod");
+    if (params.fastPeriod >= params.trendPeriod)
+      throw new RangeError("fastPeriod must be less than trendPeriod.");
     fraction(params.pullbackFraction, "pullbackFraction", 0.5);
   } else if (strategyId === "breakout") {
-    positiveInteger(params.entryLookback, "entryLookback"); positiveInteger(params.exitLookback, "exitLookback");
+    positiveInteger(params.entryLookback, "entryLookback");
+    positiveInteger(params.exitLookback, "exitLookback");
   } else if (strategyId === "stop_loss_trend") {
-    positiveInteger(params.trendPeriod, "trendPeriod"); fraction(params.stopFraction, "stopFraction", 0.5);
+    positiveInteger(params.trendPeriod, "trendPeriod");
+    fraction(params.stopFraction, "stopFraction", 0.5);
   }
   return Object.freeze(params);
 }
@@ -132,13 +194,28 @@ export function evaluateClassicStrategy({ strategyId, candles: inputCandles, par
   let entryPrice = null;
   let peakClose = null;
   let pendingLimitAt = null;
-  const emit = (index, action, reason, extra = {}) => signals.push(Object.freeze({
-    strategyId, candleIndex: index, timestamp: candles[index].timestamp, action, reason, ...extra,
-  }));
+  const emit = (index, action, reason, extra = {}) =>
+    signals.push(
+      Object.freeze({
+        strategyId,
+        candleIndex: index,
+        timestamp: candles[index].timestamp,
+        action,
+        reason,
+        ...extra,
+      }),
+    );
   let fast, slow, oscillator;
-  if (strategyId === "sma_crossover") { fast = sma(closes, params.fastPeriod); slow = sma(closes, params.slowPeriod); }
-  if (strategyId === "rsi_reversion" || strategyId === "rsi_dip_limit") oscillator = rsi(closes, params.period);
-  if (strategyId === "trend_pullback") { fast = sma(closes, params.fastPeriod); slow = sma(closes, params.trendPeriod); }
+  if (strategyId === "sma_crossover") {
+    fast = sma(closes, params.fastPeriod);
+    slow = sma(closes, params.slowPeriod);
+  }
+  if (strategyId === "rsi_reversion" || strategyId === "rsi_dip_limit")
+    oscillator = rsi(closes, params.period);
+  if (strategyId === "trend_pullback") {
+    fast = sma(closes, params.fastPeriod);
+    slow = sma(closes, params.trendPeriod);
+  }
   if (strategyId === "stop_loss_trend") slow = sma(closes, params.trendPeriod);
 
   for (let i = 1; i < candles.length; i += 1) {
@@ -147,38 +224,87 @@ export function evaluateClassicStrategy({ strategyId, candles: inputCandles, par
       if (fast[i - 1] !== null && slow[i - 1] !== null && fast[i] !== null && slow[i] !== null) {
         const crossedUp = fast[i - 1] <= slow[i - 1] && fast[i] > slow[i];
         const crossedDown = fast[i - 1] >= slow[i - 1] && fast[i] < slow[i];
-        if (!inPosition && crossedUp) { inPosition = true; entryPrice = close; emit(i, "enter_long", "sma_fast_crossed_above_slow", { referencePrice: close }); }
-        else if (inPosition && crossedDown) { inPosition = false; emit(i, "exit_long", "sma_fast_crossed_below_slow", { referencePrice: close }); entryPrice = null; }
+        if (!inPosition && crossedUp) {
+          inPosition = true;
+          entryPrice = close;
+          emit(i, "enter_long", "sma_fast_crossed_above_slow", { referencePrice: close });
+        } else if (inPosition && crossedDown) {
+          inPosition = false;
+          emit(i, "exit_long", "sma_fast_crossed_below_slow", { referencePrice: close });
+          entryPrice = null;
+        }
       }
     } else if (strategyId === "rsi_reversion") {
       const value = oscillator[i];
-      if (value !== null && !inPosition && value < params.entryBelow) { inPosition = true; entryPrice = close; emit(i, "enter_long", "rsi_below_entry_threshold", { rsi: value, referencePrice: close }); }
-      else if (value !== null && inPosition && value > params.exitAbove) { inPosition = false; emit(i, "exit_long", "rsi_above_exit_threshold", { rsi: value, referencePrice: close }); entryPrice = null; }
+      if (value !== null && !inPosition && value < params.entryBelow) {
+        inPosition = true;
+        entryPrice = close;
+        emit(i, "enter_long", "rsi_below_entry_threshold", { rsi: value, referencePrice: close });
+      } else if (value !== null && inPosition && value > params.exitAbove) {
+        inPosition = false;
+        emit(i, "exit_long", "rsi_above_exit_threshold", { rsi: value, referencePrice: close });
+        entryPrice = null;
+      }
     } else if (strategyId === "rsi_dip_limit") {
       const value = oscillator[i];
       if (pendingLimitAt !== null && i - pendingLimitAt > params.expiryBars) pendingLimitAt = null;
       if (value !== null && value < params.weakBelow && !inPosition && pendingLimitAt === null) {
         const limitPrice = close * (1 - params.limitDiscount);
         pendingLimitAt = i;
-        emit(i, "place_limit_buy", "rsi_weakness_limit_entry", { rsi: value, referenceClose: close, limitPrice, expiresAfterBars: params.expiryBars });
+        emit(i, "place_limit_buy", "rsi_weakness_limit_entry", {
+          rsi: value,
+          referenceClose: close,
+          limitPrice,
+          expiresAfterBars: params.expiryBars,
+        });
       }
     } else if (strategyId === "trend_pullback") {
       const uptrend = fast[i] !== null && slow[i] !== null && fast[i] > slow[i] && close > slow[i];
       const pullback = close <= candles[i - 1].close * (1 - params.pullbackFraction);
-      if (!inPosition && uptrend && pullback) { inPosition = true; entryPrice = close; emit(i, "enter_long", "uptrend_pullback", { referencePrice: close }); }
-      else if (inPosition && slow[i] !== null && close < slow[i]) { inPosition = false; emit(i, "exit_long", "trend_filter_lost", { referencePrice: close }); entryPrice = null; }
+      if (!inPosition && uptrend && pullback) {
+        inPosition = true;
+        entryPrice = close;
+        emit(i, "enter_long", "uptrend_pullback", { referencePrice: close });
+      } else if (inPosition && slow[i] !== null && close < slow[i]) {
+        inPosition = false;
+        emit(i, "exit_long", "trend_filter_lost", { referencePrice: close });
+        entryPrice = null;
+      }
     } else if (strategyId === "breakout") {
       const priorHigh = priorExtreme(candles, i, params.entryLookback, "high", "max");
       const priorLow = priorExtreme(candles, i, params.exitLookback, "low", "min");
-      if (!inPosition && priorHigh !== null && close > priorHigh) { inPosition = true; entryPrice = close; emit(i, "enter_long", "close_broke_prior_high", { breakoutLevel: priorHigh, referencePrice: close }); }
-      else if (inPosition && priorLow !== null && close < priorLow) { inPosition = false; emit(i, "exit_long", "close_broke_prior_exit_low", { exitLevel: priorLow, referencePrice: close }); entryPrice = null; }
+      if (!inPosition && priorHigh !== null && close > priorHigh) {
+        inPosition = true;
+        entryPrice = close;
+        emit(i, "enter_long", "close_broke_prior_high", { breakoutLevel: priorHigh, referencePrice: close });
+      } else if (inPosition && priorLow !== null && close < priorLow) {
+        inPosition = false;
+        emit(i, "exit_long", "close_broke_prior_exit_low", { exitLevel: priorLow, referencePrice: close });
+        entryPrice = null;
+      }
     } else if (strategyId === "stop_loss_trend") {
       const uptrend = slow[i] !== null && close > slow[i];
-      if (!inPosition && uptrend) { inPosition = true; entryPrice = close; peakClose = close; emit(i, "enter_long", "close_above_trend_average", { referencePrice: close, stopPrice: close * (1 - params.stopFraction) }); }
-      else if (inPosition) {
+      if (!inPosition && uptrend) {
+        inPosition = true;
+        entryPrice = close;
+        peakClose = close;
+        emit(i, "enter_long", "close_above_trend_average", {
+          referencePrice: close,
+          stopPrice: close * (1 - params.stopFraction),
+        });
+      } else if (inPosition) {
         peakClose = Math.max(peakClose, close);
         const stopPrice = peakClose * (1 - params.stopFraction);
-        if (close <= stopPrice) { inPosition = false; emit(i, "exit_long", "trailing_close_stop_triggered", { referencePrice: close, stopPrice, peakClose }); entryPrice = null; peakClose = null; }
+        if (close <= stopPrice) {
+          inPosition = false;
+          emit(i, "exit_long", "trailing_close_stop_triggered", {
+            referencePrice: close,
+            stopPrice,
+            peakClose,
+          });
+          entryPrice = null;
+          peakClose = null;
+        }
       }
     }
   }
@@ -186,7 +312,16 @@ export function evaluateClassicStrategy({ strategyId, candles: inputCandles, par
     strategyId,
     params,
     candlesEvaluated: candles.length,
-    warmupBars: strategyId === "sma_crossover" ? params.slowPeriod : strategyId === "rsi_reversion" || strategyId === "rsi_dip_limit" ? params.period + 1 : strategyId === "trend_pullback" ? params.trendPeriod : strategyId === "breakout" ? Math.max(params.entryLookback, params.exitLookback) + 1 : params.trendPeriod,
+    warmupBars:
+      strategyId === "sma_crossover"
+        ? params.slowPeriod
+        : strategyId === "rsi_reversion" || strategyId === "rsi_dip_limit"
+          ? params.period + 1
+          : strategyId === "trend_pullback"
+            ? params.trendPeriod
+            : strategyId === "breakout"
+              ? Math.max(params.entryLookback, params.exitLookback) + 1
+              : params.trendPeriod,
     signals: Object.freeze(signals),
     finalState: Object.freeze({ inPosition, entryPrice, peakClose, pendingLimitAt }),
     executionSemantics: "signal-after-completed-candle; earliest fill is a subsequent event",

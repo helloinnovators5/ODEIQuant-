@@ -2,22 +2,31 @@ function finite(value, label) {
   if (typeof value !== "number" || !Number.isFinite(value)) throw new TypeError(`${label} must be finite.`);
 }
 function validateCandleSeries(candles, targetPositions) {
-  if (!Array.isArray(candles) || candles.length < 2 || candles.length > 100_000 ||
-      !Array.isArray(targetPositions) || targetPositions.length !== candles.length) {
+  if (
+    !Array.isArray(candles) ||
+    candles.length < 2 ||
+    candles.length > 100_000 ||
+    !Array.isArray(targetPositions) ||
+    targetPositions.length !== candles.length
+  ) {
     throw new TypeError("At least two candles and an equal-length target-position series are required.");
   }
   let previous = -Infinity;
   candles.forEach((candle, index) => {
     if (!candle || typeof candle !== "object") throw new TypeError(`candles[${index}] is invalid.`);
     const timestamp = typeof candle.timestamp === "number" ? candle.timestamp : Date.parse(candle.timestamp);
-    if (!Number.isFinite(timestamp) || timestamp <= previous) throw new RangeError("Candle timestamps must be strictly increasing.");
+    if (!Number.isFinite(timestamp) || timestamp <= previous)
+      throw new RangeError("Candle timestamps must be strictly increasing.");
     previous = timestamp;
     for (const field of ["open", "high", "low", "close"]) {
       finite(candle[field], `candles[${index}].${field}`);
       if (candle[field] <= 0) throw new RangeError("OHLC prices must be positive.");
     }
-    if (candle.high < Math.max(candle.open, candle.close) ||
-        candle.low > Math.min(candle.open, candle.close) || candle.low > candle.high) {
+    if (
+      candle.high < Math.max(candle.open, candle.close) ||
+      candle.low > Math.min(candle.open, candle.close) ||
+      candle.low > candle.high
+    ) {
       throw new RangeError(`candles[${index}] has inconsistent OHLC values.`);
     }
   });
@@ -45,9 +54,17 @@ export function runCandleBacktest({
   slippageBps = 0,
 } = {}) {
   validateCandleSeries(candles, targetPositions);
-  for (const [value, label] of [[initialCapital, "initialCapital"], [feeBps, "feeBps"], [spreadBps, "spreadBps"], [slippageBps, "slippageBps"]]) finite(value, label);
+  for (const [value, label] of [
+    [initialCapital, "initialCapital"],
+    [feeBps, "feeBps"],
+    [spreadBps, "spreadBps"],
+    [slippageBps, "slippageBps"],
+  ])
+    finite(value, label);
   if (initialCapital <= 0 || [feeBps, spreadBps, slippageBps].some((value) => value < 0 || value > 10_000)) {
-    throw new RangeError("Capital must be positive and each cost basis-point value must be between 0 and 10000.");
+    throw new RangeError(
+      "Capital must be positive and each cost basis-point value must be between 0 and 10000.",
+    );
   }
   const costRate = (feeBps + spreadBps + slippageBps) / 10_000;
   const curve = [];
@@ -71,28 +88,32 @@ export function runCandleBacktest({
     const turnover = Math.abs(nextPosition - position);
     const costAmount = equityBeforeExecution * costRate * turnover;
     equity = equityBeforeExecution - costAmount;
-    if (!Number.isFinite(equity) || equity <= 0) throw new RangeError("Execution costs would make equity non-positive.");
+    if (!Number.isFinite(equity) || equity <= 0)
+      throw new RangeError("Execution costs would make equity non-positive.");
     if (turnover > 0) turnoverEvents += 1;
     totalCosts += costAmount;
 
     const intradayReturn = candle.close / candle.open - 1;
     const intradayPnl = nextPosition * intradayReturn;
     equity *= 1 + intradayPnl;
-    if (!Number.isFinite(equity) || equity <= 0) throw new RangeError("Intraday movement would make simulated equity non-positive.");
+    if (!Number.isFinite(equity) || equity <= 0)
+      throw new RangeError("Intraday movement would make simulated equity non-positive.");
     position = nextPosition;
     peak = Math.max(peak, equity);
-    curve.push(Object.freeze({
-      candleIndex: index,
-      timestamp: candle.timestamp,
-      appliedPosition: position,
-      pendingTargetPosition: targetPositions[index],
-      gapReturn,
-      intradayReturn,
-      turnover,
-      costAmount,
-      equity,
-      drawdown: equity / peak - 1,
-    }));
+    curve.push(
+      Object.freeze({
+        candleIndex: index,
+        timestamp: candle.timestamp,
+        appliedPosition: position,
+        pendingTargetPosition: targetPositions[index],
+        gapReturn,
+        intradayReturn,
+        turnover,
+        costAmount,
+        equity,
+        drawdown: equity / peak - 1,
+      }),
+    );
   }
 
   return Object.freeze({
@@ -103,7 +124,8 @@ export function runCandleBacktest({
     totalCosts,
     turnoverEvents,
     candles: candles.length,
-    executionSemantics: "close signal -> next candle open; carried exposure earns overnight gap; new exposure earns open-to-close",
+    executionSemantics:
+      "close signal -> next candle open; carried exposure earns overnight gap; new exposure earns open-to-close",
     equityCurve: Object.freeze(curve),
   });
 }
