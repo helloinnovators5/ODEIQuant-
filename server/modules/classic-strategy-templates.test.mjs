@@ -9,6 +9,7 @@ function candles(closes) {
 }
 describe("OQ-10/OQ-11 native classic strategy templates", () => {
   it("publishes all six versioned native strategy identifiers", () => {
+    expect(CLASSIC_STRATEGY_TEMPLATES.every((item) => item.version === 1)).toBe(true);
     expect(CLASSIC_STRATEGY_TEMPLATES.map((item) => item.id)).toEqual([
       "sma_crossover", "rsi_reversion", "rsi_dip_limit", "trend_pullback", "breakout", "stop_loss_trend",
     ]);
