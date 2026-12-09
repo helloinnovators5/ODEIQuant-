@@ -16,12 +16,12 @@ const DEFAULTS = Object.freeze({
 });
 
 export const CLASSIC_STRATEGY_TEMPLATES = Object.freeze([
-  Object.freeze({ id: "sma_crossover", name: "SMA Crossover", description: "Enter on fast SMA crossing above slow SMA; exit on reverse cross.", defaults: DEFAULTS.sma_crossover }),
-  Object.freeze({ id: "rsi_reversion", name: "RSI Reversion", description: "Enter below RSI 35 and exit above RSI 60.", defaults: DEFAULTS.rsi_reversion }),
-  Object.freeze({ id: "rsi_dip_limit", name: "RSI Dip Limit", description: "When RSI is weak, submit a limit-buy intent below the completed close.", defaults: DEFAULTS.rsi_dip_limit }),
-  Object.freeze({ id: "trend_pullback", name: "Trend Pullback", description: "In a rising SMA trend, enter after a 1% pullback; exit when trend filter fails.", defaults: DEFAULTS.trend_pullback }),
-  Object.freeze({ id: "breakout", name: "20/10 Breakout", description: "Enter above the prior 20-bar high; exit below the prior 10-bar low.", defaults: DEFAULTS.breakout }),
-  Object.freeze({ id: "stop_loss_trend", name: "5% Stop-Loss Trend", description: "Enter in an SMA uptrend and exit at a 5% trailing close-based stop.", defaults: DEFAULTS.stop_loss_trend }),
+  Object.freeze({ version: 1, id: "sma_crossover", name: "SMA Crossover", description: "Enter on fast SMA crossing above slow SMA; exit on reverse cross.", defaults: DEFAULTS.sma_crossover }),
+  Object.freeze({ version: 1, id: "rsi_reversion", name: "RSI Reversion", description: "Enter below RSI 35 and exit above RSI 60.", defaults: DEFAULTS.rsi_reversion }),
+  Object.freeze({ version: 1, id: "rsi_dip_limit", name: "RSI Dip Limit", description: "When RSI is weak, submit a limit-buy intent below the completed close.", defaults: DEFAULTS.rsi_dip_limit }),
+  Object.freeze({ version: 1, id: "trend_pullback", name: "Trend Pullback", description: "In a rising SMA trend, enter after a 1% pullback; exit when trend filter fails.", defaults: DEFAULTS.trend_pullback }),
+  Object.freeze({ version: 1, id: "breakout", name: "20/10 Breakout", description: "Enter above the prior 20-bar high; exit below the prior 10-bar low.", defaults: DEFAULTS.breakout }),
+  Object.freeze({ version: 1, id: "stop_loss_trend", name: "5% Stop-Loss Trend", description: "Enter in an SMA uptrend and exit at a 5% trailing close-based stop.", defaults: DEFAULTS.stop_loss_trend }),
 ]);
 
 const STRATEGY_IDS = new Set(CLASSIC_STRATEGY_TEMPLATES.map((template) => template.id));
