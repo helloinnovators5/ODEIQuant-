@@ -59,7 +59,12 @@ describe("OQ-08 factor and forecasting diagnostics", () => {
     expect(result.meanRankInformationCoefficient).toBeCloseTo(1, 12);
     expect(result.meanTopMinusBottomReturn).toBeCloseTo(0.08, 12);
     expect(result.meanExtremeBucketTurnover).toBe(0);
-    expect(result.periods[0].quantileReturns).toEqual([0.015, 0.035, 0.055, 0.075, 0.095]);
+    expect(result.periods[0].quantileReturns).toHaveLength(5);
+    expect(result.periods[0].quantileReturns[0]).toBeCloseTo(0.015, 12);
+    expect(result.periods[0].quantileReturns[1]).toBeCloseTo(0.035, 12);
+    expect(result.periods[0].quantileReturns[2]).toBeCloseTo(0.055, 12);
+    expect(result.periods[0].quantileReturns[3]).toBeCloseTo(0.075, 12);
+    expect(result.periods[0].quantileReturns[4]).toBeCloseTo(0.095, 12);
   });
 
   it("rejects duplicate instrument-date rows, invalid dates and undersized cross-sections", () => {
