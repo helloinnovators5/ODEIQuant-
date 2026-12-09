@@ -108,7 +108,7 @@ export function evaluateFactorResearch({ observations, quantiles = 5 }) {
       !Number.isFinite(row.factorValue) || !Number.isFinite(row.forwardReturn) ||
       row.forwardReturn <= -1
     ) throw new TypeError("Each factor row requires a date, instrument, finite factor and valid forward return.");
-    const key = `${row.date}| ${row.instrumentId}`;
+    const key = `${row.date}|${row.instrumentId}`;
     if (uniqueKeys.has(key)) throw new TypeError("Duplicate instrument/date factor observation.");
     uniqueKeys.add(key);
     if (!byDate.has(row.date)) byDate.set(row.date, []);
@@ -128,7 +128,7 @@ export function evaluateFactorResearch({ observations, quantiles = 5 }) {
     const informationCoefficient = pearsonCorrelation(factorRanks, returnRanks);
     const buckets = Array.from({ length: quantiles }, () => []);
     sorted.forEach((row, index) => buckets[Math.min(quantiles - 1, Math.floor(index * quantiles / sorted.length))].push(row));
-    const bucketReturns = buckets.map((bucket) => arithmeticMean(bucket.map((row) => row.forwardReturn)));
+    const bucketReturns = buckets.map((bucket) => bucket.reduce((sum, row) => sum + row.forwardReturn, 0) / bucket.length);
     const lower = new Set(buckets[0].map((row) => row.instrumentId));
     const upper = new Set(buckets[quantiles - 1].map((row) => row.instrumentId));
     let turnover = null;
