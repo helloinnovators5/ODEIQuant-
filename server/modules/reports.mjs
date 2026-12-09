@@ -495,11 +495,26 @@ const SELF_CHECKS = Object.freeze({
       periodsPerYear: 252,
     });
     const metrics = Object.keys(result).sort();
-    for (const required of ["annualizedSharpeRatio", "equityCurve", "finalEquity", "maxDrawdown"]) {
+    for (const required of [
+      "annualizedSharpeRatio", "annualizedSortinoRatio", "annualizedReturn",
+      "calmarRatio", "valueAtRisk95", "expectedShortfall95",
+      "meanAbsoluteExposure", "maximumAbsoluteExposure", "buyAndHoldReturn",
+      "excessReturnVsBuyAndHold", "equityCurve", "finalEquity", "maxDrawdown",
+    ]) {
       assertSelfCheck(metrics.includes(required), `the backtest omitted ${required}`);
     }
-    assertSelfCheck(Number.isFinite(result.maxDrawdown), "the backtest produced no finite drawdown");
-    return { metrics, periods: 4 };
+    assertSelfCheck(
+      Number.isFinite(result.maxDrawdown) &&
+        Number.isFinite(result.annualizedReturn) &&
+        Number.isFinite(result.valueAtRisk95) &&
+        Number.isFinite(result.expectedShortfall95),
+      "the backtest produced invalid performance or tail-risk metrics",
+    );
+    assertSelfCheck(
+      result.expectedShortfall95 <= result.valueAtRisk95,
+      "expected shortfall was not at least as adverse as VaR",
+    );
+    return { metrics, periods: 4, maxDrawdown: result.maxDrawdown };
   },
   "OQ-14": () => {
     const portfolio = paperTrading.createVirtualPortfolio({
