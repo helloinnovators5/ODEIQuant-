@@ -1,0 +1,18 @@
+# MongoDB append-only audit adapter
+
+`createMongoAuditWriter` provides the MongoDB counterpart to the transitional
+PostgreSQL audit writer.
+
+- Validates actor, action, target, outcome and request identity.
+- Redacts sensitive metadata keys and bounds depth, item count and encoded size.
+- Appends immutable event documents with generated IDs, UTC timestamps and a
+  schema version.
+- Supports a caller-owned MongoDB transaction session so audit insertion can
+  commit or roll back with the associated business mutation.
+- Exposes no update or delete methods.
+
+The adapter does not itself establish database-level immutability. Production
+MongoDB credentials must deny update/delete on the audit collection, and the
+collection validator and indexes must be installed before readiness. This
+adapter is not yet wired into `server/runtime.mjs`; the runtime still uses the
+transitional PostgreSQL adapter pending the full MongoDB control-plane migration.
