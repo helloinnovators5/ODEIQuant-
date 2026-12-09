@@ -59,13 +59,20 @@ function validateExperiment(input) {
   if (!Number.isSafeInteger(input.seed) || input.seed < 0 || input.seed > 2 ** 32 - 1) {
     throw new RangeError("Experiment seed must be an unsigned 32-bit integer.");
   }
-  if (!Array.isArray(input.sourceReferences) || input.sourceReferences.length < 1 ||
-      input.sourceReferences.length > 100) {
+  if (
+    !Array.isArray(input.sourceReferences) ||
+    input.sourceReferences.length < 1 ||
+    input.sourceReferences.length > 100
+  ) {
     throw new TypeError("One to 100 immutable source references are required.");
   }
   const sourceReferences = input.sourceReferences.map((reference) => {
-    if (typeof reference !== "string" || reference.length < 1 || reference.length > 2_048 ||
-        /[\u0000-\u001f\u007f]/.test(reference)) {
+    if (
+      typeof reference !== "string" ||
+      reference.length < 1 ||
+      reference.length > 2_048 ||
+      /[\u0000-\u001f\u007f]/.test(reference)
+    ) {
       throw new TypeError("Source references must be bounded non-empty strings.");
     }
     return reference;
