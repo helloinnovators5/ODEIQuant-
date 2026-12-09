@@ -277,10 +277,39 @@ const SELF_CHECKS = Object.freeze({
       Number.isFinite(fit.slope) && fit.slope > 0,
       "least squares did not fit the rising series",
     );
+    const factorRows = [];
+    for (const date of ["2026-12-08", "2026-12-09"]) {
+      for (let index = 1; index <= 10; index += 1) {
+        factorRows.push({
+          date,
+          instrumentId: `ASSET${String(index).padStart(2, "0")}`,
+          factorValue: index,
+          forwardReturn: index / 100,
+        });
+      }
+    }
+    const factor = researchStatistics.evaluateFactorResearch({ observations: factorRows });
+    const fdr = researchStatistics.benjaminiHochberg([0.01, 0.04, 0.8]);
+    const forecast = researchStatistics.compareForecastToNaive({
+      actual: [10, 12, 11, 15],
+      forecast: [10, 11.8, 11.2, 14.8],
+      naive: [10, 10, 10, 10],
+    });
+    assertSelfCheck(
+      factor.meanRankInformationCoefficient === 1 &&
+        factor.meanTopMinusBottomReturn > 0 &&
+        fdr.rejected[0] === true &&
+        forecast.forecastIsUseful === true,
+      "factor, multiple-testing or forecast baseline diagnostics regressed",
+    );
     return {
       slope: fit.slope,
       rSquared: fit.rSquared,
       mean: researchStatistics.arithmeticMean([1, 2, 3, 4]),
+      factorRankIc: factor.meanRankInformationCoefficient,
+      factorSpread: factor.meanTopMinusBottomReturn,
+      fdrRejected: fdr.rejected[0],
+      forecastBeatsNaive: forecast.forecastIsUseful,
     };
   },
   "OQ-09": () => {
