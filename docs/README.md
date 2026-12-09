@@ -11,6 +11,7 @@ This folder contains the source blueprint, requirement baselines and engineering
 - [Regime-aware autonomous trading controls](OQ_REGIME_AWARE_AUTONOMOUS_TRADING.md) — four-state regime routing, emergency risk policy, walk-forward and paper-trading acceptance gates.
 - [Paper trading and live-release qualification](OQ14_PAPER_RELEASE_QUALIFICATION.md) — five-year walk-forward, buy-and-hold, 30-day paper and Telegram alert evidence gates; never enables live execution.
 - [Advanced native strategy templates](OQ_ADVANCED_STRATEGY_TEMPLATES.md) — market making, grid/DCA and momentum rotation intent engines with strict bounds.
+- [OQ-09 Nightly research review](OQ09_NIGHTLY_RESEARCH_REVIEW.md) — at most three reproducible backtest improvements, MFA and two-approval pull-request workflow; no auto-deploy.
 - [OQ-09 Multi-model research council](OQ09_MULTI_MODEL_RESEARCH_COUNCIL.md) — provider-neutral advisory council, supported model identifiers and citation/review boundaries.
 - [OQ-11–OQ-16 Trading and Execution implementation](OQ11_OQ16_TRADING_EXECUTION_IMPLEMENTATION.md) — active build scope, safety invariants, changes in this delivery pass and remaining integration work for algorithmic trading, arbitrage, backtesting, paper trading, OMS and broker gateway.
 - [OQ-11–OQ-16 Cross-Module Execution Workflow](OQ11_OQ16_CROSS_MODULE_EXECUTION_WORKFLOW.md) — simulation-only orchestration connecting strategy intent, OQ-18 risk, idempotency, OQ-15 order lifecycle, OQ-14 paper fills and OQ-16 live-execution denial.
