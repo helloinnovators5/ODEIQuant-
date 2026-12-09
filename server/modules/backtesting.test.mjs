@@ -36,6 +36,15 @@ describe("OQ-13 deterministic signal backtesting", () => {
     });
     expect(result.maxDrawdown).toBeLessThan(0);
     expect(result.annualizedSharpeRatio).not.toBeNull();
+    expect(Number.isFinite(result.annualizedSortinoRatio)).toBe(true);
+    expect(Number.isFinite(result.annualizedReturn)).toBe(true);
+    expect(Number.isFinite(result.calmarRatio)).toBe(true);
+    expect(result.valueAtRisk95).toBeLessThanOrEqual(0);
+    expect(result.expectedShortfall95).toBeLessThanOrEqual(result.valueAtRisk95);
+    expect(result.meanAbsoluteExposure).toBe(1);
+    expect(result.maximumAbsoluteExposure).toBe(1);
+    expect(Number.isFinite(result.buyAndHoldReturn)).toBe(true);
+    expect(Number.isFinite(result.excessReturnVsBuyAndHold)).toBe(true);
     const flat = runSignalBacktest({
       periodReturns: [0, 0],
       targetPositions: [0, 0],
