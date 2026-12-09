@@ -1,29 +1,16 @@
+
 const POLICY_VERSION = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
-
 function finite(value, label) {
-  if (typeof value !== "number" || !Number.isFinite(value)) {
-    throw new TypeError(`${label} must be a finite number.`);
-  }
-  return value;
+  if (typeof value !== "number" || !Number.isFinite(value)) throw new TypeError(`${label} must be a finite number.`);
 }
-
-/**
- * Evaluate a proposed exposure against independent, explicit risk limits.
- * Missing, malformed or breached controls deny the proposal; this function
- * never places or routes orders.
- */
+/** Evaluate a proposal against independent, explicit risk limits. */
 export function evaluateRiskProposal(input) {
-  if (!input || typeof input !== "object" || Array.isArray(input)) {
-    throw new TypeError("A risk proposal is required.");
-  }
+  if (!input || typeof input !== "object" || Array.isArray(input)) throw new TypeError("A risk proposal is required.");
   const policyVersion = input.policyVersion;
-  if (typeof policyVersion !== "string" || !POLICY_VERSION.test(policyVersion)) {
-    throw new TypeError("A valid risk policy version is required.");
-  }
+  if (typeof policyVersion !== "string" || !POLICY_VERSION.test(policyVersion)) throw new TypeError("A valid risk policy version is required.");
   for (const key of ["accountEnabled", "strategyEnabled", "killSwitchActive"]) {
     if (typeof input[key] !== "boolean") throw new TypeError(`${key} must be explicitly boolean.`);
   }
-
   const currentExposure = finite(input.currentExposure, "currentExposure");
   const proposedExposure = finite(input.proposedExposure, "proposedExposure");
   const maxAbsoluteExposure = finite(input.maxAbsoluteExposure, "maxAbsoluteExposure");
@@ -33,24 +20,11 @@ export function evaluateRiskProposal(input) {
   const maxDrawdown = finite(input.maxDrawdown, "maxDrawdown");
   const marketDataAgeMs = finite(input.marketDataAgeMs, "marketDataAgeMs");
   const maxMarketDataAgeMs = finite(input.maxMarketDataAgeMs, "maxMarketDataAgeMs");
-
-  if (
-    maxAbsoluteExposure <= 0 ||
-    maxDailyLoss <= 0 ||
-    maxDrawdown <= 0 ||
-    maxDrawdown > 1 ||
-    dailyLoss < 0 ||
-    drawdown < 0 ||
-    drawdown > 1 ||
-    marketDataAgeMs < 0 ||
-    maxMarketDataAgeMs < 0 ||
-    !Number.isSafeInteger(marketDataAgeMs) ||
-    !Number.isSafeInteger(maxMarketDataAgeMs) ||
-    maxMarketDataAgeMs > 86_400_000
-  ) {
+  if (maxAbsoluteExposure <= 0 || maxDailyLoss <= 0 || maxDrawdown <= 0 || maxDrawdown > 1 ||
+      dailyLoss < 0 || drawdown < 0 || drawdown > 1 || marketDataAgeMs < 0 || maxMarketDataAgeMs < 0 ||
+      !Number.isSafeInteger(marketDataAgeMs) || !Number.isSafeInteger(maxMarketDataAgeMs) || maxMarketDataAgeMs > 86_400_000) {
     throw new RangeError("Risk policy limits or observed risk values are outside valid bounds.");
   }
-
   const reasons = [];
   if (!input.accountEnabled) reasons.push("account_disabled");
   if (!input.strategyEnabled) reasons.push("strategy_disabled");
@@ -59,17 +33,59 @@ export function evaluateRiskProposal(input) {
   if (Math.abs(proposedExposure) > maxAbsoluteExposure) reasons.push("absolute_exposure_limit");
   if (dailyLoss >= maxDailyLoss) reasons.push("daily_loss_limit");
   if (drawdown >= maxDrawdown) reasons.push("drawdown_limit");
-
+  return Object.freeze({ allowed: reasons.length === 0, policyVersion, reasons: Object.freeze(reasons),
+    observed: Object.freeze({ currentExposure, proposedExposure, dailyLoss, drawdown, marketDataAgeMs }) });
+}
+/** Strict OQ-18 gate: <=15% drawdown, <=3% daily loss, <=3 positions and a stop on entries. */
+export function evaluateAutonomousRiskGate(input) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) throw new TypeError("An autonomous risk proposal is required.");
+  const dailyLossFraction = finite(input.dailyLossFraction, "dailyLossFraction");
+  const openPositions = input.openPositions;
+  const maxOpenPositions = input.maxOpenPositions ?? 3;
+  if (!Number.isSafeInteger(openPositions) || openPositions < 0 || !Number.isSafeInteger(maxOpenPositions) ||
+      maxOpenPositions < 1 || maxOpenPositions > 3) throw new RangeError("Open positions must be integers and the configured maximum cannot exceed three.");
+  if (typeof input.stopAttached !== "boolean") throw new TypeError("stopAttached must be explicitly boolean.");
+  if (typeof input.emergencyStopLatched !== "boolean") throw new TypeError("emergencyStopLatched must be explicitly boolean.");
+  if (dailyLossFraction < 0 || dailyLossFraction > 1) throw new RangeError("dailyLossFraction must be between zero and one.");
+  const policy = input.policy ?? {};
+  const maxDailyLossFraction = policy.maxDailyLossFraction ?? 0.03;
+  const maxDrawdown = policy.maxDrawdown ?? 0.15;
+  finite(maxDailyLossFraction, "policy.maxDailyLossFraction"); finite(maxDrawdown, "policy.maxDrawdown");
+  if (maxDailyLossFraction <= 0 || maxDailyLossFraction > 0.03 || maxDrawdown <= 0 || maxDrawdown > 0.15) {
+    throw new RangeError("Autonomous risk limits may not exceed 3% daily loss or 15% drawdown.");
+  }
+  const base = evaluateRiskProposal({ ...input, maxDrawdown });
+  const reasons = [...base.reasons];
+  if (dailyLossFraction >= maxDailyLossFraction) reasons.push("autonomous_daily_loss_limit");
+  if (openPositions >= maxOpenPositions && input.proposedExposure !== input.currentExposure) reasons.push("open_position_limit");
+  if (input.proposedExposure > input.currentExposure && !input.stopAttached) reasons.push("protective_stop_missing");
+  if (input.emergencyStopLatched) reasons.push("emergency_stop_latched");
+  return Object.freeze({ allowed: reasons.length === 0, policyVersion: base.policyVersion,
+    reasons: Object.freeze([...new Set(reasons)]),
+    observed: Object.freeze({ ...base.observed, dailyLossFraction, openPositions, maxOpenPositions, stopAttached: input.stopAttached }),
+    limits: Object.freeze({ maxDrawdown, maxDailyLossFraction, maxOpenPositions }) });
+}
+/** In-memory latch for tests/paper only; production requires durable transactional state. */
+export function createEmergencyStopLatch({ maxDrawdown = 0.15, maxDailyLossFraction = 0.03 } = {}) {
+  if (!Number.isFinite(maxDrawdown) || maxDrawdown <= 0 || maxDrawdown > 0.15 ||
+      !Number.isFinite(maxDailyLossFraction) || maxDailyLossFraction <= 0 || maxDailyLossFraction > 0.03) {
+    throw new RangeError("Emergency limits may not exceed 15% drawdown or 3% daily loss.");
+  }
+  let latched = false; let reason = null;
   return Object.freeze({
-    allowed: reasons.length === 0,
-    policyVersion,
-    reasons: Object.freeze(reasons),
-    observed: Object.freeze({
-      currentExposure,
-      proposedExposure,
-      dailyLoss,
-      drawdown,
-      marketDataAgeMs,
-    }),
+    observe({ drawdown, dailyLossFraction } = {}) {
+      finite(drawdown, "drawdown"); finite(dailyLossFraction, "dailyLossFraction");
+      if (drawdown < 0 || drawdown > 1 || dailyLossFraction < 0 || dailyLossFraction > 1) throw new RangeError("Observed loss values must be between zero and one.");
+      if (drawdown >= maxDrawdown) { latched = true; reason = "drawdown_limit"; }
+      if (dailyLossFraction >= maxDailyLossFraction) { latched = true; reason = "daily_loss_limit"; }
+      return Object.freeze({ latched, reason });
+    },
+    restart({ manualConfirmation, drawdown, dailyLossFraction } = {}) {
+      if (manualConfirmation !== true) return Object.freeze({ restarted: false, reason: "manual_confirmation_required" });
+      finite(drawdown, "drawdown"); finite(dailyLossFraction, "dailyLossFraction");
+      if (drawdown >= maxDrawdown || dailyLossFraction >= maxDailyLossFraction) return Object.freeze({ restarted: false, reason: "risk_limits_still_breached" });
+      latched = false; reason = null; return Object.freeze({ restarted: true, reason: null });
+    },
+    status() { return Object.freeze({ latched, reason }); },
   });
 }
