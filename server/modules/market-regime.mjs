@@ -1,4 +1,3 @@
-
 const REGIMES = new Set(["calm", "ranging", "nervous", "free_fall"]);
 const STRATEGY_ROUTING = Object.freeze({
   calm: Object.freeze(["sma_crossover", "trend_pullback", "breakout"]),
@@ -19,13 +18,18 @@ function validateCandles(candles) {
     const candle = candles[i];
     if (!candle || typeof candle !== "object") throw new TypeError(`candles[${i}] is invalid.`);
     const timestamp = typeof candle.timestamp === "number" ? candle.timestamp : Date.parse(candle.timestamp);
-    if (!Number.isFinite(timestamp) || timestamp <= previous) throw new RangeError("Candle timestamps must be strictly increasing.");
+    if (!Number.isFinite(timestamp) || timestamp <= previous)
+      throw new RangeError("Candle timestamps must be strictly increasing.");
     previous = timestamp;
     for (const key of ["open", "high", "low", "close"]) {
       finite(candle[key], `candles[${i}].${key}`);
       if (candle[key] <= 0) throw new RangeError("OHLC prices must be positive.");
     }
-    if (candle.high < Math.max(candle.open, candle.close) || candle.low > Math.min(candle.open, candle.close) || candle.low > candle.high) {
+    if (
+      candle.high < Math.max(candle.open, candle.close) ||
+      candle.low > Math.min(candle.open, candle.close) ||
+      candle.low > candle.high
+    ) {
       throw new RangeError(`candles[${i}] has inconsistent OHLC values.`);
     }
   }
@@ -39,9 +43,12 @@ function classifyWindow(window, thresholds) {
   const drawdown = closes[closes.length - 1] / peak - 1;
   const trendReturn = closes[closes.length - 1] / closes[0] - 1;
   const rangePct = (Math.max(...closes) - Math.min(...closes)) / closes[0];
-  if (trendReturn <= -thresholds.freeFallReturn || drawdown <= -thresholds.freeFallDrawdown) return { regime: "free_fall", volatility, drawdown, trendReturn, rangePct };
-  if (volatility >= thresholds.nervousVolatility) return { regime: "nervous", volatility, drawdown, trendReturn, rangePct };
-  if (Math.abs(trendReturn) <= thresholds.rangingTrendAbs && rangePct <= thresholds.rangingRangePct) return { regime: "ranging", volatility, drawdown, trendReturn, rangePct };
+  if (trendReturn <= -thresholds.freeFallReturn || drawdown <= -thresholds.freeFallDrawdown)
+    return { regime: "free_fall", volatility, drawdown, trendReturn, rangePct };
+  if (volatility >= thresholds.nervousVolatility)
+    return { regime: "nervous", volatility, drawdown, trendReturn, rangePct };
+  if (Math.abs(trendReturn) <= thresholds.rangingTrendAbs && rangePct <= thresholds.rangingRangePct)
+    return { regime: "ranging", volatility, drawdown, trendReturn, rangePct };
   return { regime: "calm", volatility, drawdown, trendReturn, rangePct };
 }
 /**
@@ -83,24 +90,31 @@ export function classifyMarketRegimes({
     const confirmed = candidateBars >= confirmationBars;
     if (confirmed) activeRegime = candidateRegime;
     const routedRegime = activeRegime;
-    observations.push(Object.freeze({
-      candleIndex: index,
-      timestamp: candles[index].timestamp,
-      rawRegime: metrics.regime,
-      activeRegime: routedRegime,
-      candidateBars,
-      confirmed: routedRegime !== null,
-      metrics: Object.freeze({
-        volatility: metrics.volatility,
-        drawdown: metrics.drawdown,
-        trendReturn: metrics.trendReturn,
-        rangePct: metrics.rangePct,
+    observations.push(
+      Object.freeze({
+        candleIndex: index,
+        timestamp: candles[index].timestamp,
+        rawRegime: metrics.regime,
+        activeRegime: routedRegime,
+        candidateBars,
+        confirmed: routedRegime !== null,
+        metrics: Object.freeze({
+          volatility: metrics.volatility,
+          drawdown: metrics.drawdown,
+          trendReturn: metrics.trendReturn,
+          rangePct: metrics.rangePct,
+        }),
+        permittedStrategies: Object.freeze(routedRegime ? [...STRATEGY_ROUTING[routedRegime]] : []),
+        entryPolicy:
+          routedRegime === "calm" || routedRegime === "ranging"
+            ? "strategy_entries_subject_to_risk"
+            : routedRegime === "nervous"
+              ? "risk_reduction_only"
+              : routedRegime === "free_fall"
+                ? "exit_only"
+                : "no_new_entries",
       }),
-      permittedStrategies: Object.freeze(routedRegime ? [...STRATEGY_ROUTING[routedRegime]] : []),
-      entryPolicy: routedRegime === "calm" || routedRegime === "ranging" ? "strategy_entries_subject_to_risk" :
-        routedRegime === "nervous" ? "risk_reduction_only" :
-        routedRegime === "free_fall" ? "exit_only" : "no_new_entries",
-    }));
+    );
   }
   return Object.freeze({
     confirmationBars,

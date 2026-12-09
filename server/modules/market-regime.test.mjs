@@ -1,9 +1,12 @@
-
 import { describe, expect, it } from "vitest";
 import { classifyMarketRegimes, isKnownMarketRegime } from "./market-regime.mjs";
 function series(closes) {
   return closes.map((close, index) => ({
-    timestamp: index + 1, open: close, high: close * 1.01, low: close * 0.99, close,
+    timestamp: index + 1,
+    open: close,
+    high: close * 1.01,
+    low: close * 0.99,
+    close,
   }));
 }
 describe("OQ-05/OQ-11 confirmed market regime routing", () => {
@@ -24,7 +27,7 @@ describe("OQ-05/OQ-11 confirmed market regime routing", () => {
     expect(result.latest.permittedStrategies).toEqual(["rsi_reversion", "rsi_dip_limit"]);
   });
   it("routes a sustained crash to exit-only and no entry strategies", () => {
-    const closes = Array.from({ length: 40 }, (_, i) => i < 22 ? 100 : 100 * (0.94 ** (i - 21)));
+    const closes = Array.from({ length: 40 }, (_, i) => (i < 22 ? 100 : 100 * 0.94 ** (i - 21)));
     const result = classifyMarketRegimes({ candles: series(closes) });
     expect(result.latest.activeRegime).toBe("free_fall");
     expect(result.latest.entryPolicy).toBe("exit_only");
@@ -32,7 +35,12 @@ describe("OQ-05/OQ-11 confirmed market regime routing", () => {
   });
   it("rejects malformed candles and invalid confirmation settings", () => {
     expect(() => classifyMarketRegimes({ candles: series([100, 101]) })).toThrow(/At least 22/);
-    expect(() => classifyMarketRegimes({ candles: series(Array.from({ length: 25 }, (_, i) => 100 + i)), confirmationBars: 0 })).toThrow(/confirmationBars/);
+    expect(() =>
+      classifyMarketRegimes({
+        candles: series(Array.from({ length: 25 }, (_, i) => 100 + i)),
+        confirmationBars: 0,
+      }),
+    ).toThrow(/confirmationBars/);
     expect(isKnownMarketRegime("free_fall")).toBe(true);
     expect(isKnownMarketRegime("bullish")).toBe(false);
   });

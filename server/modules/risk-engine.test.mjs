@@ -1,17 +1,50 @@
-
 import { describe, expect, it } from "vitest";
-import { createEmergencyStopLatch, evaluateAutonomousRiskGate, evaluateRiskProposal } from "./risk-engine.mjs";
+import {
+  createEmergencyStopLatch,
+  evaluateAutonomousRiskGate,
+  evaluateRiskProposal,
+} from "./risk-engine.mjs";
 const base = {
-  policyVersion: "risk-v1", accountEnabled: true, strategyEnabled: true, killSwitchActive: false,
-  currentExposure: 0.2, proposedExposure: 0.3, maxAbsoluteExposure: 1, dailyLoss: 10, maxDailyLoss: 100,
-  drawdown: 0.05, maxDrawdown: 0.2, marketDataAgeMs: 500, maxMarketDataAgeMs: 2_000,
+  policyVersion: "risk-v1",
+  accountEnabled: true,
+  strategyEnabled: true,
+  killSwitchActive: false,
+  currentExposure: 0.2,
+  proposedExposure: 0.3,
+  maxAbsoluteExposure: 1,
+  dailyLoss: 10,
+  maxDailyLoss: 100,
+  drawdown: 0.05,
+  maxDrawdown: 0.2,
+  marketDataAgeMs: 500,
+  maxMarketDataAgeMs: 2_000,
 };
 describe("OQ-18 independent fail-closed risk evaluation", () => {
-  it("allows only a proposal within every explicit risk limit", () => expect(evaluateRiskProposal(base)).toMatchObject({ allowed: true, reasons: [] }));
+  it("allows only a proposal within every explicit risk limit", () =>
+    expect(evaluateRiskProposal(base)).toMatchObject({ allowed: true, reasons: [] }));
   it("denies on kill switch, disabled account/strategy, stale data and breached limits", () => {
-    const result = evaluateRiskProposal({ ...base, accountEnabled: false, strategyEnabled: false, killSwitchActive: true, marketDataAgeMs: 3_000, proposedExposure: 1.1, dailyLoss: 100, drawdown: 0.2 });
+    const result = evaluateRiskProposal({
+      ...base,
+      accountEnabled: false,
+      strategyEnabled: false,
+      killSwitchActive: true,
+      marketDataAgeMs: 3_000,
+      proposedExposure: 1.1,
+      dailyLoss: 100,
+      drawdown: 0.2,
+    });
     expect(result.allowed).toBe(false);
-    expect(result.reasons).toEqual(expect.arrayContaining(["account_disabled", "strategy_disabled", "kill_switch_active", "market_data_stale", "absolute_exposure_limit", "daily_loss_limit", "drawdown_limit"]));
+    expect(result.reasons).toEqual(
+      expect.arrayContaining([
+        "account_disabled",
+        "strategy_disabled",
+        "kill_switch_active",
+        "market_data_stale",
+        "absolute_exposure_limit",
+        "daily_loss_limit",
+        "drawdown_limit",
+      ]),
+    );
   });
   it("fails closed on missing or invalid controls", () => {
     const { killSwitchActive, ...missingSwitch } = base;
@@ -25,33 +58,70 @@ describe("OQ-18 independent fail-closed risk evaluation", () => {
     expect(evaluateRiskProposal({ ...base, drawdown: 0.2 }).reasons).toContain("drawdown_limit");
   });
 });
-const autonomous = { ...base, dailyLoss: 0, drawdown: 0.02, maxDrawdown: 0.15, dailyLossFraction: 0.01,
-  openPositions: 1, maxOpenPositions: 3, stopAttached: true, emergencyStopLatched: false };
+const autonomous = {
+  ...base,
+  dailyLoss: 0,
+  drawdown: 0.02,
+  maxDrawdown: 0.15,
+  dailyLossFraction: 0.01,
+  openPositions: 1,
+  maxOpenPositions: 3,
+  stopAttached: true,
+  emergencyStopLatched: false,
+};
 describe("OQ-18 autonomous emergency risk gate", () => {
   it("enforces 15% drawdown, 3% daily loss and three-position ceiling", () => {
     expect(evaluateAutonomousRiskGate(autonomous).allowed).toBe(true);
     expect(evaluateAutonomousRiskGate({ ...autonomous, drawdown: 0.15 }).reasons).toContain("drawdown_limit");
-    expect(evaluateAutonomousRiskGate({ ...autonomous, dailyLossFraction: 0.03 }).reasons).toContain("autonomous_daily_loss_limit");
-    expect(evaluateAutonomousRiskGate({ ...autonomous, openPositions: 3 }).reasons).toContain("open_position_limit");
+    expect(evaluateAutonomousRiskGate({ ...autonomous, dailyLossFraction: 0.03 }).reasons).toContain(
+      "autonomous_daily_loss_limit",
+    );
+    expect(evaluateAutonomousRiskGate({ ...autonomous, openPositions: 3 }).reasons).toContain(
+      "open_position_limit",
+    );
   });
-  it("requires a protective stop on increasing exposure", () => expect(evaluateAutonomousRiskGate({ ...autonomous, stopAttached: false }).reasons).toContain("protective_stop_missing"));
+  it("requires a protective stop on increasing exposure", () =>
+    expect(evaluateAutonomousRiskGate({ ...autonomous, stopAttached: false }).reasons).toContain(
+      "protective_stop_missing",
+    ));
   it("permits risk-reducing exits when all three position slots are occupied", () => {
-    const result = evaluateAutonomousRiskGate({ ...autonomous, currentExposure: 1, proposedExposure: 0.5, openPositions: 3, stopAttached: false });
+    const result = evaluateAutonomousRiskGate({
+      ...autonomous,
+      currentExposure: 1,
+      proposedExposure: 0.5,
+      openPositions: 3,
+      stopAttached: false,
+    });
     expect(result.allowed).toBe(true);
   });
   it("requires a protective stop for increased absolute short exposure", () => {
-    const result = evaluateAutonomousRiskGate({ ...autonomous, currentExposure: -0.2, proposedExposure: -0.4, stopAttached: false });
+    const result = evaluateAutonomousRiskGate({
+      ...autonomous,
+      currentExposure: -0.2,
+      proposedExposure: -0.4,
+      stopAttached: false,
+    });
     expect(result.reasons).toContain("protective_stop_missing");
   });
   it("latches after breach and restarts only with explicit manual confirmation after recovery", () => {
     const latch = createEmergencyStopLatch();
     expect(latch.observe({ drawdown: 0.15, dailyLossFraction: 0 }).latched).toBe(true);
-    expect(latch.restart({ manualConfirmation: false, drawdown: 0, dailyLossFraction: 0 }).restarted).toBe(false);
-    expect(latch.restart({ manualConfirmation: true, drawdown: 0.15, dailyLossFraction: 0 }).restarted).toBe(false);
-    expect(latch.restart({ manualConfirmation: true, drawdown: 0.02, dailyLossFraction: 0.01 }).restarted).toBe(true);
+    expect(latch.restart({ manualConfirmation: false, drawdown: 0, dailyLossFraction: 0 }).restarted).toBe(
+      false,
+    );
+    expect(latch.restart({ manualConfirmation: true, drawdown: 0.15, dailyLossFraction: 0 }).restarted).toBe(
+      false,
+    );
+    expect(
+      latch.restart({ manualConfirmation: true, drawdown: 0.02, dailyLossFraction: 0.01 }).restarted,
+    ).toBe(true);
   });
   it("prevents weakening the hard upper bounds", () => {
-    expect(() => evaluateAutonomousRiskGate({ ...autonomous, policy: { maxDrawdown: 0.2 } })).toThrow(/may not exceed/);
-    expect(() => evaluateAutonomousRiskGate({ ...autonomous, maxOpenPositions: 4 })).toThrow(/cannot exceed three/);
+    expect(() => evaluateAutonomousRiskGate({ ...autonomous, policy: { maxDrawdown: 0.2 } })).toThrow(
+      /may not exceed/,
+    );
+    expect(() => evaluateAutonomousRiskGate({ ...autonomous, maxOpenPositions: 4 })).toThrow(
+      /cannot exceed three/,
+    );
   });
 });
