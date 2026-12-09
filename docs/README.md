@@ -8,6 +8,7 @@ This folder contains the source blueprint, requirement baselines and engineering
 - [Master requirements and acceptance traceability](REQUIREMENTS_TRACEABILITY_MASTER.md) — original platform scope, OQ-01–OQ-24 acceptance criteria, Version 2.0 MAC/MAD controls, security invariants and delivery gates.
 - [Current implementation status](IMPLEMENTATION_STATUS.md) — repository-verified status of MAC, MAD, infrastructure foundations, OQ-01–OQ-24, CI evidence and outstanding integrations.
 - [Open-source trading stack assessment](OPEN_SOURCE_TRADING_STACK_ASSESSMENT.md) — repository, licence, runtime and security review of the supplied AI research, data, backtesting, execution and agent projects.
+- [Quant research capability implementation register](QUANT_RESEARCH_CAPABILITY_IMPLEMENTATION.md) — complete 13-group capability matrix, OQ mapping, acceptance contract, factor/forecast diagnostics and remaining production integrations.
 - [Regime-aware autonomous trading controls](OQ_REGIME_AWARE_AUTONOMOUS_TRADING.md) — four-state regime routing, emergency risk policy, walk-forward and paper-trading acceptance gates.
 - [Paper trading and live-release qualification](OQ14_PAPER_RELEASE_QUALIFICATION.md) — five-year walk-forward, buy-and-hold, 30-day paper and Telegram alert evidence gates; never enables live execution.
 - [Advanced native strategy templates](OQ_ADVANCED_STRATEGY_TEMPLATES.md) — market making, grid/DCA and momentum rotation intent engines with strict bounds.

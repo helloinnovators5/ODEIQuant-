@@ -71,3 +71,180 @@ export function ordinaryLeastSquares(x, y) {
     rSquared: correlation === null ? null : correlation ** 2,
   });
 }
+
+function meanNonEmpty(values) {
+  if (!Array.isArray(values) || values.length === 0) return null;
+  return values.reduce((sum, value) => sum + value, 0) / values.length;
+}
+
+function averageRanks(values) {
+  const ordered = values.map((value, index) => ({ value, index })).sort((a, b) => a.value - b.value);
+  const ranks = Array(values.length);
+  for (let start = 0; start < ordered.length; ) {
+    let end = start + 1;
+    while (end < ordered.length && ordered[end].value === ordered[start].value) end += 1;
+    const rank = (start + 1 + end) / 2;
+    for (let index = start; index < end; index += 1) ranks[ordered[index].index] = rank;
+    start = end;
+  }
+  return ranks;
+}
+
+/**
+ * Cross-sectional factor diagnostics. Each row is one instrument at one
+ * observation date and carries a forward return that must have been computed
+ * strictly after that date. The caller is responsible for point-in-time
+ * universe construction and non-overlapping label horizons.
+ */
+export function evaluateFactorResearch({ observations, quantiles = 5 }) {
+  if (!Array.isArray(observations) || observations.length < 4 || observations.length > 1_000_000) {
+    throw new RangeError("Factor observations must contain between 4 and 1,000,000 rows.");
+  }
+  if (!Number.isSafeInteger(quantiles) || quantiles < 2 || quantiles > 10) {
+    throw new RangeError("quantiles must be an integer between 2 and 10.");
+  }
+  const uniqueKeys = new Set();
+  const byDate = new Map();
+  for (const row of observations) {
+    if (
+      !row ||
+      typeof row !== "object" ||
+      typeof row.date !== "string" ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(row.date) ||
+      typeof row.instrumentId !== "string" ||
+      !/^[A-Z0-9][A-Z0-9._:/-]{0,63}$/.test(row.instrumentId) ||
+      !Number.isFinite(row.factorValue) ||
+      !Number.isFinite(row.forwardReturn) ||
+      row.forwardReturn <= -1
+    )
+      throw new TypeError(
+        "Each factor row requires a date, instrument, finite factor and valid forward return.",
+      );
+    const key = `${row.date}|${row.instrumentId}`;
+    if (uniqueKeys.has(key)) throw new TypeError("Duplicate instrument/date factor observation.");
+    uniqueKeys.add(key);
+    if (!byDate.has(row.date)) byDate.set(row.date, []);
+    byDate.get(row.date).push(row);
+  }
+
+  const periods = [...byDate.entries()].sort(([a], [b]) => a.localeCompare(b));
+  const periodResults = [];
+  let previousExtremes = null;
+  let turnoverTotal = 0;
+  let turnoverPeriods = 0;
+  for (const [date, rows] of periods) {
+    if (rows.length < quantiles) continue;
+    const sorted = [...rows].sort(
+      (a, b) => a.factorValue - b.factorValue || a.instrumentId.localeCompare(b.instrumentId),
+    );
+    const factorRanks = averageRanks(rows.map((row) => row.factorValue));
+    const returnRanks = averageRanks(rows.map((row) => row.forwardReturn));
+    const informationCoefficient = pearsonCorrelation(factorRanks, returnRanks);
+    const buckets = Array.from({ length: quantiles }, () => []);
+    for (let index = 0; index < sorted.length; index += 1) {
+      const bucketIndex = Math.min(quantiles - 1, Math.floor((index * quantiles) / sorted.length));
+      buckets[bucketIndex].push(sorted[index]);
+    }
+    const bucketReturns = buckets.map(
+      (bucket) => bucket.reduce((sum, row) => sum + row.forwardReturn, 0) / bucket.length,
+    );
+    const lower = new Set(buckets[0].map((row) => row.instrumentId));
+    const upper = new Set(buckets[quantiles - 1].map((row) => row.instrumentId));
+    let turnover = null;
+    if (previousExtremes) {
+      const changed =
+        [...lower].filter((id) => !previousExtremes.lower.has(id)).length +
+        [...upper].filter((id) => !previousExtremes.upper.has(id)).length;
+      turnover = changed / (lower.size + upper.size);
+      turnoverTotal += turnover;
+      turnoverPeriods += 1;
+    }
+    previousExtremes = { lower, upper };
+    periodResults.push(
+      Object.freeze({
+        date,
+        observations: rows.length,
+        informationCoefficient,
+        rankInformationCoefficient: informationCoefficient,
+        quantileReturns: Object.freeze(bucketReturns),
+        topMinusBottomReturn: bucketReturns[quantiles - 1] - bucketReturns[0],
+        extremeBucketTurnover: turnover,
+      }),
+    );
+  }
+  if (periodResults.length === 0)
+    throw new RangeError("No date has enough instruments to form factor quantiles.");
+  const validIcs = periodResults.map((period) => period.rankInformationCoefficient).filter(Number.isFinite);
+  return Object.freeze({
+    quantiles,
+    periods: Object.freeze(periodResults),
+    meanRankInformationCoefficient: meanNonEmpty(validIcs),
+    meanTopMinusBottomReturn: meanNonEmpty(periodResults.map((period) => period.topMinusBottomReturn)),
+    meanExtremeBucketTurnover: turnoverPeriods ? turnoverTotal / turnoverPeriods : null,
+    caveats: Object.freeze([
+      "Forward-return labels must begin after each factor timestamp.",
+      "Use point-in-time constituents and delisted instruments to control survivorship bias.",
+      "Overlapping horizons require dependence-aware inference.",
+      "Capacity, transaction costs and multiple-testing corrections must be evaluated separately.",
+    ]),
+  });
+}
+
+/** Benjamini-Hochberg false-discovery-rate adjustment for a family of p-values. */
+export function benjaminiHochberg(pValues, { alpha = 0.05 } = {}) {
+  if (
+    !Array.isArray(pValues) ||
+    pValues.length === 0 ||
+    pValues.length > 100_000 ||
+    pValues.some((value) => !Number.isFinite(value) || value < 0 || value > 1)
+  ) {
+    throw new TypeError("pValues must be a non-empty array of finite values between zero and one.");
+  }
+  if (!Number.isFinite(alpha) || alpha <= 0 || alpha >= 1) {
+    throw new RangeError("alpha must be strictly between zero and one.");
+  }
+  const sorted = pValues.map((pValue, index) => ({ pValue, index })).sort((a, b) => a.pValue - b.pValue);
+  const adjusted = Array(pValues.length);
+  let runningMinimum = 1;
+  for (let index = sorted.length - 1; index >= 0; index -= 1) {
+    runningMinimum = Math.min(runningMinimum, (sorted[index].pValue * sorted.length) / (index + 1));
+    adjusted[sorted[index].index] = Math.min(1, runningMinimum);
+  }
+  return Object.freeze({
+    alpha,
+    adjustedPValues: Object.freeze(adjusted),
+    rejected: Object.freeze(adjusted.map((pValue) => pValue <= alpha)),
+  });
+}
+
+/** Forecast accuracy against a same-horizon naive benchmark. */
+export function compareForecastToNaive({ actual, forecast, naive }) {
+  pairedSamples(actual, forecast);
+  pairedSamples(actual, naive);
+  const metrics = (predicted) => {
+    const errors = actual.map((value, index) => predicted[index] - value);
+    return Object.freeze({
+      mae: arithmeticMean(errors.map(Math.abs)),
+      rmse: Math.sqrt(arithmeticMean(errors.map((error) => error ** 2))),
+      bias: arithmeticMean(errors),
+      directionalAccuracy:
+        actual.length < 2
+          ? null
+          : actual.slice(1).reduce((count, value, index) => {
+              const actualDirection = Math.sign(value - actual[index]);
+              const predictedDirection = Math.sign(predicted[index + 1] - actual[index]);
+              return count + Number(actualDirection === predictedDirection);
+            }, 0) /
+            (actual.length - 1),
+    });
+  };
+  const model = metrics(forecast);
+  const baseline = metrics(naive);
+  return Object.freeze({
+    model,
+    naive: baseline,
+    beatsNaiveMae: model.mae < baseline.mae,
+    beatsNaiveRmse: model.rmse < baseline.rmse,
+    forecastIsUseful: model.mae < baseline.mae && model.rmse < baseline.rmse,
+  });
+}
