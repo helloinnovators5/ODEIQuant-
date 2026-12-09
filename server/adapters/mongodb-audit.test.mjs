@@ -7,7 +7,10 @@ function collection() {
   return {
     inserted,
     indexes,
-    async createIndex(keys, options) { indexes.push({ keys, options }); return options.name; },
+    async createIndex(keys, options) {
+      indexes.push({ keys, options });
+      return options.name;
+    },
     async insertOne(document, options) {
       inserted.push({ document, options });
       return { acknowledged: true, insertedId: document._id };
@@ -32,7 +35,9 @@ describe("MongoDB append-only audit adapter", () => {
     expect(store.indexes).toHaveLength(1);
     expect(result.auditEventId).toBeTruthy();
     expect(store.inserted[0].document.metadata).toEqual({
-      key: "PUBLIC_FLAG", password: "[REDACTED]", nested: { token: "[REDACTED]" },
+      key: "PUBLIC_FLAG",
+      password: "[REDACTED]",
+      nested: { token: "[REDACTED]" },
     });
     expect(store.inserted[0].document).not.toHaveProperty("secret");
   });

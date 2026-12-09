@@ -24,8 +24,12 @@ describe("OQ-13 OHLC candle backtesting", () => {
   });
   it("charges fee, spread and slippage on exposure turnover", () => {
     const result = runCandleBacktest({
-      candles, targetPositions: [1, -1, 0], initialCapital: 1_000,
-      feeBps: 5, spreadBps: 3, slippageBps: 2,
+      candles,
+      targetPositions: [1, -1, 0],
+      initialCapital: 1_000,
+      feeBps: 5,
+      spreadBps: 3,
+      slippageBps: 2,
     });
     expect(result.turnoverEvents).toBe(2);
     expect(result.totalCosts).toBeGreaterThan(0);
@@ -33,8 +37,12 @@ describe("OQ-13 OHLC candle backtesting", () => {
   });
   it("rejects look-ahead-prone shape errors, bad candles and unsafe inputs", () => {
     expect(() => runCandleBacktest({ candles, targetPositions: [1] })).toThrow();
-    expect(() => runCandleBacktest({ candles: [...candles, candles[2]], targetPositions: [0, 0, 0, 0] })).toThrow(/timestamps/);
-    expect(() => runCandleBacktest({ candles: [{ ...candles[0], low: 120 }, candles[1]], targetPositions: [0, 0] })).toThrow(/inconsistent/);
+    expect(() =>
+      runCandleBacktest({ candles: [...candles, candles[2]], targetPositions: [0, 0, 0, 0] }),
+    ).toThrow(/timestamps/);
+    expect(() =>
+      runCandleBacktest({ candles: [{ ...candles[0], low: 120 }, candles[1]], targetPositions: [0, 0] }),
+    ).toThrow(/inconsistent/);
     expect(() => runCandleBacktest({ candles, targetPositions: [0, 2, 0] })).toThrow(/between -1 and 1/);
     expect(() => runCandleBacktest({ candles, targetPositions: [0, 0, 0], feeBps: 10_001 })).toThrow();
   });

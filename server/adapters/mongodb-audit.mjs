@@ -44,13 +44,22 @@ function validateEvent(event) {
     throw new TypeError("Audit actor ID must be a UUID or null.");
   }
   if (typeof action !== "string" || !ACTION.test(action)) throw new TypeError("Audit action is invalid.");
-  if (typeof targetReference !== "string" || targetReference.length < 1 ||
-      targetReference.length > 500 || /[\u0000-\u001f]/.test(targetReference)) {
+  if (
+    typeof targetReference !== "string" ||
+    targetReference.length < 1 ||
+    targetReference.length > 500 ||
+    /[\u0000-\u001f]/.test(targetReference)
+  ) {
     throw new TypeError("Audit target reference is invalid.");
   }
   if (!OUTCOMES.has(outcome)) throw new TypeError("Audit outcome is invalid.");
-  if (requestId !== null && (typeof requestId !== "string" || requestId.length < 1 ||
-      requestId.length > 128 || !/^[a-zA-Z0-9._:-]+$/.test(requestId))) {
+  if (
+    requestId !== null &&
+    (typeof requestId !== "string" ||
+      requestId.length < 1 ||
+      requestId.length > 128 ||
+      !/^[a-zA-Z0-9._:-]+$/.test(requestId))
+  ) {
     throw new TypeError("Audit request ID is invalid.");
   }
   if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) {
@@ -85,17 +94,17 @@ function buildDocument(event) {
  * Database credentials must separately deny update/delete on the audit collection.
  */
 export function createMongoAuditWriter({ collection } = {}) {
-  if (!collection || typeof collection.insertOne !== "function" ||
-      typeof collection.createIndex !== "function") {
+  if (
+    !collection ||
+    typeof collection.insertOne !== "function" ||
+    typeof collection.createIndex !== "function"
+  ) {
     throw new TypeError("A MongoDB audit collection implementing insertOne() and createIndex() is required.");
   }
 
   async function ensureIndexes() {
     // MongoDB creates the unique _id index automatically.
-    return collection.createIndex(
-      { actorId: 1, occurredAt: -1 },
-      { name: "ix_audit_actor_time" },
-    );
+    return collection.createIndex({ actorId: 1, occurredAt: -1 }, { name: "ix_audit_actor_time" });
   }
 
   async function append(document, session) {

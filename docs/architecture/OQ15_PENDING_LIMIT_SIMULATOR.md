@@ -1,3 +1,3 @@
-# OQ-15 Pending Limit Simulator
+# OQ-15 Pending Limit Order Management
 
-The OQ-15 OMS exposes the deterministic pending-limit simulator alongside the order state machine. It supports subsequent-bar limit touch, volume-capped partial fills, expiry and cancellation in simulation mode only. It does not persist order/fill aggregates, reserve cash or inventory, or connect to a broker; those production controls remain required.
+The OQ-15 OMS uses the native pending-limit aggregate alongside the order state machine. It supports buy-cash reservation, subsequent-bar limit touch, volume-derived or explicit partial-fill capacity, expiry and cancellation in simulation mode only. It remains in-memory; account-wide reservations, durable transaction-backed order/fill persistence and per-fill OQ-18 authorization are production integration requirements.
