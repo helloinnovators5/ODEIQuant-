@@ -61,7 +61,7 @@ describe("OQ-08 factor and forecasting diagnostics", () => {
     const result = evaluateFactorResearch({ observations, quantiles: 5 });
     expect(result.periods).toHaveLength(2);
     expect(result.meanRankInformationCoefficient).toBeCloseTo(1, 12);
-    expect(result.meanTopMinusBottomReturn).toBeCloseTo(0.06, 12);
+    expect(result.meanTopMinusBottomReturn).toBeCloseTo(0.08, 12);
     expect(result.meanExtremeBucketTurnover).toBe(0);
     expect(result.periods[0].quantileReturns).toEqual([0.015, 0.035, 0.055, 0.075, 0.095]);
   });
