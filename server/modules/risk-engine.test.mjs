@@ -35,6 +35,14 @@ describe("OQ-18 autonomous emergency risk gate", () => {
     expect(evaluateAutonomousRiskGate({ ...autonomous, openPositions: 3 }).reasons).toContain("open_position_limit");
   });
   it("requires a protective stop on increasing exposure", () => expect(evaluateAutonomousRiskGate({ ...autonomous, stopAttached: false }).reasons).toContain("protective_stop_missing"));
+  it("permits risk-reducing exits when all three position slots are occupied", () => {
+    const result = evaluateAutonomousRiskGate({ ...autonomous, currentExposure: 1, proposedExposure: 0.5, openPositions: 3, stopAttached: false });
+    expect(result.allowed).toBe(true);
+  });
+  it("requires a protective stop for increased absolute short exposure", () => {
+    const result = evaluateAutonomousRiskGate({ ...autonomous, currentExposure: -0.2, proposedExposure: -0.4, stopAttached: false });
+    expect(result.reasons).toContain("protective_stop_missing");
+  });
   it("latches after breach and restarts only with explicit manual confirmation after recovery", () => {
     const latch = createEmergencyStopLatch();
     expect(latch.observe({ drawdown: 0.15, dailyLossFraction: 0 }).latched).toBe(true);
