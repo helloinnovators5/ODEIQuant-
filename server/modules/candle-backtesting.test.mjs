@@ -14,8 +14,8 @@ describe("OQ-13 OHLC candle backtesting", () => {
     expect(result.equityCurve[0].equity).toBe(1_000);
     // The long position earns only candle 2 open-to-close (110 -> 120).
     expect(result.equityCurve[1].equity).toBeCloseTo(1_090.909090909, 8);
-    // The position is closed at candle 3 open, so it does not earn the 100 -> 100 move.
-    expect(result.finalEquity).toBeCloseTo(1_090.909090909, 8);
+    // The held position earns the overnight gap from 120 down to 100 before closing at the open.
+    expect(result.finalEquity).toBeCloseTo(909.0909090909, 8);
   });
   it("attributes overnight gaps to the exposure held before the open", () => {
     const result = runCandleBacktest({ candles, targetPositions: [1, 1, 1], initialCapital: 1_000 });
