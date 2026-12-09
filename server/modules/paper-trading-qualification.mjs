@@ -39,6 +39,7 @@ export function evaluatePaperTradingQualification({ walkForward, paperSessions, 
   let previousDate = null;
   let totalTrades = 0;
   let totalAlerts = 0;
+  let totalTelegramAlerts = 0;
   let totalRiskChecks = 0;
   let passedRiskChecks = 0;
   for (let index = 0; index < paperSessions.length; index += 1) {
@@ -46,13 +47,14 @@ export function evaluatePaperTradingQualification({ walkForward, paperSessions, 
     const date = validDate(session.date, `paperSessions[${index}].date`);
     if (previousDate !== null && date - previousDate !== DAY_MS) reasons.push("paper_sessions_not_consecutive");
     previousDate = date;
-    for (const field of ["marketDataHealthy", "paperExecutionHealthy", "ledgerReconciled", "killSwitchTestPassed", "notificationsHealthy"]) {
+    for (const field of ["marketDataHealthy", "paperExecutionHealthy", "ledgerReconciled", "killSwitchTestPassed", "notificationsHealthy", "telegramConfigured"]) {
       if (session[field] !== true) reasons.push(`paper_session_${field}_failed`);
     }
-    for (const [field, total] of [["tradeCount", "trades"], ["tradeAlertsDelivered", "alerts"]]) {
+    for (const [field, total] of [["tradeCount", "trades"], ["tradeAlertsDelivered", "alerts"], ["telegramAlertsDelivered", "telegram"]]) {
       if (!Number.isSafeInteger(session[field]) || session[field] < 0) throw new RangeError(`paperSessions[${index}].${field} must be a non-negative safe integer.`);
       if (total === "trades") totalTrades += session[field];
-      else totalAlerts += session[field];
+      else if (total === "alerts") totalAlerts += session[field];
+      else totalTelegramAlerts += session[field];
     }
     if (!Number.isSafeInteger(session.riskChecksRequired) || session.riskChecksRequired < 0 || !Number.isSafeInteger(session.riskChecksPassed) || session.riskChecksPassed < 0 || session.riskChecksPassed > session.riskChecksRequired) throw new RangeError(`paperSessions[${index}] has invalid risk-check counts.`);
     totalRiskChecks += session.riskChecksRequired;
@@ -60,6 +62,7 @@ export function evaluatePaperTradingQualification({ walkForward, paperSessions, 
     if (session.unresolvedSafetyIncidents !== 0) reasons.push("unresolved_paper_safety_incident");
   }
   if (totalAlerts !== totalTrades) reasons.push("trade_alert_delivery_incomplete");
+  if (totalTelegramAlerts !== totalTrades) reasons.push("telegram_trade_alert_delivery_incomplete");
   if (passedRiskChecks !== totalRiskChecks) reasons.push("paper_risk_authorization_incomplete");
   const paperQualified = reasons.length === 0;
   let liveReviewEligible = false;
@@ -85,6 +88,7 @@ export function evaluatePaperTradingQualification({ walkForward, paperSessions, 
       paperDays: paperSessions.length,
       totalTrades,
       totalAlerts,
+      totalTelegramAlerts,
       totalRiskChecks,
       passedRiskChecks,
       outOfSampleNetReturn,
