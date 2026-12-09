@@ -28,10 +28,18 @@ export function validateAdapterContract(adapter) {
 }
 
 /**
- * Resolve the operational mode. Live is never inferred: it needs an approval
- * with the live:execute scope that has not expired.
+ * Resolve the operational mode. Live requires an unexpired approval, an
+ * explicit server-side enablement, a validated adapter and a scoped credential.
+ * A mode flag or approval record alone can never enable live execution.
  */
-export function resolveExecutionMode({ mode, approval, nowMs = Date.now() } = {}) {
+export function resolveExecutionMode({
+  mode,
+  approval,
+  nowMs = Date.now(),
+  liveExecutionEnabled = false,
+  adapterValidated = false,
+  credentialScopes = [],
+} = {}) {
   if (!EXECUTION_MODES.includes(mode)) throw new RangeError("mode must be read-only, sandbox or live.");
   if (mode !== "live") {
     return Object.freeze({ mode, allowed: true, settlesLiveFunds: false, reasons: Object.freeze([]) });
@@ -43,6 +51,13 @@ export function resolveExecutionMode({ mode, approval, nowMs = Date.now() } = {}
   }
   if (approval && (typeof approval.approvedBy !== "string" || approval.approvedBy.length === 0)) {
     reasons.push("live_approver_missing");
+  }
+  if (reasons.length === 0) {
+    if (liveExecutionEnabled !== true) reasons.push("live_execution_disabled");
+    if (adapterValidated !== true) reasons.push("live_adapter_not_validated");
+    if (!Array.isArray(credentialScopes) || !credentialScopes.includes("live:execute")) {
+      reasons.push("live_execution_credential_scope_missing");
+    }
   }
   return Object.freeze({
     mode,
