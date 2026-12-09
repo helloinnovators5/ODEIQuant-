@@ -32,7 +32,7 @@ describe("OQ-19 quant ledger", () => {
     ).toThrow(/does not balance/);
     expect(() =>
       createJournalEntry({ ...entryInput, postings: [{ account: "assets:cash", amountMinor: 0 }] }),
-    ).toThrow(/at least two postings/);
+    ).toThrow(/between 2 and 1000 postings/);
     expect(() =>
       createJournalEntry({
         ...entryInput,
