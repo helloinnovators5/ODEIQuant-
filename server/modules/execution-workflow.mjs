@@ -2,7 +2,7 @@ import { createExecutionIntent } from "./algorithmic-trading.mjs";
 import { resolveExecutionMode } from "./broker-gateway.mjs";
 import { createSimulatedOrder, transitionSimulatedOrder } from "./order-state-machine.mjs";
 import { applyFill } from "./paper-trading.mjs";
-import { evaluateRiskProposal } from "./risk-engine.mjs";
+import { evaluateAutonomousRiskGate } from "./risk-engine.mjs";
 
 function requireObject(value, label) {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
@@ -74,7 +74,7 @@ export async function executePaperWorkflow({
     ...riskPolicy,
     proposedExposure,
   };
-  const initialRisk = evaluateRiskProposal(riskInput);
+  const initialRisk = evaluateAutonomousRiskGate(riskInput);
   const intentResult = createExecutionIntent({
     strategyVersion,
     instrument,
@@ -138,7 +138,7 @@ export async function executePaperWorkflow({
     });
   }
 
-  const authorizeRisk = async () => evaluateRiskProposal(riskInput);
+  const authorizeRisk = async () => evaluateAutonomousRiskGate(riskInput);
   const pending = await transitionSimulatedOrder({ order, nextStatus: "pending_risk" });
   const approved = await transitionSimulatedOrder({
     order: pending,
