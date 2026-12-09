@@ -100,7 +100,7 @@ export function rankMomentumUniverse({ universe, lookbackBars = 20, maxPositions
     const mean = returns.reduce((sum, value) => sum + value, 0) / returns.length;
     const volatility = Math.sqrt(returns.reduce((sum, value) => sum + (value - mean) ** 2, 0) / returns.length);
     const momentum = window.at(-1) / window[0] - 1;
-    const score = volatility === 0 ? (momentum > 0 ? Number.POSITIVE_INFINITY : 0) : momentum / volatility;
+    const score = momentum / Math.max(volatility, 1e-9);
     return { instrument: item.instrument, asOf: item.asOf, momentum, volatility, score };
   });
   const asOf = candidates[0].asOf;
