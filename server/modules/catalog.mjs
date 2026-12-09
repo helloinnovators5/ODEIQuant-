@@ -178,6 +178,8 @@ const MODULES = [
       "pending limit-order expiry, touch, cancellation and partial-fill simulation for strategy limit intents",
       "hard isolation from live connectors",
       "deterministic reset and reconciliation",
+      "30 consecutive healthy paper days with complete trade and Telegram alert delivery evidence",
+      "five-year cost-aware walk-forward and buy-and-hold release qualification gate",
     ],
   ],
   [
