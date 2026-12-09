@@ -111,7 +111,9 @@ export function describeExposure({ positions, pricesMinor } = {}) {
             Math.abs(position.quantity),
             priceFor(position.instrument, pricesMinor),
             "Position exposure",
-          ) / grossMinor) * 10_000,
+          ) /
+            grossMinor) *
+            10_000,
         ),
       }),
     )
