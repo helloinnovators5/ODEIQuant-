@@ -2,6 +2,7 @@ const POLICY_VERSION = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 function finite(value, label) {
   if (typeof value !== "number" || !Number.isFinite(value))
     throw new TypeError(`${label} must be a finite number.`);
+  return value;
 }
 /** Evaluate a proposal against independent, explicit risk limits. */
 export function evaluateRiskProposal(input) {
