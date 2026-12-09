@@ -111,6 +111,7 @@ const MODULES = [
     ["OQ-05", "OQ-06", "OQ-08"],
     [
       "model/provider abstraction and evaluation",
+      "four-role, citation-grounded adversarial research council with provider-neutral model adapters",
       "source-linked analysis and reporting",
       "prompt/data isolation and traceability",
       "human, policy and independent-risk gates",
