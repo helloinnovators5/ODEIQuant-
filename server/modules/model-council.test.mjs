@@ -4,7 +4,7 @@ const context = { asOf: "2026-12-09T00:00:00.000Z", sourceIds: ["ohlcv:BTC-1d:20
 function adaptersFor(stance = "bullish") {
   return Object.fromEntries(["openai", "anthropic", "google", "xai"].map((provider) => [provider, {
     async analyze(input) {
-      return { stance: input.role === "bear_case" ? "bearish" : stance, thesis: `A detailed ${input.role} assessment grounded in the supplied market snapshot and its limitations.`, confidence: 0.72, citations: [context.sourceIds[0]], invalidationConditions: ["The next completed bar invalidates the observed condition."], riskFlags: [] };
+      return { stance: input.role === "bear_case" || input.role === "quant_skeptic" ? "bearish" : stance, thesis: `A detailed ${input.role} assessment grounded in the supplied market snapshot and its limitations.`, confidence: 0.72, citations: [context.sourceIds[0]], invalidationConditions: ["The next completed bar invalidates the observed condition."], riskFlags: [] };
     },
   }]));
 }
