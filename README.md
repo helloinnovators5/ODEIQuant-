@@ -53,7 +53,7 @@ npm run typecheck       # tsc -b over src/ and the Vite config
 npm run lint            # biome lint .
 npm run format:check    # biome format . (report only, writes nothing)
 npm run verify:blueprint # guards preserved blueprint numbering and the 39 page boundaries
-npm test                # vitest run: 329 Node + 128 jsdom tests across 61 files
+npm test                # vitest run: 532 tests across 72 files (latest recorded PR #106 head baseline)
 npm run build           # tsc -b && vite build
 npm audit --audit-level=moderate  # dependency advisory gate
 ```
@@ -180,7 +180,7 @@ Contribution rules are in [CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabili
 
 ## Current implementation baseline
 
-- MAD: 24 static module records and local summary calculations; 7 In progress, 17 Not started, 0 Verified built.
+- MAD: 24 static module records and local summary calculations; 12 In progress, 12 Not started, 0 Verified built (see docs/IMPLEMENTATION_STATUS.md for the dated evidence snapshot).
 - Modules: every OQ-01–OQ-24 has a dependency-free deterministic engine in `server/modules/` with its own test file, a self-check recomputed on request, a public read-only report at `/v1/module-reports` and a screen reachable from the registry. All twenty-four also carry a live workbench on their screen, which runs the real engine through `GET /v1/workbench/{moduleId}` against a hand-supplied input contract; a parity test sends each form's defaults through the engine so no screen ships a form that cannot answer. The modules that depend on an outside provider model its contract rather than pretend to hold one — OQ-16 resolves an execution mode and refuses `live` without a `live:execute` approval, OQ-05 normalizes a supplied bar, OQ-12 prices a supplied book against every explicit cost. External brokers, KYC/KYB vendors, payment rails and AI models remain adapter seams; no module is marked Verified built, because no acceptance evidence exists; every mutation still requires an approval record and answers `409`/`503` without one.
 - Roles: the console previews five user categories (Tenant Owner, Tenant Admin, Workspace Admin, Workspace Member, Workspace Viewer) with exactly the grants the access engine holds for them. The topbar switcher changes the dashboard, the KPI set and the sidebar menu; the menu is a convenience, not a control, because the API denies anything a role does not hold.
 - Layout: sticky header and desktop sidebar, bottom navigation on phones, a scrollable registry table and no horizontal page overflow at 390 px. Every destination is tabbed and multi-card (`src/components/Tabs.tsx`), the interface fonts (DM Sans, Manrope) load from Google Fonts, and the dashboard is a role workspace with KPI cards, the role's focus list and its filtered menu.
