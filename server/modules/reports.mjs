@@ -511,7 +511,7 @@ const SELF_CHECKS = Object.freeze({
       "the backtest produced invalid performance or tail-risk metrics",
     );
     assertSelfCheck(
-      result.expectedShortfall95 <= result.valueAtRisk95,
+      result.expectedShortfall95 >= result.valueAtRisk95,
       "expected shortfall was not at least as adverse as VaR",
     );
     return { metrics, periods: 4, maxDrawdown: result.maxDrawdown };
