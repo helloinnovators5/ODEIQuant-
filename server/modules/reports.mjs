@@ -296,8 +296,16 @@ const SELF_CHECKS = Object.freeze({
       "an AI proposal was treated as executable instead of advisory",
     );
     const supportedModels = modelCouncil.listSupportedCouncilModels();
-    assertSelfCheck(supportedModels.length >= 6, "the model council did not expose its supported provider catalogue");
-    return { decision: decision.decision, advisoryOnly: decision.advisoryOnly, councilModels: supportedModels.length, liveExecutionAuthorized: false };
+    assertSelfCheck(
+      supportedModels.length >= 6,
+      "the model council did not expose its supported provider catalogue",
+    );
+    return {
+      decision: decision.decision,
+      advisoryOnly: decision.advisoryOnly,
+      councilModels: supportedModels.length,
+      liveExecutionAuthorized: false,
+    };
   },
   "OQ-10": () => {
     const rejectsMalformed = accepts(() => strategyDefinition.validateStrategyDefinition({}));

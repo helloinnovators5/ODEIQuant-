@@ -1,12 +1,28 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_MODEL_COUNCIL, listSupportedCouncilModels, runResearchCouncil } from "./model-council.mjs";
-const context = { asOf: "2026-12-09T00:00:00.000Z", sourceIds: ["ohlcv:BTC-1d:2026-12-08", "news:macro:77"], marketSnapshot: { symbol: "BTC-USD", close: 90_000, regime: "nervous" } };
+const context = {
+  asOf: "2026-12-09T00:00:00.000Z",
+  sourceIds: ["ohlcv:BTC-1d:2026-12-08", "news:macro:77"],
+  marketSnapshot: { symbol: "BTC-USD", close: 90_000, regime: "nervous" },
+};
 function adaptersFor(stance = "bullish") {
-  return Object.fromEntries(["openai", "anthropic", "google", "xai"].map((provider) => [provider, {
-    async analyze(input) {
-      return { stance: input.role === "bear_case" || input.role === "quant_skeptic" ? "bearish" : stance, thesis: `A detailed ${input.role} assessment grounded in the supplied market snapshot and its limitations.`, confidence: 0.72, citations: [context.sourceIds[0]], invalidationConditions: ["The next completed bar invalidates the observed condition."], riskFlags: [] };
-    },
-  }]));
+  return Object.fromEntries(
+    ["openai", "anthropic", "google", "xai"].map((provider) => [
+      provider,
+      {
+        async analyze(input) {
+          return {
+            stance: input.role === "bear_case" || input.role === "quant_skeptic" ? "bearish" : stance,
+            thesis: `A detailed ${input.role} assessment grounded in the supplied market snapshot and its limitations.`,
+            confidence: 0.72,
+            citations: [context.sourceIds[0]],
+            invalidationConditions: ["The next completed bar invalidates the observed condition."],
+            riskFlags: [],
+          };
+        },
+      },
+    ]),
+  );
 }
 describe("OQ-09 provider-neutral model research council", () => {
   it("uses four distinct roles and returns advisory-only evidence", async () => {
@@ -21,18 +37,48 @@ describe("OQ-09 provider-neutral model research council", () => {
   });
   it("only accepts citations from the immutable supplied source list", async () => {
     const adapters = adaptersFor();
-    adapters.openai.analyze = async () => ({ stance: "bullish", thesis: "This assessment includes a sufficiently long, testable and falsifiable thesis.", confidence: 0.8, citations: ["invented:source"], invalidationConditions: ["Invalidated by a completed close below support."], riskFlags: [] });
+    adapters.openai.analyze = async () => ({
+      stance: "bullish",
+      thesis: "This assessment includes a sufficiently long, testable and falsifiable thesis.",
+      confidence: 0.8,
+      citations: ["invented:source"],
+      invalidationConditions: ["Invalidated by a completed close below support."],
+      riskFlags: [],
+    });
     await expect(runResearchCouncil({ context, adapters })).rejects.toThrow(/supplied source IDs/);
   });
   it("fails closed when a provider is missing or a role is duplicated", async () => {
     await expect(runResearchCouncil({ context, adapters: { openai: {} } })).rejects.toThrow(/Missing/);
-    await expect(runResearchCouncil({ context, adapters: adaptersFor(), roles: [...DEFAULT_MODEL_COUNCIL.slice(0, 3), DEFAULT_MODEL_COUNCIL[0]] })).rejects.toThrow(/unique/);
+    await expect(
+      runResearchCouncil({
+        context,
+        adapters: adaptersFor(),
+        roles: [...DEFAULT_MODEL_COUNCIL.slice(0, 3), DEFAULT_MODEL_COUNCIL[0]],
+      }),
+    ).rejects.toThrow(/unique/);
   });
   it("rejects malformed market snapshots and unsupported model IDs", async () => {
-    await expect(runResearchCouncil({ context: { ...context, sourceIds: [] }, adapters: adaptersFor() })).rejects.toThrow(/source identifiers/);
-    await expect(runResearchCouncil({ context, adapters: adaptersFor(), roles: DEFAULT_MODEL_COUNCIL.map((role, index) => index === 0 ? { ...role, modelId: "gpt-invented" } : role) })).rejects.toThrow(/supported provider catalogue/);
+    await expect(
+      runResearchCouncil({ context: { ...context, sourceIds: [] }, adapters: adaptersFor() }),
+    ).rejects.toThrow(/source identifiers/);
+    await expect(
+      runResearchCouncil({
+        context,
+        adapters: adaptersFor(),
+        roles: DEFAULT_MODEL_COUNCIL.map((role, index) =>
+          index === 0 ? { ...role, modelId: "gpt-invented" } : role,
+        ),
+      }),
+    ).rejects.toThrow(/supported provider catalogue/);
   });
   it("lists configured model identifiers without claiming one is universally best", () => {
-    expect(listSupportedCouncilModels()).toEqual(expect.arrayContaining([{ provider: "openai", modelId: "gpt-6.2-sol" }, { provider: "anthropic", modelId: "claude-opus-5-5" }, { provider: "google", modelId: "gemini-4-carbon" }, { provider: "xai", modelId: "grok-4.7" }]));
+    expect(listSupportedCouncilModels()).toEqual(
+      expect.arrayContaining([
+        { provider: "openai", modelId: "gpt-6.2-sol" },
+        { provider: "anthropic", modelId: "claude-opus-5-5" },
+        { provider: "google", modelId: "gemini-4-carbon" },
+        { provider: "xai", modelId: "grok-4.7" },
+      ]),
+    );
   });
 });

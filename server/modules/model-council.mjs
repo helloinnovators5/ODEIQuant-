@@ -13,28 +13,59 @@ export const DEFAULT_MODEL_COUNCIL = Object.freeze([
   Object.freeze({ role: "quant_skeptic", provider: "xai", modelId: "grok-4.7" }),
 ]);
 function record(value, label) {
-  if (!value || typeof value !== "object" || Array.isArray(value)) throw new TypeError(`${label} must be an object.`);
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    throw new TypeError(`${label} must be an object.`);
   return value;
 }
 function validateRole(role) {
   if (!ROLE_IDS.has(role.role)) throw new TypeError("Unknown model-council role.");
-  if (!Object.hasOwn(MODEL_IDS, role.provider) || !MODEL_IDS[role.provider].includes(role.modelId)) throw new TypeError("Model ID is not in the supported provider catalogue.");
+  if (!Object.hasOwn(MODEL_IDS, role.provider) || !MODEL_IDS[role.provider].includes(role.modelId))
+    throw new TypeError("Model ID is not in the supported provider catalogue.");
 }
 function validateContext(context) {
   record(context, "context");
-  if (typeof context.asOf !== "string" || !Number.isFinite(Date.parse(context.asOf))) throw new TypeError("context.asOf must be a valid timestamp.");
-  if (!Array.isArray(context.sourceIds) || context.sourceIds.length === 0 || context.sourceIds.some((id) => typeof id !== "string" || id.length === 0)) throw new TypeError("context.sourceIds must contain source identifiers.");
-  if (new Set(context.sourceIds).size !== context.sourceIds.length) throw new TypeError("context.sourceIds must be unique.");
+  if (typeof context.asOf !== "string" || !Number.isFinite(Date.parse(context.asOf)))
+    throw new TypeError("context.asOf must be a valid timestamp.");
+  if (
+    !Array.isArray(context.sourceIds) ||
+    context.sourceIds.length === 0 ||
+    context.sourceIds.some((id) => typeof id !== "string" || id.length === 0)
+  )
+    throw new TypeError("context.sourceIds must contain source identifiers.");
+  if (new Set(context.sourceIds).size !== context.sourceIds.length)
+    throw new TypeError("context.sourceIds must be unique.");
   record(context.marketSnapshot, "context.marketSnapshot");
 }
 function validateOpinion(opinion, sourceIds, role) {
   record(opinion, `${role}.opinion`);
   if (!STANCES.has(opinion.stance)) throw new TypeError(`${role}.stance is invalid.`);
-  if (typeof opinion.thesis !== "string" || opinion.thesis.trim().length < 20 || opinion.thesis.length > 4_000) throw new TypeError(`${role}.thesis must contain 20 to 4000 characters.`);
-  if (typeof opinion.confidence !== "number" || !Number.isFinite(opinion.confidence) || opinion.confidence < 0 || opinion.confidence > 1) throw new RangeError(`${role}.confidence must be between zero and one.`);
-  if (!Array.isArray(opinion.citations) || opinion.citations.length === 0 || opinion.citations.some((id) => !sourceIds.has(id))) throw new TypeError(`${role}.citations must reference supplied source IDs only.`);
-  if (!Array.isArray(opinion.invalidationConditions) || opinion.invalidationConditions.length === 0 || opinion.invalidationConditions.some((item) => typeof item !== "string" || item.trim() === "")) throw new TypeError(`${role}.invalidationConditions must be non-empty strings.`);
-  if (!Array.isArray(opinion.riskFlags) || opinion.riskFlags.some((item) => typeof item !== "string")) throw new TypeError(`${role}.riskFlags must be strings.`);
+  if (
+    typeof opinion.thesis !== "string" ||
+    opinion.thesis.trim().length < 20 ||
+    opinion.thesis.length > 4_000
+  )
+    throw new TypeError(`${role}.thesis must contain 20 to 4000 characters.`);
+  if (
+    typeof opinion.confidence !== "number" ||
+    !Number.isFinite(opinion.confidence) ||
+    opinion.confidence < 0 ||
+    opinion.confidence > 1
+  )
+    throw new RangeError(`${role}.confidence must be between zero and one.`);
+  if (
+    !Array.isArray(opinion.citations) ||
+    opinion.citations.length === 0 ||
+    opinion.citations.some((id) => !sourceIds.has(id))
+  )
+    throw new TypeError(`${role}.citations must reference supplied source IDs only.`);
+  if (
+    !Array.isArray(opinion.invalidationConditions) ||
+    opinion.invalidationConditions.length === 0 ||
+    opinion.invalidationConditions.some((item) => typeof item !== "string" || item.trim() === "")
+  )
+    throw new TypeError(`${role}.invalidationConditions must be non-empty strings.`);
+  if (!Array.isArray(opinion.riskFlags) || opinion.riskFlags.some((item) => typeof item !== "string"))
+    throw new TypeError(`${role}.riskFlags must be strings.`);
   return Object.freeze({
     role,
     stance: opinion.stance,
@@ -53,25 +84,38 @@ function validateOpinion(opinion, sourceIds, role) {
 export async function runResearchCouncil({ context, adapters, roles = DEFAULT_MODEL_COUNCIL } = {}) {
   validateContext(context);
   record(adapters, "adapters");
-  if (!Array.isArray(roles) || roles.length !== 4) throw new TypeError("Exactly four council roles are required.");
+  if (!Array.isArray(roles) || roles.length !== 4)
+    throw new TypeError("Exactly four council roles are required.");
   const roleIds = new Set();
   for (const role of roles) {
     record(role, "role");
     validateRole(role);
     if (roleIds.has(role.role)) throw new TypeError("Council roles must be unique.");
     roleIds.add(role.role);
-    if (!adapters[role.provider] || typeof adapters[role.provider].analyze !== "function") throw new TypeError(`Missing ${role.provider} model adapter.`);
+    if (!adapters[role.provider] || typeof adapters[role.provider].analyze !== "function")
+      throw new TypeError(`Missing ${role.provider} model adapter.`);
   }
-  for (const required of ROLE_IDS) if (!roleIds.has(required)) throw new TypeError(`Missing required council role: ${required}.`);
+  for (const required of ROLE_IDS)
+    if (!roleIds.has(required)) throw new TypeError(`Missing required council role: ${required}.`);
   const sourceIds = new Set(context.sourceIds);
-  const opinions = await Promise.all(roles.map(async (role) => {
-    const raw = await adapters[role.provider].analyze(Object.freeze({
-      role: role.role, modelId: role.modelId, asOf: context.asOf,
-      marketSnapshot: context.marketSnapshot, sourceIds: Object.freeze([...context.sourceIds]),
-    }));
-    return validateOpinion(raw, sourceIds, role.role);
-  }));
-  const votes = opinions.reduce((counts, opinion) => { counts[opinion.stance] = (counts[opinion.stance] ?? 0) + 1; return counts; }, {});
+  const opinions = await Promise.all(
+    roles.map(async (role) => {
+      const raw = await adapters[role.provider].analyze(
+        Object.freeze({
+          role: role.role,
+          modelId: role.modelId,
+          asOf: context.asOf,
+          marketSnapshot: context.marketSnapshot,
+          sourceIds: Object.freeze([...context.sourceIds]),
+        }),
+      );
+      return validateOpinion(raw, sourceIds, role.role);
+    }),
+  );
+  const votes = opinions.reduce((counts, opinion) => {
+    counts[opinion.stance] = (counts[opinion.stance] ?? 0) + 1;
+    return counts;
+  }, {});
   const leaders = Object.entries(votes).filter(([, count]) => count >= 3);
   const consensus = leaders.length === 1 ? leaders[0][0] : "contested";
   return Object.freeze({
@@ -88,5 +132,9 @@ export async function runResearchCouncil({ context, adapters, roles = DEFAULT_MO
   });
 }
 export function listSupportedCouncilModels() {
-  return Object.freeze(Object.entries(MODEL_IDS).flatMap(([provider, modelIds]) => modelIds.map((modelId) => Object.freeze({ provider, modelId }))));
+  return Object.freeze(
+    Object.entries(MODEL_IDS).flatMap(([provider, modelIds]) =>
+      modelIds.map((modelId) => Object.freeze({ provider, modelId })),
+    ),
+  );
 }
