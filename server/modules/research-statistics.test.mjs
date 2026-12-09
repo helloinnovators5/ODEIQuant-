@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   arithmeticMean,
+  benjaminiHochberg,
+  compareForecastToNaive,
+  evaluateFactorResearch,
   covariance,
   ordinaryLeastSquares,
   pearsonCorrelation,
@@ -37,13 +40,6 @@ describe("OQ-08 reproducible research statistics", () => {
     expect(() => ordinaryLeastSquares([2, 2, 2], [1, 2, 3])).toThrow(/non-zero variance/);
   });
 });
-
-import { describe, expect, it } from "vitest";
-import {
-  benjaminiHochberg,
-  compareForecastToNaive,
-  evaluateFactorResearch,
-} from "./research-statistics.mjs";
 
 describe("OQ-08 factor and forecasting diagnostics", () => {
   it("calculates rank IC, quantile spreads and extreme-bucket turnover", () => {
