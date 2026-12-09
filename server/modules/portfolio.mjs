@@ -21,6 +21,19 @@ function requirePosition(position) {
   return position;
 }
 
+function safeInteger(value, label) {
+  if (!Number.isSafeInteger(value)) throw new RangeError(`${label} exceeds the safe integer range.`);
+  return value;
+}
+
+function safeAdd(left, right, label) {
+  return safeInteger(left + right, label);
+}
+
+function safeMultiply(left, right, label) {
+  return safeInteger(left * right, label);
+}
+
 function priceFor(instrument, pricesMinor) {
   const price = pricesMinor[instrument];
   if (!Number.isSafeInteger(price) || price <= 0) {
@@ -55,14 +68,22 @@ export function valuePortfolio({ positions, pricesMinor, cashMinor = 0 } = {}) {
   let marketValueMinor = 0;
   let costBasisMinor = 0;
   for (const position of positions) {
-    marketValueMinor += position.quantity * priceFor(position.instrument, pricesMinor);
-    costBasisMinor += position.quantity * position.averageCostMinor;
+    marketValueMinor = safeAdd(
+      marketValueMinor,
+      safeMultiply(position.quantity, priceFor(position.instrument, pricesMinor), "Position market value"),
+      "Portfolio market value",
+    );
+    costBasisMinor = safeAdd(
+      costBasisMinor,
+      safeMultiply(position.quantity, position.averageCostMinor, "Position cost basis"),
+      "Portfolio cost basis",
+    );
   }
   return Object.freeze({
     marketValueMinor,
     costBasisMinor,
-    unrealizedPnlMinor: marketValueMinor - costBasisMinor,
-    equityMinor: cashMinor + marketValueMinor,
+    unrealizedPnlMinor: safeInteger(marketValueMinor - costBasisMinor, "Unrealized P&L"),
+    equityMinor: safeAdd(cashMinor, marketValueMinor, "Portfolio equity"),
   });
 }
 
@@ -72,17 +93,25 @@ export function describeExposure({ positions, pricesMinor } = {}) {
   let longMinor = 0;
   let shortMinor = 0;
   for (const position of positions) {
-    const value = Math.abs(position.quantity) * priceFor(position.instrument, pricesMinor);
-    if (position.quantity > 0) longMinor += value;
-    else shortMinor += value;
+    const value = safeMultiply(
+      Math.abs(position.quantity),
+      priceFor(position.instrument, pricesMinor),
+      "Position exposure",
+    );
+    if (position.quantity > 0) longMinor = safeAdd(longMinor, value, "Long exposure");
+    else shortMinor = safeAdd(shortMinor, value, "Short exposure");
   }
-  const grossMinor = longMinor + shortMinor;
+  const grossMinor = safeAdd(longMinor, shortMinor, "Gross exposure");
   const weights = positions
     .map((position) =>
       Object.freeze({
         instrument: position.instrument,
         weightBps: Math.round(
-          (Math.abs(position.quantity) * priceFor(position.instrument, pricesMinor) * 10_000) / grossMinor,
+          (safeMultiply(
+            Math.abs(position.quantity),
+            priceFor(position.instrument, pricesMinor),
+            "Position exposure",
+          ) / grossMinor) * 10_000,
         ),
       }),
     )
@@ -108,7 +137,10 @@ export function attributePerformance({ positions, pricesMinor, previousPricesMin
       (priceFor(position.instrument, pricesMinor) - priceFor(position.instrument, previousPricesMinor));
     return Object.freeze({ instrument: position.instrument, deltaMinor });
   });
-  const totalDeltaMinor = contributions.reduce((total, entry) => total + entry.deltaMinor, 0);
+  const totalDeltaMinor = contributions.reduce(
+    (total, entry) => safeAdd(total, entry.deltaMinor, "Total performance contribution"),
+    0,
+  );
   return Object.freeze({
     totalDeltaMinor,
     contributions: Object.freeze(contributions),
