@@ -306,16 +306,30 @@ const SELF_CHECKS = Object.freeze({
     const review = nightlyResearchReview.buildNightlyReviewBatch({
       reviewDate: "2026-12-09",
       reviewId: "self-check-nightly",
-      candidates: [{
-        proposalId: "proposal-self-check", strategyId: "sma_crossover", strategyVersion: "1.0.0", fingerprint: "a".repeat(64),
-        changeSummary: "Tighten a trend confirmation threshold after a reproducible out-of-sample improvement.",
-        before: { netReturn: 0.1, sharpe: 0.8, maxDrawdown: 0.12 },
-        after: { netReturn: 0.15, sharpe: 1.0, maxDrawdown: 0.1 },
-        sameOutOfSampleWindow: true, feesIncluded: true, spreadIncluded: true, slippageIncluded: true,
-        fundingIncluded: true, leakageAuditPassed: true, reproducible: true,
-      }],
+      candidates: [
+        {
+          proposalId: "proposal-self-check",
+          strategyId: "sma_crossover",
+          strategyVersion: "1.0.0",
+          fingerprint: "a".repeat(64),
+          changeSummary:
+            "Tighten a trend confirmation threshold after a reproducible out-of-sample improvement.",
+          before: { netReturn: 0.1, sharpe: 0.8, maxDrawdown: 0.12 },
+          after: { netReturn: 0.15, sharpe: 1.0, maxDrawdown: 0.1 },
+          sameOutOfSampleWindow: true,
+          feesIncluded: true,
+          spreadIncluded: true,
+          slippageIncluded: true,
+          fundingIncluded: true,
+          leakageAuditPassed: true,
+          reproducible: true,
+        },
+      ],
     });
-    assertSelfCheck(review.proposals.length === 1 && review.autoApply === false, "nightly review did not produce a bounded human-reviewed proposal");
+    assertSelfCheck(
+      review.proposals.length === 1 && review.autoApply === false,
+      "nightly review did not produce a bounded human-reviewed proposal",
+    );
     return {
       decision: decision.decision,
       advisoryOnly: decision.advisoryOnly,
