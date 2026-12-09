@@ -36,6 +36,10 @@ export function createExecutionIntent({
   if (typeof idempotencyKey !== "string" || !IDEMPOTENCY_KEY.test(idempotencyKey)) {
     throw new TypeError("A 8-64 character idempotency key is required.");
   }
+  const notionalMinor = quantity * limitPriceMinor;
+  if (!Number.isSafeInteger(notionalMinor)) {
+    throw new RangeError("Order notional exceeds the safe integer range.");
+  }
   if (!riskEvaluation || typeof riskEvaluation.allowed !== "boolean") {
     throw new TypeError("An independent risk evaluation is required.");
   }
@@ -66,7 +70,7 @@ export function createExecutionIntent({
       side,
       quantity,
       limitPriceMinor,
-      notionalMinor: quantity * limitPriceMinor,
+      notionalMinor,
       mode,
     }),
     reasons: Object.freeze(reasons),
@@ -94,10 +98,29 @@ export function authorizeLiveExecution({ approval, nowMs = Date.now() } = {}) {
 }
 
 /** Deterministic replay check: the same key must map to the same intent. */
-export function replayIntent(intent, { expectedIdempotencyKey } = {}) {
-  if (!intent || typeof intent !== "object") throw new TypeError("A recorded intent is required.");
+export function replayIntent(intent, { expectedIdempotencyKey, expectedIntent } = {}) {
+  if (!intent || typeof intent !== "object" || Array.isArray(intent)) {
+    throw new TypeError("A recorded intent is required.");
+  }
+  const sameKey = intent.idempotencyKey === expectedIdempotencyKey;
+  const comparableFields = [
+    "strategyVersion",
+    "instrument",
+    "side",
+    "quantity",
+    "limitPriceMinor",
+    "notionalMinor",
+    "mode",
+  ];
+  const payloadMatches =
+    expectedIntent === undefined ||
+    (expectedIntent !== null &&
+      typeof expectedIntent === "object" &&
+      !Array.isArray(expectedIntent) &&
+      comparableFields.every((field) => intent[field] === expectedIntent[field]));
   return Object.freeze({
-    replay: intent.idempotencyKey === expectedIdempotencyKey,
+    replay: sameKey && payloadMatches,
     idempotencyKey: intent.idempotencyKey,
+    conflict: sameKey && !payloadMatches,
   });
 }
