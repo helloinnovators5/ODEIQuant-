@@ -1,0 +1,143 @@
+import { describe, expect, it, vi } from "vitest";
+import { executePaperWorkflow } from "./execution-workflow.mjs";
+import { createVirtualPortfolio } from "./paper-trading.mjs";
+
+const base = {
+  tenantId: "00000000-0000-4000-8000-000000000301",
+  workspaceId: "00000000-0000-4000-8000-000000000302",
+  orderId: "00000000-0000-4000-8000-000000000303",
+  strategyVersion: "trend-1.0.0",
+  instrument: "AAPL",
+  side: "buy",
+  quantity: 10,
+  limitPriceMinor: 1_000,
+  feeMinor: 5,
+  idempotencyKey: "paper_flow_0001",
+  riskPolicy: {
+    policyVersion: "risk-v1",
+    accountEnabled: true,
+    strategyEnabled: true,
+    killSwitchActive: false,
+    currentExposure: 0,
+    maxAbsoluteExposure: 100_000,
+    dailyLoss: 0,
+    maxDailyLoss: 10_000,
+    drawdown: 0,
+    maxDrawdown: 0.2,
+    marketDataAgeMs: 100,
+    maxMarketDataAgeMs: 2_000,
+  },
+  portfolio: createVirtualPortfolio({ portfolioId: "paper-flow", startingCashMinor: 100_000 }),
+  nowMs: 1_000,
+};
+
+function createIdempotencyStore() {
+  const records = new Map();
+  return {
+    reserve: vi.fn(async ({ tenantId, workspaceId, idempotencyKey, intent }) => {
+      const key = [tenantId, workspaceId, idempotencyKey].join(":");
+      const existing = records.get(key);
+      if (existing) {
+        return {
+          status: JSON.stringify(existing) === JSON.stringify(intent) ? "replay" : "conflict",
+        };
+      }
+      records.set(key, intent);
+      return { status: "created" };
+    }),
+  };
+}
+
+describe("OQ-11/OQ-14/OQ-15/OQ-16 cross-module paper execution workflow", () => {
+  it("runs risk, intent, order lifecycle and virtual fill as one simulation path", async () => {
+    const idempotencyStore = createIdempotencyStore();
+    const result = await executePaperWorkflow({ ...base, idempotencyStore });
+
+    expect(result.outcome).toBe("paper_filled");
+    expect(result.intent.notionalMinor).toBe(10_000);
+    expect(result.risk.allowed).toBe(true);
+    expect(result.order).toMatchObject({
+      status: "filled",
+      executionMode: "simulation",
+      synthetic: true,
+      version: 5,
+      riskPolicyVersion: "risk-v1",
+    });
+    expect(result.portfolio).toMatchObject({
+      cashMinor: 89_995,
+      fillCount: 1,
+      positions: [{ instrument: "AAPL", quantity: 10, averageCostMinor: 1_000 }],
+    });
+    expect(result.liveExecutionAllowed).toBe(false);
+    expect(idempotencyStore.reserve).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects risk breaches before reserving an intent or submitting an order", async () => {
+    const idempotencyStore = createIdempotencyStore();
+    const result = await executePaperWorkflow({
+      ...base,
+      riskPolicy: { ...base.riskPolicy, killSwitchActive: true },
+      idempotencyStore,
+    });
+    expect(result.outcome).toBe("risk_rejected");
+    expect(result.order.status).toBe("rejected");
+    expect(result.reasons).toContain("kill_switch_active");
+    expect(idempotencyStore.reserve).not.toHaveBeenCalled();
+    expect(result.portfolio).toBe(base.portfolio);
+  });
+
+  it("returns a replay without creating a second order or applying a second fill", async () => {
+    const idempotencyStore = createIdempotencyStore();
+    const first = await executePaperWorkflow({ ...base, idempotencyStore });
+    const replay = await executePaperWorkflow({
+      ...base,
+      orderId: "00000000-0000-4000-8000-000000000304",
+      idempotencyStore,
+      portfolio: first.portfolio,
+    });
+    expect(first.outcome).toBe("paper_filled");
+    expect(replay.outcome).toBe("idempotent_replay");
+    expect(replay.order).toBeNull();
+    expect(replay.portfolio).toBe(first.portfolio);
+    expect(replay.portfolio.fillCount).toBe(1);
+  });
+
+  it("rejects reuse of an idempotency key for a different intent", async () => {
+    const idempotencyStore = createIdempotencyStore();
+    await executePaperWorkflow({ ...base, idempotencyStore });
+    await expect(
+      executePaperWorkflow({
+        ...base,
+        quantity: 11,
+        orderId: "00000000-0000-4000-8000-000000000305",
+        idempotencyStore,
+      }),
+    ).rejects.toThrow(/Idempotency conflict/);
+  });
+
+  it("records insufficient virtual cash as a rejected order without changing the portfolio", async () => {
+    const idempotencyStore = createIdempotencyStore();
+    const poorPortfolio = createVirtualPortfolio({ portfolioId: "poor-paper", startingCashMinor: 1 });
+    const result = await executePaperWorkflow({
+      ...base,
+      portfolio: poorPortfolio,
+      idempotencyStore,
+    });
+    expect(result.outcome).toBe("paper_fill_rejected");
+    expect(result.order.status).toBe("rejected");
+    expect(result.fill.reason).toBe("insufficient_virtual_cash");
+    expect(result.portfolio).toBe(poorPortfolio);
+  });
+
+  it("requires the durable idempotency boundary and rejects unsafe notionals", async () => {
+    await expect(executePaperWorkflow({ ...base })).rejects.toThrow(/idempotency store/);
+    await expect(
+      executePaperWorkflow({
+        ...base,
+        quantity: Number.MAX_SAFE_INTEGER,
+        limitPriceMinor: 2,
+        idempotencyStore: createIdempotencyStore(),
+      }),
+    ).rejects.toThrow(/safe integer range/);
+  });
+});

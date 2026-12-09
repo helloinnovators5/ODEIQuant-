@@ -1,0 +1,205 @@
+import { createExecutionIntent } from "./algorithmic-trading.mjs";
+import { resolveExecutionMode } from "./broker-gateway.mjs";
+import { createSimulatedOrder, transitionSimulatedOrder } from "./order-state-machine.mjs";
+import { applyFill } from "./paper-trading.mjs";
+import { evaluateRiskProposal } from "./risk-engine.mjs";
+
+function requireObject(value, label) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new TypeError(`${label} is required.`);
+  }
+  return value;
+}
+
+function requireAdapter(adapter, method, label) {
+  if (typeof adapter?.[method] !== "function") {
+    throw new TypeError(`${label} must implement ${method}().`);
+  }
+}
+
+/**
+ * Run one isolated simulation execution across OQ-11, OQ-18, OQ-15 and OQ-14.
+ *
+ * idempotencyStore.reserve must atomically return {status:"created"|"replay"|"conflict"}.
+ * Production implementations must persist this reservation durably and scope it by
+ * tenant/workspace; this function intentionally does not pretend an in-memory map is durable.
+ *
+ * This workflow never calls OQ-16 provider order methods. The gateway is consulted only
+ * to prove that live mode remains unavailable; the resulting order is always synthetic.
+ */
+export async function executePaperWorkflow({
+  tenantId,
+  workspaceId,
+  orderId,
+  strategyVersion,
+  instrument,
+  side,
+  quantity,
+  limitPriceMinor,
+  feeMinor = 0,
+  idempotencyKey,
+  riskPolicy,
+  portfolio,
+  idempotencyStore,
+  nowMs = Date.now(),
+} = {}) {
+  requireObject(riskPolicy, "A complete OQ-18 risk policy");
+  requireObject(portfolio, "An OQ-14 virtual portfolio");
+  requireAdapter(idempotencyStore, "reserve", "The idempotency store");
+
+  if (!Number.isSafeInteger(quantity) || quantity <= 0) {
+    throw new RangeError("quantity must be a positive safe integer.");
+  }
+  if (!Number.isSafeInteger(limitPriceMinor) || limitPriceMinor <= 0) {
+    throw new RangeError("limitPriceMinor must be a positive safe integer.");
+  }
+  if (!Number.isSafeInteger(feeMinor) || feeMinor < 0) {
+    throw new RangeError("feeMinor must be a non-negative safe integer.");
+  }
+
+  const notionalMinor = quantity * limitPriceMinor;
+  if (!Number.isSafeInteger(notionalMinor)) {
+    throw new RangeError("Execution notional exceeds the safe integer range.");
+  }
+
+  if (typeof riskPolicy.currentExposure !== "number" || !Number.isFinite(riskPolicy.currentExposure)) {
+    throw new TypeError("riskPolicy.currentExposure must be a finite number.");
+  }
+  const signedNotional = side === "sell" ? -notionalMinor : notionalMinor;
+  const proposedExposure = riskPolicy.currentExposure + signedNotional;
+  if (!Number.isFinite(proposedExposure)) {
+    throw new RangeError("Projected exposure exceeds the finite numeric range.");
+  }
+  const riskInput = {
+    ...riskPolicy,
+    proposedExposure,
+  };
+  const initialRisk = evaluateRiskProposal(riskInput);
+  const intentResult = createExecutionIntent({
+    strategyVersion,
+    instrument,
+    side,
+    quantity,
+    limitPriceMinor,
+    riskEvaluation: initialRisk,
+    idempotencyKey,
+    mode: "simulation",
+    nowMs,
+  });
+
+  const order = createSimulatedOrder({
+    orderId,
+    tenantId,
+    workspaceId,
+    side,
+    instrumentId: instrument,
+    orderType: "limit",
+    quantity: String(quantity),
+    executionMode: "simulation",
+  });
+
+  if (!intentResult.accepted) {
+    const pending = await transitionSimulatedOrder({ order, nextStatus: "pending_risk" });
+    const rejected = await transitionSimulatedOrder({ order: pending, nextStatus: "rejected" });
+    return Object.freeze({
+      outcome: "risk_rejected",
+      intent: intentResult.intent,
+      risk: initialRisk,
+      order: rejected,
+      portfolio,
+      fill: null,
+      liveExecutionAllowed: false,
+      reasons: initialRisk.reasons,
+    });
+  }
+
+  const reservation = await idempotencyStore.reserve({
+    tenantId,
+    workspaceId,
+    idempotencyKey,
+    intent: intentResult.intent,
+  });
+  if (!reservation || !["created", "replay", "conflict"].includes(reservation.status)) {
+    throw new Error("The idempotency store returned an invalid reservation result.");
+  }
+  if (reservation.status === "conflict") {
+    throw new Error("Idempotency conflict: the key is already bound to a different execution intent.");
+  }
+  if (reservation.status === "replay") {
+    return Object.freeze({
+      outcome: "idempotent_replay",
+      intent: intentResult.intent,
+      risk: initialRisk,
+      order: null,
+      portfolio,
+      fill: null,
+      liveExecutionAllowed: false,
+      reasons: Object.freeze([]),
+    });
+  }
+
+  const authorizeRisk = async () => evaluateRiskProposal(riskInput);
+  const pending = await transitionSimulatedOrder({ order, nextStatus: "pending_risk" });
+  const approved = await transitionSimulatedOrder({
+    order: pending,
+    nextStatus: "risk_approved",
+    authorizeRisk,
+  });
+  const submitted = await transitionSimulatedOrder({
+    order: approved,
+    nextStatus: "submitted",
+    authorizeRisk,
+  });
+
+  const fillResult = applyFill({
+    portfolio,
+    fill: {
+      instrument,
+      side,
+      quantity,
+      priceMinor: limitPriceMinor,
+      feeMinor,
+    },
+  });
+  if (fillResult.rejected) {
+    const rejected = await transitionSimulatedOrder({ order: submitted, nextStatus: "rejected" });
+    return Object.freeze({
+      outcome: "paper_fill_rejected",
+      intent: intentResult.intent,
+      risk: initialRisk,
+      order: rejected,
+      portfolio,
+      fill: fillResult.rejected,
+      liveExecutionAllowed: false,
+      reasons: Object.freeze([fillResult.rejected.reason]),
+    });
+  }
+
+  const filled = await transitionSimulatedOrder({
+    order: submitted,
+    nextStatus: "filled",
+    simulateOutcome: async () => Object.freeze({ accepted: true }),
+  });
+  const liveGate = resolveExecutionMode({ mode: "live", nowMs });
+  if (liveGate.allowed || liveGate.settlesLiveFunds) {
+    throw new Error("Safety invariant violated: live execution became available in the paper workflow.");
+  }
+
+  return Object.freeze({
+    outcome: "paper_filled",
+    intent: intentResult.intent,
+    risk: initialRisk,
+    order: filled,
+    portfolio: fillResult,
+    fill: Object.freeze({
+      instrument,
+      side,
+      quantity,
+      priceMinor: limitPriceMinor,
+      feeMinor,
+      notionalMinor,
+    }),
+    liveExecutionAllowed: false,
+    reasons: Object.freeze([]),
+  });
+}
