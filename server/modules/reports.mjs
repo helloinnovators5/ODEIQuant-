@@ -112,7 +112,7 @@ const ENGINE_FILES = Object.freeze({
   "OQ-12": "server/modules/arbitrage.mjs",
   "OQ-13": "server/modules/backtesting.mjs",
   "OQ-14": "server/modules/paper-trading.mjs",
-  "OQ-15": "server/modules/order-state-machine.mjs + server/modules/pending-limit-orders.mjs",
+  "OQ-15": "server/modules/order-state-machine.mjs",
   "OQ-16": "server/modules/broker-gateway.mjs",
   "OQ-17": "server/modules/portfolio.mjs",
   "OQ-18": "server/modules/risk-engine.mjs",
