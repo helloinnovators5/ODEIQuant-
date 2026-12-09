@@ -117,6 +117,20 @@ describe("OQ-14/OQ-15 pending limit order simulation", () => {
       }),
     ).toThrow(/safe integer/);
   });
+  it("rejects unsafe expiry arithmetic and tampered order aggregates", () => {
+    expect(() =>
+      order({ submittedAtBar: Number.MAX_SAFE_INTEGER, expiryBars: 1 }),
+    ).toThrow(/expiry bar/);
+    const created = order();
+    expect(() =>
+      advancePendingLimitOrder({
+        order: { ...created, tenantId: "invalid" },
+        candle: candle(95),
+        barIndex: 6,
+        maxFillQuantity: 1,
+      }),
+    ).toThrow(/valid active/);
+  });
   it("derives partial-fill capacity from subsequent-bar volume when no override is supplied", () => {
     const created = order();
     const result = advancePendingLimitOrder({
