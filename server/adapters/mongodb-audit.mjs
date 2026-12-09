@@ -91,7 +91,7 @@ export function createMongoAuditWriter({ collection } = {}) {
   }
 
   async function ensureIndexes() {
-    await collection.createIndex({ _id: 1 }, { unique: true, name: "pk_audit_event_id" });
+    // MongoDB creates the unique _id index automatically.
     return collection.createIndex(
       { actorId: 1, occurredAt: -1 },
       { name: "ix_audit_actor_time" },
