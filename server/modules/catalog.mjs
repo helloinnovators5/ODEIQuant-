@@ -125,6 +125,9 @@ const MODULES = [
       "visual and code strategy definitions",
       "immutable strategy versioning",
       "six native, parameter-bounded classic strategy templates",
+      "market-making quote intents with inventory skew and post-only non-crossing constraints",
+      "cash-bounded grid/DCA limit ladders with protective-stop constraints",
+      "volatility-adjusted momentum rotation over synchronised point-in-time universes",
       "static validation and sandbox compilation",
       "review and deployment authorization",
     ],
@@ -136,6 +139,7 @@ const MODULES = [
     [
       "deterministic signal processing",
       "SMA crossover, RSI reversion, RSI dip limit, trend pullback, breakout and trailing-stop signals",
+      "market maker, grid/DCA and momentum rotation strategy intents",
       "simulation-only orchestration by default",
       "independent pre-execution risk authorization",
       "replay, idempotency and emergency-stop tests",
