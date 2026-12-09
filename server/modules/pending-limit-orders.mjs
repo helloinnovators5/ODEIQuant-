@@ -32,6 +32,42 @@ function validateCandle(candle) {
   }
 }
 
+
+function validActiveOrder(order) {
+  return (
+    order &&
+    typeof order === "object" &&
+    order.synthetic === true &&
+    order.executionMode === "simulation" &&
+    order.orderType === "limit" &&
+    UUID.test(order.orderId ?? "") &&
+    UUID.test(order.tenantId ?? "") &&
+    UUID.test(order.workspaceId ?? "") &&
+    typeof order.instrument === "string" &&
+    SYMBOL.test(order.instrument) &&
+    ["buy", "sell"].includes(order.side) &&
+    Number.isSafeInteger(order.version) &&
+    order.version >= 1 &&
+    ["pending", "partially_filled"].includes(order.status) &&
+    Number.isSafeInteger(order.quantity) &&
+    order.quantity > 0 &&
+    Number.isSafeInteger(order.filledQuantity) &&
+    order.filledQuantity >= 0 &&
+    order.filledQuantity <= order.quantity &&
+    Number.isSafeInteger(order.remainingQuantity) &&
+    order.remainingQuantity === order.quantity - order.filledQuantity &&
+    Number.isSafeInteger(order.limitPriceMinor) &&
+    order.limitPriceMinor > 0 &&
+    Number.isSafeInteger(order.submittedAtBar) &&
+    order.submittedAtBar >= 0 &&
+    Number.isSafeInteger(order.expiresAfterBar) &&
+    order.expiresAfterBar > order.submittedAtBar &&
+    Number.isSafeInteger(order.reservedCashMinor) &&
+    order.reservedCashMinor >= 0 &&
+    Array.isArray(order.fillEvents)
+  );
+}
+
 /**
  * Deterministic, simulation-only limit order aggregate for OQ-14/OQ-15.
  * Prices and quantities are integer minor-price units and whole units.
@@ -67,6 +103,8 @@ export function createPendingLimitOrder({
   integer(submittedAtBar, "submittedAtBar");
   integer(expiryBars, "expiryBars", { min: 1, max: 100 });
   integer(availableCashMinor, "availableCashMinor");
+  const expiresAfterBar = submittedAtBar + expiryBars;
+  if (!Number.isSafeInteger(expiresAfterBar)) throw new RangeError("Limit-order expiry bar exceeds the safe integer range.");
   const requiredCashMinor = side === "buy" ? safeProduct(quantity, limitPriceMinor, "Buy reservation") : 0;
   if (requiredCashMinor > availableCashMinor)
     throw new RangeError("Insufficient available virtual cash for the limit-order reservation.");
@@ -86,7 +124,7 @@ export function createPendingLimitOrder({
     remainingQuantity: quantity,
     limitPriceMinor,
     submittedAtBar,
-    expiresAfterBar: submittedAtBar + expiryBars,
+    expiresAfterBar,
     reservedCashMinor: requiredCashMinor,
     fillEvents: Object.freeze([]),
   });
@@ -100,16 +138,7 @@ export function advancePendingLimitOrder({
   maxFillQuantity,
   participationRate = 0.1,
 } = {}) {
-  if (
-    !order ||
-    order.synthetic !== true ||
-    order.executionMode !== "simulation" ||
-    order.orderType !== "limit" ||
-    !UUID.test(order.orderId ?? "") ||
-    !Number.isSafeInteger(order.version) ||
-    order.version < 1 ||
-    !["pending", "partially_filled"].includes(order.status)
-  ) {
+  if (!validActiveOrder(order)) {
     throw new TypeError("A valid active simulation-only limit order is required.");
   }
   validateCandle(candle);
@@ -167,13 +196,8 @@ export function advancePendingLimitOrder({
 }
 
 export function cancelPendingLimitOrder(order) {
-  if (
-    !order ||
-    order.synthetic !== true ||
-    order.executionMode !== "simulation" ||
-    !["pending", "partially_filled"].includes(order.status)
-  ) {
-    throw new TypeError("Only an active simulation-only limit order can be cancelled.");
+  if (!validActiveOrder(order)) {
+    throw new TypeError("Only a valid active simulation-only limit order can be cancelled.");
   }
   return Object.freeze({ ...order, status: "cancelled", version: order.version + 1, reservedCashMinor: 0 });
 }
