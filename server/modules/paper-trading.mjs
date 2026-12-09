@@ -10,6 +10,11 @@ function requireInteger(value, label, { positive = false } = {}) {
   return value;
 }
 
+function safeInteger(value, label) {
+  if (!Number.isSafeInteger(value)) throw new RangeError(`${label} exceeds the safe integer range.`);
+  return value;
+}
+
 export function createVirtualPortfolio({ portfolioId, startingCashMinor } = {}) {
   if (typeof portfolioId !== "string" || portfolioId.length === 0 || portfolioId.length > 64) {
     throw new TypeError("A bounded portfolio identifier is required.");
@@ -54,14 +59,14 @@ export function applyFill({ portfolio, fill } = {}) {
     });
   }
 
-  const notionalMinor = quantity * priceMinor;
+  const notionalMinor = safeInteger(quantity * priceMinor, "Fill notional");
   let cashMinor = portfolio.cashMinor;
   let realizedPnlMinor = portfolio.realizedPnlMinor;
   let nextQuantity = held;
   let nextAverageCostMinor = averageCostMinor;
 
   if (side === "buy") {
-    const costMinor = notionalMinor + feeMinor;
+    const costMinor = safeInteger(notionalMinor + feeMinor, "Fill cost");
     if (costMinor > cashMinor) {
       return Object.freeze({
         ...portfolio,
@@ -69,11 +74,18 @@ export function applyFill({ portfolio, fill } = {}) {
       });
     }
     cashMinor -= costMinor;
-    nextQuantity = held + quantity;
-    nextAverageCostMinor = Math.round((held * averageCostMinor + notionalMinor) / nextQuantity);
+    nextQuantity = safeInteger(held + quantity, "Position quantity");
+    const weightedCostMinor = safeInteger(
+      safeInteger(held * averageCostMinor, "Existing position cost") + notionalMinor,
+      "Combined position cost",
+    );
+    nextAverageCostMinor = Math.round(weightedCostMinor / nextQuantity);
   } else {
-    cashMinor += notionalMinor - feeMinor;
-    realizedPnlMinor += notionalMinor - quantity * averageCostMinor - feeMinor;
+    cashMinor = safeInteger(cashMinor + notionalMinor - feeMinor, "Virtual cash balance");
+    realizedPnlMinor = safeInteger(
+      realizedPnlMinor + notionalMinor - safeInteger(quantity * averageCostMinor, "Realized cost basis") - feeMinor,
+      "Realized P&L",
+    );
     nextQuantity = held - quantity;
     if (nextQuantity === 0) nextAverageCostMinor = 0;
   }
@@ -128,15 +140,25 @@ export function valueVirtualPortfolio({ portfolio, pricesMinor } = {}) {
     if (!Number.isSafeInteger(price) || price <= 0) {
       throw new RangeError(`Missing or invalid price for ${position.instrument}.`);
     }
-    marketValueMinor += position.quantity * price;
+    marketValueMinor = safeInteger(
+      marketValueMinor + safeInteger(position.quantity * price, "Position market value"),
+      "Portfolio market value",
+    );
   }
-  const unrealizedPnlMinor =
-    marketValueMinor -
-    portfolio.positions.reduce((total, position) => total + position.quantity * position.averageCostMinor, 0);
+  const costBasisMinor = portfolio.positions.reduce(
+    (total, position) =>
+      safeInteger(
+        total + safeInteger(position.quantity * position.averageCostMinor, "Position cost basis"),
+        "Portfolio cost basis",
+      ),
+    0,
+  );
+  const unrealizedPnlMinor = safeInteger(marketValueMinor - costBasisMinor, "Unrealized P&L");
+  const equityMinor = safeInteger(portfolio.cashMinor + marketValueMinor, "Portfolio equity");
   return Object.freeze({
     marketValueMinor,
     unrealizedPnlMinor,
-    equityMinor: portfolio.cashMinor + marketValueMinor,
+    equityMinor,
   });
 }
 
