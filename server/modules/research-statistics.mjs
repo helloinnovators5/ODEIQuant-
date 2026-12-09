@@ -134,38 +134,46 @@ export function evaluateFactorResearch({ observations, quantiles = 5 }) {
   let turnoverPeriods = 0;
   for (const [date, rows] of periods) {
     if (rows.length < quantiles) continue;
-    const sorted = [...rows].sort((a, b) => a.factorValue - b.factorValue || a.instrumentId.localeCompare(b.instrumentId));
+    const sorted = [...rows].sort(
+      (a, b) => a.factorValue - b.factorValue || a.instrumentId.localeCompare(b.instrumentId),
+    );
     const factorRanks = averageRanks(rows.map((row) => row.factorValue));
     const returnRanks = averageRanks(rows.map((row) => row.forwardReturn));
     const informationCoefficient = pearsonCorrelation(factorRanks, returnRanks);
     const buckets = Array.from({ length: quantiles }, () => []);
     for (let index = 0; index < sorted.length; index += 1) {
-      const bucketIndex = Math.min(quantiles - 1, Math.floor(index * quantiles / sorted.length));
+      const bucketIndex = Math.min(quantiles - 1, Math.floor((index * quantiles) / sorted.length));
       buckets[bucketIndex].push(sorted[index]);
     }
-    const bucketReturns = buckets.map((bucket) => bucket.reduce((sum, row) => sum + row.forwardReturn, 0) / bucket.length);
+    const bucketReturns = buckets.map(
+      (bucket) => bucket.reduce((sum, row) => sum + row.forwardReturn, 0) / bucket.length,
+    );
     const lower = new Set(buckets[0].map((row) => row.instrumentId));
     const upper = new Set(buckets[quantiles - 1].map((row) => row.instrumentId));
     let turnover = null;
     if (previousExtremes) {
-      const changed = [...lower].filter((id) => !previousExtremes.lower.has(id)).length +
+      const changed =
+        [...lower].filter((id) => !previousExtremes.lower.has(id)).length +
         [...upper].filter((id) => !previousExtremes.upper.has(id)).length;
       turnover = changed / (lower.size + upper.size);
       turnoverTotal += turnover;
       turnoverPeriods += 1;
     }
     previousExtremes = { lower, upper };
-    periodResults.push(Object.freeze({
-      date,
-      observations: rows.length,
-      informationCoefficient,
-      rankInformationCoefficient: informationCoefficient,
-      quantileReturns: Object.freeze(bucketReturns),
-      topMinusBottomReturn: bucketReturns[quantiles - 1] - bucketReturns[0],
-      extremeBucketTurnover: turnover,
-    }));
+    periodResults.push(
+      Object.freeze({
+        date,
+        observations: rows.length,
+        informationCoefficient,
+        rankInformationCoefficient: informationCoefficient,
+        quantileReturns: Object.freeze(bucketReturns),
+        topMinusBottomReturn: bucketReturns[quantiles - 1] - bucketReturns[0],
+        extremeBucketTurnover: turnover,
+      }),
+    );
   }
-  if (periodResults.length === 0) throw new RangeError("No date has enough instruments to form factor quantiles.");
+  if (periodResults.length === 0)
+    throw new RangeError("No date has enough instruments to form factor quantiles.");
   const validIcs = periodResults.map((period) => period.rankInformationCoefficient).filter(Number.isFinite);
   return Object.freeze({
     quantiles,
@@ -184,8 +192,12 @@ export function evaluateFactorResearch({ observations, quantiles = 5 }) {
 
 /** Benjamini-Hochberg false-discovery-rate adjustment for a family of p-values. */
 export function benjaminiHochberg(pValues, { alpha = 0.05 } = {}) {
-  if (!Array.isArray(pValues) || pValues.length === 0 || pValues.length > 100_000 ||
-      pValues.some((value) => !Number.isFinite(value) || value < 0 || value > 1)) {
+  if (
+    !Array.isArray(pValues) ||
+    pValues.length === 0 ||
+    pValues.length > 100_000 ||
+    pValues.some((value) => !Number.isFinite(value) || value < 0 || value > 1)
+  ) {
     throw new TypeError("pValues must be a non-empty array of finite values between zero and one.");
   }
   if (!Number.isFinite(alpha) || alpha <= 0 || alpha >= 1) {
@@ -195,7 +207,7 @@ export function benjaminiHochberg(pValues, { alpha = 0.05 } = {}) {
   const adjusted = Array(pValues.length);
   let runningMinimum = 1;
   for (let index = sorted.length - 1; index >= 0; index -= 1) {
-    runningMinimum = Math.min(runningMinimum, sorted[index].pValue * sorted.length / (index + 1));
+    runningMinimum = Math.min(runningMinimum, (sorted[index].pValue * sorted.length) / (index + 1));
     adjusted[sorted[index].index] = Math.min(1, runningMinimum);
   }
   return Object.freeze({
@@ -215,11 +227,15 @@ export function compareForecastToNaive({ actual, forecast, naive }) {
       mae: arithmeticMean(errors.map(Math.abs)),
       rmse: Math.sqrt(arithmeticMean(errors.map((error) => error ** 2))),
       bias: arithmeticMean(errors),
-      directionalAccuracy: actual.length < 2 ? null : actual.slice(1).reduce((count, value, index) => {
-        const actualDirection = Math.sign(value - actual[index]);
-        const predictedDirection = Math.sign(predicted[index + 1] - actual[index]);
-        return count + Number(actualDirection === predictedDirection);
-      }, 0) / (actual.length - 1),
+      directionalAccuracy:
+        actual.length < 2
+          ? null
+          : actual.slice(1).reduce((count, value, index) => {
+              const actualDirection = Math.sign(value - actual[index]);
+              const predictedDirection = Math.sign(predicted[index + 1] - actual[index]);
+              return count + Number(actualDirection === predictedDirection);
+            }, 0) /
+            (actual.length - 1),
     });
   };
   const model = metrics(forecast);
