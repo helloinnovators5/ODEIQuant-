@@ -54,6 +54,20 @@ describe("OQ-14 paper trading", () => {
     });
     expect(overspend.rejected.reason).toBe("insufficient_virtual_cash");
     expect(overspend.fillCount).toBe(0);
+    expect(() =>
+      applyFill({
+        portfolio: createVirtualPortfolio({
+          portfolioId: "paper-overflow",
+          startingCashMinor: Number.MAX_SAFE_INTEGER,
+        }),
+        fill: {
+          instrument: "MSFT",
+          side: "buy",
+          quantity: Number.MAX_SAFE_INTEGER,
+          priceMinor: 2,
+        },
+      }),
+    ).toThrow(/safe integer range/);
   });
 
   it("resets deterministically and values the book from a price table", () => {

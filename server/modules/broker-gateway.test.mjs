@@ -41,11 +41,26 @@ describe("OQ-16 exchange and broker gateway", () => {
         nowMs: 200,
       }).reasons,
     ).toEqual(["live_approval_expired"]);
+    const approval = { scope: "live:execute", approvedBy: "risk-1", expiresAtMs: 5_000 };
     expect(
       resolveExecutionMode({
         mode: "live",
-        approval: { scope: "live:execute", approvedBy: "risk-1", expiresAtMs: 5_000 },
+        approval,
         nowMs: 1_000,
+      }).reasons,
+    ).toEqual([
+      "live_execution_disabled",
+      "live_adapter_not_validated",
+      "live_execution_credential_scope_missing",
+    ]);
+    expect(
+      resolveExecutionMode({
+        mode: "live",
+        approval,
+        nowMs: 1_000,
+        liveExecutionEnabled: true,
+        adapterValidated: true,
+        credentialScopes: ["read:account", "live:execute"],
       }).allowed,
     ).toBe(true);
     expect(() => resolveExecutionMode({ mode: "yolo" })).toThrow(/read-only, sandbox or live/);

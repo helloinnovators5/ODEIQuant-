@@ -1,4 +1,17 @@
-const IN_PROGRESS_MODULES = new Set(["OQ-01", "OQ-02", "OQ-05", "OQ-07", "OQ-08", "OQ-13", "OQ-18"]);
+const IN_PROGRESS_MODULES = new Set([
+  "OQ-01",
+  "OQ-02",
+  "OQ-05",
+  "OQ-07",
+  "OQ-08",
+  "OQ-11",
+  "OQ-12",
+  "OQ-13",
+  "OQ-14",
+  "OQ-15",
+  "OQ-16",
+  "OQ-18",
+]);
 const DELIVERY_STATES = new Set(["Not started", "In progress", "Blocked", "In review"]);
 
 const MODULES = [

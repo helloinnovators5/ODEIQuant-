@@ -69,7 +69,16 @@ describe("OQ-11 algorithmic trading engine", () => {
     const intent = createExecutionIntent(base).intent;
     expect(replayIntent(intent, { expectedIdempotencyKey: base.idempotencyKey }).replay).toBe(true);
     expect(replayIntent(intent, { expectedIdempotencyKey: "other_key_0001" }).replay).toBe(false);
+    expect(
+      replayIntent(intent, {
+        expectedIdempotencyKey: base.idempotencyKey,
+        expectedIntent: { ...intent, quantity: intent.quantity + 1 },
+      }),
+    ).toMatchObject({ replay: false, conflict: true });
     expect(() => createExecutionIntent({ ...base, quantity: 0 })).toThrow(/quantity/);
+    expect(() => createExecutionIntent({ ...base, quantity: Number.MAX_SAFE_INTEGER })).toThrow(
+      /safe integer range/,
+    );
     expect(() => createExecutionIntent({ ...base, idempotencyKey: "short" })).toThrow(/idempotency/);
     expect(() => createExecutionIntent({ ...base, side: "hold" })).toThrow(/side/);
   });

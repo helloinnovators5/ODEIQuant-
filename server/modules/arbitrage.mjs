@@ -69,6 +69,10 @@ export function detectBasisOpportunity({
   if (netEdgeBps <= 0) reasons.push("edge_below_costs");
 
   const executableUnits = Math.min(buy.depthUnits, sell.depthUnits);
+  const notionalMinor = executableUnits * buy.priceMinor;
+  if (!Number.isSafeInteger(notionalMinor)) {
+    throw new RangeError("Arbitrage notional exceeds the safe integer range.");
+  }
 
   return Object.freeze({
     opportunity: reasons.length === 0,
@@ -77,7 +81,7 @@ export function detectBasisOpportunity({
     grossEdgeBps: Math.round(grossEdgeBps * 1e6) / 1e6,
     netEdgeBps: Math.round(netEdgeBps * 1e6) / 1e6,
     executableUnits,
-    notionalMinor: executableUnits * buy.priceMinor,
+    notionalMinor,
     simulationOnly: true,
     reasons: Object.freeze(reasons),
   });

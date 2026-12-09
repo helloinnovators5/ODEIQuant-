@@ -75,5 +75,15 @@ describe("OQ-12 arbitrage engine", () => {
       detectBasisOpportunity({ ...base, legs: [base.legs[0], { ...base.legs[1], side: "buy" }] }),
     ).toThrow(/buy leg and one sell leg/);
     expect(() => detectBasisOpportunity({ ...base, slippageBps: 5_000 })).toThrow(/slippageBps/);
+    expect(() =>
+      detectBasisOpportunity({
+        ...base,
+        legs: [
+          { ...base.legs[0], priceMinor: Number.MAX_SAFE_INTEGER },
+          { ...base.legs[1], priceMinor: Number.MAX_SAFE_INTEGER },
+        ],
+        minDepthUnits: 2,
+      }),
+    ).toThrow(/safe integer range/);
   });
 });
