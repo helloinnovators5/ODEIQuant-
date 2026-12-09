@@ -85,5 +85,4 @@ describe("OQ-17 portfolio management", () => {
       }),
     ).toThrow(/safe integer range/);
   });
-
 });
