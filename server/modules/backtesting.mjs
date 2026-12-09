@@ -120,12 +120,15 @@ export function runSignalBacktest({
   const calmarRatio = maxDrawdown === 0 ? null : annualizedReturn / Math.abs(maxDrawdown);
   const sortedReturns = [...periodStrategyReturns].sort((a, b) => a - b);
   const tailIndex = Math.max(0, Math.ceil(sortedReturns.length * 0.05) - 1);
-  const valueAtRisk95 = sortedReturns[tailIndex];
+  const valueAtRisk95 = Math.max(0, -sortedReturns[tailIndex]);
   const tailReturns = sortedReturns.filter((value) => value <= valueAtRisk95);
-  const expectedShortfall95 = tailReturns.reduce((sum, value) => sum + value, 0) / tailReturns.length;
+  const expectedShortfall95 = Math.max(0, -tailReturns.reduce((sum, value) => sum + value, 0) / tailReturns.length);
   const buyAndHoldReturn = periodReturns.reduce((growth, value) => growth * (1 + value), 1) - 1;
   const meanAbsoluteExposure = equityCurve.reduce((sum, point) => sum + Math.abs(point.appliedPosition), 0) / equityCurve.length;
-  const maximumAbsoluteExposure = Math.max(...equityCurve.map((point) => Math.abs(point.appliedPosition)));
+  const maximumAbsoluteExposure = equityCurve.reduce(
+    (maximum, point) => Math.max(maximum, Math.abs(point.appliedPosition)),
+    0,
+  );
 
   return Object.freeze({
     initialCapital,
