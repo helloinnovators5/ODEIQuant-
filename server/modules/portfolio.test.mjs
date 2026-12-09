@@ -54,12 +54,12 @@ describe("OQ-17 portfolio management", () => {
   });
   it("rejects unsafe integer overflow in valuation, exposure and attribution", () => {
     const oversized = [{ instrument: "AAPL", quantity: Number.MAX_SAFE_INTEGER, averageCostMinor: 1 }];
-    expect(() =>
-      valuePortfolio({ positions: oversized, pricesMinor: { AAPL: 2 } }),
-    ).toThrow(/safe integer range/);
-    expect(() =>
-      describeExposure({ positions: oversized, pricesMinor: { AAPL: 2 } }),
-    ).toThrow(/safe integer range/);
+    expect(() => valuePortfolio({ positions: oversized, pricesMinor: { AAPL: 2 } })).toThrow(
+      /safe integer range/,
+    );
+    expect(() => describeExposure({ positions: oversized, pricesMinor: { AAPL: 2 } })).toThrow(
+      /safe integer range/,
+    );
     expect(() =>
       attributePerformance({
         positions: oversized,
@@ -74,9 +74,9 @@ describe("OQ-17 portfolio management", () => {
       { instrument: "AAPL", quantity: Number.MAX_SAFE_INTEGER, averageCostMinor: 0 },
       { instrument: "MSFT", quantity: -1, averageCostMinor: 0 },
     ];
-    expect(() =>
-      describeExposure({ positions: longAndShort, pricesMinor: { AAPL: 1, MSFT: 1 } }),
-    ).toThrow(/safe integer range/);
+    expect(() => describeExposure({ positions: longAndShort, pricesMinor: { AAPL: 1, MSFT: 1 } })).toThrow(
+      /safe integer range/,
+    );
     expect(() =>
       valuePortfolio({
         positions: [{ instrument: "AAPL", quantity: 1, averageCostMinor: 0 }],
