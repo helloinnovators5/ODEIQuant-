@@ -23,6 +23,7 @@ export function detectBasisOpportunity({
   minDepthUnits,
   slippageBps,
   observedAtMs,
+  maxObservationSkewMs = maxQuoteAgeMs,
 } = {}) {
   if (!Array.isArray(legs) || legs.length < 2) {
     throw new TypeError("At least two venue legs are required.");
@@ -34,6 +35,7 @@ export function detectBasisOpportunity({
     throw new RangeError("slippageBps must be an integer between 0 and 2000.");
   }
   if (observedAtMs !== undefined) requireInteger(observedAtMs, "observedAtMs");
+  requireInteger(maxObservationSkewMs, "maxObservationSkewMs");
 
   for (const leg of legs) {
     if (typeof leg?.venue !== "string" || !VENUES.test(leg.venue)) {
@@ -47,6 +49,15 @@ export function detectBasisOpportunity({
     requireInteger(leg.latencyMs, `${leg.venue}.latencyMs`);
     requireInteger(leg.depthUnits, `${leg.venue}.depthUnits`);
     requireInteger(leg.quoteAgeMs, `${leg.venue}.quoteAgeMs`);
+    if (leg.quoteTimestampMs !== undefined) {
+      requireInteger(leg.quoteTimestampMs, `${leg.venue}.quoteTimestampMs`);
+      if (observedAtMs === undefined) {
+        throw new TypeError("observedAtMs is required when quote timestamps are supplied.");
+      }
+      if (leg.quoteTimestampMs > observedAtMs) {
+        throw new RangeError(`${leg.venue} quote timestamp cannot be in the future.`);
+      }
+    }
   }
 
   const buys = legs.filter((leg) => leg.side === "buy");
@@ -59,9 +70,19 @@ export function detectBasisOpportunity({
 
   const reasons = [];
   for (const leg of [buy, sell]) {
-    if (leg.quoteAgeMs > maxQuoteAgeMs) reasons.push(`${leg.venue}_stale_quote`);
+    const effectiveQuoteAgeMs =
+      leg.quoteTimestampMs === undefined ? leg.quoteAgeMs : observedAtMs - leg.quoteTimestampMs;
+    if (effectiveQuoteAgeMs > maxQuoteAgeMs) reasons.push(`${leg.venue}_stale_quote`);
     if (leg.latencyMs > maxLatencyMs) reasons.push(`${leg.venue}_latency_exceeded`);
     if (leg.depthUnits < minDepthUnits) reasons.push(`${leg.venue}_insufficient_depth`);
+  }
+
+  if (buy.quoteTimestampMs !== undefined && sell.quoteTimestampMs !== undefined) {
+    if (Math.abs(buy.quoteTimestampMs - sell.quoteTimestampMs) > maxObservationSkewMs) {
+      reasons.push("cross_venue_observation_skew");
+    }
+  } else if (buy.quoteTimestampMs !== undefined || sell.quoteTimestampMs !== undefined) {
+    reasons.push("incomplete_cross_venue_timestamps");
   }
 
   const grossEdgeBps = ((sell.priceMinor - buy.priceMinor) / buy.priceMinor) * 10_000;
