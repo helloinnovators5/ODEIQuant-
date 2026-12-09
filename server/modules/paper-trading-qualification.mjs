@@ -23,9 +23,10 @@ function validDate(value, label) {
  */
 export function evaluatePaperTradingQualification({ walkForward, paperSessions, liveRequest } = {}) {
   requireObject(walkForward, "walkForward");
-  if (!Array.isArray(paperSessions) || paperSessions.length < 30 || paperSessions.length > 365)
-    throw new TypeError("At least 30 and at most 365 consecutive paper sessions are required.");
+  if (!Array.isArray(paperSessions) || paperSessions.length > 365)
+    throw new TypeError("paperSessions must be an array of at most 365 entries.");
   const reasons = [];
+  if (paperSessions.length < 30) reasons.push("insufficient_paper_days");
   const yearsOfData = finite(walkForward.yearsOfData, "walkForward.yearsOfData");
   const outOfSampleNetReturn = finite(walkForward.outOfSampleNetReturn, "walkForward.outOfSampleNetReturn");
   const buyAndHoldNetReturn = finite(walkForward.buyAndHoldNetReturn, "walkForward.buyAndHoldNetReturn");
