@@ -45,7 +45,7 @@ These functions validate row identity, finite values, duplicate instrument/date 
 
 ### OQ-13 — existing backtest boundary
 
-The existing signal backtest applies target positions one full period later and charges fee/slippage on turnover. It is a deterministic signal-level engine, not yet a complete event-driven venue simulator or rolling walk-forward runner. The evaluator in this change does not silently promote it to that status.
+The existing signal backtest applies target positions one full period later and charges fee/slippage on turnover. It now reports Sharpe, Sortino, annualized return, Calmar, 95% historical VaR/expected shortfall, mean/maximum absolute exposure and buy-and-hold/excess-return comparisons. It remains a deterministic signal-level engine, not yet a complete event-driven venue simulator or rolling walk-forward runner. These descriptive metrics do not establish a statistically significant edge.
 
 ## Required end-to-end workflow
 
