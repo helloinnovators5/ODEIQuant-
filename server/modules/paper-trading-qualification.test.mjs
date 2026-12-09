@@ -32,10 +32,10 @@ describe("OQ-13/OQ-14 live-release qualification gate", () => {
   });
   it("rejects gaps in paper days, missed trade alerts and risk checks", () => {
     const broken = sessions();
-    broken[12] = { ...broken[12], date: "2026-11-20", tradeAlertsDelivered: 0, riskChecksPassed: 0 };
+    broken[12] = { ...broken[12], date: "2026-11-20", tradeCount: 1, tradeAlertsDelivered: 0, telegramAlertsDelivered: 0, riskChecksRequired: 0, riskChecksPassed: 0 };
     const result = evaluatePaperTradingQualification({ walkForward, paperSessions: broken });
     expect(result.paperQualified).toBe(false);
-    expect(result.reasons).toEqual(expect.arrayContaining(["paper_sessions_not_consecutive", "trade_alert_delivery_incomplete", "paper_risk_authorization_incomplete"]));
+    expect(result.reasons).toEqual(expect.arrayContaining(["paper_sessions_not_consecutive", "trade_alert_delivery_incomplete", "telegram_trade_alert_delivery_incomplete", "paper_order_risk_check_missing"]));
   });
   it("fails closed when live is requested before the paper qualification gates pass", () => {
     const result = evaluatePaperTradingQualification({ walkForward: { ...walkForward, yearsOfData: 2 }, paperSessions: sessions(29), liveRequest: { phrase: "go live", actorId: "admin-1", mfaVerified: true, approvalIds: ["a", "b"], riskPolicyVersion: "risk-v1", scopedLiveCredentialsReady: true, liveKillSwitchTestPassed: true } });
