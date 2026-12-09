@@ -87,4 +87,34 @@ describe("OQ-19 quant ledger", () => {
       entryTotalMinor: 100_000,
     });
   });
+
+  it("uses exact integer aggregation and rejects unsafe debit or credit totals", () => {
+    expect(() =>
+      createJournalEntry({
+        ...entryInput,
+        postings: [
+          { account: "assets:one", amountMinor: Number.MAX_SAFE_INTEGER },
+          { account: "assets:two", amountMinor: 1 },
+          { account: "liabilities:client", amountMinor: -Number.MAX_SAFE_INTEGER },
+          { account: "liabilities:other", amountMinor: -1 },
+        ],
+      }),
+    ).toThrow(/Debit total exceeds the safe integer range/);
+  });
+
+  it("requires canonical UTC timestamps and bounds posting count", () => {
+    expect(() => createJournalEntry({ ...entryInput, postedAt: "2026-12-07T09:00:00Z" })).toThrow(
+      /canonical UTC ISO-8601/,
+    );
+    expect(() =>
+      createJournalEntry({
+        ...entryInput,
+        postings: Array.from({ length: 1_001 }, (_, index) => ({
+          account: `account:${index}`,
+          amountMinor: index % 2 === 0 ? 1 : -1,
+        })),
+      }),
+    ).toThrow(/between 2 and 1000/);
+  });
+
 });
