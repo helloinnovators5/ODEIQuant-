@@ -112,6 +112,7 @@ const MODULES = [
     [
       "model/provider abstraction and evaluation",
       "four-role, citation-grounded adversarial research council with provider-neutral model adapters",
+      "bounded nightly experiment review with at most three reproducible improvements and human approval before pull-request creation",
       "source-linked analysis and reporting",
       "prompt/data isolation and traceability",
       "human, policy and independent-risk gates",
