@@ -9,6 +9,7 @@ This folder contains the source blueprint, requirement baselines and engineering
 - [Current implementation status](IMPLEMENTATION_STATUS.md) — repository-verified status of MAC, MAD, infrastructure foundations, OQ-01–OQ-24, CI evidence and outstanding integrations.
 - [Open-source trading stack assessment](OPEN_SOURCE_TRADING_STACK_ASSESSMENT.md) — repository, licence, runtime and security review of the supplied AI research, data, backtesting, execution and agent projects.
 - [Regime-aware autonomous trading controls](OQ_REGIME_AWARE_AUTONOMOUS_TRADING.md) — four-state regime routing, emergency risk policy, walk-forward and paper-trading acceptance gates.
+- [Paper trading and live-release qualification](OQ14_PAPER_RELEASE_QUALIFICATION.md) — five-year walk-forward, buy-and-hold, 30-day paper and Telegram alert evidence gates; never enables live execution.
 - [Advanced native strategy templates](OQ_ADVANCED_STRATEGY_TEMPLATES.md) — market making, grid/DCA and momentum rotation intent engines with strict bounds.
 - [OQ-09 Multi-model research council](OQ09_MULTI_MODEL_RESEARCH_COUNCIL.md) — provider-neutral advisory council, supported model identifiers and citation/review boundaries.
 - [OQ-11–OQ-16 Trading and Execution implementation](OQ11_OQ16_TRADING_EXECUTION_IMPLEMENTATION.md) — active build scope, safety invariants, changes in this delivery pass and remaining integration work for algorithmic trading, arbitrage, backtesting, paper trading, OMS and broker gateway.
