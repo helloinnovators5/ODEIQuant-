@@ -65,12 +65,23 @@ describe("OQ-08 factor and forecasting diagnostics", () => {
   it("rejects duplicate instrument-date rows, invalid dates and undersized cross-sections", () => {
     const row = { date: "2026-01-01", instrumentId: "BTC-USD", factorValue: 1, forwardReturn: 0.1 };
     expect(() => evaluateFactorResearch({ observations: [row, row, row, row] })).toThrow(/Duplicate/);
-    expect(() => evaluateFactorResearch({ observations: Array.from({ length: 4 }, (_, index) => ({
-      ...row, date: "not-a-date", instrumentId: `ASSET${index}`,
-    })) })).toThrow(/date/);
-    expect(() => evaluateFactorResearch({ observations: Array.from({ length: 4 }, (_, index) => ({
-      ...row, instrumentId: `ASSET${index}`,
-    })) })).toThrow(/enough instruments/);
+    expect(() =>
+      evaluateFactorResearch({
+        observations: Array.from({ length: 4 }, (_, index) => ({
+          ...row,
+          date: "not-a-date",
+          instrumentId: `ASSET${index}`,
+        })),
+      }),
+    ).toThrow(/date/);
+    expect(() =>
+      evaluateFactorResearch({
+        observations: Array.from({ length: 4 }, (_, index) => ({
+          ...row,
+          instrumentId: `ASSET${index}`,
+        })),
+      }),
+    ).toThrow(/enough instruments/);
   });
 
   it("adjusts a family of p-values using Benjamini-Hochberg", () => {
