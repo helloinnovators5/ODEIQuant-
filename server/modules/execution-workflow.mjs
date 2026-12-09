@@ -62,9 +62,17 @@ export async function executePaperWorkflow({
     throw new RangeError("Execution notional exceeds the safe integer range.");
   }
 
+  if (typeof riskPolicy.currentExposure !== "number" || !Number.isFinite(riskPolicy.currentExposure)) {
+    throw new TypeError("riskPolicy.currentExposure must be a finite number.");
+  }
+  const signedNotional = side === "sell" ? -notionalMinor : notionalMinor;
+  const proposedExposure = riskPolicy.currentExposure + signedNotional;
+  if (!Number.isFinite(proposedExposure)) {
+    throw new RangeError("Projected exposure exceeds the finite numeric range.");
+  }
   const riskInput = {
     ...riskPolicy,
-    proposedExposure: side === "sell" ? -notionalMinor : notionalMinor,
+    proposedExposure,
   };
   const initialRisk = evaluateRiskProposal(riskInput);
   const intentResult = createExecutionIntent({
