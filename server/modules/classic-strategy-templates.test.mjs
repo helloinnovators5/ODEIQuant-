@@ -161,7 +161,10 @@ describe("OQ-10/OQ-11 native classic strategy templates", () => {
     expect(() =>
       evaluateClassicStrategy({
         strategyId: "rsi_reversion",
-        candles: [\n          { timestamp: 1, open: 1, high: 1, low: 1, close: 1 },\n          { timestamp: 2, open: 1, high: 1, low: 2, close: 1 },\n        ],
+        candles: [
+          { timestamp: 1, open: 1, high: 1, low: 1, close: 1 },
+          { timestamp: 2, open: 1, high: 1, low: 2, close: 1 },
+        ],
       }),
     ).toThrow(/OHLC/);
   });
