@@ -5,8 +5,8 @@
  */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const SYMBOL = /^[A-Z0-9][A-Z0-9._:/-]{0,63}$/;
-function positive(value, label) { if (!Number.isSafeInteger(value) || value <= 0) throw new RangeError(label + " must be a positive safe integer."); }
-function nonNegative(value, label) { if (!Number.isSafeInteger(value) || value < 0) throw new RangeError(label + " must be a non-negative safe integer."); }
+function positive(value, label) { if (!Number.isSafeInteger(value) || value <= 0) throw new RangeError(`${label} must be a positive safe integer.`); }
+function nonNegative(value, label) { if (!Number.isSafeInteger(value) || value < 0) throw new RangeError(`${label} must be a non-negative safe integer.`); }
 function validOrder(o) {
   return o && o.synthetic === true && o.executionMode === "simulation" &&
     UUID.test(o.orderId ?? "") && UUID.test(o.tenantId ?? "") && UUID.test(o.workspaceId ?? "") &&
