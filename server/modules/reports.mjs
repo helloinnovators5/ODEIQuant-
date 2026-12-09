@@ -311,16 +311,52 @@ const SELF_CHECKS = Object.freeze({
   "OQ-10": () => {
     const rejectsMalformed = accepts(() => strategyDefinition.validateStrategyDefinition({}));
     assertSelfCheck(rejectsMalformed === true, "a malformed strategy definition was accepted");
-    const maker = advancedStrategies.calculateMarketMakingQuotes({ bestBidMinor: 9_990, bestAskMinor: 10_010, inventoryUnits: 0, maxInventoryUnits: 100, baseOrderUnits: 10 });
-    const grid = advancedStrategies.buildGridDcaPlan({ midPriceMinor: 10_000, totalBudgetMinor: 1_000_000, levels: 5, spacingBps: 100, stopPriceMinor: 9_000 });
-    const momentum = advancedStrategies.rankMomentumUniverse({ universe: [
-      { instrument: "AAA", asOf: "2026-12-09T00:00:00Z", closes: Array.from({ length: 21 }, (_, index) => 100 + index * 2) },
-      { instrument: "BBB", asOf: "2026-12-09T00:00:00Z", closes: Array.from({ length: 21 }, (_, index) => 100 + index) },
-    ] });
-    assertSelfCheck(maker.status === "quotes_ready" && maker.executionAuthorized === false, "market maker quote intent was invalid or executable");
-    assertSelfCheck(grid.orders.length === 5 && grid.executionAuthorized === false, "grid DCA plan was not bounded paper intent");
-    assertSelfCheck(momentum.selected.length > 0 && momentum.executionAuthorized === false, "momentum rotation did not produce advisory ranking");
-    return { rejectsMalformedDefinition: rejectsMalformed, marketMakerQuotesReady: true, gridDcaLevels: grid.orders.length, momentumSelections: momentum.selected.length };
+    const maker = advancedStrategies.calculateMarketMakingQuotes({
+      bestBidMinor: 9_990,
+      bestAskMinor: 10_010,
+      inventoryUnits: 0,
+      maxInventoryUnits: 100,
+      baseOrderUnits: 10,
+    });
+    const grid = advancedStrategies.buildGridDcaPlan({
+      midPriceMinor: 10_000,
+      totalBudgetMinor: 1_000_000,
+      levels: 5,
+      spacingBps: 100,
+      stopPriceMinor: 9_000,
+    });
+    const momentum = advancedStrategies.rankMomentumUniverse({
+      universe: [
+        {
+          instrument: "AAA",
+          asOf: "2026-12-09T00:00:00Z",
+          closes: Array.from({ length: 21 }, (_, index) => 100 + index * 2),
+        },
+        {
+          instrument: "BBB",
+          asOf: "2026-12-09T00:00:00Z",
+          closes: Array.from({ length: 21 }, (_, index) => 100 + index),
+        },
+      ],
+    });
+    assertSelfCheck(
+      maker.status === "quotes_ready" && maker.executionAuthorized === false,
+      "market maker quote intent was invalid or executable",
+    );
+    assertSelfCheck(
+      grid.orders.length === 5 && grid.executionAuthorized === false,
+      "grid DCA plan was not bounded paper intent",
+    );
+    assertSelfCheck(
+      momentum.selected.length > 0 && momentum.executionAuthorized === false,
+      "momentum rotation did not produce advisory ranking",
+    );
+    return {
+      rejectsMalformedDefinition: rejectsMalformed,
+      marketMakerQuotesReady: true,
+      gridDcaLevels: grid.orders.length,
+      momentumSelections: momentum.selected.length,
+    };
   },
   "OQ-11": () => {
     const intent = algorithmicTrading.createExecutionIntent({
