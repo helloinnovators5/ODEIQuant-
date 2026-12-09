@@ -14,6 +14,7 @@ import * as ledger from "./ledger.mjs";
 import * as marketData from "./market-data.mjs";
 import * as marketIntelligence from "./market-intelligence.mjs";
 import * as orderStateMachine from "./order-state-machine.mjs";
+import * as pendingLimitSimulator from "./pending-limit-simulator.mjs";
 import * as paperTrading from "./paper-trading.mjs";
 import * as portfolio from "./portfolio.mjs";
 import * as researchStatistics from "./research-statistics.mjs";
@@ -84,7 +85,7 @@ const ENGINES = Object.freeze({
   "OQ-12": arbitrage,
   "OQ-13": backtesting,
   "OQ-14": paperTrading,
-  "OQ-15": orderStateMachine,
+  "OQ-15": Object.freeze({ ...orderStateMachine, ...pendingLimitSimulator }),
   "OQ-16": brokerGateway,
   "OQ-17": portfolio,
   "OQ-18": riskEngine,
@@ -111,7 +112,7 @@ const ENGINE_FILES = Object.freeze({
   "OQ-12": "server/modules/arbitrage.mjs",
   "OQ-13": "server/modules/backtesting.mjs",
   "OQ-14": "server/modules/paper-trading.mjs",
-  "OQ-15": "server/modules/order-state-machine.mjs",
+  "OQ-15": "server/modules/order-state-machine.mjs + server/modules/pending-limit-simulator.mjs",
   "OQ-16": "server/modules/broker-gateway.mjs",
   "OQ-17": "server/modules/portfolio.mjs",
   "OQ-18": "server/modules/risk-engine.mjs",
@@ -380,21 +381,28 @@ const SELF_CHECKS = Object.freeze({
   },
   "OQ-15": () => {
     const order = orderStateMachine.createSimulatedOrder({
-      orderId: UUID_ACTOR,
-      tenantId: UUID_TENANT,
-      workspaceId: UUID_WORKSPACE,
-      side: "buy",
-      instrumentId: "AAPL",
-      orderType: "market",
-      quantity: "10",
+      orderId: UUID_ACTOR, tenantId: UUID_TENANT, workspaceId: UUID_WORKSPACE,
+      side: "buy", instrumentId: "AAPL", orderType: "market", quantity: "10",
+    });
+    const pending = pendingLimitSimulator.createPendingLimitOrder({
+      orderId: "4f2504e0-4f89-41d3-9a0c-0305e82c3305",
+      tenantId: UUID_TENANT, workspaceId: UUID_WORKSPACE, instrumentId: "AAPL",
+      side: "buy", quantity: 2, limitPriceMinor: 9900, createdAtBarIndex: 10, expiryBars: 3,
+    });
+    const processed = pendingLimitSimulator.processPendingLimitOrderBar({
+      order: pending, barIndex: 11,
+      candle: { open: 10000, high: 10100, low: 9800, close: 9950, volume: 10 },
+      participationRate: 0.5,
     });
     const filledIsTerminal = orderStateMachine.isTerminalOrderStatus("filled");
     assertSelfCheck(order.executionMode === "simulation", "a simulated order was not marked as simulation");
     assertSelfCheck(filledIsTerminal === true, "a filled order was not terminal");
+    assertSelfCheck(processed.order.status === "filled" && processed.fill?.quantity === 2,
+      "the pending limit simulator did not fill a touched, liquid subsequent bar");
+    assertSelfCheck(processed.fill.executionMode === "simulation", "pending limit fill escaped simulation mode");
     return {
-      status: order.status,
-      executionMode: order.executionMode,
-      filledIsTerminal,
+      status: order.status, executionMode: order.executionMode, filledIsTerminal,
+      pendingLimitOutcome: processed.outcome, pendingLimitFillQuantity: processed.fill.quantity,
     };
   },
   "OQ-16": () => {
