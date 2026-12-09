@@ -60,7 +60,7 @@ describe("OQ-11/OQ-14/OQ-15/OQ-16 cross-module paper execution workflow", () => 
       status: "filled",
       executionMode: "simulation",
       synthetic: true,
-      version: 4,
+      version: 5,
       riskPolicyVersion: "risk-v1",
     });
     expect(result.portfolio).toMatchObject({
