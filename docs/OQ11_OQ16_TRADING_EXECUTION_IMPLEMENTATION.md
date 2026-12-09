@@ -50,3 +50,19 @@ This branch does not activate live trading, connect to an exchange or broker, pr
 5. Add OQ-15 persistent order commands, version checks, partial-fill quantities and broker reconciliation.
 6. Implement OQ-16 provider adapters in read-only/sandbox mode first, with server-only credentials, health checks and bounded retries.
 7. Integrate all six modules through the common execution workflow and publish operational evidence to MAD.
+
+## OQ-12 synchronized cross-venue observations
+
+The arbitrage detector accepts optional `quoteTimestampMs` values on venue legs
+and a shared `observedAtMs`. When timestamps are supplied, quote age is derived
+from the shared observation time rather than trusting a separately reported age.
+Future-dated quotes are rejected. The selected buy and sell observations must
+both carry timestamps; incomplete pairs are rejected, and their timestamp skew
+must not exceed `maxObservationSkewMs` (which defaults to `maxQuoteAgeMs`).
+Existing adapters may continue supplying `quoteAgeMs` until they migrate to
+timestamped observations.
+
+This is a deterministic quality gate, not a synchronized exchange feed. Actual
+clock synchronization, feed sequence validation, provider provenance, and
+licensed market-data connectivity remain integration work. OQ-12 remains
+simulation-only.
