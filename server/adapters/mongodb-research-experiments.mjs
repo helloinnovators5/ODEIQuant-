@@ -5,7 +5,9 @@ const IDENTIFIER = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 
 function requiredString(value, label, pattern = IDENTIFIER) {
   if (typeof value !== "string" || !pattern.test(value)) {
-    throw new TypeError(`${label} must be ${pattern === SHA256 ? "a SHA-256 fingerprint" : "a valid bounded identifier"}.`);
+    throw new TypeError(
+      `${label} must be ${pattern === SHA256 ? "a SHA-256 fingerprint" : "a valid bounded identifier"}.`,
+    );
   }
   return value;
 }
