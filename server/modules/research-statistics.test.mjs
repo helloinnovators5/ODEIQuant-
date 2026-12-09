@@ -37,3 +37,67 @@ describe("OQ-08 reproducible research statistics", () => {
     expect(() => ordinaryLeastSquares([2, 2, 2], [1, 2, 3])).toThrow(/non-zero variance/);
   });
 });
+
+import { describe, expect, it } from "vitest";
+import {
+  benjaminiHochberg,
+  compareForecastToNaive,
+  evaluateFactorResearch,
+} from "./research-statistics.mjs";
+
+describe("OQ-08 factor and forecasting diagnostics", () => {
+  it("calculates rank IC, quantile spreads and extreme-bucket turnover", () => {
+    const observations = [];
+    for (const date of ["2026-01-01", "2026-01-02"]) {
+      for (let index = 1; index <= 10; index += 1) {
+        observations.push({
+          date,
+          instrumentId: `ASSET${String(index).padStart(2, "0")}`,
+          factorValue: index,
+          forwardReturn: index / 100,
+        });
+      }
+    }
+    const result = evaluateFactorResearch({ observations, quantiles: 5 });
+    expect(result.periods).toHaveLength(2);
+    expect(result.meanRankInformationCoefficient).toBeCloseTo(1, 12);
+    expect(result.meanTopMinusBottomReturn).toBeCloseTo(0.06, 12);
+    expect(result.meanExtremeBucketTurnover).toBe(0);
+    expect(result.periods[0].quantileReturns).toEqual([0.015, 0.035, 0.055, 0.075, 0.095]);
+  });
+
+  it("rejects duplicate instrument-date rows, invalid dates and undersized cross-sections", () => {
+    const row = { date: "2026-01-01", instrumentId: "BTC-USD", factorValue: 1, forwardReturn: 0.1 };
+    expect(() => evaluateFactorResearch({ observations: [row, row, row, row] })).toThrow(/Duplicate/);
+    expect(() => evaluateFactorResearch({ observations: Array.from({ length: 4 }, (_, index) => ({
+      ...row, date: "not-a-date", instrumentId: `ASSET${index}`,
+    })) })).toThrow(/date/);
+    expect(() => evaluateFactorResearch({ observations: Array.from({ length: 4 }, (_, index) => ({
+      ...row, instrumentId: `ASSET${index}`,
+    })) })).toThrow(/enough instruments/);
+  });
+
+  it("adjusts a family of p-values using Benjamini-Hochberg", () => {
+    const result = benjaminiHochberg([0.01, 0.04, 0.03, 0.8], { alpha: 0.05 });
+    expect(result.adjustedPValues).toEqual([0.04, 0.05333333333333334, 0.05333333333333334, 0.8]);
+    expect(result.rejected).toEqual([true, false, false, false]);
+  });
+
+  it("compares a forecast with a same-horizon naive baseline", () => {
+    const result = compareForecastToNaive({
+      actual: [10, 12, 11, 15],
+      forecast: [10, 11.8, 11.2, 14.8],
+      naive: [10, 10, 10, 10],
+    });
+    expect(result.beatsNaiveMae).toBe(true);
+    expect(result.beatsNaiveRmse).toBe(true);
+    expect(result.forecastIsUseful).toBe(true);
+    expect(result.model.directionalAccuracy).toBe(1);
+  });
+
+  it("rejects invalid forecast vectors and invalid FDR settings", () => {
+    expect(() => compareForecastToNaive({ actual: [1, 2], forecast: [1], naive: [1, 2] })).toThrow();
+    expect(() => benjaminiHochberg([0.1, Number.NaN])).toThrow();
+    expect(() => benjaminiHochberg([0.1, 0.2], { alpha: 1 })).toThrow();
+  });
+});
