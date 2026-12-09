@@ -1,0 +1,146 @@
+const DAY_MS = 86_400_000;
+function finite(value, label) {
+  if (typeof value !== "number" || !Number.isFinite(value)) throw new TypeError(`${label} must be finite.`);
+  return value;
+}
+function requireObject(value, label) {
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    throw new TypeError(`${label} must be an object.`);
+  return value;
+}
+function validDate(value, label) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value))
+    throw new TypeError(`${label} must be a UTC date in YYYY-MM-DD form.`);
+  const timestamp = Date.parse(`${value}T00:00:00.000Z`);
+  if (!Number.isFinite(timestamp) || new Date(timestamp).toISOString().slice(0, 10) !== value)
+    throw new RangeError(`${label} is not a real UTC date.`);
+  return timestamp;
+}
+/**
+ * Fail-closed release qualification for walk-forward research and consecutive
+ * paper trading. This returns eligibility for a separate human review only;
+ * it never enables live execution or changes broker configuration.
+ */
+export function evaluatePaperTradingQualification({ walkForward, paperSessions, liveRequest } = {}) {
+  requireObject(walkForward, "walkForward");
+  if (!Array.isArray(paperSessions) || paperSessions.length > 365)
+    throw new TypeError("paperSessions must be an array of at most 365 entries.");
+  const reasons = [];
+  if (paperSessions.length < 30) reasons.push("insufficient_paper_days");
+  const yearsOfData = finite(walkForward.yearsOfData, "walkForward.yearsOfData");
+  const outOfSampleNetReturn = finite(walkForward.outOfSampleNetReturn, "walkForward.outOfSampleNetReturn");
+  const buyAndHoldNetReturn = finite(walkForward.buyAndHoldNetReturn, "walkForward.buyAndHoldNetReturn");
+  const outOfSampleSharpe = finite(walkForward.outOfSampleSharpe, "walkForward.outOfSampleSharpe");
+  const benchmarkSharpe = finite(walkForward.benchmarkSharpe, "walkForward.benchmarkSharpe");
+  const maxDrawdown = finite(walkForward.maxDrawdown, "walkForward.maxDrawdown");
+  if (yearsOfData < 5) reasons.push("insufficient_five_year_history");
+  if (!Number.isSafeInteger(walkForward.testWindows) || walkForward.testWindows < 3)
+    reasons.push("insufficient_walk_forward_windows");
+  if (outOfSampleNetReturn <= 0 || outOfSampleNetReturn <= buyAndHoldNetReturn)
+    reasons.push("failed_buy_and_hold_net_return_comparison");
+  if (outOfSampleSharpe <= benchmarkSharpe) reasons.push("failed_risk_adjusted_benchmark_comparison");
+  if (maxDrawdown < 0 || maxDrawdown > 0.15) reasons.push("walk_forward_drawdown_limit");
+  for (const field of [
+    "feesIncluded",
+    "spreadIncluded",
+    "slippageIncluded",
+    "fundingIncluded",
+    "borrowCostsIncluded",
+    "pointInTimeData",
+    "survivorshipBiasControlled",
+    "leakageAuditPassed",
+    "comparableBenchmark",
+  ]) {
+    if (walkForward[field] !== true) reasons.push(`walk_forward_${field}_missing`);
+  }
+  let previousDate = null;
+  let totalTrades = 0;
+  let totalAlerts = 0;
+  let totalTelegramAlerts = 0;
+  let totalRiskChecks = 0;
+  let passedRiskChecks = 0;
+  for (let index = 0; index < paperSessions.length; index += 1) {
+    const session = requireObject(paperSessions[index], `paperSessions[${index}]`);
+    const date = validDate(session.date, `paperSessions[${index}].date`);
+    if (previousDate !== null && date - previousDate !== DAY_MS)
+      reasons.push("paper_sessions_not_consecutive");
+    previousDate = date;
+    for (const field of [
+      "marketDataHealthy",
+      "paperExecutionHealthy",
+      "ledgerReconciled",
+      "killSwitchTestPassed",
+      "notificationsHealthy",
+      "telegramConfigured",
+    ]) {
+      if (session[field] !== true) reasons.push(`paper_session_${field}_failed`);
+    }
+    for (const [field, total] of [
+      ["tradeCount", "trades"],
+      ["tradeAlertsDelivered", "alerts"],
+      ["telegramAlertsDelivered", "telegram"],
+    ]) {
+      if (!Number.isSafeInteger(session[field]) || session[field] < 0)
+        throw new RangeError(`paperSessions[${index}].${field} must be a non-negative safe integer.`);
+      if (total === "trades") totalTrades += session[field];
+      else if (total === "alerts") totalAlerts += session[field];
+      else totalTelegramAlerts += session[field];
+    }
+    if (
+      !Number.isSafeInteger(session.riskChecksRequired) ||
+      session.riskChecksRequired < 0 ||
+      !Number.isSafeInteger(session.riskChecksPassed) ||
+      session.riskChecksPassed < 0 ||
+      session.riskChecksPassed > session.riskChecksRequired
+    )
+      throw new RangeError(`paperSessions[${index}] has invalid risk-check counts.`);
+    if (session.riskChecksRequired < session.tradeCount) reasons.push("paper_order_risk_check_missing");
+    totalRiskChecks += session.riskChecksRequired;
+    passedRiskChecks += session.riskChecksPassed;
+    if (session.unresolvedSafetyIncidents !== 0) reasons.push("unresolved_paper_safety_incident");
+  }
+  if (totalAlerts !== totalTrades) reasons.push("trade_alert_delivery_incomplete");
+  if (totalTelegramAlerts !== totalTrades) reasons.push("telegram_trade_alert_delivery_incomplete");
+  if (passedRiskChecks !== totalRiskChecks) reasons.push("paper_risk_authorization_incomplete");
+  const paperQualified = reasons.length === 0;
+  let liveReviewEligible = false;
+  if (liveRequest !== undefined && liveRequest !== null) {
+    requireObject(liveRequest, "liveRequest");
+    if (liveRequest.phrase !== "go live") reasons.push("explicit_go_live_phrase_missing");
+    if (typeof liveRequest.actorId !== "string" || liveRequest.actorId.trim() === "")
+      reasons.push("live_request_actor_missing");
+    if (liveRequest.mfaVerified !== true) reasons.push("live_request_mfa_missing");
+    if (
+      !Array.isArray(liveRequest.approvalIds) ||
+      new Set(liveRequest.approvalIds).size < 2 ||
+      liveRequest.approvalIds.some((id) => typeof id !== "string" || id.trim() === "")
+    )
+      reasons.push("independent_live_approvals_missing");
+    if (typeof liveRequest.riskPolicyVersion !== "string" || liveRequest.riskPolicyVersion.trim() === "")
+      reasons.push("live_risk_policy_version_missing");
+    if (liveRequest.scopedLiveCredentialsReady !== true) reasons.push("scoped_live_credentials_not_ready");
+    if (liveRequest.liveKillSwitchTestPassed !== true) reasons.push("live_kill_switch_test_missing");
+    liveReviewEligible = paperQualified && reasons.length === 0;
+  }
+  return Object.freeze({
+    paperQualified,
+    liveReviewEligible,
+    liveExecutionAuthorized: false,
+    reasons: Object.freeze([...new Set(reasons)]),
+    evidence: Object.freeze({
+      yearsOfData,
+      testWindows: walkForward.testWindows,
+      paperDays: paperSessions.length,
+      totalTrades,
+      totalAlerts,
+      totalTelegramAlerts,
+      totalRiskChecks,
+      passedRiskChecks,
+      outOfSampleNetReturn,
+      buyAndHoldNetReturn,
+      outOfSampleSharpe,
+      benchmarkSharpe,
+      maxDrawdown,
+    }),
+  });
+}

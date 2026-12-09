@@ -112,6 +112,7 @@ const MODULES = [
     [
       "model/provider abstraction and evaluation",
       "four-role, citation-grounded adversarial research council with provider-neutral model adapters",
+      "bounded nightly experiment review with at most three reproducible improvements and human approval before pull-request creation",
       "source-linked analysis and reporting",
       "prompt/data isolation and traceability",
       "human, policy and independent-risk gates",
@@ -178,6 +179,8 @@ const MODULES = [
       "pending limit-order expiry, touch, cancellation and partial-fill simulation for strategy limit intents",
       "hard isolation from live connectors",
       "deterministic reset and reconciliation",
+      "30 consecutive healthy paper days with complete trade and Telegram alert delivery evidence",
+      "five-year cost-aware walk-forward and buy-and-hold release qualification gate",
     ],
   ],
   [

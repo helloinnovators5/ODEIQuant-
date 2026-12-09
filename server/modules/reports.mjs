@@ -15,10 +15,12 @@ import * as ledger from "./ledger.mjs";
 import * as marketData from "./market-data.mjs";
 import * as marketRegime from "./market-regime.mjs";
 import * as modelCouncil from "./model-council.mjs";
+import * as nightlyResearchReview from "./nightly-research-review.mjs";
 import * as marketIntelligence from "./market-intelligence.mjs";
 import * as orderStateMachine from "./order-state-machine.mjs";
 import * as pendingLimitOrders from "./pending-limit-orders.mjs";
 import * as paperTrading from "./paper-trading.mjs";
+import * as paperQualification from "./paper-trading-qualification.mjs";
 import * as portfolio from "./portfolio.mjs";
 import * as researchStatistics from "./research-statistics.mjs";
 import * as riskEngine from "./risk-engine.mjs";
@@ -82,12 +84,12 @@ const ENGINES = Object.freeze({
   "OQ-06": marketIntelligence,
   "OQ-07": technicalAnalysis,
   "OQ-08": researchStatistics,
-  "OQ-09": Object.freeze({ ...aiQuant, ...modelCouncil }),
+  "OQ-09": Object.freeze({ ...aiQuant, ...modelCouncil, ...nightlyResearchReview }),
   "OQ-10": Object.freeze({ ...strategyDefinition, ...advancedStrategies }),
   "OQ-11": Object.freeze({ ...algorithmicTrading, ...advancedStrategies }),
   "OQ-12": arbitrage,
   "OQ-13": backtesting,
-  "OQ-14": paperTrading,
+  "OQ-14": Object.freeze({ ...paperTrading, ...paperQualification }),
   "OQ-15": Object.freeze({ ...orderStateMachine, ...pendingLimitOrders }),
   "OQ-16": brokerGateway,
   "OQ-17": portfolio,
@@ -301,10 +303,38 @@ const SELF_CHECKS = Object.freeze({
       supportedModels.length >= 6,
       "the model council did not expose its supported provider catalogue",
     );
+    const review = nightlyResearchReview.buildNightlyReviewBatch({
+      reviewDate: "2026-12-09",
+      reviewId: "self-check-nightly",
+      candidates: [
+        {
+          proposalId: "proposal-self-check",
+          strategyId: "sma_crossover",
+          strategyVersion: "1.0.0",
+          fingerprint: "a".repeat(64),
+          changeSummary:
+            "Tighten a trend confirmation threshold after a reproducible out-of-sample improvement.",
+          before: { netReturn: 0.1, sharpe: 0.8, maxDrawdown: 0.12 },
+          after: { netReturn: 0.15, sharpe: 1.0, maxDrawdown: 0.1 },
+          sameOutOfSampleWindow: true,
+          feesIncluded: true,
+          spreadIncluded: true,
+          slippageIncluded: true,
+          fundingIncluded: true,
+          leakageAuditPassed: true,
+          reproducible: true,
+        },
+      ],
+    });
+    assertSelfCheck(
+      review.proposals.length === 1 && review.autoApply === false,
+      "nightly review did not produce a bounded human-reviewed proposal",
+    );
     return {
       decision: decision.decision,
       advisoryOnly: decision.advisoryOnly,
       councilModels: supportedModels.length,
+      nightlySuggestions: review.proposals.length,
       liveExecutionAuthorized: false,
     };
   },
@@ -454,10 +484,58 @@ const SELF_CHECKS = Object.freeze({
     const reset = paperTrading.resetPortfolio({ portfolio: filled });
     assertSelfCheck(filled.cashMinor === 900_000, "the fill did not debit the virtual cash");
     assertSelfCheck(reset.cashMinor === 1_000_000, "reset did not restore the starting cash");
+    const qualification = paperQualification.evaluatePaperTradingQualification({
+      walkForward: {
+        yearsOfData: 5,
+        testWindows: 5,
+        outOfSampleNetReturn: 0.2,
+        buyAndHoldNetReturn: 0.1,
+        outOfSampleSharpe: 1.2,
+        benchmarkSharpe: 0.8,
+        maxDrawdown: 0.1,
+        feesIncluded: true,
+        spreadIncluded: true,
+        slippageIncluded: true,
+        fundingIncluded: true,
+        borrowCostsIncluded: true,
+        pointInTimeData: true,
+        survivorshipBiasControlled: true,
+        leakageAuditPassed: true,
+        comparableBenchmark: true,
+      },
+      paperSessions: Array.from({ length: 30 }, (_, index) => ({
+        date: new Date(Date.parse("2026-11-01T00:00:00.000Z") + index * 86_400_000)
+          .toISOString()
+          .slice(0, 10),
+        marketDataHealthy: true,
+        paperExecutionHealthy: true,
+        ledgerReconciled: true,
+        killSwitchTestPassed: true,
+        notificationsHealthy: true,
+        telegramConfigured: true,
+        tradeCount: 0,
+        tradeAlertsDelivered: 0,
+        telegramAlertsDelivered: 0,
+        riskChecksRequired: 1,
+        riskChecksPassed: 1,
+        unresolvedSafetyIncidents: 0,
+      })),
+    });
+    assertSelfCheck(
+      qualification.paperQualified === true,
+      "the 30-day paper release qualification gate rejected complete evidence",
+    );
+    assertSelfCheck(
+      qualification.liveExecutionAuthorized === false,
+      "paper qualification enabled live execution",
+    );
     return {
       cashMinor: filled.cashMinor,
       positions: filled.positions.length,
       resetDeterministic: reset.cashMinor === 1_000_000,
+      qualificationDays: qualification.evidence.paperDays,
+      paperQualificationReady: qualification.paperQualified,
+      liveExecutionAuthorized: qualification.liveExecutionAuthorized,
     };
   },
   "OQ-15": () => {
