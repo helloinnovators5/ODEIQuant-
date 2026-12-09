@@ -57,6 +57,7 @@ export function evaluatePaperTradingQualification({ walkForward, paperSessions, 
       else totalTelegramAlerts += session[field];
     }
     if (!Number.isSafeInteger(session.riskChecksRequired) || session.riskChecksRequired < 0 || !Number.isSafeInteger(session.riskChecksPassed) || session.riskChecksPassed < 0 || session.riskChecksPassed > session.riskChecksRequired) throw new RangeError(`paperSessions[${index}] has invalid risk-check counts.`);
+    if (session.riskChecksRequired < session.tradeCount) reasons.push("paper_order_risk_check_missing");
     totalRiskChecks += session.riskChecksRequired;
     passedRiskChecks += session.riskChecksPassed;
     if (session.unresolvedSafetyIncidents !== 0) reasons.push("unresolved_paper_safety_incident");
