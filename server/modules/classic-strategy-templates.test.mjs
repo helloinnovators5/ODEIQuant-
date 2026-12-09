@@ -51,4 +51,47 @@ describe("OQ-10/OQ-11 native classic strategy templates", () => {
     expect(() => evaluateClassicStrategy({ strategyId: "sma_crossover", candles: candles([1, 2]), params: { fastPeriod: 60, slowPeriod: 20 } })).toThrow(/less than/);
     expect(() => evaluateClassicStrategy({ strategyId: "rsi_reversion", candles: candles([1, 2]), params: { entryBelow: 70, exitAbove: 60 } })).toThrow(/below/);
   });
+
+  it("emits SMA crossover entry only after the fast average crosses the slow average", () => {
+    const result = evaluateClassicStrategy({
+      strategyId: "sma_crossover",
+      candles: candles([...Array(60).fill(100), ...Array.from({ length: 20 }, (_, i) => 101 + i * 2)]),
+    });
+    expect(result.signals.some((signal) => signal.action === "enter_long")).toBe(true);
+  });
+  it("enters and exits RSI reversion using the configured 35/60 thresholds", () => {
+    const result = evaluateClassicStrategy({
+      strategyId: "rsi_reversion",
+      candles: candles([
+        ...Array(20).fill(100),
+        ...Array.from({ length: 20 }, (_, i) => 98 - i * 2),
+        ...Array.from({ length: 25 }, (_, i) => 62 + i * 3),
+      ]),
+    });
+    expect(result.signals.some((signal) => signal.action === "enter_long" && signal.rsi < 35)).toBe(true);
+    expect(result.signals.some((signal) => signal.action === "exit_long" && signal.rsi > 60)).toBe(true);
+  });
+  it("enters a trend pullback only while the moving-average trend remains positive", () => {
+    const result = evaluateClassicStrategy({
+      strategyId: "trend_pullback",
+      candles: candles([...Array.from({ length: 65 }, (_, i) => 100 + i), 162]),
+    });
+    expect(result.signals.some((signal) => signal.reason === "uptrend_pullback")).toBe(true);
+  });
+  it("enters a prior-high breakout and exits below the prior ten-bar low", () => {
+    const result = evaluateClassicStrategy({
+      strategyId: "breakout",
+      candles: candles([...Array(25).fill(100), 103, ...Array(10).fill(100), 98]),
+    });
+    expect(result.signals.map((signal) => signal.action)).toEqual(["enter_long", "exit_long"]);
+  });
+  it("applies the five-percent trailing close stop after entering an uptrend", () => {
+    const result = evaluateClassicStrategy({
+      strategyId: "stop_loss_trend",
+      candles: candles([...Array.from({ length: 60 }, (_, i) => 100 + i), 180, 160]),
+    });
+    expect(result.signals.some((signal) => signal.action === "enter_long")).toBe(true);
+    expect(result.signals.some((signal) => signal.action === "exit_long" && signal.reason === "trailing_close_stop_triggered")).toBe(true);
+  });
+
 });
