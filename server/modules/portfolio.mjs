@@ -132,9 +132,11 @@ export function attributePerformance({ positions, pricesMinor, previousPricesMin
     throw new TypeError("A previous price table is required.");
   }
   const contributions = positions.map((position) => {
-    const deltaMinor =
-      position.quantity *
-      (priceFor(position.instrument, pricesMinor) - priceFor(position.instrument, previousPricesMinor));
+    const priceChangeMinor = safeInteger(
+      priceFor(position.instrument, pricesMinor) - priceFor(position.instrument, previousPricesMinor),
+      "Price change",
+    );
+    const deltaMinor = safeMultiply(position.quantity, priceChangeMinor, "Performance contribution");
     return Object.freeze({ instrument: position.instrument, deltaMinor });
   });
   const totalDeltaMinor = contributions.reduce(
