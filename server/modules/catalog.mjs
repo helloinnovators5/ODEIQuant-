@@ -87,6 +87,7 @@ const MODULES = [
     ["OQ-05"],
     [
       "deterministic indicator calculations",
+      "SMA-20/50, RSI-14 and rolling-window calculations for native strategy templates",
       "validated price-series contracts",
       "missing-data and warm-up semantics",
       "reference vectors and numerical regression tests",
@@ -121,6 +122,7 @@ const MODULES = [
     [
       "visual and code strategy definitions",
       "immutable strategy versioning",
+      "six native, parameter-bounded classic strategy templates",
       "static validation and sandbox compilation",
       "review and deployment authorization",
     ],
@@ -131,6 +133,7 @@ const MODULES = [
     ["OQ-10", "OQ-15", "OQ-18"],
     [
       "deterministic signal processing",
+      "SMA crossover, RSI reversion, RSI dip limit, trend pullback, breakout and trailing-stop signals",
       "simulation-only orchestration by default",
       "independent pre-execution risk authorization",
       "replay, idempotency and emergency-stop tests",
@@ -154,6 +157,7 @@ const MODULES = [
     [
       "point-in-time historical data access",
       "no-look-ahead event simulation",
+      "completed-candle strategy evaluation and next-event execution timing",
       "fees, spread, slippage and liquidity models",
       "reproducible metrics and benchmark suites",
     ],
@@ -165,6 +169,7 @@ const MODULES = [
     [
       "synthetic cash and virtual positions",
       "simulated order/fill lifecycle",
+      "pending limit-order expiry, touch, cancellation and partial-fill simulation for strategy limit intents",
       "hard isolation from live connectors",
       "deterministic reset and reconciliation",
     ],
@@ -176,6 +181,7 @@ const MODULES = [
     [
       "validated order state machine",
       "idempotent submit/cancel and partial fills",
+      "strategy signal deduplication and explicit limit-order lifecycle",
       "broker/exchange reconciliation contracts",
       "risk authorization before every eligible transition",
     ],
@@ -210,6 +216,7 @@ const MODULES = [
       "independent pre/post-trade policy evaluation",
       "account/strategy/connector limits",
       "fail-safe stops and global kill switch",
+      "independent risk authorization for every native strategy entry and exit intent",
       "bypass-resistance and alerting evidence",
     ],
   ],
