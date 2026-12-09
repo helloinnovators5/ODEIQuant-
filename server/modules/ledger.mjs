@@ -1,7 +1,8 @@
 /**
- * OQ-19 Quant Ledger: append-only, double-entry postings. An entry that does not
- * sum to zero cannot be constructed, and corrections are reversals rather than
- * edits, so the journal stays auditable.
+ * OQ-19 Quant Ledger: append-only, double-entry postings. Amounts are signed
+ * integer minor units (debits positive, credits negative). BigInt aggregation
+ * prevents unsafe intermediate sums from wrapping back into an apparently
+ * balanced journal.
  */
 function requirePosting(posting, index) {
   if (!posting || typeof posting !== "object" || Array.isArray(posting)) {
@@ -17,46 +18,63 @@ function requirePosting(posting, index) {
   return posting;
 }
 
-/**
- * Build a balanced journal entry. Amounts are signed: debits positive, credits
- * negative. Callers cannot create a one-sided entry.
- */
+function safeMinorTotal(value, label) {
+  const minimum = BigInt(Number.MIN_SAFE_INTEGER);
+  const maximum = BigInt(Number.MAX_SAFE_INTEGER);
+  if (value < minimum || value > maximum) {
+    throw new RangeError(`${label} exceeds the safe integer range.`);
+  }
+  return Number(value);
+}
+
+function canonicalTimestamp(value, label = "postedAt") {
+  if (typeof value !== "string" || Number.isNaN(Date.parse(value))) {
+    throw new TypeError(`${label} must be an ISO-8601 timestamp.`);
+  }
+  const date = new Date(value);
+  if (date.toISOString() !== value) {
+    throw new TypeError(`${label} must use canonical UTC ISO-8601 format.`);
+  }
+  return value;
+}
+
+/** Build a balanced journal entry; callers cannot create a one-sided entry. */
 export function createJournalEntry({ entryId, postedAt, reason, postings } = {}) {
   if (typeof entryId !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._:-]{2,63}$/.test(entryId)) {
     throw new TypeError("A bounded entryId is required.");
   }
-  if (typeof postedAt !== "string" || Number.isNaN(Date.parse(postedAt))) {
-    throw new TypeError("postedAt must be an ISO-8601 timestamp.");
-  }
+  canonicalTimestamp(postedAt);
   if (typeof reason !== "string" || reason.length === 0 || reason.length > 200) {
     throw new TypeError("A reason of 1 to 200 characters is required.");
   }
-  if (!Array.isArray(postings) || postings.length < 2) {
-    throw new TypeError("A journal entry needs at least two postings.");
+  if (!Array.isArray(postings) || postings.length < 2 || postings.length > 1_000) {
+    throw new TypeError("A journal entry needs between 2 and 1000 postings.");
   }
   const accounts = new Set();
-  let totalMinor = 0;
-  let debitTotalMinor = 0;
-  let creditTotalMinor = 0;
+  let totalMinor = 0n;
+  let debitTotalMinor = 0n;
+  let creditTotalMinor = 0n;
   const normalized = postings.map((posting, index) => {
     requirePosting(posting, index);
     if (accounts.has(posting.account)) throw new RangeError(`Duplicate posting account ${posting.account}.`);
     accounts.add(posting.account);
-    totalMinor += posting.amountMinor;
-    if (posting.amountMinor > 0) debitTotalMinor += posting.amountMinor;
-    else creditTotalMinor -= posting.amountMinor;
+    const amount = BigInt(posting.amountMinor);
+    totalMinor += amount;
+    if (amount > 0n) debitTotalMinor += amount;
+    else creditTotalMinor -= amount;
     return Object.freeze({ account: posting.account, amountMinor: posting.amountMinor });
   });
-  if (totalMinor !== 0) {
-    throw new RangeError(`Journal entry does not balance: net ${totalMinor} minor units.`);
+  if (totalMinor !== 0n) {
+    const net = safeMinorTotal(totalMinor, "Journal net");
+    throw new RangeError(`Journal entry does not balance: net ${net} minor units.`);
   }
   return Object.freeze({
     entryId,
     postedAt,
     reason,
     postings: Object.freeze(normalized),
-    debitTotalMinor,
-    creditTotalMinor,
+    debitTotalMinor: safeMinorTotal(debitTotalMinor, "Debit total"),
+    creditTotalMinor: safeMinorTotal(creditTotalMinor, "Credit total"),
     reversal: false,
   });
 }
@@ -85,19 +103,28 @@ export function reverseJournalEntry({ entry, entryId, postedAt, reason } = {}) {
 /** Whole-journal invariant used by reconciliation and the module self-check. */
 export function assertBalancedJournal({ entries } = {}) {
   if (!Array.isArray(entries)) throw new TypeError("entries must be an array.");
-  let totalMinor = 0;
+  let totalMinor = 0n;
   for (const entry of entries) {
     if (!entry || !Array.isArray(entry.postings)) throw new TypeError("Every entry needs postings.");
-    const entryTotal = entry.postings.reduce((sum, posting) => sum + posting.amountMinor, 0);
-    if (entryTotal !== 0) {
-      return Object.freeze({ balanced: false, entryId: entry.entryId ?? null, entryTotalMinor: entryTotal });
+    const entryTotal = entry.postings.reduce((sum, posting) => {
+      if (!Number.isSafeInteger(posting?.amountMinor)) {
+        throw new RangeError("Every journal amount must be a safe integer.");
+      }
+      return sum + BigInt(posting.amountMinor);
+    }, 0n);
+    if (entryTotal !== 0n) {
+      return Object.freeze({
+        balanced: false,
+        entryId: entry.entryId ?? null,
+        entryTotalMinor: safeMinorTotal(entryTotal, "Journal entry net"),
+      });
     }
     totalMinor += entryTotal;
   }
   return Object.freeze({
     balanced: true,
     entryId: null,
-    entryTotalMinor: totalMinor,
+    entryTotalMinor: safeMinorTotal(totalMinor, "Journal total"),
     entryCount: entries.length,
   });
 }
