@@ -76,9 +76,9 @@ describe("OQ-11 algorithmic trading engine", () => {
       }),
     ).toMatchObject({ replay: false, conflict: true });
     expect(() => createExecutionIntent({ ...base, quantity: 0 })).toThrow(/quantity/);
-    expect(() =>
-      createExecutionIntent({ ...base, quantity: Number.MAX_SAFE_INTEGER }),
-    ).toThrow(/safe integer range/);
+    expect(() => createExecutionIntent({ ...base, quantity: Number.MAX_SAFE_INTEGER })).toThrow(
+      /safe integer range/,
+    );
     expect(() => createExecutionIntent({ ...base, idempotencyKey: "short" })).toThrow(/idempotency/);
     expect(() => createExecutionIntent({ ...base, side: "hold" })).toThrow(/side/);
   });
