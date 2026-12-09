@@ -83,7 +83,10 @@ export function applyFill({ portfolio, fill } = {}) {
   } else {
     cashMinor = safeInteger(cashMinor + notionalMinor - feeMinor, "Virtual cash balance");
     realizedPnlMinor = safeInteger(
-      realizedPnlMinor + notionalMinor - safeInteger(quantity * averageCostMinor, "Realized cost basis") - feeMinor,
+      realizedPnlMinor +
+        notionalMinor -
+        safeInteger(quantity * averageCostMinor, "Realized cost basis") -
+        feeMinor,
       "Realized P&L",
     );
     nextQuantity = held - quantity;
