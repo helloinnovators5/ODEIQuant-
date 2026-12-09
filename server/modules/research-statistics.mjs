@@ -72,6 +72,11 @@ export function ordinaryLeastSquares(x, y) {
   });
 }
 
+function meanNonEmpty(values) {
+  if (!Array.isArray(values) || values.length === 0) return null;
+  return values.reduce((sum, value) => sum + value, 0) / values.length;
+}
+
 function averageRanks(values) {
   const ordered = values.map((value, index) => ({ value, index })).sort((a, b) => a.value - b.value);
   const ranks = Array(values.length);
@@ -155,8 +160,8 @@ export function evaluateFactorResearch({ observations, quantiles = 5 }) {
   return Object.freeze({
     quantiles,
     periods: Object.freeze(periodResults),
-    meanRankInformationCoefficient: validIcs.length ? arithmeticMean(validIcs) : null,
-    meanTopMinusBottomReturn: arithmeticMean(periodResults.map((period) => period.topMinusBottomReturn)),
+    meanRankInformationCoefficient: meanNonEmpty(validIcs),
+    meanTopMinusBottomReturn: meanNonEmpty(periodResults.map((period) => period.topMinusBottomReturn)),
     meanExtremeBucketTurnover: turnoverPeriods ? turnoverTotal / turnoverPeriods : null,
     caveats: Object.freeze([
       "Forward-return labels must begin after each factor timestamp.",
