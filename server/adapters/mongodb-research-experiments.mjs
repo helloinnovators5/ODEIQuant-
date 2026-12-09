@@ -1,0 +1,182 @@
+import { createHash } from "node:crypto";
+
+const SHA256 = /^[a-f0-9]{64}$/;
+const IDENTIFIER = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
+
+function requiredString(value, label, pattern = IDENTIFIER) {
+  if (typeof value !== "string" || !pattern.test(value)) {
+    throw new TypeError(
+      `${label} must be ${pattern === SHA256 ? "a SHA-256 fingerprint" : "a valid bounded identifier"}.`,
+    );
+  }
+  return value;
+}
+
+function canonicalize(value, depth = 0) {
+  if (depth > 32) throw new RangeError("Experiment payload nesting exceeds 32 levels.");
+  if (value === null || typeof value === "string" || typeof value === "boolean") {
+    return JSON.stringify(value);
+  }
+  if (typeof value === "number") {
+    if (!Number.isFinite(value)) throw new TypeError("Experiment payload numbers must be finite.");
+    return JSON.stringify(value);
+  }
+  if (Array.isArray(value)) {
+    return `[${value.map((entry) => canonicalize(entry, depth + 1)).join(",")}]`;
+  }
+  if (!value || typeof value !== "object" || Object.getPrototypeOf(value) !== Object.prototype) {
+    throw new TypeError("Experiment payload must contain only plain JSON values.");
+  }
+  const keys = Object.keys(value).sort();
+  if (keys.some((key) => ["__proto__", "prototype", "constructor"].includes(key))) {
+    throw new TypeError("Experiment payload contains a forbidden object key.");
+  }
+  return `{${keys.map((key) => `${JSON.stringify(key)}:${canonicalize(value[key], depth + 1)}`).join(",")}}`;
+}
+
+function digest(value) {
+  return createHash("sha256").update(canonicalize(value)).digest("hex");
+}
+
+function validateExperiment(input) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    throw new TypeError("A research experiment record is required.");
+  }
+  const tenantId = requiredString(input.tenantId, "tenantId");
+  const workspaceId = requiredString(input.workspaceId, "workspaceId");
+  const experimentId = requiredString(input.experimentId, "experimentId");
+  const strategyId = requiredString(input.strategyId, "strategyId");
+  const strategyVersion = requiredString(input.strategyVersion, "strategyVersion");
+  const datasetId = requiredString(input.datasetId, "datasetId");
+  const datasetFingerprint = requiredString(input.datasetFingerprint, "datasetFingerprint", SHA256);
+  const codeFingerprint = requiredString(input.codeFingerprint, "codeFingerprint", SHA256);
+  const configurationFingerprint = requiredString(
+    input.configurationFingerprint,
+    "configurationFingerprint",
+    SHA256,
+  );
+  if (input.datasetFrozen !== true) {
+    throw new Error("Only experiments evaluated against a frozen dataset can be recorded.");
+  }
+  if (!Number.isSafeInteger(input.seed) || input.seed < 0 || input.seed > 2 ** 32 - 1) {
+    throw new RangeError("Experiment seed must be an unsigned 32-bit integer.");
+  }
+  if (
+    !Array.isArray(input.sourceReferences) ||
+    input.sourceReferences.length < 1 ||
+    input.sourceReferences.length > 100
+  ) {
+    throw new TypeError("One to 100 immutable source references are required.");
+  }
+  const sourceReferences = input.sourceReferences.map((reference) => {
+    if (
+      typeof reference !== "string" ||
+      reference.length < 1 ||
+      reference.length > 2_048 ||
+      /[\u0000-\u001f\u007f]/.test(reference)
+    ) {
+      throw new TypeError("Source references must be bounded non-empty strings.");
+    }
+    return reference;
+  });
+  if (!input.metrics || typeof input.metrics !== "object" || Array.isArray(input.metrics)) {
+    throw new TypeError("Experiment metrics must be a structured object.");
+  }
+  const metricsJson = canonicalize(input.metrics);
+  const metrics = JSON.parse(metricsJson);
+  const metadataJson = canonicalize(input.metadata ?? {});
+  const metadata = JSON.parse(metadataJson);
+  const payload = {
+    tenantId,
+    workspaceId,
+    experimentId,
+    strategyId,
+    strategyVersion,
+    datasetId,
+    datasetFingerprint,
+    codeFingerprint,
+    configurationFingerprint,
+    datasetFrozen: true,
+    seed: input.seed,
+    sourceReferences,
+    metrics,
+    metadata,
+  };
+  return Object.freeze({ ...payload, recordDigest: digest(payload) });
+}
+
+/**
+ * Immutable MongoDB experiment ledger for OQ-09/OQ-10/OQ-13.
+ *
+ * This adapter records reproducible experiment lineage only. It does not run
+ * strategies, establish point-in-time correctness, or authorize promotion.
+ * Call ensureIndexes before accepting writes.
+ */
+export function createMongoResearchExperimentStore({ collection, now = () => new Date() } = {}) {
+  if (
+    !collection ||
+    typeof collection.createIndex !== "function" ||
+    typeof collection.insertOne !== "function" ||
+    typeof collection.findOne !== "function" ||
+    typeof collection.find !== "function"
+  ) {
+    throw new TypeError("A MongoDB collection with createIndex, insertOne, findOne and find is required.");
+  }
+  if (typeof now !== "function") throw new TypeError("now must be a function.");
+
+  async function ensureIndexes() {
+    return collection.createIndex(
+      { tenantId: 1, workspaceId: 1, experimentId: 1 },
+      { unique: true, name: "uq_research_experiment_scope_id" },
+    );
+  }
+
+  async function recordExperiment(input) {
+    const record = validateExperiment(input);
+    const createdAt = now();
+    if (!(createdAt instanceof Date) || !Number.isFinite(createdAt.getTime())) {
+      throw new TypeError("Experiment ledger clock must return a valid Date.");
+    }
+    const document = { ...record, createdAt };
+    try {
+      await collection.insertOne(document);
+      return Object.freeze({ status: "created", experimentId: record.experimentId });
+    } catch (error) {
+      if (error?.code !== 11000) throw new Error("Research experiment persistence failed.");
+      const existing = await collection.findOne({
+        tenantId: record.tenantId,
+        workspaceId: record.workspaceId,
+        experimentId: record.experimentId,
+      });
+      if (!existing) throw new Error("Duplicate experiment winner could not be read.");
+      return Object.freeze({
+        status: existing.recordDigest === record.recordDigest ? "replay" : "conflict",
+        experimentId: record.experimentId,
+      });
+    }
+  }
+
+  async function getExperiment({ tenantId, workspaceId, experimentId } = {}) {
+    const scope = {
+      tenantId: requiredString(tenantId, "tenantId"),
+      workspaceId: requiredString(workspaceId, "workspaceId"),
+      experimentId: requiredString(experimentId, "experimentId"),
+    };
+    const record = await collection.findOne(scope);
+    return record ? Object.freeze(record) : null;
+  }
+
+  async function listExperiments({ tenantId, workspaceId, limit = 50 } = {}) {
+    const scope = {
+      tenantId: requiredString(tenantId, "tenantId"),
+      workspaceId: requiredString(workspaceId, "workspaceId"),
+    };
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
+      throw new RangeError("Experiment history limit must be between one and 100.");
+    }
+    const rows = await collection.find(scope).sort({ createdAt: -1, experimentId: 1 }).limit(limit).toArray();
+    return Object.freeze(rows.map((row) => Object.freeze(row)));
+  }
+
+  return Object.freeze({ ensureIndexes, recordExperiment, getExperiment, listExperiments });
+}
