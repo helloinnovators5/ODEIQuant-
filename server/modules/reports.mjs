@@ -19,6 +19,7 @@ import * as marketIntelligence from "./market-intelligence.mjs";
 import * as orderStateMachine from "./order-state-machine.mjs";
 import * as pendingLimitOrders from "./pending-limit-orders.mjs";
 import * as paperTrading from "./paper-trading.mjs";
+import * as paperQualification from "./paper-trading-qualification.mjs";
 import * as portfolio from "./portfolio.mjs";
 import * as researchStatistics from "./research-statistics.mjs";
 import * as riskEngine from "./risk-engine.mjs";
@@ -87,7 +88,7 @@ const ENGINES = Object.freeze({
   "OQ-11": Object.freeze({ ...algorithmicTrading, ...advancedStrategies }),
   "OQ-12": arbitrage,
   "OQ-13": backtesting,
-  "OQ-14": paperTrading,
+  "OQ-14": Object.freeze({ ...paperTrading, ...paperQualification }),
   "OQ-15": Object.freeze({ ...orderStateMachine, ...pendingLimitOrders }),
   "OQ-16": brokerGateway,
   "OQ-17": portfolio,
@@ -454,10 +455,31 @@ const SELF_CHECKS = Object.freeze({
     const reset = paperTrading.resetPortfolio({ portfolio: filled });
     assertSelfCheck(filled.cashMinor === 900_000, "the fill did not debit the virtual cash");
     assertSelfCheck(reset.cashMinor === 1_000_000, "reset did not restore the starting cash");
+    const qualification = paperQualification.evaluatePaperTradingQualification({
+      walkForward: {
+        yearsOfData: 5, testWindows: 5, outOfSampleNetReturn: 0.2, buyAndHoldNetReturn: 0.1,
+        outOfSampleSharpe: 1.2, benchmarkSharpe: 0.8, maxDrawdown: 0.1,
+        feesIncluded: true, spreadIncluded: true, slippageIncluded: true, fundingIncluded: true,
+        borrowCostsIncluded: true, pointInTimeData: true, survivorshipBiasControlled: true,
+        leakageAuditPassed: true, comparableBenchmark: true,
+      },
+      paperSessions: Array.from({ length: 30 }, (_, index) => ({
+        date: new Date(Date.parse("2026-11-01T00:00:00.000Z") + index * 86_400_000).toISOString().slice(0, 10),
+        marketDataHealthy: true, paperExecutionHealthy: true, ledgerReconciled: true,
+        killSwitchTestPassed: true, notificationsHealthy: true, telegramConfigured: true,
+        tradeCount: 0, tradeAlertsDelivered: 0, telegramAlertsDelivered: 0,
+        riskChecksRequired: 1, riskChecksPassed: 1, unresolvedSafetyIncidents: 0,
+      })),
+    });
+    assertSelfCheck(qualification.paperQualified === true, "the 30-day paper release qualification gate rejected complete evidence");
+    assertSelfCheck(qualification.liveExecutionAuthorized === false, "paper qualification enabled live execution");
     return {
       cashMinor: filled.cashMinor,
       positions: filled.positions.length,
       resetDeterministic: reset.cashMinor === 1_000_000,
+      qualificationDays: qualification.evidence.paperDays,
+      paperQualificationReady: qualification.paperQualified,
+      liveExecutionAuthorized: qualification.liveExecutionAuthorized,
     };
   },
   "OQ-15": () => {
