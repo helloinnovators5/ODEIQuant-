@@ -132,7 +132,10 @@ export function evaluateFactorResearch({ observations, quantiles = 5 }) {
     const returnRanks = averageRanks(rows.map((row) => row.forwardReturn));
     const informationCoefficient = pearsonCorrelation(factorRanks, returnRanks);
     const buckets = Array.from({ length: quantiles }, () => []);
-    sorted.forEach((row, index) => buckets[Math.min(quantiles - 1, Math.floor(index * quantiles / sorted.length))].push(row));
+    for (let index = 0; index < sorted.length; index += 1) {
+      const bucketIndex = Math.min(quantiles - 1, Math.floor(index * quantiles / sorted.length));
+      buckets[bucketIndex].push(sorted[index]);
+    }
     const bucketReturns = buckets.map((bucket) => bucket.reduce((sum, row) => sum + row.forwardReturn, 0) / bucket.length);
     const lower = new Set(buckets[0].map((row) => row.instrumentId));
     const upper = new Set(buckets[quantiles - 1].map((row) => row.instrumentId));
