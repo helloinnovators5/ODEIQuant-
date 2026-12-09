@@ -53,7 +53,7 @@ npm run typecheck       # tsc -b over src/ and the Vite config
 npm run lint            # biome lint .
 npm run format:check    # biome format . (report only, writes nothing)
 npm run verify:blueprint # guards preserved blueprint numbering and the 39 page boundaries
-npm test                # vitest run: 532 tests across 72 files (latest recorded PR #106 head baseline)
+npm test                # vitest run: 537 tests across 72 files (PR #109 CI baseline)
 npm run build           # tsc -b && vite build
 npm audit --audit-level=moderate  # dependency advisory gate
 ```
