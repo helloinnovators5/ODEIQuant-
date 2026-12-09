@@ -12,7 +12,20 @@ describe("OQ-01 through OQ-24 implementation workstream catalog", () => {
       OQ_MODULE_CATALOG.filter((module) => module.deliveryStatus === "In progress").map(
         (module) => module.id,
       ),
-    ).toEqual(["OQ-01", "OQ-02", "OQ-05", "OQ-07", "OQ-08", "OQ-13", "OQ-18"]);
+    ).toEqual([
+      "OQ-01",
+      "OQ-02",
+      "OQ-05",
+      "OQ-07",
+      "OQ-08",
+      "OQ-11",
+      "OQ-12",
+      "OQ-13",
+      "OQ-14",
+      "OQ-15",
+      "OQ-16",
+      "OQ-18",
+    ]);
     expect(OQ_MODULE_CATALOG.every((module) => module.deliveryStatus !== "Verified built")).toBe(true);
   });
 
