@@ -45,7 +45,7 @@ describe("OQ-10/OQ-11 native classic strategy templates", () => {
     expect(() => evaluateClassicStrategy({ strategyId: "not_a_strategy", candles: candles([1, 2]) })).toThrow();
     const invalid = candles([1, 2, 3]); invalid[2].timestamp = invalid[0].timestamp;
     expect(() => evaluateClassicStrategy({ strategyId: "rsi_reversion", candles: invalid })).toThrow(/strictly increasing/);
-    expect(() => evaluateClassicStrategy({ strategyId: "rsi_reversion", candles: [{ timestamp: 1, open: 1, high: 0, low: 1, close: 1 }] })).toThrow(/OHLC/);
+    expect(() => evaluateClassicStrategy({ strategyId: "rsi_reversion", candles: [{ timestamp: 1, open: 1, high: 1, low: 2, close: 1 }] })).toThrow(/OHLC/);
   });
   it("rejects unsafe parameters and enforces the RSI threshold order", () => {
     expect(() => evaluateClassicStrategy({ strategyId: "sma_crossover", candles: candles([1, 2]), params: { fastPeriod: 60, slowPeriod: 20 } })).toThrow(/less than/);
