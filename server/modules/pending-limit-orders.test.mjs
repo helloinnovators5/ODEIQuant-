@@ -152,7 +152,7 @@ describe("OQ-14/OQ-15 pending limit order simulation", () => {
     const sell = order({ side: "sell", availableCashMinor: 0 });
     const result = advancePendingLimitOrder({
       order: sell,
-      candle: candle(80, 101),
+      candle: { open: 90, high: 101, low: 80, close: 95 },
       barIndex: 6,
       maxFillQuantity: 10,
     });
