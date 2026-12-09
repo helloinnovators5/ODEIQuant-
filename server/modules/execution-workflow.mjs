@@ -151,6 +151,21 @@ export async function executePaperWorkflow({
     authorizeRisk,
   });
 
+  const fillRisk = await authorizeRisk();
+  if (!fillRisk.allowed) {
+    const rejected = await transitionSimulatedOrder({ order: submitted, nextStatus: "rejected" });
+    return Object.freeze({
+      outcome: "risk_rejected_at_fill",
+      intent: intentResult.intent,
+      risk: fillRisk,
+      order: rejected,
+      portfolio,
+      fill: null,
+      liveExecutionAllowed: false,
+      reasons: fillRisk.reasons,
+    });
+  }
+
   const fillResult = applyFill({
     portfolio,
     fill: {
@@ -178,6 +193,7 @@ export async function executePaperWorkflow({
   const filled = await transitionSimulatedOrder({
     order: submitted,
     nextStatus: "filled",
+    authorizeRisk,
     simulateOutcome: async () => Object.freeze({ accepted: true }),
   });
   const liveGate = resolveExecutionMode({ mode: "live", nowMs });
