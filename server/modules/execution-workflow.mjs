@@ -2,7 +2,7 @@ import { createExecutionIntent } from "./algorithmic-trading.mjs";
 import { resolveExecutionMode } from "./broker-gateway.mjs";
 import { createSimulatedOrder, transitionSimulatedOrder } from "./order-state-machine.mjs";
 import { applyFill } from "./paper-trading.mjs";
-import { evaluateRiskProposal } from "./risk-engine.mjs";
+import { evaluateAutonomousRiskGate } from "./risk-engine.mjs";
 
 function requireObject(value, label) {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
@@ -74,7 +74,7 @@ export async function executePaperWorkflow({
     ...riskPolicy,
     proposedExposure,
   };
-  const initialRisk = evaluateRiskProposal(riskInput);
+  const initialRisk = evaluateAutonomousRiskGate(riskInput);
   const intentResult = createExecutionIntent({
     strategyVersion,
     instrument,
@@ -138,7 +138,7 @@ export async function executePaperWorkflow({
     });
   }
 
-  const authorizeRisk = async () => evaluateRiskProposal(riskInput);
+  const authorizeRisk = async () => evaluateAutonomousRiskGate(riskInput);
   const pending = await transitionSimulatedOrder({ order, nextStatus: "pending_risk" });
   const approved = await transitionSimulatedOrder({
     order: pending,
@@ -150,6 +150,21 @@ export async function executePaperWorkflow({
     nextStatus: "submitted",
     authorizeRisk,
   });
+
+  const fillRisk = await authorizeRisk();
+  if (!fillRisk.allowed) {
+    const rejected = await transitionSimulatedOrder({ order: submitted, nextStatus: "rejected" });
+    return Object.freeze({
+      outcome: "risk_rejected_at_fill",
+      intent: intentResult.intent,
+      risk: fillRisk,
+      order: rejected,
+      portfolio,
+      fill: null,
+      liveExecutionAllowed: false,
+      reasons: fillRisk.reasons,
+    });
+  }
 
   const fillResult = applyFill({
     portfolio,
@@ -178,6 +193,7 @@ export async function executePaperWorkflow({
   const filled = await transitionSimulatedOrder({
     order: submitted,
     nextStatus: "filled",
+    authorizeRisk,
     simulateOutcome: async () => Object.freeze({ accepted: true }),
   });
   const liveGate = resolveExecutionMode({ mode: "live", nowMs });

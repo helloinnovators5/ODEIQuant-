@@ -22,8 +22,13 @@ const base = {
     maxAbsoluteExposure: 100_000,
     dailyLoss: 0,
     maxDailyLoss: 10_000,
+    dailyLossFraction: 0,
     drawdown: 0,
-    maxDrawdown: 0.2,
+    maxDrawdown: 0.15,
+    openPositions: 0,
+    maxOpenPositions: 3,
+    stopAttached: true,
+    emergencyStopLatched: false,
     marketDataAgeMs: 100,
     maxMarketDataAgeMs: 2_000,
   },
@@ -84,6 +89,27 @@ describe("OQ-11/OQ-14/OQ-15/OQ-16 cross-module paper execution workflow", () => 
     expect(result.reasons).toContain("kill_switch_active");
     expect(idempotencyStore.reserve).not.toHaveBeenCalled();
     expect(result.portfolio).toBe(base.portfolio);
+  });
+
+  it("rejects autonomous daily-loss, position, stop and latched-emergency breaches before reservation", async () => {
+    const scenarios = [
+      [{ dailyLossFraction: 0.03 }, "autonomous_daily_loss_limit"],
+      [{ openPositions: 3 }, "open_position_limit"],
+      [{ stopAttached: false }, "protective_stop_missing"],
+      [{ emergencyStopLatched: true }, "emergency_stop_latched"],
+    ];
+    for (const [overrides, reason] of scenarios) {
+      const idempotencyStore = createIdempotencyStore();
+      const result = await executePaperWorkflow({
+        ...base,
+        riskPolicy: { ...base.riskPolicy, ...overrides },
+        idempotencyStore,
+      });
+      expect(result.outcome).toBe("risk_rejected");
+      expect(result.reasons).toContain(reason);
+      expect(idempotencyStore.reserve).not.toHaveBeenCalled();
+      expect(result.portfolio).toBe(base.portfolio);
+    }
   });
 
   it("returns a replay without creating a second order or applying a second fill", async () => {
