@@ -496,10 +496,19 @@ const SELF_CHECKS = Object.freeze({
     });
     const metrics = Object.keys(result).sort();
     for (const required of [
-      "annualizedSharpeRatio", "annualizedSortinoRatio", "annualizedReturn",
-      "calmarRatio", "valueAtRisk95", "expectedShortfall95",
-      "meanAbsoluteExposure", "maximumAbsoluteExposure", "buyAndHoldReturn",
-      "excessReturnVsBuyAndHold", "equityCurve", "finalEquity", "maxDrawdown",
+      "annualizedSharpeRatio",
+      "annualizedSortinoRatio",
+      "annualizedReturn",
+      "calmarRatio",
+      "valueAtRisk95",
+      "expectedShortfall95",
+      "meanAbsoluteExposure",
+      "maximumAbsoluteExposure",
+      "buyAndHoldReturn",
+      "excessReturnVsBuyAndHold",
+      "equityCurve",
+      "finalEquity",
+      "maxDrawdown",
     ]) {
       assertSelfCheck(metrics.includes(required), `the backtest omitted ${required}`);
     }
