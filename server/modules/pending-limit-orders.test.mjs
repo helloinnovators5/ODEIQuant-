@@ -118,9 +118,7 @@ describe("OQ-14/OQ-15 pending limit order simulation", () => {
     ).toThrow(/safe integer/);
   });
   it("rejects unsafe expiry arithmetic and tampered order aggregates", () => {
-    expect(() =>
-      order({ submittedAtBar: Number.MAX_SAFE_INTEGER, expiryBars: 1 }),
-    ).toThrow(/expiry bar/);
+    expect(() => order({ submittedAtBar: Number.MAX_SAFE_INTEGER, expiryBars: 1 })).toThrow(/expiry bar/);
     const created = order();
     expect(() =>
       advancePendingLimitOrder({

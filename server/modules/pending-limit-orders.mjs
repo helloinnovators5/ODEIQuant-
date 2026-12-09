@@ -32,7 +32,6 @@ function validateCandle(candle) {
   }
 }
 
-
 function validActiveOrder(order) {
   return (
     order &&
@@ -104,7 +103,8 @@ export function createPendingLimitOrder({
   integer(expiryBars, "expiryBars", { min: 1, max: 100 });
   integer(availableCashMinor, "availableCashMinor");
   const expiresAfterBar = submittedAtBar + expiryBars;
-  if (!Number.isSafeInteger(expiresAfterBar)) throw new RangeError("Limit-order expiry bar exceeds the safe integer range.");
+  if (!Number.isSafeInteger(expiresAfterBar))
+    throw new RangeError("Limit-order expiry bar exceeds the safe integer range.");
   const requiredCashMinor = side === "buy" ? safeProduct(quantity, limitPriceMinor, "Buy reservation") : 0;
   if (requiredCashMinor > availableCashMinor)
     throw new RangeError("Insufficient available virtual cash for the limit-order reservation.");
