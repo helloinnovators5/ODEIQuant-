@@ -1,0 +1,92 @@
+const MODEL_IDS = Object.freeze({
+  openai: Object.freeze(["gpt-6.2-astra", "gpt-6.2-sol"]),
+  anthropic: Object.freeze(["claude-fable-5-2", "claude-opus-5-5"]),
+  google: Object.freeze(["gemini-4-carbon"]),
+  xai: Object.freeze(["grok-4.7"]),
+});
+const ROLE_IDS = new Set(["market_analyst", "bull_case", "bear_case", "quant_skeptic"]);
+const STANCES = new Set(["bullish", "bearish", "neutral"]);
+export const DEFAULT_MODEL_COUNCIL = Object.freeze([
+  Object.freeze({ role: "market_analyst", provider: "openai", modelId: "gpt-6.2-sol" }),
+  Object.freeze({ role: "bull_case", provider: "anthropic", modelId: "claude-opus-5-5" }),
+  Object.freeze({ role: "bear_case", provider: "google", modelId: "gemini-4-carbon" }),
+  Object.freeze({ role: "quant_skeptic", provider: "xai", modelId: "grok-4.7" }),
+]);
+function record(value, label) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new TypeError(`${label} must be an object.`);
+  return value;
+}
+function validateRole(role) {
+  if (!ROLE_IDS.has(role.role)) throw new TypeError("Unknown model-council role.");
+  if (!Object.hasOwn(MODEL_IDS, role.provider) || !MODEL_IDS[role.provider].includes(role.modelId)) throw new TypeError("Model ID is not in the supported provider catalogue.");
+}
+function validateContext(context) {
+  record(context, "context");
+  if (typeof context.asOf !== "string" || !Number.isFinite(Date.parse(context.asOf))) throw new TypeError("context.asOf must be a valid timestamp.");
+  if (!Array.isArray(context.sourceIds) || context.sourceIds.length === 0 || context.sourceIds.some((id) => typeof id !== "string" || id.length === 0)) throw new TypeError("context.sourceIds must contain source identifiers.");
+  if (new Set(context.sourceIds).size !== context.sourceIds.length) throw new TypeError("context.sourceIds must be unique.");
+  record(context.marketSnapshot, "context.marketSnapshot");
+}
+function validateOpinion(opinion, sourceIds, role) {
+  record(opinion, `${role}.opinion`);
+  if (!STANCES.has(opinion.stance)) throw new TypeError(`${role}.stance is invalid.`);
+  if (typeof opinion.thesis !== "string" || opinion.thesis.trim().length < 20 || opinion.thesis.length > 4_000) throw new TypeError(`${role}.thesis must contain 20 to 4000 characters.`);
+  if (typeof opinion.confidence !== "number" || !Number.isFinite(opinion.confidence) || opinion.confidence < 0 || opinion.confidence > 1) throw new RangeError(`${role}.confidence must be between zero and one.`);
+  if (!Array.isArray(opinion.citations) || opinion.citations.length === 0 || opinion.citations.some((id) => !sourceIds.has(id))) throw new TypeError(`${role}.citations must reference supplied source IDs only.`);
+  if (!Array.isArray(opinion.invalidationConditions) || opinion.invalidationConditions.length === 0 || opinion.invalidationConditions.some((item) => typeof item !== "string" || item.trim() === "")) throw new TypeError(`${role}.invalidationConditions must be non-empty strings.`);
+  if (!Array.isArray(opinion.riskFlags) || opinion.riskFlags.some((item) => typeof item !== "string")) throw new TypeError(`${role}.riskFlags must be strings.`);
+  return Object.freeze({
+    role,
+    stance: opinion.stance,
+    thesis: opinion.thesis.trim(),
+    confidence: opinion.confidence,
+    citations: Object.freeze([...new Set(opinion.citations)]),
+    invalidationConditions: Object.freeze([...opinion.invalidationConditions]),
+    riskFlags: Object.freeze([...opinion.riskFlags]),
+  });
+}
+/**
+ * Runs an injected, provider-neutral research council. It has no credentials,
+ * network client, broker tool or execution authority of its own. All model
+ * opinions must cite IDs in the immutable input snapshot.
+ */
+export async function runResearchCouncil({ context, adapters, roles = DEFAULT_MODEL_COUNCIL } = {}) {
+  validateContext(context);
+  record(adapters, "adapters");
+  if (!Array.isArray(roles) || roles.length !== 4) throw new TypeError("Exactly four council roles are required.");
+  const roleIds = new Set();
+  for (const role of roles) {
+    record(role, "role");
+    validateRole(role);
+    if (roleIds.has(role.role)) throw new TypeError("Council roles must be unique.");
+    roleIds.add(role.role);
+    if (!adapters[role.provider] || typeof adapters[role.provider].analyze !== "function") throw new TypeError(`Missing ${role.provider} model adapter.`);
+  }
+  for (const required of ROLE_IDS) if (!roleIds.has(required)) throw new TypeError(`Missing required council role: ${required}.`);
+  const sourceIds = new Set(context.sourceIds);
+  const opinions = await Promise.all(roles.map(async (role) => {
+    const raw = await adapters[role.provider].analyze(Object.freeze({
+      role: role.role, modelId: role.modelId, asOf: context.asOf,
+      marketSnapshot: context.marketSnapshot, sourceIds: Object.freeze([...context.sourceIds]),
+    }));
+    return validateOpinion(raw, sourceIds, role.role);
+  }));
+  const votes = opinions.reduce((counts, opinion) => { counts[opinion.stance] = (counts[opinion.stance] ?? 0) + 1; return counts; }, {});
+  const leaders = Object.entries(votes).filter(([, count]) => count >= 3);
+  const consensus = leaders.length === 1 ? leaders[0][0] : "contested";
+  return Object.freeze({
+    asOf: context.asOf,
+    consensus,
+    votes: Object.freeze(votes),
+    opinions: Object.freeze(opinions),
+    advisoryOnly: true,
+    requiresHumanReview: true,
+    independentRiskAuthorizationRequired: true,
+    executionAuthorized: false,
+    liveExecutionAuthorized: false,
+    paperProposalEligible: consensus !== "contested" && consensus !== "neutral",
+  });
+}
+export function listSupportedCouncilModels() {
+  return Object.freeze(Object.entries(MODEL_IDS).flatMap(([provider, modelIds]) => modelIds.map((modelId) => Object.freeze({ provider, modelId }))));
+}
