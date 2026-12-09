@@ -127,5 +127,4 @@ describe("OQ-12 arbitrage engine", () => {
     });
     expect(incomplete.reasons).toContain("incomplete_cross_venue_timestamps");
   });
-
 });
