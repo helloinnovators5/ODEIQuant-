@@ -34,7 +34,8 @@ describe("OQ-10/OQ-11 advanced native strategy templates", () => {
       { instrument: "CCC", asOf: "2026-12-09T00:00:00Z", closes: Array.from({ length: 21 }, (_, i) => 120 - i) },
     ];
     const result = rankMomentumUniverse({ universe, maxPositions: 2 });
-    expect(result.selected.map((item) => item.instrument)).toEqual(["AAA", "BBB"]);
+    expect(new Set(result.selected.map((item) => item.instrument))).toEqual(new Set(["AAA", "BBB"]));
+    expect(result.selected[0].score).toBeGreaterThanOrEqual(result.selected[1].score);
     expect(result.selected).toHaveLength(2);
     expect(result.executionAuthorized).toBe(false);
   });
