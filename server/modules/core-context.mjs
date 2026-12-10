@@ -193,6 +193,30 @@ export function createCoreDomainEvent({
   return event;
 }
 
+/**
+ * Persist a branded core event through the runtime's tenant-scoped event store.
+ * The event must originate here and match the database-verified request context.
+ */
+export async function appendCoreDomainEvent({ context, event, eventStore } = {}) {
+  if (
+    !context ||
+    !event ||
+    !trustedContexts.has(context) ||
+    !trustedEvents.has(event) ||
+    event.tenantId !== context.tenantId ||
+    event.workspaceId !== context.workspaceId ||
+    event.actorId !== context.actorId ||
+    event.correlationId !== context.correlationId ||
+    event.membershipId !== context.membershipId
+  ) {
+    throw new Error("Only a trusted event matching the verified request context can be persisted.");
+  }
+  if (!eventStore || typeof eventStore.append !== "function") {
+    throw new TypeError("A configured core domain event store is required.");
+  }
+  return eventStore.append(event);
+}
+
 /** Enforce tenant/workspace ownership before invoking a domain handler. */
 export async function dispatchTenantScopedEvent({ context, event, handler } = {}) {
   if (typeof handler !== "function") throw new TypeError("A domain event handler is required.");
