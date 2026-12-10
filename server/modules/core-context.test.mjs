@@ -72,6 +72,34 @@ describe("OQ-01 tenant-bound core context and domain events", () => {
     expect(resolveTenantWorkspace).toHaveBeenCalledWith(principal, principalWorkspaceId);
   });
 
+  it("normalizes case-insensitive UUIDs returned by the membership resolver", async () => {
+    const adminId = "a0000000-0000-4000-8000-000000000001";
+    const tenantId = "b0000000-0000-4000-8000-000000000002";
+    const workspaceId = "c0000000-0000-4000-8000-000000000003";
+    const membershipId = "d0000000-0000-4000-8000-000000000004";
+    const uppercasePrincipal = { adminUserId: adminId.toUpperCase() };
+    const resolveTenantWorkspace = vi.fn(async (_principal, selectedWorkspaceId) => ({
+      adminUserId: adminId.toUpperCase(),
+      tenantId: tenantId.toUpperCase(),
+      workspaceId: selectedWorkspaceId.toUpperCase(),
+      membershipId: membershipId.toUpperCase(),
+      role: "workspace_admin",
+    }));
+    const context = await createCoreRequestContextForWorkspace({
+      principal: uppercasePrincipal,
+      workspaceId: workspaceId.toUpperCase(),
+      resolveTenantWorkspace,
+      requestId,
+    });
+    expect(context).toMatchObject({
+      actorId: adminId,
+      tenantId,
+      workspaceId,
+      membershipId,
+    });
+    expect(resolveTenantWorkspace).toHaveBeenCalledWith({ adminUserId: adminId }, workspaceId);
+  });
+
   it("clears tenant context when no workspace is selected or current membership has been revoked", async () => {
     const request = { coreContext: createCoreRequestContext({ principal, requestId }) };
     await expect(

@@ -259,11 +259,21 @@ export async function createCoreRequestContextForWorkspace({
   const membershipPrincipal = { ...principal, adminUserId };
   const membership = await resolveTenantWorkspace(membershipPrincipal, normalizedWorkspaceId);
   if (!membership) return null;
+  let membershipAdminUserId;
+  let membershipTenantId;
+  let membershipWorkspaceId;
+  let membershipId;
+  try {
+    membershipAdminUserId = requireUuid(membership.adminUserId, "membership.adminUserId");
+    membershipTenantId = requireUuid(membership.tenantId, "membership.tenantId");
+    membershipWorkspaceId = requireUuid(membership.workspaceId, "membership.workspaceId");
+    membershipId = requireUuid(membership.membershipId, "membership.membershipId");
+  } catch {
+    throw new Error("Tenant/workspace membership resolver returned an invalid identity binding.");
+  }
   if (
-    membership.adminUserId !== adminUserId ||
-    membership.workspaceId !== normalizedWorkspaceId ||
-    !UUID.test(membership.tenantId ?? "") ||
-    !UUID.test(membership.membershipId ?? "") ||
+    membershipAdminUserId !== adminUserId ||
+    membershipWorkspaceId !== normalizedWorkspaceId ||
     !MEMBERSHIP_ROLES.has(membership.role)
   ) {
     throw new Error("Tenant/workspace membership resolver returned an invalid identity binding.");
@@ -271,10 +281,16 @@ export async function createCoreRequestContextForWorkspace({
   return createCoreRequestContext({
     principal: {
       adminUserId: principal.adminUserId,
-      tenantId: membership.tenantId,
-      workspaceId: membership.workspaceId,
+      tenantId: membershipTenantId,
+      workspaceId: membershipWorkspaceId,
     },
-    membership,
+    membership: {
+      ...membership,
+      adminUserId: membershipAdminUserId,
+      tenantId: membershipTenantId,
+      workspaceId: membershipWorkspaceId,
+      membershipId,
+    },
     requestId,
     now,
   });
