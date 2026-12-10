@@ -33,7 +33,10 @@ function makeClient({ failPing = false, failIndex = false } = {}) {
       Object.assign(this, client);
       this.uri = uri;
       this.options = options;
-      if (failIndex) collections.get("research_experiments").createIndex.mockRejectedValue(new Error("private index detail"));
+      if (failIndex)
+        collections
+          .get("research_experiments")
+          .createIndex.mockRejectedValue(new Error("private index detail"));
     }
   }
   return { MongoClient, client, database, collections };
@@ -71,22 +74,35 @@ describe("MongoDB runtime lifecycle", () => {
 
   it("rejects missing or malformed configuration before connecting", async () => {
     const fake = makeClient();
-    await expect(createMongoRuntime({ uri: "postgres://localhost", databaseName: "odei", MongoClientClass: fake.MongoClient }))
-      .rejects.toThrow("MongoDB connection URI");
-    await expect(createMongoRuntime({ uri: "mongodb://localhost", databaseName: "../unsafe", MongoClientClass: fake.MongoClient }))
-      .rejects.toThrow("valid database name");
-    await expect(createMongoRuntime({ uri: "mongodb://localhost", databaseName: "odei" }))
-      .rejects.toThrow("MongoClient class");
+    await expect(
+      createMongoRuntime({
+        uri: "postgres://localhost",
+        databaseName: "odei",
+        MongoClientClass: fake.MongoClient,
+      }),
+    ).rejects.toThrow("MongoDB connection URI");
+    await expect(
+      createMongoRuntime({
+        uri: "mongodb://localhost",
+        databaseName: "../unsafe",
+        MongoClientClass: fake.MongoClient,
+      }),
+    ).rejects.toThrow("valid database name");
+    await expect(createMongoRuntime({ uri: "mongodb://localhost", databaseName: "odei" })).rejects.toThrow(
+      "MongoClient class",
+    );
     expect(fake.client.connect).not.toHaveBeenCalled();
   });
 
   it("closes the client and emits a sanitized error when ping fails", async () => {
     const fake = makeClient({ failPing: true });
-    await expect(createMongoRuntime({
-      uri: "mongodb://localhost:27017",
-      databaseName: "odei",
-      MongoClientClass: fake.MongoClient,
-    })).rejects.toThrow("MongoDB runtime initialization failed");
+    await expect(
+      createMongoRuntime({
+        uri: "mongodb://localhost:27017",
+        databaseName: "odei",
+        MongoClientClass: fake.MongoClient,
+      }),
+    ).rejects.toThrow("MongoDB runtime initialization failed");
     expect(fake.client.close).toHaveBeenCalledOnce();
   });
 
