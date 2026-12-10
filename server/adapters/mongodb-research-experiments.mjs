@@ -26,8 +26,17 @@ function canonicalize(value, depth = 0) {
       throw new TypeError("Experiment payload arrays must use the standard array prototype.");
     }
     const ownKeys = Reflect.ownKeys(value);
-    if (ownKeys.length !== value.length + 1 || ownKeys.some((key) => typeof key !== "string")) {
-      throw new TypeError("Experiment payload arrays cannot contain extra or symbol properties.");
+    if (ownKeys.some((key) => typeof key !== "string")) {
+      throw new TypeError("Experiment payload arrays cannot contain symbol properties.");
+    }
+    if (
+      ownKeys.some(
+        (key) =>
+          key !== "length" &&
+          (!/^(0|[1-9][0-9]*)$/.test(key) || Number(key) >= value.length || String(Number(key)) !== key),
+      )
+    ) {
+      throw new TypeError("Experiment payload arrays cannot contain extra properties.");
     }
     const entries = [];
     for (let index = 0; index < value.length; index += 1) {
