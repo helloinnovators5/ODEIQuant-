@@ -99,6 +99,9 @@ export async function attachCoreRequestContext(request, principal, resolveTenant
     request.coreContext = null;
     return null;
   }
+  // Clear prior authorization state before asynchronous membership revalidation.
+  // Resolver failure must not leave a stale trusted context on a reused request.
+  request.coreContext = null;
   const context = await createCoreRequestContextForWorkspace({
     principal,
     workspaceId: principal.selectedWorkspaceId,
