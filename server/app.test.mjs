@@ -694,6 +694,21 @@ describe("administrative HTTP foundation", () => {
     expect(post.status).toBe(405);
     expect((await post.json()).error.code).toBe("CORS_METHOD_NOT_ALLOWED");
 
+    for (const path of ["/v1/admin/configuration/sync-requests", "/v1/admin/demo-data/operations"]) {
+      const mutationPreflight = await fetch(`${baseUrl}${path}`, {
+        method: "OPTIONS",
+        headers: {
+          Origin: origin,
+          "Access-Control-Request-Method": "POST",
+          "Access-Control-Request-Headers": "authorization, content-type, x-csrf-token, idempotency-key",
+        },
+      });
+      expect(mutationPreflight.status).toBe(204);
+      expect(mutationPreflight.headers.get("access-control-allow-methods")).toBe("POST, OPTIONS");
+      expect(mutationPreflight.headers.get("access-control-allow-headers")).toContain("X-CSRF-Token");
+      expect(mutationPreflight.headers.get("access-control-allow-headers")).toContain("Idempotency-Key");
+    }
+
     const unknownHeader = await fetch(`${baseUrl}/v1/admin/dashboard`, {
       method: "OPTIONS",
       headers: {
