@@ -224,13 +224,18 @@ export async function dispatchTenantScopedEvent({ context, event, handler } = {}
     !context ||
     !event ||
     !trustedContexts.has(context) ||
-    !trustedEvents.has(event) ||
+    !trustedEvents.has(event)
+  ) {
+    throw new Error("Cross-tenant dispatch requires a trusted request context and event.");
+  }
+  if (
     event.tenantId !== context.tenantId ||
     event.workspaceId !== context.workspaceId ||
-    event.actorId !== context.actorId ||
-    event.membershipId !== context.membershipId ||
-    event.correlationId !== context.correlationId
+    event.membershipId !== context.membershipId
   ) {
+    throw new Error("Cross-tenant or cross-workspace event dispatch is not permitted.");
+  }
+  if (event.actorId !== context.actorId || event.correlationId !== context.correlationId) {
     throw new Error("Event dispatch requires the exact originating request context.");
   }
   return handler(event);
