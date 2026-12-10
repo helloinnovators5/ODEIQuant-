@@ -39,7 +39,8 @@ function validateEvent(event) {
     actorId: requiredUuid(event.actorId, "actorId"),
     aggregateId: requiredUuid(event.aggregateId, "aggregateId"),
   };
-  if (event.membershipId !== undefined) normalized.membershipId = requiredUuid(event.membershipId, "membershipId");
+  if (event.membershipId !== undefined)
+    normalized.membershipId = requiredUuid(event.membershipId, "membershipId");
   if (typeof event.type !== "string" || !/^[a-z][a-z0-9]*(?:[._-][a-z0-9]+){1,7}$/.test(event.type)) {
     throw new TypeError("Domain event type is invalid.");
   }
@@ -136,7 +137,13 @@ export function createMongoCoreDomainEventStore({ collection } = {}) {
     return event ? Object.freeze(event) : null;
   }
 
-  async function listAggregateEvents({ tenantId, workspaceId, aggregateType, aggregateId, limit = 100 } = {}) {
+  async function listAggregateEvents({
+    tenantId,
+    workspaceId,
+    aggregateType,
+    aggregateId,
+    limit = 100,
+  } = {}) {
     const scope = {
       tenantId: requiredUuid(tenantId, "tenantId"),
       workspaceId: requiredUuid(workspaceId, "workspaceId"),
@@ -149,11 +156,7 @@ export function createMongoCoreDomainEventStore({ collection } = {}) {
     if (!Number.isSafeInteger(limit) || limit < 1 || limit > 500) {
       throw new RangeError("Domain event history limit must be between one and 500.");
     }
-    const rows = await collection
-      .find(scope)
-      .sort({ occurredAt: 1, eventId: 1 })
-      .limit(limit)
-      .toArray();
+    const rows = await collection.find(scope).sort({ occurredAt: 1, eventId: 1 }).limit(limit).toArray();
     return Object.freeze(rows.map((row) => Object.freeze(row)));
   }
 
