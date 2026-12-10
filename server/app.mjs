@@ -1567,32 +1567,72 @@ export function createAdminServer({
         return;
       }
 
-      const recorded = await recordAdminAttempt(
-        auditWriter,
-        principal,
-        pathname,
-        requestId,
-        "admin.change_request.mutation.disabled",
-        "failure",
-        { permission: requiredPermission, reason: "session_bound_csrf_verifier_not_configured" },
-      );
-      if (!recorded) {
-        auditUnavailable(response, requestId, corsHeaders);
+      if (typeof sessionSecurity?.verifyMutationCsrf !== "function") {
+        sendJson(response, 503, {
+          error: { code: "MUTATION_SECURITY_NOT_CONFIGURED", message: "Change-request mutations require session-bound CSRF verification." },
+        }, requestId, corsHeaders);
         return;
       }
-      sendJson(
-        response,
-        503,
-        {
-          error: {
-            code: "MUTATION_SECURITY_NOT_CONFIGURED",
-            message:
-              "Change-request mutations are disabled until session-bound CSRF verification is configured.",
-          },
-        },
-        requestId,
-        corsHeaders,
-      );
+      let csrfValid = false;
+      try {
+        csrfValid = (await sessionSecurity.verifyMutationCsrf(request, principal)) === true;
+      } catch {
+        const recorded = await recordAdminAttempt(auditWriter, principal, pathname, requestId,
+          "admin.change_request.csrf.unavailable", "failure", {});
+        if (!recorded) { auditUnavailable(response, requestId, corsHeaders); return; }
+        sendJson(response, 503, { error: { code: "CSRF_UNAVAILABLE", message: "Administrative request protection is unavailable." } }, requestId, corsHeaders);
+        return;
+      }
+      if (!csrfValid) {
+        const recorded = await recordAdminAttempt(auditWriter, principal, pathname, requestId,
+          "admin.change_request.mutation.denied", "denied", { reason: "csrf_invalid" });
+        if (!recorded) { auditUnavailable(response, requestId, corsHeaders); return; }
+        sendJson(response, 403, { error: { code: "CSRF_INVALID", message: "Administrative session protection failed." } }, requestId, corsHeaders);
+        return;
+      }
+      if (typeof changeRequestService?.createRequest !== "function" ||
+          typeof changeRequestService?.decideRequest !== "function" ||
+          typeof changeRequestService?.cancelRequest !== "function") {
+        sendJson(response, 503, { error: { code: "CHANGE_REQUESTS_UNAVAILABLE", message: "Change-request operations are unavailable." } }, requestId, corsHeaders);
+        return;
+      }
+      let body;
+      try {
+        body = await readCanonicalJsonObject(request, 16_384);
+      } catch {
+        sendJson(response, 400, { error: { code: "BAD_REQUEST", message: "Change-request payload is invalid." } }, requestId, corsHeaders);
+        return;
+      }
+      const requestIdForAudit = requestId;
+      const match = pathname.match(/^\/v1\/admin\/change-requests(?:\/([0-9a-f-]{36})\/(decision|cancel))?$/i);
+      try {
+        let result;
+        if (pathname === CHANGE_REQUESTS_PATH) {
+          result = await changeRequestService.createRequest({
+            ...body, requesterId: principal.adminUserId, requestId: requestIdForAudit,
+          });
+        } else if (match?.[2] === "decision") {
+          result = await changeRequestService.decideRequest({
+            ...body, changeRequestId: match[1], approverId: principal.adminUserId, requestId: requestIdForAudit,
+          });
+        } else if (match?.[2] === "cancel") {
+          result = await changeRequestService.cancelRequest({
+            ...body, changeRequestId: match[1], requesterId: principal.adminUserId, requestId: requestIdForAudit,
+          });
+        } else {
+          sendJson(response, 404, { error: { code: "NOT_FOUND", message: "Change-request operation not found." } }, requestId, corsHeaders);
+          return;
+        }
+        const recorded = await recordAdminAttempt(auditWriter, principal, pathname, requestId,
+          "admin.change_request.mutation.succeeded", "success", { operation: match?.[2] ?? "create" });
+        if (!recorded) { auditUnavailable(response, requestId, corsHeaders); return; }
+        sendJson(response, 200, { item: result }, requestId, corsHeaders);
+      } catch {
+        const recorded = await recordAdminAttempt(auditWriter, principal, pathname, requestId,
+          "admin.change_request.mutation.failed", "failure", { operation: match?.[2] ?? "create" });
+        if (!recorded) { auditUnavailable(response, requestId, corsHeaders); return; }
+        sendJson(response, 409, { error: { code: "CHANGE_REQUEST_REJECTED", message: "Change-request operation could not be completed." } }, requestId, corsHeaders);
+      }
       return;
     }
 
