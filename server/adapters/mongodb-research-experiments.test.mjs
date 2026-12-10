@@ -114,7 +114,9 @@ describe("MongoDB research experiment ledger", () => {
     await expect(store.recordExperiment(unsafe)).rejects.toThrow(/data properties only/);
     expect(getter).not.toHaveBeenCalled();
 
-    await expect(store.recordExperiment(record({ unexpected: true }))).rejects.toThrow(/unsupported property/);
+    await expect(store.recordExperiment(record({ unexpected: true }))).rejects.toThrow(
+      /unsupported property/,
+    );
     const symbolRecord = record();
     symbolRecord[Symbol("hidden")] = "not JSON";
     await expect(store.recordExperiment(symbolRecord)).rejects.toThrow(/symbol/);
