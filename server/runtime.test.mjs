@@ -15,6 +15,26 @@ class FakePool {
 
   async query(sql) {
     if (sql === "SELECT 1 AS healthy") return { rows: [{ healthy: 1 }] };
+    if (sql.includes("UPDATE control_plane.admin_sessions AS session")) {
+      const now = new Date();
+      return {
+        rows: [
+          {
+            id: "00000000-0000-4000-8000-000000000071",
+            admin_user_id: "00000000-0000-4000-8000-000000000061",
+            issuer: "https://identity.example.test",
+            external_subject: "runtime-session-subject",
+            auth_time: new Date(now.getTime() - 60_000),
+            mfa_context: "urn:odei:mfa",
+            selected_workspace_id: "00000000-0000-4000-8000-000000000072",
+            created_at: now,
+            last_seen_at: now,
+            idle_expires_at: new Date(now.getTime() + 900_000),
+            expires_at: new Date(now.getTime() + 28_800_000),
+          },
+        ],
+      };
+    }
     if (sql.includes("UPDATE control_plane.admin_sessions")) return { rows: [] };
     if (sql.includes("FROM control_plane.environment_config")) return { rows: [] };
     if (sql.includes("FROM demo_data.datasets")) return { rows: [] };
@@ -139,6 +159,29 @@ describe("server runtime wiring", () => {
     });
     expect(cookieAndBearer.status).toBe(401);
     expect((await cookieAndBearer.json()).error.code).toBe("UNAUTHORIZED");
+  });
+
+  it("rejects an authenticated browser session when its selected workspace has no active membership", async () => {
+    await listen({
+      env: {
+        DATABASE_URL: "postgres://odei:server-only-secret@127.0.0.1:5432/odei",
+        ADMIN_ALLOWED_ORIGINS: "https://admin.odeiquant.example",
+      },
+      PoolClass: FakePool,
+      authenticate: async () => ({
+        subject: "runtime-test-subject",
+        adminUserId: "00000000-0000-4000-8000-000000000061",
+      }),
+    });
+
+    const response = await fetch(`${baseUrl}/v1/admin/configuration/variables`, {
+      headers: {
+        cookie: "__Host-odei_admin_session=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        authorization: "Bearer trusted-test-principal",
+      },
+    });
+    expect(response.status).toBe(401);
+    expect((await response.json()).error.code).toBe("UNAUTHORIZED");
   });
 
   it("wires audited configuration and synthetic demo-data read APIs from PostgreSQL", async () => {
