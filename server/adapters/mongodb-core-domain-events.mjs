@@ -65,10 +65,45 @@ function requiredUuid(value, label) {
   return value.toLowerCase();
 }
 
-function validateEvent(event) {
-  if (!event || typeof event !== "object" || Array.isArray(event)) {
-    throw new TypeError("A core domain event envelope is required.");
+function readPlainDataRecord(input, allowedKeys, label) {
+  if (!input || typeof input !== "object" || Array.isArray(input) || Object.getPrototypeOf(input) !== Object.prototype) {
+    throw new TypeError(`${label} must be a plain data record.`);
   }
+  const keys = Reflect.ownKeys(input);
+  if (keys.some((key) => typeof key !== "string")) {
+    throw new TypeError(`${label} cannot contain symbol properties.`);
+  }
+  const output = {};
+  for (const key of keys) {
+    if (!allowedKeys.includes(key)) throw new TypeError(`${label} contains an unsupported property.`);
+    const descriptor = Object.getOwnPropertyDescriptor(input, key);
+    if (!descriptor?.enumerable || !Object.hasOwn(descriptor, "value")) {
+      throw new TypeError(`${label} must contain enumerable data properties only.`);
+    }
+    output[key] = descriptor.value;
+  }
+  return output;
+}
+
+function validateEvent(event) {
+  event = readPlainDataRecord(
+    event,
+    [
+      "eventId",
+      "type",
+      "version",
+      "aggregateType",
+      "aggregateId",
+      "tenantId",
+      "workspaceId",
+      "actorId",
+      "membershipId",
+      "correlationId",
+      "occurredAt",
+      "payload",
+    ],
+    "Core domain event envelope",
+  );
   const normalized = {
     eventId: requiredUuid(event.eventId, "eventId"),
     tenantId: requiredUuid(event.tenantId, "tenantId"),
