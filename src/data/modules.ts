@@ -104,7 +104,7 @@ export const modules: QuantModule[] = [
     name: "Algorithmic Trading Engine",
     division: "Execution and simulation",
     responsibility: "Signal processing and strategy execution orchestration",
-    status: "Not started",
+    status: "In progress",
     workstreamState: "active",
   },
   {
@@ -112,7 +112,7 @@ export const modules: QuantModule[] = [
     name: "Arbitrage Engine",
     division: "Execution and simulation",
     responsibility: "Cross-market price and basis opportunity monitoring",
-    status: "Not started",
+    status: "In progress",
     workstreamState: "active",
   },
   {
@@ -128,7 +128,7 @@ export const modules: QuantModule[] = [
     name: "Paper Trading",
     division: "Execution and simulation",
     responsibility: "Simulated orders and virtual portfolios",
-    status: "Not started",
+    status: "In progress",
     workstreamState: "active",
   },
   {
@@ -136,7 +136,7 @@ export const modules: QuantModule[] = [
     name: "Order Management System",
     division: "Execution and simulation",
     responsibility: "Order lifecycle, fills, cancellations and status",
-    status: "Not started",
+    status: "In progress",
     workstreamState: "active",
   },
   {
@@ -144,7 +144,7 @@ export const modules: QuantModule[] = [
     name: "Exchange & Broker Gateway",
     division: "Execution and simulation",
     responsibility: "Provider adapters and execution connectivity",
-    status: "Not started",
+    status: "In progress",
     workstreamState: "active",
   },
   {
