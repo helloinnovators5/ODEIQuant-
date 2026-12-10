@@ -73,28 +73,31 @@ describe("OQ-01 tenant-bound core context and domain events", () => {
   });
 
   it("normalizes case-insensitive UUIDs returned by the membership resolver", async () => {
-    const uppercasePrincipal = { adminUserId: principalId.toUpperCase() };
-    const uppercaseWorkspaceId = principalWorkspaceId.toUpperCase();
-    const resolveTenantWorkspace = vi.fn(async (_principal, workspaceId) => ({
-      adminUserId: principalId.toUpperCase(),
-      tenantId: principalTenantId.toUpperCase(),
-      workspaceId: workspaceId.toUpperCase(),
-      membershipId: "00000000-0000-4000-8000-000000000031".toUpperCase(),
+    const adminId = "a0000000-0000-4000-8000-000000000001";
+    const tenantId = "b0000000-0000-4000-8000-000000000002";
+    const workspaceId = "c0000000-0000-4000-8000-000000000003";
+    const membershipId = "d0000000-0000-4000-8000-000000000004";
+    const uppercasePrincipal = { adminUserId: adminId.toUpperCase() };
+    const resolveTenantWorkspace = vi.fn(async (_principal, selectedWorkspaceId) => ({
+      adminUserId: adminId.toUpperCase(),
+      tenantId: tenantId.toUpperCase(),
+      workspaceId: selectedWorkspaceId.toUpperCase(),
+      membershipId: membershipId.toUpperCase(),
       role: "workspace_admin",
     }));
     const context = await createCoreRequestContextForWorkspace({
       principal: uppercasePrincipal,
-      workspaceId: uppercaseWorkspaceId,
+      workspaceId: workspaceId.toUpperCase(),
       resolveTenantWorkspace,
       requestId,
     });
     expect(context).toMatchObject({
-      actorId: principalId,
-      tenantId: principalTenantId,
-      workspaceId: principalWorkspaceId,
-      membershipId: "00000000-0000-4000-8000-000000000031",
+      actorId: adminId,
+      tenantId,
+      workspaceId,
+      membershipId,
     });
-    expect(resolveTenantWorkspace).toHaveBeenCalledWith(uppercasePrincipal, principalWorkspaceId);
+    expect(resolveTenantWorkspace).toHaveBeenCalledWith(uppercasePrincipal, workspaceId);
   });
 
   it("clears tenant context when no workspace is selected or current membership has been revoked", async () => {
