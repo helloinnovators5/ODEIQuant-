@@ -289,7 +289,9 @@ describe("server runtime wiring", () => {
           },
         };
       }
-      async close() { this.closed = true; }
+      async close() {
+        this.closed = true;
+      }
     }
 
     await listen({
