@@ -22,16 +22,42 @@ function canonicalize(value, depth = 0) {
     return JSON.stringify(value);
   }
   if (Array.isArray(value)) {
-    return `[${value.map((entry) => canonicalize(entry, depth + 1)).join(",")}]`;
+    if (Object.getPrototypeOf(value) !== Array.prototype) {
+      throw new TypeError("Experiment payload arrays must use the standard array prototype.");
+    }
+    const ownKeys = Reflect.ownKeys(value);
+    if (ownKeys.length !== value.length + 1 || ownKeys.some((key) => typeof key !== "string")) {
+      throw new TypeError("Experiment payload arrays cannot contain extra or symbol properties.");
+    }
+    const entries = [];
+    for (let index = 0; index < value.length; index += 1) {
+      const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+      if (!descriptor || !descriptor.enumerable || !Object.hasOwn(descriptor, "value")) {
+        throw new TypeError("Experiment payload arrays must be dense data arrays without accessors.");
+      }
+      entries.push(canonicalize(descriptor.value, depth + 1));
+    }
+    return `[${entries.join(",")}]`;
   }
   if (!value || typeof value !== "object" || Object.getPrototypeOf(value) !== Object.prototype) {
     throw new TypeError("Experiment payload must contain only plain JSON values.");
   }
-  const keys = Object.keys(value).sort();
-  if (keys.some((key) => ["__proto__", "prototype", "constructor"].includes(key))) {
+  const ownKeys = Reflect.ownKeys(value);
+  if (ownKeys.some((key) => typeof key !== "string")) {
+    throw new TypeError("Experiment payload cannot contain symbol keys.");
+  }
+  if (ownKeys.some((key) => ["__proto__", "prototype", "constructor"].includes(key))) {
     throw new TypeError("Experiment payload contains a forbidden object key.");
   }
-  return `{${keys.map((key) => `${JSON.stringify(key)}:${canonicalize(value[key], depth + 1)}`).join(",")}}`;
+  const keys = ownKeys.sort();
+  const entries = keys.map((key) => {
+    const descriptor = Object.getOwnPropertyDescriptor(value, key);
+    if (!descriptor?.enumerable || !Object.hasOwn(descriptor, "value")) {
+      throw new TypeError("Experiment payload objects must contain enumerable data properties only.");
+    }
+    return `${JSON.stringify(key)}:${canonicalize(descriptor.value, depth + 1)}`;
+  });
+  return `{${entries.join(",")}}`;
 }
 
 function digest(value) {
@@ -68,17 +94,18 @@ function validateExperiment(input) {
   ) {
     throw new TypeError("One to 100 immutable source references are required.");
   }
-  const sourceReferences = input.sourceReferences.map((reference) => {
-    if (
-      typeof reference !== "string" ||
-      reference.length < 1 ||
-      reference.length > 2_048 ||
-      /[\u0000-\u001f\u007f]/.test(reference)
-    ) {
-      throw new TypeError("Source references must be bounded non-empty strings.");
-    }
-    return reference;
-  });
+  const sourceReferences = JSON.parse(canonicalize(input.sourceReferences));
+  if (
+    sourceReferences.some(
+      (reference) =>
+        typeof reference !== "string" ||
+        reference.length < 1 ||
+        reference.length > 2_048 ||
+        /[\u0000-\u001f\u007f]/.test(reference),
+    )
+  ) {
+    throw new TypeError("Source references must be bounded non-empty strings.");
+  }
   if (!input.metrics || typeof input.metrics !== "object" || Array.isArray(input.metrics)) {
     throw new TypeError("Experiment metrics must be a structured object.");
   }
