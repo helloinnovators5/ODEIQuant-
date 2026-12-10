@@ -480,6 +480,59 @@ describe("administrative HTTP foundation", () => {
     expect((await response.json()).error.code).toBe("CHANGE_REQUESTS_UNAVAILABLE");
   });
 
+  it("executes change-request creation only after session-bound CSRF verification", async () => {
+    const events = [];
+    const createRequest = vi.fn(async (input) => ({
+      id: "00000000-0000-4000-8000-000000000061",
+      requesterId: input.requesterId,
+      operation: input.operation,
+      state: "awaiting-approval",
+    }));
+    await start({
+      auditWriter: { write: async (event) => { events.push(event); } },
+      authenticate: async () => ({ adminUserId: "00000000-0000-4000-8000-000000000051" }),
+      authorize: async (_principal, permission) => permission === "admin:change_request:create",
+      sessionSecurity: { verifyMutationCsrf: async (request) => request.headers["x-odei-csrf-token"] === "valid-csrf" },
+      changeRequestService: { createRequest, decideRequest: vi.fn(), cancelRequest: vi.fn() },
+    });
+    const response = await fetch(`${baseUrl}/v1/admin/change-requests`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-ODEI-CSRF-Token": "valid-csrf" },
+      body: JSON.stringify({
+        idempotencyKey: "request-key-000001",
+        operation: "environment_variable.sync",
+        targetReference: "vercel:preview:odei",
+        changeReason: "Update preview environment configuration.",
+        payload: { environment: "preview" },
+      }),
+    });
+    expect(response.status).toBe(200);
+    expect((await response.json()).item.state).toBe("awaiting-approval");
+    expect(createRequest).toHaveBeenCalledWith(expect.objectContaining({
+      requesterId: "00000000-0000-4000-8000-000000000051",
+      operation: "environment_variable.sync",
+    }));
+    expect(events.at(-1).action).toBe("admin.change_request.mutation.succeeded");
+  });
+
+  it("rejects change-request mutations when session-bound CSRF verification fails", async () => {
+    const createRequest = vi.fn();
+    await start({
+      authenticate: async () => ({ adminUserId: "00000000-0000-4000-8000-000000000051" }),
+      authorize: async () => true,
+      sessionSecurity: { verifyMutationCsrf: async () => false },
+      changeRequestService: { createRequest, decideRequest: vi.fn(), cancelRequest: vi.fn() },
+    });
+    const response = await fetch(`${baseUrl}/v1/admin/change-requests`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-ODEI-CSRF-Token": "invalid" },
+      body: "{}",
+    });
+    expect(response.status).toBe(403);
+    expect((await response.json()).error.code).toBe("CSRF_INVALID");
+    expect(createRequest).not.toHaveBeenCalled();
+  });
+
   it("keeps every documented change-request mutation route explicitly disabled and audited", async () => {
     const events = [];
     const checkedPermissions = [];
