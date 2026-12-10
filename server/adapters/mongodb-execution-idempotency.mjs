@@ -17,19 +17,42 @@ function canonicalize(value, depth = 0) {
     return JSON.stringify(value);
   }
   if (Array.isArray(value)) {
-    return `[${Array.from(value, (entry) => canonicalize(entry, depth + 1)).join(",")}]`;
+    if (Object.getPrototypeOf(value) !== Array.prototype) {
+      throw new TypeError("Execution intent arrays must use the standard array prototype.");
+    }
+    const ownKeys = Reflect.ownKeys(value);
+    if (ownKeys.length !== value.length + 1 || ownKeys.some((key) => typeof key !== "string")) {
+      throw new TypeError("Execution intent arrays cannot contain extra or symbol properties.");
+    }
+    const entries = [];
+    for (let index = 0; index < value.length; index += 1) {
+      const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+      if (!descriptor || !descriptor.enumerable || !Object.hasOwn(descriptor, "value")) {
+        throw new TypeError("Execution intent arrays must be dense data arrays without accessors.");
+      }
+      entries.push(canonicalize(descriptor.value, depth + 1));
+    }
+    return `[${entries.join(",")}]`;
   }
   if (!value || typeof value !== "object" || Object.getPrototypeOf(value) !== Object.prototype) {
     throw new TypeError("Execution intent must contain only plain JSON values.");
   }
-  const keys = Object.keys(value).sort();
-  if (keys.some((key) => ["__proto__", "prototype", "constructor"].includes(key))) {
-    throw new TypeError("Execution intent contains a forbidden object key.");
-  }
-  if (Reflect.ownKeys(value).some((key) => typeof key !== "string")) {
+  const ownKeys = Reflect.ownKeys(value);
+  if (ownKeys.some((key) => typeof key !== "string")) {
     throw new TypeError("Execution intent cannot contain symbol keys.");
   }
-  return `{${keys.map((key) => `${JSON.stringify(key)}:${canonicalize(value[key], depth + 1)}`).join(",")}}`;
+  if (ownKeys.some((key) => ["__proto__", "prototype", "constructor"].includes(key))) {
+    throw new TypeError("Execution intent contains a forbidden object key.");
+  }
+  const keys = ownKeys.sort();
+  const entries = keys.map((key) => {
+    const descriptor = Object.getOwnPropertyDescriptor(value, key);
+    if (!descriptor?.enumerable || !Object.hasOwn(descriptor, "value")) {
+      throw new TypeError("Execution intent objects must contain enumerable data properties only.");
+    }
+    return `${JSON.stringify(key)}:${canonicalize(descriptor.value, depth + 1)}`;
+  });
+  return `{${entries.join(",")}}`;
 }
 
 function intentDigest(intent) {
