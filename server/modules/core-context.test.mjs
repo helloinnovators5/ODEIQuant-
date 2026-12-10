@@ -354,4 +354,38 @@ describe("OQ-01 tenant-bound core context and domain events", () => {
     expect(handler).not.toHaveBeenCalled();
     await expect(dispatchTenantScopedEvent({ context, event, handler })).resolves.toBe("handled");
   });
+  it("binds event dispatch to the originating actor and request correlation", async () => {
+    const membership = {
+      adminUserId: principal.adminUserId,
+      tenantId: principal.tenantId,
+      workspaceId: principal.workspaceId,
+      membershipId: "00000000-0000-4000-8000-000000000041",
+      role: "workspace_admin",
+    };
+    const firstContext = await createCoreRequestContextForWorkspace({
+      principal: { adminUserId: principal.adminUserId },
+      workspaceId: principal.workspaceId,
+      resolveTenantWorkspace: async () => membership,
+      requestId,
+    });
+    const secondContext = await createCoreRequestContextForWorkspace({
+      principal: { adminUserId: principal.adminUserId },
+      workspaceId: principal.workspaceId,
+      resolveTenantWorkspace: async () => membership,
+      requestId: "00000000-0000-4000-8000-000000000042",
+    });
+    const event = createCoreDomainEvent({
+      context: firstContext,
+      type: "portfolio.position.updated",
+      aggregateType: "Portfolio",
+      aggregateId,
+      payload: {},
+    });
+    const handler = vi.fn(async () => "handled");
+    await expect(
+      dispatchTenantScopedEvent({ context: secondContext, event, handler }),
+    ).rejects.toThrow(/originating request context/);
+    expect(handler).not.toHaveBeenCalled();
+  });
+
 });
