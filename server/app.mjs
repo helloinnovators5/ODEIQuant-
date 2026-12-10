@@ -1568,6 +1568,10 @@ export function createAdminServer({
       }
 
       if (typeof sessionSecurity?.verifyMutationCsrf !== "function") {
+        const recorded = await recordAdminAttempt(auditWriter, principal, pathname, requestId,
+          "admin.change_request.mutation.disabled", "failure",
+          { permission: requiredPermission, reason: "session_bound_csrf_verifier_not_configured" });
+        if (!recorded) { auditUnavailable(response, requestId, corsHeaders); return; }
         sendJson(response, 503, {
           error: { code: "MUTATION_SECURITY_NOT_CONFIGURED", message: "Change-request mutations require session-bound CSRF verification." },
         }, requestId, corsHeaders);
