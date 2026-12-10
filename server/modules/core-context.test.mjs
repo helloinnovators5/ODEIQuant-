@@ -354,6 +354,7 @@ describe("OQ-01 tenant-bound core context and domain events", () => {
     expect(handler).not.toHaveBeenCalled();
     await expect(dispatchTenantScopedEvent({ context, event, handler })).resolves.toBe("handled");
   });
+
   it("binds event dispatch to the originating actor and request correlation", async () => {
     const membership = {
       adminUserId: principal.adminUserId,
@@ -387,5 +388,4 @@ describe("OQ-01 tenant-bound core context and domain events", () => {
     );
     expect(handler).not.toHaveBeenCalled();
   });
-
 });
