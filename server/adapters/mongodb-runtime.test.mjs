@@ -1,0 +1,102 @@
+import { describe, expect, it, vi } from "vitest";
+import { createMongoRuntime } from "./mongodb-runtime.mjs";
+
+function makeCollection() {
+  return {
+    createIndex: vi.fn(async () => "index-created"),
+    updateOne: vi.fn(),
+    findOne: vi.fn(),
+    insertOne: vi.fn(),
+    find: vi.fn(),
+  };
+}
+
+function makeClient({ failPing = false, failIndex = false } = {}) {
+  const collections = new Map([
+    ["execution_idempotency", makeCollection()],
+    ["research_experiments", makeCollection()],
+  ]);
+  const database = {
+    collection: (name) => collections.get(name),
+    command: vi.fn(async () => {
+      if (failPing) throw new Error("private connection detail");
+      return { ok: 1 };
+    }),
+  };
+  const client = {
+    connect: vi.fn(async () => {}),
+    db: vi.fn(() => database),
+    close: vi.fn(async () => {}),
+  };
+  class MongoClient {
+    constructor(uri, options) {
+      this.uri = uri;
+      this.options = options;
+      if (failIndex) collections.get("research_experiments").createIndex.mockRejectedValue(new Error("private index detail"));
+      return client;
+    }
+  }
+  return { MongoClient, client, database, collections };
+}
+
+describe("MongoDB runtime lifecycle", () => {
+  it("connects, pings and prepares unique indexes for durable adapter collections", async () => {
+    const fake = makeClient();
+    const runtime = await createMongoRuntime({
+      uri: "mongodb://localhost:27017",
+      databaseName: "odei_quant",
+      MongoClientClass: fake.MongoClient,
+    });
+
+    expect(fake.client.connect).toHaveBeenCalledOnce();
+    expect(fake.database.command).toHaveBeenCalledWith({ ping: 1 });
+    expect(fake.collections.get("execution_idempotency").createIndex).toHaveBeenCalledOnce();
+    expect(fake.collections.get("research_experiments").createIndex).toHaveBeenCalledOnce();
+    expect(runtime.executionIdempotency).toBeDefined();
+    expect(runtime.researchExperiments).toBeDefined();
+    await runtime.ping();
+    await runtime.close();
+    expect(fake.client.close).toHaveBeenCalledOnce();
+  });
+
+  it("supports MongoDB SRV URIs", async () => {
+    const fake = makeClient();
+    const runtime = await createMongoRuntime({
+      uri: "mongodb+srv://cluster.example.test",
+      databaseName: "odei",
+      MongoClientClass: fake.MongoClient,
+    });
+    await runtime.close();
+  });
+
+  it("rejects missing or malformed configuration before connecting", async () => {
+    const fake = makeClient();
+    await expect(createMongoRuntime({ uri: "postgres://localhost", databaseName: "odei", MongoClientClass: fake.MongoClient }))
+      .rejects.toThrow("MongoDB connection URI");
+    await expect(createMongoRuntime({ uri: "mongodb://localhost", databaseName: "../unsafe", MongoClientClass: fake.MongoClient }))
+      .rejects.toThrow("valid database name");
+    await expect(createMongoRuntime({ uri: "mongodb://localhost", databaseName: "odei" }))
+      .rejects.toThrow("MongoClient class");
+    expect(fake.client.connect).not.toHaveBeenCalled();
+  });
+
+  it("closes the client and emits a sanitized error when ping fails", async () => {
+    const fake = makeClient({ failPing: true });
+    await expect(createMongoRuntime({
+      uri: "mongodb://localhost:27017",
+      databaseName: "odei",
+      MongoClientClass: fake.MongoClient,
+    })).rejects.toThrow("MongoDB runtime initialization failed");
+    expect(fake.client.close).toHaveBeenCalledOnce();
+  });
+
+  it("closes the client and fails initialization when index preparation fails", async () => {
+    const fake = makeClient({ failIndex: true });
+    await expect(createMongoRuntime({
+      uri: "mongodb://localhost:27017",
+      databaseName: "odei",
+      MongoClientClass: fake.MongoClient,
+    })).rejects.toThrow("MongoDB runtime initialization failed");
+    expect(fake.client.close).toHaveBeenCalledOnce();
+  });
+});
