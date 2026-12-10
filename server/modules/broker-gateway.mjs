@@ -49,7 +49,14 @@ export function resolveExecutionMode({
   if (approval && (!Number.isSafeInteger(approval.expiresAtMs) || approval.expiresAtMs <= nowMs)) {
     reasons.push("live_approval_expired");
   }
-  if (approval && (typeof approval.approvedBy !== "string" || approval.approvedBy.trim().length === 0)) {
+  if (
+    approval &&
+    (typeof approval.approvedBy !== "string" ||
+      approval.approvedBy.length > 128 ||
+      approval.approvedBy.trim().length === 0 ||
+      approval.approvedBy.trim() !== approval.approvedBy ||
+      /[\u0000-\u001f\u007f]/.test(approval.approvedBy))
+  ) {
     reasons.push("live_approver_missing");
   }
   if (reasons.length === 0) {
