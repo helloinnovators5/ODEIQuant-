@@ -97,7 +97,7 @@ describe("OQ-01 tenant-bound core context and domain events", () => {
       workspaceId,
       membershipId,
     });
-    expect(resolveTenantWorkspace).toHaveBeenCalledWith(uppercasePrincipal, workspaceId);
+    expect(resolveTenantWorkspace).toHaveBeenCalledWith({ adminUserId: adminId }, workspaceId);
   });
 
   it("clears tenant context when no workspace is selected or current membership has been revoked", async () => {
