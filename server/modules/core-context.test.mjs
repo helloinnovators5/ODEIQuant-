@@ -382,9 +382,9 @@ describe("OQ-01 tenant-bound core context and domain events", () => {
       payload: {},
     });
     const handler = vi.fn(async () => "handled");
-    await expect(
-      dispatchTenantScopedEvent({ context: secondContext, event, handler }),
-    ).rejects.toThrow(/originating request context/);
+    await expect(dispatchTenantScopedEvent({ context: secondContext, event, handler })).rejects.toThrow(
+      /originating request context/,
+    );
     expect(handler).not.toHaveBeenCalled();
   });
 
