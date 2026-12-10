@@ -253,6 +253,9 @@ export function createServerRuntime({
     workspaceSelectionService,
     tenantWorkspaceResolver,
     mongoRuntime: mongoRuntimePromise,
+    coreDomainEvents: mongoRuntimePromise
+      ? mongoRuntimePromise.then((mongo) => mongo.coreDomainEvents)
+      : null,
     async close() {
       if (mongoRuntimePromise) {
         try {
