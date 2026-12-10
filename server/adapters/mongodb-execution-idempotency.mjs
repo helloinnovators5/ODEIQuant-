@@ -7,13 +7,29 @@ function requiredString(value, label, maxLength = 128) {
   return value;
 }
 
-function canonicalize(value) {
-  if (value === null || typeof value !== "object") return JSON.stringify(value);
-  if (Array.isArray(value)) return `[${value.map(canonicalize).join(",")}]`;
-  return `{${Object.keys(value)
-    .sort()
-    .map((key) => `${JSON.stringify(key)}:${canonicalize(value[key])}`)
-    .join(",")}}`;
+function canonicalize(value, depth = 0) {
+  if (depth > 32) throw new RangeError("Execution intent nesting exceeds 32 levels.");
+  if (value === null || typeof value === "string" || typeof value === "boolean") {
+    return JSON.stringify(value);
+  }
+  if (typeof value === "number") {
+    if (!Number.isFinite(value)) throw new TypeError("Execution intent numbers must be finite.");
+    return JSON.stringify(value);
+  }
+  if (Array.isArray(value)) {
+    return `[${Array.from(value, (entry) => canonicalize(entry, depth + 1)).join(",")}]`;
+  }
+  if (!value || typeof value !== "object" || Object.getPrototypeOf(value) !== Object.prototype) {
+    throw new TypeError("Execution intent must contain only plain JSON values.");
+  }
+  const keys = Object.keys(value).sort();
+  if (keys.some((key) => ["__proto__", "prototype", "constructor"].includes(key))) {
+    throw new TypeError("Execution intent contains a forbidden object key.");
+  }
+  if (Reflect.ownKeys(value).some((key) => typeof key !== "string")) {
+    throw new TypeError("Execution intent cannot contain symbol keys.");
+  }
+  return `{${keys.map((key) => `${JSON.stringify(key)}:${canonicalize(value[key], depth + 1)}`).join(",")}}`;
 }
 
 function intentDigest(intent) {
