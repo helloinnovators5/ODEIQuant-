@@ -118,6 +118,23 @@ describe("OQ-01 tenant-bound core context and domain events", () => {
     );
   });
 
+  it("clears stale request context when membership revalidation fails", async () => {
+    const staleContext = createCoreRequestContext({ principal, requestId });
+    const request = { coreContext: staleContext };
+    const selectedPrincipal = {
+      adminUserId: principal.adminUserId,
+      subject: "verified-oidc-subject",
+      selectedWorkspaceId: principal.workspaceId,
+    };
+    await expect(
+      attachCoreRequestContext(request, selectedPrincipal, async () => {
+        throw new Error("membership database unavailable");
+      }),
+    ).rejects.toThrow("membership database unavailable");
+    expect(request.coreContext).toBeNull();
+    expect(() => requireCoreRequestContext(request)).toThrow();
+  });
+
   it("exposes only a branded database-derived context to tenant-scoped request handlers", () => {
     const context = createCoreRequestContext({ principal, requestId });
     const request = { coreContext: context };
