@@ -1,0 +1,70 @@
+import { createMongoExecutionIdempotencyStore } from "./mongodb-execution-idempotency.mjs";
+import { createMongoResearchExperimentStore } from "./mongodb-research-experiments.mjs";
+
+const DATABASE_NAME = /^[A-Za-z0-9_-]{1,63}$/;
+
+/**
+ * Establishes the MongoDB client lifecycle and prepares the first durable
+ * research/execution collections. The MongoDB driver class is injected so
+ * this module remains testable without opening a network connection.
+ *
+ * Control-plane repositories are deliberately not silently redirected here:
+ * their PostgreSQL-to-MongoDB migration must preserve the existing
+ * authorization, approval and immutable-audit invariants before cutover.
+ */
+export async function createMongoRuntime({ uri, databaseName, MongoClientClass } = {}) {
+  if (typeof uri !== "string" || !/^mongodb(?:\+srv)?:\/\//.test(uri)) {
+    throw new TypeError("MONGODB_URI must be a MongoDB connection URI.");
+  }
+  if (typeof databaseName !== "string" || !DATABASE_NAME.test(databaseName)) {
+    throw new TypeError("MONGODB_DATABASE must be a valid database name.");
+  }
+  if (typeof MongoClientClass !== "function") {
+    throw new TypeError("A MongoDB driver MongoClient class must be injected.");
+  }
+
+  let client;
+  try {
+    client = new MongoClientClass(uri, {
+      connectTimeoutMS: 5_000,
+      serverSelectionTimeoutMS: 5_000,
+      maxPoolSize: 20,
+      retryWrites: true,
+    });
+    await client.connect();
+    const database = client.db(databaseName);
+    if (!database || typeof database.collection !== "function" || typeof database.command !== "function") {
+      throw new Error("MongoDB database handle is invalid.");
+    }
+
+    await database.command({ ping: 1 });
+    const executionIdempotency = createMongoExecutionIdempotencyStore({
+      collection: database.collection("execution_idempotency"),
+    });
+    const researchExperiments = createMongoResearchExperimentStore({
+      collection: database.collection("research_experiments"),
+    });
+    await Promise.all([executionIdempotency.ensureIndexes(), researchExperiments.ensureIndexes()]);
+
+    return Object.freeze({
+      database,
+      executionIdempotency,
+      researchExperiments,
+      async ping() {
+        await database.command({ ping: 1 });
+      },
+      async close() {
+        await client.close();
+      },
+    });
+  } catch {
+    if (client && typeof client.close === "function") {
+      try {
+        await client.close();
+      } catch {
+        // Preserve the sanitized initialization error.
+      }
+    }
+    throw new Error("MongoDB runtime initialization failed; readiness remains closed.");
+  }
+}

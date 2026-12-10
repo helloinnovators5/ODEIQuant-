@@ -262,6 +262,61 @@ describe("server runtime wiring", () => {
     ).toThrow(/requires PostgreSQL, session security/);
   });
 
+  it("connects configured MongoDB collections and includes MongoDB ping in readiness", async () => {
+    const collections = new Map();
+    class FakeMongoClient {
+      constructor(uri, options) {
+        this.uri = uri;
+        this.options = options;
+        this.closed = false;
+      }
+      async connect() {}
+      db(name) {
+        expect(name).toBe("odei_runtime_test");
+        return {
+          command: async () => ({ ok: 1 }),
+          collection: (collectionName) => {
+            if (!collections.has(collectionName)) {
+              collections.set(collectionName, {
+                createIndex: async () => "index-created",
+                updateOne: async () => ({}),
+                findOne: async () => null,
+                insertOne: async () => ({}),
+                find: () => ({ sort: () => ({ limit: () => ({ toArray: async () => [] }) }) }),
+              });
+            }
+            return collections.get(collectionName);
+          },
+        };
+      }
+      async close() {
+        this.closed = true;
+      }
+    }
+
+    await listen({
+      env: {
+        DATABASE_URL: "postgres://odei:server-only-secret@127.0.0.1:5432/odei",
+        MONGODB_URI: "mongodb://127.0.0.1:27017",
+        MONGODB_DATABASE: "odei_runtime_test",
+      },
+      PoolClass: FakePool,
+      MongoClientClass: FakeMongoClient,
+      authenticate: async () => ({
+        subject: "runtime-test-subject",
+        adminUserId: "00000000-0000-4000-8000-000000000061",
+      }),
+    });
+
+    const mongo = await runtime.mongoRuntime;
+    expect(mongo.executionIdempotency).toBeDefined();
+    expect(mongo.researchExperiments).toBeDefined();
+    expect(collections.has("execution_idempotency")).toBe(true);
+    expect(collections.has("research_experiments")).toBe(true);
+    const ready = await fetch(`${baseUrl}/v1/ready`);
+    expect(ready.status).toBe(200);
+  });
+
   it("validates exact browser origins and rejects wildcard or insecure remote origins", () => {
     expect(() =>
       createServerRuntime({
