@@ -1597,31 +1597,58 @@ export function createAdminServer({
       if (typeof changeRequestService?.createRequest !== "function" ||
           typeof changeRequestService?.decideRequest !== "function" ||
           typeof changeRequestService?.cancelRequest !== "function") {
-        sendJson(response, 503, { error: { code: "CHANGE_REQUESTS_UNAVAILABLE", message: "Change-request operations are unavailable." } }, requestId, corsHeaders);
+        sendJson(
+          response,
+          503,
+          {
+            error: {
+              code: "CHANGE_REQUESTS_UNAVAILABLE",
+              message: "Change-request operations are unavailable.",
+            },
+          },
+          requestId,
+          corsHeaders,
+        );
         return;
       }
       let body;
       try {
         body = await readCanonicalJsonObject(request, 16_384);
       } catch {
-        sendJson(response, 400, { error: { code: "BAD_REQUEST", message: "Change-request payload is invalid." } }, requestId, corsHeaders);
+        sendJson(
+          response,
+          400,
+          { error: { code: "BAD_REQUEST", message: "Change-request payload is invalid." } },
+          requestId,
+          corsHeaders,
+        );
         return;
       }
       const requestIdForAudit = requestId;
-      const match = pathname.match(/^\/v1\/admin\/change-requests(?:\/([0-9a-f-]{36})\/(decision|cancel))?$/i);
+      const match = pathname.match(
+        /^\/v1\/admin\/change-requests(?:\/([0-9a-f-]{36})\/(decision|cancel))?$/i,
+      );
       try {
         let result;
         if (pathname === CHANGE_REQUESTS_PATH) {
           result = await changeRequestService.createRequest({
-            ...body, requesterId: principal.adminUserId, requestId: requestIdForAudit,
+            ...body,
+            requesterId: principal.adminUserId,
+            requestId: requestIdForAudit,
           });
         } else if (match?.[2] === "decision") {
           result = await changeRequestService.decideRequest({
-            ...body, changeRequestId: match[1], approverId: principal.adminUserId, requestId: requestIdForAudit,
+            ...body,
+            changeRequestId: match[1],
+            approverId: principal.adminUserId,
+            requestId: requestIdForAudit,
           });
         } else if (match?.[2] === "cancel") {
           result = await changeRequestService.cancelRequest({
-            ...body, changeRequestId: match[1], requesterId: principal.adminUserId, requestId: requestIdForAudit,
+            ...body,
+            changeRequestId: match[1],
+            requesterId: principal.adminUserId,
+            requestId: requestIdForAudit,
           });
         } else {
           sendJson(response, 404, { error: { code: "NOT_FOUND", message: "Change-request operation not found." } }, requestId, corsHeaders);
@@ -1635,7 +1662,18 @@ export function createAdminServer({
         const recorded = await recordAdminAttempt(auditWriter, principal, pathname, requestId,
           "admin.change_request.mutation.failed", "failure", { operation: match?.[2] ?? "create" });
         if (!recorded) { auditUnavailable(response, requestId, corsHeaders); return; }
-        sendJson(response, 409, { error: { code: "CHANGE_REQUEST_REJECTED", message: "Change-request operation could not be completed." } }, requestId, corsHeaders);
+        sendJson(
+          response,
+          409,
+          {
+            error: {
+              code: "CHANGE_REQUEST_REJECTED",
+              message: "Change-request operation could not be completed.",
+            },
+          },
+          requestId,
+          corsHeaders,
+        );
       }
       return;
     }
