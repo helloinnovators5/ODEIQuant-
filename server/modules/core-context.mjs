@@ -220,12 +220,7 @@ export async function appendCoreDomainEvent({ context, event, eventStore } = {})
 /** Enforce tenant/workspace ownership before invoking a domain handler. */
 export async function dispatchTenantScopedEvent({ context, event, handler } = {}) {
   if (typeof handler !== "function") throw new TypeError("A domain event handler is required.");
-  if (
-    !context ||
-    !event ||
-    !trustedContexts.has(context) ||
-    !trustedEvents.has(event)
-  ) {
+  if (!context || !event || !trustedContexts.has(context) || !trustedEvents.has(event)) {
     throw new Error("Cross-tenant dispatch requires a trusted request context and event.");
   }
   if (
