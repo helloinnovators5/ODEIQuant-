@@ -113,6 +113,20 @@ describe("MongoDB core domain event store", () => {
     await expect(store.append({ ...event, version: 0 })).rejects.toThrow(/version/);
   });
 
+  it("rejects event-envelope accessors and unsupported fields without invoking getters", async () => {
+    const store = createMongoCoreDomainEventStore({ collection: fakeCollection() });
+    const getter = vi.fn(() => event.actorId);
+    const unsafe = { ...event };
+    Object.defineProperty(unsafe, "actorId", { enumerable: true, get: getter });
+    await expect(store.append(unsafe)).rejects.toThrow(/data properties only/);
+    expect(getter).not.toHaveBeenCalled();
+
+    await expect(store.append({ ...event, unexpected: true })).rejects.toThrow(/unsupported property/);
+    const symbolEvent = { ...event };
+    symbolEvent[Symbol("hidden")] = "not JSON";
+    await expect(store.append(symbolEvent)).rejects.toThrow(/symbol/);
+  });
+
   it("rejects payload accessors without invoking them", async () => {
     const store = createMongoCoreDomainEventStore({ collection: fakeCollection() });
     const getter = vi.fn(() => "unexpected");
