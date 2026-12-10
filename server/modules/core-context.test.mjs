@@ -166,6 +166,36 @@ describe("OQ-01 tenant-bound core context and domain events", () => {
     expect(Object.isFrozen(event.payload.metadata)).toBe(true);
   });
 
+  it("rejects unsafe nested event payloads without invoking accessors", () => {
+    const context = createCoreRequestContext({ principal, requestId });
+    const base = {
+      context,
+      type: "portfolio.position.updated",
+      aggregateType: "Portfolio",
+      aggregateId,
+    };
+    const getter = vi.fn(() => "must not run");
+    const accessorPayload = {};
+    Object.defineProperty(accessorPayload, "secret", { enumerable: true, get: getter });
+    expect(() => createCoreDomainEvent({ ...base, payload: accessorPayload })).toThrow(/data properties only/);
+    expect(getter).not.toHaveBeenCalled();
+
+    const sparse = [];
+    sparse.length = 1;
+    expect(() => createCoreDomainEvent({ ...base, payload: { values: sparse } })).toThrow(/dense/);
+    const decorated = ["safe"];
+    decorated.extra = "unsafe";
+    expect(() => createCoreDomainEvent({ ...base, payload: { values: decorated } })).toThrow(/extra/);
+
+    const symbolPayload = { value: "safe" };
+    symbolPayload[Symbol("hidden")] = "unsafe";
+    expect(() => createCoreDomainEvent({ ...base, payload: symbolPayload })).toThrow(/symbol/);
+    const hiddenPayload = { value: "safe" };
+    Object.defineProperty(hiddenPayload, "hidden", { value: true, enumerable: false });
+    expect(() => createCoreDomainEvent({ ...base, payload: hiddenPayload })).toThrow(/data properties only/);
+    expect(() => createCoreDomainEvent({ ...base, payload: { amount: Number.NaN } })).toThrow(/finite/);
+  });
+
   it("rejects malformed event metadata, non-plain payloads and oversized payloads", () => {
     const context = createCoreRequestContext({ principal, requestId });
     const base = {
