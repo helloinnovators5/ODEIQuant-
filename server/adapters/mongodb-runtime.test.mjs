@@ -108,11 +108,13 @@ describe("MongoDB runtime lifecycle", () => {
 
   it("closes the client and fails initialization when index preparation fails", async () => {
     const fake = makeClient({ failIndex: true });
-    await expect(createMongoRuntime({
-      uri: "mongodb://localhost:27017",
-      databaseName: "odei",
-      MongoClientClass: fake.MongoClient,
-    })).rejects.toThrow("MongoDB runtime initialization failed");
+    await expect(
+      createMongoRuntime({
+        uri: "mongodb://localhost:27017",
+        databaseName: "odei",
+        MongoClientClass: fake.MongoClient,
+      }),
+    ).rejects.toThrow("MongoDB runtime initialization failed");
     expect(fake.client.close).toHaveBeenCalledOnce();
   });
 });
