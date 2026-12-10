@@ -106,6 +106,20 @@ describe("MongoDB research experiment ledger", () => {
     await expect(store.recordExperiment(record({ metadata: unsafe }))).rejects.toThrow(/forbidden/);
   });
 
+  it("rejects top-level accessors and unsupported experiment fields without invoking getters", async () => {
+    const store = createMongoResearchExperimentStore({ collection: fakeCollection() });
+    const getter = vi.fn(() => "tenant-a");
+    const unsafe = record();
+    Object.defineProperty(unsafe, "tenantId", { enumerable: true, get: getter });
+    await expect(store.recordExperiment(unsafe)).rejects.toThrow(/data properties only/);
+    expect(getter).not.toHaveBeenCalled();
+
+    await expect(store.recordExperiment(record({ unexpected: true }))).rejects.toThrow(/unsupported property/);
+    const symbolRecord = record();
+    symbolRecord[Symbol("hidden")] = "not JSON";
+    await expect(store.recordExperiment(symbolRecord)).rejects.toThrow(/symbol/);
+  });
+
   it("rejects accessors and non-JSON array properties without executing getters", async () => {
     const store = createMongoResearchExperimentStore({ collection: fakeCollection() });
     const getter = vi.fn(() => 9);
