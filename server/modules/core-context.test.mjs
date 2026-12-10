@@ -177,7 +177,9 @@ describe("OQ-01 tenant-bound core context and domain events", () => {
     const getter = vi.fn(() => "must not run");
     const accessorPayload = {};
     Object.defineProperty(accessorPayload, "secret", { enumerable: true, get: getter });
-    expect(() => createCoreDomainEvent({ ...base, payload: accessorPayload })).toThrow(\n      /data properties only/,\n    );
+    expect(() => createCoreDomainEvent({ ...base, payload: accessorPayload })).toThrow(
+      /data properties only/,
+    );
     expect(getter).not.toHaveBeenCalled();
 
     const sparse = [];
