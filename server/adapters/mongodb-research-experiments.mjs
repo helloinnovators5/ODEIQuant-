@@ -74,7 +74,12 @@ function digest(value) {
 }
 
 function readPlainDataRecord(input, allowedKeys, label) {
-  if (!input || typeof input !== "object" || Array.isArray(input) || Object.getPrototypeOf(input) !== Object.prototype) {
+  if (
+    !input ||
+    typeof input !== "object" ||
+    Array.isArray(input) ||
+    Object.getPrototypeOf(input) !== Object.prototype
+  ) {
     throw new TypeError(`${label} must be a plain data record.`);
   }
   const keys = Reflect.ownKeys(input);
