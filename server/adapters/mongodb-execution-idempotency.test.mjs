@@ -52,6 +52,26 @@ describe("MongoDB execution idempotency store", () => {
     expect(result.status).toBe("conflict");
   });
 
+  it("rejects values that cannot be represented as canonical JSON", async () => {
+    const store = createMongoExecutionIdempotencyStore({ collection: fakeCollection() });
+    await expect(store.reserve({ ...scope, intent: { quantity: Number.NaN } })).rejects.toThrow(/finite/);
+    await expect(store.reserve({ ...scope, intent: { createdAt: new Date() } })).rejects.toThrow(
+      /plain JSON/,
+    );
+    const unsafe = JSON.parse('{"constructor":{"prototype":{"polluted":true}}}');
+    await expect(store.reserve({ ...scope, intent: unsafe })).rejects.toThrow(/forbidden/);
+    const sparse = [];
+    sparse.length = 1;
+    await expect(store.reserve({ ...scope, intent: { values: sparse } })).rejects.toThrow();
+  });
+
+  it("rejects excessive intent nesting before reserving an idempotency key", async () => {
+    const store = createMongoExecutionIdempotencyStore({ collection: fakeCollection() });
+    let nested = "value";
+    for (let depth = 0; depth < 34; depth += 1) nested = { child: nested };
+    await expect(store.reserve({ ...scope, intent: { nested } })).rejects.toThrow(/32 levels/);
+  });
+
   it("isolates keys by tenant and workspace", async () => {
     const collection = fakeCollection();
     const store = createMongoExecutionIdempotencyStore({ collection });
