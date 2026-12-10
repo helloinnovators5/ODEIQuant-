@@ -1,5 +1,6 @@
 import { createMongoExecutionIdempotencyStore } from "./mongodb-execution-idempotency.mjs";
 import { createMongoResearchExperimentStore } from "./mongodb-research-experiments.mjs";
+import { createMongoCoreDomainEventStore } from "./mongodb-core-domain-events.mjs";
 
 const DATABASE_NAME = /^[A-Za-z0-9_-]{1,63}$/;
 
@@ -44,12 +45,20 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
     const researchExperiments = createMongoResearchExperimentStore({
       collection: database.collection("research_experiments"),
     });
-    await Promise.all([executionIdempotency.ensureIndexes(), researchExperiments.ensureIndexes()]);
+    const coreDomainEvents = createMongoCoreDomainEventStore({
+      collection: database.collection("core_domain_events"),
+    });
+    await Promise.all([
+      executionIdempotency.ensureIndexes(),
+      researchExperiments.ensureIndexes(),
+      coreDomainEvents.ensureIndexes(),
+    ]);
 
     return Object.freeze({
       database,
       executionIdempotency,
       researchExperiments,
+      coreDomainEvents,
       async ping() {
         await database.command({ ping: 1 });
       },

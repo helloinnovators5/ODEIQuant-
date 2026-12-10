@@ -15,6 +15,7 @@ function makeClient({ failPing = false, failIndex = false } = {}) {
   const collections = new Map([
     ["execution_idempotency", makeCollection()],
     ["research_experiments", makeCollection()],
+    ["core_domain_events", makeCollection()],
   ]);
   const database = {
     collection: (name) => collections.get(name),
@@ -55,8 +56,10 @@ describe("MongoDB runtime lifecycle", () => {
     expect(fake.database.command).toHaveBeenCalledWith({ ping: 1 });
     expect(fake.collections.get("execution_idempotency").createIndex).toHaveBeenCalledOnce();
     expect(fake.collections.get("research_experiments").createIndex).toHaveBeenCalledOnce();
+    expect(fake.collections.get("core_domain_events").createIndex).toHaveBeenCalledTimes(2);
     expect(runtime.executionIdempotency).toBeDefined();
     expect(runtime.researchExperiments).toBeDefined();
+    expect(runtime.coreDomainEvents).toBeDefined();
     await runtime.ping();
     await runtime.close();
     expect(fake.client.close).toHaveBeenCalledOnce();

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  appendCoreDomainEvent,
   createCoreDomainEvent,
   createCoreRequestContextForWorkspace,
   createCoreRequestContext,
@@ -134,6 +135,28 @@ describe("OQ-01 tenant-bound core context and domain events", () => {
     expect(() => createCoreDomainEvent({ ...base, payload: new Date() })).toThrow(/plain object/);
     expect(() => createCoreDomainEvent({ ...base, payload: { blob: "x".repeat(65 * 1024) } })).toThrow(
       /64 KiB/,
+    );
+  });
+
+  it("persists only branded events bound to the verified context", async () => {
+    const context = createCoreRequestContext({ principal, requestId });
+    const event = createCoreDomainEvent({
+      context,
+      type: "portfolio.position.updated",
+      aggregateType: "Portfolio",
+      aggregateId,
+      payload: { symbol: "SOL-USD" },
+    });
+    const eventStore = { append: vi.fn(async () => ({ status: "created" })) };
+    await expect(appendCoreDomainEvent({ context, event, eventStore })).resolves.toEqual({
+      status: "created",
+    });
+    expect(eventStore.append).toHaveBeenCalledWith(event);
+    await expect(appendCoreDomainEvent({ context: { ...context }, event, eventStore })).rejects.toThrow(
+      /trusted event/,
+    );
+    await expect(appendCoreDomainEvent({ context, event, eventStore: {} })).rejects.toThrow(
+      /event store is required/,
     );
   });
 
