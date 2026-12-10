@@ -13,6 +13,7 @@ import { createAdminSessionBootstrap } from "./adapters/admin-session-bootstrap.
 import { createAdminSessionRequestSecurity } from "./adapters/admin-session-request-security.mjs";
 import { createPostgresTenantWorkspaceResolver } from "./adapters/postgres-tenant-workspaces.mjs";
 import { attachCoreRequestContext } from "./modules/core-context.mjs";
+import { createMongoRuntime } from "./adapters/mongodb-runtime.mjs";
 
 function parseAllowedOrigins(value = "") {
   if (typeof value !== "string")
@@ -60,11 +61,26 @@ export function createServerRuntime({
   env = process.env,
   authenticate,
   PoolClass,
+  MongoClientClass,
   oidcLogin,
   oidcLoginFactory,
 } = {}) {
   const allowedOrigins = parseAllowedOrigins(env.ADMIN_ALLOWED_ORIGINS ?? "");
   const pool = env.DATABASE_URL ? createPostgresPool({ env, PoolClass }) : null;
+  const mongoConfigured = typeof env.MONGODB_URI === "string" && env.MONGODB_URI.trim().length > 0;
+  if (mongoConfigured && typeof MongoClientClass !== "function") {
+    throw new Error("MONGODB_URI requires an injected MongoDB driver MongoClient class.");
+  }
+  if (mongoConfigured && typeof env.MONGODB_DATABASE !== "string") {
+    throw new Error("MONGODB_DATABASE is required when MONGODB_URI is configured.");
+  }
+  const mongoRuntimePromise = mongoConfigured
+    ? createMongoRuntime({
+        uri: env.MONGODB_URI,
+        databaseName: env.MONGODB_DATABASE,
+        MongoClientClass,
+      })
+    : null;
 
   const registry = pool ? createPostgresRegistry(pool) : undefined;
   const configurationRegistry = pool ? createPostgresConfigurationRegistry(pool) : undefined;
@@ -205,6 +221,10 @@ export function createServerRuntime({
     if (!pool || typeof resolvedAuthenticate !== "function") return false;
     try {
       await pool.query("SELECT 1 AS healthy");
+      if (mongoRuntimePromise) {
+        const mongo = await mongoRuntimePromise;
+        await mongo.ping();
+      }
       return true;
     } catch {
       return false;
@@ -232,7 +252,16 @@ export function createServerRuntime({
     oidcLogin: resolvedOidcLogin,
     workspaceSelectionService,
     tenantWorkspaceResolver,
+    mongoRuntime: mongoRuntimePromise,
     async close() {
+      if (mongoRuntimePromise) {
+        try {
+          const mongo = await mongoRuntimePromise;
+          await mongo.close();
+        } catch {
+          // A failed connection attempt is already fail-closed; there is no live client to close.
+        }
+      }
       if (pool) await pool.end();
     },
   };
