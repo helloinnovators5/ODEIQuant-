@@ -139,9 +139,7 @@ describe("MongoDB core domain event store", () => {
     await expect(store.append({ ...event, payload: symbolPayload })).rejects.toThrow(/symbol/);
     const hiddenPayload = { value: "safe" };
     Object.defineProperty(hiddenPayload, "hidden", { value: true, enumerable: false });
-    await expect(store.append({ ...event, payload: hiddenPayload })).rejects.toThrow(
-      /data properties only/,
-    );
+    await expect(store.append({ ...event, payload: hiddenPayload })).rejects.toThrow(/data properties only/);
   });
 
   it("does not hide unexpected persistence failures", async () => {
