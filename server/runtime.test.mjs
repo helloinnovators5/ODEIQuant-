@@ -18,19 +18,21 @@ class FakePool {
     if (sql.includes("UPDATE control_plane.admin_sessions AS session")) {
       const now = new Date();
       return {
-        rows: [{
-          id: "00000000-0000-4000-8000-000000000071",
-          admin_user_id: "00000000-0000-4000-8000-000000000061",
-          issuer: "https://identity.example.test",
-          external_subject: "runtime-session-subject",
-          auth_time: new Date(now.getTime() - 60_000),
-          mfa_context: "urn:odei:mfa",
-          selected_workspace_id: "00000000-0000-4000-8000-000000000072",
-          created_at: now,
-          last_seen_at: now,
-          idle_expires_at: new Date(now.getTime() + 900_000),
-          expires_at: new Date(now.getTime() + 28_800_000),
-        }],
+        rows: [
+          {
+            id: "00000000-0000-4000-8000-000000000071",
+            admin_user_id: "00000000-0000-4000-8000-000000000061",
+            issuer: "https://identity.example.test",
+            external_subject: "runtime-session-subject",
+            auth_time: new Date(now.getTime() - 60_000),
+            mfa_context: "urn:odei:mfa",
+            selected_workspace_id: "00000000-0000-4000-8000-000000000072",
+            created_at: now,
+            last_seen_at: now,
+            idle_expires_at: new Date(now.getTime() + 900_000),
+            expires_at: new Date(now.getTime() + 28_800_000),
+          },
+        ],
       };
     }
     if (sql.includes("UPDATE control_plane.admin_sessions")) return { rows: [] };
