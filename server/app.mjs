@@ -541,7 +541,7 @@ export function createAdminServer({
         );
         return;
       }
-      const expectedMethod = POST_AUTH_PATHS.has(pathname) ? "POST" : "GET";
+      const expectedMethod = POST_AUTH_PATHS.has(pathname) || CONTRACT_ONLY_PATHS.has(pathname) ? "POST" : "GET";
       if (requestedMethod !== expectedMethod) {
         sendJson(
           response,
@@ -559,7 +559,14 @@ export function createAdminServer({
       }
       if (
         requestedHeaders.some(
-          (header) => !["authorization", "accept", "content-type", "x-odei-csrf-token"].includes(header),
+          (header) => ![
+            "authorization",
+            "accept",
+            "content-type",
+            "x-odei-csrf-token",
+            "x-csrf-token",
+            "idempotency-key",
+          ].includes(header),
         )
       ) {
         sendJson(
@@ -579,8 +586,10 @@ export function createAdminServer({
         "X-Content-Type-Options": "nosniff",
         "Referrer-Policy": "no-referrer",
         "X-Request-Id": requestId,
-        "Access-Control-Allow-Methods": POST_AUTH_PATHS.has(pathname) ? "POST, OPTIONS" : "GET, OPTIONS",
-        "Access-Control-Allow-Headers": "Authorization, Accept, Content-Type, X-ODEI-CSRF-Token",
+        "Access-Control-Allow-Methods":
+          POST_AUTH_PATHS.has(pathname) || CONTRACT_ONLY_PATHS.has(pathname) ? "POST, OPTIONS" : "GET, OPTIONS",
+        "Access-Control-Allow-Headers":
+          "Authorization, Accept, Content-Type, X-ODEI-CSRF-Token, X-CSRF-Token, Idempotency-Key",
         "Access-Control-Max-Age": "600",
         ...corsHeaders,
         Vary: "Origin, Access-Control-Request-Method, Access-Control-Request-Headers",
