@@ -106,6 +106,36 @@ describe("MongoDB research experiment ledger", () => {
     await expect(store.recordExperiment(record({ metadata: unsafe }))).rejects.toThrow(/forbidden/);
   });
 
+  it("rejects accessors and non-JSON array properties without executing getters", async () => {
+    const store = createMongoResearchExperimentStore({ collection: fakeCollection() });
+    const getter = vi.fn(() => 9);
+    const metrics = {};
+    Object.defineProperty(metrics, "sharpe", { enumerable: true, get: getter });
+    await expect(store.recordExperiment(record({ metrics }))).rejects.toThrow(/data properties only/);
+    expect(getter).not.toHaveBeenCalled();
+
+    const decorated = ["marketdata://snapshot/1"];
+    decorated.extra = "not JSON";
+    await expect(store.recordExperiment(record({ sourceReferences: decorated }))).rejects.toThrow(/extra/);
+
+    const sparse = [];
+    sparse.length = 1;
+    await expect(store.recordExperiment(record({ sourceReferences: sparse }))).rejects.toThrow(/dense/);
+  });
+
+  it("rejects symbol and non-enumerable properties in experiment metadata", async () => {
+    const store = createMongoResearchExperimentStore({ collection: fakeCollection() });
+    const symbolMetadata = { window: "OOS" };
+    symbolMetadata[Symbol("hidden")] = "not JSON";
+    await expect(store.recordExperiment(record({ metadata: symbolMetadata }))).rejects.toThrow(/symbol/);
+
+    const hiddenMetadata = { window: "OOS" };
+    Object.defineProperty(hiddenMetadata, "hidden", { value: true, enumerable: false });
+    await expect(store.recordExperiment(record({ metadata: hiddenMetadata }))).rejects.toThrow(
+      /data properties only/,
+    );
+  });
+
   it("isolates history by tenant/workspace and bounds result count", async () => {
     const collection = fakeCollection();
     const store = createMongoResearchExperimentStore({ collection });
