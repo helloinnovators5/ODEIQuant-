@@ -56,6 +56,13 @@ describe("OQ-16 exchange and broker gateway", () => {
     expect(
       resolveExecutionMode({
         mode: "live",
+        approval: { ...approval, approvedBy: "   " },
+        nowMs: 1_000,
+      }).reasons,
+    ).toEqual(["live_approver_missing"]);
+    expect(
+      resolveExecutionMode({
+        mode: "live",
         approval,
         nowMs: 1_000,
         liveExecutionEnabled: true,
