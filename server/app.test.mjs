@@ -489,10 +489,16 @@ describe("administrative HTTP foundation", () => {
       state: "awaiting-approval",
     }));
     await start({
-      auditWriter: { write: async (event) => { events.push(event); } },
+      auditWriter: {
+        write: async (event) => {
+          events.push(event);
+        },
+      },
       authenticate: async () => ({ adminUserId: "00000000-0000-4000-8000-000000000051" }),
       authorize: async (_principal, permission) => permission === "admin:change_request:create",
-      sessionSecurity: { verifyMutationCsrf: async (request) => request.headers["x-odei-csrf-token"] === "valid-csrf" },
+      sessionSecurity: {
+        verifyMutationCsrf: async (request) => request.headers["x-odei-csrf-token"] === "valid-csrf",
+      },
       changeRequestService: { createRequest, decideRequest: vi.fn(), cancelRequest: vi.fn() },
     });
     const response = await fetch(`${baseUrl}/v1/admin/change-requests`, {
@@ -508,10 +514,12 @@ describe("administrative HTTP foundation", () => {
     });
     expect(response.status).toBe(200);
     expect((await response.json()).item.state).toBe("awaiting-approval");
-    expect(createRequest).toHaveBeenCalledWith(expect.objectContaining({
-      requesterId: "00000000-0000-4000-8000-000000000051",
-      operation: "environment_variable.sync",
-    }));
+    expect(createRequest).toHaveBeenCalledWith(
+      expect.objectContaining({
+        requesterId: "00000000-0000-4000-8000-000000000051",
+        operation: "environment_variable.sync",
+      }),
+    );
     expect(events.at(-1).action).toBe("admin.change_request.mutation.succeeded");
   });
 
