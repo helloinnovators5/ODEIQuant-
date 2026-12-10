@@ -60,7 +60,7 @@ describe("OQ-16 exchange and broker gateway", () => {
         nowMs: 1_000,
       }).reasons,
     ).toEqual(["live_approver_missing"]);
-    for (const approvedBy of [" risk-1", "risk-1 ", "risk\\nadmin", "x".repeat(129)]) {
+    for (const approvedBy of [" risk-1", "risk-1 ", "risk\nadmin", "x".repeat(129)]) {
       expect(
         resolveExecutionMode({
           mode: "live",
