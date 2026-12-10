@@ -205,6 +205,9 @@ export function createServerRuntime({
           } catch {
             throw new Error("Tenant/workspace request context resolution is unavailable.");
           }
+          // A valid browser session is not sufficient for tenant-scoped APIs:
+          // the selected workspace must still resolve to an active database membership.
+          if (!request.coreContext) return null;
           return principal;
         }
         if (typeof resolvedAuthenticate !== "function") {
