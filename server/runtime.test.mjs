@@ -311,6 +311,8 @@ describe("server runtime wiring", () => {
     const mongo = await runtime.mongoRuntime;
     expect(mongo.executionIdempotency).toBeDefined();
     expect(mongo.researchExperiments).toBeDefined();
+    expect(mongo.coreDomainEvents).toBeDefined();
+    expect(await runtime.coreDomainEvents).toBe(mongo.coreDomainEvents);
     expect(collections.has("execution_idempotency")).toBe(true);
     expect(collections.has("research_experiments")).toBe(true);
     const ready = await fetch(`${baseUrl}/v1/ready`);
