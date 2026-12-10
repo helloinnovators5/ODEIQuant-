@@ -14,6 +14,60 @@ const MEMBERSHIP_ROLES = new Set([
 const trustedContexts = new WeakSet();
 const trustedEvents = new WeakSet();
 
+function canonicalizeJsonValue(value, depth = 0) {
+  if (depth > 32) throw new RangeError("Event payload nesting exceeds 32 levels.");
+  if (value === null || typeof value === "string" || typeof value === "boolean") {
+    return JSON.stringify(value);
+  }
+  if (typeof value === "number") {
+    if (!Number.isFinite(value)) throw new TypeError("Event payload numbers must be finite.");
+    return JSON.stringify(value);
+  }
+  if (Array.isArray(value)) {
+    if (Object.getPrototypeOf(value) !== Array.prototype) {
+      throw new TypeError("Event payload arrays must use the standard array prototype.");
+    }
+    const ownKeys = Reflect.ownKeys(value);
+    if (ownKeys.some((key) => typeof key !== "string")) {
+      throw new TypeError("Event payload arrays cannot contain symbol properties.");
+    }
+    if (ownKeys.some((key) => key !== "length" && (
+      !/^(0|[1-9][0-9]*)$/.test(key) ||
+      Number(key) >= value.length ||
+      String(Number(key)) !== key
+    ))) {
+      throw new TypeError("Event payload arrays cannot contain extra properties.");
+    }
+    const entries = [];
+    for (let index = 0; index < value.length; index += 1) {
+      const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+      if (!descriptor || !descriptor.enumerable || !Object.hasOwn(descriptor, "value")) {
+        throw new TypeError("Event payload arrays must be dense data arrays without accessors.");
+      }
+      entries.push(canonicalizeJsonValue(descriptor.value, depth + 1));
+    }
+    return `[${entries.join(",")}]`;
+  }
+  if (!value || typeof value !== "object" || Object.getPrototypeOf(value) !== Object.prototype) {
+    throw new TypeError("Event payload must contain only plain JSON values.");
+  }
+  const ownKeys = Reflect.ownKeys(value);
+  if (ownKeys.some((key) => typeof key !== "string")) {
+    throw new TypeError("Event payload cannot contain symbol keys.");
+  }
+  if (ownKeys.some((key) => ["__proto__", "prototype", "constructor"].includes(key))) {
+    throw new TypeError("Event payload contains a forbidden object key.");
+  }
+  const entries = ownKeys.sort().map((key) => {
+    const descriptor = Object.getOwnPropertyDescriptor(value, key);
+    if (!descriptor?.enumerable || !Object.hasOwn(descriptor, "value")) {
+      throw new TypeError("Event payload objects must contain enumerable data properties only.");
+    }
+    return `${JSON.stringify(key)}:${canonicalizeJsonValue(descriptor.value, depth + 1)}`;
+  });
+  return `{${entries.join(",")}}`;
+}
+
 function deepFreeze(value) {
   if (value && typeof value === "object" && !Object.isFrozen(value)) {
     for (const child of Object.values(value)) deepFreeze(child);
@@ -168,13 +222,8 @@ export function createCoreDomainEvent({
     throw new TypeError("Event payload must be a plain object.");
   }
 
-  let serialized;
-  try {
-    serialized = JSON.stringify(payload);
-  } catch {
-    throw new TypeError("Event payload must be JSON serializable.");
-  }
-  if (typeof serialized !== "string" || Buffer.byteLength(serialized, "utf8") > MAX_EVENT_BYTES) {
+  const serialized = canonicalizeJsonValue(payload);
+  if (Buffer.byteLength(serialized, "utf8") > MAX_EVENT_BYTES) {
     throw new RangeError("Event payload exceeds the 64 KiB limit.");
   }
   const safePayload = JSON.parse(serialized);
