@@ -362,3 +362,7 @@ These are open, deliberate and recorded. None is a silent gap.
 ## Status interpretation
 
 This file is a point-in-time implementation report. Update it when repository evidence changes. Do not mark a capability complete solely because a screen, route, type, mock, contract or test fixture exists. A module is **Verified built** only after working functionality, integration tests, security review and acceptance evidence are recorded.
+
+## Verified change after the 10 December snapshot
+
+- PR #133 merged the OQ-16 live-approval identity validation hardening. `resolveExecutionMode` now rejects whitespace-only `approvedBy` values as `live_approver_missing`; a regression test covers the case. Vite CI, PostgreSQL control-plane migration tests and CodeQL all passed for the PR. This is a fail-closed validation improvement only: it does not enable live execution, provide a broker adapter, or change the 0-verified-built module count. The OQ-16 acceptance evidence remains incomplete.
