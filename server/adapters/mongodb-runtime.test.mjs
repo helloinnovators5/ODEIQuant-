@@ -30,10 +30,10 @@ function makeClient({ failPing = false, failIndex = false } = {}) {
   };
   class MongoClient {
     constructor(uri, options) {
+      Object.assign(this, client);
       this.uri = uri;
       this.options = options;
       if (failIndex) collections.get("research_experiments").createIndex.mockRejectedValue(new Error("private index detail"));
-      return client;
     }
   }
   return { MongoClient, client, database, collections };
