@@ -31,17 +31,19 @@ function canonicalizeJsonValue(value, depth = 0) {
     if (ownKeys.some((key) => typeof key !== "string")) {
       throw new TypeError("Event payload arrays cannot contain symbol properties.");
     }
-    if (ownKeys.some((key) => key !== "length" && (
-      !/^(0|[1-9][0-9]*)$/.test(key) ||
-      Number(key) >= value.length ||
-      String(Number(key)) !== key
-    ))) {
+    if (
+      ownKeys.some(
+        (key) =>
+          key !== "length" &&
+          (!/^(0|[1-9][0-9]*)$/.test(key) || Number(key) >= value.length || String(Number(key)) !== key),
+      )
+    ) {
       throw new TypeError("Event payload arrays cannot contain extra properties.");
     }
     const entries = [];
     for (let index = 0; index < value.length; index += 1) {
       const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
-      if (!descriptor || !descriptor.enumerable || !Object.hasOwn(descriptor, "value")) {
+      if (!descriptor?.enumerable || !Object.hasOwn(descriptor, "value")) {
         throw new TypeError("Event payload arrays must be dense data arrays without accessors.");
       }
       entries.push(canonicalizeJsonValue(descriptor.value, depth + 1));
