@@ -23,11 +23,11 @@ function fakeCollection() {
         limit: (limit) => ({
           toArray: async () =>
             [...records.values()]
-              .filter((row) =>
-                Object.entries(scope).every(([key, value]) => row[key] === value),
-              )
-              .sort((left, right) =>
-                left.occurredAt.localeCompare(right.occurredAt) || left.eventId.localeCompare(right.eventId),
+              .filter((row) => Object.entries(scope).every(([key, value]) => row[key] === value))
+              .sort(
+                (left, right) =>
+                  left.occurredAt.localeCompare(right.occurredAt) ||
+                  left.eventId.localeCompare(right.eventId),
               )
               .slice(0, limit),
         }),
@@ -103,9 +103,7 @@ describe("MongoDB core domain event store", () => {
     });
     expect(rows).toHaveLength(1);
     expect(rows[0].eventId).toBe(event.eventId);
-    await expect(
-      store.listAggregateEvents({ ...event, limit: 501 }),
-    ).rejects.toThrow(/between one and 500/);
+    await expect(store.listAggregateEvents({ ...event, limit: 501 })).rejects.toThrow(/between one and 500/);
   });
 
   it("rejects malformed identities and non-JSON payload values", async () => {
