@@ -73,10 +73,47 @@ function digest(value) {
   return createHash("sha256").update(canonicalize(value)).digest("hex");
 }
 
-function validateExperiment(input) {
-  if (!input || typeof input !== "object" || Array.isArray(input)) {
-    throw new TypeError("A research experiment record is required.");
+function readPlainDataRecord(input, allowedKeys, label) {
+  if (!input || typeof input !== "object" || Array.isArray(input) || Object.getPrototypeOf(input) !== Object.prototype) {
+    throw new TypeError(`${label} must be a plain data record.`);
   }
+  const keys = Reflect.ownKeys(input);
+  if (keys.some((key) => typeof key !== "string")) {
+    throw new TypeError(`${label} cannot contain symbol properties.`);
+  }
+  const output = {};
+  for (const key of keys) {
+    if (!allowedKeys.includes(key)) throw new TypeError(`${label} contains an unsupported property.`);
+    const descriptor = Object.getOwnPropertyDescriptor(input, key);
+    if (!descriptor?.enumerable || !Object.hasOwn(descriptor, "value")) {
+      throw new TypeError(`${label} must contain enumerable data properties only.`);
+    }
+    output[key] = descriptor.value;
+  }
+  return output;
+}
+
+function validateExperiment(input) {
+  input = readPlainDataRecord(
+    input,
+    [
+      "tenantId",
+      "workspaceId",
+      "experimentId",
+      "strategyId",
+      "strategyVersion",
+      "datasetId",
+      "datasetFingerprint",
+      "codeFingerprint",
+      "configurationFingerprint",
+      "datasetFrozen",
+      "seed",
+      "sourceReferences",
+      "metrics",
+      "metadata",
+    ],
+    "Research experiment record",
+  );
   const tenantId = requiredString(input.tenantId, "tenantId");
   const workspaceId = requiredString(input.workspaceId, "workspaceId");
   const experimentId = requiredString(input.experimentId, "experimentId");
