@@ -113,6 +113,35 @@ describe("MongoDB core domain event store", () => {
     await expect(store.append({ ...event, version: 0 })).rejects.toThrow(/version/);
   });
 
+  it("rejects payload accessors without invoking them", async () => {
+    const store = createMongoCoreDomainEventStore({ collection: fakeCollection() });
+    const getter = vi.fn(() => "unexpected");
+    const payload = {};
+    Object.defineProperty(payload, "secret", { enumerable: true, get: getter });
+    await expect(store.append({ ...event, payload })).rejects.toThrow(/data properties only/);
+    expect(getter).not.toHaveBeenCalled();
+  });
+
+  it("rejects sparse and decorated payload arrays", async () => {
+    const store = createMongoCoreDomainEventStore({ collection: fakeCollection() });
+    const sparse = [];
+    sparse.length = 1;
+    await expect(store.append({ ...event, payload: { values: sparse } })).rejects.toThrow(/dense/);
+    const decorated = ["value"];
+    decorated.extra = "not JSON";
+    await expect(store.append({ ...event, payload: { values: decorated } })).rejects.toThrow(/extra/);
+  });
+
+  it("rejects symbol and non-enumerable payload properties", async () => {
+    const store = createMongoCoreDomainEventStore({ collection: fakeCollection() });
+    const symbolPayload = { value: "safe" };
+    symbolPayload[Symbol("hidden")] = "not JSON";
+    await expect(store.append({ ...event, payload: symbolPayload })).rejects.toThrow(/symbol/);
+    const hiddenPayload = { value: "safe" };
+    Object.defineProperty(hiddenPayload, "hidden", { value: true, enumerable: false });
+    await expect(store.append({ ...event, payload: hiddenPayload })).rejects.toThrow(/data properties only/);
+  });
+
   it("does not hide unexpected persistence failures", async () => {
     const collection = fakeCollection();
     collection.insertOne.mockRejectedValue(new Error("database unavailable"));

@@ -12,15 +12,52 @@ function canonicalize(value, depth = 0) {
     if (!Number.isFinite(value)) throw new TypeError("Domain event payload numbers must be finite.");
     return JSON.stringify(value);
   }
-  if (Array.isArray(value)) return `[${value.map((item) => canonicalize(item, depth + 1)).join(",")}]`;
+  if (Array.isArray(value)) {
+    if (Object.getPrototypeOf(value) !== Array.prototype) {
+      throw new TypeError("Domain event payload arrays must use the standard array prototype.");
+    }
+    const ownKeys = Reflect.ownKeys(value);
+    if (ownKeys.some((key) => typeof key !== "string")) {
+      throw new TypeError("Domain event payload arrays cannot contain symbol properties.");
+    }
+    if (
+      ownKeys.some(
+        (key) =>
+          key !== "length" &&
+          (!/^(0|[1-9][0-9]*)$/.test(key) || Number(key) >= value.length || String(Number(key)) !== key),
+      )
+    ) {
+      throw new TypeError("Domain event payload arrays cannot contain extra properties.");
+    }
+    const entries = [];
+    for (let index = 0; index < value.length; index += 1) {
+      const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+      if (!descriptor || !descriptor.enumerable || !Object.hasOwn(descriptor, "value")) {
+        throw new TypeError("Domain event payload arrays must be dense data arrays without accessors.");
+      }
+      entries.push(canonicalize(descriptor.value, depth + 1));
+    }
+    return `[${entries.join(",")}]`;
+  }
   if (!value || typeof value !== "object" || Object.getPrototypeOf(value) !== Object.prototype) {
     throw new TypeError("Domain event payload must contain only plain JSON values.");
   }
-  const keys = Object.keys(value).sort();
-  if (keys.some((key) => ["__proto__", "prototype", "constructor"].includes(key))) {
+  const ownKeys = Reflect.ownKeys(value);
+  if (ownKeys.some((key) => typeof key !== "string")) {
+    throw new TypeError("Domain event payload cannot contain symbol keys.");
+  }
+  if (ownKeys.some((key) => ["__proto__", "prototype", "constructor"].includes(key))) {
     throw new TypeError("Domain event payload contains a forbidden object key.");
   }
-  return `{${keys.map((key) => `${JSON.stringify(key)}:${canonicalize(value[key], depth + 1)}`).join(",")}}`;
+  const keys = ownKeys.sort();
+  const entries = keys.map((key) => {
+    const descriptor = Object.getOwnPropertyDescriptor(value, key);
+    if (!descriptor?.enumerable || !Object.hasOwn(descriptor, "value")) {
+      throw new TypeError("Domain event payload objects must contain enumerable data properties only.");
+    }
+    return `${JSON.stringify(key)}:${canonicalize(descriptor.value, depth + 1)}`;
+  });
+  return `{${entries.join(",")}}`;
 }
 
 function requiredUuid(value, label) {
