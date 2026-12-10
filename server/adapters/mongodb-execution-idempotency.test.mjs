@@ -65,6 +65,26 @@ describe("MongoDB execution idempotency store", () => {
     await expect(store.reserve({ ...scope, intent: { values: sparse } })).rejects.toThrow();
   });
 
+  it("rejects accessor properties without executing them", async () => {
+    const store = createMongoExecutionIdempotencyStore({ collection: fakeCollection() });
+    const getter = vi.fn(() => "unexpected");
+    const intent = {};
+    Object.defineProperty(intent, "quantity", { enumerable: true, get: getter });
+    await expect(store.reserve({ ...scope, intent })).rejects.toThrow(/data properties only/);
+    expect(getter).not.toHaveBeenCalled();
+  });
+
+  it("rejects decorated arrays and array accessors", async () => {
+    const store = createMongoExecutionIdempotencyStore({ collection: fakeCollection() });
+    const decorated = [1];
+    decorated.extra = "not JSON";
+    await expect(store.reserve({ ...scope, intent: { values: decorated } })).rejects.toThrow(/extra/);
+    const accessor = [];
+    Object.defineProperty(accessor, "0", { enumerable: true, get: () => 1 });
+    accessor.length = 1;
+    await expect(store.reserve({ ...scope, intent: { values: accessor } })).rejects.toThrow(/accessors/);
+  });
+
   it("rejects excessive intent nesting before reserving an idempotency key", async () => {
     const store = createMongoExecutionIdempotencyStore({ collection: fakeCollection() });
     let nested = "value";
