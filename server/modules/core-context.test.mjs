@@ -152,9 +152,9 @@ describe("OQ-01 tenant-bound core context and domain events", () => {
       status: "created",
     });
     expect(eventStore.append).toHaveBeenCalledWith(event);
-    await expect(
-      appendCoreDomainEvent({ context: { ...context }, event, eventStore }),
-    ).rejects.toThrow(/trusted event/);
+    await expect(appendCoreDomainEvent({ context: { ...context }, event, eventStore })).rejects.toThrow(
+      /trusted event/,
+    );
     await expect(appendCoreDomainEvent({ context, event, eventStore: {} })).rejects.toThrow(
       /event store is required/,
     );
