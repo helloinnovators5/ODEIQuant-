@@ -263,29 +263,31 @@ export function createServerSessionIdentityClient(options: ServerSessionIdentity
     return status;
   }
 
+  function initialize(): Promise<ServerSessionUser | null> {
+    if (!initialization) {
+      setApiAccessTokenProvider(null);
+      initialization = (async () => {
+        const status = await getSessionStatus();
+        if (!status.authenticated) return null;
+        return {
+          profile: { name: "Administrator", sub: "server-session" },
+          selectedWorkspaceId: status.selectedWorkspaceId,
+        };
+      })();
+    }
+    return initialization;
+  }
+
   return {
     get loginAvailable(): boolean | null {
       return loginAvailable;
     },
 
-    initialize(): Promise<ServerSessionUser | null> {
-      if (!initialization) {
-        setApiAccessTokenProvider(null);
-        initialization = (async () => {
-          const status = await getSessionStatus();
-          if (!status.authenticated) return null;
-          return {
-            profile: { name: "Administrator", sub: "server-session" },
-            selectedWorkspaceId: status.selectedWorkspaceId,
-          };
-        })();
-      }
-      return initialization;
-    },
+    initialize,
 
     refresh(): Promise<ServerSessionUser | null> {
       initialization = null;
-      return this.initialize();
+      return initialize();
     },
 
     async signIn(): Promise<void> {
