@@ -1,4 +1,4 @@
-import type { QuantModule } from "../data/modules";
+import type { ModuleStatus, QuantModule } from "../data/modules";
 
 export interface ModuleSummary {
   totalModules: number;
@@ -21,4 +21,17 @@ export function getModuleSummary(items: readonly QuantModule[]): ModuleSummary {
     remaining: totalModules - verifiedBuilt,
     completionPercent: totalModules === 0 ? 0 : Math.round((verifiedBuilt / totalModules) * 100),
   };
+}
+
+/** Count every delivery state so the MAD can report the complete module distribution. */
+export function getModuleStatusCounts(items: readonly QuantModule[]): Record<ModuleStatus, number> {
+  const counts: Record<ModuleStatus, number> = {
+    "Not started": 0,
+    "In progress": 0,
+    Blocked: 0,
+    "In review": 0,
+    "Verified built": 0,
+  };
+  for (const item of items) counts[item.status] += 1;
+  return counts;
 }
