@@ -116,7 +116,9 @@ describe("Module screen", () => {
     expect(screen.getByText("Platform Engineering")).toBeInTheDocument();
     expect(screen.getByText("healthy")).toBeInTheDocument();
     expect(screen.getByRole("list", { name: "Recorded acceptance evidence" })).toBeInTheDocument();
-    expect(screen.getByText("https://github.com/helloinnovators5/ODEIQuant-/actions/runs/123")).toBeInTheDocument();
+    expect(
+      screen.getByText("https://github.com/helloinnovators5/ODEIQuant-/actions/runs/123"),
+    ).toBeInTheDocument();
     expect(screen.getByText(/does not infer a passing build/)).toBeInTheDocument();
   });
 
@@ -133,7 +135,9 @@ describe("Module screen", () => {
     );
 
     expect(
-      screen.getByText("No passing acceptance evidence is recorded for this module in the authoritative registry."),
+      screen.getByText(
+        "No passing acceptance evidence is recorded for this module in the authoritative registry.",
+      ),
     ).toBeInTheDocument();
   });
 
