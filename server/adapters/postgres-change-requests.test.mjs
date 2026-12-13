@@ -8,7 +8,7 @@ const fingerprint = "a".repeat(64);
 const baseInput = {
   requesterId,
   idempotencyKey: "idempotency-change-0001",
-  operation: "environment_variable.set",
+  operation: "environment_variable.sync",
   targetReference: "vercel:project:preview:API_ENDPOINT",
   changeReason: "Update the preview API endpoint after independent review.",
   payload: {
