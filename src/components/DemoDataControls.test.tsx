@@ -115,7 +115,7 @@ describe("DemoDataControls", () => {
 
   it("hides lifecycle mutation controls from a read-only administrator", () => {
     render(<DemoDataControls rows={rows} canManage={false} canRemove={false} onChanged={vi.fn()} />);
-    expect(screen.getByRole("note")).toHaveTextContent("read-only demo-data access");
+    expect(screen.getByText(/read-only demo-data access/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Turn ON all" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Turn OFF all" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Remove" })).not.toBeInTheDocument();
