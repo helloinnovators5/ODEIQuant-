@@ -1312,16 +1312,16 @@ function App() {
                 <h1>Configuration control</h1>
                 <p>Central inventory and governed synchronization of ODEI Quant configuration.</p>
               </div>
-              <span className="health-badge">Backend required</span>
+              <span className="health-badge">Provider worker pending</span>
             </div>
             <div className="notice warning">
               <span className="notice-icon">!</span>
               <div>
-                <strong>Configuration writes are locked</strong>
+                <strong>Metadata changes are approval-governed</strong>
                 <p>
-                  Environment metadata is read-only. MAC can submit sync requests for independent approval
-                  using opaque secret references, but the secret resolver and Vercel execution worker are not
-                  configured; no provider mutation occurs yet.
+                  MAC can register or update environment-variable metadata using opaque secret-manager
+                  references and independent approval. Vercel secret resolution and the execution worker are
+                  not configured, so approved metadata changes do not mutate a Vercel environment.
                 </p>
               </div>
             </div>
