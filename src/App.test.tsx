@@ -2,19 +2,79 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
+import { ApiError } from "./lib/api";
+import type {
+  AdminModule,
+  AdminPermissionSnapshot,
+  ChangeRequestSummary,
+  DashboardSnapshot,
+  DemoDataSnapshot,
+  EnvironmentVariableMetadata,
+  PlatformHealthSnapshot,
+  WorkspaceDiscoverySnapshot,
+} from "./lib/adminApi";
 
-const { identityClient } = vi.hoisted(() => ({
+type MockIdentityUser = {
+  profile: { name: string; sub: string; email?: string; preferred_username?: string };
+  selectedWorkspaceId: string | null;
+};
+
+const { identityClient, adminApiMocks } = vi.hoisted(() => ({
   identityClient: {
-    initialize: vi.fn(async () => null),
+    initialize: vi.fn(async (): Promise<MockIdentityUser | null> => null),
+    refresh: vi.fn(async (): Promise<MockIdentityUser | null> => null),
     signIn: vi.fn(async () => undefined),
     signOut: vi.fn(async () => undefined),
     getAccessToken: vi.fn(async () => null),
     loginAvailable: false as boolean | null,
   },
+  adminApiMocks: {
+    getAdminModules: vi.fn(async (): Promise<{ items: AdminModule[]; total: number }> => {
+      throw new Error("unavailable");
+    }),
+    getAdminWorkspaces: vi.fn(
+      async (): Promise<WorkspaceDiscoverySnapshot> => ({
+        items: [],
+        selectedWorkspaceId: null,
+        selectedWorkspaceRole: null,
+        hasMore: false,
+        nextCursor: null,
+      }),
+    ),
+    getAdminPermissions: vi.fn(async (): Promise<AdminPermissionSnapshot> => {
+      throw new Error("unavailable");
+    }),
+    getDashboardSnapshot: vi.fn(async (): Promise<DashboardSnapshot> => {
+      throw new Error("unavailable");
+    }),
+    getPlatformHealth: vi.fn(async (): Promise<PlatformHealthSnapshot> => {
+      throw new Error("unavailable");
+    }),
+    getEnvironmentVariableMetadata: vi.fn(async (): Promise<{ items: EnvironmentVariableMetadata[] }> => {
+      throw new Error("unavailable");
+    }),
+    getDemoDataSnapshot: vi.fn(async (): Promise<DemoDataSnapshot> => {
+      throw new Error("unavailable");
+    }),
+    getChangeRequests: vi.fn(async (): Promise<{ items: ChangeRequestSummary[] }> => {
+      throw new Error("unavailable");
+    }),
+  },
 }));
 
 vi.mock("./lib/identity", () => ({
   createServerSessionIdentityClient: () => identityClient,
+}));
+
+vi.mock("./lib/adminApi", () => ({
+  getAdminModules: adminApiMocks.getAdminModules,
+  getAdminWorkspaces: adminApiMocks.getAdminWorkspaces,
+  getAdminPermissions: adminApiMocks.getAdminPermissions,
+  getDashboardSnapshot: adminApiMocks.getDashboardSnapshot,
+  getPlatformHealth: adminApiMocks.getPlatformHealth,
+  getEnvironmentVariableMetadata: adminApiMocks.getEnvironmentVariableMetadata,
+  getDemoDataSnapshot: adminApiMocks.getDemoDataSnapshot,
+  getChangeRequests: adminApiMocks.getChangeRequests,
 }));
 
 /**
@@ -85,9 +145,44 @@ describe("Client-side routes", () => {
 describe("App shell", () => {
   beforeEach(() => {
     identityClient.initialize.mockResolvedValue(null);
+    identityClient.refresh.mockResolvedValue(null);
     identityClient.loginAvailable = false;
     identityClient.signIn.mockClear();
     identityClient.signOut.mockClear();
+    for (const mock of Object.values(adminApiMocks)) {
+      mock.mockReset().mockRejectedValue(new Error("unavailable"));
+    }
+  });
+
+  it("reloads admin snapshots after a 401 when session revalidation succeeds without changing identity state", async () => {
+    const user = { profile: { name: "Administrator", sub: "server-session" }, selectedWorkspaceId: null };
+    identityClient.initialize.mockResolvedValue(user);
+    identityClient.refresh.mockResolvedValue(user);
+
+    adminApiMocks.getAdminModules
+      .mockRejectedValueOnce(new ApiError("unauthorized", 401))
+      .mockResolvedValueOnce({
+        total: 24,
+        items: Array.from({ length: 24 }, (_, index) => ({
+          id: `OQ-${String(index + 1).padStart(2, "0")}`,
+          name: `Module ${index + 1}`,
+          status: "Not started" as const,
+        })),
+      });
+    adminApiMocks.getDashboardSnapshot.mockResolvedValue({
+      totalModules: 24,
+      verifiedBuilt: 0,
+      remaining: 24,
+      completionPercent: 0,
+      generatedAt: "2026-12-13T20:00:00.000Z",
+      source: "authoritative-registry",
+    });
+    adminApiMocks.getAdminPermissions.mockResolvedValue({ permissionKeys: ["modules:read"] });
+
+    render(<App />);
+
+    await waitFor(() => expect(identityClient.refresh).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(adminApiMocks.getAdminModules).toHaveBeenCalledTimes(2));
   });
 
   it("requires an authenticated session before loading workspace memberships", () => {

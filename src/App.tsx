@@ -242,6 +242,9 @@ function App() {
   const [identityState, setIdentityState] = useState<
     "checking" | "unconfigured" | "signed-out" | "authenticated" | "error"
   >("checking");
+  // A successful session revalidation must trigger a fresh admin-data load even when
+  // React sees no identity-state change (authenticated -> authenticated).
+  const [identityRefreshRevision, setIdentityRefreshRevision] = useState(0);
   const [identityLabel, setIdentityLabel] = useState("Platform Admin");
   const [identityError, setIdentityError] = useState("");
   const [moduleReports, setModuleReports] = useState<ModuleReportIndex | null>(null);
@@ -539,7 +542,8 @@ function App() {
           setIdentityState(
             user ? "authenticated" : identitySetup.client.loginAvailable ? "signed-out" : "unconfigured",
           );
-          if (!user) setIdentityError("");
+          if (user) setIdentityRefreshRevision((revision) => revision + 1);
+          else setIdentityError("");
         } catch {
           if (!isCurrent()) return;
           setIdentityState("error");
@@ -557,6 +561,13 @@ function App() {
       adminRequestGeneration.current += 1;
     };
   }, [refreshAdminData]);
+
+  // A successful 401 session revalidation can leave identityState unchanged. This
+  // independent revision effect retries only the read-only snapshot load in that case.
+  useEffect(() => {
+    if (identityRefreshRevision === 0) return;
+    void refreshAdminData();
+  }, [identityRefreshRevision, refreshAdminData]);
 
   const handleIdentityAction = async () => {
     if (!identitySetup.client) return;
