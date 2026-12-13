@@ -77,9 +77,7 @@ describe("WorkspaceSelector", () => {
     const selector = await screen.findByRole("combobox", { name: "Select workspace" });
     await user.click(screen.getByRole("button", { name: "Load more workspaces" }));
 
-    await waitFor(() =>
-      expect(getAdminWorkspaces).toHaveBeenNthCalledWith(2, workspace.workspaceId),
-    );
+    await waitFor(() => expect(getAdminWorkspaces).toHaveBeenNthCalledWith(2, workspace.workspaceId));
     expect(screen.getByRole("option", { name: /Execution Workspace/ })).toBeInTheDocument();
     expect(screen.getAllByRole("option", { name: /Research Workspace/ })).toHaveLength(1);
     expect(screen.queryByRole("button", { name: "Load more workspaces" })).not.toBeInTheDocument();
