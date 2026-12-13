@@ -163,6 +163,19 @@ describe("Tabbed destinations", () => {
     expect(screen.getByRole("tablist", { name: "Demo data sections" })).toBeInTheDocument();
   });
 
+  it("shows live health and readiness states with a manual refresh control", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(screen.getByRole("tab", { name: "Health" }));
+
+    expect(screen.getByRole("heading", { name: "Control plane health" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Refresh health" })).toBeInTheDocument();
+    expect(screen.getByText("HTTP health endpoint")).toBeInTheDocument();
+    expect(screen.getByText("Platform readiness")).toBeInTheDocument();
+    expect(screen.getByText("Authenticated admin API")).toBeInTheDocument();
+  });
+
   it("swaps the visible panel and returns to the default tab when the destination is re-entered", async () => {
     const user = userEvent.setup();
     render(<App />);
