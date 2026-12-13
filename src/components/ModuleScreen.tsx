@@ -110,9 +110,9 @@ export function ModuleScreen({
         <div>
           <strong>Reads only · every write still needs an approval path</strong>
           <p>
-            The workbench below runs deterministic, read-only calculations without network access. It does
-            not submit orders, mutate tenant data or call external providers. Provider-backed operations are
-            not available from this screen; administrative writes use separate audited approval workflows.
+            The workbench below runs deterministic, read-only calculations without network access. It does not
+            submit orders, mutate tenant data or call external providers. Provider-backed operations are not
+            available from this screen; administrative writes use separate audited approval workflows.
           </p>
         </div>
       </div>
