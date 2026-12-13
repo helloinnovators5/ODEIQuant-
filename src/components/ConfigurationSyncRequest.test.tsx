@@ -26,7 +26,6 @@ const rows: EnvironmentVariableMetadata[] = [
     secretReference: "vault://odei/development/public-origin",
     targets: [],
     syncState: "not-synced",
-    lastSyncedAt: null,
   },
 ];
 
