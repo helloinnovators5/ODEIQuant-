@@ -190,6 +190,9 @@ describe("App shell", () => {
     expect(screen.getByText("PREVIEW")).toBeInTheDocument();
     expect(screen.getByText("LOCAL ONLY")).toBeInTheDocument();
     expect(screen.getByText(/not connected to module engines or tenant data/i)).toBeInTheDocument();
+    expect(screen.getAllByText("Local bundle")).not.toHaveLength(0);
+    expect(screen.getAllByText("Preview only")).not.toHaveLength(0);
+    expect(screen.queryByText("Ready")).not.toBeInTheDocument();
     expect(screen.getByText("mkt-eq-daily")).toBeInTheDocument();
 
     // The lifecycle controls sit on their own tab now, and they must stay locked there.
