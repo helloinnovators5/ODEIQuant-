@@ -1,6 +1,7 @@
-import type { ChangeRequestSummary } from "../lib/adminApi";
+import type { AdminModule, ChangeRequestSummary, DashboardSnapshot } from "../lib/adminApi";
 import type { ModuleReportIndex } from "../lib/moduleReports";
 import { modules } from "../data/modules";
+import { getModuleStatusCounts, getModuleSummary } from "../lib/moduleSummary";
 import {
   DESTINATIONS,
   type Destination,
@@ -11,6 +12,8 @@ import {
 
 interface RoleDashboardProps {
   role: UserRole;
+  dashboardSnapshot?: DashboardSnapshot | null;
+  serverModules?: AdminModule[] | null;
   reports: ModuleReportIndex | null;
   changeRequests: ChangeRequestSummary[] | null;
   availableDestinations: readonly Destination[];
@@ -33,12 +36,17 @@ interface Kpi {
  */
 export function RoleDashboard({
   role,
+  dashboardSnapshot = null,
+  serverModules = null,
   reports,
   changeRequests,
   availableDestinations,
   onNavigate,
 }: RoleDashboardProps) {
   const summary = reports?.summary ?? null;
+  const delivery = dashboardSnapshot ?? getModuleSummary(modules);
+  const deliveryCounts = getModuleStatusCounts(serverModules ?? modules);
+  const authoritativeDelivery = dashboardSnapshot !== null && serverModules !== null;
   const menu = availableDestinations;
 
   const kpi = (key: KpiKey): Kpi => {
@@ -49,6 +57,15 @@ export function RoleDashboard({
           value: summary ? String(summary.totalModules) : String(modules.length),
           helper: "Catalog baseline",
           icon: "▦",
+        };
+      case "built":
+        return {
+          label: "Verified built",
+          value: String(delivery.verifiedBuilt),
+          helper: authoritativeDelivery
+            ? "Authoritative registry · verified acceptance evidence"
+            : "Local baseline · authoritative evidence unavailable",
+          icon: "✓",
         };
       case "checks":
         return {
@@ -89,9 +106,11 @@ export function RoleDashboard({
         };
       case "remaining":
         return {
-          label: "Engines not implemented",
-          value: summary ? String(summary.totalModules - summary.implemented) : "—",
-          helper: "Domain engine exports only; not module acceptance",
+          label: "Modules remaining",
+          value: String(delivery.remaining),
+          helper: authoritativeDelivery
+            ? "Authoritative registry · not yet verified built"
+            : "Local baseline · not yet verified built",
           icon: "◷",
         };
     }
@@ -125,6 +144,29 @@ export function RoleDashboard({
           );
         })}
       </div>
+      <section className="panel module-delivery-summary" aria-label="Module delivery status summary">
+        <div className="panel-heading">
+          <div>
+            <h2>Module delivery status</h2>
+            <p>
+              {delivery.verifiedBuilt} of {delivery.totalModules} modules verified built ·{" "}
+              {delivery.completionPercent}% complete ·{" "}
+              {authoritativeDelivery ? "authoritative registry" : "local baseline"}
+            </p>
+          </div>
+          <span className="subtle-tag">{delivery.remaining} remaining</span>
+        </div>
+        <div className="metrics-grid">
+          {Object.entries(deliveryCounts).map(([status, count]) => (
+            <div className="metric-card" key={status}>
+              <div className="metric-top">
+                <span>{status}</span>
+              </div>
+              <strong>{count}</strong>
+            </div>
+          ))}
+        </div>
+      </section>
       <div className="detail-grid">
         <div className="panel">
           <div className="panel-heading">

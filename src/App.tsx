@@ -921,6 +921,8 @@ function App() {
             </div>
             <RoleDashboard
               role={activeRole}
+              dashboardSnapshot={dashboardSnapshot}
+              serverModules={serverModules}
               reports={moduleReports}
               changeRequests={changeRequests}
               availableDestinations={nav}

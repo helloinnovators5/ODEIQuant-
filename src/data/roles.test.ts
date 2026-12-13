@@ -71,7 +71,7 @@ describe("user categories", () => {
   it("gives every category a dashboard with focus items and KPIs", () => {
     for (const role of USER_ROLES) {
       expect(role.focus.length).toBeGreaterThanOrEqual(4);
-      expect(role.kpis).toHaveLength(4);
+      expect(role.kpis).toHaveLength(role.id === "tenant_owner" || role.id === "tenant_admin" ? 6 : 4);
       expect(role.mandate.length).toBeGreaterThan(20);
     }
   });
