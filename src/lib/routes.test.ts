@@ -1,0 +1,25 @@
+import { describe, expect, it } from "vitest";
+import { buildAppRoute, parseAppRoute } from "./routes";
+
+describe("frontend hash routes", () => {
+  it("parses top-level destinations", () => {
+    expect(parseAppRoute("#/approvals")).toEqual({ page: "approvals", moduleId: null });
+    expect(parseAppRoute("#/configuration")).toEqual({ page: "configuration", moduleId: null });
+  });
+
+  it("restores a known module deep link", () => {
+    expect(parseAppRoute("#/modules/OQ-07")).toEqual({ page: "modules", moduleId: "OQ-07" });
+  });
+
+  it("falls back safely for unknown pages and unknown module identifiers", () => {
+    expect(parseAppRoute("#/unknown")).toEqual({ page: "dashboard", moduleId: null });
+    expect(parseAppRoute("#/modules/OQ-99")).toEqual({ page: "modules", moduleId: null });
+    expect(parseAppRoute("#/modules/OQ-07/extra")).toEqual({ page: "dashboard", moduleId: null });
+  });
+
+  it("serializes only known destinations and modules", () => {
+    expect(buildAppRoute("modules", "OQ-07")).toBe("#/modules/OQ-07");
+    expect(buildAppRoute("modules", "OQ-99")).toBe("#/modules");
+    expect(buildAppRoute("dashboard")).toBe("#/dashboard");
+  });
+});
