@@ -30,5 +30,4 @@ describe("frontend hash routes", () => {
     expect(shouldDeferRouteAuthorization("unconfigured", null)).toBe(false);
     expect(shouldDeferRouteAuthorization("error", null)).toBe(false);
   });
-
 });
