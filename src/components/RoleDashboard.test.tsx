@@ -173,5 +173,4 @@ describe("RoleDashboard", () => {
     expect(screen.getByText("4")).toBeInTheDocument();
     expect(screen.getByText("Authoritative registry · verified acceptance evidence")).toBeInTheDocument();
   });
-
 });
