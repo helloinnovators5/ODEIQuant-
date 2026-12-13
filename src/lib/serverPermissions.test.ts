@@ -41,6 +41,12 @@ describe("server-authoritative frontend permissions", () => {
     expect(role.label).toBe("Server-assigned access");
   });
 
+  it("exposes MAC configuration when the dedicated metadata-manage grant is present", () => {
+    const grants = ["admin:configuration:manage"];
+    expect(hasPageAccess("configuration", USER_ROLES[0], true, grants)).toBe(true);
+    expect(roleFromServerPermissions(grants).permissions).toContain("config:write");
+  });
+
   it("ignores unknown server permission names instead of treating them as capabilities", () => {
     const role = roleFromServerPermissions(["admin:read", "admin:root:everything"]);
     expect(role.permissions).toEqual(["module:read"]);
