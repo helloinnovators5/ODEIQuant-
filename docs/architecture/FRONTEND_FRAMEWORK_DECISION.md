@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-07
+- Last implementation update: 2026-12-12 (PR #150)
 - Decision owners: ODEI Quant project maintainers
 - Records a deviation from blueprint §34 and the Phase 1 roadmap row (blueprint Table 26), which name a "Next.js shell" / "Next.js/React/TypeScript frontend"
 
@@ -23,7 +24,7 @@ The browser client remains **Vite + React 19 + TypeScript**.
 - The application is an authenticated administrative SPA behind an identity provider. Server-side rendering offers no product value here and would add a session-handling surface that the V2 requirements deliberately keep server-side and minimal.
 - The blueprint's own security rule is that every `VITE_*` value is public. A static bundle makes that boundary trivial to reason about and to audit.
 - Vite keeps build output small (≈319 kB JS, ≈94 kB gzipped) and lets the same configuration serve tests through Vitest projects, avoiding a second toolchain.
-- Trade-off: no file-based routing, no built-in SSR/ISR, no Next.js ecosystem components. MAC/MAD currently has five internal views, so this is not yet a constraint; if the surface grows to dozens of routes, routing must be addressed explicitly (a router dependency, not a framework migration).
+- Trade-off: no file-based routing, no built-in SSR/ISR, no Next.js ecosystem components. Validated native hash routing now covers all five destinations and the 24 module detail screens; a dedicated router dependency can be reconsidered if future workflows require substantially deeper nesting, without changing the Vite framework decision.
 - Trade-off: the blueprint remains formally unamended. This ADR is the recorded, auditable deviation that the traceability rules require in place of a silent divergence.
 
 ## 4. Rejected alternatives
@@ -35,5 +36,5 @@ The browser client remains **Vite + React 19 + TypeScript**.
 ## 5. Consequences and follow-up work
 
 - `docs/architecture.md`, `docs/requirements-traceability.md` and this ADR now agree.
-- Client-side routing remains an open gap and must be decided before the view count grows.
+- Validated hash routing supports direct links, refresh restoration, browser back/forward, and role-aware destination redirects. Route parsing and App-level navigation are covered by Vitest tests.
 - This ADR affects presentation only and changes no module status.

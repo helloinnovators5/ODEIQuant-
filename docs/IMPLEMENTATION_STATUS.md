@@ -359,13 +359,34 @@ These are open, deliberate and recorded. None is a silent gap.
 | Residual | Detail |
 |---|---|
 | Database suite not executable on this workstation | No `psql`, `pg_ctl` or container runtime is installed locally, so the schema suite runs only in CI. `database/scripts/test.sh` was verified against a stubbed `psql` for its four decision paths (healthy, ledger mismatch, missing `DATABASE_URL`, propagating a suite failure) and syntax-checked with `bash -n`. The SQL itself is unvalidated locally. |
-| Client-side routing | `docs/architecture/FRONTEND_FRAMEWORK_DECISION.md` records this as an open gap. The MAC/MAD surface is five hand-switched views plus a registry→module drill-down held in `useState`, so reloading while a module is open returns to the registry. The decision must be made before the view count grows. |
+| Browser-level visual QA | Vitest/jsdom validates frontend state and DOM contracts, but component tests disable CSS and no real-browser or visual-regression pipeline is configured. Responsive layout and keyboard behavior still need browser-level acceptance evidence. |
+| Administrative mutation integration | The current SPA uses direct OIDC bearer authentication; privileged mutation routes require a cookie-bound session and session-bound CSRF verification. The server runtime does not yet inject the production identity/session adapters. Approval actions therefore remain hidden, and the MAC configuration-sync and demo-data mutation routes remain audited 501 contract-only endpoints. |
+| Workspace discovery | The server exposes a session-bound workspace-selection POST but no workspace-discovery GET for the browser. A workspace picker cannot be completed until a trusted membership-list endpoint and session bootstrap are integrated. |
 | Branch backlog | Reduced from 81 to 20 remote heads on 2026-12-07 (61 merged branches deleted, 19 kept). [`docs/operations/BRANCH_PRUNE_RECORD_2026-12-07.md`](operations/BRANCH_PRUNE_RECORD_2026-12-07.md) lists every deleted tip SHA and the recovery command; the recurring procedure is [`docs/operations/BRANCH_PRUNE_RUNBOOK.md`](operations/BRANCH_PRUNE_RUNBOOK.md). |
 
 ## Status interpretation
 
 This file is a point-in-time implementation report. Update it when repository evidence changes. Do not mark a capability complete solely because a screen, route, type, mock, contract or test fixture exists. A module is **Verified built** only after working functionality, integration tests, security review and acceptance evidence are recorded.
 
-## Verified change after the 10 December snapshot
+## Verified changes after the 10 December snapshot
 
-- PR #133 merged the OQ-16 live-approval identity validation hardening. `resolveExecutionMode` now rejects whitespace-only `approvedBy` values as `live_approver_missing`; a regression test covers the case. Vite CI, PostgreSQL control-plane migration tests and CodeQL all passed for the PR. This is a fail-closed validation improvement only: it does not enable live execution, provide a broker adapter, or change the 0-verified-built module count. The OQ-16 acceptance evidence remains incomplete.
+- PR #133 and PR #135 hardened OQ-16 live-approval identity validation. `resolveExecutionMode` rejects missing, blank, padded, overlong and control-character approver identities. These are fail-closed validation improvements only; they do not enable live execution.
+- PR #136 hardened OQ-01 request-context attachment by clearing stale trusted context before asynchronous workspace-membership revalidation. A resolver failure can no longer leave a previous request's context attached.
+- PR #139 added canonical JSON validation for domain-event payloads, rejecting accessors, unsafe keys, sparse/decorated arrays, unsupported object types, non-finite numbers and excessive nesting before event branding. PR #140 recorded the evidence and limitations.
+- PR #141 hardened browser-session authorization: a session without a database-resolved active workspace context is rejected for admin routes. This is targeted OQ-01 hardening, not full OQ-01 acceptance.
+- PR #142 hardened CORS preflight handling for the contract-only configuration-sync and demo-data mutation paths. Those paths still return audited 501 responses; this did not implement either mutation.
+- PR #143 connected the frontend Health panel to live `/v1/health` and `/v1/ready` probes, distinguishing process liveness from platform readiness.
+- PR #146 made workstream labels derive from module delivery status and distinguished a missing self-check registration from a failed self-check.
+- PR #147 added authenticated refresh for MAD/MAC snapshots, cancellable overlapping requests and clearing of cached administrative data on sign-out.
+- PR #149 corrected demo-data presentation: bundled dataset metadata is labelled local preview only and is not reported as globally enabled or seeded into module engines.
+- PR #150 added validated hash routing for all five destinations and OQ-01–OQ-24 detail screens, including direct links, refresh restoration, browser-history synchronization and role-aware destination redirects.
+- The merged PRs #141–#143, #146–#147 and #149–#150 do **not** change module acceptance totals. The evidence-based registry remains **24 total, 12 In progress, 12 Not started and 0 Verified built**. No UI, route, workbench, local preview or targeted security fix alone satisfies a module's full acceptance criteria.
+- Validation for the latest frontend route change: [Vite CI #49071882952](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49071882952) and [CodeQL #49071882961](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49071882961) both passed.
+
+### Frontend integration still blocked by backend capabilities
+
+- MAC environment inventory is read-only. The Vercel sync mutation endpoint is contract-only and returns 501; no secret manager/KMS or Vercel sync worker is connected.
+- Demo data in the frontend is local metadata for a MAC preview only. Enable/disable, hide/show, seed/reset and remove lifecycle operations are not connected; the mutation endpoint is contract-only and returns 501.
+- The approvals queue is read-only. The browser's current direct OIDC bearer flow does not establish the cookie-bound session required by session-bound CSRF verification, and the production session adapter is not injected by the default server runtime.
+- The workspace-selection POST is session-bound, but the browser has no trusted workspace-discovery endpoint or picker.
+- These are explicit integration blockers, not frontend features to simulate. Do not enable buttons or show success until the corresponding server capability and acceptance evidence exist.
