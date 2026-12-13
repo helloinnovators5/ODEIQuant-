@@ -45,7 +45,7 @@ describe("Workbench request lifecycle", () => {
   });
 
   it.each(Object.values(WORKBENCH_SPECS))(
-    "renders and submits the complete ${" + "spec.moduleId" + "} workbench contract",
+    "renders and submits the complete $moduleId workbench contract",
     async (spec) => {
       const user = userEvent.setup();
       vi.mocked(runModuleWorkbench).mockResolvedValue({
