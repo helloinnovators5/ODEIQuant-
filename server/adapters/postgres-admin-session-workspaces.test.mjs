@@ -167,6 +167,7 @@ describe("PostgreSQL session-bound workspace selection", () => {
     await expect(service.selectWorkspace({ sessionId: "bad", actorId, workspaceId })).rejects.toThrow();
     await expect(service.selectWorkspace({ sessionId, actorId: "bad", workspaceId })).rejects.toThrow();
     await expect(service.selectWorkspace({ sessionId, actorId, workspaceId: "bad" })).rejects.toThrow();
+    await expect(service.listWorkspaces({ sessionId, actorId, cursor: "bad" })).rejects.toThrow();
     expect(mock.pool.connect).not.toHaveBeenCalled();
   });
 
