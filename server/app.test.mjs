@@ -65,7 +65,7 @@ describe("administrative HTTP foundation", () => {
 
   it("returns the authenticated administrator's database-assigned permission snapshot", async () => {
     const principal = { subject: "oidc|verified-admin" };
-    const authorize = async (_principal, permission) => permission === "module:read";
+    const authorize = async (_principal, permission) => permission === "admin:read";
     authorize.listPermissions = vi.fn(async (authenticatedPrincipal) => {
       expect(authenticatedPrincipal).toBe(principal);
       return ["module:read", "research:run", "config:write"];
