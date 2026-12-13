@@ -1,7 +1,7 @@
-const DATASET_STATES = new Set(["ready", "hidden", "disabled", "seeding", "resetting", "removing", "failed"]);
 import { randomUUID } from "node:crypto";
 import { insertPostgresAuditEvent } from "./postgres-audit.mjs";
 
+const DATASET_STATES = new Set(["ready", "hidden", "disabled", "seeding", "resetting", "removing", "failed"]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MUTABLE_ACTIONS = new Set(["enable", "disable", "show", "hide", "remove"]);
 
