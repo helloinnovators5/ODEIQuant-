@@ -106,4 +106,26 @@ describe("RoleDashboard", () => {
     expect(screen.getByText("2")).toBeInTheDocument();
     expect(screen.getByText("Focus for this role")).toBeInTheDocument();
   });
+  it("shows verified-built, remaining and the complete delivery-state distribution", () => {
+    render(
+      <RoleDashboard
+        role={owner}
+        reports={reportIndex}
+        changeRequests={[]}
+        availableDestinations={destinationsFor(owner)}
+        onNavigate={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText("Verified built")).toBeInTheDocument();
+    expect(screen.getByText("Modules remaining")).toBeInTheDocument();
+    expect(screen.getByText("24 remaining")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Module delivery status summary" })).toBeInTheDocument();
+    expect(screen.getByText("Not started")).toBeInTheDocument();
+    expect(screen.getByText("In progress")).toBeInTheDocument();
+    expect(screen.getByText("Blocked")).toBeInTheDocument();
+    expect(screen.getByText("In review")).toBeInTheDocument();
+    expect(screen.getByText("Verified built", { selector: ".metric-top span" })).toBeInTheDocument();
+  });
+
 });
