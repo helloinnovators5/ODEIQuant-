@@ -155,6 +155,64 @@ export function createAdminSessionRequestSecurity({
   if (typeof sessionService.revokeSession !== "function") {
     throw new Error("Administrative session revocation is required.");
   }
+  async function listWorkspaces(principal) {
+    const binding = principal && typeof principal === "object" ? principals.get(principal) : undefined;
+    if (!binding || typeof workspaceSelectionService?.listWorkspaces !== "function") return null;
+    try {
+      const result = await workspaceSelectionService.listWorkspaces({
+        sessionId: binding.sessionId,
+        actorId: binding.adminUserId,
+      });
+      if (
+        !result ||
+        !Array.isArray(result.items) ||
+        result.items.length > 100 ||
+        typeof result.hasMore !== "boolean"
+      ) {
+        throw new Error("Workspace discovery result is invalid.");
+      }
+      const items = result.items.map((item) => {
+        if (
+          !item ||
+          !UUID.test(item.tenantId ?? "") ||
+          !UUID.test(item.workspaceId ?? "") ||
+          !UUID.test(item.membershipId ?? "") ||
+          typeof item.tenantName !== "string" ||
+          item.tenantName.trim().length < 1 ||
+          item.tenantName.length > 160 ||
+          typeof item.workspaceName !== "string" ||
+          item.workspaceName.trim().length < 1 ||
+          item.workspaceName.length > 160 ||
+          typeof item.role !== "string" ||
+          ![
+            "tenant_owner",
+            "tenant_admin",
+            "workspace_admin",
+            "workspace_member",
+            "workspace_viewer",
+          ].includes(item.role)
+        ) {
+          throw new Error("Workspace discovery item is invalid.");
+        }
+        return Object.freeze({
+          tenantId: item.tenantId,
+          tenantName: item.tenantName,
+          workspaceId: item.workspaceId,
+          workspaceName: item.workspaceName,
+          membershipId: item.membershipId,
+          role: item.role,
+        });
+      });
+      return Object.freeze({
+        items: Object.freeze(items),
+        selectedWorkspaceId: principal.selectedWorkspaceId ?? null,
+        hasMore: result.hasMore,
+      });
+    } catch {
+      throw new Error("Administrative workspace discovery is unavailable.");
+    }
+  }
+
   async function selectWorkspace(principal, workspaceId) {
     const binding = principal && typeof principal === "object" ? principals.get(principal) : undefined;
     if (
@@ -189,5 +247,11 @@ export function createAdminSessionRequestSecurity({
     }
   }
 
-  return Object.freeze({ authenticate, verifyMutationCsrf, revokeCurrentSession, selectWorkspace });
+  return Object.freeze({
+    authenticate,
+    verifyMutationCsrf,
+    revokeCurrentSession,
+    listWorkspaces,
+    selectWorkspace,
+  });
 }

@@ -10,6 +10,8 @@ const membership = {
   workspace_id: workspaceId,
   membership_id: "44444444-4444-4444-8444-444444444444",
   role_key: "workspace_admin",
+  tenant_name: "Example Tenant",
+  workspace_name: "Research Workspace",
 };
 
 function createPool({
@@ -47,6 +49,57 @@ function createPool({
 }
 
 describe("PostgreSQL session-bound workspace selection", () => {
+  it("lists only active workspaces for the authenticated administrator and bounds the result", async () => {
+    const mock = createPool();
+    const service = createPostgresAdminSessionWorkspaceService(mock.pool);
+    const result = await service.listWorkspaces({ sessionId, actorId });
+
+    expect(result).toEqual({
+      items: [
+        {
+          tenantId: membership.tenant_id,
+          tenantName: "Example Tenant",
+          workspaceId,
+          workspaceName: "Research Workspace",
+          membershipId: membership.membership_id,
+          role: "workspace_admin",
+        },
+      ],
+      hasMore: false,
+    });
+    expect(Object.isFrozen(result)).toBe(true);
+    expect(Object.isFrozen(result.items)).toBe(true);
+    expect(mock.calls[0].sql).toBe("BEGIN");
+    const sessionCall = mock.calls.find((call) =>
+      call.sql.includes("FROM control_plane.admin_sessions AS session"),
+    );
+    expect(sessionCall.values).toEqual([createHash("sha256").update(sessionId).digest("hex"), actorId]);
+    const membershipsCall = mock.calls.find((call) =>
+      call.sql.includes("FROM control_plane.tenant_workspace_memberships AS membership"),
+    );
+    expect(membershipsCall.values).toEqual([actorId]);
+    expect(membershipsCall.sql).toContain("membership.state = 'active'");
+    expect(membershipsCall.sql).toContain("tenant.state = 'active'");
+    expect(membershipsCall.sql).toContain("workspace.state = 'active'");
+    expect(membershipsCall.sql).toContain("LIMIT 101");
+    expect(mock.calls.at(-1).sql).toBe("COMMIT");
+    expect(mock.wasReleased()).toBe(true);
+  });
+
+  it("does not disclose workspace memberships when the session or membership records are invalid", async () => {
+    const expired = createPool({ sessionRows: [] });
+    await expect(
+      createPostgresAdminSessionWorkspaceService(expired.pool).listWorkspaces({ sessionId, actorId }),
+    ).rejects.toThrow("Administrative workspace discovery failed.");
+    expect(expired.calls.at(-1).sql).toBe("ROLLBACK");
+
+    const malformed = createPool({ membershipRows: [{ ...membership, workspace_name: "" }] });
+    await expect(
+      createPostgresAdminSessionWorkspaceService(malformed.pool).listWorkspaces({ sessionId, actorId }),
+    ).rejects.toThrow("Administrative workspace discovery failed.");
+    expect(malformed.calls.at(-1).sql).toBe("ROLLBACK");
+  });
+
   it("selects only an active membership in the authenticated administrator's live session and audits atomically", async () => {
     const mock = createPool();
     const service = createPostgresAdminSessionWorkspaceService(mock.pool);

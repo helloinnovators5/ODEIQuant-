@@ -31,7 +31,88 @@ tags:
   - name: Modules
   - name: Configuration
   - name: Demo Data
+  - name: Workspaces
 paths:
+  /v1/auth/workspaces:
+    get:
+      tags: [Workspaces]
+      security:
+        - adminSessionCookie: []
+      summary: Discover the authenticated administrator's active tenant workspaces
+      description: Returns only active memberships for the current opaque browser session. Results are bounded to 100 and indicate truncation with hasMore. No tenant or role is accepted from the browser.
+      x-implementation-status: implemented
+      responses:
+        "200":
+          description: Active workspace memberships and the server-selected workspace.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, selectedWorkspaceId, hasMore]
+                properties:
+                  items:
+                    type: array
+                    maxItems: 100
+                    items:
+                      type: object
+                      required: [tenantId, tenantName, workspaceId, workspaceName, membershipId, role]
+                      properties:
+                        tenantId: { type: string, format: uuid }
+                        tenantName: { type: string, minLength: 1, maxLength: 160 }
+                        workspaceId: { type: string, format: uuid }
+                        workspaceName: { type: string, minLength: 1, maxLength: 160 }
+                        membershipId: { type: string, format: uuid }
+                        role: { type: string, enum: [tenant_owner, tenant_admin, workspace_admin, workspace_member, workspace_viewer] }
+                  selectedWorkspaceId: { type: [string, "null"], format: uuid }
+                  hasMore: { type: boolean }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "503": { description: Browser session or workspace membership service is unavailable. }
+        "405": { $ref: "#/components/responses/MethodNotAllowed" }
+  /v1/auth/workspace-selection:
+    post:
+      tags: [Workspaces]
+      security:
+        - adminSessionCookie: []
+      summary: Select an active workspace for the current browser session
+      description: Tenant identity and role are resolved from active membership records. The browser supplies only workspaceId; session-bound CSRF is mandatory.
+      x-implementation-status: implemented
+      parameters:
+        - in: header
+          name: X-ODEI-CSRF-Token
+          required: true
+          schema: { type: string, pattern: "^[A-Za-z0-9_-]{43}$" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [workspaceId]
+              properties:
+                workspaceId: { type: string, format: uuid }
+      responses:
+        "200":
+          description: The workspace selected by the server.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tenantId, workspaceId, membershipId, role]
+                properties:
+                  tenantId: { type: string, format: uuid }
+                  workspaceId: { type: string, format: uuid }
+                  membershipId: { type: string, format: uuid }
+                  role: { type: string }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { description: Browser session, CSRF or membership service is unavailable. }
+        "405":
+          description: Only POST is allowed.
+          headers:
+            Allow:
+              schema: { type: string, const: POST }
   /v1/health:
     get:
       tags: [System]
@@ -336,6 +417,11 @@ components:
       scheme: bearer
       bearerFormat: JWT
       description: RS256 OIDC token; issuer, audience and configured ACR or AMR MFA claim are mandatory.
+    adminSessionCookie:
+      type: apiKey
+      in: cookie
+      name: __Host-odei_admin_session
+      description: Opaque, HttpOnly, Secure browser-session cookie issued only by the trusted OIDC callback.
   parameters:
     CsrfToken:
       in: header

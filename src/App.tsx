@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ModuleScreen } from "./components/ModuleScreen";
 import { ApprovalQueue } from "./components/ApprovalQueue";
+import { WorkspaceSelector } from "./components/WorkspaceSelector";
 import { RoleDashboard } from "./components/RoleDashboard";
 import { Tabs } from "./components/Tabs";
 import { modules, statusClass, workstreamLabelForStatus } from "./data/modules";
@@ -663,12 +664,10 @@ function App() {
               <span>PLATFORM CONTROL</span>
             </div>
           </div>
-          <div className="workspace-label">WORKSPACE</div>
-          <div className="workspace-switch" role="status" aria-label="Workspace selection unavailable">
-            <span className="workspace-dot" aria-hidden="true" />
-            <span>Workspace selector</span>
-            <span className="subtle-tag">NOT CONNECTED</span>
-          </div>
+          <WorkspaceSelector
+            authenticated={identityState === "authenticated"}
+            onSelected={refreshAdminData}
+          />
           <div className="nav-label">CONTROL PLANE</div>
           <nav aria-label="Main navigation">
             {nav.map((item) => (

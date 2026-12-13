@@ -1,0 +1,82 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { WorkspaceSelector } from "./WorkspaceSelector";
+import { getAdminWorkspaces } from "../lib/adminApi";
+import { selectAdminWorkspace } from "../lib/api";
+
+vi.mock("../lib/adminApi", () => ({
+  getAdminWorkspaces: vi.fn(),
+}));
+vi.mock("../lib/api", () => ({
+  selectAdminWorkspace: vi.fn(),
+}));
+
+const workspace = {
+  tenantId: "00000000-0000-4000-8000-000000000021",
+  tenantName: "Example Tenant",
+  workspaceId: "00000000-0000-4000-8000-000000000022",
+  workspaceName: "Research Workspace",
+  membershipId: "00000000-0000-4000-8000-000000000023",
+  role: "workspace_admin",
+};
+
+describe("WorkspaceSelector", () => {
+  beforeEach(() => vi.resetAllMocks());
+
+  it("loads server-authoritative memberships and persists a selected workspace", async () => {
+    const user = userEvent.setup();
+    const onSelected = vi.fn().mockResolvedValue(undefined);
+    vi.mocked(getAdminWorkspaces).mockResolvedValue({
+      items: [workspace],
+      selectedWorkspaceId: null,
+      hasMore: false,
+    });
+    vi.mocked(selectAdminWorkspace).mockResolvedValue({
+      tenantId: workspace.tenantId,
+      workspaceId: workspace.workspaceId,
+      membershipId: workspace.membershipId,
+      role: workspace.role,
+    });
+
+    render(<WorkspaceSelector authenticated onSelected={onSelected} />);
+    const selector = await screen.findByRole("combobox", { name: "Select workspace" });
+    expect(selector).toHaveDisplayValue("Choose a workspace");
+    await user.selectOptions(selector, workspace.workspaceId);
+
+    await waitFor(() => expect(selectAdminWorkspace).toHaveBeenCalledWith(workspace.workspaceId));
+    expect(onSelected).toHaveBeenCalledOnce();
+    expect(selector).toHaveValue(workspace.workspaceId);
+    expect(screen.getByRole("status")).toHaveTextContent("Workspace selection was confirmed by the server.");
+  });
+
+  it("does not query memberships before authentication", () => {
+    render(<WorkspaceSelector authenticated={false} onSelected={vi.fn()} />);
+    expect(screen.getByRole("status")).toHaveTextContent("Sign in to load memberships");
+    expect(getAdminWorkspaces).not.toHaveBeenCalled();
+  });
+
+  it("shows unavailable membership data without inventing a workspace", async () => {
+    vi.mocked(getAdminWorkspaces).mockRejectedValue(new Error("private server detail"));
+    render(<WorkspaceSelector authenticated onSelected={vi.fn()} />);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Workspace memberships could not be loaded for this session.",
+    );
+    expect(screen.queryByRole("combobox", { name: "Select workspace" })).not.toBeInTheDocument();
+  });
+
+  it("does not change the selected workspace when the server rejects selection", async () => {
+    const user = userEvent.setup();
+    vi.mocked(getAdminWorkspaces).mockResolvedValue({
+      items: [workspace],
+      selectedWorkspaceId: null,
+      hasMore: false,
+    });
+    vi.mocked(selectAdminWorkspace).mockRejectedValue(new Error("Workspace access denied."));
+    render(<WorkspaceSelector authenticated onSelected={vi.fn()} />);
+    const selector = await screen.findByRole("combobox", { name: "Select workspace" });
+    await user.selectOptions(selector, workspace.workspaceId);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Workspace access denied.");
+    expect(selector).toHaveValue("");
+  });
+});
