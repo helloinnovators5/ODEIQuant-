@@ -40,7 +40,7 @@ import {
   type DemoDataSnapshot,
   type ChangeRequestSummary,
 } from "./lib/adminApi";
-import { createIdentityClient, inspectIdentityConfiguration } from "./lib/identity";
+import { createServerSessionIdentityClient } from "./lib/identity";
 import { buildAppRoute, parseAppRoute } from "./lib/routes";
 import { hasPageAccess, roleFromServerPermissions } from "./lib/serverPermissions";
 
@@ -324,30 +324,19 @@ function App() {
     };
   }, []);
 
-  const identitySetup = useMemo(() => {
-    const inspection = inspectIdentityConfiguration(import.meta.env, window.location.origin);
-    if (!inspection.configuration) {
-      return { client: null, error: inspection.error ?? "", missing: inspection.missing };
-    }
-    try {
-      return { client: createIdentityClient(inspection.configuration), error: "", missing: [] };
-    } catch (error) {
-      return {
-        client: null,
-        error: error instanceof Error ? error.message : "OIDC configuration is invalid.",
-        missing: [],
-      };
-    }
-  }, []);
+  const identitySetup = useMemo(
+    () => ({ client: createServerSessionIdentityClient(), error: "", missing: [] as string[] }),
+    [],
+  );
 
   // The unconfigured banner names the exact settings an operator still has to supply. Naming
   // them is the difference between a dead end and a five-minute fix.
   const identitySetupHint =
-    identitySetup.missing.length > 0
-      ? `Administrator sign-in needs these public OIDC SPA settings in .env.local: ${identitySetup.missing.join(
-          ", ",
-        )}. Run npm run verify:oidc, then rebuild: VITE_ values are inlined at build time.`
-      : "Configure the public OIDC SPA settings to enable administrator sign-in.";
+    identitySetup.client.loginAvailable === false
+      ? "Configure the server-side OIDC issuer, client credentials and administrative session store to enable sign-in."
+      : identitySetup.client.loginAvailable === true
+        ? "Sign-in is managed by the server; browser tokens and client secrets are not stored in the SPA."
+        : "Checking server-managed OIDC sign-in availability.";
 
   useEffect(() => {
     let active = true;
@@ -367,17 +356,20 @@ function App() {
         if (user) {
           const email = user.profile.email;
           const preferredUsername = user.profile.preferred_username;
+          const displayName = user.profile.name;
           setIdentityLabel(
             typeof email === "string"
               ? email
               : typeof preferredUsername === "string"
                 ? preferredUsername
-                : "Signed-in OIDC user",
+                : typeof displayName === "string"
+                  ? displayName
+                  : "Administrator",
           );
           setIdentityState("authenticated");
         } else {
           setIdentityLabel("Platform Admin");
-          setIdentityState("signed-out");
+          setIdentityState(identitySetup.client.loginAvailable ? "signed-out" : "unconfigured");
           setServerPermissionKeys(null);
           setRole(readRole());
           setApiState("disconnected");
@@ -821,7 +813,7 @@ function App() {
                 type="button"
                 className="identity-action"
                 onClick={() => void handleIdentityAction()}
-                disabled={identityState === "checking"}
+                disabled={identityState === "checking" || identityState === "unconfigured"}
               >
                 {identityState === "authenticated" ? "Sign out" : "Sign in"}
               </button>
@@ -845,7 +837,7 @@ function App() {
         )}
         {identityState === "unconfigured" && (
           <div className="identity-alert">
-            <strong>Identity provider not configured</strong>
+            <strong>Server-managed sign-in not configured</strong>
             <span>Only the local, unverified repository baseline is shown. {identitySetupHint}</span>
           </div>
         )}
