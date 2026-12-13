@@ -303,6 +303,49 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "503": { $ref: "#/components/responses/ServiceUnavailable" }
         "405": { $ref: "#/components/responses/MethodNotAllowed" }
+  /v1/admin/configuration/variable-requests:
+    post:
+      tags: [Configuration]
+      security:
+        - adminSessionCookie: []
+      summary: Submit an environment-variable metadata change for independent approval
+      x-implementation-status: implemented
+      description: |
+        Records a governed metadata change using an opaque secret-manager
+        reference only. Plaintext values are never accepted. On independent
+        approval, the server upserts the MAC metadata registry and marks the
+        variable not-synced. This operation does not change Vercel.
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [variableName, classification, scope, environment, secretReference, changeReason]
+              properties:
+                variableName: { type: string, pattern: "^[A-Z][A-Z0-9_]{1,127}$" }
+                classification: { type: string, enum: [public, internal, confidential, secret] }
+                scope: { type: string, minLength: 1, maxLength: 200 }
+                environment: { type: string, enum: [development, preview, production] }
+                secretReference:
+                  type: string
+                  maxLength: 500
+                  pattern: "^(secret|kms|vault)://[A-Za-z0-9][A-Za-z0-9._:/-]{0,449}$"
+                changeReason: { type: string, minLength: 10, maxLength: 500 }
+      responses:
+        "202":
+          description: Metadata change request was recorded for independent approval.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Operation" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
   /v1/admin/configuration/sync-requests:
     post:
       tags: [Configuration]
