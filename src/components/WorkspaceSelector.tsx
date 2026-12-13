@@ -5,9 +5,10 @@ import { selectAdminWorkspace } from "../lib/api";
 interface WorkspaceSelectorProps {
   authenticated: boolean;
   onSelected: () => Promise<void>;
+  onRoleChanged: (role: string | null) => void;
 }
 
-export function WorkspaceSelector({ authenticated, onSelected }: WorkspaceSelectorProps) {
+export function WorkspaceSelector({ authenticated, onSelected, onRoleChanged }: WorkspaceSelectorProps) {
   const [snapshot, setSnapshot] = useState<WorkspaceDiscoverySnapshot | null>(null);
   const [loading, setLoading] = useState(false);
   const [selecting, setSelecting] = useState(false);
@@ -25,6 +26,7 @@ export function WorkspaceSelector({ authenticated, onSelected }: WorkspaceSelect
       setLoadingMore(false);
       setError("");
       setMessage("");
+      onRoleChanged(null);
       return () => {
         active = false;
         if (requestGeneration.current === generation) requestGeneration.current += 1;
@@ -34,7 +36,10 @@ export function WorkspaceSelector({ authenticated, onSelected }: WorkspaceSelect
     setError("");
     getAdminWorkspaces()
       .then((result) => {
-        if (active && requestGeneration.current === generation) setSnapshot(result);
+        if (active && requestGeneration.current === generation) {
+          setSnapshot(result);
+          onRoleChanged(result.selectedWorkspaceRole);
+        }
       })
       .catch(() => {
         if (active && requestGeneration.current === generation) {
@@ -67,6 +72,7 @@ export function WorkspaceSelector({ authenticated, onSelected }: WorkspaceSelect
           ...nextPage,
           items,
           selectedWorkspaceId: nextPage.selectedWorkspaceId ?? current.selectedWorkspaceId,
+          selectedWorkspaceRole: nextPage.selectedWorkspaceRole ?? current.selectedWorkspaceRole,
         };
       });
     } catch {
@@ -86,10 +92,17 @@ export function WorkspaceSelector({ authenticated, onSelected }: WorkspaceSelect
     try {
       const selected = await selectAdminWorkspace(workspaceId);
       setSnapshot((current) =>
-        current ? { ...current, selectedWorkspaceId: selected.workspaceId } : current,
+        current
+          ? {
+              ...current,
+              selectedWorkspaceId: selected.workspaceId,
+              selectedWorkspaceRole: selected.role,
+            }
+          : current,
       );
       setMessage("Workspace selection was confirmed by the server.");
       await onSelected();
+      onRoleChanged(selected.role);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Workspace selection failed.");
     } finally {
