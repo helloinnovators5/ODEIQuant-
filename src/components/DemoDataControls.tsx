@@ -1,9 +1,5 @@
 import { useState } from "react";
-import {
-  requestDemoDataOperation,
-  type DemoDataAction,
-  type DemoDataset,
-} from "../lib/adminApi";
+import { requestDemoDataOperation, type DemoDataAction, type DemoDataset } from "../lib/adminApi";
 
 interface DemoDataControlsProps {
   rows: DemoDataset[];
@@ -69,9 +65,13 @@ export function DemoDataControls({ rows, onChanged }: DemoDataControlsProps) {
       }
       await onChanged();
       if (failure) {
-        setError(`${succeeded} of ${targets.length} dataset operations succeeded before the next operation failed: ${failure}`);
+        setError(
+          `${succeeded} of ${targets.length} dataset operations succeeded before the next operation failed: ${failure}`,
+        );
       } else {
-        setNotice(`${succeeded} dataset operation(s) were accepted and the authoritative inventory was refreshed.`);
+        setNotice(
+          `${succeeded} dataset operation(s) were accepted and the authoritative inventory was refreshed.`,
+        );
       }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "The demo-data inventory could not be refreshed.");
@@ -128,16 +128,32 @@ export function DemoDataControls({ rows, onChanged }: DemoDataControlsProps) {
         />
       </div>
       <div className="demo-control-actions">
-        <button type="button" onClick={() => void runBulk("enable")} disabled={busy !== null || rows.length === 0}>
+        <button
+          type="button"
+          onClick={() => void runBulk("enable")}
+          disabled={busy !== null || rows.length === 0}
+        >
           {busy === "enable" ? "Enabling…" : "Turn ON all"}
         </button>
-        <button type="button" onClick={() => void runBulk("disable")} disabled={busy !== null || rows.length === 0}>
+        <button
+          type="button"
+          onClick={() => void runBulk("disable")}
+          disabled={busy !== null || rows.length === 0}
+        >
           {busy === "disable" ? "Disabling…" : "Turn OFF all"}
         </button>
-        <button type="button" onClick={() => void runBulk("show")} disabled={busy !== null || rows.length === 0}>
+        <button
+          type="button"
+          onClick={() => void runBulk("show")}
+          disabled={busy !== null || rows.length === 0}
+        >
           {busy === "show" ? "Showing…" : "Show all"}
         </button>
-        <button type="button" onClick={() => void runBulk("hide")} disabled={busy !== null || rows.length === 0}>
+        <button
+          type="button"
+          onClick={() => void runBulk("hide")}
+          disabled={busy !== null || rows.length === 0}
+        >
           {busy === "hide" ? "Hiding…" : "Hide all"}
         </button>
       </div>
