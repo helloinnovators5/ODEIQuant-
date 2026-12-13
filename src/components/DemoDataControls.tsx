@@ -225,6 +225,7 @@ export function DemoDataControls({ rows, canManage, canRemove, onChanged }: Demo
                     </button>
                   </div>
                 </td>}
+              </tr>
             ))}
           </tbody>
         </table>
