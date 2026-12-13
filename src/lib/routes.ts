@@ -35,3 +35,11 @@ export function buildAppRoute(page: DestinationId, moduleId: string | null = nul
   }
   return `#/${page}`;
 }
+
+/** Keep protected routes intact until authentication and server permissions are known. */
+export function shouldDeferRouteAuthorization(
+  identityState: "checking" | "unconfigured" | "signed-out" | "authenticated" | "error",
+  permissionKeys: readonly string[] | null,
+): boolean {
+  return identityState === "checking" || (identityState === "authenticated" && permissionKeys === null);
+}
