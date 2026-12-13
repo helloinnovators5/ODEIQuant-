@@ -156,37 +156,37 @@ export function ApprovalQueue({ rows, onChanged }: ApprovalQueueProps) {
                             value={reason}
                             maxLength={500}
                             onChange={(event) =>
-                setReasons((current) => ({ ...current, [item.id]: event.target.value }))
-              }
+                              setReasons((current) => ({ ...current, [item.id]: event.target.value }))
+                            }
                             placeholder="Explain this decision"
                           />
                         </label>
                         <div className="panel-actions">
                           <button
-                      type="button"
-                      onClick={() =>
-                        void run(item.id, () => decideChangeRequest(item.id, "approved", reason))
-                      }
-                      disabled={busy !== null || reason.trim().length < 3}
-                    >
+                            type="button"
+                            onClick={() =>
+                              void run(item.id, () => decideChangeRequest(item.id, "approved", reason))
+                            }
+                            disabled={busy !== null || reason.trim().length < 3}
+                          >
                             {busy === item.id ? "Working…" : "Approve"}
                           </button>
                           <button
-                      type="button"
-                      onClick={() =>
-                        void run(item.id, () => decideChangeRequest(item.id, "rejected", reason))
-                      }
-                      disabled={busy !== null || reason.trim().length < 3}
-                    >
+                            type="button"
+                            onClick={() =>
+                              void run(item.id, () => decideChangeRequest(item.id, "rejected", reason))
+                            }
+                            disabled={busy !== null || reason.trim().length < 3}
+                          >
                             Reject
                           </button>
                           <button
-                      type="button"
-                      onClick={() =>
-                        void run(`${item.id}:cancel`, () => cancelChangeRequest(item.id, reason))
-                      }
-                      disabled={busy !== null || reason.trim().length < 3}
-                    >
+                            type="button"
+                            onClick={() =>
+                              void run(`${item.id}:cancel`, () => cancelChangeRequest(item.id, reason))
+                            }
+                            disabled={busy !== null || reason.trim().length < 3}
+                          >
                             Cancel
                           </button>
                         </div>
