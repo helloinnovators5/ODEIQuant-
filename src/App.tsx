@@ -264,15 +264,20 @@ function App() {
     const syncRoute = () => {
       const candidate = parseAppRoute(window.location.hash);
       const destination = destinationById(candidate.page);
+      const accessPending =
+        identityState === "authenticated" &&
+        workspaceRole === undefined &&
+        (candidate.page === "dashboard" || candidate.page === "modules");
       const nextRoute =
         destination &&
-        hasPageAccess(
+        (accessPending ||
+          hasPageAccess(
           candidate.page,
           role,
           identityState === "authenticated",
           serverPermissionKeys,
           workspaceRole,
-        )
+        ))
           ? candidate
           : { page: "dashboard" as Page, moduleId: null };
       setRoute(nextRoute);
