@@ -266,7 +266,13 @@ function App() {
       const destination = destinationById(candidate.page);
       const nextRoute =
         destination &&
-        hasPageAccess(candidate.page, role, identityState === "authenticated", serverPermissionKeys, workspaceRole)
+        hasPageAccess(
+          candidate.page,
+          role,
+          identityState === "authenticated",
+          serverPermissionKeys,
+          workspaceRole,
+        )
           ? candidate
           : { page: "dashboard" as Page, moduleId: null };
       setRoute(nextRoute);
