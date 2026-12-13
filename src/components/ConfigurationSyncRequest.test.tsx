@@ -17,7 +17,6 @@ const rows: EnvironmentVariableMetadata[] = [
     secretReference: "secret://odei/preview/api-key",
     targets: [],
     syncState: "not-synced",
-    lastSyncedAt: null,
   },
   {
     name: "PUBLIC_ORIGIN",
