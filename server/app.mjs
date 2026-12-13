@@ -53,9 +53,7 @@ const ADMIN_PATHS = new Set([
  * server implementation. They are answered explicitly instead of 404 so that
  * integrators get an honest, documented response.
  */
-const CONTRACT_ONLY_PATHS = new Set([
-  "/v1/admin/configuration/sync-requests",
-]);
+const CONTRACT_ONLY_PATHS = new Set(["/v1/admin/configuration/sync-requests"]);
 const CONFIG_CLASSIFICATIONS = new Set(["public", "internal", "confidential", "secret"]);
 const ENVIRONMENTS = new Set(["development", "preview", "production"]);
 const SYNC_STATES = new Set(["not-synced", "queued", "synced", "drifted", "failed"]);
@@ -545,7 +543,9 @@ export function createAdminServer({
         return;
       }
       const expectedMethod =
-        POST_AUTH_PATHS.has(pathname) || POST_ADMIN_PATHS.has(pathname) || CONTRACT_ONLY_PATHS.has(pathname) ? "POST" : "GET";
+        POST_AUTH_PATHS.has(pathname) || POST_ADMIN_PATHS.has(pathname) || CONTRACT_ONLY_PATHS.has(pathname)
+          ? "POST"
+          : "GET";
       if (requestedMethod !== expectedMethod) {
         sendJson(
           response,
@@ -2009,8 +2009,8 @@ export function createAdminServer({
           : pathname === DEMO_DATA_OPERATIONS_PATH
             ? "admin:demo-data:manage"
             : pathname === CHANGE_REQUESTS_PATH
-            ? "admin:change_request:read"
-            : "admin:read";
+              ? "admin:change_request:read"
+              : "admin:read";
     let permitted = false;
     try {
       permitted = await authorize(principal, requiredPermission);
@@ -2247,7 +2247,12 @@ export function createAdminServer({
           sendJson(
             response,
             503,
-            { error: { code: "AUTHORIZATION_UNAVAILABLE", message: "Administrative authorization is unavailable." } },
+            {
+              error: {
+                code: "AUTHORIZATION_UNAVAILABLE",
+                message: "Administrative authorization is unavailable.",
+              },
+            },
             requestId,
             corsHeaders,
           );
