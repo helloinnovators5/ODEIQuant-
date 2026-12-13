@@ -74,16 +74,20 @@ export function ApprovalQueue({
     <div className="approval-workflows">
       {canCreate && (
         <div className="panel">
-            <div className="panel-heading">
-              <div>
-                <h2>Submit a governed change request</h2>
-                <p>Requests are recorded for independent review. Submission never executes the operation.</p>
-              </div>
+          <div className="panel-heading">
+            <div>
+              <h2>Submit a governed change request</h2>
+              <p>Requests are recorded for independent review. Submission never executes the operation.</p>
+            </div>
           </div>
           <div className="form-grid">
             <label>
               Operation identifier
-              <input value={operation} onChange={(event) => setOperation(event.target.value)} maxLength={128} />
+              <input
+                value={operation}
+                onChange={(event) => setOperation(event.target.value)}
+                maxLength={128}
+              />
             </label>
             <label>
               Target reference
@@ -210,7 +214,7 @@ export function ApprovalQueue({
                               </button>
                             )}
                             {!canDecide && !canCancel && (
-                            <span>Read-only: no decision or cancellation grant.</span>
+                              <span>Read-only: no decision or cancellation grant.</span>
                           )}
                           </div>
                         </div>
