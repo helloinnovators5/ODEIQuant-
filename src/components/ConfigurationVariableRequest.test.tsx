@@ -28,10 +28,7 @@ describe("ConfigurationVariableRequest", () => {
 
     await user.type(screen.getByLabelText("Variable name"), "API_ENDPOINT");
     await user.selectOptions(screen.getByLabelText("Classification"), "confidential");
-    await user.type(
-      screen.getByLabelText("Secret-manager reference"),
-      "secret://odei/preview/api-endpoint",
-    );
+    await user.type(screen.getByLabelText("Secret-manager reference"), "secret://odei/preview/api-endpoint");
     await user.type(
       screen.getByLabelText("Change reason"),
       "Register the approved preview API endpoint reference.",
@@ -52,9 +49,7 @@ describe("ConfigurationVariableRequest", () => {
       ),
     );
     expect(onSubmitted).toHaveBeenCalledOnce();
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "no Vercel environment was changed",
-    );
+    expect(await screen.findByRole("status")).toHaveTextContent("no Vercel environment was changed");
   });
 
   it("keeps the submit action disabled until an opaque reference and reason are supplied", async () => {
