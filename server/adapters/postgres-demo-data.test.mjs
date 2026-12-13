@@ -79,7 +79,6 @@ describe("PostgreSQL synthetic demo-data adapter", () => {
   });
 });
 
-
 function operationPool({
   datasetRows = [{ id: datasetId, scope_id: "integration-test", synthetic: true, state: "ready" }],
   replayRows = [],
