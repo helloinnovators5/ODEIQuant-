@@ -131,16 +131,15 @@ describe("RoleDashboard", () => {
     const authoritativeModules: AdminModule[] = modules.map((module, index) => ({
       id: module.id,
       name: module.name,
-      status:
-        index < 2
-          ? "Verified built"
-          : index < 7
-            ? "Not started"
-            : index < 17
-              ? "In progress"
-              : index < 20
-                ? "Blocked"
-                : "In review",
+      status: (index < 2
+        ? "Verified built"
+        : index < 7
+          ? "Not started"
+          : index < 17
+            ? "In progress"
+            : index < 20
+              ? "Blocked"
+              : "In review") as AdminModule["status"],
     }));
     const snapshot: DashboardSnapshot = {
       totalModules: 24,
