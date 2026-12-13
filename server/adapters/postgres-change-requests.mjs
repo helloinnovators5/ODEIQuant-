@@ -410,13 +410,10 @@ export function createPostgresChangeRequestService(pool) {
             !CONFIGURATION_ENVIRONMENTS.has(payload.environment) ||
             typeof payload.secretReference !== "string" ||
             !SECRET_REFERENCE.test(payload.secretReference) ||
-            request.target_reference !== [
-              "configuration",
-              "variable",
-              payload.variableName,
-              payload.scope,
-              payload.environment,
-            ].join(":")
+            request.target_reference !==
+              ["configuration", "variable", payload.variableName, payload.scope, payload.environment].join(
+                ":",
+              )
           ) {
             throw new Error("Approved configuration variable payload is invalid.");
           }
@@ -482,7 +479,8 @@ export function createPostgresChangeRequestService(pool) {
 
         await insertPostgresAuditEvent(client, {
           actorId: approverId,
-          action: input.decision === "approved" ? "admin.change_request.approved" : "admin.change_request.rejected",
+          action:
+            input.decision === "approved" ? "admin.change_request.approved" : "admin.change_request.rejected",
           targetReference: request.target_reference,
           outcome: "success",
           requestId: correlationId,
