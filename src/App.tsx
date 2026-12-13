@@ -1259,8 +1259,9 @@ function App() {
               <div>
                 <strong>Configuration writes are locked</strong>
                 <p>
-                  The secure configuration API, identity checks, approvals, secret manager and Vercel worker
-                  are not yet connected. No credentials are stored or exposed in this frontend.
+                  Environment metadata is read-only. MAC can submit sync requests for independent approval
+                  using opaque secret references, but the secret resolver and Vercel execution worker are
+                  not configured; no provider mutation occurs yet.
                 </p>
               </div>
             </div>
