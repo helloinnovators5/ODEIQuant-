@@ -224,8 +224,12 @@ export function ApprovalQueue({
         </div>
       ) : (
         <div className="empty-state compact">
-          <strong>Queue details are not available</strong>
-          <p>Your server-assigned permissions do not include change-request queue read access.</p>
+          <strong>{canRead ? "Approval queue unavailable" : "Queue details are not available"}</strong>
+          <p>
+            {canRead
+              ? "The server did not return the authoritative change-request queue. Retry after the service recovers."
+              : "Your server-assigned permissions do not include change-request queue read access."}
+          </p>
         </div>
       )}
     </div>
