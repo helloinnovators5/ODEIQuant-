@@ -893,6 +893,7 @@ export function createAdminServer({
           {
             items: result.items,
             selectedWorkspaceId: result.selectedWorkspaceId,
+            selectedWorkspaceRole: result.selectedWorkspaceRole ?? null,
             hasMore: result.hasMore,
             nextCursor: result.nextCursor,
           },
