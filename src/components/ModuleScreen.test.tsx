@@ -39,6 +39,27 @@ function report(overrides: Partial<ModuleReport> = {}): ModuleReport {
 }
 
 describe("Module screen", () => {
+  it.each(modules)(
+    "renders the $id module identity and honest evidence fallback",
+    (baseline) => {
+      render(
+        <ModuleScreen
+          baseline={baseline}
+          report={null}
+          reportState="unavailable"
+          reportError="Module report API did not answer."
+          onBack={() => {}}
+        />,
+      );
+
+      expect(screen.getByRole("heading", { level: 1, name: baseline.name })).toBeInTheDocument();
+      expect(screen.getByText(baseline.responsibility)).toBeInTheDocument();
+      expect(screen.getByText("Implementation evidence unavailable")).toBeInTheDocument();
+      expect(screen.getByText("Module report API did not answer.")).toBeInTheDocument();
+    },
+  );
+
+
   it("renders the registry baseline even when the report API is not answering", () => {
     render(
       <ModuleScreen
