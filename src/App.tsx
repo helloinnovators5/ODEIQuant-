@@ -11,7 +11,7 @@ import {
   type DestinationId,
   type UserRole,
 } from "./data/roles";
-import { DEMO_DATA_ENABLED_BY_DEFAULT, DEMO_DATASETS } from "./data/demo";
+import { DEMO_DATASETS } from "./data/demo";
 import {
   getModuleReports,
   indexModuleReports,
@@ -215,10 +215,10 @@ function App() {
   const [moduleReportError, setModuleReportError] = useState("");
   const [openModuleId, setOpenModuleId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState(PAGE_TAB_DEFAULTS.dashboard);
-  // Demo data opens ON so every screen has content without a configured backend. When the
-  // governed demo-data service answers, its snapshot replaces this labelled local preview.
-  const demoEnabled = demoDataSnapshot?.enabled ?? DEMO_DATA_ENABLED_BY_DEFAULT;
-  const demoVisible = demoDataSnapshot?.visible ?? true;
+  // A local preview is not a globally enabled demo-data service. Only the authenticated service
+  // snapshot may report the real ON/OFF and visibility state.
+  const demoEnabled = demoDataSnapshot?.enabled ?? false;
+  const demoVisible = demoDataSnapshot?.visible ?? false;
   const demoDatasets = demoDataSnapshot?.datasets ?? DEMO_DATASETS;
 
   const refreshPlatformHealth = useCallback(async () => {
@@ -1333,18 +1333,26 @@ function App() {
                 </p>
               </div>
               <div className="heading-tags">
-                <span className="health-badge">{demoEnabled ? "Demo data on" : "Safely disabled"}</span>
+                <span className="health-badge">
+                  {demoDataSnapshot
+                    ? demoEnabled
+                      ? "Demo data on"
+                      : "Safely disabled"
+                    : "Local preview only"}
+                </span>
                 <span className="subtle-tag">MAC only</span>
               </div>
             </div>
             <div className="notice">
               <span className="notice-icon">i</span>
               <div>
-                <strong>Demo data is ON by default</strong>
+                <strong>
+                  {demoDataSnapshot ? "Governed demo-data service connected" : "Local synthetic preview only"}
+                </strong>
                 <p>
-                  Every screen opens with labelled synthetic datasets held in this bundle. This MAC page is
-                  the only place that reads or manages them; lifecycle controls stay locked until identity,
-                  audit, persistence and the isolated demo-data service are implemented and verified.
+                  {demoDataSnapshot
+                    ? "The state below comes from the authenticated demo-data service. Dataset lifecycle changes remain locked until the complete audited mutation workflow is implemented and verified."
+                    : "The bundle contains labelled synthetic dataset metadata for this MAC preview only. It is not seeded into module engines or tenant workspaces, and it does not mean global demo data is enabled. Lifecycle controls remain locked until the governed service is operational."}
                 </p>
               </div>
             </div>
@@ -1363,14 +1371,18 @@ function App() {
                       <div className="demo-state-icon">◇</div>
                       <div className="demo-state-copy">
                         <span className="eyebrow">GLOBAL DEMO DATA STATE</span>
-                        <h2>{demoEnabled ? "ON" : "OFF"}</h2>
+                        <h2>{demoDataSnapshot ? (demoEnabled ? "ON" : "OFF") : "PREVIEW"}</h2>
                         <p>
                           {demoDataSnapshot
                             ? `${demoDatasets.length} synthetic datasets · visibility ${demoVisible ? "shown" : "hidden"}`
-                            : `${demoDatasets.length} local synthetic datasets · the demo-data service did not answer, so this labelled preview ships with the bundle.`}
+                            : `${demoDatasets.length} local preview records · not connected to module engines or tenant data.`}
                         </p>
                       </div>
-                      <span className="off-pill">{demoEnabled ? "ENABLED" : "DISABLED"}</span>
+                      {demoDataSnapshot ? (
+                        <span className="off-pill">{demoEnabled ? "ENABLED" : "DISABLED"}</span>
+                      ) : (
+                        <span className="subtle-tag">LOCAL ONLY</span>
+                      )}
                     </div>
                     <div className="panel table-panel">
                       <div className="panel-heading">
