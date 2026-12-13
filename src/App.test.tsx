@@ -69,6 +69,16 @@ describe("Client-side routes", () => {
 });
 
 describe("App shell", () => {
+  it("marks workspace selection as unavailable instead of showing a fake dropdown", () => {
+    render(<App />);
+
+    expect(
+      screen.getByRole("status", { name: "Workspace selection unavailable" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("NOT CONNECTED")).toBeInTheDocument();
+    expect(screen.getByText("ROLE PREVIEW")).toBeInTheDocument();
+  });
+
   it("renders the MAD overview with zero verified modules", () => {
     render(<App />);
 
@@ -531,7 +541,7 @@ describe("Phone sidebar", () => {
  * console never strands an operator on a destination the new role cannot open.
  */
 describe("Role dashboards and menus", () => {
-  const roleSelect = () => screen.getByRole("combobox", { name: "Signed-in role preview" });
+  const roleSelect = () => screen.getByRole("combobox", { name: "Role preview (local UI only)" });
 
   it("gives each user category its own dashboard and a filtered sidebar", async () => {
     const user = userEvent.setup();
