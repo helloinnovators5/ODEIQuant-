@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
@@ -10,11 +10,64 @@ import App from "./App";
 const sidebarNav = () => within(screen.getByRole("navigation", { name: "Main navigation" }));
 const bottomNav = () => within(screen.getByRole("navigation", { name: "Primary" }));
 
+afterEach(() => {
+  window.history.replaceState(null, "", "/");
+});
+
 /**
  * These tests pin the honest-baseline behaviour of the MAD/MAC shell: with no
  * identity provider configured the UI must stay in local, unverified mode, must
  * never call the administrative API and must never claim a verified module.
  */
+describe("Client-side routes", () => {
+  beforeEach(() => {
+    window.history.replaceState(null, "", "/");
+  });
+
+  afterEach(() => {
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("restores a module screen from a direct URL on first render", () => {
+    window.history.replaceState(null, "", "/#/modules/OQ-07");
+
+    render(<App />);
+
+    expect(screen.getByRole("heading", { level: 1, name: "Technical Analysis" })).toBeInTheDocument();
+    expect(window.location.hash).toBe("#/modules/OQ-07");
+  });
+
+  it("redirects direct links to destinations outside the selected role preview", () => {
+    window.localStorage.setItem("odei.role", "workspace_viewer");
+    window.history.replaceState(null, "", "/#/approvals");
+
+    render(<App />);
+
+    expect(screen.getByRole("heading", { level: 1, name: "Platform overview" })).toBeInTheDocument();
+    expect(window.location.hash).toBe("#/dashboard");
+    window.localStorage.removeItem("odei.role");
+  });
+
+  it("updates the URL for navigation and responds to browser history events", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(sidebarNav().getByRole("button", { name: /Module registry/ }));
+    expect(window.location.hash).toBe("#/modules");
+
+    await user.click(screen.getByRole("button", { name: "Open OQ-07 Technical Analysis" }));
+    expect(window.location.hash).toBe("#/modules/OQ-07");
+
+    act(() => {
+      window.history.pushState(null, "", "/#/approvals");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+
+    expect(sidebarNav().getByRole("button", { name: /Approvals/ })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("heading", { level: 1, name: "Change-request queue" })).toBeInTheDocument();
+  });
+});
+
 describe("App shell", () => {
   it("renders the MAD overview with zero verified modules", () => {
     render(<App />);
