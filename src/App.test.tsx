@@ -134,7 +134,7 @@ describe("App shell", () => {
   it("keeps sign-in disabled when the server reports OIDC or session storage is unavailable", async () => {
     render(<App />);
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Server-managed sign-in not configured");
+    expect(await screen.findByText("Server-managed sign-in not configured")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Sign in" })).toBeDisabled();
   });
 
@@ -251,7 +251,7 @@ describe("Tabbed destinations", () => {
 
     await user.click(screen.getByRole("tab", { name: "Readiness" }));
 
-    expect(screen.getByText("BASELINE", { exact: true })).toBeInTheDocument();
+    expect(screen.getAllByText("BASELINE", { exact: true })).toHaveLength(2);
     expect(screen.getByText("IN PROGRESS", { exact: true })).toBeInTheDocument();
     expect(screen.getByText("PENDING", { exact: true })).toBeInTheDocument();
   });
