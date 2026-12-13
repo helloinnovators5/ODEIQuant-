@@ -150,7 +150,8 @@ export function RoleDashboard({
             <h2>Module delivery status</h2>
             <p>
               {delivery.verifiedBuilt} of {delivery.totalModules} modules verified built ·{" "}
-              {delivery.completionPercent}% complete · {authoritativeDelivery ? "authoritative registry" : "local baseline"}
+              {delivery.completionPercent}% complete ·{" "}
+              {authoritativeDelivery ? "authoritative registry" : "local baseline"}
             </p>
           </div>
           <span className="subtle-tag">{delivery.remaining} remaining</span>
