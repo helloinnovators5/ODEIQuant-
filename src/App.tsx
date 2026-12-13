@@ -652,7 +652,7 @@ function App() {
   // The sidebar is the menu this role holds. Filtering here is a convenience, not a control: the
   // API enforces the same grants, so a destination a role cannot use is never offered at all.
   const nav = DESTINATIONS.filter((item) =>
-    hasPageAccess(item.id, role, identityState === "authenticated", serverPermissionKeys),
+    hasPageAccess(item.id, role, identityState === "authenticated", serverPermissionKeys, workspaceRole),
   );
   const hasServerGrant = (permission: string) =>
     identityState === "authenticated" && serverPermissionKeys?.includes(permission) === true;
@@ -770,9 +770,11 @@ function App() {
                 <strong>{identityLabel}</strong>
                 <small>
                   {identityState === "authenticated"
-                    ? serverPermissionKeys
-                      ? `${role.label} · server-assigned permissions`
-                      : "Loading server permissions"
+                    ? workspaceRole
+                      ? `${workspaceRole.label} · selected workspace membership`
+                      : serverPermissionKeys
+                        ? `${role.label} · global server permissions`
+                        : "Loading server permissions"
                     : `${role.label} · UI preview only`}
                 </small>
               </div>
@@ -798,7 +800,10 @@ function App() {
           </div>
           <div className="topbar-right">
             {identityState === "authenticated" ? (
-              <span className="server-role-label" title="Server-assigned role">
+              <span
+                className="server-role-label"
+                title={workspaceRole ? "Selected workspace membership role" : "Global server-assigned role"}
+              >
                 {workspaceRole?.label ?? (serverPermissionKeys ? role.label : "Loading permissions")}
               </span>
             ) : (
