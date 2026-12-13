@@ -364,12 +364,14 @@ test("PostgreSQL control-plane adapters enforce registry, OIDC, RBAC, audit and 
     requesterId: userId,
     idempotencyKey: "ci-change-create-0001",
     operation: "environment_variable.set",
-    targetReference: "vercel:project:preview:API_ENDPOINT",
+    targetReference: "configuration:variable:API_ENDPOINT:admin-api:preview",
     changeReason: "Update the preview API endpoint after independent review.",
     requestId: "ci-change-create",
     payload: {
-      environment: "preview",
       variableName: "API_ENDPOINT",
+      classification: "confidential",
+      scope: "admin-api",
+      environment: "preview",
       secretReference: "secret://vercel/preview/API_ENDPOINT",
     },
   };
@@ -419,13 +421,13 @@ test("PostgreSQL control-plane adapters enforce registry, OIDC, RBAC, audit and 
     reason: "Reviewed the request and approved the change.",
     requestId: "ci-change-approve",
   });
-  assert.equal(approval.state, "approved");
+  assert.equal(approval.state, "completed");
 
   const persistedRequest = await pool.query(
     "SELECT state, request_fingerprint FROM control_plane.change_requests WHERE id = $1",
     [createdRequest.id],
   );
-  assert.equal(persistedRequest.rows[0].state, "approved");
+  assert.equal(persistedRequest.rows[0].state, "completed");
   assert.equal(persistedRequest.rows[0].request_fingerprint, createdRequest.requestFingerprint);
 
   const decisionCount = await pool.query(
@@ -442,7 +444,20 @@ test("PostgreSQL control-plane adapters enforce registry, OIDC, RBAC, audit and 
     "admin.change_request.approved",
     "admin.change_request.created",
     "admin.change_request.replayed",
+    "admin.environment_config.upserted",
   ]);
+  const environmentVariable = await pool.query(
+    "SELECT classification, scope, environment, secret_reference, version, sync_state FROM control_plane.environment_config WHERE variable_name = $1",
+    ["API_ENDPOINT"],
+  );
+  assert.deepEqual(environmentVariable.rows[0], {
+    classification: "confidential",
+    scope: "admin-api",
+    environment: "preview",
+    secret_reference: "secret://vercel/preview/API_ENDPOINT",
+    version: 1,
+    sync_state: "not-synced",
+  });
 
   const rejectedRequest = await changeRequests.createRequest({
     requesterId: userId,
