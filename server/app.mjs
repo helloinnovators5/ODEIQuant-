@@ -1976,14 +1976,14 @@ export function createAdminServer({
         : pathname === CONFIGURATION_VARIABLE_REQUESTS_PATH
           ? "admin:configuration:manage"
           : pathname === CONFIGURATION_PATH
-          ? "admin:configuration:read"
-          : pathname === DEMO_DATA_PATH
-            ? "admin:demo-data:read"
-            : pathname === DEMO_DATA_OPERATIONS_PATH
-              ? "admin:demo-data:manage"
-              : pathname === CHANGE_REQUESTS_PATH
-                ? "admin:change_request:read"
-                : "admin:read";
+            ? "admin:configuration:read"
+            : pathname === DEMO_DATA_PATH
+              ? "admin:demo-data:read"
+              : pathname === DEMO_DATA_OPERATIONS_PATH
+                ? "admin:demo-data:manage"
+                : pathname === CHANGE_REQUESTS_PATH
+                  ? "admin:change_request:read"
+                  : "admin:read";
     let permitted = false;
     try {
       permitted = await authorize(principal, requiredPermission);
