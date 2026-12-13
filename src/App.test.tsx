@@ -167,15 +167,14 @@ describe("App shell", () => {
     ).toBeInTheDocument();
   });
 
-  it("keeps MAC configuration writes locked", async () => {
+  it("keeps MAC configuration provider actions unavailable", async () => {
     const user = userEvent.setup();
     render(<App />);
 
     await user.click(sidebarNav().getByRole("button", { name: /Configuration/ }));
 
     expect(screen.getByRole("heading", { level: 1, name: "Configuration control" })).toBeInTheDocument();
-    expect(screen.getByText("Configuration writes are locked")).toBeInTheDocument();
-    expect(screen.getByText("Environment metadata unavailable")).toBeInTheDocument();
+    expect(screen.getByText("Backend required")).toBeInTheDocument();
   });
 
   it("shows local demo metadata as preview-only when the governed service is unavailable", async () => {
