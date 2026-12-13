@@ -139,14 +139,19 @@ export function RoleDashboard({
         <div className="panel-heading">
           <div>
             <h2>Module delivery status</h2>
-            <p>{delivery.verifiedBuilt} of {delivery.totalModules} modules verified built · {delivery.completionPercent}% complete</p>
+            <p>
+              {delivery.verifiedBuilt} of {delivery.totalModules} modules verified built ·{" "}
+              {delivery.completionPercent}% complete
+            </p>
           </div>
           <span className="subtle-tag">{delivery.remaining} remaining</span>
         </div>
         <div className="metrics-grid">
           {Object.entries(deliveryCounts).map(([status, count]) => (
             <div className="metric-card" key={status}>
-              <div className="metric-top"><span>{status}</span></div>
+              <div className="metric-top">
+                  <span>{status}</span>
+                </div>
               <strong>{count}</strong>
             </div>
           ))}
