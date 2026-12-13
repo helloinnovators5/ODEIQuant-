@@ -1,4 +1,4 @@
-import type { ChangeRequestSummary } from "../lib/adminApi";
+import type { AdminModule, ChangeRequestSummary, DashboardSnapshot } from "../lib/adminApi";
 import type { ModuleReportIndex } from "../lib/moduleReports";
 import { modules } from "../data/modules";
 import { getModuleStatusCounts, getModuleSummary } from "../lib/moduleSummary";
@@ -12,6 +12,8 @@ import {
 
 interface RoleDashboardProps {
   role: UserRole;
+  dashboardSnapshot?: DashboardSnapshot | null;
+  serverModules?: AdminModule[] | null;
   reports: ModuleReportIndex | null;
   changeRequests: ChangeRequestSummary[] | null;
   availableDestinations: readonly Destination[];
@@ -34,14 +36,17 @@ interface Kpi {
  */
 export function RoleDashboard({
   role,
+  dashboardSnapshot = null,
+  serverModules = null,
   reports,
   changeRequests,
   availableDestinations,
   onNavigate,
 }: RoleDashboardProps) {
   const summary = reports?.summary ?? null;
-  const delivery = getModuleSummary(modules);
-  const deliveryCounts = getModuleStatusCounts(modules);
+  const delivery = dashboardSnapshot ?? getModuleSummary(modules);
+  const deliveryCounts = getModuleStatusCounts(serverModules ?? modules);
+  const authoritativeDelivery = dashboardSnapshot !== null && serverModules !== null;
   const menu = availableDestinations;
 
   const kpi = (key: KpiKey): Kpi => {
@@ -57,7 +62,9 @@ export function RoleDashboard({
         return {
           label: "Verified built",
           value: String(delivery.verifiedBuilt),
-          helper: "Only modules with verified acceptance evidence",
+          helper: authoritativeDelivery
+            ? "Authoritative registry · verified acceptance evidence"
+            : "Local baseline · authoritative evidence unavailable",
           icon: "✓",
         };
       case "checks":
@@ -101,7 +108,9 @@ export function RoleDashboard({
         return {
           label: "Modules remaining",
           value: String(delivery.remaining),
-          helper: "Not yet verified built",
+          helper: authoritativeDelivery
+            ? "Authoritative registry · not yet verified built"
+            : "Local baseline · not yet verified built",
           icon: "◷",
         };
     }
@@ -141,7 +150,7 @@ export function RoleDashboard({
             <h2>Module delivery status</h2>
             <p>
               {delivery.verifiedBuilt} of {delivery.totalModules} modules verified built ·{" "}
-              {delivery.completionPercent}% complete
+              {delivery.completionPercent}% complete · {authoritativeDelivery ? "authoritative registry" : "local baseline"}
             </p>
           </div>
           <span className="subtle-tag">{delivery.remaining} remaining</span>
