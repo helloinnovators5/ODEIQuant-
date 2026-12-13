@@ -87,6 +87,38 @@ describe("MAC approval workflows", () => {
     expect(screen.getByText(/Read-only: no decision or cancellation grant/)).toBeInTheDocument();
   });
 
+  it("allows request creation without granting queue read or decision rights", () => {
+    render(
+      <ApprovalQueue
+        rows={null}
+        canRead={false}
+        canCreate
+        canDecide={false}
+        canCancel={false}
+        onChanged={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Submit for approval" })).toBeInTheDocument();
+    expect(screen.getByText("Queue details are not available")).toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  });
+
+  it("shows decision and cancellation actions independently", () => {
+    render(
+      <ApprovalQueue
+        rows={[row]}
+        canRead
+        canCreate={false}
+        canDecide
+        canCancel={false}
+        onChanged={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Approve" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Reject" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Cancel" })).not.toBeInTheDocument();
+  });
+
   it("does not submit malformed payload JSON", async () => {
     const user = userEvent.setup();
     render(<ApprovalQueue rows={[]} canRead canCreate canDecide canCancel onChanged={vi.fn()} />);
