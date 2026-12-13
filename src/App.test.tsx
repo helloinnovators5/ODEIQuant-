@@ -69,11 +69,11 @@ describe("Client-side routes", () => {
 });
 
 describe("App shell", () => {
-  it("marks workspace selection as unavailable instead of showing a fake dropdown", () => {
+  it("requires an authenticated session before loading workspace memberships", () => {
     render(<App />);
 
-    expect(screen.getByRole("status", { name: "Workspace selection unavailable" })).toBeInTheDocument();
-    expect(screen.getByText("NOT CONNECTED")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Sign in to load memberships");
+    expect(screen.queryByText("NOT CONNECTED")).not.toBeInTheDocument();
     expect(screen.getByText("ROLE PREVIEW")).toBeInTheDocument();
     expect(screen.getByText("Tenant Owner · UI preview only")).toBeInTheDocument();
     expect(screen.queryByText(/server-enforced/)).not.toBeInTheDocument();
