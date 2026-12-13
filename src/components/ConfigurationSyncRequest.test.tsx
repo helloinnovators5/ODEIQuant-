@@ -51,7 +51,7 @@ describe("ConfigurationSyncRequest", () => {
     render(<ConfigurationSyncRequest rows={rows} onSubmitted={onSubmitted} />);
 
     await user.type(screen.getByLabelText("Vercel project ID"), "prj_odeiquant_preview");
-    await user.click(screen.getByLabelText("API_KEY"));
+    await user.click(screen.getByRole("checkbox", { name: /API_KEY/ }));
     await user.type(
       screen.getByLabelText("Change reason"),
       "Synchronize the preview API key after its rotation.",
@@ -80,8 +80,8 @@ describe("ConfigurationSyncRequest", () => {
     render(<ConfigurationSyncRequest rows={rows} onSubmitted={vi.fn()} />);
     await user.click(screen.getByLabelText("API_KEY"));
     await user.selectOptions(screen.getByLabelText("Target environment"), "development");
-    expect(screen.queryByLabelText("API_KEY")).not.toBeInTheDocument();
-    expect(screen.getByLabelText("PUBLIC_ORIGIN")).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: /API_KEY/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: /PUBLIC_ORIGIN/ })).toBeInTheDocument();
     expect(screen.getByText("0 selected")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Submit for independent approval" })).toBeDisabled();
   });
