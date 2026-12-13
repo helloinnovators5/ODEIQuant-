@@ -126,5 +126,4 @@ describe("RoleDashboard", () => {
     expect(screen.getByText("Blocked")).toBeInTheDocument();
     expect(screen.getByText("In review")).toBeInTheDocument();
   });
-
 });
