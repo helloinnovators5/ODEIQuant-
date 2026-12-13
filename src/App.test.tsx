@@ -643,14 +643,14 @@ describe("Role dashboards and menus", () => {
     await user.click(sidebarNav().getByRole("button", { name: /Module registry/ }));
     await user.click(screen.getByRole("button", { name: /Open OQ-07/ }));
 
-    expect(screen.getByRole("heading", { name: "Live workbench" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Deterministic workbench" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Calculate indicators" })).toBeInTheDocument();
 
     // OQ-16 needs a provider to trade, but its contract still answers from supplied inputs.
     await user.click(screen.getByRole("button", { name: /Back to registry/ }));
     await user.click(screen.getByRole("button", { name: /Open OQ-16/ }));
 
-    expect(screen.getByRole("heading", { name: "Live workbench" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Deterministic workbench" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Resolve mode" })).toBeInTheDocument();
   });
 });
