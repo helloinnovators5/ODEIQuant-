@@ -441,6 +441,8 @@ function App() {
       setEnvironmentVariables(null);
       setDemoDataSnapshot(null);
       setChangeRequests(null);
+      setServerPermissionKeys(null);
+      setRole(readRole());
       setApiState("disconnected");
       setAdminRefreshing(false);
       return;
@@ -454,13 +456,24 @@ function App() {
       setEnvironmentVariables(null);
       setDemoDataSnapshot(null);
       setChangeRequests(null);
+      setServerPermissionKeys(null);
     };
 
     setApiState("checking");
     setAdminRefreshing(true);
     try {
-      const [moduleResponse, dashboard] = await Promise.all([getAdminModules(), getDashboardSnapshot()]);
+      const [moduleResponse, dashboard, permissionSnapshot] = await Promise.all([
+        getAdminModules(),
+        getDashboardSnapshot(),
+        getAdminPermissions(),
+      ]);
       if (!isCurrent()) return;
+      const validPermissions =
+        Array.isArray(permissionSnapshot.permissionKeys) &&
+        permissionSnapshot.permissionKeys.every(
+          (key) => typeof key === "string" && /^[a-z][a-z0-9:_-]{1,127}$/.test(key),
+        ) &&
+        new Set(permissionSnapshot.permissionKeys).size === permissionSnapshot.permissionKeys.length;
 
       const ids: AdminModule["id"][] = moduleResponse.items.map((item) => item.id);
       const validRegistry =
@@ -479,7 +492,12 @@ function App() {
         dashboard.remaining === dashboard.totalModules - dashboard.verifiedBuilt &&
         dashboard.completionPercent === Math.round((dashboard.verifiedBuilt / dashboard.totalModules) * 100);
 
-      if (!validRegistry || !validDashboard || dashboard.source !== "authoritative-registry") {
+      if (
+        !validRegistry ||
+        !validDashboard ||
+        !validPermissions ||
+        dashboard.source !== "authoritative-registry"
+      ) {
         setApiState("disconnected");
         clearAdminSnapshots();
         return;
@@ -487,6 +505,8 @@ function App() {
 
       setServerModules(moduleResponse.items);
       setDashboardSnapshot(dashboard);
+      setServerPermissionKeys(permissionSnapshot.permissionKeys);
+      setRole(roleFromServerPermissions(permissionSnapshot.permissionKeys));
       setApiState("connected");
 
       const [configurationResult, demoResult, requestsResult] = await Promise.allSettled([
