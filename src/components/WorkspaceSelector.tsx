@@ -102,8 +102,8 @@ export function WorkspaceSelector({ authenticated, onSelected, onRoleChanged }: 
           : current,
       );
       setMessage("Workspace selection was confirmed by the server.");
-      await onSelected();
       onRoleChanged(selected.role);
+      await onSelected();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Workspace selection failed.");
     } finally {
