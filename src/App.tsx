@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ModuleScreen } from "./components/ModuleScreen";
 import { RoleDashboard } from "./components/RoleDashboard";
 import { Tabs } from "./components/Tabs";
@@ -22,6 +22,8 @@ import { getModuleSummary } from "./lib/moduleSummary";
 import {
   getAdminModules,
   getDashboardSnapshot,
+  getPlatformHealth,
+  type PlatformHealthSnapshot,
   getEnvironmentVariableMetadata,
   getDemoDataSnapshot,
   getChangeRequests,
@@ -199,6 +201,8 @@ function App() {
   const [demoDataSnapshot, setDemoDataSnapshot] = useState<DemoDataSnapshot | null>(null);
   const [changeRequests, setChangeRequests] = useState<ChangeRequestSummary[] | null>(null);
   const [apiState, setApiState] = useState<"checking" | "connected" | "disconnected">("checking");
+  const [platformHealth, setPlatformHealth] = useState<PlatformHealthSnapshot | null>(null);
+  const [healthLoading, setHealthLoading] = useState(false);
   const [identityState, setIdentityState] = useState<
     "checking" | "unconfigured" | "signed-out" | "authenticated" | "error"
   >("checking");
@@ -214,6 +218,21 @@ function App() {
   const demoEnabled = demoDataSnapshot?.enabled ?? DEMO_DATA_ENABLED_BY_DEFAULT;
   const demoVisible = demoDataSnapshot?.visible ?? true;
   const demoDatasets = demoDataSnapshot?.datasets ?? DEMO_DATASETS;
+
+  const refreshPlatformHealth = useCallback(async () => {
+    setHealthLoading(true);
+    try {
+      setPlatformHealth(await getPlatformHealth());
+    } catch {
+      setPlatformHealth({ health: "unavailable", readiness: "unavailable" });
+    } finally {
+      setHealthLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshPlatformHealth();
+  }, [refreshPlatformHealth]);
 
   useEffect(() => {
     persistSidebarCollapsed(sidebarCollapsed);
@@ -756,18 +775,44 @@ function App() {
                     <div className="panel-heading">
                       <div>
                         <h2>Control plane health</h2>
-                        <p>Service connection status</p>
+                        <p>Live liveness, dependency readiness and authenticated API status</p>
                       </div>
-                      <span className="health-badge">Not connected</span>
+                      <button
+                        type="button"
+                        className="text-button"
+                        onClick={() => void refreshPlatformHealth()}
+                        disabled={healthLoading}
+                      >
+                        {healthLoading ? "Checking…" : "Refresh health"}
+                      </button>
                     </div>
-                    <HealthRow label="Identity & access" detail="ODEI ID / MFA / RBAC" />
                     <HealthRow
-                      label="Configuration service"
-                      detail="Secret manager and environment inventory"
+                      label="HTTP health endpoint"
+                      detail="GET /v1/health · process liveness"
+                      state={platformHealth?.health === "healthy" ? "healthy" : healthLoading ? "checking" : "unavailable"}
                     />
-                    <HealthRow label="Vercel sync worker" detail="Server-side deployment integration" />
-                    <HealthRow label="Demo data service" detail="Isolated synthetic datasets" />
-                    <HealthRow label="Audit & evidence" detail="Immutable administrative event trail" />
+                    <HealthRow
+                      label="Platform readiness"
+                      detail="GET /v1/ready · authentication, authorization, registry, audit and dependencies"
+                      state={
+                        platformHealth?.readiness === "ready"
+                          ? "healthy"
+                          : platformHealth?.readiness === "not-ready"
+                            ? "not-ready"
+                            : healthLoading
+                              ? "checking"
+                              : "unavailable"
+                      }
+                    />
+                    <HealthRow
+                      label="Authenticated admin API"
+                      detail="Module registry and dashboard endpoints"
+                      state={apiState === "connected" ? "healthy" : apiState === "checking" ? "checking" : "unavailable"}
+                    />
+                    <p className="detail-note">
+                      Liveness does not mean the platform is ready. A not-ready result keeps administrative
+                      operations unavailable until required services and audit dependencies recover.
+                    </p>
                   </div>
                 ),
                 readiness: (
@@ -1380,15 +1425,31 @@ function Milestone({ title, detail, state }: { title: string; detail: string; st
     </div>
   );
 }
-function HealthRow({ label, detail }: { label: string; detail: string }) {
+function HealthRow({
+  label,
+  detail,
+  state,
+}: {
+  label: string;
+  detail: string;
+  state: "healthy" | "not-ready" | "unavailable" | "checking";
+}) {
+  const statusLabel = {
+    healthy: "Healthy",
+    "not-ready": "Not ready",
+    unavailable: "Unavailable",
+    checking: "Checking",
+  }[state];
+  const tone = state === "healthy" ? "green" : state === "not-ready" ? "amber" : "muted";
+
   return (
     <div className="health-row">
       <div>
         <strong>{label}</strong>
         <small>{detail}</small>
       </div>
-      <span className="service-off">
-        <i /> Offline
+      <span className={`status-pill ${tone}`}>
+        <i /> {statusLabel}
       </span>
     </div>
   );
