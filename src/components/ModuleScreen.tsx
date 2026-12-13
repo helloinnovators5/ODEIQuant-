@@ -55,6 +55,16 @@ function formatObservation(value: ObservationValue): string {
   return Array.isArray(value) ? value.join(", ") : String(value);
 }
 
+function trustedEvidenceUrl(reference: string): string | null {
+  try {
+    const url = new URL(reference);
+    if (url.protocol !== "https:" || url.username || url.password) return null;
+    return url.href;
+  } catch {
+    return null;
+  }
+}
+
 function SelfCheckPill({ status }: { status: ModuleReport["selfCheck"]["status"] }) {
   const tone = status === "pass" ? "green" : status === "fail" ? "red" : "muted";
   const label = status === "pass" ? "Passing" : status === "fail" ? "Failing" : "Not registered";
@@ -147,15 +157,24 @@ export function ModuleScreen({
           </dl>
           {serverModule.evidence && serverModule.evidence.length > 0 ? (
             <ul className="module-evidence-list" aria-label="Recorded acceptance evidence">
-              {serverModule.evidence.map((item) => (
-                <li key={`${item.kind}:${item.reference}:${item.recordedAt}`}>
-                  <div>
-                    <strong>{item.kind.replaceAll("_", " ")}</strong>
-                    <small>{new Date(item.recordedAt).toLocaleString()}</small>
-                  </div>
-                  <code>{item.reference}</code>
-                </li>
-              ))}
+              {serverModule.evidence.map((item) => {
+                const evidenceUrl = trustedEvidenceUrl(item.reference);
+                return (
+                  <li key={`${item.kind}:${item.reference}:${item.recordedAt}`}>
+                    <div>
+                      <strong>{item.kind.replaceAll("_", " ")}</strong>
+                      <small>{new Date(item.recordedAt).toLocaleString()}</small>
+                    </div>
+                    {evidenceUrl ? (
+                      <a href={evidenceUrl} target="_blank" rel="noopener noreferrer">
+                        {item.reference}
+                      </a>
+                    ) : (
+                      <code>{item.reference}</code>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           ) : (
             <p className="detail-note">
