@@ -213,9 +213,7 @@ export const requestConfigurationVariableChange = (
   if (!/^[A-Z][A-Z0-9_]{1,127}$/.test(request.variableName)) {
     throw new Error("Variable names must use uppercase letters, numbers and underscores.");
   }
-  if (
-    !/^(secret|kms|vault):\/\/[A-Za-z0-9][A-Za-z0-9._:/-]{0,449}$/.test(request.secretReference)
-  ) {
+  if (!/^(secret|kms|vault):\/\/[A-Za-z0-9][A-Za-z0-9._:/-]{0,449}$/.test(request.secretReference)) {
     throw new Error("Only an opaque secret-manager reference is accepted.");
   }
   return apiRequest<AdminOperation>("/v1/admin/configuration/variable-requests", {
