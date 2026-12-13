@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ModuleScreen } from "./components/ModuleScreen";
 import { ApprovalQueue } from "./components/ApprovalQueue";
+import { DemoDataControls } from "./components/DemoDataControls";
 import { WorkspaceSelector } from "./components/WorkspaceSelector";
 import { RoleDashboard } from "./components/RoleDashboard";
 import { Tabs } from "./components/Tabs";
@@ -1398,7 +1399,7 @@ function App() {
                 </strong>
                 <p>
                   {demoDataSnapshot
-                    ? "The state below comes from the authenticated demo-data service. Dataset lifecycle changes remain locked until the complete audited mutation workflow is implemented and verified."
+                    ? "The state below comes from the authenticated demo-data service. Enable, disable, show, hide and confirmed removal are recorded through audited server operations. Seed and reset remain unavailable until a fixture provider is configured."
                     : "The bundle contains labelled synthetic dataset metadata for this MAC preview only. It is not seeded into module engines or tenant workspaces, and it does not mean global demo data is enabled. Lifecycle controls remain locked until the governed service is operational."}
                 </p>
               </div>
@@ -1435,7 +1436,7 @@ function App() {
                       <div className="panel-heading">
                         <div>
                           <h2>Registered synthetic datasets</h2>
-                          <p>Read-only inventory, managed in MAC; lifecycle operations remain locked.</p>
+                          <p>Authoritative synthetic dataset inventory; lifecycle operations are managed through MAC.</p>
                         </div>
                         <span className="subtle-tag">{demoDatasets.length} datasets</span>
                       </div>
@@ -1455,28 +1456,18 @@ function App() {
                       <div className="panel-heading">
                         <div>
                           <h2>Governance controls · MAC</h2>
-                          <p>Managed only here; every action must be permission-checked and audit logged.</p>
+                          <p>Server-authorized, CSRF-protected and audit-logged synthetic dataset operations.</p>
                         </div>
-                        <span className="subtle-tag">Locked</span>
+                        <span className="subtle-tag">{demoDataSnapshot ? "Connected" : "Unavailable"}</span>
                       </div>
-                      <div className="control-list">
-                        <ControlRow
-                          title="Turn ON / Turn OFF"
-                          detail="Enable or disable demo data for an approved scope."
-                        />
-                        <ControlRow
-                          title="Hide / Show"
-                          detail="Control demo data visibility without deleting datasets."
-                        />
-                        <ControlRow
-                          title="Seed / Reset"
-                          detail="Create or restore approved synthetic test fixtures."
-                        />
-                        <ControlRow
-                          title="Remove"
-                          detail="Permanently remove a dataset after confirmation and audit."
-                        />
-                      </div>
+                      {demoDataSnapshot ? (
+                        <DemoDataControls rows={demoDatasets} onChanged={refreshAdminData} />
+                      ) : (
+                        <div className="empty-state compact">
+                          <strong>Demo-data controls unavailable</strong>
+                          <p>Connect the authenticated demo-data service before attempting lifecycle changes.</p>
+                        </div>
+                      )}
                     </div>
                     <div className="panel security-panel">
                       <strong>Isolation requirement</strong>
@@ -1585,50 +1576,6 @@ function HealthRow({
       <span className={`status-pill ${tone}`} aria-live="polite">
         <i /> {statusLabel}
       </span>
-    </div>
-  );
-}
-function ControlRow({ title, detail }: { title: string; detail: string }) {
-  return (
-    <div className="control-row">
-      <div>
-        <strong>{title}</strong>
-        <small>{detail}</small>
-      </div>
-      <span className="locked-label">
-        LOCKED <span>⌑</span>
-      </span>
-    </div>
-  );
-}
-function EnvironmentTable({ rows }: { rows: EnvironmentVariableMetadata[] }) {
-  return (
-    <div className="table-scroll">
-      <table>
-        <thead>
-          <tr>
-            <th>VARIABLE</th>
-            <th>CLASSIFICATION</th>
-            <th>SCOPE / ENVIRONMENT</th>
-            <th>SYNC STATE</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((item) => (
-            <tr key={`${item.name}:${item.scope}:${item.environment}`}>
-              <td>
-                <span className="module-id">{item.name}</span>
-                <strong>Opaque reference</strong>
-              </td>
-              <td>{item.classification}</td>
-              <td>
-                {item.scope} · {item.environment}
-              </td>
-              <td>{item.syncState}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
     </div>
   );
 }
