@@ -710,7 +710,7 @@ function App() {
               <div className="user-copy">
                 <strong>{identityLabel}</strong>
                 <small>
-                  {role.label} · {identityState === "authenticated" ? "server-enforced" : "access unverified"}
+                  {role.label} · UI preview only
                 </small>
               </div>
               <span className="chevron">⋯</span>
