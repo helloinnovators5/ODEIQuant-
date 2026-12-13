@@ -1,5 +1,5 @@
 import { InMemoryWebStorage, UserManager, WebStorageStateStore, type User } from "oidc-client-ts";
-import { apiRequest, setApiAccessTokenProvider } from "./api";
+import { ApiError, apiRequest, setApiAccessTokenProvider } from "./api";
 
 export interface IdentityConfiguration {
   authority: string;
@@ -299,7 +299,11 @@ export function createServerSessionIdentityClient(options: ServerSessionIdentity
     },
 
     async signOut(): Promise<void> {
-      await request("/v1/auth/logout", { method: "POST" });
+      try {
+        await request("/v1/auth/logout", { method: "POST" });
+      } catch (error) {
+        if (!(error instanceof ApiError && error.status === 401)) throw error;
+      }
       setApiAccessTokenProvider(null);
       redirect("/");
     },
