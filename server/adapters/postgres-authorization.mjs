@@ -8,7 +8,7 @@ export function createPostgresAuthorizer(pool) {
     throw new Error("A PostgreSQL pool with connect() is required.");
   }
 
-  return async function authorize(principal, permissionKey) {
+  const authorize = async function authorize(principal, permissionKey) {
     const subject = principal?.subject;
     if (
       typeof subject !== "string" ||
@@ -46,4 +46,46 @@ export function createPostgresAuthorizer(pool) {
       client?.release();
     }
   };
+
+  authorize.listPermissions = async function listPermissions(principal) {
+    const subject = principal?.subject;
+    if (
+      typeof subject !== "string" ||
+      subject.length < 1 ||
+      subject.length > 255 ||
+      /[\u0000-\u001f\u007f]/.test(subject)
+    ) {
+      return Object.freeze([]);
+    }
+
+    let client;
+    try {
+      client = await pool.connect();
+      const result = await client.query(
+        `SELECT DISTINCT permission.permission_key
+           FROM control_plane.admin_users AS admin
+           INNER JOIN control_plane.role_assignments AS assignment
+             ON assignment.user_id = admin.id
+           INNER JOIN control_plane.role_permissions AS role_permission
+             ON role_permission.role_id = assignment.role_id
+           INNER JOIN control_plane.permissions AS permission
+             ON permission.id = role_permission.permission_id
+          WHERE admin.external_subject = $1
+            AND admin.active = TRUE
+          ORDER BY permission.permission_key`,
+        [subject],
+      );
+      const permissionKeys = result.rows.map((row) => row.permission_key);
+      if (permissionKeys.some((key) => typeof key !== "string" || !/^[a-z][a-z0-9:_-]{1,127}$/.test(key))) {
+        throw new Error("Administrative permission catalog result is invalid.");
+      }
+      return Object.freeze([...new Set(permissionKeys)]);
+    } catch {
+      throw new Error("Administrative permission lookup failed.");
+    } finally {
+      client?.release();
+    }
+  };
+
+  return authorize;
 }

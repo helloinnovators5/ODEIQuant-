@@ -23,6 +23,7 @@ const JOINED_MODULES_PATH = "/v1/module-reports";
  */
 const WORKBENCH_PATH = "/v1/workbench";
 const ADMIN_USER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const PERMISSIONS_PATH = "/v1/admin/permissions";
 const CONFIGURATION_PATH = "/v1/admin/configuration/variables";
 const CONFIGURATION_SYNC_PATH = "/v1/admin/configuration/sync-requests";
 const DEMO_DATA_PATH = "/v1/admin/demo-data";
@@ -44,6 +45,7 @@ const ADMIN_SESSION_COOKIE = "__Host-odei_admin_session";
 const ADMIN_PATHS = new Set([
   "/v1/admin/dashboard",
   "/v1/admin/modules",
+  PERMISSIONS_PATH,
   CONFIGURATION_PATH,
   CONFIGURATION_SYNC_PATH,
   DEMO_DATA_PATH,
@@ -1965,17 +1967,19 @@ export function createAdminServer({
     }
 
     const requiredPermission =
-      pathname === CONFIGURATION_SYNC_PATH
-        ? "admin:configuration:sync"
-        : pathname === CONFIGURATION_PATH
-          ? "admin:configuration:read"
-          : pathname === DEMO_DATA_PATH
-            ? "admin:demo-data:read"
-            : pathname === DEMO_DATA_OPERATIONS_PATH
-              ? "admin:demo-data:manage"
-              : pathname === CHANGE_REQUESTS_PATH
-                ? "admin:change_request:read"
-                : "admin:read";
+      pathname === PERMISSIONS_PATH
+        ? "admin:read"
+        : pathname === CONFIGURATION_SYNC_PATH
+          ? "admin:configuration:sync"
+          : pathname === CONFIGURATION_PATH
+            ? "admin:configuration:read"
+            : pathname === DEMO_DATA_PATH
+              ? "admin:demo-data:read"
+              : pathname === DEMO_DATA_OPERATIONS_PATH
+                ? "admin:demo-data:manage"
+                : pathname === CHANGE_REQUESTS_PATH
+                  ? "admin:change_request:read"
+                  : "admin:read";
     let permitted = false;
     try {
       permitted = await authorize(principal, requiredPermission);
@@ -2028,6 +2032,70 @@ export function createAdminServer({
         requestId,
         corsHeaders,
       );
+      return;
+    }
+
+    if (pathname === PERMISSIONS_PATH) {
+      if (typeof authorize.listPermissions !== "function") {
+        sendJson(
+          response,
+          503,
+          {
+            error: {
+              code: "AUTHORIZATION_UNAVAILABLE",
+              message: "Administrative permission discovery is unavailable.",
+            },
+          },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+      let permissionKeys;
+      try {
+        permissionKeys = await authorize.listPermissions(principal);
+      } catch {
+        const recorded = await recordAdminAttempt(
+          auditWriter,
+          principal,
+          pathname,
+          requestId,
+          "admin.permissions.read_failed",
+          "failure",
+          {},
+        );
+        if (!recorded) {
+          auditUnavailable(response, requestId, corsHeaders);
+          return;
+        }
+        sendJson(
+          response,
+          503,
+          {
+            error: {
+              code: "AUTHORIZATION_UNAVAILABLE",
+              message: "Administrative permission discovery is unavailable.",
+            },
+          },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+      const recorded = await recordAdminAttempt(
+        auditWriter,
+        principal,
+        pathname,
+        requestId,
+        "admin.permissions.read",
+        "success",
+        { permissionCount: permissionKeys.length },
+      );
+      if (!recorded) {
+        auditUnavailable(response, requestId, corsHeaders);
+        return;
+      }
+      sendJson(response, 200, { permissionKeys }, requestId, corsHeaders);
       return;
     }
 

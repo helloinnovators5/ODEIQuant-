@@ -26,6 +26,7 @@ import { getModuleSummary } from "./lib/moduleSummary";
 import { summarizeConfiguration } from "./lib/configurationSummary";
 import {
   getAdminModules,
+  getAdminPermissions,
   getDashboardSnapshot,
   getPlatformHealth,
   type PlatformHealthSnapshot,
@@ -40,6 +41,7 @@ import {
 } from "./lib/adminApi";
 import { createIdentityClient, inspectIdentityConfiguration } from "./lib/identity";
 import { buildAppRoute, parseAppRoute } from "./lib/routes";
+import { hasPageAccess, roleFromServerPermissions } from "./lib/serverPermissions";
 
 type Page = DestinationId;
 
@@ -195,10 +197,11 @@ function persistRole(id: string): void {
 
 function App() {
   const [role, setRole] = useState<UserRole>(readRole);
+  const [serverPermissionKeys, setServerPermissionKeys] = useState<string[] | null>(null);
   const [route, setRoute] = useState(() => {
     const candidate = parseAppRoute(window.location.hash);
     const destination = destinationById(candidate.page);
-    return destination && role.permissions.includes(destination.permission)
+    return destination && hasPageAccess(destination.id, role, false, null)
       ? candidate
       : { page: "dashboard" as Page, moduleId: null };
   });
@@ -254,7 +257,8 @@ function App() {
       const candidate = parseAppRoute(window.location.hash);
       const destination = destinationById(candidate.page);
       const nextRoute =
-        destination && role.permissions.includes(destination.permission)
+        destination &&
+        hasPageAccess(candidate.page, role, identityState === "authenticated", serverPermissionKeys)
           ? candidate
           : { page: "dashboard" as Page, moduleId: null };
       setRoute(nextRoute);
@@ -277,7 +281,7 @@ function App() {
       window.removeEventListener("popstate", syncRoute);
       window.removeEventListener("hashchange", syncRoute);
     };
-  }, [role]);
+  }, [role, identityState, serverPermissionKeys]);
 
   useEffect(() => {
     persistSidebarCollapsed(sidebarCollapsed);
@@ -373,12 +377,16 @@ function App() {
         } else {
           setIdentityLabel("Platform Admin");
           setIdentityState("signed-out");
+          setServerPermissionKeys(null);
+          setRole(readRole());
           setApiState("disconnected");
         }
       })
       .catch(() => {
         if (!active) return;
         setIdentityState("error");
+        setServerPermissionKeys(null);
+        setRole(readRole());
         setIdentityError("OIDC sign-in could not be completed. Check the identity provider configuration.");
         setApiState("disconnected");
       });
@@ -395,6 +403,8 @@ function App() {
       setEnvironmentVariables(null);
       setDemoDataSnapshot(null);
       setChangeRequests(null);
+      setServerPermissionKeys(null);
+      setRole(readRole());
       setApiState("disconnected");
       setAdminRefreshing(false);
       return;
@@ -408,13 +418,25 @@ function App() {
       setEnvironmentVariables(null);
       setDemoDataSnapshot(null);
       setChangeRequests(null);
+      setServerPermissionKeys(null);
+      setRole(readRole());
     };
 
     setApiState("checking");
     setAdminRefreshing(true);
     try {
-      const [moduleResponse, dashboard] = await Promise.all([getAdminModules(), getDashboardSnapshot()]);
+      const [moduleResponse, dashboard, permissionSnapshot] = await Promise.all([
+        getAdminModules(),
+        getDashboardSnapshot(),
+        getAdminPermissions(),
+      ]);
       if (!isCurrent()) return;
+      const validPermissions =
+        Array.isArray(permissionSnapshot.permissionKeys) &&
+        permissionSnapshot.permissionKeys.every(
+          (key) => typeof key === "string" && /^[a-z][a-z0-9:_-]{1,127}$/.test(key),
+        ) &&
+        new Set(permissionSnapshot.permissionKeys).size === permissionSnapshot.permissionKeys.length;
 
       const ids: AdminModule["id"][] = moduleResponse.items.map((item) => item.id);
       const validRegistry =
@@ -433,7 +455,12 @@ function App() {
         dashboard.remaining === dashboard.totalModules - dashboard.verifiedBuilt &&
         dashboard.completionPercent === Math.round((dashboard.verifiedBuilt / dashboard.totalModules) * 100);
 
-      if (!validRegistry || !validDashboard || dashboard.source !== "authoritative-registry") {
+      if (
+        !validRegistry ||
+        !validDashboard ||
+        !validPermissions ||
+        dashboard.source !== "authoritative-registry"
+      ) {
         setApiState("disconnected");
         clearAdminSnapshots();
         return;
@@ -441,6 +468,8 @@ function App() {
 
       setServerModules(moduleResponse.items);
       setDashboardSnapshot(dashboard);
+      setServerPermissionKeys(permissionSnapshot.permissionKeys);
+      setRole(roleFromServerPermissions(permissionSnapshot.permissionKeys));
       setApiState("connected");
 
       const [configurationResult, demoResult, requestsResult] = await Promise.allSettled([
@@ -608,7 +637,9 @@ function App() {
 
   // The sidebar is the menu this role holds. Filtering here is a convenience, not a control: the
   // API enforces the same grants, so a destination a role cannot use is never offered at all.
-  const nav = DESTINATIONS.filter((item) => role.permissions.includes(item.permission));
+  const nav = DESTINATIONS.filter((item) =>
+    hasPageAccess(item.id, role, identityState === "authenticated", serverPermissionKeys),
+  );
 
   // The first MAC destination the role can open is where the menu labels the group, so a role
   // without approvals still sees configuration and demo data grouped under MAC.
@@ -632,6 +663,7 @@ function App() {
   // A role switch must not strand the console on a page the new role cannot open; the dashboard is
   // the one destination every category holds.
   const changeRole = (id: string) => {
+    if (identityState === "authenticated") return;
     const next = roleById(id);
     if (!next) return;
     setRole(next);
@@ -711,7 +743,13 @@ function App() {
               <div className="avatar">OA</div>
               <div className="user-copy">
                 <strong>{identityLabel}</strong>
-                <small>{role.label} · UI preview only</small>
+                <small>
+                  {identityState === "authenticated"
+                    ? serverPermissionKeys
+                      ? `${role.label} · server-assigned permissions`
+                      : "Loading server permissions"
+                    : `${role.label} · UI preview only`}
+                </small>
               </div>
               <span className="chevron">⋯</span>
             </div>
@@ -734,21 +772,27 @@ function App() {
             ODEI Quant <span>/</span> {pageLabel}
           </div>
           <div className="topbar-right">
-            <label className="role-switcher">
-              <span>ROLE PREVIEW</span>
-              <select
-                value={role.id}
-                onChange={(event) => changeRole(event.target.value)}
-                aria-label="Role preview (local UI only)"
-                title="Local UI preview only; server-side authorization is authoritative."
-              >
-                {USER_ROLES.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+            {identityState === "authenticated" ? (
+              <span className="server-role-label" title="Server-assigned role">
+                {serverPermissionKeys ? role.label : "Loading permissions"}
+              </span>
+            ) : (
+              <label className="role-switcher">
+                <span>ROLE PREVIEW</span>
+                <select
+                  value={role.id}
+                  onChange={(event) => changeRole(event.target.value)}
+                  aria-label="Role preview (local UI only)"
+                  title="Local UI preview only; server-side authorization is authoritative."
+                >
+                  {USER_ROLES.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <span className="environment-pill">
               <i /> DEVELOPMENT
             </span>

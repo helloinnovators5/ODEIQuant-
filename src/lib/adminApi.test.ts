@@ -7,6 +7,7 @@ vi.mock("./api", () => ({
 
 import {
   getAdminModules,
+  getAdminPermissions,
   getPlatformHealth,
   getEnvironmentVariableMetadata,
   getDemoDataSnapshot,
@@ -54,6 +55,17 @@ describe("administrative API contract client", () => {
       readiness: "unavailable",
     });
     expect(mockedApiRequest).toHaveBeenCalledOnce();
+  });
+
+  it("reads authoritative role grants from the admin permission endpoint", async () => {
+    mockedApiRequest.mockResolvedValueOnce({
+      permissionKeys: ["admin:read", "admin:configuration:read"],
+    } as never);
+
+    await expect(getAdminPermissions()).resolves.toEqual({
+      permissionKeys: ["admin:read", "admin:configuration:read"],
+    });
+    expect(mockedApiRequest).toHaveBeenCalledWith("/v1/admin/permissions");
   });
 
   it("encodes module filters as query parameters", () => {

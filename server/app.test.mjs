@@ -63,6 +63,36 @@ describe("administrative HTTP foundation", () => {
     expect((await response.json()).error.code).toBe("METHOD_NOT_ALLOWED");
   });
 
+  it("returns the authenticated administrator's database-assigned permission snapshot", async () => {
+    const principal = { subject: "oidc|verified-admin" };
+    const authorize = async (_principal, permission) => permission === "admin:read";
+    authorize.listPermissions = vi.fn(async (authenticatedPrincipal) => {
+      expect(authenticatedPrincipal).toBe(principal);
+      return ["module:read", "research:run", "config:write"];
+    });
+    await start({ authenticate: async () => principal, authorize });
+
+    const response = await fetch(`${baseUrl}/v1/admin/permissions`);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      permissionKeys: ["module:read", "research:run", "config:write"],
+    });
+    expect(authorize.listPermissions).toHaveBeenCalledOnce();
+  });
+
+  it("denies permission snapshots to principals without module-read access", async () => {
+    const authorize = async () => false;
+    authorize.listPermissions = vi.fn(async () => ["module:read"]);
+    await start({
+      authenticate: async () => ({ subject: "oidc|unprivileged" }),
+      authorize,
+    });
+
+    const response = await fetch(`${baseUrl}/v1/admin/permissions`);
+    expect(response.status).toBe(403);
+    expect(authorize.listPermissions).not.toHaveBeenCalled();
+  });
+
   it("serves a minimal public liveness response with security headers and request correlation", async () => {
     await start();
     const response = await fetch(`${baseUrl}/v1/health`);
