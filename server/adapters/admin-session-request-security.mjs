@@ -184,7 +184,13 @@ export function createAdminSessionRequestSecurity({
           item.workspaceName.trim().length < 1 ||
           item.workspaceName.length > 160 ||
           typeof item.role !== "string" ||
-          !["tenant_owner", "tenant_admin", "workspace_admin", "workspace_member", "workspace_viewer"].includes(item.role)
+          ![
+            "tenant_owner",
+            "tenant_admin",
+            "workspace_admin",
+            "workspace_member",
+            "workspace_viewer",
+          ].includes(item.role)
         ) {
           throw new Error("Workspace discovery item is invalid.");
         }
@@ -241,5 +247,11 @@ export function createAdminSessionRequestSecurity({
     }
   }
 
-  return Object.freeze({ authenticate, verifyMutationCsrf, revokeCurrentSession, listWorkspaces, selectWorkspace });
+  return Object.freeze({
+    authenticate,
+    verifyMutationCsrf,
+    revokeCurrentSession,
+    listWorkspaces,
+    selectWorkspace,
+  });
 }
