@@ -92,8 +92,8 @@ describe("PostgreSQL session-bound workspace selection", () => {
   it("returns a stable next cursor when another workspace page exists", async () => {
     const rows = Array.from({ length: 101 }, (_, index) => ({
       ...membership,
-      workspace_id: "00000000-0000-4000-8000-" + String(index + 1).padStart(12, "0"),
-      membership_id: "10000000-0000-4000-8000-" + String(index + 1).padStart(12, "0"),
+      workspace_id: `00000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
+      membership_id: `10000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
     }));
     const mock = createPool({ membershipRows: rows });
     const service = createPostgresAdminSessionWorkspaceService(mock.pool);
