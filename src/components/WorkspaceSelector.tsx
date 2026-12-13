@@ -55,10 +55,7 @@ export function WorkspaceSelector({ authenticated, onSelected }: WorkspaceSelect
       setSnapshot((current) => {
         if (!current) return nextPage;
         const knownIds = new Set(current.items.map((item) => item.workspaceId));
-        const items = [
-          ...current.items,
-          ...nextPage.items.filter((item) => !knownIds.has(item.workspaceId)),
-        ];
+        const items = [...current.items, ...nextPage.items.filter((item) => !knownIds.has(item.workspaceId))];
         return {
           ...nextPage,
           items,
