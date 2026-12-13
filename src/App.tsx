@@ -709,9 +709,7 @@ function App() {
               <div className="avatar">OA</div>
               <div className="user-copy">
                 <strong>{identityLabel}</strong>
-                <small>
-                  {role.label} · UI preview only
-                </small>
+                <small>{role.label} · UI preview only</small>
               </div>
               <span className="chevron">⋯</span>
             </div>
