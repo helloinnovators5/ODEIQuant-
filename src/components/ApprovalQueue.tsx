@@ -74,11 +74,11 @@ export function ApprovalQueue({
     <div className="approval-workflows">
       {canCreate && (
         <div className="panel">
-        <div className="panel-heading">
-          <div>
-            <h2>Submit a governed change request</h2>
-            <p>Requests are recorded for independent review. Submission never executes the operation.</p>
-          </div>
+          <div className="panel-heading">
+            <div>
+              <h2>Submit a governed change request</h2>
+              <p>Requests are recorded for independent review. Submission never executes the operation.</p>
+            </div>
         </div>
         <div className="form-grid">
           <label>
@@ -134,93 +134,93 @@ export function ApprovalQueue({
 
       {canRead && rows !== null ? (
         <div className="table-scroll">
-        <table>
-          <thead>
-            <tr>
-              <th>REQUEST</th>
-              <th>OPERATION</th>
-              <th>TARGET</th>
-              <th>STATE</th>
-              <th>APPROVALS</th>
-              <th>GOVERNANCE ACTION</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((item) => {
-              const reason = reasons[item.id] ?? "";
-              const pending = item.state === "awaiting-approval";
-              return (
-                <tr key={item.id}>
-                  <td>
-                    <span className="module-id">{item.id}</span>
-                    <strong>{item.changeReason}</strong>
-                    <small>{new Date(item.createdAt).toLocaleString()}</small>
-                  </td>
-                  <td>{item.operation}</td>
-                  <td>{item.targetReference}</td>
-                  <td>{item.state}</td>
-                  <td>{item.approvalCount}</td>
-                  <td>
-                    {pending ? (
-                      <div className="approval-row-actions">
-                        <label>
-                          Decision / cancellation reason
-                          <input
-                            aria-label={`Reason for request ${item.id}`}
-                            value={reason}
-                            maxLength={500}
-                            onChange={(event) =>
-                              setReasons((current) => ({ ...current, [item.id]: event.target.value }))
-                            }
-                            placeholder="Explain this decision"
-                          />
-                        </label>
-                        <div className="panel-actions">
-                          {canDecide && (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  void run(item.id, () => decideChangeRequest(item.id, "approved", reason))
-                                }
-                                disabled={busy !== null || reason.trim().length < 3}
-                              >
-                                {busy === item.id ? "Working…" : "Approve"}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  void run(item.id, () => decideChangeRequest(item.id, "rejected", reason))
-                                }
-                                disabled={busy !== null || reason.trim().length < 3}
-                              >
-                                Reject
-                              </button>
-                            </>
-                          )}
-                          {canCancel && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                void run(`${item.id}:cancel`, () => cancelChangeRequest(item.id, reason))
+          <table>
+            <thead>
+              <tr>
+                <th>REQUEST</th>
+                <th>OPERATION</th>
+                <th>TARGET</th>
+                <th>STATE</th>
+                <th>APPROVALS</th>
+                <th>GOVERNANCE ACTION</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((item) => {
+                const reason = reasons[item.id] ?? "";
+                const pending = item.state === "awaiting-approval";
+                return (
+                  <tr key={item.id}>
+                    <td>
+                      <span className="module-id">{item.id}</span>
+                      <strong>{item.changeReason}</strong>
+                      <small>{new Date(item.createdAt).toLocaleString()}</small>
+                    </td>
+                    <td>{item.operation}</td>
+                    <td>{item.targetReference}</td>
+                    <td>{item.state}</td>
+                    <td>{item.approvalCount}</td>
+                    <td>
+                      {pending ? (
+                        <div className="approval-row-actions">
+                          <label>
+                            Decision / cancellation reason
+                            <input
+                              aria-label={`Reason for request ${item.id}`}
+                              value={reason}
+                              maxLength={500}
+                              onChange={(event) =>
+                                setReasons((current) => ({ ...current, [item.id]: event.target.value }))
                               }
-                              disabled={busy !== null || reason.trim().length < 3}
-                            >
-                              Cancel
-                            </button>
-                          )}
-                          {!canDecide && !canCancel && <span>Read-only: no decision or cancellation grant.</span>}
+                              placeholder="Explain this decision"
+                            />
+                          </label>
+                          <div className="panel-actions">
+                            {canDecide && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    void run(item.id, () => decideChangeRequest(item.id, "approved", reason))
+                                  }
+                                  disabled={busy !== null || reason.trim().length < 3}
+                                >
+                                  {busy === item.id ? "Working…" : "Approve"}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    void run(item.id, () => decideChangeRequest(item.id, "rejected", reason))
+                                  }
+                                  disabled={busy !== null || reason.trim().length < 3}
+                                >
+                                  Reject
+                                </button>
+                              </>
+                            )}
+                            {canCancel && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void run(`${item.id}:cancel`, () => cancelChangeRequest(item.id, reason))
+                                }
+                                disabled={busy !== null || reason.trim().length < 3}
+                              >
+                                Cancel
+                              </button>
+                            )}
+                            {!canDecide && !canCancel && <span>Read-only: no decision or cancellation grant.</span>}
+                          </div>
                         </div>
-                      </div>
-                    ) : (
-                      <span>Terminal / approved state — no further action</span>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+                      ) : (
+                        <span>Terminal / approved state — no further action</span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       ) : (
         <div className="empty-state compact">
