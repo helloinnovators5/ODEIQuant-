@@ -560,7 +560,14 @@ function App() {
     return () => {
       adminRequestGeneration.current += 1;
     };
-  }, [refreshAdminData, identityRefreshRevision]);
+  }, [refreshAdminData]);
+
+  // A successful 401 session revalidation can leave identityState unchanged. This
+  // independent revision effect retries only the read-only snapshot load in that case.
+  useEffect(() => {
+    if (identityRefreshRevision === 0) return;
+    void refreshAdminData();
+  }, [identityRefreshRevision, refreshAdminData]);
 
   const handleIdentityAction = async () => {
     if (!identitySetup.client) return;
