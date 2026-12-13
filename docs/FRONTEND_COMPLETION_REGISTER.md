@@ -1,6 +1,6 @@
 # ODEI Quant — Whole-Frontend Completion Register
 
-**Baseline:** `main` at `5f59d404c882574b673623ba047536db23adc06b`  
+**Baseline:** `main` at `57bb82a644c3bf00c3c9cb3bdfcc88985971ea03`  
 **Scope:** the complete Vite/React/TypeScript frontend, including every OQ-01–OQ-24 screen and the MAC/MAD control-plane surfaces.  
 **Purpose:** an evidence-based work register. This document does not mark a feature complete merely because a screen, route, button, mock, or API contract exists.
 
@@ -15,10 +15,10 @@
 | Module screens | OQ-01 through OQ-24 share evidence and workbench presentation | Screens implemented; module acceptance remains separate |
 | Workbenches | Deterministic request interface, validation, abort-on-unmount and stale-result protection | Frontend lifecycle implemented; engine/provider capability must be evidenced per module |
 | MAD | Delivery overview, totals/status presentation and health surface | UI implemented; authoritative values require authenticated API |
-| MAC | Approval queue, configuration inventory and demo-data controls | Approval submission/decision/cancellation and synthetic dataset enable/disable/show/hide/remove workflows are connected to audited server operations; Vercel sync and fixture seeding/reset remain outstanding |
+| MAC | Approval queue, configuration inventory and demo-data controls | Approval submission/decision/cancellation, synthetic dataset enable/disable/show/hide/remove, and Vercel sync-approval request submission are connected to audited server operations; Vercel execution and fixture seeding/reset remain outstanding |
 | OIDC | Authorization-code flow, PKCE-capable OIDC client configuration, in-memory token store and bearer-token provider | Client foundation implemented; live provider/session acceptance required |
 | Role/workspace UI | Role preview explicitly labelled as local-only; authenticated workspace discovery and selection use live session-bound PostgreSQL memberships | Workspace selection integrated; role preview remains non-authoritative until server role claims are connected |
-| Demo-data preview | Local bundle is explicitly labelled preview-only when no server snapshot exists | Implemented safeguard; lifecycle mutations outstanding |
+| Demo-data preview | Local bundle is explicitly labelled preview-only when no server snapshot exists; authenticated inventory and governed lifecycle controls are used when available | Implemented safeguard |
 | Tests | Vitest/component tests for shell, routes, role menus, navigation, workbench lifecycle and summary logic | Automated unit/component coverage exists; full browser acceptance outstanding |
 
 ## End-to-end integration gates
@@ -34,9 +34,9 @@ The following are not to be represented as operational until the corresponding s
 | FE-05 | Module evidence | Read-only module reports and per-module self-checks exist | Render all report states accurately; link evidence to exact build/test/provider results; distinguish local deterministic checks from production integration |
 | FE-06 | Module workbench | Shared UI calls the workbench API | Verify each of 24 request/response schemas, loading/error/empty states, cancellation and numerical correctness; never label local output as live provider data |
 | FE-07 | MAC environment inventory | Metadata read endpoint exists; values are not exposed | Verify scope filtering, secret-reference masking, target persistence and safe empty/unavailable states |
-| FE-08 | Vercel environment sync | Sync-request endpoint is contract-only; target mappings/worker are not implemented | Implement server-side allowlisted target mapping, approval, idempotency, audit, worker execution and deployment verification; then expose request/status UX |
+| FE-08 | Vercel environment sync | POST `/v1/admin/configuration/sync-requests` now records an audited approval request using opaque secret references, CSRF, idempotency, a dedicated permission and the `VERCEL_ALLOWED_PROJECT_IDS` server allowlist (current PR) | Configure a Vercel API credential and secret resolver; implement the worker that executes approved requests, updates sync/drift state and verifies deployments; add deployed integration and rollback tests. Approval submission is not a Vercel sync |
 | FE-09 | MAC approval lifecycle | Queue read, server-side create/decision/cancel routes, PostgreSQL service and MAC create/approve/reject/cancel UX are integrated (PR #166) | Verify two-person separation of duties, permissions and audit outcomes against the configured identity provider and deployed PostgreSQL service; add request-detail UX if required by operator acceptance |
-| FE-10 | Demo-data lifecycle | PostgreSQL-backed enable/disable/show/hide and confirmed soft-removal are implemented with dedicated permissions, CSRF, idempotency and transactional audit (current PR); seed/reset are deliberately unavailable because no synthetic fixture provider is configured | Connect a real isolated fixture provider for seed/reset; verify operations and removal in deployed integration tests; ensure no tenant/customer/production data is touched |
+| FE-10 | Demo-data lifecycle | PostgreSQL-backed enable/disable/show/hide and confirmed soft-removal are implemented with dedicated permissions, CSRF, idempotency and transactional audit (merged PR #168); seed/reset are deliberately unavailable because no synthetic fixture provider is configured | Connect a real isolated fixture provider for seed/reset; verify operations and removal in deployed integration tests; ensure no tenant/customer/production data is touched |
 | FE-11 | Health/readiness | Public liveness and readiness probes are displayed | Validate real deployment probes, dependency degradation, timeout, retry and recovery states |
 | FE-12 | Accessibility | Semantic roles and accessible labels are covered in component tests | Run axe/WCAG review, keyboard-only workflows, focus management, contrast and screen-reader checks |
 | FE-13 | Responsive/browser QA | Responsive styles and mobile navigation tests exist | Run real-browser tests at supported breakpoints and browsers; verify overflow, dialogs, tables, forms and touch targets |
@@ -73,7 +73,7 @@ The following are not to be represented as operational until the corresponding s
 1. Run the complete existing frontend test/build/lint suite on the current main baseline and repair failures.
 2. Add real-browser route, tab, module, OIDC-state and responsive coverage.
 3. Complete the frontend states and API contract handling for every existing endpoint.
-4. Complete FE-02 and FE-08, connect the synthetic fixture provider for FE-10 seed/reset, and verify FE-03/FE-09/FE-10 in deployed end-to-end tests.
+4. Complete FE-02, configure the Vercel worker/secret resolver for FE-08, connect the synthetic fixture provider for FE-10 seed/reset, and verify FE-03/FE-08/FE-09/FE-10 in deployed end-to-end tests.
 5. Run the complete 24-module screen/workbench matrix and fix every discrepancy.
 6. Run accessibility, security, performance and deployed-environment acceptance.
 7. Update this register with exact PRs, test runs and deployment evidence; remove no gate without evidence.
