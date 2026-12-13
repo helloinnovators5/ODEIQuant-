@@ -12,6 +12,7 @@ import {
   getDemoDataSnapshot,
   getChangeRequests,
   requestDemoDataOperation,
+  requestConfigurationVariableChange,
   requestVercelConfigurationSync,
 } from "./adminApi";
 
@@ -96,6 +97,33 @@ describe("administrative API contract client", () => {
       environment: "preview",
       variableReferences: ["secret://odei/market-data-key"],
       changeReason: "Rotate the preview market data credential",
+    });
+    expect(String(init.body)).not.toMatch(/plaintext|secretValue|password/i);
+  });
+
+  it("sends only opaque secret references when requesting a MAC metadata change", () => {
+    requestConfigurationVariableChange(
+      {
+        variableName: "API_ENDPOINT",
+        classification: "confidential",
+        scope: "admin-api",
+        environment: "preview",
+        secretReference: "secret://odei/preview/api-endpoint",
+        changeReason: "Register the approved preview API endpoint reference.",
+      },
+      "configuration-variable-key-123",
+    );
+
+    const [path, init] = mockedApiRequest.mock.calls[0] as [string, RequestInit];
+    expect(path).toBe("/v1/admin/configuration/variable-requests");
+    expect(new Headers(init.headers).get("Idempotency-Key")).toBe("configuration-variable-key-123");
+    expect(JSON.parse(String(init.body))).toEqual({
+      variableName: "API_ENDPOINT",
+      classification: "confidential",
+      scope: "admin-api",
+      environment: "preview",
+      secretReference: "secret://odei/preview/api-endpoint",
+      changeReason: "Register the approved preview API endpoint reference.",
     });
     expect(String(init.body)).not.toMatch(/plaintext|secretValue|password/i);
   });
