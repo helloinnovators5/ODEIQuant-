@@ -117,8 +117,11 @@ describe("Module screen", () => {
     expect(screen.getByText("healthy")).toBeInTheDocument();
     expect(screen.getByRole("list", { name: "Recorded acceptance evidence" })).toBeInTheDocument();
     expect(
-      screen.getByText("https://github.com/helloinnovators5/ODEIQuant-/actions/runs/123"),
-    ).toBeInTheDocument();
+      screen.getByRole("link", {
+        name: "https://github.com/helloinnovators5/ODEIQuant-/actions/runs/123",
+      }),
+    ).toHaveAttribute("rel", "noopener noreferrer");
+    expect(screen.getByRole("link", { name: /actions\/runs\/123/ })).toHaveAttribute("target", "_blank");
     expect(screen.getByText(/does not infer a passing build/)).toBeInTheDocument();
   });
 
@@ -139,6 +142,33 @@ describe("Module screen", () => {
         "No passing acceptance evidence is recorded for this module in the authoritative registry.",
       ),
     ).toBeInTheDocument();
+  });
+
+  it("does not turn non-HTTPS evidence references into clickable links", () => {
+    render(
+      <ModuleScreen
+        baseline={core}
+        report={report()}
+        reportState="ready"
+        reportError=""
+        serverModule={{
+          id: "OQ-01",
+          name: core.name,
+          status: "In progress",
+          evidence: [
+            {
+              kind: "unit_tests",
+              reference: "http://example.invalid/test-run",
+              recordedAt: "2026-12-13T08:00:00.000Z",
+            },
+          ],
+        }}
+        onBack={() => {}}
+      />,
+    );
+
+    expect(screen.getByText("http://example.invalid/test-run").tagName).toBe("CODE");
+    expect(screen.queryByRole("link", { name: "http://example.invalid/test-run" })).not.toBeInTheDocument();
   });
 
   it("keeps the fail-closed statement visible on every module", () => {
