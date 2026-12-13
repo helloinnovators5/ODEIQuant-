@@ -8,10 +8,14 @@ import {
 
 interface ApprovalQueueProps {
   rows: ChangeRequestSummary[];
+  canRead: boolean;
+  canCreate: boolean;
+  canDecide: boolean;
+  canCancel: boolean;
   onChanged: () => Promise<void>;
 }
 
-export function ApprovalQueue({ rows, onChanged }: ApprovalQueueProps) {
+export function ApprovalQueue({ rows, canRead, canCreate, canDecide, canCancel, onChanged }: ApprovalQueueProps) {
   const [operation, setOperation] = useState("environment_variable.sync");
   const [targetReference, setTargetReference] = useState("vercel:project:preview");
   const [changeReason, setChangeReason] = useState("");
@@ -61,7 +65,7 @@ export function ApprovalQueue({ rows, onChanged }: ApprovalQueueProps) {
 
   return (
     <div className="approval-workflows">
-      <div className="panel">
+      {canCreate && <div className="panel">
         <div className="panel-heading">
           <div>
             <h2>Submit a governed change request</h2>
@@ -106,7 +110,7 @@ export function ApprovalQueue({ rows, onChanged }: ApprovalQueueProps) {
             {busy === "create" ? "Submitting…" : "Submit for approval"}
           </button>
         </div>
-      </div>
+      </div>}
 
       {error && (
         <div className="notice notice-error" role="alert">
@@ -119,7 +123,7 @@ export function ApprovalQueue({ rows, onChanged }: ApprovalQueueProps) {
         </div>
       )}
 
-      <div className="table-scroll">
+      {canRead ? <div className="table-scroll">
         <table>
           <thead>
             <tr>
@@ -162,33 +166,40 @@ export function ApprovalQueue({ rows, onChanged }: ApprovalQueueProps) {
                           />
                         </label>
                         <div className="panel-actions">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              void run(item.id, () => decideChangeRequest(item.id, "approved", reason))
-                            }
-                            disabled={busy !== null || reason.trim().length < 3}
-                          >
-                            {busy === item.id ? "Working…" : "Approve"}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              void run(item.id, () => decideChangeRequest(item.id, "rejected", reason))
-                            }
-                            disabled={busy !== null || reason.trim().length < 3}
-                          >
-                            Reject
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              void run(`${item.id}:cancel`, () => cancelChangeRequest(item.id, reason))
-                            }
-                            disabled={busy !== null || reason.trim().length < 3}
-                          >
-                            Cancel
-                          </button>
+                          {canDecide && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void run(item.id, () => decideChangeRequest(item.id, "approved", reason))
+                                }
+                                disabled={busy !== null || reason.trim().length < 3}
+                              >
+                                {busy === item.id ? "Working…" : "Approve"}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void run(item.id, () => decideChangeRequest(item.id, "rejected", reason))
+                                }
+                                disabled={busy !== null || reason.trim().length < 3}
+                              >
+                                Reject
+                              </button>
+                            </>
+                          )}
+                          {canCancel && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void run(`${item.id}:cancel`, () => cancelChangeRequest(item.id, reason))
+                              }
+                              disabled={busy !== null || reason.trim().length < 3}
+                            >
+                              Cancel
+                            </button>
+                          )}
+                          {!canDecide && !canCancel && <span>Read-only: no decision or cancellation grant.</span>}
                         </div>
                       </div>
                     ) : (
@@ -200,7 +211,12 @@ export function ApprovalQueue({ rows, onChanged }: ApprovalQueueProps) {
             })}
           </tbody>
         </table>
-      </div>
+      </div> : (
+        <div className="empty-state compact">
+          <strong>Queue details are not available</strong>
+          <p>Your server-assigned permissions do not include change-request queue read access.</p>
+        </div>
+      )}
     </div>
   );
 }
