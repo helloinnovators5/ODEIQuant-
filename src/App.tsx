@@ -327,7 +327,16 @@ function App() {
   }, [identitySetup]);
 
   useEffect(() => {
-    if (identityState !== "authenticated" || !identitySetup.client) return;
+    if (identityState !== "authenticated" || !identitySetup.client) {
+      setServerModules(null);
+      setDashboardSnapshot(null);
+      setEnvironmentVariables(null);
+      setDemoDataSnapshot(null);
+      setChangeRequests(null);
+      setApiState("disconnected");
+      setAdminRefreshing(false);
+      return;
+    }
     let active = true;
     setApiState("checking");
     setAdminRefreshing(true);
@@ -408,6 +417,13 @@ function App() {
     if (!identitySetup.client) return;
     try {
       if (identityState === "authenticated") {
+        setServerModules(null);
+        setDashboardSnapshot(null);
+        setEnvironmentVariables(null);
+        setDemoDataSnapshot(null);
+        setChangeRequests(null);
+        setApiState("disconnected");
+        setAdminRefreshing(false);
         await identitySetup.client.signOut();
       } else {
         setIdentityState("checking");
