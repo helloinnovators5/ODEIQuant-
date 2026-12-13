@@ -663,11 +663,7 @@ function App() {
             </div>
           </div>
           <div className="workspace-label">WORKSPACE</div>
-          <div
-            className="workspace-switch"
-            role="status"
-            aria-label="Workspace selection unavailable"
-          >
+          <div className="workspace-switch" role="status" aria-label="Workspace selection unavailable">
             <span className="workspace-dot" aria-hidden="true" />
             <span>Workspace selector</span>
             <span className="subtle-tag">NOT CONNECTED</span>
