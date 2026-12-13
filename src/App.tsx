@@ -1654,7 +1654,7 @@ function ApprovalQueueTable({ rows }: { rows: ChangeRequestSummary[] }) {
               </td>
               <td>{item.operation}</td>
               <td>{item.targetReference}</td>
-              <td>{previewOnly ? "Preview only" : item.state}</td>
+              <td>{item.state}</td>
               <td>{item.approvalCount}</td>
             </tr>
           ))}
