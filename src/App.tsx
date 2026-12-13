@@ -1720,7 +1720,7 @@ function DemoDatasetTable({
               </td>
               <td>{previewOnly ? "Local bundle" : item.scopeId}</td>
               <td>Synthetic</td>
-              <td>{item.state}</td>
+              <td>{previewOnly ? "Preview only" : item.state}</td>
             </tr>
           ))}
         </tbody>
