@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Workbench } from "./Workbench";
-import { workbenchSpecFor } from "../data/workbench";
+import { WORKBENCH_SPECS, workbenchDefaults, workbenchSpecFor } from "../data/workbench";
 import { runModuleWorkbench } from "../lib/workbench";
 
 vi.mock("../lib/workbench", () => ({
@@ -43,6 +43,32 @@ describe("Workbench request lifecycle", () => {
     expect(screen.queryByText("result")).not.toBeInTheDocument();
     expect(screen.getByText("Running the deterministic engine.")).toBeInTheDocument();
   });
+
+  it.each(Object.values(WORKBENCH_SPECS))(
+    "renders and submits the complete ${" + "spec.moduleId" + "} workbench contract",
+    async (spec) => {
+      const user = userEvent.setup();
+      vi.mocked(runModuleWorkbench).mockResolvedValue({
+        module: spec.moduleId,
+        result: { accepted: true },
+      });
+      render(<Workbench spec={spec} />);
+
+      expect(screen.getByRole("heading", { name: "Deterministic workbench" })).toBeInTheDocument();
+      for (const field of spec.fields) {
+        expect(screen.getByLabelText(field.label)).toBeInTheDocument();
+      }
+
+      await user.click(screen.getByRole("button", { name: spec.action }));
+
+      expect(runModuleWorkbench).toHaveBeenCalledWith(
+        spec.moduleId,
+        workbenchDefaults(spec),
+        expect.objectContaining({ signal: expect.any(AbortSignal) }),
+      );
+      expect(await screen.findByText("true")).toBeInTheDocument();
+    },
+  );
 
   it("aborts an in-flight request when its module screen unmounts", async () => {
     const user = userEvent.setup();
