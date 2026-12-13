@@ -41,9 +41,21 @@ describe("server-authoritative frontend permissions", () => {
     expect(role.label).toBe("Server-assigned access");
   });
 
-  it("exposes the approval destination to create-only and cancel-only grants", () => {
+  it("allows create-only approval access but requires queue read access for decisions", () => {
     expect(hasPageAccess("approvals", USER_ROLES[0], true, ["admin:change_request:create"])).toBe(true);
-    expect(hasPageAccess("approvals", USER_ROLES[0], true, ["admin:change_request:cancel"])).toBe(true);
+    expect(hasPageAccess("approvals", USER_ROLES[0], true, ["admin:change_request:decide"])).toBe(false);
+    expect(hasPageAccess("approvals", USER_ROLES[0], true, ["admin:change_request:cancel"])).toBe(false);
+  });
+
+  it("requires inventory read access before demo-data mutation pages can open", () => {
+    expect(hasPageAccess("demo", USER_ROLES[0], true, ["admin:demo-data:manage"])).toBe(false);
+    expect(hasPageAccess("demo", USER_ROLES[0], true, ["admin:demo-data:remove"])).toBe(false);
+    expect(hasPageAccess("demo", USER_ROLES[0], true, ["admin:demo-data:read"])).toBe(true);
+  });
+
+  it("allows metadata management without inventory read but requires read for Vercel sync", () => {
+    expect(hasPageAccess("configuration", USER_ROLES[0], true, ["admin:configuration:manage"])).toBe(true);
+    expect(hasPageAccess("configuration", USER_ROLES[0], true, ["admin:configuration:sync"])).toBe(false);
   });
 
   it("exposes MAC configuration when the dedicated metadata-manage grant is present", () => {
