@@ -247,7 +247,7 @@ paths:
                   total: { type: integer, minimum: 0 }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { description: Missing sync permission or target is not allowlisted. }
         "503": { $ref: "#/components/responses/ServiceUnavailable" }
         "405": { $ref: "#/components/responses/MethodNotAllowed" }
   /v1/admin/configuration/variables:
@@ -313,9 +313,10 @@ paths:
       description: |
         This operation records a governed change request only. It accepts opaque
         secret-manager references, never secret values, and restricts target
-        environments to development and preview. It does not call Vercel or
-        change deployment variables. A server-side Vercel worker and secret
-        resolver must be configured before approved requests can execute.
+        environments to development and preview. The target must be included in the server-side VERCEL_ALLOWED_PROJECT_IDS
+        allowlist. It does not call Vercel or change deployment variables. A
+        server-side Vercel worker and secret resolver must be configured before
+        approved requests can execute.
       parameters:
         - $ref: "#/components/parameters/CsrfToken"
         - $ref: "#/components/parameters/IdempotencyKey"
