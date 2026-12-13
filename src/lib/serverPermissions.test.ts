@@ -15,6 +15,8 @@ describe("server-authoritative frontend permissions", () => {
     if (!viewer) throw new Error("Workspace viewer role is missing.");
     expect(hasPageAccess("modules", viewer, true, [], viewer)).toBe(true);
     expect(hasPageAccess("dashboard", viewer, true, [], viewer)).toBe(true);
+    expect(hasPageAccess("modules", viewer, true, null, undefined)).toBe(true);
+    expect(hasPageAccess("modules", viewer, true, null, null)).toBe(false);
     expect(viewer.permissions).not.toContain("research:run");
   });
 
