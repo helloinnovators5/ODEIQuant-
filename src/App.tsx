@@ -388,8 +388,7 @@ function App() {
         dashboard.verifiedBuilt >= 0 &&
         dashboard.verifiedBuilt <= 24 &&
         dashboard.remaining === dashboard.totalModules - dashboard.verifiedBuilt &&
-        dashboard.completionPercent ===
-          Math.round((dashboard.verifiedBuilt / dashboard.totalModules) * 100);
+        dashboard.completionPercent === Math.round((dashboard.verifiedBuilt / dashboard.totalModules) * 100);
 
       if (!validRegistry || !validDashboard || dashboard.source !== "authoritative-registry") {
         setApiState("disconnected");
