@@ -438,7 +438,7 @@ test("PostgreSQL control-plane adapters enforce registry, OIDC, RBAC, audit and 
 
   const changeAudit = await pool.query(
     "SELECT action FROM control_plane.audit_events WHERE target_reference = $1 ORDER BY occurred_at",
-    ["vercel:project:preview:API_ENDPOINT"],
+    ["configuration:variable:API_ENDPOINT:admin-api:preview"],
   );
   assert.deepEqual(changeAudit.rows.map((row) => row.action).sort(), [
     "admin.change_request.approved",
