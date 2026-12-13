@@ -684,17 +684,19 @@ describe("administrative HTTP foundation", () => {
       "admin:configuration:manage",
     );
     expect(verifyMutationCsrf).toHaveBeenCalledOnce();
-    expect(createRequest).toHaveBeenCalledWith(expect.objectContaining({
-      operation: "environment_variable.set",
-      targetReference: "configuration:variable:API_ENDPOINT:admin-api:preview",
-      payload: {
-        variableName: "API_ENDPOINT",
-        classification: "confidential",
-        scope: "admin-api",
-        environment: "preview",
-        secretReference: "secret://odei/preview/api-endpoint",
-      },
-    }));
+    expect(createRequest).toHaveBeenCalledWith(
+      expect.objectContaining({
+        operation: "environment_variable.set",
+        targetReference: "configuration:variable:API_ENDPOINT:admin-api:preview",
+        payload: {
+          variableName: "API_ENDPOINT",
+          classification: "confidential",
+          scope: "admin-api",
+          environment: "preview",
+          secretReference: "secret://odei/preview/api-endpoint",
+        },
+      }),
+    );
   });
 
   it("rejects plaintext configuration values before creating a change request", async () => {
