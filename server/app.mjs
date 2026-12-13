@@ -25,6 +25,7 @@ const WORKBENCH_PATH = "/v1/workbench";
 const ADMIN_USER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CONFIGURATION_PATH = "/v1/admin/configuration/variables";
 const DEMO_DATA_PATH = "/v1/admin/demo-data";
+const DEMO_DATA_OPERATIONS_PATH = "/v1/admin/demo-data/operations";
 const CHANGE_REQUESTS_PATH = "/v1/admin/change-requests";
 const CHANGE_REQUEST_MUTATION_PATH =
   /^\/v1\/admin\/change-requests(?:\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/(?:decision|cancel))?$/i;
@@ -34,6 +35,7 @@ const LOGOUT_PATH = "/v1/auth/logout";
 const WORKSPACE_SELECTION_PATH = "/v1/auth/workspace-selection";
 const WORKSPACES_PATH = "/v1/auth/workspaces";
 const POST_AUTH_PATHS = new Set([LOGOUT_PATH, WORKSPACE_SELECTION_PATH]);
+const POST_ADMIN_PATHS = new Set([DEMO_DATA_OPERATIONS_PATH]);
 const AUTH_PATHS = new Set([OIDC_START_PATH, OIDC_CALLBACK_PATH, WORKSPACES_PATH, ...POST_AUTH_PATHS]);
 const OIDC_STATE_COOKIE = "__Host-odei_oidc_state";
 const ADMIN_CSRF_COOKIE = "__Host-odei_admin_csrf";
@@ -43,6 +45,7 @@ const ADMIN_PATHS = new Set([
   "/v1/admin/modules",
   CONFIGURATION_PATH,
   DEMO_DATA_PATH,
+  DEMO_DATA_OPERATIONS_PATH,
   CHANGE_REQUESTS_PATH,
 ]);
 /**
@@ -52,7 +55,6 @@ const ADMIN_PATHS = new Set([
  */
 const CONTRACT_ONLY_PATHS = new Set([
   "/v1/admin/configuration/sync-requests",
-  "/v1/admin/demo-data/operations",
 ]);
 const CONFIG_CLASSIFICATIONS = new Set(["public", "internal", "confidential", "secret"]);
 const ENVIRONMENTS = new Set(["development", "preview", "production"]);
@@ -543,7 +545,7 @@ export function createAdminServer({
         return;
       }
       const expectedMethod =
-        POST_AUTH_PATHS.has(pathname) || CONTRACT_ONLY_PATHS.has(pathname) ? "POST" : "GET";
+        POST_AUTH_PATHS.has(pathname) || POST_ADMIN_PATHS.has(pathname) || CONTRACT_ONLY_PATHS.has(pathname) ? "POST" : "GET";
       if (requestedMethod !== expectedMethod) {
         sendJson(
           response,
@@ -590,7 +592,7 @@ export function createAdminServer({
         "Referrer-Policy": "no-referrer",
         "X-Request-Id": requestId,
         "Access-Control-Allow-Methods":
-          POST_AUTH_PATHS.has(pathname) || CONTRACT_ONLY_PATHS.has(pathname)
+          POST_AUTH_PATHS.has(pathname) || POST_ADMIN_PATHS.has(pathname) || CONTRACT_ONLY_PATHS.has(pathname)
             ? "POST, OPTIONS"
             : "GET, OPTIONS",
         "Access-Control-Allow-Headers":
@@ -1890,13 +1892,22 @@ export function createAdminServer({
       return;
     }
 
-    if (request.method !== "GET") {
+    const expectedAdminMethod = POST_ADMIN_PATHS.has(pathname) ? "POST" : "GET";
+    if (request.method !== expectedAdminMethod) {
       sendJson(
         response,
         405,
-        { error: { code: "METHOD_NOT_ALLOWED", message: "This administrative resource accepts GET only." } },
+        {
+          error: {
+            code: "METHOD_NOT_ALLOWED",
+            message:
+              expectedAdminMethod === "POST"
+                ? "This administrative resource accepts POST only."
+                : "This administrative resource accepts GET only.",
+          },
+        },
         requestId,
-        { ...corsHeaders, Allow: "GET" },
+        { ...corsHeaders, Allow: expectedAdminMethod },
       );
       return;
     }
@@ -1995,7 +2006,9 @@ export function createAdminServer({
         ? "admin:configuration:read"
         : pathname === DEMO_DATA_PATH
           ? "admin:demo-data:read"
-          : pathname === CHANGE_REQUESTS_PATH
+          : pathname === DEMO_DATA_OPERATIONS_PATH
+            ? "admin:demo-data:manage"
+            : pathname === CHANGE_REQUESTS_PATH
             ? "admin:change_request:read"
             : "admin:read";
     let permitted = false;
