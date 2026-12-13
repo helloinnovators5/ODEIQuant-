@@ -901,6 +901,7 @@ function App() {
               role={activeRole}
               reports={moduleReports}
               changeRequests={changeRequests}
+              availableDestinations={nav}
               onNavigate={selectPage}
             />
             <div className="notice">
