@@ -162,7 +162,9 @@ describe("App shell", () => {
 
     expect(screen.getByRole("heading", { level: 1, name: "Change-request queue" })).toBeInTheDocument();
     expect(screen.getByText("Approval queue unavailable")).toBeInTheDocument();
-    expect(screen.getByText(/may lack queue-read permission, or the database is unavailable/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/may lack queue-read permission, or the database is unavailable/i),
+    ).toBeInTheDocument();
   });
 
   it("keeps MAC configuration writes locked", async () => {
