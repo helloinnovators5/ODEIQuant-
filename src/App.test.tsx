@@ -117,7 +117,9 @@ describe("App shell", () => {
 
     render(<App />);
 
-    expect(await screen.findByText(/Only the local, unverified repository baseline is shown/i)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Only the local, unverified repository baseline is shown/i),
+    ).toBeInTheDocument();
     expect(screen.getByText("Services disconnected")).toBeInTheDocument();
     expect(fetchSpy).not.toHaveBeenCalled();
   });
