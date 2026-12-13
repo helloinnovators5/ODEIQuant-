@@ -10,6 +10,14 @@ describe("server-authoritative frontend permissions", () => {
     expect(hasPageAccess("approvals", viewer, false, null)).toBe(false);
   });
 
+  it("uses the selected server membership role for module access and workbench capability", () => {
+    const viewer = USER_ROLES.find((role) => role.id === "workspace_viewer");
+    if (!viewer) throw new Error("Workspace viewer role is missing.");
+    expect(hasPageAccess("modules", viewer, true, [], viewer)).toBe(true);
+    expect(hasPageAccess("dashboard", viewer, true, [], viewer)).toBe(true);
+    expect(viewer.permissions).not.toContain("research:run");
+  });
+
   it("fails closed until the authenticated permission snapshot has loaded", () => {
     expect(hasPageAccess("dashboard", USER_ROLES[0], true, null)).toBe(false);
     expect(hasPageAccess("modules", USER_ROLES[0], true, [])).toBe(false);
