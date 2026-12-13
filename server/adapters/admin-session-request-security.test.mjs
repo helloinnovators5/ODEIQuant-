@@ -46,6 +46,55 @@ describe("administrative session request security", () => {
     expect(JSON.stringify(principal)).not.toContain(sessionId);
   });
 
+  it("lists only workspaces returned by the session-bound membership service", async () => {
+    const item = {
+      tenantId: "22222222-2222-4222-8222-222222222222",
+      tenantName: "Example Tenant",
+      workspaceId: "33333333-3333-4333-8333-333333333333",
+      workspaceName: "Research Workspace",
+      membershipId: "44444444-4444-4444-8444-444444444444",
+      role: "workspace_admin",
+    };
+    const workspaceSelectionService = {
+      listWorkspaces: vi.fn(async () => ({ items: [item], hasMore: false })),
+    };
+    const { security } = createSecurity({}, workspaceSelectionService);
+    const principal = await security.authenticate({ headers: { cookie } });
+    await expect(security.listWorkspaces(principal)).resolves.toEqual({
+      items: [item],
+      selectedWorkspaceId: null,
+      hasMore: false,
+    });
+    expect(workspaceSelectionService.listWorkspaces).toHaveBeenCalledWith({
+      sessionId,
+      actorId: session.adminUserId,
+    });
+    await expect(security.listWorkspaces({ ...principal })).resolves.toBeNull();
+  });
+
+  it("rejects malformed workspace discovery results and database failures", async () => {
+    const malformed = createSecurity({}, {
+      listWorkspaces: vi.fn(async () => ({
+        items: [{ tenantId: "bad" }],
+        hasMore: false,
+      })),
+    });
+    const principal = await malformed.security.authenticate({ headers: { cookie } });
+    await expect(malformed.security.listWorkspaces(principal)).rejects.toThrow(
+      "Administrative workspace discovery is unavailable.",
+    );
+
+    const unavailable = createSecurity({}, {
+      listWorkspaces: vi.fn(async () => {
+        throw new Error("private database detail");
+      }),
+    });
+    const unavailablePrincipal = await unavailable.security.authenticate({ headers: { cookie } });
+    await expect(unavailable.security.listWorkspaces(unavailablePrincipal)).rejects.toThrow(
+      "Administrative workspace discovery is unavailable.",
+    );
+  });
+
   it("exposes only database-selected workspace state and binds selection to the authenticated cookie principal", async () => {
     const selection = {
       tenantId: "22222222-2222-4222-8222-222222222222",
