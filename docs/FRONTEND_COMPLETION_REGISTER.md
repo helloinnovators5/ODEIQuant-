@@ -1,6 +1,6 @@
 # ODEI Quant — Whole-Frontend Completion Register
 
-**Baseline:** `main` at `9d398623f373877d0e01057d6bf3cbde0060b390`  
+**Baseline:** `main` at `0260a91c932b9bd00e8d3bbe8e352df6540c1d66`  
 **Scope:** the complete Vite/React/TypeScript frontend, including every OQ-01–OQ-24 screen and the MAC/MAD control-plane surfaces.  
 **Purpose:** an evidence-based work register. This document does not mark a feature complete merely because a screen, route, button, mock, or API contract exists.
 
@@ -19,7 +19,7 @@
 | OIDC | Server-managed authorization-code start/callback, opaque HttpOnly session and CSRF cookie contract, session restoration and logout UI | Frontend/session contract integrated (merged PR #175); deployment remains gated on PostgreSQL session storage, trusted origins, OIDC adapter, KMS and client-secret providers plus live issuer acceptance |
 | Role/workspace UI | Authenticated navigation and role summary consume `/v1/admin/permissions`; MAC actions are independently gated by server grants, and page access checks require the relevant queue/inventory prerequisites. Local role preview is available only before authentication. Workspace discovery/selection uses session-bound PostgreSQL memberships | Global MAC permission snapshot and per-action gates integrated (merged PRs #171, #180, #181); selected workspace membership role now drives module/dashboard access and workbench capability (merged PR #183). Deployed forbidden-route acceptance and deeper tenant-scoped MAC grant resolution remain outstanding |
 | Demo-data preview | Local bundle is explicitly labelled preview-only when no server snapshot exists; authenticated inventory and governed lifecycle controls are used when available | Implemented safeguard |
-| Tests | Vitest/component tests for shell, routes, role menus, navigation, workbench lifecycle, acceptance-evidence summaries and evidence-cell states | Automated unit/component coverage exists; full browser acceptance outstanding |
+| Tests | Vitest/component tests for shell, routes, role menus, navigation, workbench lifecycle, acceptance-evidence summaries and evidence-cell states; parameterized matrix covers all 24 module detail screens and all 24 workbench forms, including field/label wiring, default API submissions and result rendering (PR #193) | 87 test files / 731 tests passed on PR #193; full real-browser, accessibility and deployed acceptance remains outstanding |
 
 ## End-to-end integration gates
 
@@ -74,7 +74,7 @@ The following are not to be represented as operational until the corresponding s
 2. Add real-browser route, tab, module, OIDC-state and responsive coverage; module detail evidence and registry coverage are now visible from authenticated server snapshots (PRs #185, #188, #189).
 3. Complete the frontend states and API contract handling for every existing endpoint.
 4. Complete deeper tenant/workspace-scoped FE-02, configure the Vercel worker/secret resolver for FE-08, connect the synthetic fixture provider for FE-10 seed/reset, and verify FE-03/FE-08/FE-09/FE-10 in deployed end-to-end tests.
-5. Run the complete 24-module screen/workbench matrix and fix every discrepancy.
+5. The complete 24-module screen/workbench component matrix is now in `main` (PR #193); next run the same matrix against a deployed browser session and verify each API response with authoritative data.
 6. Run accessibility, security, performance and deployed-environment acceptance.
 7. Update this register with exact PRs, test runs and deployment evidence; remove no gate without evidence.
 
