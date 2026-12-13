@@ -50,12 +50,6 @@ const ADMIN_PATHS = new Set([
   DEMO_DATA_OPERATIONS_PATH,
   CHANGE_REQUESTS_PATH,
 ]);
-/**
- * Mutation routes that exist in the published OpenAPI contract but have no
- * server implementation. They are answered explicitly instead of 404 so that
- * integrators get an honest, documented response.
- */
-const CONTRACT_ONLY_PATHS = new Set();
 const CONFIG_CLASSIFICATIONS = new Set(["public", "internal", "confidential", "secret"]);
 const ENVIRONMENTS = new Set(["development", "preview", "production"]);
 const SYNC_STATES = new Set(["not-synced", "queued", "synced", "drifted", "failed"]);
@@ -545,7 +539,7 @@ export function createAdminServer({
         return;
       }
       const expectedMethod =
-        POST_AUTH_PATHS.has(pathname) || POST_ADMIN_PATHS.has(pathname) || CONTRACT_ONLY_PATHS.has(pathname)
+        POST_AUTH_PATHS.has(pathname) || POST_ADMIN_PATHS.has(pathname)
           ? "POST"
           : "GET";
       if (requestedMethod !== expectedMethod) {
@@ -1503,35 +1497,6 @@ export function createAdminServer({
         response.end();
         return;
       }
-    }
-
-    if (CONTRACT_ONLY_PATHS.has(pathname)) {
-      const recorded = await recordAdminAttempt(
-        auditWriter,
-        null,
-        pathname,
-        requestId,
-        "admin.mutation.not_implemented",
-        "denied",
-        { method: request.method, reason: "contract_only_route" },
-      );
-      if (!recorded) {
-        auditUnavailable(response, requestId, corsHeaders);
-        return;
-      }
-      sendJson(
-        response,
-        501,
-        {
-          error: {
-            code: "NOT_IMPLEMENTED",
-            message: "This administrative mutation is defined by contract but is not implemented.",
-          },
-        },
-        requestId,
-        corsHeaders,
-      );
-      return;
     }
 
     if (request.method === "POST" && CHANGE_REQUEST_MUTATION_PATH.test(pathname)) {
