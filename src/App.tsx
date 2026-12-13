@@ -2,7 +2,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { ModuleScreen } from "./components/ModuleScreen";
 import { RoleDashboard } from "./components/RoleDashboard";
 import { Tabs } from "./components/Tabs";
-import { modules, statusClass } from "./data/modules";
+import { modules, statusClass, workstreamLabelForStatus } from "./data/modules";
 import {
   DESTINATIONS,
   USER_ROLES,
@@ -1597,6 +1597,15 @@ function ModuleTable({
         <tbody>
           {rows.map((item) => {
             const report = evidence?.get(item.id) ?? null;
+            const selfCheckStatus = report?.selfCheck.status ?? "missing";
+            const selfCheckLabel =
+              selfCheckStatus === "pass"
+                ? "Self-check pass"
+                : selfCheckStatus === "fail"
+                  ? "Self-check fail"
+                  : "Self-check not registered";
+            const selfCheckTone =
+              selfCheckStatus === "pass" ? "green" : selfCheckStatus === "fail" ? "red" : "muted";
             return (
               <tr key={item.id}>
                 <td>
@@ -1609,11 +1618,9 @@ function ModuleTable({
                   <td className="implementation-cell">
                     {report ? (
                       <>
-                        <span
-                          className={`status-pill ${report.selfCheck.status === "pass" ? "green" : "red"}`}
-                        >
+                        <span className={`status-pill ${selfCheckTone}`}>
                           <i />
-                          {report.selfCheck.status === "pass" ? "Self-check pass" : "Self-check fail"}
+                          {selfCheckLabel}
                         </span>
                         <small>{report.implementation.exportCount} exports</small>
                       </>
@@ -1634,7 +1641,7 @@ function ModuleTable({
                 <td>
                   <span className="status-pill blue">
                     <i />
-                    {item.workstreamState === "active" ? "Active" : "Not opened"}
+                    {workstreamLabelForStatus(item.status)}
                   </span>
                 </td>
                 {onOpen && (
