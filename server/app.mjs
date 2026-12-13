@@ -1978,9 +1978,9 @@ export function createAdminServer({
         : pathname === CONFIGURATION_SYNC_PATH
           ? "admin:configuration:sync"
           : pathname === CONFIGURATION_VARIABLE_REQUESTS_PATH
-          ? "admin:configuration:manage"
-          : pathname === CONFIGURATION_PATH
-            ? "admin:configuration:read"
+            ? "admin:configuration:manage"
+            : pathname === CONFIGURATION_PATH
+              ? "admin:configuration:read"
             : pathname === DEMO_DATA_PATH
               ? "admin:demo-data:read"
               : pathname === DEMO_DATA_OPERATIONS_PATH
