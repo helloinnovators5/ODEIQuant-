@@ -1,5 +1,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ModuleScreen } from "./components/ModuleScreen";
+import { ApprovalQueue } from "./components/ApprovalQueue";
 import { RoleDashboard } from "./components/RoleDashboard";
 import { Tabs } from "./components/Tabs";
 import { modules, statusClass, workstreamLabelForStatus } from "./data/modules";
@@ -1159,17 +1160,7 @@ function App() {
                 <h1>Change-request queue</h1>
                 <p>Review sanitized request summaries before any privileged operation is considered.</p>
               </div>
-              <span className="health-badge">Read only</span>
-            </div>
-            <div className="notice">
-              <span className="notice-icon">i</span>
-              <div>
-                <strong>Approval actions are not exposed yet</strong>
-                <p>
-                  This view does not approve, reject, cancel or execute requests. Server-side approval policy
-                  remains authoritative, including independent approver checks.
-                </p>
-              </div>
+              <span className="health-badge">Server-governed actions</span>
             </div>
             <Tabs
               label="Approval sections"
@@ -1222,36 +1213,14 @@ function App() {
                         icon="×"
                       />
                     </div>
-                    <div className="panel table-panel">
-                      <div className="panel-heading">
-                        <div>
-                          <h2>Recent change requests</h2>
-                          <p>Payloads, secret references and idempotency keys are intentionally excluded.</p>
-                        </div>
-                        <span className="subtle-tag">
-                          {changeRequests === null
-                            ? "Queue unavailable"
-                            : `${changeRequests.length} requests`}
-                        </span>
+                    {changeRequests === null ? (
+                      <div className="empty-state">
+                        <strong>Approval queue unavailable</strong>
+                        <p>The current administrator may lack queue-read permission, or the database is unavailable.</p>
                       </div>
-                      {changeRequests && changeRequests.length > 0 ? (
-                        <ApprovalQueueTable rows={changeRequests} />
-                      ) : (
-                        <div className="empty-state">
-                          <div className="empty-icon">✓</div>
-                          <strong>
-                            {changeRequests === null
-                              ? "Approval queue unavailable"
-                              : "No change requests found"}
-                          </strong>
-                          <p>
-                            {changeRequests === null
-                              ? "The current administrator may lack the dedicated queue-read permission, or the database is unavailable."
-                              : "New governed requests will appear here when the request API is enabled."}
-                          </p>
-                        </div>
-                      )}
-                    </div>
+                    ) : (
+                      <ApprovalQueue rows={changeRequests} onChanged={refreshAdminData} />
+                    )}
                   </>
                 ),
                 policy: (
@@ -1627,37 +1596,6 @@ function ControlRow({ title, detail }: { title: string; detail: string }) {
       <span className="locked-label">
         LOCKED <span>⌑</span>
       </span>
-    </div>
-  );
-}
-function ApprovalQueueTable({ rows }: { rows: ChangeRequestSummary[] }) {
-  return (
-    <div className="table-scroll">
-      <table>
-        <thead>
-          <tr>
-            <th>REQUEST</th>
-            <th>OPERATION</th>
-            <th>TARGET</th>
-            <th>STATE</th>
-            <th>APPROVALS</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((item) => (
-            <tr key={item.id}>
-              <td>
-                <span className="module-id">{item.id}</span>
-                <strong>{item.changeReason}</strong>
-              </td>
-              <td>{item.operation}</td>
-              <td>{item.targetReference}</td>
-              <td>{item.state}</td>
-              <td>{item.approvalCount}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
     </div>
   );
 }
