@@ -69,7 +69,16 @@ describe("MAC approval workflows", () => {
 
   it("submits cancellation through the requester-authorized server route", async () => {
     const user = userEvent.setup();
-    render(<ApprovalQueue rows={[row]} canRead canCreate canDecide canCancel onChanged={vi.fn().mockResolvedValue(undefined)} />);
+    render(
+      <ApprovalQueue
+        rows={[row]}
+        canRead
+        canCreate
+        canDecide
+        canCancel
+        onChanged={vi.fn().mockResolvedValue(undefined)}
+      />,
+    );
     await user.type(screen.getByLabelText(`Reason for request ${row.id}`), "Request withdrawn by its owner.");
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     await waitFor(() =>
