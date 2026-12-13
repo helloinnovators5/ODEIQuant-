@@ -24,7 +24,9 @@ export function getModuleSummary(items: readonly { status: ModuleStatus }[]): Mo
 }
 
 /** Count every delivery state so the MAD can report the complete module distribution. */
-export function getModuleStatusCounts(items: readonly { status: ModuleStatus }[]): Record<ModuleStatus, number> {
+export function getModuleStatusCounts(
+  items: readonly { status: ModuleStatus }[],
+): Record<ModuleStatus, number> {
   const counts: Record<ModuleStatus, number> = {
     "Not started": 0,
     "In progress": 0,
