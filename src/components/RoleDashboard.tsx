@@ -1,6 +1,7 @@
 import type { ChangeRequestSummary } from "../lib/adminApi";
 import type { ModuleReportIndex } from "../lib/moduleReports";
 import { modules } from "../data/modules";
+import { getModuleStatusCounts, getModuleSummary } from "../lib/moduleSummary";
 import {
   DESTINATIONS,
   type Destination,
@@ -39,6 +40,8 @@ export function RoleDashboard({
   onNavigate,
 }: RoleDashboardProps) {
   const summary = reports?.summary ?? null;
+  const delivery = getModuleSummary(modules);
+  const deliveryCounts = getModuleStatusCounts(modules);
   const menu = availableDestinations;
 
   const kpi = (key: KpiKey): Kpi => {
@@ -49,6 +52,13 @@ export function RoleDashboard({
           value: summary ? String(summary.totalModules) : String(modules.length),
           helper: "Catalog baseline",
           icon: "▦",
+        };
+      case "built":
+        return {
+          label: "Verified built",
+          value: String(delivery.verifiedBuilt),
+          helper: "Only modules with verified acceptance evidence",
+          icon: "✓",
         };
       case "checks":
         return {
@@ -89,9 +99,9 @@ export function RoleDashboard({
         };
       case "remaining":
         return {
-          label: "Engines not implemented",
-          value: summary ? String(summary.totalModules - summary.implemented) : "—",
-          helper: "Domain engine exports only; not module acceptance",
+          label: "Modules remaining",
+          value: String(delivery.remaining),
+          helper: "Not yet verified built",
           icon: "◷",
         };
     }
@@ -125,6 +135,28 @@ export function RoleDashboard({
           );
         })}
       </div>
+      <section className="panel module-delivery-summary" aria-label="Module delivery status summary">
+        <div className="panel-heading">
+          <div>
+            <h2>Module delivery status</h2>
+            <p>
+              {delivery.verifiedBuilt} of {delivery.totalModules} modules verified built ·{" "}
+              {delivery.completionPercent}% complete
+            </p>
+          </div>
+          <span className="subtle-tag">{delivery.remaining} remaining</span>
+        </div>
+        <div className="metrics-grid">
+          {Object.entries(deliveryCounts).map(([status, count]) => (
+            <div className="metric-card" key={status}>
+              <div className="metric-top">
+                <span>{status}</span>
+              </div>
+              <strong>{count}</strong>
+            </div>
+          ))}
+        </div>
+      </section>
       <div className="detail-grid">
         <div className="panel">
           <div className="panel-heading">
