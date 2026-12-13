@@ -17,8 +17,9 @@ Use `npm ci`, not `npm install`. `npm install` can rewrite `package-lock.json`, 
 installs with `npm ci`, so a rewritten lockfile is how a local build and a CI build start
 diverging.
 
-OIDC sign-in is optional: copy `.env.example` to `.env.local` to configure a provider. Without
-it the app keeps its safe unconfigured identity baseline and never offers a sign-in.
+Administrator sign-in is server-managed. The SPA uses an HttpOnly session and does not require
+public `VITE_OIDC_*` settings. Sign-in remains disabled until the deployment injects the
+complete OIDC login adapter, trusted origins, KMS provider and client-secret provider.
 
 `.env.development` is committed and sets `VITE_API_BASE_URL=same-origin`, so `npm run dev`
 reads module evidence through the Vite proxy instead of failing closed with `503`. Vitest runs
@@ -160,15 +161,14 @@ ADMIN_ALLOWED_ORIGINS=https://<name>.trycloudflare.com npm run start:server
 ```
 
 A quick tunnel is a public URL that anyone holding it can reach, so use it deliberately and
-shut it down when finished. `VITE_OIDC_REDIRECT_URI` must also be registered against that
-exact origin, otherwise the provider returns the browser to the wrong host.
+shut it down when finished. When the server OIDC adapter is configured, register the exact
+callback URI `https://<tunnel-origin>/v1/auth/oidc/callback` and allowlist the same HTTPS
+origin in the server deployment. The callback is handled by the API, not by the SPA.
 
-Opening the LAN URL while the loopback issuer is configured is expected to show the banner
-`OIDC redirect URI must be a trusted HTTPS URL on the application origin`. The redirect URI
-is bound to `http://localhost:5173`, and the shell compares it against `window.location.origin`
-strictly, so the phone correctly refuses to start a sign-in it cannot complete. Browsing,
-navigation and read-only API calls are unaffected. To sign in from a handset, use the tunnel
-recipe above with the tunnel origin set as the redirect URI.
+The loopback issuer is currently a bearer-token verification fixture, not a complete browser
+login adapter. The SPA therefore keeps sign-in disabled until the server has its durable OIDC
+transaction store, KMS and client-secret provider. Browsing and local module workbenches remain
+available in clearly labelled unverified mode.
 
 ## Authoritative requirements and current status
 
@@ -188,26 +188,47 @@ Contribution rules are in [CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabili
 - Vercel sync: no worker or live integration is implemented.
 - Demo Data: the console opens with demo data ON, showing a labelled synthetic inventory bundled in the client when the audited read-only metadata API cannot answer. Demo data is a MAC surface: the MAC demo page, grouped under the `MASTER ADMIN CONSOLE` menu label, is the only place the inventory is read and the only place management controls are offered, and they remain unimplemented and locked. Nothing in the preview is written to a tenant.
 - Approvals: audited read-only change-request queue API exists with a bounded, sanitized summary. Request creation, approval/rejection, cancellation and execution are not yet exposed through HTTP.
-- The frontend now includes a generic OIDC Authorization Code + PKCE client, MFA ACR request support, explicit sign-in/sign-out controls and memory-only access-token storage. No OIDC provider is configured in this repository environment.
-- The administrative API client uses an in-memory bearer-token provider; a fail-closed Node HTTP foundation, RS256/MFA verifier and conditionally wired PostgreSQL registry/RBAC/audit adapters exist, but no database or identity provider is configured and the service is not an operational admin API.
-- The browser client does not implement an ODEI ID identity provider, backend-for-frontend session cookies, passkeys, refresh-token persistence or account recovery. No OIDC client secret is accepted or embedded.
+- MAD: the dashboard reports all 24 modules and their evidence-based status; 0 are Verified built until acceptance evidence is attached.
+- Modules: all OQ-01–OQ-24 have deterministic server engines, individual tests, read-only reports and live workbench screens. The engines exercise local contracts and safe simulations; external brokers, KYC/KYB vendors, payment rails, live execution and AI providers remain adapter gates, not live integrations.
+- Roles and workspace: five local role previews remain available only while signed out. Authenticated navigation uses the server permission snapshot. The SPA now checks the server session and uses the same HttpOnly session cookie as workspace discovery and selection; production OIDC login remains disabled until the server injects its KMS-backed login adapter and client-secret provider.
+- MAC: configuration inventory is read-only and masks values. Environment-variable metadata changes can be submitted for independent approval; approved changes store only opaque secret references, increment metadata version and reset sync state. Secret resolution and live target mutation are not implemented.
+- Vercel sync: audited sync-approval requests are recorded, but no Vercel execution worker or connected ODEI Quant Vercel project is available. Do not treat an approval request as a completed sync.
+- Demo Data: MAC controls use audited server operations for enable/disable, visibility and lifecycle state. Synthetic fixture seeding/reset and production-isolated acceptance still need verification.
+- Approvals: change-request creation, decision, cancellation and status refresh use server routes with separation-of-duties, CSRF, idempotency and audit controls. External execution remains gated by its provider worker.
+- Identity and API: server session status, OIDC start/callback, workspace discovery, server-assigned permissions and logout contracts exist. The deployment still needs a configured PostgreSQL store, trusted OIDC adapter, KMS/client-secret providers and real browser acceptance before sign-in can be enabled.
 - No production deployment, production environment mutation, live trading or customer-fund operation is enabled by this frontend baseline.
 
 
 The initial HTTP service boundary and its test status are documented in [HTTP Service Foundation](docs/architecture/HTTP_SERVICE_FOUNDATION.md). The standalone server exposes liveness only by default; readiness and administrative reads remain closed until OIDC issuer/JWKS/MFA configuration, a real identity-provider login flow and a configured authoritative database are supplied.
 
-## Optional OIDC SPA configuration
+## Server-managed OIDC session integration
 
-To connect a trusted external OIDC provider, set the public browser settings in `.env.local` (copy from `.env.example`):
-- `VITE_OIDC_AUTHORITY`: HTTPS issuer/authority URL.
-- `VITE_OIDC_CLIENT_ID`: public SPA client ID; never a client secret.
-- `VITE_OIDC_REDIRECT_URI` and `VITE_OIDC_POST_LOGOUT_REDIRECT_URI`: exact same-origin callback URLs registered with the provider.
-- `VITE_OIDC_ACR_VALUES`: optional MFA assurance request; align it with the server's `OIDC_REQUIRED_ACR` when that policy is used.
-- `VITE_OIDC_RESOURCE`: OAuth resource identifier for the admin API; it must match the server's `OIDC_AUDIENCE` and the provider must issue an access token containing the configured audience.
+The SPA calls `GET /v1/auth/session`. When an authenticated session exists, the server returns
+its state and selected workspace. When signed out, the Sign in action redirects to
+`GET /v1/auth/oidc/start`; the API handles the exact callback at
+`/v1/auth/oidc/callback`, validates the OIDC transaction and MFA policy, then issues the
+HttpOnly administrator session and CSRF cookies. The browser never stores an access token or
+client secret.
 
-Run `npm run verify:oidc` after editing those values. It replays the SPA's own validation against the settings Vite will inline, prints the exact redirect URIs to register and names every missing setting, so a bad configuration fails on the command line instead of in front of a real administrator. Provider registration recipes, the matching server variables and the troubleshooting table are in [Administrator sign-in: public OIDC SPA settings](docs/operations/OIDC_ADMIN_SIGNIN_SETUP.md).
+The API token verifier uses server-only `OIDC_ISSUER`, `OIDC_AUDIENCE`, `OIDC_JWKS_URL`,
+and optional `OIDC_REQUIRED_ACR` / `OIDC_REQUIRED_AMR`. Browser login additionally requires
+the deployment to inject `createAdminOidcRuntimeLogin` from
+`server/adapters/admin-oidc-runtime.mjs` through `oidcLoginFactory`, with:
 
-The SPA uses Authorization Code + PKCE, stores transaction state in tab-scoped session storage, keeps user/access-token data in memory, requests no refresh-token scope and does not enable silent renewal. Reloading the page therefore requires a fresh sign-in. Server verification still independently validates RS256 signature, issuer, audience, time claims and configured MFA claims. The API must also be configured with server-only `DATABASE_URL`, `OIDC_ISSUER`, `OIDC_AUDIENCE`, `OIDC_JWKS_URL` and `OIDC_REQUIRED_ACR` or `OIDC_REQUIRED_AMR`. The provider must issue a Bearer JWT signed with RS256 and put the required API audience plus MFA assurance claim in that access token (not only the ID token); the API resource must match `OIDC_AUDIENCE`. The SPA also sets a no-referrer policy to avoid leaking authorization callback query parameters. No such production settings are supplied here.
+- PostgreSQL and the durable OIDC transaction migration.
+- Exact HTTPS callback URI, trusted application origins and provider endpoint origins.
+- An approved KMS provider for transaction-state encryption.
+- A client-secret provider implementing `getSecret`; the confidential secret is never sent to
+  the browser or stored in a `VITE_*` variable.
+
+If these dependencies are absent, `GET /v1/auth/session` reports `loginAvailable: false`
+and the Sign in action stays disabled. This is intentional fail-closed behavior. Setting the
+token-verification variables alone does not enable browser login.
+
+The detailed deployment contract and acceptance checklist are in
+[Administrator sign-in: server-managed OIDC sessions](docs/operations/OIDC_ADMIN_SIGNIN_SETUP.md).
+The local loopback issuer is currently for bearer-token verification tests; it is not a complete
+browser login deployment until its own KMS and client-secret providers are supplied.
 
 ## Architecture and security boundaries
 
