@@ -37,12 +37,7 @@ describe("server-authoritative frontend permissions", () => {
       "admin:configuration:sync",
       "admin:demo-data:manage",
     ]);
-    expect(role.permissions).toEqual([
-      "module:read",
-      "approval:decide",
-      "config:write",
-      "member:manage",
-    ]);
+    expect(role.permissions).toEqual(["module:read", "approval:decide", "config:write", "member:manage"]);
     expect(role.label).toBe("Server-assigned access");
   });
 
