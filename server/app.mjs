@@ -1968,7 +1968,7 @@ export function createAdminServer({
 
     const requiredPermission =
       pathname === PERMISSIONS_PATH
-        ? "module:read"
+        ? "admin:read"
         : pathname === CONFIGURATION_SYNC_PATH
         ? "admin:configuration:sync"
         : pathname === CONFIGURATION_PATH
