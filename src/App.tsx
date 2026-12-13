@@ -77,8 +77,8 @@ const MILESTONES = [
   },
   {
     title: "Identity, persistence and audit APIs",
-    detail: "Requires secure backend implementation",
-    state: "pending",
+    detail: "Server-managed OIDC sessions, database-assigned permissions and workspace selection are integrated; deployed identity-provider and tenant-isolation acceptance remains.",
+    state: "in progress",
   },
   {
     title: "Vercel sync and governed demo data",
