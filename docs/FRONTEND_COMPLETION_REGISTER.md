@@ -1,6 +1,6 @@
 # ODEI Quant — Whole-Frontend Completion Register
 
-**Baseline:** `main` at `0260a91c932b9bd00e8d3bbe8e352df6540c1d66`  
+**Baseline:** `main` at `a6c872e070d6d66eeefb47ad61c9c97007af5034`  
 **Scope:** the complete Vite/React/TypeScript frontend, including every OQ-01–OQ-24 screen and the MAC/MAD control-plane surfaces.  
 **Purpose:** an evidence-based work register. This document does not mark a feature complete merely because a screen, route, button, mock, or API contract exists.
 
@@ -13,13 +13,13 @@
 | Routing | Validated hash routes, direct module links, history and role-aware redirects | Implemented |
 | Module registry | All 24 OQ entries, filtering/status views and module drill-down | Implemented as frontend surface |
 | Module screens | OQ-01 through OQ-24 share evidence and workbench presentation; authenticated detail screens show server-persisted status, owner, runtime health and acceptance evidence references, linking only safe HTTPS references (PRs #185, #188) | Screens implemented; module acceptance remains separate; evidence provenance and the contents of external references still require independent verification |
-| Workbenches | Deterministic read-only request interface, validation, abort-on-unmount and stale-result protection; UI explicitly states that no provider is called (PR #186) | Frontend lifecycle implemented; engine/provider capability must be evidenced per module |
+| Workbenches | Deterministic read-only request interface, validation, abort-on-unmount and stale-result protection; UI explicitly states that no provider is called (PR #186); all 24 UI default payloads are now executed against their matching server calculation engines in integration tests (PR #195) | Frontend forms and server calculation contracts are verified together; external provider capability remains separate and must be evidenced per module |
 | MAD | Delivery overview, evidence-backed totals, five-state overall module distribution and health surface | UI implemented; status distribution uses authenticated registry data when connected and is explicitly labelled local baseline otherwise (PR #191); authoritative totals require authenticated API |
 | MAC | Approval queue, configuration inventory and demo-data controls | Approval submission/decision/cancellation, synthetic dataset enable/disable/show/hide/remove, MAC variable metadata approval and Vercel sync-approval requests are connected to audited server operations (merged PR #173); Vercel execution and fixture seeding/reset remain outstanding |
 | OIDC | Server-managed authorization-code start/callback, opaque HttpOnly session and CSRF cookie contract, session restoration and logout UI | Frontend/session contract integrated (merged PR #175); deployment remains gated on PostgreSQL session storage, trusted origins, OIDC adapter, KMS and client-secret providers plus live issuer acceptance |
 | Role/workspace UI | Authenticated navigation and role summary consume `/v1/admin/permissions`; MAC actions are independently gated by server grants, and page access checks require the relevant queue/inventory prerequisites. Local role preview is available only before authentication. Workspace discovery/selection uses session-bound PostgreSQL memberships | Global MAC permission snapshot and per-action gates integrated (merged PRs #171, #180, #181); selected workspace membership role now drives module/dashboard access and workbench capability (merged PR #183). Deployed forbidden-route acceptance and deeper tenant-scoped MAC grant resolution remain outstanding |
 | Demo-data preview | Local bundle is explicitly labelled preview-only when no server snapshot exists; authenticated inventory and governed lifecycle controls are used when available | Implemented safeguard |
-| Tests | Vitest/component tests for shell, routes, role menus, navigation, workbench lifecycle, acceptance-evidence summaries and evidence-cell states; parameterized matrix covers all 24 module detail screens and all 24 workbench forms, including field/label wiring, default API submissions and result rendering (PR #193) | 87 test files / 731 tests passed on PR #193; full real-browser, accessibility and deployed acceptance remains outstanding |
+| Tests | Vitest/component tests for shell, routes, role menus, navigation, workbench lifecycle, acceptance-evidence summaries and evidence-cell states; parameterized matrix covers all 24 module detail screens and all 24 workbench forms (PR #193); a cross-layer test runs every frontend default payload through its corresponding real server engine (PR #195) | 87 test files / 732 tests passed on PR #195; PostgreSQL migration/integration workflow, CodeQL, lint, format, typecheck, build and dependency audit passed; full real-browser, accessibility and deployed acceptance remains outstanding |
 
 ## End-to-end integration gates
 
@@ -71,7 +71,7 @@ The following are not to be represented as operational until the corresponding s
 ## Immediate execution sequence
 
 1. Run the complete existing frontend test/build/lint suite on the current main baseline and repair failures; MAD now displays the complete five-state module status distribution (PR #191).
-2. Add real-browser route, tab, module, OIDC-state and responsive coverage; module detail evidence and registry coverage are now visible from authenticated server snapshots (PRs #185, #188, #189).
+2. Add real-browser route, tab, module, OIDC-state and responsive coverage; component tests now cover every module detail/workbench form and every frontend default payload is checked against its real server calculation engine (PRs #193, #195); module detail evidence and registry coverage are visible from authenticated server snapshots (PRs #185, #188, #189).
 3. Complete the frontend states and API contract handling for every existing endpoint.
 4. Complete deeper tenant/workspace-scoped FE-02, configure the Vercel worker/secret resolver for FE-08, connect the synthetic fixture provider for FE-10 seed/reset, and verify FE-03/FE-08/FE-09/FE-10 in deployed end-to-end tests.
 5. The complete 24-module screen/workbench component matrix is now in `main` (PR #193); next run the same matrix against a deployed browser session and verify each API response with authoritative data.
