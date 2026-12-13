@@ -108,7 +108,11 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "503": { description: Browser session, CSRF or membership service is unavailable. }
-        "405": { $ref: "#/components/responses/MethodNotAllowed" }
+        "405":
+          description: Only POST is allowed.
+          headers:
+            Allow:
+              schema: { type: string, const: POST }
   /v1/health:
     get:
       tags: [System]
