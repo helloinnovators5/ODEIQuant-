@@ -236,10 +236,11 @@ function roleFromServerPermissions(permissionKeys: readonly string[]): UserRole 
 }
 function App() {
   const [role, setRole] = useState<UserRole>(readRole);
+  const [serverPermissionKeys, setServerPermissionKeys] = useState<string[] | null>(null);
   const [route, setRoute] = useState(() => {
     const candidate = parseAppRoute(window.location.hash);
     const destination = destinationById(candidate.page);
-    return destination && role.permissions.includes(destination.permission)
+    return destination && hasPageAccess(destination.id, role, false, null)
       ? candidate
       : { page: "dashboard" as Page, moduleId: null };
   });
@@ -295,7 +296,7 @@ function App() {
       const candidate = parseAppRoute(window.location.hash);
       const destination = destinationById(candidate.page);
       const nextRoute =
-        destination && role.permissions.includes(destination.permission)
+        destination && hasPageAccess(candidate.page, role, identityState === "authenticated", serverPermissionKeys)
           ? candidate
           : { page: "dashboard" as Page, moduleId: null };
       setRoute(nextRoute);
@@ -318,7 +319,7 @@ function App() {
       window.removeEventListener("popstate", syncRoute);
       window.removeEventListener("hashchange", syncRoute);
     };
-  }, [role]);
+  }, [role, identityState, serverPermissionKeys]);
 
   useEffect(() => {
     persistSidebarCollapsed(sidebarCollapsed);
