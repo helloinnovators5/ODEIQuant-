@@ -2135,6 +2135,182 @@ export function createAdminServer({
       return;
     }
 
+    if (pathname === DEMO_DATA_OPERATIONS_PATH) {
+      if (typeof demoDataRegistry?.requestOperation !== "function") {
+        sendJson(
+          response,
+          503,
+          {
+            error: {
+              code: "DEMO_DATA_UNAVAILABLE",
+              message: "Synthetic demo-data operations are unavailable.",
+            },
+          },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+      if (typeof sessionSecurity?.verifyMutationCsrf !== "function") {
+        sendJson(
+          response,
+          503,
+          {
+            error: {
+              code: "SESSION_SECURITY_UNAVAILABLE",
+              message: "Browser-session protection is unavailable.",
+            },
+          },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+      let csrfValid = false;
+      try {
+        csrfValid = (await sessionSecurity.verifyMutationCsrf(request, principal)) === true;
+      } catch {
+        sendJson(
+          response,
+          503,
+          {
+            error: {
+              code: "SESSION_SECURITY_UNAVAILABLE",
+              message: "Browser-session protection is unavailable.",
+            },
+          },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+      if (!csrfValid) {
+        sendJson(
+          response,
+          403,
+          { error: { code: "CSRF_INVALID", message: "Administrative session protection failed." } },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+
+      let body;
+      try {
+        body = await readCanonicalJsonObject(request);
+      } catch {
+        sendJson(
+          response,
+          400,
+          { error: { code: "BAD_REQUEST", message: "Demo-data operation request is invalid." } },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+      const allowedFields = new Set(["action", "scopeId", "datasetId", "confirmation", "changeReason"]);
+      if (
+        Object.keys(body).some((key) => !allowedFields.has(key)) ||
+        !["action", "scopeId", "datasetId", "changeReason"].every((key) => Object.hasOwn(body, key)) ||
+        typeof body.action !== "string" ||
+        typeof body.scopeId !== "string" ||
+        typeof body.datasetId !== "string" ||
+        typeof body.changeReason !== "string" ||
+        (body.confirmation !== undefined && typeof body.confirmation !== "string")
+      ) {
+        sendJson(
+          response,
+          400,
+          { error: { code: "BAD_REQUEST", message: "Demo-data operation fields are invalid." } },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+
+      const idempotencyKey = request.headers["idempotency-key"];
+      if (typeof idempotencyKey !== "string") {
+        sendJson(
+          response,
+          400,
+          { error: { code: "BAD_REQUEST", message: "An idempotency key is required." } },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+      if (body.action === "remove") {
+        let removePermitted = false;
+        try {
+          removePermitted = await authorize(principal, "admin:demo-data:remove");
+        } catch {
+          sendJson(
+            response,
+            503,
+            { error: { code: "AUTHORIZATION_UNAVAILABLE", message: "Administrative authorization is unavailable." } },
+            requestId,
+            corsHeaders,
+          );
+          return;
+        }
+        if (removePermitted !== true) {
+          sendJson(
+            response,
+            403,
+            { error: { code: "FORBIDDEN", message: "Dataset removal permission is required." } },
+            requestId,
+            corsHeaders,
+          );
+          return;
+        }
+      }
+
+      try {
+        const operation = await demoDataRegistry.requestOperation({
+          ...body,
+          actorId: principal.adminUserId,
+          idempotencyKey,
+          requestId,
+        });
+        const recorded = await recordAdminAttempt(
+          auditWriter,
+          principal,
+          pathname,
+          requestId,
+          "admin.demo_data.operation.accepted",
+          "success",
+          { action: body.action, operationId: operation.operationId, replayed: operation.replayed === true },
+        );
+        if (!recorded) {
+          auditUnavailable(response, requestId, corsHeaders);
+          return;
+        }
+        sendJson(response, 202, operation, requestId, corsHeaders);
+      } catch (error) {
+        const status = Number.isInteger(error?.status) ? error.status : 503;
+        const code = typeof error?.code === "string" ? error.code : "DEMO_DATA_OPERATION_FAILED";
+        const message =
+          status === 400 || status === 404 || status === 409 || status === 503
+            ? error.message
+            : "Synthetic demo-data operation could not be completed.";
+        const recorded = await recordAdminAttempt(
+          auditWriter,
+          principal,
+          pathname,
+          requestId,
+          "admin.demo_data.operation.failed",
+          "failure",
+          { action: body.action, code },
+        );
+        if (!recorded) {
+          auditUnavailable(response, requestId, corsHeaders);
+          return;
+        }
+        sendJson(response, status, { error: { code, message } }, requestId, corsHeaders);
+      }
+      return;
+    }
+
     if (pathname === DEMO_DATA_PATH) {
       if (typeof demoDataRegistry?.getSnapshot !== "function") {
         const recorded = await recordAdminAttempt(
