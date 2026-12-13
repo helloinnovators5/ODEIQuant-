@@ -117,9 +117,13 @@ export interface WorkspaceDiscoverySnapshot {
   items: AdminWorkspace[];
   selectedWorkspaceId: string | null;
   hasMore: boolean;
+  nextCursor: string | null;
 }
 
-export const getAdminWorkspaces = () => apiRequest<WorkspaceDiscoverySnapshot>("/v1/auth/workspaces");
+export const getAdminWorkspaces = (cursor?: string) => {
+  const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
+  return apiRequest<WorkspaceDiscoverySnapshot>(`/v1/auth/workspaces${query}`);
+};
 
 export interface ChangeRequestSummary {
   id: string;

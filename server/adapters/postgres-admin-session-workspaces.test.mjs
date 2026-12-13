@@ -66,6 +66,7 @@ describe("PostgreSQL session-bound workspace selection", () => {
         },
       ],
       hasMore: false,
+      nextCursor: null,
     });
     expect(Object.isFrozen(result)).toBe(true);
     expect(Object.isFrozen(result.items)).toBe(true);
@@ -77,15 +78,43 @@ describe("PostgreSQL session-bound workspace selection", () => {
     const membershipsCall = mock.calls.find((call) =>
       call.sql.includes("FROM control_plane.tenant_workspace_memberships AS membership"),
     );
-    expect(membershipsCall.values).toEqual([actorId]);
+    expect(membershipsCall.values).toEqual([actorId, null]);
     expect(membershipsCall.sql).toContain("membership.state = 'active'");
     expect(membershipsCall.sql).toContain("tenant.state = 'active'");
     expect(membershipsCall.sql).toContain("workspace.state = 'active'");
     expect(membershipsCall.sql).toContain("LIMIT 101");
+    expect(membershipsCall.sql).toContain("workspace.id > $2::uuid");
+    expect(membershipsCall.sql).toContain("ORDER BY workspace.id");
     expect(mock.calls.at(-1).sql).toBe("COMMIT");
     expect(mock.wasReleased()).toBe(true);
   });
 
+  it("returns a stable next cursor when another workspace page exists", async () => {
+    const rows = Array.from({ length: 101 }, (_, index) => ({
+      ...membership,
+      workspace_id: `00000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
+      membership_id: `10000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
+    }));
+    const mock = createPool({ membershipRows: rows });
+    const service = createPostgresAdminSessionWorkspaceService(mock.pool);
+    const result = await service.listWorkspaces({ sessionId, actorId });
+
+    expect(result.items).toHaveLength(100);
+    expect(result.hasMore).toBe(true);
+    expect(result.nextCursor).toBe(result.items[99].workspaceId);
+  });
+
+  it("uses a validated cursor to fetch the following workspace page", async () => {
+    const cursor = "00000000-0000-4000-8000-000000000010";
+    const mock = createPool();
+    const service = createPostgresAdminSessionWorkspaceService(mock.pool);
+    await service.listWorkspaces({ sessionId, actorId, cursor });
+
+    const membershipsCall = mock.calls.find((call) =>
+      call.sql.includes("FROM control_plane.tenant_workspace_memberships AS membership"),
+    );
+    expect(membershipsCall.values).toEqual([actorId, cursor]);
+  });
   it("does not disclose workspace memberships when the session or membership records are invalid", async () => {
     const expired = createPool({ sessionRows: [] });
     await expect(
@@ -138,6 +167,7 @@ describe("PostgreSQL session-bound workspace selection", () => {
     await expect(service.selectWorkspace({ sessionId: "bad", actorId, workspaceId })).rejects.toThrow();
     await expect(service.selectWorkspace({ sessionId, actorId: "bad", workspaceId })).rejects.toThrow();
     await expect(service.selectWorkspace({ sessionId, actorId, workspaceId: "bad" })).rejects.toThrow();
+    await expect(service.listWorkspaces({ sessionId, actorId, cursor: "bad" })).rejects.toThrow();
     expect(mock.pool.connect).not.toHaveBeenCalled();
   });
 

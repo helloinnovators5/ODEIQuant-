@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getAdminWorkspaces, type WorkspaceDiscoverySnapshot } from "../lib/adminApi";
 import { selectAdminWorkspace } from "../lib/api";
 
@@ -11,39 +11,72 @@ export function WorkspaceSelector({ authenticated, onSelected }: WorkspaceSelect
   const [snapshot, setSnapshot] = useState<WorkspaceDiscoverySnapshot | null>(null);
   const [loading, setLoading] = useState(false);
   const [selecting, setSelecting] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const requestGeneration = useRef(0);
 
   useEffect(() => {
     let active = true;
+    const generation = ++requestGeneration.current;
     if (!authenticated) {
       setSnapshot(null);
       setLoading(false);
+      setLoadingMore(false);
       setError("");
       setMessage("");
       return () => {
         active = false;
+        if (requestGeneration.current === generation) requestGeneration.current += 1;
       };
     }
     setLoading(true);
     setError("");
     getAdminWorkspaces()
       .then((result) => {
-        if (active) setSnapshot(result);
+        if (active && requestGeneration.current === generation) setSnapshot(result);
       })
       .catch(() => {
-        if (active) {
+        if (active && requestGeneration.current === generation) {
           setSnapshot(null);
           setError("Workspace memberships could not be loaded for this session.");
         }
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (active && requestGeneration.current === generation) setLoading(false);
       });
     return () => {
       active = false;
+      if (requestGeneration.current === generation) requestGeneration.current += 1;
     };
   }, [authenticated]);
+
+  async function loadMore() {
+    if (!snapshot?.nextCursor || loadingMore || selecting) return;
+    const generation = requestGeneration.current;
+    setLoadingMore(true);
+    setError("");
+    try {
+      const nextPage = await getAdminWorkspaces(snapshot.nextCursor);
+      if (generation !== requestGeneration.current) return;
+      setSnapshot((current) => {
+        if (!current) return nextPage;
+        const knownIds = new Set(current.items.map((item) => item.workspaceId));
+        const items = [...current.items, ...nextPage.items.filter((item) => !knownIds.has(item.workspaceId))];
+        return {
+          ...nextPage,
+          items,
+          selectedWorkspaceId: nextPage.selectedWorkspaceId ?? current.selectedWorkspaceId,
+        };
+      });
+    } catch {
+      if (generation === requestGeneration.current) {
+        setError("More workspace memberships could not be loaded. Retry to continue.");
+      }
+    } finally {
+      if (generation === requestGeneration.current) setLoadingMore(false);
+    }
+  }
 
   async function handleSelection(workspaceId: string) {
     if (!workspaceId || workspaceId === snapshot?.selectedWorkspaceId) return;
@@ -107,11 +140,15 @@ export function WorkspaceSelector({ authenticated, onSelected }: WorkspaceSelect
             </select>
             {selecting && <span className="workspace-selecting">Saving…</span>}
           </label>
-          {snapshot.hasMore && (
-            <p className="workspace-hint" role="status">
-              More than 100 memberships exist. This list shows the first 100; request paged access from an
-              administrator.
-            </p>
+          {snapshot.hasMore && snapshot.nextCursor && (
+            <button
+              type="button"
+              className="workspace-load-more"
+              onClick={() => void loadMore()}
+              disabled={loadingMore || selecting}
+            >
+              {loadingMore ? "Loading workspaces…" : "Load more workspaces"}
+            </button>
           )}
           {message && (
             <p className="workspace-hint" role="status">

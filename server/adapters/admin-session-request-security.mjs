@@ -155,19 +155,29 @@ export function createAdminSessionRequestSecurity({
   if (typeof sessionService.revokeSession !== "function") {
     throw new Error("Administrative session revocation is required.");
   }
-  async function listWorkspaces(principal) {
+  async function listWorkspaces(principal, cursor = null) {
     const binding = principal && typeof principal === "object" ? principals.get(principal) : undefined;
-    if (!binding || typeof workspaceSelectionService?.listWorkspaces !== "function") return null;
+    if (
+      !binding ||
+      typeof workspaceSelectionService?.listWorkspaces !== "function" ||
+      (cursor !== null && !UUID.test(cursor ?? ""))
+    ) {
+      return null;
+    }
     try {
       const result = await workspaceSelectionService.listWorkspaces({
         sessionId: binding.sessionId,
         actorId: binding.adminUserId,
+        cursor,
       });
       if (
         !result ||
         !Array.isArray(result.items) ||
         result.items.length > 100 ||
-        typeof result.hasMore !== "boolean"
+        typeof result.hasMore !== "boolean" ||
+        (result.nextCursor !== null && !UUID.test(result.nextCursor ?? "")) ||
+        (result.hasMore && (!result.nextCursor || result.items.length === 0)) ||
+        (!result.hasMore && result.nextCursor !== null)
       ) {
         throw new Error("Workspace discovery result is invalid.");
       }
@@ -207,6 +217,7 @@ export function createAdminSessionRequestSecurity({
         items: Object.freeze(items),
         selectedWorkspaceId: principal.selectedWorkspaceId ?? null,
         hasMore: result.hasMore,
+        nextCursor: result.nextCursor,
       });
     } catch {
       throw new Error("Administrative workspace discovery is unavailable.");

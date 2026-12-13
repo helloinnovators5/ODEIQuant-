@@ -8,6 +8,7 @@ vi.mock("./api", () => ({
 import {
   getAdminModules,
   getAdminPermissions,
+  getAdminWorkspaces,
   getPlatformHealth,
   getEnvironmentVariableMetadata,
   getDemoDataSnapshot,
@@ -73,6 +74,12 @@ describe("administrative API contract client", () => {
     getAdminModules({ status: "Blocked", q: "risk & controls" });
 
     expect(mockedApiRequest).toHaveBeenCalledWith("/v1/admin/modules?status=Blocked&q=risk+%26+controls");
+  });
+
+  it("requests the next workspace page with the server-issued cursor", () => {
+    const cursor = "00000000-0000-4000-8000-000000000099";
+    getAdminWorkspaces(cursor);
+    expect(mockedApiRequest).toHaveBeenCalledWith(`/v1/auth/workspaces?cursor=${cursor}`);
   });
 
   it("reads configuration metadata through the dedicated MAC endpoint", () => {

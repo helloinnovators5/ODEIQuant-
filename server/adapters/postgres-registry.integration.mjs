@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import test from "node:test";
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from "jose";
 import { createPostgresPool, createPostgresRegistry } from "./postgres-registry.mjs";
@@ -8,6 +9,7 @@ import { createOidcBearerAuthenticator } from "./oidc-authentication.mjs";
 import { createPostgresConfigurationRegistry } from "./postgres-configuration.mjs";
 import { createPostgresDemoDataRegistry } from "./postgres-demo-data.mjs";
 import { createPostgresChangeRequestService } from "./postgres-change-requests.mjs";
+import { createPostgresAdminSessionWorkspaceService } from "./postgres-admin-session-workspaces.mjs";
 
 test("PostgreSQL control-plane adapters enforce registry, OIDC, RBAC, audit and approvals", async (t) => {
   assert.ok(process.env.DATABASE_URL, "DATABASE_URL must target the ephemeral PostgreSQL CI service");
@@ -125,6 +127,51 @@ test("PostgreSQL control-plane adapters enforce registry, OIDC, RBAC, audit and 
        SET state = 'active', revoked_at = NULL, updated_at = now()`,
     [membershipId, userId, tenantId, workspaceId],
   );
+  const sessionToken = Buffer.alloc(32, 94).toString("base64url");
+  const csrfToken = Buffer.alloc(32, 95).toString("base64url");
+  const sessionId = "00000000-0000-4000-8000-000000000094";
+  await pool.query(
+    `INSERT INTO control_plane.admin_sessions
+       (id, admin_user_id, issuer, external_subject, session_id_hash, csrf_token_hash,
+        auth_time, mfa_context, idle_expires_at, expires_at)
+     VALUES ($1, $2, $3, $4, $5, $6, now(), 'urn:odei:mfa',
+             now() + interval '30 minutes', now() + interval '12 hours')
+     ON CONFLICT (id) DO NOTHING`,
+    [
+      sessionId,
+      userId,
+      "https://identity.odeiquant.example/issuer",
+      "ci-rbac-active-subject",
+      createHash("sha256").update(sessionToken).digest("hex"),
+      createHash("sha256").update(csrfToken).digest("hex"),
+    ],
+  );
+  const workspaceService = createPostgresAdminSessionWorkspaceService(pool);
+  const firstWorkspacePage = await workspaceService.listWorkspaces({
+    sessionId: sessionToken,
+    actorId: userId,
+  });
+  assert.deepEqual(firstWorkspacePage, {
+    items: [
+      {
+        tenantId,
+        tenantName: "CI Tenant",
+        workspaceId,
+        workspaceName: "CI Workspace",
+        membershipId,
+        role: "workspace_admin",
+      },
+    ],
+    hasMore: false,
+    nextCursor: null,
+  });
+  const afterWorkspacePage = await workspaceService.listWorkspaces({
+    sessionId: sessionToken,
+    actorId: userId,
+    cursor: workspaceId,
+  });
+  assert.deepEqual(afterWorkspacePage, { items: [], hasMore: false, nextCursor: null });
+
   const { createPostgresTenantWorkspaceResolver } = await import("./postgres-tenant-workspaces.mjs");
   const resolveTenantWorkspace = createPostgresTenantWorkspaceResolver(pool);
   assert.deepEqual(await resolveTenantWorkspace({ subject: "ci-rbac-active-subject" }, workspaceId), {
