@@ -63,32 +63,6 @@ describe("administrative HTTP foundation", () => {
     expect((await response.json()).error.code).toBe("METHOD_NOT_ALLOWED");
   });
 
-  it("answers documented but unimplemented mutations with an explicit, audited 501", async () => {
-    const audited = [];
-    await start({
-      auditWriter: {
-        write: async (event) => {
-          audited.push(event);
-          return { auditEventId: "test-audit-id", occurredAt: "2026-12-04T00:00:00.000Z" };
-        },
-      },
-    });
-
-    for (const path of ["/v1/admin/configuration/sync-requests"]) {
-      const response = await fetch(`${baseUrl}${path}`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ changeReason: "a valid change reason" }),
-      });
-      expect(response.status).toBe(501);
-      expect((await response.json()).error.code).toBe("NOT_IMPLEMENTED");
-    }
-
-    const recorded = audited.filter((event) => event.action === "admin.mutation.not_implemented");
-    expect(recorded).toHaveLength(1);
-    expect(recorded.every((event) => event.outcome === "denied")).toBe(true);
-  });
-
   it("serves a minimal public liveness response with security headers and request correlation", async () => {
     await start();
     const response = await fetch(`${baseUrl}/v1/health`);
@@ -661,6 +635,102 @@ describe("administrative HTTP foundation", () => {
     });
     expect(response.status).toBe(503);
     expect((await response.json()).error.code).toBe("AUDIT_UNAVAILABLE");
+  });
+
+  it("records a Vercel environment sync approval request without executing a provider mutation", async () => {
+    const created = {
+      id: "00000000-0000-4000-8000-000000000091",
+      state: "awaiting-approval",
+      createdAt: "2026-12-12T00:00:00.000Z",
+      replayed: false,
+    };
+    const createRequest = vi.fn(async () => created);
+    const authorize = vi.fn(async (_principal, permission) => permission === "admin:configuration:sync");
+    const verifyMutationCsrf = vi.fn(async () => true);
+    await start({
+      authenticate: async () => ({
+        adminUserId: "00000000-0000-4000-8000-000000000072",
+        subject: "verified-admin-subject",
+      }),
+      authorize,
+      sessionSecurity: { verifyMutationCsrf },
+      changeRequestService: { createRequest },
+    });
+    const response = await fetch(`${baseUrl}/v1/admin/configuration/sync-requests`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Idempotency-Key": "vercel-sync-request-000001",
+        "X-ODEI-CSRF-Token": Buffer.alloc(32, 31).toString("base64url"),
+      },
+      body: JSON.stringify({
+        targetId: "prj_odeiquant_preview",
+        environment: "preview",
+        variableReferences: ["secret://odei/preview/api-key"],
+        changeReason: "Synchronize the approved preview environment references.",
+      }),
+    });
+    expect(response.status).toBe(202);
+    expect(await response.json()).toEqual({
+      operationId: created.id,
+      state: "awaiting-approval",
+      acceptedAt: created.createdAt,
+      replayed: false,
+    });
+    expect(authorize).toHaveBeenCalledWith(
+      expect.objectContaining({ adminUserId: "00000000-0000-4000-8000-000000000072" }),
+      "admin:configuration:sync",
+    );
+    expect(verifyMutationCsrf).toHaveBeenCalledOnce();
+    expect(createRequest).toHaveBeenCalledWith(expect.objectContaining({
+      requesterId: "00000000-0000-4000-8000-000000000072",
+      operation: "environment_variable.sync",
+      targetReference: "vercel:project:prj_odeiquant_preview:preview",
+      payload: {
+        targetId: "prj_odeiquant_preview",
+        environment: "preview",
+        variableReferences: ["secret://odei/preview/api-key"],
+      },
+    }));
+  });
+
+  it("rejects plaintext configuration values and production sync requests", async () => {
+    const createRequest = vi.fn(async () => ({}));
+    await start({
+      authenticate: async () => ({
+        adminUserId: "00000000-0000-4000-8000-000000000072",
+        subject: "verified-admin-subject",
+      }),
+      authorize: async () => true,
+      sessionSecurity: { verifyMutationCsrf: async () => true },
+      changeRequestService: { createRequest },
+    });
+    for (const payload of [
+      {
+        targetId: "prj_odeiquant_preview",
+        environment: "preview",
+        variableReferences: ["plaintext-secret-value"],
+        changeReason: "Synchronize the approved preview environment references.",
+      },
+      {
+        targetId: "prj_odeiquant_preview",
+        environment: "production",
+        variableReferences: ["secret://odei/preview/api-key"],
+        changeReason: "Synchronize the approved preview environment references.",
+      },
+    ]) {
+      const response = await fetch(`${baseUrl}/v1/admin/configuration/sync-requests`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Idempotency-Key": "vercel-sync-request-000002",
+          "X-ODEI-CSRF-Token": Buffer.alloc(32, 32).toString("base64url"),
+        },
+        body: JSON.stringify(payload),
+      });
+      expect(response.status).toBe(400);
+    }
+    expect(createRequest).not.toHaveBeenCalled();
   });
 
   it("executes a CSRF-protected, permission-checked synthetic demo-data operation", async () => {
