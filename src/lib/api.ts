@@ -139,28 +139,56 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
     headers.set("X-ODEI-CSRF-Token", getCsrfToken());
   }
 
-  const response = await fetch(requestUrl, {
-    ...init,
-    method,
-    headers,
-    credentials: "include",
-  });
-
-  if (!response.ok) {
-    throw new ApiError(`ODEI Quant API request failed (${response.status}).`, response.status);
+  // Administrative requests must not leave a page in a permanent loading state when
+  // the API gateway or an upstream dependency stops responding. Preserve caller cancellation
+  // while adding a bounded default deadline for every request, including response-body parsing.
+  const requestController = new AbortController();
+  let timedOut = false;
+  const abortFromCaller = () => requestController.abort(init.signal?.reason);
+  if (init.signal?.aborted) {
+    abortFromCaller();
+  } else {
+    init.signal?.addEventListener("abort", abortFromCaller, { once: true });
   }
-
-  if (response.status === 204) return undefined as T;
-
-  const contentType = response.headers.get("content-type") ?? "";
-  if (!contentType.toLowerCase().includes("application/json")) {
-    throw new ApiError("ODEI Quant API returned an unexpected response format.", 502);
-  }
+  const timeoutId = globalThis.setTimeout(() => {
+    timedOut = true;
+    requestController.abort();
+  }, 15_000);
 
   try {
-    return (await response.json()) as T;
-  } catch {
-    throw new ApiError("ODEI Quant API returned invalid JSON.", 502);
+    const response = await fetch(requestUrl, {
+      ...init,
+      method,
+      headers,
+      credentials: "include",
+      signal: requestController.signal,
+    });
+
+    if (!response.ok) {
+      throw new ApiError(`ODEI Quant API request failed (${response.status}).`, response.status);
+    }
+
+    if (response.status === 204) return undefined as T;
+
+    const contentType = response.headers.get("content-type") ?? "";
+    if (!contentType.toLowerCase().includes("application/json")) {
+      throw new ApiError("ODEI Quant API returned an unexpected response format.", 502);
+    }
+
+    try {
+      return (await response.json()) as T;
+    } catch (error) {
+      if (timedOut) throw error;
+      throw new ApiError("ODEI Quant API returned invalid JSON.", 502);
+    }
+  } catch (error) {
+    if (timedOut && !init.signal?.aborted) {
+      throw new ApiError("ODEI Quant API request timed out. Retry when the service is available.", 504);
+    }
+    throw error;
+  } finally {
+    globalThis.clearTimeout(timeoutId);
+    init.signal?.removeEventListener("abort", abortFromCaller);
   }
 }
 

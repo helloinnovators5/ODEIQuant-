@@ -91,6 +91,52 @@ describe("administrative API client fail-closed behavior", () => {
     await expect(request("/v1/admin/demo-data/operations", { method: "DELETE" })).resolves.toBeUndefined();
   });
 
+  it("bounds stalled API requests and reports a retryable timeout", async () => {
+    vi.useFakeTimers();
+    vi.stubEnv("VITE_API_BASE_URL", "https://api.example.test");
+    vi.resetModules();
+    const { apiRequest: request } = await import("./api");
+    const fetchMock = vi.fn(
+      (_url: string, init: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init.signal?.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
+        }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    try {
+      const pending = request("/v1/admin/dashboard");
+      const timedOut = expect(pending).rejects.toMatchObject({
+        name: "ApiError",
+        status: 504,
+        message: "ODEI Quant API request timed out. Retry when the service is available.",
+      });
+      await vi.advanceTimersByTimeAsync(15_000);
+      await timedOut;
+      expect(fetchMock).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("preserves caller cancellation instead of misreporting it as a timeout", async () => {
+    vi.stubEnv("VITE_API_BASE_URL", "https://api.example.test");
+    vi.resetModules();
+    const { apiRequest: request } = await import("./api");
+    const caller = new AbortController();
+    const fetchMock = vi.fn(
+      (_url: string, init: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init.signal?.addEventListener("abort", () => reject(new Error("caller cancelled")), { once: true });
+        }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const pending = request("/v1/admin/dashboard", { signal: caller.signal });
+    caller.abort();
+    await expect(pending).rejects.toThrow("caller cancelled");
+  });
+
   it("rejects successful responses that are not JSON", async () => {
     vi.stubEnv("VITE_API_BASE_URL", "https://api.example.test");
     vi.resetModules();
