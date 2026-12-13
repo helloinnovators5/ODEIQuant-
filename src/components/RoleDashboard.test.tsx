@@ -162,7 +162,7 @@ describe("RoleDashboard", () => {
       />,
     );
 
-    expect(screen.getByText("2")).toBeInTheDocument();
+    expect(screen.getAllByText("2").length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText("22 remaining")).toBeInTheDocument();
     expect(
       screen.getByText(/2 of 24 modules verified built · 8% complete · authoritative registry/),
