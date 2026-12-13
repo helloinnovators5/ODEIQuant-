@@ -118,7 +118,7 @@ describe("App shell", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Platform overview" })).toBeInTheDocument();
     expect(screen.getByText("OQ-01 through OQ-24")).toBeInTheDocument();
     expect(screen.getByText("0 verified modules")).toBeInTheDocument();
-    expect(screen.getByText("24 remaining")).toBeInTheDocument();
+    expect(screen.getAllByText("24 remaining")).toHaveLength(2);
     expect(screen.getByText("0%")).toBeInTheDocument();
     expect(screen.getByText("Local registry fallback · v0.1.0")).toBeInTheDocument();
   });
