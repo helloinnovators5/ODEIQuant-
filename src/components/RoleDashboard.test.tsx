@@ -63,7 +63,7 @@ const requests: ChangeRequestSummary[] = [
 ];
 
 describe("RoleDashboard", () => {
-  it("distinguishes unavailable evidence from zero and exposes only the viewer's destinations", () => {
+  it("distinguishes unavailable evidence from zero and exposes only the viewer's destinations", async () => {
     const onNavigate = vi.fn();
     const availableDestinations = destinationsFor(viewer);
 
@@ -86,9 +86,8 @@ describe("RoleDashboard", () => {
 
     const modulesButton = screen.getByRole("button", { name: /Module registry/ });
     expect(modulesButton).toBeInTheDocument();
-    return userEvent.setup().click(modulesButton).then(() => {
-      expect(onNavigate).toHaveBeenCalledWith("modules");
-    });
+    await userEvent.setup().click(modulesButton);
+    expect(onNavigate).toHaveBeenCalledWith("modules");
   });
 
   it("renders authoritative report metrics and counts only requests awaiting approval", () => {
@@ -105,7 +104,6 @@ describe("RoleDashboard", () => {
     expect(screen.getByText("24")).toBeInTheDocument();
     expect(screen.getByText("6/24")).toBeInTheDocument();
     expect(screen.getByText("2")).toBeInTheDocument();
-    expect(screen.getByText("8")).toBeInTheDocument();
     expect(screen.getByText("31")).toBeInTheDocument();
     expect(screen.getByText("8")).toBeInTheDocument();
     expect(screen.getByText("Focus for this role")).toBeInTheDocument();
