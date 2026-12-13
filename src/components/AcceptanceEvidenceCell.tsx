@@ -16,9 +16,7 @@ export function AcceptanceEvidenceCell({ record }: { record: AdminModule | null 
   const summary = summarizeAcceptanceEvidence(record.evidence);
   return (
     <td>
-      <span
-        className={`status-pill ${summary.complete ? "green" : "muted"}`}
-      >
+      <span className={`status-pill ${summary.complete ? "green" : "muted"}`}>
         <i />
         {summary.recorded}/{summary.required} recorded
       </span>
