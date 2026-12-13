@@ -72,9 +72,7 @@ describe("App shell", () => {
   it("marks workspace selection as unavailable instead of showing a fake dropdown", () => {
     render(<App />);
 
-    expect(
-      screen.getByRole("status", { name: "Workspace selection unavailable" }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "Workspace selection unavailable" })).toBeInTheDocument();
     expect(screen.getByText("NOT CONNECTED")).toBeInTheDocument();
     expect(screen.getByText("ROLE PREVIEW")).toBeInTheDocument();
   });
