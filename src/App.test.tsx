@@ -75,6 +75,8 @@ describe("App shell", () => {
     expect(screen.getByRole("status", { name: "Workspace selection unavailable" })).toBeInTheDocument();
     expect(screen.getByText("NOT CONNECTED")).toBeInTheDocument();
     expect(screen.getByText("ROLE PREVIEW")).toBeInTheDocument();
+    expect(screen.getByText("Tenant Owner · UI preview only")).toBeInTheDocument();
+    expect(screen.queryByText(/server-enforced/)).not.toBeInTheDocument();
   });
 
   it("renders the MAD overview with zero verified modules", () => {
