@@ -78,7 +78,7 @@ describe("RoleDashboard", () => {
     );
 
     expect(screen.getByRole("region", { name: "Workspace Viewer dashboard" })).toBeInTheDocument();
-    expect(screen.getByText("24")).toBeInTheDocument();
+    expect(screen.getAllByText("24")).toHaveLength(2);
     expect(screen.getAllByText("—").length).toBeGreaterThan(0);
     expect(screen.queryByText("Awaiting approval")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Approvals/ })).not.toBeInTheDocument();
@@ -101,7 +101,7 @@ describe("RoleDashboard", () => {
       />,
     );
 
-    expect(screen.getByText("24")).toBeInTheDocument();
+    expect(screen.getAllByText("24")).toHaveLength(2);
     expect(screen.getByText("6/24")).toBeInTheDocument();
     expect(screen.getByText("2")).toBeInTheDocument();
     expect(screen.getByText("Focus for this role")).toBeInTheDocument();
