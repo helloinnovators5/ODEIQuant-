@@ -23,6 +23,19 @@ export function hasPageAccess(
     return role.permissions.includes(destinationById(page)?.permission ?? "module:read");
   }
   if (!permissionKeys) return false;
+  if (page === "approvals") {
+    return (
+      permissionKeys.includes("admin:change_request:read") ||
+      permissionKeys.includes("admin:change_request:create")
+    );
+  }
+  if (page === "configuration") {
+    return (
+      permissionKeys.includes("admin:configuration:read") ||
+      permissionKeys.includes("admin:configuration:manage")
+    );
+  }
+  if (page === "demo") return permissionKeys.includes("admin:demo-data:read");
   return SERVER_DESTINATION_GRANTS[page].some((grant) => permissionKeys.includes(grant));
 }
 
