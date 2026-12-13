@@ -40,6 +40,7 @@ import {
   type DemoDataSnapshot,
   type ChangeRequestSummary,
 } from "./lib/adminApi";
+import { ApiError } from "./lib/api";
 import { createServerSessionIdentityClient } from "./lib/identity";
 import { buildAppRoute, parseAppRoute } from "./lib/routes";
 import { hasPageAccess, roleFromServerPermissions } from "./lib/serverPermissions";
@@ -491,10 +492,24 @@ function App() {
           setModuleReportState("unavailable");
           setModuleReportError("The read-only module report API did not answer during refresh.");
         });
-    } catch {
+    } catch (error) {
       if (!isCurrent()) return;
       setApiState("disconnected");
       clearAdminSnapshots();
+      if (error instanceof ApiError && error.status === 401) {
+        try {
+          const user = await identitySetup.client.refresh();
+          if (!isCurrent()) return;
+          setIdentityState(
+            user ? "authenticated" : identitySetup.client.loginAvailable ? "signed-out" : "unconfigured",
+          );
+          if (!user) setIdentityError("");
+        } catch {
+          if (!isCurrent()) return;
+          setIdentityState("error");
+          setIdentityError("Your administrator session could not be restored. Sign in again.");
+        }
+      }
     } finally {
       if (isCurrent()) setAdminRefreshing(false);
     }
