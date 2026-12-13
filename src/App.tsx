@@ -34,6 +34,7 @@ import {
   type ChangeRequestSummary,
 } from "./lib/adminApi";
 import { createIdentityClient, inspectIdentityConfiguration } from "./lib/identity";
+import { buildAppRoute, parseAppRoute } from "./lib/routes";
 
 type Page = DestinationId;
 
@@ -188,7 +189,9 @@ function persistRole(id: string): void {
 }
 
 function App() {
-  const [page, setPage] = useState<Page>("dashboard");
+  const [route, setRoute] = useState(() => parseAppRoute(window.location.hash));
+  const page = route.page;
+  const openModuleId = route.moduleId;
   const [role, setRole] = useState<UserRole>(readRole);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarCollapsed);
   const [query, setQuery] = useState("");
@@ -213,8 +216,7 @@ function App() {
   const [moduleReports, setModuleReports] = useState<ModuleReportIndex | null>(null);
   const [moduleReportState, setModuleReportState] = useState<"loading" | "ready" | "unavailable">("loading");
   const [moduleReportError, setModuleReportError] = useState("");
-  const [openModuleId, setOpenModuleId] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState(PAGE_TAB_DEFAULTS.dashboard);
+  const [activeTab, setActiveTab] = useState(PAGE_TAB_DEFAULTS[route.page]);
   // A local preview is not a globally enabled demo-data service. Only the authenticated service
   // snapshot may report the real ON/OFF and visibility state.
   const demoEnabled = demoDataSnapshot?.enabled ?? false;
@@ -235,6 +237,31 @@ function App() {
   useEffect(() => {
     void refreshPlatformHealth();
   }, [refreshPlatformHealth]);
+
+  useEffect(() => {
+    const syncRoute = () => {
+      const nextRoute = parseAppRoute(window.location.hash);
+      setRoute(nextRoute);
+      setActiveTab(PAGE_TAB_DEFAULTS[nextRoute.page]);
+      const canonicalHash = buildAppRoute(nextRoute.page, nextRoute.moduleId);
+      if (window.location.hash !== canonicalHash) {
+        window.history.replaceState(null, "", canonicalHash);
+      }
+    };
+
+    window.addEventListener("popstate", syncRoute);
+    window.addEventListener("hashchange", syncRoute);
+    if (!window.location.hash) {
+      window.history.replaceState(null, "", buildAppRoute("dashboard"));
+    } else {
+      syncRoute();
+    }
+
+    return () => {
+      window.removeEventListener("popstate", syncRoute);
+      window.removeEventListener("hashchange", syncRoute);
+    };
+  }, []);
 
   useEffect(() => {
     persistSidebarCollapsed(sidebarCollapsed);
@@ -549,14 +576,17 @@ function App() {
   // Choosing a destination is what a phone's drawer exists for, so acting on one returns the menu
   // to its rail; leaving it open would hide the page the operator just asked for. On a wide screen
   // the sidebar never moves, so this is a no-op there.
-  const selectPage = (destination: Page) => {
-    setPage(destination);
-    setOpenModuleId(null);
-    // A destination always opens on its own first tab: arriving from the rail or the bar should
-    // show that page's operational view, not whichever section was left open on a previous visit.
+  const navigateTo = (destination: Page, moduleId: string | null = null) => {
+    const nextRoute = { page: destination, moduleId: destination === "modules" ? moduleId : null };
+    const nextHash = buildAppRoute(nextRoute.page, nextRoute.moduleId);
+    if (window.location.hash !== nextHash) window.history.pushState(null, "", nextHash);
+    setRoute(nextRoute);
+    // A destination always opens on its own first tab, including browser back/forward navigation.
     setActiveTab(PAGE_TAB_DEFAULTS[destination]);
     if (isNarrowViewport()) setSidebarCollapsed(true);
   };
+
+  const selectPage = (destination: Page) => navigateTo(destination);
 
   // A role switch must not strand the console on a page the new role cannot open; the dashboard is
   // the one destination every category holds.
@@ -915,7 +945,7 @@ function App() {
             reportState={moduleReportState}
             reportError={moduleReportError}
             canRunWorkbench={role.permissions.includes("research:run")}
-            onBack={() => setOpenModuleId(null)}
+            onBack={() => navigateTo("modules")}
           />
         )}
 
@@ -987,7 +1017,7 @@ function App() {
                         rows={visibleModules}
                         showDivision
                         evidence={reportsById}
-                        onOpen={setOpenModuleId}
+                        onOpen={(id) => navigateTo("modules", id)}
                       />
                     </div>
                   </>
