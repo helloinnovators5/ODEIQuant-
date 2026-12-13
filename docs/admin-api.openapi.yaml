@@ -32,6 +32,7 @@ tags:
   - name: Configuration
   - name: Demo Data
   - name: Workspaces
+  - name: Identity
 paths:
   /v1/auth/workspaces:
     get:
