@@ -14,6 +14,15 @@ describe("Workbench request lifecycle", () => {
     vi.resetAllMocks();
   });
 
+  it("labels its provider-free calculation surface as deterministic", () => {
+    const spec = workbenchSpecFor("OQ-01");
+    if (!spec) throw new Error("OQ-01 workbench spec missing");
+    render(<Workbench spec={spec} />);
+
+    expect(screen.getByRole("heading", { name: "Deterministic workbench" })).toBeInTheDocument();
+    expect(screen.getByText("Stateless API · no provider")).toBeInTheDocument();
+  });
+
   it("clears an earlier result while a new calculation is running", async () => {
     const user = userEvent.setup();
     vi.mocked(runModuleWorkbench)

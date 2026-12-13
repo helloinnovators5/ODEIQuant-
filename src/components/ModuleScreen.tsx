@@ -110,9 +110,9 @@ export function ModuleScreen({
         <div>
           <strong>Reads only · every write still needs an approval path</strong>
           <p>
-            The domain service below is deterministic and runs without network access. Mutating calls remain
-            fail-closed: they answer 409 or 503 with an audit record until credentials, an approval workflow
-            and the provider integrations in phase two are actually connected.
+            The workbench below runs deterministic, read-only calculations without network access. It does not
+            submit orders, mutate tenant data or call external providers. Provider-backed operations are not
+            available from this screen; administrative writes use separate audited approval workflows.
           </p>
         </div>
       </div>

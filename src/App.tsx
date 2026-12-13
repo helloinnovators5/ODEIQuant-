@@ -83,8 +83,8 @@ const MILESTONES = [
     state: "in progress",
   },
   {
-    title: "Vercel sync and governed demo data",
-    detail: "Requires server-side integrations",
+    title: "Vercel sync execution and synthetic fixture provider",
+    detail: "Requires a secret resolver, approved sync worker and isolated fixture service",
     state: "pending",
   },
 ] as const;

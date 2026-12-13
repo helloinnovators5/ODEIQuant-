@@ -106,7 +106,7 @@ export function DemoDataControls({ rows, canManage, canRemove, onChanged }: Demo
         newIdempotencyKey(),
       );
       await onChanged();
-      setNotice(`Dataset removal was accepted. Operation ${result.operationId} completed.`);
+      setNotice(`Dataset removal request accepted. Operation ${result.operationId} state: ${result.state}.`);
       setConfirmations((current) => ({ ...current, [row.id]: "" }));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Dataset removal failed.");
