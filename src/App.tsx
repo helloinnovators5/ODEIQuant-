@@ -1302,11 +1302,11 @@ function App() {
             <div className="notice warning">
               <span className="notice-icon">!</span>
               <div>
-                <strong>Configuration changes require approval</strong>
+                <strong>Configuration writes are locked</strong>
                 <p>
-                  MAC can register or update environment metadata through independent approval, and submit
-                  Vercel sync requests using opaque secret references. The secret resolver and Vercel
-                  execution worker are not configured; no provider mutation occurs yet.
+                  Environment metadata is read-only. MAC can submit sync requests for independent approval
+                  using opaque secret references, but the secret resolver and Vercel execution worker are not
+                  configured; no provider mutation occurs yet.
                 </p>
               </div>
             </div>
