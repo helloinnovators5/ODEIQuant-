@@ -17,7 +17,7 @@
 | MAD | Delivery overview, totals/status presentation and health surface | UI implemented; authoritative values require authenticated API |
 | MAC | Approval queue, configuration inventory and demo-data controls | Approval submission/decision/cancellation, synthetic dataset enable/disable/show/hide/remove, and Vercel sync-approval request submission are connected to audited server operations; Vercel execution and fixture seeding/reset remain outstanding |
 | OIDC | Authorization-code flow, PKCE-capable OIDC client configuration, in-memory token store and bearer-token provider | Client foundation implemented; live provider/session acceptance required |
-| Role/workspace UI | Role preview explicitly labelled as local-only; authenticated workspace discovery and selection use live session-bound PostgreSQL memberships | Workspace selection integrated; role preview remains non-authoritative until server role claims are connected |
+| Role/workspace UI | Authenticated navigation and role summary consume `/v1/admin/permissions` from active database role assignments; local role preview is available only before authentication. Workspace discovery/selection uses session-bound PostgreSQL memberships | Global server permission snapshot integrated (current PR); tenant/workspace-specific role grant resolution and deployed forbidden-route acceptance remain outstanding |
 | Demo-data preview | Local bundle is explicitly labelled preview-only when no server snapshot exists; authenticated inventory and governed lifecycle controls are used when available | Implemented safeguard |
 | Tests | Vitest/component tests for shell, routes, role menus, navigation, workbench lifecycle and summary logic | Automated unit/component coverage exists; full browser acceptance outstanding |
 
@@ -28,7 +28,7 @@ The following are not to be represented as operational until the corresponding s
 | ID | Frontend capability | Current evidence / limitation | Completion gate |
 |---|---|---|---|
 | FE-01 | OIDC sign-in and callback | OIDC client exists; environment settings and live identity-provider configuration are deployment-dependent | Complete sign-in, callback, expired-session, sign-out and refresh tests against the configured issuer |
-| FE-02 | Server-authoritative identity and roles | Local role selector is explicitly a UI preview | Resolve membership and permissions from authenticated server claims/API; test forbidden routes and API calls |
+| FE-02 | Server-authoritative identity and roles | GET `/v1/admin/permissions` returns distinct database role-assignment grants; authenticated app navigation and role summary use that snapshot, while local preview is hidden | Bind grants to the selected tenant/workspace membership (not only global role assignments); reconcile UI permission vocabulary with backend RBAC and test forbidden routes/API calls against live accounts |
 | FE-03 | Workspace/tenant selection | GET `/v1/auth/workspaces`, PostgreSQL active-membership discovery, session-bound POST selection and the sidebar selector are implemented (PR #167) | Verify selected tenant scope on every authenticated request; exercise multi-membership, revoked-membership and greater-than-100 membership behavior in deployed browser tests |
 | FE-04 | MAD authoritative dashboard | Frontend validates API totals and the 24-module registry | Verify all displayed totals/statuses against persisted registry and ensure unavailable data never falls back to a misleading success state |
 | FE-05 | Module evidence | Read-only module reports and per-module self-checks exist | Render all report states accurately; link evidence to exact build/test/provider results; distinguish local deterministic checks from production integration |
@@ -73,7 +73,7 @@ The following are not to be represented as operational until the corresponding s
 1. Run the complete existing frontend test/build/lint suite on the current main baseline and repair failures.
 2. Add real-browser route, tab, module, OIDC-state and responsive coverage.
 3. Complete the frontend states and API contract handling for every existing endpoint.
-4. Complete FE-02, configure the Vercel worker/secret resolver for FE-08, connect the synthetic fixture provider for FE-10 seed/reset, and verify FE-03/FE-08/FE-09/FE-10 in deployed end-to-end tests.
+4. Complete tenant/workspace-scoped FE-02, configure the Vercel worker/secret resolver for FE-08, connect the synthetic fixture provider for FE-10 seed/reset, and verify FE-03/FE-08/FE-09/FE-10 in deployed end-to-end tests.
 5. Run the complete 24-module screen/workbench matrix and fix every discrepancy.
 6. Run accessibility, security, performance and deployed-environment acceptance.
 7. Update this register with exact PRs, test runs and deployment evidence; remove no gate without evidence.
