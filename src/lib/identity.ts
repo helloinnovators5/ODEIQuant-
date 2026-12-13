@@ -283,6 +283,11 @@ export function createServerSessionIdentityClient(options: ServerSessionIdentity
       return initialization;
     },
 
+    refresh(): Promise<ServerSessionUser | null> {
+      initialization = null;
+      return this.initialize();
+    },
+
     async signIn(): Promise<void> {
       const status = await getSessionStatus();
       if (!status.loginAvailable) {
