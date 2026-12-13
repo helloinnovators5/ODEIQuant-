@@ -320,3 +320,27 @@
   .workspace-selector .workspace-switch select{font-size:10px}
   .workspace-selector .workspace-hint{max-width:100%;margin:4px 2px}
 }
+
+
+/* Governed MAC demo-data lifecycle controls */
+.demo-data-controls{display:grid;gap:14px;min-width:0}
+.demo-data-controls .demo-control-reason{display:grid;gap:6px}
+.demo-data-controls .demo-control-reason label{color:#93a5bd;font-size:10px;font-weight:700}
+.demo-data-controls .demo-control-reason textarea,.demo-data-controls .demo-remove-control input{width:100%;min-width:0;border:1px solid #2a3951;border-radius:7px;background:#111b2c;color:#dce5f2;padding:10px 11px;font:inherit;font-size:11px}
+.demo-data-controls .demo-control-reason textarea{resize:vertical;line-height:1.6}
+.demo-data-controls .demo-control-actions{display:flex;flex-wrap:wrap;gap:8px}
+.demo-data-controls .demo-control-actions button,.demo-data-controls .demo-remove-control button{border:1px solid #354967;border-radius:6px;background:#1a2a43;color:#cbd9ed;padding:8px 11px;font-size:10px;font-weight:700;cursor:pointer}
+.demo-data-controls .demo-control-actions button:hover:not(:disabled),.demo-data-controls .demo-remove-control button:hover:not(:disabled){border-color:#6b9cff;background:#223957}
+.demo-data-controls .demo-control-actions button:disabled,.demo-data-controls .demo-remove-control button:disabled{opacity:.45;cursor:not-allowed}
+.demo-data-controls .demo-remove-control{display:flex;gap:7px;min-width:230px}
+.demo-data-controls .demo-remove-control input{flex:1}
+.demo-data-controls .demo-remove-control button{flex:0 0 auto}
+.demo-data-controls .notice-error{border-color:#704047;background:#2b1c25;color:#f1b6bb}
+.demo-data-controls .notice-success{border-color:#285c50;background:#142a2a;color:#a5dfc8}
+.demo-data-controls td{white-space:normal;overflow-wrap:anywhere}
+.demo-data-controls td:first-child{min-width:175px}
+.demo-data-controls td:first-child small{display:block;margin-top:5px;color:#71829b;font-size:9px}
+@media(max-width:680px){
+  .demo-data-controls .demo-remove-control{min-width:200px;flex-wrap:wrap}
+  .demo-data-controls .demo-remove-control button{width:100%}
+}
