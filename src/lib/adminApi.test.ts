@@ -103,7 +103,12 @@ describe("administrative API contract client", () => {
   it("rejects short idempotency keys before making a request", () => {
     expect(() =>
       requestDemoDataOperation(
-        { action: "hide", scopeId: "isolated-demo", datasetId: "00000000-0000-4000-8000-000000000071", changeReason: "Hide the isolated demonstration dataset" },
+        {
+          action: "hide",
+          scopeId: "isolated-demo",
+          datasetId: "00000000-0000-4000-8000-000000000071",
+          changeReason: "Hide the isolated demonstration dataset",
+        },
         "too-short",
       ),
     ).toThrow(/idempotency key/i);
@@ -149,7 +154,12 @@ describe("administrative API contract client", () => {
 
     expect(() =>
       requestDemoDataOperation(
-        { action: "hide", scopeId: "isolated-demo", datasetId: "00000000-0000-4000-8000-000000000071", changeReason: "short" },
+        {
+          action: "hide",
+          scopeId: "isolated-demo",
+          datasetId: "00000000-0000-4000-8000-000000000071",
+          changeReason: "short",
+        },
         "demo-hide-operation-456",
       ),
     ).toThrow(/change reason/i);
