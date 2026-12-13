@@ -1436,7 +1436,11 @@ function App() {
                       <div className="panel-heading">
                         <div>
                           <h2>Registered synthetic datasets</h2>
-                          <p>{demoDataSnapshot ? "Authoritative synthetic dataset inventory; lifecycle operations are managed through MAC." : "Local synthetic preview metadata only; no server dataset lifecycle is available."}</p>
+                          <p>
+                            {demoDataSnapshot
+                              ? "Authoritative synthetic dataset inventory; lifecycle operations are managed through MAC."
+                              : "Local synthetic preview metadata only; no server dataset lifecycle is available."}
+                          </p>
                         </div>
                         <span className="subtle-tag">{demoDatasets.length} datasets</span>
                       </div>
@@ -1456,7 +1460,9 @@ function App() {
                       <div className="panel-heading">
                         <div>
                           <h2>Governance controls · MAC</h2>
-                          <p>Server-authorized, CSRF-protected and audit-logged synthetic dataset operations.</p>
+                          <p>
+                            Server-authorized, CSRF-protected and audit-logged synthetic dataset operations.
+                          </p>
                         </div>
                         <span className="subtle-tag">{demoDataSnapshot ? "Connected" : "Unavailable"}</span>
                       </div>
@@ -1465,7 +1471,9 @@ function App() {
                       ) : (
                         <div className="empty-state compact">
                           <strong>Demo-data controls unavailable</strong>
-                          <p>Connect the authenticated demo-data service before attempting lifecycle changes.</p>
+                          <p>
+                            Connect the authenticated demo-data service before attempting lifecycle changes.
+                          </p>
                         </div>
                       )}
                     </div>
