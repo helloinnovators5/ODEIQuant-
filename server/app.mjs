@@ -2108,6 +2108,211 @@ export function createAdminServer({
       return;
     }
 
+    if (pathname === CONFIGURATION_VARIABLE_REQUESTS_PATH) {
+      if (typeof changeRequestService?.createRequest !== "function") {
+        sendJson(
+          response,
+          503,
+          {
+            error: {
+              code: "CHANGE_REQUEST_UNAVAILABLE",
+              message: "Configuration variable change requests are unavailable.",
+            },
+          },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+      if (typeof sessionSecurity?.verifyMutationCsrf !== "function") {
+        sendJson(
+          response,
+          503,
+          {
+            error: {
+              code: "SESSION_SECURITY_UNAVAILABLE",
+              message: "Browser-session protection is unavailable.",
+            },
+          },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+      let csrfValid = false;
+      try {
+        csrfValid = (await sessionSecurity.verifyMutationCsrf(request, principal)) === true;
+      } catch {
+        sendJson(
+          response,
+          503,
+          {
+            error: {
+              code: "SESSION_SECURITY_UNAVAILABLE",
+              message: "Browser-session protection is unavailable.",
+            },
+          },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+      if (!csrfValid) {
+        sendJson(
+          response,
+          403,
+          { error: { code: "CSRF_INVALID", message: "Administrative session protection failed." } },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+
+      let body;
+      try {
+        body = await readCanonicalJsonObject(request);
+      } catch {
+        sendJson(
+          response,
+          400,
+          { error: { code: "BAD_REQUEST", message: "Configuration variable request is invalid." } },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+      const allowedFields = new Set([
+        "variableName",
+        "classification",
+        "scope",
+        "environment",
+        "secretReference",
+        "changeReason",
+      ]);
+      const variableNamePattern = /^[A-Z][A-Z0-9_]{1,127}$/;
+      const secretReferencePattern = /^(secret|kms|vault):\/\/[A-Za-z0-9][A-Za-z0-9._:/-]{0,449}$/;
+      if (
+        Object.keys(body).some((key) => !allowedFields.has(key)) ||
+        Object.keys(body).length !== allowedFields.size ||
+        typeof body.variableName !== "string" ||
+        !variableNamePattern.test(body.variableName) ||
+        !["public", "internal", "confidential", "secret"].includes(body.classification) ||
+        typeof body.scope !== "string" ||
+        body.scope.trim().length < 1 ||
+        body.scope.length > 200 ||
+        /[\u0000-\u001f]/.test(body.scope) ||
+        !["development", "preview", "production"].includes(body.environment) ||
+        typeof body.secretReference !== "string" ||
+        !secretReferencePattern.test(body.secretReference) ||
+        typeof body.changeReason !== "string" ||
+        body.changeReason.trim().length < 10 ||
+        body.changeReason.length > 500 ||
+        /[\u0000-\u001f]/.test(body.changeReason)
+      ) {
+        sendJson(
+          response,
+          400,
+          {
+            error: {
+              code: "BAD_REQUEST",
+              message: "Variable metadata, secret reference or change reason is invalid.",
+            },
+          },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+
+      const idempotencyKey = request.headers["idempotency-key"];
+      if (typeof idempotencyKey !== "string") {
+        sendJson(
+          response,
+          400,
+          { error: { code: "BAD_REQUEST", message: "An idempotency key is required." } },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+      try {
+        const targetReference = [
+          "configuration",
+          "variable",
+          body.variableName,
+          body.scope,
+          body.environment,
+        ].join(":");
+        const created = await changeRequestService.createRequest({
+          requesterId: principal.adminUserId,
+          idempotencyKey,
+          operation: "environment_variable.set",
+          targetReference,
+          changeReason: body.changeReason,
+          payload: {
+            variableName: body.variableName,
+            classification: body.classification,
+            scope: body.scope,
+            environment: body.environment,
+            secretReference: body.secretReference,
+          },
+          requestId,
+        });
+        const recorded = await recordAdminAttempt(
+          auditWriter,
+          principal,
+          pathname,
+          requestId,
+          "admin.configuration.variable.requested",
+          "success",
+          { changeRequestId: created.id, state: created.state, replayed: created.replayed === true },
+        );
+        if (!recorded) {
+          auditUnavailable(response, requestId, corsHeaders);
+          return;
+        }
+        sendJson(
+          response,
+          202,
+          {
+            operationId: created.id,
+            state: created.state,
+            acceptedAt: created.createdAt,
+            replayed: created.replayed === true,
+          },
+          requestId,
+          corsHeaders,
+        );
+      } catch {
+        const recorded = await recordAdminAttempt(
+          auditWriter,
+          principal,
+          pathname,
+          requestId,
+          "admin.configuration.variable.request_failed",
+          "failure",
+          { variableName: body.variableName, environment: body.environment },
+        );
+        if (!recorded) {
+          auditUnavailable(response, requestId, corsHeaders);
+          return;
+        }
+        sendJson(
+          response,
+          503,
+          {
+            error: {
+              code: "CONFIGURATION_VARIABLE_REQUEST_FAILED",
+              message: "Configuration variable change request could not be recorded.",
+            },
+          },
+          requestId,
+          corsHeaders,
+        );
+      }
+      return;
+    }
+
     if (pathname === CONFIGURATION_SYNC_PATH) {
       if (typeof changeRequestService?.createRequest !== "function") {
         sendJson(
