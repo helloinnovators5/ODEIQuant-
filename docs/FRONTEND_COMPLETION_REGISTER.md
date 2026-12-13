@@ -1,6 +1,6 @@
 # ODEI Quant — Whole-Frontend Completion Register
 
-**Baseline:** `main` at `cc49dd28631aee5a415d900b0ded4de7d95306fd`  
+**Baseline:** `main` at `6809b7a8aee08565f7647ed78a456f5bd0440a53` (13 December 2026)  
 **Scope:** the complete Vite/React/TypeScript frontend, including every OQ-01–OQ-24 screen and the MAC/MAD control-plane surfaces.  
 **Purpose:** an evidence-based work register. This document does not mark a feature complete merely because a screen, route, button, mock, or API contract exists.
 
@@ -79,3 +79,31 @@ The following are not to be represented as operational until the corresponding s
 7. Update this register with exact PRs, test runs and deployment evidence; remove no gate without evidence.
 
 **Current conclusion:** the repository contains a substantial frontend foundation, but the whole frontend is not yet operationally complete. This register deliberately separates implemented presentation from outstanding end-to-end behavior so completion can be measured without omissions or false positives.
+
+
+## Continuation checkpoint — 13 December 2026
+
+This checkpoint supersedes earlier baseline dates or CI evidence where they differ.
+
+### Current main and CI evidence
+- Main commit inspected: `6809b7a8aee08565f7647ed78a456f5bd0440a53`.
+- Vite CI: [run 49150554341](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49150554341) — completed successfully on this commit.
+- CodeQL: [run 49150554442](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49150554442) — completed successfully on this commit.
+- Latest recorded broad frontend test count remains PR #195 evidence of 87 test files / 732 tests. Do not present that count as a fresh run on this checkpoint unless CI evidence confirms it.
+- The inspected repository has Vitest/jsdom component and app-shell tests, including parameterized coverage for every workbench spec. Its package manifest has no browser automation script or Playwright dependency/configuration, and no root `playwright.config.ts` exists. Real-browser acceptance remains open; jsdom tests are not a substitute.
+
+### Current Vercel account observation
+- Read-only Vercel deployment-context inspection returned one Hobby team, `helloinnovators5-9220`, with zero linked Git projects and zero Git origin connections.
+- A project search for `ODEI` returned no projects in that team.
+- The inspected Vercel account therefore cannot currently be treated as linked to an ODEI Quant Git project. Establish the GitHub Login Connection in Vercel before creating or reusing a Git-linked project. No project was created and no deployment was attempted in this checkpoint.
+- Do not place credentials in Vite variables or repository files. Vercel environment values and the MAC secret-reference workflow must remain server-side and separately governed.
+
+### Immediate execution queue
+1. Establish the Vercel account's GitHub Login Connection, then re-check linked projects and create/reuse the ODEI Quant Git project only after repository identity and target team are confirmed.
+2. Add and run real-browser acceptance against preview deployments: auth/session lifecycle, workspace switching, route/history access, all 24 module screens/workbenches, MAC approvals/configuration/demo controls, mobile breakpoints, keyboard/focus and accessibility.
+3. Complete deployed OIDC + PostgreSQL session configuration and tenant/workspace-scoped authorization tests.
+4. Implement and verify the approved Vercel sync worker and synthetic-only fixture provider; MAC sync requests and demo lifecycle metadata must not be described as execution or seed/reset.
+5. Reconcile the authoritative 24-module server registry and acceptance evidence before changing module completion counts.
+
+### Evidence rule
+The successful CI checks above validate the repository's configured automated checks only. They do not establish production identity configuration, live tenant isolation, provider connectivity, Vercel project linkage, browser accessibility, Vercel sync execution, demo fixture seeding, or production readiness. Keep those gates open until independently verified.
