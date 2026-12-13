@@ -80,6 +80,11 @@ describe("DemoDataControls", () => {
   it("requires the exact dataset-specific phrase before removal", async () => {
     const user = userEvent.setup();
     const onChanged = vi.fn().mockResolvedValue(undefined);
+    vi.mocked(requestDemoDataOperation).mockResolvedValueOnce({
+      operationId: "00000000-0000-4000-8000-000000000074",
+      state: "awaiting-approval",
+      acceptedAt: "2026-12-12T00:00:00.000Z",
+    });
     render(<DemoDataControls rows={[rows[0]]} canManage canRemove onChanged={onChanged} />);
     const remove = screen.getByRole("button", { name: "Remove" });
     expect(remove).toBeDisabled();
@@ -104,6 +109,9 @@ describe("DemoDataControls", () => {
       ),
     );
     expect(onChanged).toHaveBeenCalledOnce();
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Dataset removal request accepted. Operation 00000000-0000-4000-8000-000000000074 state: awaiting-approval.",
+    );
   });
 
   it("keeps removal separate from bulk lifecycle management", () => {
