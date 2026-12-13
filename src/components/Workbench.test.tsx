@@ -26,6 +26,10 @@ describe("Workbench request lifecycle", () => {
     await user.click(screen.getByRole("button", { name: spec.action }));
     expect(screen.getByText("result")).toBeInTheDocument();
 
+    await user.clear(screen.getByRole("textbox", { name: "Event type" }));
+    await user.type(screen.getByRole("textbox", { name: "Event type" }), "order.updated");
+    expect(screen.queryByText("result")).not.toBeInTheDocument();
+
     await user.click(screen.getByRole("button", { name: spec.action }));
     expect(screen.queryByText("result")).not.toBeInTheDocument();
     expect(screen.getByText("Running the deterministic engine.")).toBeInTheDocument();
