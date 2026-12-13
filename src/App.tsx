@@ -1334,7 +1334,11 @@ function App() {
               </div>
               <div className="heading-tags">
                 <span className="health-badge">
-                  {demoDataSnapshot ? (demoEnabled ? "Demo data on" : "Safely disabled") : "Local preview only"}
+                  {demoDataSnapshot
+                    ? demoEnabled
+                      ? "Demo data on"
+                      : "Safely disabled"
+                    : "Local preview only"}
                 </span>
                 <span className="subtle-tag">MAC only</span>
               </div>
@@ -1342,7 +1346,11 @@ function App() {
             <div className="notice">
               <span className="notice-icon">i</span>
               <div>
-                <strong>{demoDataSnapshot ? "Governed demo-data service connected" : "Local synthetic preview only"}</strong>
+                <strong>
+                  {demoDataSnapshot
+                    ? "Governed demo-data service connected"
+                    : "Local synthetic preview only"}
+                </strong>
                 <p>
                   {demoDataSnapshot
                     ? "The state below comes from the authenticated demo-data service. Dataset lifecycle changes remain locked until the complete audited mutation workflow is implemented and verified."
