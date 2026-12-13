@@ -1215,7 +1215,10 @@ function App() {
                     {changeRequests === null ? (
                       <div className="empty-state">
                         <strong>Approval queue unavailable</strong>
-                        <p>The current administrator may lack queue-read permission, or the database is unavailable.</p>
+                        <p>
+                          The current administrator may lack queue-read permission, or the database is
+                          unavailable.
+                        </p>
                       </div>
                     ) : (
                       <ApprovalQueue rows={changeRequests} onChanged={refreshAdminData} />
