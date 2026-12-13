@@ -7,7 +7,7 @@ import {
 } from "../lib/adminApi";
 
 interface ApprovalQueueProps {
-  rows: ChangeRequestSummary[];
+  rows: ChangeRequestSummary[] | null;
   canRead: boolean;
   canCreate: boolean;
   canDecide: boolean;
@@ -123,7 +123,7 @@ export function ApprovalQueue({ rows, canRead, canCreate, canDecide, canCancel, 
         </div>
       )}
 
-      {canRead ? <div className="table-scroll">
+      {canRead && rows !== null ? <div className="table-scroll">
         <table>
           <thead>
             <tr>
