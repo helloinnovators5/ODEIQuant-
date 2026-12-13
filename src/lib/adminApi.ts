@@ -98,6 +98,24 @@ export interface DemoDataSnapshot {
   datasets: DemoDataset[];
 }
 
+export interface AdminWorkspace {
+  tenantId: string;
+  tenantName: string;
+  workspaceId: string;
+  workspaceName: string;
+  membershipId: string;
+  role: string;
+}
+
+export interface WorkspaceDiscoverySnapshot {
+  items: AdminWorkspace[];
+  selectedWorkspaceId: string | null;
+  hasMore: boolean;
+}
+
+export const getAdminWorkspaces = () =>
+  apiRequest<WorkspaceDiscoverySnapshot>("/v1/auth/workspaces");
+
 export interface ChangeRequestSummary {
   id: string;
   requesterId: string;
