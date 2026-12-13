@@ -90,7 +90,7 @@ describe("RoleDashboard", () => {
     expect(onNavigate).toHaveBeenCalledWith("modules");
   });
 
-  it("renders authoritative report metrics and counts only requests awaiting approval", () => {
+  it("renders authoritative module and self-check metrics and counts only requests awaiting approval", () => {
     render(
       <RoleDashboard
         role={owner}
@@ -104,8 +104,6 @@ describe("RoleDashboard", () => {
     expect(screen.getByText("24")).toBeInTheDocument();
     expect(screen.getByText("6/24")).toBeInTheDocument();
     expect(screen.getByText("2")).toBeInTheDocument();
-    expect(screen.getByText("31")).toBeInTheDocument();
-    expect(screen.getByText("8")).toBeInTheDocument();
     expect(screen.getByText("Focus for this role")).toBeInTheDocument();
   });
 });
