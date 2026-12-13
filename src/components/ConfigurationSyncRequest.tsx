@@ -148,7 +148,7 @@ export function ConfigurationSyncRequest({ rows, onSubmitted }: ConfigurationSyn
         </button>
       </div>
       <div className="notice" role="note">
-        This creates a governed approval request only. Automatic Vercel execution still requires the server-side Vercel worker and secret resolver to be configured.
+        The project ID must be present in the server-side VERCEL_ALLOWED_PROJECT_IDS allowlist. This creates an approval request only; automatic Vercel execution still requires the Vercel worker and secret resolver.
       </div>
       {error && (
         <div className="notice notice-error" role="alert">
