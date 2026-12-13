@@ -36,6 +36,96 @@ export function createPostgresAdminSessionWorkspaceService(pool) {
   }
 
   return Object.freeze({
+    async listWorkspaces({ sessionId, actorId } = {}) {
+      validateToken(sessionId);
+      validateUuid(actorId, "actorId");
+
+      let client;
+      try {
+        client = await pool.connect();
+        await client.query("BEGIN");
+        const sessionResult = await client.query(
+          `SELECT session.id
+             FROM control_plane.admin_sessions AS session
+             INNER JOIN control_plane.admin_users AS admin
+               ON admin.id = session.admin_user_id
+              AND admin.external_subject = session.external_subject
+            WHERE session.session_id_hash = $1
+              AND session.admin_user_id = $2
+              AND admin.active = TRUE
+              AND session.revoked_at IS NULL
+              AND session.expires_at > clock_timestamp()
+              AND session.idle_expires_at > clock_timestamp()
+            FOR UPDATE OF session, admin`,
+          [digest(sessionId), actorId],
+        );
+        if (!sessionResult.rows[0]) throw new Error("Authenticated administrative session is unavailable.");
+
+        const result = await client.query(
+          `SELECT tenant.id AS tenant_id,
+                  tenant.display_name AS tenant_name,
+                  workspace.id AS workspace_id,
+                  workspace.display_name AS workspace_name,
+                  membership.id AS membership_id,
+                  membership.role_key
+             FROM control_plane.tenant_workspace_memberships AS membership
+             INNER JOIN control_plane.tenants AS tenant
+               ON tenant.id = membership.tenant_id
+              AND tenant.state = 'active'
+             INNER JOIN control_plane.workspaces AS workspace
+               ON workspace.id = membership.workspace_id
+              AND workspace.tenant_id = tenant.id
+              AND workspace.state = 'active'
+            WHERE membership.admin_user_id = $1
+              AND membership.state = 'active'
+            ORDER BY lower(tenant.display_name), lower(workspace.display_name), workspace.id
+            LIMIT 101
+            FOR SHARE OF membership, tenant, workspace`,
+          [actorId],
+        );
+        const roles = new Set([
+          "tenant_owner",
+          "tenant_admin",
+          "workspace_admin",
+          "workspace_member",
+          "workspace_viewer",
+        ]);
+        const hasMore = result.rows.length > 100;
+        const items = result.rows.slice(0, 100).map((row) => {
+          if (
+            ![row.tenant_id, row.workspace_id, row.membership_id].every((value) => UUID.test(value ?? "")) ||
+            typeof row.tenant_name !== "string" ||
+            row.tenant_name.trim().length < 1 ||
+            row.tenant_name.length > 160 ||
+            typeof row.workspace_name !== "string" ||
+            row.workspace_name.trim().length < 1 ||
+            row.workspace_name.length > 160 ||
+            !roles.has(row.role_key)
+          ) {
+            throw new Error("Workspace membership record is invalid.");
+          }
+          return Object.freeze({
+            tenantId: row.tenant_id,
+            tenantName: row.tenant_name,
+            workspaceId: row.workspace_id,
+            workspaceName: row.workspace_name,
+            membershipId: row.membership_id,
+            role: row.role_key,
+          });
+        });
+        await client.query("COMMIT");
+        return Object.freeze({ items: Object.freeze(items), hasMore });
+      } catch {
+        try {
+          await client?.query("ROLLBACK");
+        } catch {
+          /* preserve sanitized failure */
+        }
+        throw new Error("Administrative workspace discovery failed.");
+      } finally {
+        client?.release();
+      }
+    },
     async selectWorkspace({ sessionId, actorId, workspaceId } = {}) {
       validateToken(sessionId);
       validateUuid(actorId, "actorId");
