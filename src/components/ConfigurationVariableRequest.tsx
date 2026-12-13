@@ -53,7 +53,7 @@ export function ConfigurationVariableRequest({ onSubmitted }: ConfigurationVaria
   }
 
   return (
-    <div className="configuration-variable-request">
+    <div id="configuration-variable-request" className="configuration-variable-request">
       <div className="panel-heading">
         <div>
           <h3>Register or update a variable</h3>
