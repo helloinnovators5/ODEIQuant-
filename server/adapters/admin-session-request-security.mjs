@@ -182,9 +182,9 @@ export function createAdminSessionRequestSecurity({
           (principal.selectedWorkspaceId == null ||
             ![
               "tenant_owner",
-            "tenant_admin",
-            "workspace_admin",
-            "workspace_member",
+              "tenant_admin",
+              "workspace_admin",
+              "workspace_member",
               "workspace_viewer",
             ].includes(result.selectedWorkspaceRole)))
       ) {
