@@ -5,7 +5,7 @@ import { selectAdminWorkspace } from "../lib/api";
 interface WorkspaceSelectorProps {
   authenticated: boolean;
   onSelected: () => Promise<void>;
-  onRoleChanged: (role: string | null) => void;
+  onRoleChanged: (role: string | null | undefined) => void;
 }
 
 export function WorkspaceSelector({ authenticated, onSelected, onRoleChanged }: WorkspaceSelectorProps) {
@@ -34,6 +34,7 @@ export function WorkspaceSelector({ authenticated, onSelected, onRoleChanged }: 
         if (requestGeneration.current === generation) requestGeneration.current += 1;
       };
     }
+    onRoleChangedRef.current(undefined);
     setLoading(true);
     setError("");
     getAdminWorkspaces()
