@@ -32,7 +32,11 @@ function validateOperationInput(input) {
     input.changeReason.length > 500 ||
     /[\x00-\x1f]/.test(input.changeReason)
   ) {
-    throw new DemoDataOperationError(400, "BAD_REQUEST", "A change reason of 10 to 500 characters is required.");
+    throw new DemoDataOperationError(
+      400,
+      "BAD_REQUEST",
+      "A change reason of 10 to 500 characters is required.",
+    );
   }
   if (
     typeof input.idempotencyKey !== "string" ||
@@ -43,7 +47,11 @@ function validateOperationInput(input) {
     throw new DemoDataOperationError(400, "BAD_REQUEST", "A valid idempotency key is required.");
   }
   if (input.action === "remove" && input.confirmation !== `REMOVE ${input.datasetId}`) {
-    throw new DemoDataOperationError(400, "CONFIRMATION_REQUIRED", "Dataset removal requires the exact confirmation phrase.");
+    throw new DemoDataOperationError(
+      400,
+      "CONFIRMATION_REQUIRED",
+      "Dataset removal requires the exact confirmation phrase.",
+    );
   }
   return {
     actorId: input.actorId,
@@ -62,7 +70,6 @@ function toIso(value) {
   return date.toISOString();
 }
 
-
 export function createPostgresDemoDataRegistry(pool) {
   if (!pool || typeof pool.query !== "function") {
     throw new Error("A PostgreSQL pool with query() is required.");
@@ -73,7 +80,11 @@ export function createPostgresDemoDataRegistry(pool) {
     async requestOperation(input) {
       const request = validateOperationInput(input);
       if (typeof pool.connect !== "function") {
-        throw new DemoDataOperationError(503, "DEMO_DATA_UNAVAILABLE", "Synthetic demo-data operations are unavailable.");
+        throw new DemoDataOperationError(
+          503,
+          "DEMO_DATA_UNAVAILABLE",
+          "Synthetic demo-data operations are unavailable.",
+        );
       }
 
       let client;
