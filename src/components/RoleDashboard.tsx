@@ -76,9 +76,9 @@ export function RoleDashboard({ role, reports, changeRequests, onNavigate }: Rol
         };
       case "remaining":
         return {
-          label: "Engines missing",
+          label: "Engines not implemented",
           value: summary ? String(summary.totalModules - summary.implemented) : "—",
-          helper: "None for the 24 modules",
+          helper: "Domain engine exports only; not module acceptance",
           icon: "◷",
         };
     }
