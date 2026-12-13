@@ -753,6 +753,21 @@ export function createAdminServer({
           );
           return;
         }
+        const cursorValues = searchParams.getAll("cursor");
+        if (
+          cursorValues.length > 1 ||
+          (cursorValues.length === 1 && !ADMIN_USER_ID.test(cursorValues[0]))
+        ) {
+          sendJson(
+            response,
+            400,
+            { error: { code: "INVALID_CURSOR", message: "Workspace pagination cursor is invalid." } },
+            requestId,
+            corsHeaders,
+          );
+          return;
+        }
+        const cursor = cursorValues[0] ?? null;
         let principal;
         try {
           principal = await sessionSecurity.authenticate(request);
@@ -844,7 +859,7 @@ export function createAdminServer({
         }
         let result;
         try {
-          result = await sessionSecurity.listWorkspaces(principal);
+          result = await sessionSecurity.listWorkspaces(principal, cursor);
         } catch {
           sendJson(
             response,
@@ -882,6 +897,7 @@ export function createAdminServer({
             items: result.items,
             selectedWorkspaceId: result.selectedWorkspaceId,
             hasMore: result.hasMore,
+            nextCursor: result.nextCursor,
           },
           requestId,
           corsHeaders,
