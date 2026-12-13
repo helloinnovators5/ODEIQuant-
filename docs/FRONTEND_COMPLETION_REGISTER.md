@@ -1,6 +1,6 @@
 # ODEI Quant — Whole-Frontend Completion Register
 
-**Baseline:** `main` at `3c0c9f2c285f1a2c2ac6a32e9849a3b1842b45dc`  
+**Baseline:** `main` at `3169094b93c11f19e48320fb828387298cd40597`  
 **Scope:** the complete Vite/React/TypeScript frontend, including every OQ-01–OQ-24 screen and the MAC/MAD control-plane surfaces.  
 **Purpose:** an evidence-based work register. This document does not mark a feature complete merely because a screen, route, button, mock, or API contract exists.
 
@@ -12,8 +12,8 @@
 | Responsive navigation | Sidebar rail/drawer, mobile bottom navigation, persisted collapse preference | Implemented; browser/device QA still required |
 | Routing | Validated hash routes, direct module links, history and role-aware redirects | Implemented |
 | Module registry | All 24 OQ entries, filtering/status views and module drill-down | Implemented as frontend surface |
-| Module screens | OQ-01 through OQ-24 share evidence and workbench presentation | Screens implemented; module acceptance remains separate |
-| Workbenches | Deterministic request interface, validation, abort-on-unmount and stale-result protection | Frontend lifecycle implemented; engine/provider capability must be evidenced per module |
+| Module screens | OQ-01 through OQ-24 share evidence and workbench presentation; authenticated detail screens also show server-persisted status, owner, runtime health and acceptance evidence references (PR #185) | Screens implemented; module acceptance remains separate; evidence references are shown as untrusted text, not asserted as independently verified links |
+| Workbenches | Deterministic read-only request interface, validation, abort-on-unmount and stale-result protection; UI explicitly states that no provider is called (PR #186) | Frontend lifecycle implemented; engine/provider capability must be evidenced per module |
 | MAD | Delivery overview, totals/status presentation and health surface | UI implemented; authoritative values require authenticated API |
 | MAC | Approval queue, configuration inventory and demo-data controls | Approval submission/decision/cancellation, synthetic dataset enable/disable/show/hide/remove, MAC variable metadata approval and Vercel sync-approval requests are connected to audited server operations (merged PR #173); Vercel execution and fixture seeding/reset remain outstanding |
 | OIDC | Server-managed authorization-code start/callback, opaque HttpOnly session and CSRF cookie contract, session restoration and logout UI | Frontend/session contract integrated (merged PR #175); deployment remains gated on PostgreSQL session storage, trusted origins, OIDC adapter, KMS and client-secret providers plus live issuer acceptance |
@@ -31,8 +31,8 @@ The following are not to be represented as operational until the corresponding s
 | FE-02 | Server-authoritative identity, workspace roles and permissions | GET `/v1/admin/permissions` returns distinct database role-assignment grants; authenticated app navigation and role summary use that snapshot, while local preview is hidden (merged PR #171); individual MAC actions are gated by their dedicated server grants (merged PR #180), and unusable action-only pages are blocked (merged PR #181) | Bind grants to the selected tenant/workspace membership (not only global role assignments); reconcile UI permission vocabulary with backend RBAC and test forbidden routes/API calls against live accounts |
 | FE-03 | Workspace/tenant selection | The SPA uses the server-managed session API; workspace discovery now provides UUID keyset pagination (100 per page), and the selector loads additional pages using the same HttpOnly session cookie (merged PR #175). OIDC sign-in remains disabled until the server injects its approved KMS and client-secret providers and trusted issuer configuration | Verify deployed OIDC issuer/client/redirect configuration, cookie attributes, multi-page discovery, revoked-membership handling, selection persistence and tenant isolation in browser/integration tests |
 | FE-04 | MAD authoritative dashboard | Frontend validates API totals and the 24-module registry | Verify all displayed totals/statuses against persisted registry and ensure unavailable data never falls back to a misleading success state |
-| FE-05 | Module evidence | Read-only module reports and per-module self-checks exist | Render all report states accurately; link evidence to exact build/test/provider results; distinguish local deterministic checks from production integration |
-| FE-06 | Module workbench | Shared UI calls the workbench API | Verify each of 24 request/response schemas, loading/error/empty states, cancellation and numerical correctness; never label local output as live provider data |
+| FE-05 | Module evidence | Read-only module reports and per-module self-checks exist; authenticated module detail displays authoritative registry status, owner, runtime health and recorded acceptance references (PR #185) | Verify provenance and resolvability of evidence references; link trusted references to exact build/test/provider results; distinguish local deterministic checks from production integration |
+| FE-06 | Module workbench | Shared UI calls the stateless deterministic API and is explicitly labelled provider-free/read-only (PR #186) | Verify each of 24 request/response schemas, loading/error/empty states, cancellation and numerical correctness; integrate and test real provider-backed capabilities separately for modules that require them |
 | FE-07 | MAC environment inventory and metadata management | Metadata reads are masked; `environment_variable.set` requests use independent approval and transactionally upsert the metadata registry with an opaque secret reference, increment version and reset sync state | Verify RBAC grants, deployed create/update/versioning, secret-reference masking and no-plaintext behavior; actual secret values remain in the external secret manager and Vercel execution remains separate |
 | FE-08 | Vercel environment sync | POST `/v1/admin/configuration/sync-requests` records an audited approval request using opaque secret references, CSRF, idempotency, a dedicated permission and the `VERCEL_ALLOWED_PROJECT_IDS` server allowlist (merged PR #169) | Configure a Vercel API credential and secret resolver; implement the worker that executes approved requests, updates sync/drift state and verifies deployments; add deployed integration and rollback tests. Approval submission is not a Vercel sync |
 | FE-09 | MAC approval lifecycle | Queue read, server-side create/decision/cancel routes, PostgreSQL service and MAC create/approve/reject/cancel UX are integrated (PR #166) | Verify two-person separation of duties, permissions and audit outcomes against the configured identity provider and deployed PostgreSQL service; add request-detail UX if required by operator acceptance |
@@ -71,9 +71,9 @@ The following are not to be represented as operational until the corresponding s
 ## Immediate execution sequence
 
 1. Run the complete existing frontend test/build/lint suite on the current main baseline and repair failures.
-2. Add real-browser route, tab, module, OIDC-state and responsive coverage.
+2. Add real-browser route, tab, module, OIDC-state and responsive coverage; authenticated module evidence is now visible on each detail screen (PR #185).
 3. Complete the frontend states and API contract handling for every existing endpoint.
-4. Complete tenant/workspace-scoped FE-02, configure the Vercel worker/secret resolver for FE-08, connect the synthetic fixture provider for FE-10 seed/reset, and verify FE-03/FE-08/FE-09/FE-10 in deployed end-to-end tests.
+4. Complete deeper tenant/workspace-scoped FE-02, configure the Vercel worker/secret resolver for FE-08, connect the synthetic fixture provider for FE-10 seed/reset, and verify FE-03/FE-08/FE-09/FE-10 in deployed end-to-end tests.
 5. Run the complete 24-module screen/workbench matrix and fix every discrepancy.
 6. Run accessibility, security, performance and deployed-environment acceptance.
 7. Update this register with exact PRs, test runs and deployment evidence; remove no gate without evidence.
