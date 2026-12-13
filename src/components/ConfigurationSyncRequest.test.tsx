@@ -75,7 +75,7 @@ describe("ConfigurationSyncRequest", () => {
   it("changes the eligible reference list and clears selection when the target environment changes", async () => {
     const user = userEvent.setup();
     render(<ConfigurationSyncRequest rows={rows} onSubmitted={vi.fn()} />);
-    await user.click(screen.getByLabelText("API_KEY"));
+    await user.click(screen.getByRole("checkbox", { name: /API_KEY/ }));
     await user.selectOptions(screen.getByLabelText("Target environment"), "development");
     expect(screen.queryByRole("checkbox", { name: /API_KEY/ })).not.toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: /PUBLIC_ORIGIN/ })).toBeInTheDocument();
