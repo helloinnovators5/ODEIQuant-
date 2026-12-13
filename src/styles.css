@@ -281,7 +281,7 @@
 /* Governed MAC approval workflows */
 .approval-workflows{display:grid;gap:15px;min-width:0}
 .approval-workflows .panel{min-width:0}
-.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.approval-workflows .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .approval-workflows .form-grid label,.approval-workflows .approval-row-actions label{display:flex;flex-direction:column;gap:6px;color:#93a5bd;font-size:10px;font-weight:700}
 .approval-workflows .form-field-wide{grid-column:1/-1}
 .approval-workflows .form-grid input,.approval-workflows .form-grid textarea,.approval-workflows .approval-row-actions input{width:100%;min-width:0;border:1px solid #2a3951;border-radius:7px;background:#111b2c;color:#dce5f2;padding:10px 11px;font:inherit;font-size:11px;outline:none}
@@ -298,6 +298,6 @@
 .approval-workflows td{white-space:normal;overflow-wrap:anywhere}
 .approval-workflows td:first-child{min-width:190px}
 .approval-workflows td:first-child small{display:block;margin-top:5px;color:#71829b;font-size:9px}
-.notice-error{border-color:#704047;background:#2b1c25;color:#f1b6bb}
-.notice-success{border-color:#285c50;background:#142a2a;color:#a5dfc8}
-@media(max-width:680px){.form-grid{grid-template-columns:1fr}.form-field-wide{grid-column:auto}.approval-workflows .panel{padding:14px}.approval-row-actions{min-width:180px}}
+.approval-workflows .notice-error{border-color:#704047;background:#2b1c25;color:#f1b6bb}
+.approval-workflows .notice-success{border-color:#285c50;background:#142a2a;color:#a5dfc8}
+@media(max-width:680px){.approval-workflows .form-grid{grid-template-columns:1fr}.approval-workflows .form-field-wide{grid-column:auto}.approval-workflows .panel{padding:14px}.approval-workflows .approval-row-actions{min-width:180px}}
