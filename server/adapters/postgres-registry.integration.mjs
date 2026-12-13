@@ -305,7 +305,7 @@ test("PostgreSQL control-plane adapters enforce registry, OIDC, RBAC, audit and 
   const removal = await demoDataRegistry.requestOperation({
     ...hideInput,
     action: "remove",
-    confirmation: "REMOVE " + hiddenDatasetId,
+    confirmation: `REMOVE ${hiddenDatasetId}`,
     idempotencyKey: "ci-demo-remove-operation-0001",
     requestId: "ci-demo-remove",
   });
@@ -321,7 +321,7 @@ test("PostgreSQL control-plane adapters enforce registry, OIDC, RBAC, audit and 
 
   const demoAudit = await pool.query(
     "SELECT action FROM control_plane.audit_events WHERE target_reference = $1 ORDER BY occurred_at",
-    ["demo-dataset:" + hiddenDatasetId],
+    [`demo-dataset:${hiddenDatasetId}`],
   );
   assert.deepEqual(demoAudit.rows.map((row) => row.action).sort(), [
     "admin.demo_data.operation.hide",
