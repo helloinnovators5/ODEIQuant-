@@ -76,11 +76,7 @@ export function createPostgresAuthorizer(pool) {
         [subject],
       );
       const permissionKeys = result.rows.map((row) => row.permission_key);
-      if (
-        permissionKeys.some(
-          (key) => typeof key !== "string" || !/^[a-z][a-z0-9:_-]{1,127}$/.test(key),
-        )
-      ) {
+      if (permissionKeys.some((key) => typeof key !== "string" || !/^[a-z][a-z0-9:_-]{1,127}$/.test(key))) {
         throw new Error("Administrative permission catalog result is invalid.");
       }
       return Object.freeze([...new Set(permissionKeys)]);
