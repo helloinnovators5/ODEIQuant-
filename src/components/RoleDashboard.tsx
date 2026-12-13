@@ -1,6 +1,7 @@
 import type { ChangeRequestSummary } from "../lib/adminApi";
 import type { ModuleReportIndex } from "../lib/moduleReports";
 import { modules } from "../data/modules";
+import { getModuleStatusCounts, getModuleSummary } from "../lib/moduleSummary";
 import {
   DESTINATIONS,
   type Destination,
@@ -39,6 +40,8 @@ export function RoleDashboard({
   onNavigate,
 }: RoleDashboardProps) {
   const summary = reports?.summary ?? null;
+  const delivery = getModuleSummary(modules);
+  const deliveryCounts = getModuleStatusCounts(modules);
   const menu = availableDestinations;
 
   const kpi = (key: KpiKey): Kpi => {
@@ -49,6 +52,13 @@ export function RoleDashboard({
           value: summary ? String(summary.totalModules) : String(modules.length),
           helper: "Catalog baseline",
           icon: "▦",
+        };
+      case "built":
+        return {
+          label: "Verified built",
+          value: String(delivery.verifiedBuilt),
+          helper: "Only modules with verified acceptance evidence",
+          icon: "✓",
         };
       case "checks":
         return {
@@ -125,7 +135,7 @@ export function RoleDashboard({
           );
         })}
       </div>
-      <div className="detail-grid">
+      <section className="panel module-delivery-summary" aria-label="Module delivery status summary">\n        <div className="panel-heading">\n          <div>\n            <h2>Module delivery status</h2>\n            <p>{delivery.verifiedBuilt} of {delivery.totalModules} modules verified built · {delivery.completionPercent}% complete</p>\n          </div>\n          <span className="subtle-tag">{delivery.remaining} remaining</span>\n        </div>\n        <div className="metrics-grid">\n          {Object.entries(deliveryCounts).map(([status, count]) => (\n            <div className="metric-card" key={status}>\n              <div className="metric-top"><span>{status}</span></div>\n              <strong>{count}</strong>\n            </div>\n          ))}\n        </div>\n      </section>\n      <div className="detail-grid">
         <div className="panel">
           <div className="panel-heading">
             <div>
