@@ -112,7 +112,11 @@ export function createPostgresDemoDataRegistry(pool) {
         );
         if (replay.rows[0]) {
           const prior = replay.rows[0];
-          if (prior.dataset_id !== request.datasetId || prior.scope_id !== request.scopeId || prior.action !== request.action) {
+          if (
+            prior.dataset_id !== request.datasetId ||
+            prior.scope_id !== request.scopeId ||
+            prior.action !== request.action
+          ) {
             throw new DemoDataOperationError(
               409,
               "IDEMPOTENCY_CONFLICT",
