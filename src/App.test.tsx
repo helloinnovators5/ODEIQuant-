@@ -49,7 +49,7 @@ describe("Client-side routes", () => {
     });
 
     expect(sidebarNav().getByRole("button", { name: /Approvals/ })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("heading", { level: 1, name: "Approval queue" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Change-request queue" })).toBeInTheDocument();
   });
 });
 
