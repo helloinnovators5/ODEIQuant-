@@ -202,7 +202,7 @@ function App() {
   const [changeRequests, setChangeRequests] = useState<ChangeRequestSummary[] | null>(null);
   const [apiState, setApiState] = useState<"checking" | "connected" | "disconnected">("checking");
   const [platformHealth, setPlatformHealth] = useState<PlatformHealthSnapshot | null>(null);
-  const [healthLoading, setHealthLoading] = useState(false);
+  const [healthLoading, setHealthLoading] = useState(true);
   const [identityState, setIdentityState] = useState<
     "checking" | "unconfigured" | "signed-out" | "authenticated" | "error"
   >("checking");
@@ -1460,7 +1460,7 @@ function HealthRow({
         <strong>{label}</strong>
         <small>{detail}</small>
       </div>
-      <span className={`status-pill ${tone}`}>
+      <span className={`status-pill ${tone}`} aria-live="polite">
         <i /> {statusLabel}
       </span>
     </div>
