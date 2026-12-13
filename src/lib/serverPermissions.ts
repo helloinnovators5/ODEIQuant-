@@ -4,7 +4,7 @@ export const SERVER_DESTINATION_GRANTS: Record<DestinationId, readonly string[]>
   dashboard: ["admin:read"],
   modules: ["admin:read"],
   approvals: ["admin:change_request:read", "admin:change_request:decide"],
-  configuration: ["admin:configuration:read", "admin:configuration:sync"],
+  configuration: ["admin:configuration:read", "admin:configuration:sync", "admin:configuration:manage"],
   demo: ["admin:demo-data:read", "admin:demo-data:manage"],
 };
 
@@ -36,6 +36,7 @@ export function roleFromServerPermissions(permissionKeys: readonly string[]): Us
     "admin:read": "module:read",
     "admin:change_request:decide": "approval:decide",
     "admin:configuration:sync": "config:write",
+    "admin:configuration:manage": "config:write",
     "admin:demo-data:manage": "member:manage",
   };
   const permissions: Permission[] = [];
