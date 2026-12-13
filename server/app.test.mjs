@@ -74,7 +74,7 @@ describe("administrative HTTP foundation", () => {
       },
     });
 
-    for (const path of ["/v1/admin/configuration/sync-requests", "/v1/admin/demo-data/operations"]) {
+    for (const path of ["/v1/admin/configuration/sync-requests"]) {
       const response = await fetch(`${baseUrl}${path}`, {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -85,7 +85,7 @@ describe("administrative HTTP foundation", () => {
     }
 
     const recorded = audited.filter((event) => event.action === "admin.mutation.not_implemented");
-    expect(recorded).toHaveLength(2);
+    expect(recorded).toHaveLength(1);
     expect(recorded.every((event) => event.outcome === "denied")).toBe(true);
   });
 
@@ -661,6 +661,85 @@ describe("administrative HTTP foundation", () => {
     });
     expect(response.status).toBe(503);
     expect((await response.json()).error.code).toBe("AUDIT_UNAVAILABLE");
+  });
+
+  it("executes a CSRF-protected, permission-checked synthetic demo-data operation", async () => {
+    const operation = {
+      operationId: "00000000-0000-4000-8000-000000000073",
+      state: "succeeded",
+      acceptedAt: "2026-12-12T00:00:00.000Z",
+      replayed: false,
+    };
+    const requestOperation = vi.fn(async () => operation);
+    const authorize = vi.fn(async (_principal, permission) => permission === "admin:demo-data:manage");
+    const verifyMutationCsrf = vi.fn(async () => true);
+    await start({
+      authenticate: async () => ({
+        adminUserId: "00000000-0000-4000-8000-000000000072",
+        subject: "verified-admin-subject",
+      }),
+      authorize,
+      sessionSecurity: { verifyMutationCsrf },
+      demoDataRegistry: { requestOperation },
+    });
+    const response = await fetch(`${baseUrl}/v1/admin/demo-data/operations`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Idempotency-Key": "demo-data-operation-00000001",
+        "X-ODEI-CSRF-Token": Buffer.alloc(32, 25).toString("base64url"),
+      },
+      body: JSON.stringify({
+        action: "hide",
+        scopeId: "integration-test",
+        datasetId: "00000000-0000-4000-8000-000000000071",
+        changeReason: "Hide the synthetic integration fixture.",
+      }),
+    });
+    expect(response.status).toBe(202);
+    expect(await response.json()).toEqual(operation);
+    expect(authorize).toHaveBeenCalledWith(
+      expect.objectContaining({ adminUserId: "00000000-0000-4000-8000-000000000072" }),
+      "admin:demo-data:manage",
+    );
+    expect(verifyMutationCsrf).toHaveBeenCalledOnce();
+    expect(requestOperation).toHaveBeenCalledWith(
+      expect.objectContaining({
+        actorId: "00000000-0000-4000-8000-000000000072",
+        action: "hide",
+        idempotencyKey: "demo-data-operation-00000001",
+      }),
+    );
+  });
+
+  it("requires separate removal permission before accepting a removal request", async () => {
+    const requestOperation = vi.fn(async () => ({}));
+    await start({
+      authenticate: async () => ({
+        adminUserId: "00000000-0000-4000-8000-000000000072",
+        subject: "verified-admin-subject",
+      }),
+      authorize: async (_principal, permission) => permission === "admin:demo-data:manage",
+      sessionSecurity: { verifyMutationCsrf: async () => true },
+      demoDataRegistry: { requestOperation },
+    });
+    const response = await fetch(`${baseUrl}/v1/admin/demo-data/operations`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Idempotency-Key": "demo-data-operation-00000002",
+        "X-ODEI-CSRF-Token": Buffer.alloc(32, 26).toString("base64url"),
+      },
+      body: JSON.stringify({
+        action: "remove",
+        scopeId: "integration-test",
+        datasetId: "00000000-0000-4000-8000-000000000071",
+        confirmation: "REMOVE 00000000-0000-4000-8000-000000000071",
+        changeReason: "Remove the synthetic integration fixture.",
+      }),
+    });
+    expect(response.status).toBe(403);
+    expect(requestOperation).not.toHaveBeenCalled();
   });
 
   it("answers allowlisted browser preflight requests for bearer-authenticated GETs", async () => {

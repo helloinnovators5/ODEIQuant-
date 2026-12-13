@@ -143,7 +143,7 @@ export interface SyncRequest {
   changeReason: string;
 }
 
-export type DemoDataAction = "enable" | "disable" | "show" | "hide" | "seed" | "reset" | "remove";
+export type DemoDataAction = "enable" | "disable" | "show" | "hide" | "remove";
 
 type DemoDataOperationRequest =
   | {
@@ -156,7 +156,7 @@ type DemoDataOperationRequest =
   | {
       action: Exclude<DemoDataAction, "remove">;
       scopeId: string;
-      datasetId?: string;
+      datasetId: string;
       changeReason: string;
     };
 

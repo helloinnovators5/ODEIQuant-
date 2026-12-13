@@ -25,6 +25,7 @@ const WORKBENCH_PATH = "/v1/workbench";
 const ADMIN_USER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CONFIGURATION_PATH = "/v1/admin/configuration/variables";
 const DEMO_DATA_PATH = "/v1/admin/demo-data";
+const DEMO_DATA_OPERATIONS_PATH = "/v1/admin/demo-data/operations";
 const CHANGE_REQUESTS_PATH = "/v1/admin/change-requests";
 const CHANGE_REQUEST_MUTATION_PATH =
   /^\/v1\/admin\/change-requests(?:\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/(?:decision|cancel))?$/i;
@@ -34,6 +35,7 @@ const LOGOUT_PATH = "/v1/auth/logout";
 const WORKSPACE_SELECTION_PATH = "/v1/auth/workspace-selection";
 const WORKSPACES_PATH = "/v1/auth/workspaces";
 const POST_AUTH_PATHS = new Set([LOGOUT_PATH, WORKSPACE_SELECTION_PATH]);
+const POST_ADMIN_PATHS = new Set([DEMO_DATA_OPERATIONS_PATH]);
 const AUTH_PATHS = new Set([OIDC_START_PATH, OIDC_CALLBACK_PATH, WORKSPACES_PATH, ...POST_AUTH_PATHS]);
 const OIDC_STATE_COOKIE = "__Host-odei_oidc_state";
 const ADMIN_CSRF_COOKIE = "__Host-odei_admin_csrf";
@@ -43,6 +45,7 @@ const ADMIN_PATHS = new Set([
   "/v1/admin/modules",
   CONFIGURATION_PATH,
   DEMO_DATA_PATH,
+  DEMO_DATA_OPERATIONS_PATH,
   CHANGE_REQUESTS_PATH,
 ]);
 /**
@@ -50,10 +53,7 @@ const ADMIN_PATHS = new Set([
  * server implementation. They are answered explicitly instead of 404 so that
  * integrators get an honest, documented response.
  */
-const CONTRACT_ONLY_PATHS = new Set([
-  "/v1/admin/configuration/sync-requests",
-  "/v1/admin/demo-data/operations",
-]);
+const CONTRACT_ONLY_PATHS = new Set(["/v1/admin/configuration/sync-requests"]);
 const CONFIG_CLASSIFICATIONS = new Set(["public", "internal", "confidential", "secret"]);
 const ENVIRONMENTS = new Set(["development", "preview", "production"]);
 const SYNC_STATES = new Set(["not-synced", "queued", "synced", "drifted", "failed"]);
@@ -543,7 +543,9 @@ export function createAdminServer({
         return;
       }
       const expectedMethod =
-        POST_AUTH_PATHS.has(pathname) || CONTRACT_ONLY_PATHS.has(pathname) ? "POST" : "GET";
+        POST_AUTH_PATHS.has(pathname) || POST_ADMIN_PATHS.has(pathname) || CONTRACT_ONLY_PATHS.has(pathname)
+          ? "POST"
+          : "GET";
       if (requestedMethod !== expectedMethod) {
         sendJson(
           response,
@@ -590,7 +592,7 @@ export function createAdminServer({
         "Referrer-Policy": "no-referrer",
         "X-Request-Id": requestId,
         "Access-Control-Allow-Methods":
-          POST_AUTH_PATHS.has(pathname) || CONTRACT_ONLY_PATHS.has(pathname)
+          POST_AUTH_PATHS.has(pathname) || POST_ADMIN_PATHS.has(pathname) || CONTRACT_ONLY_PATHS.has(pathname)
             ? "POST, OPTIONS"
             : "GET, OPTIONS",
         "Access-Control-Allow-Headers":
@@ -1890,13 +1892,22 @@ export function createAdminServer({
       return;
     }
 
-    if (request.method !== "GET") {
+    const expectedAdminMethod = POST_ADMIN_PATHS.has(pathname) ? "POST" : "GET";
+    if (request.method !== expectedAdminMethod) {
       sendJson(
         response,
         405,
-        { error: { code: "METHOD_NOT_ALLOWED", message: "This administrative resource accepts GET only." } },
+        {
+          error: {
+            code: "METHOD_NOT_ALLOWED",
+            message:
+              expectedAdminMethod === "POST"
+                ? "This administrative resource accepts POST only."
+                : "This administrative resource accepts GET only.",
+          },
+        },
         requestId,
-        { ...corsHeaders, Allow: "GET" },
+        { ...corsHeaders, Allow: expectedAdminMethod },
       );
       return;
     }
@@ -1995,9 +2006,11 @@ export function createAdminServer({
         ? "admin:configuration:read"
         : pathname === DEMO_DATA_PATH
           ? "admin:demo-data:read"
-          : pathname === CHANGE_REQUESTS_PATH
-            ? "admin:change_request:read"
-            : "admin:read";
+          : pathname === DEMO_DATA_OPERATIONS_PATH
+            ? "admin:demo-data:manage"
+            : pathname === CHANGE_REQUESTS_PATH
+              ? "admin:change_request:read"
+              : "admin:read";
     let permitted = false;
     try {
       permitted = await authorize(principal, requiredPermission);
@@ -2118,6 +2131,187 @@ export function createAdminServer({
           requestId,
           corsHeaders,
         );
+      }
+      return;
+    }
+
+    if (pathname === DEMO_DATA_OPERATIONS_PATH) {
+      if (typeof demoDataRegistry?.requestOperation !== "function") {
+        sendJson(
+          response,
+          503,
+          {
+            error: {
+              code: "DEMO_DATA_UNAVAILABLE",
+              message: "Synthetic demo-data operations are unavailable.",
+            },
+          },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+      if (typeof sessionSecurity?.verifyMutationCsrf !== "function") {
+        sendJson(
+          response,
+          503,
+          {
+            error: {
+              code: "SESSION_SECURITY_UNAVAILABLE",
+              message: "Browser-session protection is unavailable.",
+            },
+          },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+      let csrfValid = false;
+      try {
+        csrfValid = (await sessionSecurity.verifyMutationCsrf(request, principal)) === true;
+      } catch {
+        sendJson(
+          response,
+          503,
+          {
+            error: {
+              code: "SESSION_SECURITY_UNAVAILABLE",
+              message: "Browser-session protection is unavailable.",
+            },
+          },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+      if (!csrfValid) {
+        sendJson(
+          response,
+          403,
+          { error: { code: "CSRF_INVALID", message: "Administrative session protection failed." } },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+
+      let body;
+      try {
+        body = await readCanonicalJsonObject(request);
+      } catch {
+        sendJson(
+          response,
+          400,
+          { error: { code: "BAD_REQUEST", message: "Demo-data operation request is invalid." } },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+      const allowedFields = new Set(["action", "scopeId", "datasetId", "confirmation", "changeReason"]);
+      if (
+        Object.keys(body).some((key) => !allowedFields.has(key)) ||
+        !["action", "scopeId", "datasetId", "changeReason"].every((key) => Object.hasOwn(body, key)) ||
+        typeof body.action !== "string" ||
+        typeof body.scopeId !== "string" ||
+        typeof body.datasetId !== "string" ||
+        typeof body.changeReason !== "string" ||
+        (body.confirmation !== undefined && typeof body.confirmation !== "string")
+      ) {
+        sendJson(
+          response,
+          400,
+          { error: { code: "BAD_REQUEST", message: "Demo-data operation fields are invalid." } },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+
+      const idempotencyKey = request.headers["idempotency-key"];
+      if (typeof idempotencyKey !== "string") {
+        sendJson(
+          response,
+          400,
+          { error: { code: "BAD_REQUEST", message: "An idempotency key is required." } },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+      if (body.action === "remove") {
+        let removePermitted = false;
+        try {
+          removePermitted = await authorize(principal, "admin:demo-data:remove");
+        } catch {
+          sendJson(
+            response,
+            503,
+            {
+              error: {
+                code: "AUTHORIZATION_UNAVAILABLE",
+                message: "Administrative authorization is unavailable.",
+              },
+            },
+            requestId,
+            corsHeaders,
+          );
+          return;
+        }
+        if (removePermitted !== true) {
+          sendJson(
+            response,
+            403,
+            { error: { code: "FORBIDDEN", message: "Dataset removal permission is required." } },
+            requestId,
+            corsHeaders,
+          );
+          return;
+        }
+      }
+
+      try {
+        const operation = await demoDataRegistry.requestOperation({
+          ...body,
+          actorId: principal.adminUserId,
+          idempotencyKey,
+          requestId,
+        });
+        const recorded = await recordAdminAttempt(
+          auditWriter,
+          principal,
+          pathname,
+          requestId,
+          "admin.demo_data.operation.accepted",
+          "success",
+          { action: body.action, operationId: operation.operationId, replayed: operation.replayed === true },
+        );
+        if (!recorded) {
+          auditUnavailable(response, requestId, corsHeaders);
+          return;
+        }
+        sendJson(response, 202, operation, requestId, corsHeaders);
+      } catch (error) {
+        const status = Number.isInteger(error?.status) ? error.status : 503;
+        const code = typeof error?.code === "string" ? error.code : "DEMO_DATA_OPERATION_FAILED";
+        const message =
+          status === 400 || status === 404 || status === 409 || status === 503
+            ? error.message
+            : "Synthetic demo-data operation could not be completed.";
+        const recorded = await recordAdminAttempt(
+          auditWriter,
+          principal,
+          pathname,
+          requestId,
+          "admin.demo_data.operation.failed",
+          "failure",
+          { action: body.action, code },
+        );
+        if (!recorded) {
+          auditUnavailable(response, requestId, corsHeaders);
+          return;
+        }
+        sendJson(response, status, { error: { code, message } }, requestId, corsHeaders);
       }
       return;
     }

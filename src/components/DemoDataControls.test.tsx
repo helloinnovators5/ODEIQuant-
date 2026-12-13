@@ -1,0 +1,114 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DemoDataControls } from "./DemoDataControls";
+import { requestDemoDataOperation } from "../lib/adminApi";
+
+vi.mock("../lib/adminApi", () => ({
+  requestDemoDataOperation: vi.fn(),
+}));
+
+const rows = [
+  {
+    id: "00000000-0000-4000-8000-000000000071",
+    scopeId: "integration-test",
+    synthetic: true as const,
+    state: "ready" as const,
+    createdAt: "2026-12-12T00:00:00.000Z",
+  },
+  {
+    id: "00000000-0000-4000-8000-000000000072",
+    scopeId: "backtest-fixtures",
+    synthetic: true as const,
+    state: "hidden" as const,
+    createdAt: "2026-12-11T00:00:00.000Z",
+  },
+];
+
+describe("DemoDataControls", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    let keyIndex = 0;
+    vi.stubGlobal("crypto", {
+      randomUUID: vi.fn(() => `demo-operation-key-${String(++keyIndex).padStart(6, "0")}`),
+    });
+    vi.mocked(requestDemoDataOperation).mockResolvedValue({
+      operationId: "00000000-0000-4000-8000-000000000073",
+      state: "succeeded",
+      acceptedAt: "2026-12-12T00:00:00.000Z",
+    });
+  });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("turns off all eligible datasets through server operations and refreshes the snapshot", async () => {
+    const user = userEvent.setup();
+    const onChanged = vi.fn().mockResolvedValue(undefined);
+    render(<DemoDataControls rows={rows} onChanged={onChanged} />);
+
+    await user.type(
+      screen.getByLabelText("Reason for governed operation"),
+      "Disable synthetic datasets after test execution.",
+    );
+    await user.click(screen.getByRole("button", { name: "Turn OFF all" }));
+
+    await waitFor(() => expect(requestDemoDataOperation).toHaveBeenCalledTimes(2));
+    expect(requestDemoDataOperation).toHaveBeenNthCalledWith(
+      1,
+      {
+        action: "disable",
+        scopeId: rows[0].scopeId,
+        datasetId: rows[0].id,
+        changeReason: "Disable synthetic datasets after test execution.",
+      },
+      "demo-operation-key-000001",
+    );
+    expect(requestDemoDataOperation).toHaveBeenNthCalledWith(
+      2,
+      {
+        action: "disable",
+        scopeId: rows[1].scopeId,
+        datasetId: rows[1].id,
+        changeReason: "Disable synthetic datasets after test execution.",
+      },
+      "demo-operation-key-000002",
+    );
+    expect(onChanged).toHaveBeenCalledOnce();
+    expect(await screen.findByRole("status")).toHaveTextContent("2 dataset operation(s) were accepted");
+  });
+
+  it("requires the exact dataset-specific phrase before removal", async () => {
+    const user = userEvent.setup();
+    const onChanged = vi.fn().mockResolvedValue(undefined);
+    render(<DemoDataControls rows={[rows[0]]} onChanged={onChanged} />);
+    const remove = screen.getByRole("button", { name: "Remove" });
+    expect(remove).toBeDisabled();
+
+    await user.type(
+      screen.getByLabelText("Reason for governed operation"),
+      "Remove the retired synthetic fixture.",
+    );
+    await user.type(screen.getByLabelText(`Confirm removal of ${rows[0].id}`), `REMOVE ${rows[0].id}`);
+    await user.click(remove);
+
+    await waitFor(() =>
+      expect(requestDemoDataOperation).toHaveBeenCalledWith(
+        {
+          action: "remove",
+          scopeId: rows[0].scopeId,
+          datasetId: rows[0].id,
+          confirmation: `REMOVE ${rows[0].id}`,
+          changeReason: "Remove the retired synthetic fixture.",
+        },
+        "demo-operation-key-000001",
+      ),
+    );
+    expect(onChanged).toHaveBeenCalledOnce();
+  });
+
+  it("does not represent seed or reset as available without a fixture provider", () => {
+    render(<DemoDataControls rows={rows} onChanged={vi.fn()} />);
+    expect(screen.getByRole("note")).toHaveTextContent("Seed and reset remain unavailable");
+    expect(screen.queryByRole("button", { name: /seed|reset/i })).not.toBeInTheDocument();
+  });
+});
