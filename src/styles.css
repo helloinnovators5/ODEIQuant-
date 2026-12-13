@@ -305,7 +305,7 @@
 
 /* Authenticated tenant/workspace selection */
 .workspace-selector{min-width:0;margin-bottom:31px}
-.workspace-selector .workspace-switch{width:100%;min-width:0;margin-bottom:0}
+.sidebar .workspace-selector .workspace-switch{width:100%;min-width:0;margin-bottom:0}
 .workspace-selector .workspace-switch-select{position:relative;justify-content:flex-start}
 .workspace-selector .workspace-switch-select select{flex:1;min-width:0;width:100%;border:0;outline:none;background:transparent;color:inherit;font:inherit;font-size:10px}
 .workspace-selector .workspace-switch-select select:focus-visible{outline:2px solid #6b9cff;outline-offset:3px;border-radius:3px}
@@ -316,7 +316,7 @@
 .workspace-unavailable{color:#f1a7ae;font-size:10px;overflow-wrap:anywhere}
 @media(max-width:680px){
   .workspace-selector{margin:0 0 8px}
-  .workspace-selector .workspace-switch{display:flex;margin-bottom:0;padding:7px 9px}
+  .sidebar .workspace-selector .workspace-switch{display:flex;margin-bottom:0;padding:7px 9px}
   .workspace-selector .workspace-switch select{font-size:10px}
   .workspace-selector .workspace-hint{max-width:100%;margin:4px 2px}
 }
