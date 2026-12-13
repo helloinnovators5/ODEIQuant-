@@ -32,8 +32,8 @@ export class AppErrorBoundary extends Component<Props, State> {
             <p className="eyebrow">ODEI QUANT</p>
             <h1 id="app-runtime-error-title">This view could not be displayed</h1>
             <p>
-              The application encountered an unexpected display error. Your session and server-side
-              data have not been changed by this screen.
+              The application encountered an unexpected display error. Your session and server-side data have
+              not been changed by this screen.
             </p>
             <button type="button" onClick={() => window.location.reload()}>
               Reload application
