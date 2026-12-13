@@ -99,9 +99,9 @@ export function RoleDashboard({
         };
       case "remaining":
         return {
-          label: "Engines not implemented",
-          value: summary ? String(summary.totalModules - summary.implemented) : "—",
-          helper: "Domain engine exports only; not module acceptance",
+          label: "Modules remaining",
+          value: String(delivery.remaining),
+          helper: "Not yet verified built",
           icon: "◷",
         };
     }
@@ -135,7 +135,24 @@ export function RoleDashboard({
           );
         })}
       </div>
-      <section className="panel module-delivery-summary" aria-label="Module delivery status summary">\n        <div className="panel-heading">\n          <div>\n            <h2>Module delivery status</h2>\n            <p>{delivery.verifiedBuilt} of {delivery.totalModules} modules verified built · {delivery.completionPercent}% complete</p>\n          </div>\n          <span className="subtle-tag">{delivery.remaining} remaining</span>\n        </div>\n        <div className="metrics-grid">\n          {Object.entries(deliveryCounts).map(([status, count]) => (\n            <div className="metric-card" key={status}>\n              <div className="metric-top"><span>{status}</span></div>\n              <strong>{count}</strong>\n            </div>\n          ))}\n        </div>\n      </section>\n      <div className="detail-grid">
+      <section className="panel module-delivery-summary" aria-label="Module delivery status summary">
+        <div className="panel-heading">
+          <div>
+            <h2>Module delivery status</h2>
+            <p>{delivery.verifiedBuilt} of {delivery.totalModules} modules verified built · {delivery.completionPercent}% complete</p>
+          </div>
+          <span className="subtle-tag">{delivery.remaining} remaining</span>
+        </div>
+        <div className="metrics-grid">
+          {Object.entries(deliveryCounts).map(([status, count]) => (
+            <div className="metric-card" key={status}>
+              <div className="metric-top"><span>{status}</span></div>
+              <strong>{count}</strong>
+            </div>
+          ))}
+        </div>
+      </section>
+      <div className="detail-grid">
         <div className="panel">
           <div className="panel-heading">
             <div>
