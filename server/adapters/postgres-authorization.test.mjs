@@ -111,7 +111,7 @@ describe("PostgreSQL RBAC authorizer", () => {
       },
     });
     await expect(authorize.listPermissions(null)).resolves.toEqual([]);
-    await expect(authorize.listPermissions({ subject: "bad\\nsubject" })).resolves.toEqual([]);
+    await expect(authorize.listPermissions({ subject: "bad\nsubject" })).resolves.toEqual([]);
     expect(connections).toBe(0);
   });
 
