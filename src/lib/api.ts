@@ -82,6 +82,10 @@ async function getAccessToken(
   provider: ApiAccessTokenProvider,
   signal?: AbortSignal,
 ): Promise<string | null> {
+  if (signal?.aborted) {
+    throw signal.reason ?? new DOMException("The operation was aborted.", "AbortError");
+  }
+
   let timeoutId: ReturnType<typeof globalThis.setTimeout> | undefined;
   let abortListener: (() => void) | undefined;
   const timeout = new Promise<never>((_resolve, reject) => {
