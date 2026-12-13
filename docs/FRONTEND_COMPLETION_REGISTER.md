@@ -42,7 +42,7 @@ The following are not to be represented as operational until the corresponding s
 | FE-13 | Responsive/browser QA | Responsive styles and mobile navigation tests exist | Run real-browser tests at supported breakpoints and browsers; verify overflow, dialogs, tables, forms and touch targets |
 | FE-14 | Security UX | Client avoids plaintext secrets and role UI is labelled preview | Verify no token/secret leakage, safe error messages, CSRF behavior, permission-denied states and session cleanup |
 | FE-15 | Performance/reliability | Request cancellation and stale-response guards exist in workbench | Measure production bundle, route load, API latency, repeated navigation, offline/reconnect and long-running request behavior |
-| FE-16 | Deployment configuration | Vite build-time public OIDC settings are documented in UI hints | Verify environment-specific build settings, redirect allowlists, CSP, asset paths and deployed smoke tests |
+| FE-16 | Deployment configuration | OIDC issuer, client-secret and KMS configuration are server-side; the SPA no longer requires public `VITE_OIDC_*` settings | Verify server-only secret provisioning, trusted-origin/redirect allowlists, CSP, asset paths and deployed smoke tests |
 
 ## Whole-frontend acceptance checklist
 
