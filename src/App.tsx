@@ -650,8 +650,7 @@ function App() {
     [moduleReports],
   );
   const registryModulesById = useMemo(
-    () =>
-      serverModules ? new Map<string, AdminModule>(serverModules.map((item) => [item.id, item])) : null,
+    () => (serverModules ? new Map<string, AdminModule>(serverModules.map((item) => [item.id, item])) : null),
     [serverModules],
   );
   const openModule = openModuleId ? (activeModules.find((item) => item.id === openModuleId) ?? null) : null;
