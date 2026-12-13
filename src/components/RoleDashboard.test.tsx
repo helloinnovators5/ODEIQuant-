@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { RoleDashboard } from "./RoleDashboard";
@@ -104,7 +104,7 @@ describe("RoleDashboard", () => {
 
     expect(screen.getAllByText("24")).toHaveLength(2);
     expect(screen.getByText("6/24")).toBeInTheDocument();
-    expect(screen.getByText("2")).toBeInTheDocument();
+    expect(screen.getAllByText("2")).toHaveLength(2);
     expect(screen.getByText("Focus for this role")).toBeInTheDocument();
   });
   it("shows verified-built, remaining and the complete delivery-state distribution", () => {
