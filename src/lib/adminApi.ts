@@ -261,7 +261,7 @@ export async function decideChangeRequest(
 
 /** Cancel a request through the server-side requester/ownership policy. */
 export async function cancelChangeRequest(requestId: string, reason: string): Promise<void> {
-  if (!UUID.test(requestId)) throw new Error("The change-request identifier is invalid.");
+  if (!CHANGE_REQUEST_UUID.test(requestId)) throw new Error("The change-request identifier is invalid.");
   if (!reason.trim() || reason.length > 500)
     throw new Error("A cancellation reason is required (maximum 500 characters).");
   await apiRequest(`/v1/admin/change-requests/${requestId}/cancel`, {
