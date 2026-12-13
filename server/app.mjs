@@ -520,7 +520,6 @@ export function createAdminServer({
         JOINED_MODULES_PATH,
         WORKBENCH_PATH,
         ...ADMIN_PATHS,
-        ...CONTRACT_ONLY_PATHS,
         ...AUTH_PATHS,
       ]);
 
@@ -588,7 +587,7 @@ export function createAdminServer({
         "Referrer-Policy": "no-referrer",
         "X-Request-Id": requestId,
         "Access-Control-Allow-Methods":
-          POST_AUTH_PATHS.has(pathname) || POST_ADMIN_PATHS.has(pathname) || CONTRACT_ONLY_PATHS.has(pathname)
+          POST_AUTH_PATHS.has(pathname) || POST_ADMIN_PATHS.has(pathname)
             ? "POST, OPTIONS"
             : "GET, OPTIONS",
         "Access-Control-Allow-Headers":
