@@ -75,7 +75,6 @@ export function createPostgresDemoDataRegistry(pool) {
     throw new Error("A PostgreSQL pool with query() is required.");
   }
 
-
   return {
     async requestOperation(input) {
       const request = validateOperationInput(input);
