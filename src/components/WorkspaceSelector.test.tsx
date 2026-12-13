@@ -1,8 +1,8 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { WorkspaceSelector } from "./WorkspaceSelector";
-import { getAdminWorkspaces } from "../lib/adminApi";
+import { getAdminWorkspaces, type WorkspaceDiscoverySnapshot } from "../lib/adminApi";
 import { selectAdminWorkspace } from "../lib/api";
 
 vi.mock("../lib/adminApi", () => ({
@@ -82,6 +82,48 @@ describe("WorkspaceSelector", () => {
     expect(screen.getAllByRole("option", { name: /Research Workspace/ })).toHaveLength(1);
     expect(screen.queryByRole("button", { name: "Load more workspaces" })).not.toBeInTheDocument();
     expect(selector).toBeInTheDocument();
+  });
+
+  it("discards a pending workspace page after the session becomes unauthenticated", async () => {
+    const user = userEvent.setup();
+    let resolvePage: (snapshot: WorkspaceDiscoverySnapshot) => void = () => {};
+    const pendingPage = new Promise<WorkspaceDiscoverySnapshot>((resolve) => {
+      resolvePage = resolve;
+    });
+    vi.mocked(getAdminWorkspaces)
+      .mockResolvedValueOnce({
+        items: [workspace],
+        selectedWorkspaceId: null,
+        hasMore: true,
+        nextCursor: workspace.workspaceId,
+      })
+      .mockReturnValueOnce(pendingPage);
+    const { rerender } = render(<WorkspaceSelector authenticated onSelected={vi.fn()} />);
+    await screen.findByRole("combobox", { name: "Select workspace" });
+    await user.click(screen.getByRole("button", { name: "Load more workspaces" }));
+
+    rerender(<WorkspaceSelector authenticated={false} onSelected={vi.fn()} />);
+    expect(screen.getByRole("status")).toHaveTextContent("Sign in to load memberships");
+
+    await act(async () => {
+      resolvePage({
+        items: [
+          {
+            ...workspace,
+            workspaceId: "00000000-0000-4000-8000-000000000026",
+            workspaceName: "Private Workspace",
+            membershipId: "00000000-0000-4000-8000-000000000027",
+          },
+        ],
+        selectedWorkspaceId: null,
+        hasMore: false,
+        nextCursor: null,
+      });
+      await pendingPage;
+    });
+
+    expect(screen.queryByText(/Private Workspace/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "Select workspace" })).not.toBeInTheDocument();
   });
 
   it("does not query memberships before authentication", () => {
