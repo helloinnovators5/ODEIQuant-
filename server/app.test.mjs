@@ -731,6 +731,22 @@ describe("administrative HTTP foundation", () => {
       });
       expect(response.status).toBe(400);
     }
+    const notAllowlisted = await fetch(`${baseUrl}/v1/admin/configuration/sync-requests`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Idempotency-Key": "vercel-sync-request-000003",
+        "X-ODEI-CSRF-Token": Buffer.alloc(32, 33).toString("base64url"),
+      },
+      body: JSON.stringify({
+        targetId: "prj_not_allowlisted",
+        environment: "preview",
+        variableReferences: ["secret://odei/preview/api-key"],
+        changeReason: "Synchronize the approved preview environment references.",
+      }),
+    });
+    expect(notAllowlisted.status).toBe(403);
+    expect((await notAllowlisted.json()).error.code).toBe("VERCEL_TARGET_NOT_ALLOWLISTED");
     expect(createRequest).not.toHaveBeenCalled();
   });
 
