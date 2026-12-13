@@ -1321,9 +1321,8 @@ describe("administrative HTTP foundation", () => {
     const listWorkspaces = vi.fn(async (_principal, receivedCursor) => ({
       items: [],
       selectedWorkspaceId: null,
-      hasMore: false,
-      nextCursor: null,
-      receivedCursor,
+      hasMore: true,
+      nextCursor: receivedCursor,
     }));
     await start({
       sessionSecurity: {
@@ -1335,6 +1334,12 @@ describe("administrative HTTP foundation", () => {
       headers: { Cookie: "__Host-odei_admin_session=opaque" },
     });
     expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      items: [],
+      selectedWorkspaceId: null,
+      hasMore: true,
+      nextCursor: cursor,
+    });
     expect(listWorkspaces).toHaveBeenCalledWith(
       expect.objectContaining({ adminUserId: "00000000-0000-4000-8000-000000000024" }),
       cursor,
