@@ -2,7 +2,7 @@ import { useState } from "react";
 import { requestDemoDataOperation, type DemoDataAction, type DemoDataset } from "../lib/adminApi";
 
 interface DemoDataControlsProps {
-  rows: DemoDataset[];
+  rows: readonly DemoDataset[];
   onChanged: () => Promise<void>;
 }
 
