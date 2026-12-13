@@ -392,3 +392,12 @@
   #configuration-variable-request#configuration-variable-request .configuration-variable-grid{grid-template-columns:1fr}
   #configuration-variable-request#configuration-variable-request .configuration-variable-grid .configuration-variable-secret,#configuration-variable-request#configuration-variable-request .configuration-variable-grid .configuration-variable-reason{grid-column:auto}
 }
+
+/* Server-persisted module acceptance evidence */
+.module-authoritative-evidence{margin-bottom:18px}
+.module-evidence-list{display:grid;gap:10px;list-style:none;margin:12px 0 0;padding:0}
+.module-evidence-list li{display:grid;gap:7px;min-width:0;padding:11px 12px;border:1px solid #27364c;border-radius:8px;background:#101a2a}
+.module-evidence-list li>div{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.module-evidence-list strong{color:#dce5f2;font-size:11px;text-transform:capitalize}
+.module-evidence-list small{color:#8092ab;font-size:9px;text-align:right}
+.module-evidence-list code{color:#a9c2e8;font-size:10px;overflow-wrap:anywhere;white-space:pre-wrap}
