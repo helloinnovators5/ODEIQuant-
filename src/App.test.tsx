@@ -111,28 +111,28 @@ describe("App shell", () => {
     expect(screen.getByText("Local registry fallback · v0.1.0")).toBeInTheDocument();
   });
 
-  it("stays in unverified local mode and never calls the API without an identity provider", () => {
+  it("stays in unverified local mode and never calls the API without an identity provider", async () => {
     const fetchSpy = vi.fn();
     vi.stubGlobal("fetch", fetchSpy);
 
     render(<App />);
 
-    expect(screen.getByText(/Only the local, unverified repository baseline is shown/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Only the local, unverified repository baseline is shown/i)).toBeInTheDocument();
     expect(screen.getByText("Services disconnected")).toBeInTheDocument();
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it("explains that administrator sign-in is configured on the server, not in public SPA variables", () => {
+  it("explains that administrator sign-in is configured on the server, not in public SPA variables", async () => {
     render(<App />);
 
-    expect(screen.getByText(/Configure the server-side OIDC issuer/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Configure the server-side OIDC issuer/i)).toBeInTheDocument();
     expect(screen.queryByText(/VITE_OIDC_AUTHORITY/)).not.toBeInTheDocument();
   });
 
-  it("keeps sign-in disabled when the server reports OIDC or session storage is unavailable", () => {
+  it("keeps sign-in disabled when the server reports OIDC or session storage is unavailable", async () => {
     render(<App />);
 
-    expect(screen.getByRole("alert")).toHaveTextContent("Server-managed sign-in not configured");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Server-managed sign-in not configured");
     expect(screen.getByRole("button", { name: "Sign in" })).toBeDisabled();
   });
 
