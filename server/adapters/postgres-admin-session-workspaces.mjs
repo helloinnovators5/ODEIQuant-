@@ -36,9 +36,10 @@ export function createPostgresAdminSessionWorkspaceService(pool) {
   }
 
   return Object.freeze({
-    async listWorkspaces({ sessionId, actorId } = {}) {
+    async listWorkspaces({ sessionId, actorId, cursor } = {}) {
       validateToken(sessionId);
       validateUuid(actorId, "actorId");
+      if (cursor !== undefined && cursor !== null) validateUuid(cursor, "cursor");
 
       let client;
       try {
