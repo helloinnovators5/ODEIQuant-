@@ -150,6 +150,9 @@ describe("App shell", () => {
     expect(screen.getByText("Quant Core")).toBeInTheDocument();
     expect(screen.getByText("Institutional & White Label")).toBeInTheDocument();
     const registryTable = screen.getByRole("table");
+    expect(
+      within(registryTable).queryByRole("columnheader", { name: "ACCEPTANCE EVIDENCE" }),
+    ).not.toBeInTheDocument();
     expect(within(registryTable).getAllByText("Not started")).toHaveLength(12);
     expect(within(registryTable).getAllByText("In progress")).toHaveLength(12);
   });

@@ -1,5 +1,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ModuleScreen } from "./components/ModuleScreen";
+import { AcceptanceEvidenceCell } from "./components/AcceptanceEvidenceCell";
 import { ApprovalQueue } from "./components/ApprovalQueue";
 import { DemoDataControls } from "./components/DemoDataControls";
 import { ConfigurationSyncRequest } from "./components/ConfigurationSyncRequest";
@@ -648,6 +649,10 @@ function App() {
     () => (moduleReports ? indexModuleReports(moduleReports.modules) : null),
     [moduleReports],
   );
+  const registryModulesById = useMemo(
+    () => (serverModules ? new Map<string, AdminModule>(serverModules.map((item) => [item.id, item])) : null),
+    [serverModules],
+  );
   const openModule = openModuleId ? (activeModules.find((item) => item.id === openModuleId) ?? null) : null;
 
   const pageLabel =
@@ -988,7 +993,7 @@ function App() {
                           View full registry <span>→</span>
                         </button>
                       </div>
-                      <ModuleTable rows={activeModules} />
+                      <ModuleTable rows={activeModules} registryEvidence={registryModulesById} />
                     </div>
                   </>
                 ),
@@ -1147,6 +1152,7 @@ function App() {
                         rows={visibleModules}
                         showDivision
                         evidence={reportsById}
+                        registryEvidence={registryModulesById}
                         onOpen={(id) => navigateTo("modules", id)}
                       />
                     </div>
@@ -1772,11 +1778,13 @@ function ModuleTable({
   rows,
   showDivision = false,
   evidence = null,
+  registryEvidence = null,
   onOpen,
 }: {
   rows: typeof modules;
   showDivision?: boolean;
   evidence?: Map<string, ModuleReport> | null;
+  registryEvidence?: Map<string, AdminModule> | null;
   onOpen?: (id: string) => void;
 }) {
   return (
@@ -1788,6 +1796,7 @@ function ModuleTable({
             <th>RESPONSIBILITY</th>
             {showDivision && <th>DIVISION</th>}
             {evidence && <th>IMPLEMENTATION</th>}
+            {registryEvidence && <th>ACCEPTANCE EVIDENCE</th>}
             <th>DELIVERY STATUS</th>
             <th>WORKSTREAM</th>
             {onOpen && <th>EVIDENCE</th>}
@@ -1796,6 +1805,7 @@ function ModuleTable({
         <tbody>
           {rows.map((item) => {
             const report = evidence?.get(item.id) ?? null;
+            const registryRecord = registryEvidence?.get(item.id) ?? null;
             const selfCheckStatus = report?.selfCheck.status ?? "missing";
             const selfCheckLabel =
               selfCheckStatus === "pass"
@@ -1831,6 +1841,7 @@ function ModuleTable({
                     )}
                   </td>
                 )}
+                {registryEvidence && <AcceptanceEvidenceCell record={registryRecord} />}
                 <td>
                   <span className={`status-pill ${statusClass[item.status]}`}>
                     <i />
