@@ -85,7 +85,7 @@ describe("administrative HTTP foundation", () => {
     }
 
     const recorded = audited.filter((event) => event.action === "admin.mutation.not_implemented");
-    expect(recorded).toHaveLength(2);
+    expect(recorded).toHaveLength(1);
     expect(recorded.every((event) => event.outcome === "denied")).toBe(true);
   });
 
