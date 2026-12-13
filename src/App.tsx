@@ -2,6 +2,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { ModuleScreen } from "./components/ModuleScreen";
 import { ApprovalQueue } from "./components/ApprovalQueue";
 import { DemoDataControls } from "./components/DemoDataControls";
+import { ConfigurationSyncRequest } from "./components/ConfigurationSyncRequest";
 import { WorkspaceSelector } from "./components/WorkspaceSelector";
 import { RoleDashboard } from "./components/RoleDashboard";
 import { Tabs } from "./components/Tabs";
@@ -1258,8 +1259,9 @@ function App() {
               <div>
                 <strong>Configuration writes are locked</strong>
                 <p>
-                  The secure configuration API, identity checks, approvals, secret manager and Vercel worker
-                  are not yet connected. No credentials are stored or exposed in this frontend.
+                  Environment metadata is read-only. MAC can submit sync requests for independent approval
+                  using opaque secret references, but the secret resolver and Vercel execution worker are not
+                  configured; no provider mutation occurs yet.
                 </p>
               </div>
             </div>
@@ -1337,6 +1339,14 @@ function App() {
                               ? "The metadata API is unavailable or the current administrator lacks its dedicated read permission."
                               : "MAC has no environment metadata records yet. Secret values will remain masked when metadata is added."}
                           </p>
+                        </div>
+                      )}
+                      {environmentVariables && environmentVariables.length > 0 && (
+                        <div className="configuration-sync-panel">
+                          <ConfigurationSyncRequest
+                            rows={environmentVariables}
+                            onSubmitted={refreshAdminData}
+                          />
                         </div>
                       )}
                     </div>

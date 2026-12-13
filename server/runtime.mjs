@@ -66,6 +66,10 @@ export function createServerRuntime({
   oidcLoginFactory,
 } = {}) {
   const allowedOrigins = parseAllowedOrigins(env.ADMIN_ALLOWED_ORIGINS ?? "");
+  const allowedVercelTargets = (env.VERCEL_ALLOWED_PROJECT_IDS ?? "")
+    .split(",")
+    .map((target) => target.trim())
+    .filter((target) => /^[A-Za-z0-9_-]{1,160}$/.test(target));
   const pool = env.DATABASE_URL ? createPostgresPool({ env, PoolClass }) : null;
   const mongoConfigured = typeof env.MONGODB_URI === "string" && env.MONGODB_URI.trim().length > 0;
   if (mongoConfigured && typeof MongoClientClass !== "function") {
@@ -244,6 +248,7 @@ export function createServerRuntime({
     auditWriter,
     readiness,
     allowedOrigins,
+    allowedVercelTargets,
     oidcLogin: resolvedOidcLogin,
     sessionSecurity,
   });

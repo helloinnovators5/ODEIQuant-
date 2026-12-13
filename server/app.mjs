@@ -24,6 +24,7 @@ const JOINED_MODULES_PATH = "/v1/module-reports";
 const WORKBENCH_PATH = "/v1/workbench";
 const ADMIN_USER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CONFIGURATION_PATH = "/v1/admin/configuration/variables";
+const CONFIGURATION_SYNC_PATH = "/v1/admin/configuration/sync-requests";
 const DEMO_DATA_PATH = "/v1/admin/demo-data";
 const DEMO_DATA_OPERATIONS_PATH = "/v1/admin/demo-data/operations";
 const CHANGE_REQUESTS_PATH = "/v1/admin/change-requests";
@@ -35,7 +36,7 @@ const LOGOUT_PATH = "/v1/auth/logout";
 const WORKSPACE_SELECTION_PATH = "/v1/auth/workspace-selection";
 const WORKSPACES_PATH = "/v1/auth/workspaces";
 const POST_AUTH_PATHS = new Set([LOGOUT_PATH, WORKSPACE_SELECTION_PATH]);
-const POST_ADMIN_PATHS = new Set([DEMO_DATA_OPERATIONS_PATH]);
+const POST_ADMIN_PATHS = new Set([DEMO_DATA_OPERATIONS_PATH, CONFIGURATION_SYNC_PATH]);
 const AUTH_PATHS = new Set([OIDC_START_PATH, OIDC_CALLBACK_PATH, WORKSPACES_PATH, ...POST_AUTH_PATHS]);
 const OIDC_STATE_COOKIE = "__Host-odei_oidc_state";
 const ADMIN_CSRF_COOKIE = "__Host-odei_admin_csrf";
@@ -44,16 +45,11 @@ const ADMIN_PATHS = new Set([
   "/v1/admin/dashboard",
   "/v1/admin/modules",
   CONFIGURATION_PATH,
+  CONFIGURATION_SYNC_PATH,
   DEMO_DATA_PATH,
   DEMO_DATA_OPERATIONS_PATH,
   CHANGE_REQUESTS_PATH,
 ]);
-/**
- * Mutation routes that exist in the published OpenAPI contract but have no
- * server implementation. They are answered explicitly instead of 404 so that
- * integrators get an honest, documented response.
- */
-const CONTRACT_ONLY_PATHS = new Set(["/v1/admin/configuration/sync-requests"]);
 const CONFIG_CLASSIFICATIONS = new Set(["public", "internal", "confidential", "secret"]);
 const ENVIRONMENTS = new Set(["development", "preview", "production"]);
 const SYNC_STATES = new Set(["not-synced", "queued", "synced", "drifted", "failed"]);
@@ -448,10 +444,12 @@ export function createAdminServer({
   auditWriter,
   readiness,
   allowedOrigins = [],
+  allowedVercelTargets = [],
   oidcLogin,
   sessionSecurity,
 } = {}) {
   const origins = new Set(allowedOrigins);
+  const vercelTargets = new Set(allowedVercelTargets);
 
   return createServer(async (request, response) => {
     const requestId = randomUUID();
@@ -524,7 +522,6 @@ export function createAdminServer({
         JOINED_MODULES_PATH,
         WORKBENCH_PATH,
         ...ADMIN_PATHS,
-        ...CONTRACT_ONLY_PATHS,
         ...AUTH_PATHS,
       ]);
 
@@ -542,10 +539,7 @@ export function createAdminServer({
         );
         return;
       }
-      const expectedMethod =
-        POST_AUTH_PATHS.has(pathname) || POST_ADMIN_PATHS.has(pathname) || CONTRACT_ONLY_PATHS.has(pathname)
-          ? "POST"
-          : "GET";
+      const expectedMethod = POST_AUTH_PATHS.has(pathname) || POST_ADMIN_PATHS.has(pathname) ? "POST" : "GET";
       if (requestedMethod !== expectedMethod) {
         sendJson(
           response,
@@ -592,9 +586,7 @@ export function createAdminServer({
         "Referrer-Policy": "no-referrer",
         "X-Request-Id": requestId,
         "Access-Control-Allow-Methods":
-          POST_AUTH_PATHS.has(pathname) || POST_ADMIN_PATHS.has(pathname) || CONTRACT_ONLY_PATHS.has(pathname)
-            ? "POST, OPTIONS"
-            : "GET, OPTIONS",
+          POST_AUTH_PATHS.has(pathname) || POST_ADMIN_PATHS.has(pathname) ? "POST, OPTIONS" : "GET, OPTIONS",
         "Access-Control-Allow-Headers":
           "Authorization, Accept, Content-Type, X-ODEI-CSRF-Token, X-CSRF-Token, Idempotency-Key",
         "Access-Control-Max-Age": "600",
@@ -1503,35 +1495,6 @@ export function createAdminServer({
       }
     }
 
-    if (CONTRACT_ONLY_PATHS.has(pathname)) {
-      const recorded = await recordAdminAttempt(
-        auditWriter,
-        null,
-        pathname,
-        requestId,
-        "admin.mutation.not_implemented",
-        "denied",
-        { method: request.method, reason: "contract_only_route" },
-      );
-      if (!recorded) {
-        auditUnavailable(response, requestId, corsHeaders);
-        return;
-      }
-      sendJson(
-        response,
-        501,
-        {
-          error: {
-            code: "NOT_IMPLEMENTED",
-            message: "This administrative mutation is defined by contract but is not implemented.",
-          },
-        },
-        requestId,
-        corsHeaders,
-      );
-      return;
-    }
-
     if (request.method === "POST" && CHANGE_REQUEST_MUTATION_PATH.test(pathname)) {
       if (typeof auditWriter?.write !== "function") {
         auditUnavailable(response, requestId, corsHeaders);
@@ -2002,15 +1965,17 @@ export function createAdminServer({
     }
 
     const requiredPermission =
-      pathname === CONFIGURATION_PATH
-        ? "admin:configuration:read"
-        : pathname === DEMO_DATA_PATH
-          ? "admin:demo-data:read"
-          : pathname === DEMO_DATA_OPERATIONS_PATH
-            ? "admin:demo-data:manage"
-            : pathname === CHANGE_REQUESTS_PATH
-              ? "admin:change_request:read"
-              : "admin:read";
+      pathname === CONFIGURATION_SYNC_PATH
+        ? "admin:configuration:sync"
+        : pathname === CONFIGURATION_PATH
+          ? "admin:configuration:read"
+          : pathname === DEMO_DATA_PATH
+            ? "admin:demo-data:read"
+            : pathname === DEMO_DATA_OPERATIONS_PATH
+              ? "admin:demo-data:manage"
+              : pathname === CHANGE_REQUESTS_PATH
+                ? "admin:change_request:read"
+                : "admin:read";
     let permitted = false;
     try {
       permitted = await authorize(principal, requiredPermission);
@@ -2128,6 +2093,211 @@ export function createAdminServer({
           response,
           503,
           { error: { code: "CONFIGURATION_UNAVAILABLE", message: "Environment metadata is unavailable." } },
+          requestId,
+          corsHeaders,
+        );
+      }
+      return;
+    }
+
+    if (pathname === CONFIGURATION_SYNC_PATH) {
+      if (typeof changeRequestService?.createRequest !== "function") {
+        sendJson(
+          response,
+          503,
+          {
+            error: {
+              code: "CHANGE_REQUEST_UNAVAILABLE",
+              message: "Configuration sync approval requests are unavailable.",
+            },
+          },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+      if (typeof sessionSecurity?.verifyMutationCsrf !== "function") {
+        sendJson(
+          response,
+          503,
+          {
+            error: {
+              code: "SESSION_SECURITY_UNAVAILABLE",
+              message: "Browser-session protection is unavailable.",
+            },
+          },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+      let csrfValid = false;
+      try {
+        csrfValid = (await sessionSecurity.verifyMutationCsrf(request, principal)) === true;
+      } catch {
+        sendJson(
+          response,
+          503,
+          {
+            error: {
+              code: "SESSION_SECURITY_UNAVAILABLE",
+              message: "Browser-session protection is unavailable.",
+            },
+          },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+      if (!csrfValid) {
+        sendJson(
+          response,
+          403,
+          { error: { code: "CSRF_INVALID", message: "Administrative session protection failed." } },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+
+      let body;
+      try {
+        body = await readCanonicalJsonObject(request);
+      } catch {
+        sendJson(
+          response,
+          400,
+          { error: { code: "BAD_REQUEST", message: "Configuration sync request is invalid." } },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+      const allowedFields = new Set(["targetId", "environment", "variableReferences", "changeReason"]);
+      const referencePattern = /^(secret|kms|vault):\/\/[A-Za-z0-9][A-Za-z0-9._:/-]{0,449}$/;
+      if (
+        Object.keys(body).some((key) => !allowedFields.has(key)) ||
+        !["targetId", "environment", "variableReferences", "changeReason"].every((key) =>
+          Object.hasOwn(body, key),
+        ) ||
+        typeof body.targetId !== "string" ||
+        !/^[A-Za-z0-9_-]{1,160}$/.test(body.targetId) ||
+        !["development", "preview"].includes(body.environment) ||
+        !Array.isArray(body.variableReferences) ||
+        body.variableReferences.length < 1 ||
+        body.variableReferences.length > 100 ||
+        !body.variableReferences.every(
+          (reference) => typeof reference === "string" && referencePattern.test(reference),
+        ) ||
+        new Set(body.variableReferences).size !== body.variableReferences.length ||
+        typeof body.changeReason !== "string" ||
+        body.changeReason.trim().length < 10 ||
+        body.changeReason.length > 500
+      ) {
+        sendJson(
+          response,
+          400,
+          {
+            error: {
+              code: "BAD_REQUEST",
+              message: "Target, environment, secret references or change reason are invalid.",
+            },
+          },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+
+      if (!vercelTargets.has(body.targetId)) {
+        sendJson(
+          response,
+          403,
+          {
+            error: {
+              code: "VERCEL_TARGET_NOT_ALLOWLISTED",
+              message: "The requested Vercel project is not in the server-side allowlist.",
+            },
+          },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+
+      const idempotencyKey = request.headers["idempotency-key"];
+      if (typeof idempotencyKey !== "string") {
+        sendJson(
+          response,
+          400,
+          { error: { code: "BAD_REQUEST", message: "An idempotency key is required." } },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+      try {
+        const created = await changeRequestService.createRequest({
+          requesterId: principal.adminUserId,
+          idempotencyKey,
+          operation: "environment_variable.sync",
+          targetReference: `vercel:project:${body.targetId}:${body.environment}`,
+          changeReason: body.changeReason,
+          payload: {
+            targetId: body.targetId,
+            environment: body.environment,
+            variableReferences: body.variableReferences,
+          },
+          requestId,
+        });
+        const recorded = await recordAdminAttempt(
+          auditWriter,
+          principal,
+          pathname,
+          requestId,
+          "admin.configuration.sync.requested",
+          "success",
+          { changeRequestId: created.id, state: created.state, replayed: created.replayed === true },
+        );
+        if (!recorded) {
+          auditUnavailable(response, requestId, corsHeaders);
+          return;
+        }
+        sendJson(
+          response,
+          202,
+          {
+            operationId: created.id,
+            state: created.state,
+            acceptedAt: created.createdAt,
+            replayed: created.replayed === true,
+          },
+          requestId,
+          corsHeaders,
+        );
+      } catch {
+        const recorded = await recordAdminAttempt(
+          auditWriter,
+          principal,
+          pathname,
+          requestId,
+          "admin.configuration.sync.request_failed",
+          "failure",
+          { environment: body.environment },
+        );
+        if (!recorded) {
+          auditUnavailable(response, requestId, corsHeaders);
+          return;
+        }
+        sendJson(
+          response,
+          503,
+          {
+            error: {
+              code: "CONFIGURATION_SYNC_REQUEST_FAILED",
+              message: "Configuration sync approval request could not be recorded.",
+            },
+          },
           requestId,
           corsHeaders,
         );
