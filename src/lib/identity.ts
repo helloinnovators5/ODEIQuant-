@@ -1,5 +1,5 @@
 import { InMemoryWebStorage, UserManager, WebStorageStateStore, type User } from "oidc-client-ts";
-import { setApiAccessTokenProvider } from "./api";
+import { apiRequest, setApiAccessTokenProvider } from "./api";
 
 export interface IdentityConfiguration {
   authority: string;
@@ -220,5 +220,85 @@ export function createIdentityClient(configuration: IdentityConfiguration, brows
     },
 
     getAccessToken,
+  };
+}
+
+export interface ServerSessionStatus {
+  authenticated: boolean;
+  loginAvailable: boolean;
+  selectedWorkspaceId: string | null;
+}
+
+export interface ServerSessionUser {
+  profile: {
+    name: string;
+    sub: string;
+    email?: string;
+    preferred_username?: string;
+  };
+  selectedWorkspaceId: string | null;
+}
+
+type ServerSessionRequest = <T>(path: string, init?: RequestInit) => Promise<T>;
+
+export interface ServerSessionIdentityOptions {
+  request?: ServerSessionRequest;
+  redirect?: (path: string) => void;
+}
+
+/**
+ * The browser relies on the server-managed, HttpOnly administrator session. OIDC tokens and
+ * client secrets never need to be persisted in the SPA; the server owns the authorization-code
+ * callback, session cookie, CSRF token and logout lifecycle.
+ */
+export function createServerSessionIdentityClient(options: ServerSessionIdentityOptions = {}) {
+  const request = options.request ?? apiRequest;
+  const redirect = options.redirect ?? ((path: string) => window.location.assign(path));
+  let loginAvailable: boolean | null = null;
+  let initialization: Promise<ServerSessionUser | null> | null = null;
+
+  async function getSessionStatus(): Promise<ServerSessionStatus> {
+    const status = await request<ServerSessionStatus>("/v1/auth/session");
+    loginAvailable = status.loginAvailable;
+    return status;
+  }
+
+  return {
+    get loginAvailable(): boolean | null {
+      return loginAvailable;
+    },
+
+    initialize(): Promise<ServerSessionUser | null> {
+      if (!initialization) {
+        setApiAccessTokenProvider(null);
+        initialization = (async () => {
+          const status = await getSessionStatus();
+          if (!status.authenticated) return null;
+          return {
+            profile: { name: "Administrator", sub: "server-session" },
+            selectedWorkspaceId: status.selectedWorkspaceId,
+          };
+        })();
+      }
+      return initialization;
+    },
+
+    async signIn(): Promise<void> {
+      const status = await getSessionStatus();
+      if (!status.loginAvailable) {
+        throw new Error("Server-managed OIDC sign-in is not configured.");
+      }
+      redirect("/v1/auth/oidc/start");
+    },
+
+    async signOut(): Promise<void> {
+      await request("/v1/auth/logout", { method: "POST" });
+      setApiAccessTokenProvider(null);
+      redirect("/");
+    },
+
+    async getAccessToken(): Promise<string | null> {
+      return null;
+    },
   };
 }

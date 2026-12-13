@@ -1222,6 +1222,60 @@ describe("administrative HTTP foundation", () => {
     ).toBe(true);
   });
 
+  it("reports the authenticated server session and whether OIDC sign-in is available", async () => {
+    const principal = {
+      adminUserId: "00000000-0000-4000-8000-000000000024",
+      selectedWorkspaceId: "00000000-0000-4000-8000-000000000021",
+    };
+    const authenticate = vi.fn(async (request) => {
+      expect(request.headers.cookie).toContain("__Host-odei_admin_session=opaque");
+      return principal;
+    });
+    await start({
+      sessionSecurity: { authenticate },
+      oidcLogin: {
+        beginLogin: vi.fn(),
+        callback: { handle: vi.fn() },
+        authorizationOrigins: ["https://identity.odeiquant.example"],
+      },
+    });
+
+    const response = await fetch(`${baseUrl}/v1/auth/session`, {
+      headers: { Cookie: "__Host-odei_admin_session=opaque" },
+    });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      authenticated: true,
+      loginAvailable: true,
+      selectedWorkspaceId: principal.selectedWorkspaceId,
+    });
+    expect(authenticate).toHaveBeenCalledOnce();
+  });
+
+  it("reports a signed-out state when no session cookie or OIDC configuration exists", async () => {
+    await start({ sessionSecurity: { authenticate: async () => null } });
+    const response = await fetch(`${baseUrl}/v1/auth/session`);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      authenticated: false,
+      loginAvailable: false,
+      selectedWorkspaceId: null,
+    });
+  });
+
+  it("returns service unavailable when session status cannot be read", async () => {
+    await start({
+      sessionSecurity: {
+        authenticate: async () => {
+          throw new Error("database unavailable");
+        },
+      },
+    });
+    const response = await fetch(`${baseUrl}/v1/auth/session`);
+    expect(response.status).toBe(503);
+    expect((await response.json()).error.code).toBe("ADMIN_SESSION_UNAVAILABLE");
+  });
+
   it("lists active workspace memberships for the authenticated administrative session", async () => {
     const principal = { adminUserId: "00000000-0000-4000-8000-000000000024" };
     const snapshot = {

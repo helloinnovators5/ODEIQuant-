@@ -12,7 +12,6 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview --host 0.0.0.0",
     "typecheck": "tsc -b",
-    "verify:oidc": "node scripts/check-oidc-config.mjs",
     "verify:blueprint": "node scripts/check-blueprint-text.mjs",
     "lint": "biome lint .",
     "format": "biome format --write .",

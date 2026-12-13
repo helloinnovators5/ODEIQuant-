@@ -3,6 +3,20 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 
+const { identityClient } = vi.hoisted(() => ({
+  identityClient: {
+    initialize: vi.fn(async () => null),
+    signIn: vi.fn(async () => undefined),
+    signOut: vi.fn(async () => undefined),
+    getAccessToken: vi.fn(async () => null),
+    loginAvailable: false as boolean | null,
+  },
+}));
+
+vi.mock("./lib/identity", () => ({
+  createServerSessionIdentityClient: () => identityClient,
+}));
+
 /**
  * The shell renders both navigations so CSS can pick one per breakpoint, which means an
  * unscoped button query can match two elements. Each test names the navigation it drives.
@@ -69,6 +83,13 @@ describe("Client-side routes", () => {
 });
 
 describe("App shell", () => {
+  beforeEach(() => {
+    identityClient.initialize.mockResolvedValue(null);
+    identityClient.loginAvailable = false;
+    identityClient.signIn.mockClear();
+    identityClient.signOut.mockClear();
+  });
+
   it("requires an authenticated session before loading workspace memberships", () => {
     render(<App />);
 
@@ -90,38 +111,31 @@ describe("App shell", () => {
     expect(screen.getByText("Local registry fallback · v0.1.0")).toBeInTheDocument();
   });
 
-  it("stays in unverified local mode and never calls the API without an identity provider", () => {
+  it("stays in unverified local mode and never calls the API without an identity provider", async () => {
     const fetchSpy = vi.fn();
     vi.stubGlobal("fetch", fetchSpy);
 
     render(<App />);
 
-    expect(screen.getByText(/Only the local, unverified repository baseline is shown/i)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Only the local, unverified repository baseline is shown/i),
+    ).toBeInTheDocument();
     expect(screen.getByText("Services disconnected")).toBeInTheDocument();
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it("names the missing public OIDC settings instead of only reporting that sign-in is unavailable", () => {
+  it("explains that administrator sign-in is configured on the server, not in public SPA variables", async () => {
     render(<App />);
 
-    const banner = screen.getByText(/Administrator sign-in needs these public OIDC SPA settings/i);
-    for (const key of [
-      "VITE_OIDC_AUTHORITY",
-      "VITE_OIDC_CLIENT_ID",
-      "VITE_OIDC_REDIRECT_URI",
-      "VITE_OIDC_POST_LOGOUT_REDIRECT_URI",
-    ]) {
-      expect(banner).toHaveTextContent(key);
-    }
-    expect(banner).toHaveTextContent("npm run verify:oidc");
+    expect(await screen.findByText(/Configure the server-side OIDC issuer/i)).toBeInTheDocument();
+    expect(screen.queryByText(/VITE_OIDC_AUTHORITY/)).not.toBeInTheDocument();
   });
 
-  it("reports a configuration error instead of silently degrading when OIDC settings are incomplete", () => {
-    vi.stubEnv("VITE_OIDC_AUTHORITY", "https://issuer.example");
-
+  it("keeps sign-in disabled when the server reports OIDC or session storage is unavailable", async () => {
     render(<App />);
 
-    expect(screen.getByRole("alert")).toHaveTextContent("Identity configuration error");
+    expect(await screen.findByText("Server-managed sign-in not configured")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sign in" })).toBeDisabled();
   });
 
   it("lists all 24 blueprint modules in the registry", async () => {
@@ -229,6 +243,17 @@ describe("Tabbed destinations", () => {
 
     await user.click(sidebarNav().getByRole("button", { name: /Demo data/ }));
     expect(screen.getByRole("tablist", { name: "Demo data sections" })).toBeInTheDocument();
+  });
+
+  it("labels readiness milestones as baseline, in progress, or pending", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(screen.getByRole("tab", { name: "Readiness" }));
+
+    expect(screen.getAllByText("BASELINE", { exact: true })).toHaveLength(2);
+    expect(screen.getByText("IN PROGRESS", { exact: true })).toBeInTheDocument();
+    expect(screen.getByText("PENDING", { exact: true })).toBeInTheDocument();
   });
 
   it("shows live health and readiness states with a manual refresh control", async () => {
