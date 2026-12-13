@@ -52,7 +52,7 @@ export function Workbench({ spec }: { spec: WorkbenchSpec }) {
           <h2>Live workbench</h2>
           <p>{spec.summary}</p>
         </div>
-        <span className="subtle-tag">Runs locally · no provider</span>
+        <span className="subtle-tag">Stateless API · no provider</span>
       </div>
       <form onSubmit={run}>
         <div className="workbench-grid">

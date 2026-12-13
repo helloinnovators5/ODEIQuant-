@@ -794,6 +794,7 @@ function App() {
             report={reportsById?.get(openModule.id) ?? null}
             reportState={moduleReportState}
             reportError={moduleReportError}
+            canRunWorkbench={role.permissions.includes("research:run")}
             onBack={() => setOpenModuleId(null)}
           />
         )}
@@ -811,13 +812,15 @@ function App() {
             <div className="notice">
               <span className="notice-icon">i</span>
               <div>
-                <strong>All 24 implementation workstreams are active</strong>
+                <strong>
+                  {activeModules.filter((item) => item.status === "In progress").length} modules in progress ·{" "}
+                  {activeModules.filter((item) => item.status === "Not started").length} not started
+                </strong>
                 <p>
-                  Every module now has a deterministic domain engine in the repository. Delivery status stays
-                  unverified until integration, security review and acceptance evidence are connected to the
-                  authoritative registry, so implementation evidence is reported separately below. Open any
-                  module to see its engine, its runtime self-check and the provider seams that still need real
-                  credentials.
+                  All 24 modules are catalogued, but a catalogue entry is not an active implementation.
+                  Delivery status remains evidence-based: integration, security review and acceptance evidence
+                  are required before a module can be marked verified built. Open any module to inspect its
+                  engine, runtime self-check and provider seams.
                 </p>
               </div>
             </div>

@@ -22,6 +22,7 @@ interface ModuleScreenProps {
   report: ModuleReport | null;
   reportState: ModuleReportState;
   reportError: string;
+  canRunWorkbench?: boolean;
   onBack: () => void;
 }
 
@@ -63,11 +64,18 @@ function SelfCheckPill({ status }: { status: ModuleReport["selfCheck"]["status"]
   );
 }
 
-export function ModuleScreen({ baseline, report, reportState, reportError, onBack }: ModuleScreenProps) {
+export function ModuleScreen({
+  baseline,
+  report,
+  reportState,
+  reportError,
+  canRunWorkbench = false,
+  onBack,
+}: ModuleScreenProps) {
   const seams = report?.integration.providerSeams ?? [];
   const observations = report ? Object.entries(report.selfCheck.observed) : [];
-  // The eight self-contained modules can be operated now; the rest stay sealed behind a provider
-  // seam, so they are not offered a form that could not answer.
+  // A module workbench is shown only when the caller has granted research access and the module
+  // has a registered stateless calculation contract. The API remains the authorization boundary.
   const workbench = workbenchSpecFor(baseline.id);
 
   return (
@@ -106,7 +114,7 @@ export function ModuleScreen({ baseline, report, reportState, reportError, onBac
         </div>
       </div>
 
-      {workbench && <Workbench spec={workbench} />}
+      {workbench && canRunWorkbench && <Workbench spec={workbench} />}
 
       {report ? (
         <>
