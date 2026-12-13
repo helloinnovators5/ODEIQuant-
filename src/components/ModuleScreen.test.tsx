@@ -256,6 +256,37 @@ describe("Module screen", () => {
     expect(onBack).toHaveBeenCalledTimes(1);
   });
 
+  it("does not expose a registered workbench without explicit research access", () => {
+    render(
+      <ModuleScreen
+        baseline={execution}
+        report={report({ id: execution.id, name: execution.name })}
+        reportState="ready"
+        reportError=""
+        canRunWorkbench={false}
+        onBack={() => {}}
+      />,
+    );
+
+    expect(screen.queryByRole("region", { name: "OQ-16 workbench" })).not.toBeInTheDocument();
+  });
+
+  it("exposes the registered workbench when research access is granted", () => {
+    render(
+      <ModuleScreen
+        baseline={execution}
+        report={report({ id: execution.id, name: execution.name })}
+        reportState="ready"
+        reportError=""
+        canRunWorkbench
+        onBack={() => {}}
+      />,
+    );
+
+    expect(screen.getByRole("region", { name: "OQ-16 workbench" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Calculate risk" })).toBeInTheDocument();
+  });
+
   it("lists dependencies when the module has them", () => {
     render(
       <ModuleScreen
