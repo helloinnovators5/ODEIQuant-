@@ -1258,7 +1258,7 @@ function App() {
             <div className="notice warning">
               <span className="notice-icon">!</span>
               <div>
-                <strong>Configuration writes are locked</strong>
+                <strong>Configuration changes require approval</strong>
                 <p>
                   MAC can register or update environment metadata through independent approval, and submit
                   Vercel sync requests using opaque secret references. The secret resolver and Vercel
