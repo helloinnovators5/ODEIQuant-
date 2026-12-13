@@ -37,13 +37,14 @@ const OIDC_CALLBACK_PATH = "/v1/auth/oidc/callback";
 const LOGOUT_PATH = "/v1/auth/logout";
 const WORKSPACE_SELECTION_PATH = "/v1/auth/workspace-selection";
 const WORKSPACES_PATH = "/v1/auth/workspaces";
+const SESSION_PATH = "/v1/auth/session";
 const POST_AUTH_PATHS = new Set([LOGOUT_PATH, WORKSPACE_SELECTION_PATH]);
 const POST_ADMIN_PATHS = new Set([
   DEMO_DATA_OPERATIONS_PATH,
   CONFIGURATION_SYNC_PATH,
   CONFIGURATION_VARIABLE_REQUESTS_PATH,
 ]);
-const AUTH_PATHS = new Set([OIDC_START_PATH, OIDC_CALLBACK_PATH, WORKSPACES_PATH, ...POST_AUTH_PATHS]);
+const AUTH_PATHS = new Set([OIDC_START_PATH, OIDC_CALLBACK_PATH, WORKSPACES_PATH, SESSION_PATH, ...POST_AUTH_PATHS]);
 const OIDC_STATE_COOKIE = "__Host-odei_oidc_state";
 const ADMIN_CSRF_COOKIE = "__Host-odei_admin_csrf";
 const ADMIN_SESSION_COOKIE = "__Host-odei_admin_session";
@@ -719,6 +720,65 @@ export function createAdminServer({
     }
 
     if (AUTH_PATHS.has(pathname)) {
+      if (pathname === SESSION_PATH) {
+        if (request.method !== "GET") {
+          sendJson(
+            response,
+            405,
+            { error: { code: "METHOD_NOT_ALLOWED", message: "Only GET is allowed." } },
+            requestId,
+            { ...corsHeaders, Allow: "GET" },
+          );
+          return;
+        }
+        const loginAvailable =
+          typeof sessionSecurity?.authenticate === "function" &&
+          typeof oidcLogin?.beginLogin === "function" &&
+          typeof oidcLogin?.callback?.handle === "function" &&
+          Array.isArray(oidcLogin.authorizationOrigins) &&
+          oidcLogin.authorizationOrigins.length > 0;
+        if (typeof sessionSecurity?.authenticate !== "function") {
+          sendJson(
+            response,
+            200,
+            { authenticated: false, loginAvailable: false, selectedWorkspaceId: null },
+            requestId,
+            corsHeaders,
+          );
+          return;
+        }
+        let principal;
+        try {
+          principal = await sessionSecurity.authenticate(request);
+        } catch {
+          sendJson(
+            response,
+            503,
+            {
+              error: {
+                code: "ADMIN_SESSION_UNAVAILABLE",
+                message: "Administrative session status is unavailable.",
+              },
+            },
+            requestId,
+            corsHeaders,
+          );
+          return;
+        }
+        sendJson(
+          response,
+          200,
+          {
+            authenticated: Boolean(principal),
+            loginAvailable,
+            selectedWorkspaceId: principal?.selectedWorkspaceId ?? null,
+          },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+
       if (pathname === WORKSPACES_PATH) {
         if (request.method !== "GET") {
           sendJson(
