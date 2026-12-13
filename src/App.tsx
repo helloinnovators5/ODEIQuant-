@@ -1587,6 +1587,37 @@ function HealthRow({
     </div>
   );
 }
+function EnvironmentTable({ rows }: { rows: EnvironmentVariableMetadata[] }) {
+  return (
+    <div className="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>VARIABLE</th>
+            <th>CLASSIFICATION</th>
+            <th>SCOPE / ENVIRONMENT</th>
+            <th>SYNC STATE</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((item) => (
+            <tr key={`${item.name}:${item.scope}:${item.environment}`}>
+              <td>
+                <span className="module-id">{item.name}</span>
+                <strong>Opaque reference</strong>
+              </td>
+              <td>{item.classification}</td>
+              <td>
+                {item.scope} · {item.environment}
+              </td>
+              <td>{item.syncState}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
 function DemoDatasetTable({ rows }: { rows: ReadonlyArray<DemoDataSnapshot["datasets"][number]> }) {
   return (
     <div className="table-scroll">
