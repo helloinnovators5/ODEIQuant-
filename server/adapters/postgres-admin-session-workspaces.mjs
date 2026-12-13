@@ -69,7 +69,7 @@ export function createPostgresAdminSessionWorkspaceService(pool) {
               AND session.revoked_at IS NULL
               AND session.expires_at > clock_timestamp()
               AND session.idle_expires_at > clock_timestamp()
-            FOR UPDATE OF session, admin
+            FOR UPDATE OF session, admin`,
           [digest(sessionId), actorId],
         );
         if (!sessionResult.rows[0]) throw new Error("Authenticated administrative session is unavailable.");
