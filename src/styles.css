@@ -371,3 +371,19 @@
   .page-content .configuration-sync-grid{grid-template-columns:1fr}
   .page-content .configuration-sync-grid .configuration-sync-reason{grid-column:auto}
 }
+
+
+/* MAC environment-variable metadata approval form */
+.page-content .configuration-variable-request{display:grid;gap:14px;min-width:0}
+.page-content .configuration-variable-request .panel-heading{padding:0;margin:0}
+.page-content .configuration-variable-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.page-content .configuration-variable-grid label{display:grid;gap:6px;color:#93a5bd;font-size:10px;font-weight:700}
+.page-content .configuration-variable-grid input,.page-content .configuration-variable-grid select,.page-content .configuration-variable-grid textarea{width:100%;min-width:0;border:1px solid #2a3951;border-radius:7px;background:#111b2c;color:#dce5f2;padding:10px 11px;font:inherit;font-size:11px}
+.page-content .configuration-variable-grid textarea{resize:vertical;line-height:1.6}
+.page-content .configuration-variable-grid .configuration-variable-secret,.page-content .configuration-variable-grid .configuration-variable-reason{grid-column:1/-1}
+.page-content .configuration-variable-request .notice-error{border-color:#704047;background:#2b1c25;color:#f1b6bb}
+.page-content .configuration-variable-request .notice-success{border-color:#285c50;background:#142a2a;color:#a5dfc8}
+@media(max-width:680px){
+  .page-content .configuration-variable-grid{grid-template-columns:1fr}
+  .page-content .configuration-variable-grid .configuration-variable-secret,.page-content .configuration-variable-grid .configuration-variable-reason{grid-column:auto}
+}
