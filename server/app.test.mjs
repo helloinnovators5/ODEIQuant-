@@ -637,6 +637,97 @@ describe("administrative HTTP foundation", () => {
     expect((await response.json()).error.code).toBe("AUDIT_UNAVAILABLE");
   });
 
+  it("records a MAC variable metadata change for independent approval without accepting secret values", async () => {
+    const created = {
+      id: "00000000-0000-4000-8000-000000000092",
+      state: "awaiting-approval",
+      createdAt: "2026-12-12T00:00:00.000Z",
+      replayed: false,
+    };
+    const createRequest = vi.fn(async () => created);
+    const authorize = vi.fn(async (_principal, permission) => permission === "admin:configuration:manage");
+    const verifyMutationCsrf = vi.fn(async () => true);
+    await start({
+      authenticate: async () => ({
+        adminUserId: "00000000-0000-4000-8000-000000000072",
+        subject: "verified-admin-subject",
+      }),
+      authorize,
+      sessionSecurity: { verifyMutationCsrf },
+      changeRequestService: { createRequest },
+    });
+    const response = await fetch(`${baseUrl}/v1/admin/configuration/variable-requests`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Idempotency-Key": "configuration-variable-000001",
+        "X-ODEI-CSRF-Token": Buffer.alloc(32, 34).toString("base64url"),
+      },
+      body: JSON.stringify({
+        variableName: "API_ENDPOINT",
+        classification: "confidential",
+        scope: "admin-api",
+        environment: "preview",
+        secretReference: "secret://odei/preview/api-endpoint",
+        changeReason: "Register the approved preview API endpoint reference.",
+      }),
+    });
+    expect(response.status).toBe(202);
+    expect(await response.json()).toEqual({
+      operationId: created.id,
+      state: "awaiting-approval",
+      acceptedAt: created.createdAt,
+      replayed: false,
+    });
+    expect(authorize).toHaveBeenCalledWith(
+      expect.objectContaining({ adminUserId: "00000000-0000-4000-8000-000000000072" }),
+      "admin:configuration:manage",
+    );
+    expect(verifyMutationCsrf).toHaveBeenCalledOnce();
+    expect(createRequest).toHaveBeenCalledWith(expect.objectContaining({
+      operation: "environment_variable.set",
+      targetReference: "configuration:variable:API_ENDPOINT:admin-api:preview",
+      payload: {
+        variableName: "API_ENDPOINT",
+        classification: "confidential",
+        scope: "admin-api",
+        environment: "preview",
+        secretReference: "secret://odei/preview/api-endpoint",
+      },
+    }));
+  });
+
+  it("rejects plaintext configuration values before creating a change request", async () => {
+    const createRequest = vi.fn(async () => ({}));
+    await start({
+      authenticate: async () => ({
+        adminUserId: "00000000-0000-4000-8000-000000000072",
+        subject: "verified-admin-subject",
+      }),
+      authorize: async () => true,
+      sessionSecurity: { verifyMutationCsrf: async () => true },
+      changeRequestService: { createRequest },
+    });
+    const response = await fetch(`${baseUrl}/v1/admin/configuration/variable-requests`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Idempotency-Key": "configuration-variable-000002",
+        "X-ODEI-CSRF-Token": Buffer.alloc(32, 35).toString("base64url"),
+      },
+      body: JSON.stringify({
+        variableName: "API_ENDPOINT",
+        classification: "secret",
+        scope: "admin-api",
+        environment: "preview",
+        secretReference: "plaintext-secret-value",
+        changeReason: "Register the approved preview API endpoint reference.",
+      }),
+    });
+    expect(response.status).toBe(400);
+    expect(createRequest).not.toHaveBeenCalled();
+  });
+
   it("records a Vercel environment sync approval request without executing a provider mutation", async () => {
     const created = {
       id: "00000000-0000-4000-8000-000000000091",
