@@ -1,4 +1,4 @@
-import type { ModuleStatus, QuantModule } from "../data/modules";
+import type { ModuleStatus } from "../data/modules";
 
 export interface ModuleSummary {
   totalModules: number;
@@ -11,7 +11,7 @@ export interface ModuleSummary {
  * Derive dashboard counts from the supplied module snapshot.
  * "Verified built" is deliberately the only status counted as complete.
  */
-export function getModuleSummary(items: readonly QuantModule[]): ModuleSummary {
+export function getModuleSummary(items: readonly { status: ModuleStatus }[]): ModuleSummary {
   const totalModules = items.length;
   const verifiedBuilt = items.filter((item) => item.status === "Verified built").length;
 
