@@ -2139,6 +2139,195 @@ export function createAdminServer({
       return;
     }
 
+    if (pathname === CONFIGURATION_SYNC_PATH) {
+      if (typeof changeRequestService?.createRequest !== "function") {
+        sendJson(
+          response,
+          503,
+          {
+            error: {
+              code: "CHANGE_REQUEST_UNAVAILABLE",
+              message: "Configuration sync approval requests are unavailable.",
+            },
+          },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+      if (typeof sessionSecurity?.verifyMutationCsrf !== "function") {
+        sendJson(
+          response,
+          503,
+          {
+            error: {
+              code: "SESSION_SECURITY_UNAVAILABLE",
+              message: "Browser-session protection is unavailable.",
+            },
+          },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+      let csrfValid = false;
+      try {
+        csrfValid = (await sessionSecurity.verifyMutationCsrf(request, principal)) === true;
+      } catch {
+        sendJson(
+          response,
+          503,
+          {
+            error: {
+              code: "SESSION_SECURITY_UNAVAILABLE",
+              message: "Browser-session protection is unavailable.",
+            },
+          },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+      if (!csrfValid) {
+        sendJson(
+          response,
+          403,
+          { error: { code: "CSRF_INVALID", message: "Administrative session protection failed." } },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+
+      let body;
+      try {
+        body = await readCanonicalJsonObject(request);
+      } catch {
+        sendJson(
+          response,
+          400,
+          { error: { code: "BAD_REQUEST", message: "Configuration sync request is invalid." } },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+      const allowedFields = new Set(["targetId", "environment", "variableReferences", "changeReason"]);
+      const referencePattern = /^(secret|kms|vault):\/\/[A-Za-z0-9][A-Za-z0-9._:/-]{0,449}$/;
+      if (
+        Object.keys(body).some((key) => !allowedFields.has(key)) ||
+        !["targetId", "environment", "variableReferences", "changeReason"].every((key) =>
+          Object.hasOwn(body, key),
+        ) ||
+        typeof body.targetId !== "string" ||
+        !/^[A-Za-z0-9_-]{1,160}$/.test(body.targetId) ||
+        !["development", "preview"].includes(body.environment) ||
+        !Array.isArray(body.variableReferences) ||
+        body.variableReferences.length < 1 ||
+        body.variableReferences.length > 100 ||
+        !body.variableReferences.every((reference) =>
+          typeof reference === "string" && referencePattern.test(reference),
+        ) ||
+        new Set(body.variableReferences).size !== body.variableReferences.length ||
+        typeof body.changeReason !== "string" ||
+        body.changeReason.trim().length < 10 ||
+        body.changeReason.length > 500
+      ) {
+        sendJson(
+          response,
+          400,
+          {
+            error: {
+              code: "BAD_REQUEST",
+              message: "Target, environment, secret references or change reason are invalid.",
+            },
+          },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+
+      const idempotencyKey = request.headers["idempotency-key"];
+      if (typeof idempotencyKey !== "string") {
+        sendJson(
+          response,
+          400,
+          { error: { code: "BAD_REQUEST", message: "An idempotency key is required." } },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+      try {
+        const created = await changeRequestService.createRequest({
+          requesterId: principal.adminUserId,
+          idempotencyKey,
+          operation: "environment_variable.sync",
+          targetReference: "vercel:project:" + body.targetId + ":" + body.environment,
+          changeReason: body.changeReason,
+          payload: {
+            targetId: body.targetId,
+            environment: body.environment,
+            variableReferences: body.variableReferences,
+          },
+          requestId,
+        });
+        const recorded = await recordAdminAttempt(
+          auditWriter,
+          principal,
+          pathname,
+          requestId,
+          "admin.configuration.sync.requested",
+          "success",
+          { changeRequestId: created.id, state: created.state, replayed: created.replayed === true },
+        );
+        if (!recorded) {
+          auditUnavailable(response, requestId, corsHeaders);
+          return;
+        }
+        sendJson(
+          response,
+          202,
+          {
+            operationId: created.id,
+            state: created.state,
+            acceptedAt: created.createdAt,
+            replayed: created.replayed === true,
+          },
+          requestId,
+          corsHeaders,
+        );
+      } catch {
+        const recorded = await recordAdminAttempt(
+          auditWriter,
+          principal,
+          pathname,
+          requestId,
+          "admin.configuration.sync.request_failed",
+          "failure",
+          { environment: body.environment },
+        );
+        if (!recorded) {
+          auditUnavailable(response, requestId, corsHeaders);
+          return;
+        }
+        sendJson(
+          response,
+          503,
+          {
+            error: {
+              code: "CONFIGURATION_SYNC_REQUEST_FAILED",
+              message: "Configuration sync approval request could not be recorded.",
+            },
+          },
+          requestId,
+          corsHeaders,
+        );
+      }
+      return;
+    }
+
     if (pathname === DEMO_DATA_OPERATIONS_PATH) {
       if (typeof demoDataRegistry?.requestOperation !== "function") {
         sendJson(
