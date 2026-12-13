@@ -2,13 +2,13 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ConfigurationSyncRequest } from "./ConfigurationSyncRequest";
-import { requestVercelConfigurationSync } from "../lib/adminApi";
+import { requestVercelConfigurationSync, type EnvironmentVariableMetadata } from "../lib/adminApi";
 
 vi.mock("../lib/adminApi", () => ({
   requestVercelConfigurationSync: vi.fn(),
 }));
 
-const rows = [
+const rows: EnvironmentVariableMetadata[] = [
   {
     name: "API_KEY",
     classification: "secret",
@@ -39,7 +39,6 @@ describe("ConfigurationSyncRequest", () => {
       operationId: "00000000-0000-4000-8000-000000000091",
       state: "awaiting-approval",
       acceptedAt: "2026-12-12T00:00:00.000Z",
-      replayed: false,
     });
   });
 
