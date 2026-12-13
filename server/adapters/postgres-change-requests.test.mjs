@@ -306,7 +306,7 @@ describe("PostgreSQL change request service", () => {
       if (sql.includes("INSERT INTO control_plane.environment_config")) {
         return { rows: [{ version: 1 }] };
       }
-      if (sql.startsWith("UPDATE control_plane.change_requests") && sql.includes("state = 'executing'")) {
+      if (sql.startsWith("UPDATE control_plane.change_requests") && sql.includes("SET state = 'executing'")) {
         return { rows: [{ state: "executing" }] };
       }
       if (sql.startsWith("UPDATE control_plane.change_requests")) {
