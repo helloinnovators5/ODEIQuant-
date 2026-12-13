@@ -24,6 +24,7 @@ const JOINED_MODULES_PATH = "/v1/module-reports";
 const WORKBENCH_PATH = "/v1/workbench";
 const ADMIN_USER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CONFIGURATION_PATH = "/v1/admin/configuration/variables";
+const CONFIGURATION_SYNC_PATH = "/v1/admin/configuration/sync-requests";
 const DEMO_DATA_PATH = "/v1/admin/demo-data";
 const DEMO_DATA_OPERATIONS_PATH = "/v1/admin/demo-data/operations";
 const CHANGE_REQUESTS_PATH = "/v1/admin/change-requests";
@@ -35,7 +36,7 @@ const LOGOUT_PATH = "/v1/auth/logout";
 const WORKSPACE_SELECTION_PATH = "/v1/auth/workspace-selection";
 const WORKSPACES_PATH = "/v1/auth/workspaces";
 const POST_AUTH_PATHS = new Set([LOGOUT_PATH, WORKSPACE_SELECTION_PATH]);
-const POST_ADMIN_PATHS = new Set([DEMO_DATA_OPERATIONS_PATH]);
+const POST_ADMIN_PATHS = new Set([DEMO_DATA_OPERATIONS_PATH, CONFIGURATION_SYNC_PATH]);
 const AUTH_PATHS = new Set([OIDC_START_PATH, OIDC_CALLBACK_PATH, WORKSPACES_PATH, ...POST_AUTH_PATHS]);
 const OIDC_STATE_COOKIE = "__Host-odei_oidc_state";
 const ADMIN_CSRF_COOKIE = "__Host-odei_admin_csrf";
@@ -44,6 +45,7 @@ const ADMIN_PATHS = new Set([
   "/v1/admin/dashboard",
   "/v1/admin/modules",
   CONFIGURATION_PATH,
+  CONFIGURATION_SYNC_PATH,
   DEMO_DATA_PATH,
   DEMO_DATA_OPERATIONS_PATH,
   CHANGE_REQUESTS_PATH,
@@ -53,7 +55,7 @@ const ADMIN_PATHS = new Set([
  * server implementation. They are answered explicitly instead of 404 so that
  * integrators get an honest, documented response.
  */
-const CONTRACT_ONLY_PATHS = new Set(["/v1/admin/configuration/sync-requests"]);
+const CONTRACT_ONLY_PATHS = new Set();
 const CONFIG_CLASSIFICATIONS = new Set(["public", "internal", "confidential", "secret"]);
 const ENVIRONMENTS = new Set(["development", "preview", "production"]);
 const SYNC_STATES = new Set(["not-synced", "queued", "synced", "drifted", "failed"]);
@@ -2002,10 +2004,12 @@ export function createAdminServer({
     }
 
     const requiredPermission =
-      pathname === CONFIGURATION_PATH
-        ? "admin:configuration:read"
-        : pathname === DEMO_DATA_PATH
-          ? "admin:demo-data:read"
+      pathname === CONFIGURATION_SYNC_PATH
+        ? "admin:configuration:sync"
+        : pathname === CONFIGURATION_PATH
+          ? "admin:configuration:read"
+          : pathname === DEMO_DATA_PATH
+            ? "admin:demo-data:read"
           : pathname === DEMO_DATA_OPERATIONS_PATH
             ? "admin:demo-data:manage"
             : pathname === CHANGE_REQUESTS_PATH
