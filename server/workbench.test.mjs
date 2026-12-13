@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { WORKBENCH_SPECS, workbenchDefaults } from "../src/data/workbench.ts";
 import { WORKBENCH_MODULE_IDS, isWorkbenchModule, runWorkbench } from "./workbench.mjs";
 
 const params = (entries) => new URLSearchParams(entries);
@@ -7,6 +8,18 @@ const PRICES =
   "100,101,99,102,104,103,105,107,106,108,110,109,111,113,112,114,116,115,117,119,118,120,122,121,123,125,124,126,128,127,129,131,130,132,134,133,135,137,136,138";
 
 describe("workbench registry", () => {
+  it("accepts every frontend workbench default against its matching server engine", async () => {
+    for (const spec of Object.values(WORKBENCH_SPECS)) {
+      const response = await runWorkbench(spec.moduleId, new URLSearchParams(workbenchDefaults(spec)));
+
+      expect(response).not.toBeNull();
+      expect(response).toMatchObject({
+        module: spec.moduleId,
+        result: expect.any(Object),
+      });
+    }
+  });
+
   it("serves every module in the catalog, in catalog order", () => {
     expect(WORKBENCH_MODULE_IDS).toEqual(
       Array.from({ length: 24 }, (_, index) => `OQ-${String(index + 1).padStart(2, "0")}`),
