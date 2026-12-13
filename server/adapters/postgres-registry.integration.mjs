@@ -164,13 +164,19 @@ test("PostgreSQL control-plane adapters enforce registry, OIDC, RBAC, audit and 
     ],
     hasMore: false,
     nextCursor: null,
+    selectedWorkspaceRole: null,
   });
   const afterWorkspacePage = await workspaceService.listWorkspaces({
     sessionId: sessionToken,
     actorId: userId,
     cursor: workspaceId,
   });
-  assert.deepEqual(afterWorkspacePage, { items: [], hasMore: false, nextCursor: null });
+  assert.deepEqual(afterWorkspacePage, {
+    items: [],
+    hasMore: false,
+    nextCursor: null,
+    selectedWorkspaceRole: null,
+  });
 
   const { createPostgresTenantWorkspaceResolver } = await import("./postgres-tenant-workspaces.mjs");
   const resolveTenantWorkspace = createPostgresTenantWorkspaceResolver(pool);

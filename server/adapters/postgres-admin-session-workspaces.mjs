@@ -46,11 +46,27 @@ export function createPostgresAdminSessionWorkspaceService(pool) {
         client = await pool.connect();
         await client.query("BEGIN");
         const sessionResult = await client.query(
-          `SELECT session.id
+          `SELECT session.id,
+                  CASE
+                    WHEN tenant.id IS NOT NULL AND workspace.id IS NOT NULL
+                    THEN membership.role_key
+                    ELSE NULL
+                  END AS selected_workspace_role
              FROM control_plane.admin_sessions AS session
              INNER JOIN control_plane.admin_users AS admin
                ON admin.id = session.admin_user_id
               AND admin.external_subject = session.external_subject
+             LEFT JOIN control_plane.tenant_workspace_memberships AS membership
+               ON membership.admin_user_id = admin.id
+              AND membership.workspace_id = session.selected_workspace_id
+              AND membership.state = 'active'
+             LEFT JOIN control_plane.tenants AS tenant
+               ON tenant.id = membership.tenant_id
+              AND tenant.state = 'active'
+             LEFT JOIN control_plane.workspaces AS workspace
+               ON workspace.id = membership.workspace_id
+              AND workspace.tenant_id = tenant.id
+              AND workspace.state = 'active'
             WHERE session.session_id_hash = $1
               AND session.admin_user_id = $2
               AND admin.active = TRUE
@@ -120,6 +136,7 @@ export function createPostgresAdminSessionWorkspaceService(pool) {
           items: Object.freeze(items),
           hasMore,
           nextCursor: hasMore ? (items.at(-1)?.workspaceId ?? null) : null,
+          selectedWorkspaceRole: sessionResult.rows[0].selected_workspace_role ?? null,
         });
       } catch {
         try {

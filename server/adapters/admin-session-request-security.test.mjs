@@ -56,13 +56,19 @@ describe("administrative session request security", () => {
       role: "workspace_admin",
     };
     const workspaceSelectionService = {
-      listWorkspaces: vi.fn(async () => ({ items: [item], hasMore: false, nextCursor: null })),
+      listWorkspaces: vi.fn(async () => ({
+        items: [item],
+        hasMore: false,
+        nextCursor: null,
+        selectedWorkspaceRole: null,
+      })),
     };
     const { security } = createSecurity({}, workspaceSelectionService);
     const principal = await security.authenticate({ headers: { cookie } });
     await expect(security.listWorkspaces(principal)).resolves.toEqual({
       items: [item],
       selectedWorkspaceId: null,
+      selectedWorkspaceRole: null,
       hasMore: false,
       nextCursor: null,
     });
@@ -75,6 +81,31 @@ describe("administrative session request security", () => {
     await expect(security.listWorkspaces(principal, "not-a-uuid")).resolves.toBeNull();
   });
 
+  it("returns the selected membership role from the authenticated session, independent of pagination", async () => {
+    const workspaceSelectionService = {
+      listWorkspaces: vi.fn(async () => ({
+        items: [],
+        hasMore: false,
+        nextCursor: null,
+        selectedWorkspaceRole: "workspace_viewer",
+      })),
+    };
+    const { security } = createSecurity(
+      {
+        getSession: vi.fn(async () => ({
+          ...session,
+          selectedWorkspaceId: "33333333-3333-4333-8333-333333333333",
+        })),
+      },
+      workspaceSelectionService,
+    );
+    const principal = await security.authenticate({ headers: { cookie } });
+    await expect(security.listWorkspaces(principal)).resolves.toMatchObject({
+      selectedWorkspaceId: "33333333-3333-4333-8333-333333333333",
+      selectedWorkspaceRole: "workspace_viewer",
+    });
+  });
+
   it("rejects malformed workspace discovery results and database failures", async () => {
     const malformed = createSecurity(
       {},
@@ -82,6 +113,7 @@ describe("administrative session request security", () => {
         listWorkspaces: vi.fn(async () => ({
           items: [{ tenantId: "bad" }],
           hasMore: false,
+          selectedWorkspaceRole: null,
         })),
       },
     );

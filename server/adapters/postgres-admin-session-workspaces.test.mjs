@@ -15,7 +15,7 @@ const membership = {
 };
 
 function createPool({
-  sessionRows = [{ id: "55555555-5555-4555-8555-555555555555" }],
+  sessionRows = [{ id: "55555555-5555-4555-8555-555555555555", selected_workspace_role: null }],
   membershipRows = [membership],
   failAudit = false,
 } = {}) {
@@ -67,6 +67,7 @@ describe("PostgreSQL session-bound workspace selection", () => {
       ],
       hasMore: false,
       nextCursor: null,
+      selectedWorkspaceRole: null,
     });
     expect(Object.isFrozen(result)).toBe(true);
     expect(Object.isFrozen(result.items)).toBe(true);
@@ -87,6 +88,20 @@ describe("PostgreSQL session-bound workspace selection", () => {
     expect(membershipsCall.sql).toContain("ORDER BY workspace.id");
     expect(mock.calls.at(-1).sql).toBe("COMMIT");
     expect(mock.wasReleased()).toBe(true);
+  });
+
+  it("returns the active role for the currently selected workspace even when it is outside the first page", async () => {
+    const mock = createPool({
+      sessionRows: [
+        { id: "55555555-5555-4555-8555-555555555555", selected_workspace_role: "workspace_viewer" },
+      ],
+      membershipRows: [],
+    });
+    const result = await createPostgresAdminSessionWorkspaceService(mock.pool).listWorkspaces({
+      sessionId,
+      actorId,
+    });
+    expect(result.selectedWorkspaceRole).toBe("workspace_viewer");
   });
 
   it("returns a stable next cursor when another workspace page exists", async () => {

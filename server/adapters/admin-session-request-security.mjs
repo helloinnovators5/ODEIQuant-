@@ -177,7 +177,16 @@ export function createAdminSessionRequestSecurity({
         typeof result.hasMore !== "boolean" ||
         (result.nextCursor !== null && !UUID.test(result.nextCursor ?? "")) ||
         (result.hasMore && (!result.nextCursor || result.items.length === 0)) ||
-        (!result.hasMore && result.nextCursor !== null)
+        (!result.hasMore && result.nextCursor !== null) ||
+        (result.selectedWorkspaceRole !== null &&
+          (principal.selectedWorkspaceId == null ||
+            ![
+              "tenant_owner",
+              "tenant_admin",
+              "workspace_admin",
+              "workspace_member",
+              "workspace_viewer",
+            ].includes(result.selectedWorkspaceRole)))
       ) {
         throw new Error("Workspace discovery result is invalid.");
       }
@@ -216,6 +225,7 @@ export function createAdminSessionRequestSecurity({
       return Object.freeze({
         items: Object.freeze(items),
         selectedWorkspaceId: principal.selectedWorkspaceId ?? null,
+        selectedWorkspaceRole: result.selectedWorkspaceRole ?? null,
         hasMore: result.hasMore,
         nextCursor: result.nextCursor,
       });

@@ -200,6 +200,7 @@ function persistRole(id: string): void {
 
 function App() {
   const [role, setRole] = useState<UserRole>(readRole);
+  const [workspaceRole, setWorkspaceRole] = useState<UserRole | null | undefined>(undefined);
   const [serverPermissionKeys, setServerPermissionKeys] = useState<string[] | null>(null);
   const [route, setRoute] = useState(() => {
     const candidate = parseAppRoute(window.location.hash);
@@ -209,6 +210,10 @@ function App() {
       : { page: "dashboard" as Page, moduleId: null };
   });
   const page = route.page;
+  const activeRole = workspaceRole ?? role;
+  const handleWorkspaceRoleChange = useCallback((roleKey: string | null | undefined) => {
+    setWorkspaceRole(roleKey === undefined ? undefined : roleKey ? roleById(roleKey) : null);
+  }, []);
   const openModuleId = route.moduleId;
   const [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarCollapsed);
   const [query, setQuery] = useState("");
@@ -259,9 +264,20 @@ function App() {
     const syncRoute = () => {
       const candidate = parseAppRoute(window.location.hash);
       const destination = destinationById(candidate.page);
+      const accessPending =
+        identityState === "authenticated" &&
+        workspaceRole === undefined &&
+        (candidate.page === "dashboard" || candidate.page === "modules");
       const nextRoute =
         destination &&
-        hasPageAccess(candidate.page, role, identityState === "authenticated", serverPermissionKeys)
+        (accessPending ||
+          hasPageAccess(
+            candidate.page,
+            role,
+            identityState === "authenticated",
+            serverPermissionKeys,
+            workspaceRole,
+          ))
           ? candidate
           : { page: "dashboard" as Page, moduleId: null };
       setRoute(nextRoute);
@@ -284,7 +300,7 @@ function App() {
       window.removeEventListener("popstate", syncRoute);
       window.removeEventListener("hashchange", syncRoute);
     };
-  }, [role, identityState, serverPermissionKeys]);
+  }, [role, identityState, serverPermissionKeys, workspaceRole]);
 
   useEffect(() => {
     persistSidebarCollapsed(sidebarCollapsed);
@@ -356,6 +372,7 @@ function App() {
       .then((user) => {
         if (!active) return;
         if (user) {
+          setWorkspaceRole(undefined);
           const email = user.profile.email;
           const preferredUsername = user.profile.preferred_username;
           const displayName = user.profile.name;
@@ -373,6 +390,7 @@ function App() {
           setIdentityLabel("Platform Admin");
           setIdentityState(identitySetup.client.loginAvailable ? "signed-out" : "unconfigured");
           setServerPermissionKeys(null);
+          setWorkspaceRole(null);
           setRole(readRole());
           setApiState("disconnected");
         }
@@ -381,6 +399,7 @@ function App() {
         if (!active) return;
         setIdentityState("error");
         setServerPermissionKeys(null);
+        setWorkspaceRole(null);
         setRole(readRole());
         setIdentityError("OIDC sign-in could not be completed. Check the identity provider configuration.");
         setApiState("disconnected");
@@ -647,7 +666,7 @@ function App() {
   // The sidebar is the menu this role holds. Filtering here is a convenience, not a control: the
   // API enforces the same grants, so a destination a role cannot use is never offered at all.
   const nav = DESTINATIONS.filter((item) =>
-    hasPageAccess(item.id, role, identityState === "authenticated", serverPermissionKeys),
+    hasPageAccess(item.id, role, identityState === "authenticated", serverPermissionKeys, workspaceRole),
   );
   const hasServerGrant = (permission: string) =>
     identityState === "authenticated" && serverPermissionKeys?.includes(permission) === true;
@@ -720,6 +739,7 @@ function App() {
           <WorkspaceSelector
             authenticated={identityState === "authenticated"}
             onSelected={refreshAdminData}
+            onRoleChanged={handleWorkspaceRoleChange}
           />
           <div className="nav-label">CONTROL PLANE</div>
           <nav aria-label="Main navigation">
@@ -764,9 +784,11 @@ function App() {
                 <strong>{identityLabel}</strong>
                 <small>
                   {identityState === "authenticated"
-                    ? serverPermissionKeys
-                      ? `${role.label} · server-assigned permissions`
-                      : "Loading server permissions"
+                    ? workspaceRole
+                      ? `${workspaceRole.label} · selected workspace membership`
+                      : serverPermissionKeys
+                        ? `${role.label} · global server permissions`
+                        : "Loading server permissions"
                     : `${role.label} · UI preview only`}
                 </small>
               </div>
@@ -792,8 +814,11 @@ function App() {
           </div>
           <div className="topbar-right">
             {identityState === "authenticated" ? (
-              <span className="server-role-label" title="Server-assigned role">
-                {serverPermissionKeys ? role.label : "Loading permissions"}
+              <span
+                className="server-role-label"
+                title={workspaceRole ? "Selected workspace membership role" : "Global server-assigned role"}
+              >
+                {workspaceRole?.label ?? (serverPermissionKeys ? role.label : "Loading permissions")}
               </span>
             ) : (
               <label className="role-switcher">
@@ -881,9 +906,10 @@ function App() {
               </div>
             </div>
             <RoleDashboard
-              role={role}
+              role={activeRole}
               reports={moduleReports}
               changeRequests={changeRequests}
+              availableDestinations={nav}
               onNavigate={selectPage}
             />
             <div className="notice">
@@ -1047,7 +1073,7 @@ function App() {
             report={reportsById?.get(openModule.id) ?? null}
             reportState={moduleReportState}
             reportError={moduleReportError}
-            canRunWorkbench={role.permissions.includes("research:run")}
+            canRunWorkbench={activeRole.permissions.includes("research:run")}
             onBack={() => navigateTo("modules")}
           />
         )}

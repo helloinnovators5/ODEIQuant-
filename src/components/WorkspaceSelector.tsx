@@ -5,9 +5,10 @@ import { selectAdminWorkspace } from "../lib/api";
 interface WorkspaceSelectorProps {
   authenticated: boolean;
   onSelected: () => Promise<void>;
+  onRoleChanged: (role: string | null | undefined) => void;
 }
 
-export function WorkspaceSelector({ authenticated, onSelected }: WorkspaceSelectorProps) {
+export function WorkspaceSelector({ authenticated, onSelected, onRoleChanged }: WorkspaceSelectorProps) {
   const [snapshot, setSnapshot] = useState<WorkspaceDiscoverySnapshot | null>(null);
   const [loading, setLoading] = useState(false);
   const [selecting, setSelecting] = useState(false);
@@ -15,6 +16,8 @@ export function WorkspaceSelector({ authenticated, onSelected }: WorkspaceSelect
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const requestGeneration = useRef(0);
+  const onRoleChangedRef = useRef(onRoleChanged);
+  onRoleChangedRef.current = onRoleChanged;
 
   useEffect(() => {
     let active = true;
@@ -25,20 +28,26 @@ export function WorkspaceSelector({ authenticated, onSelected }: WorkspaceSelect
       setLoadingMore(false);
       setError("");
       setMessage("");
+      onRoleChangedRef.current(null);
       return () => {
         active = false;
         if (requestGeneration.current === generation) requestGeneration.current += 1;
       };
     }
+    onRoleChangedRef.current(undefined);
     setLoading(true);
     setError("");
     getAdminWorkspaces()
       .then((result) => {
-        if (active && requestGeneration.current === generation) setSnapshot(result);
+        if (active && requestGeneration.current === generation) {
+          setSnapshot(result);
+          onRoleChangedRef.current(result.selectedWorkspaceRole);
+        }
       })
       .catch(() => {
         if (active && requestGeneration.current === generation) {
           setSnapshot(null);
+          onRoleChangedRef.current(null);
           setError("Workspace memberships could not be loaded for this session.");
         }
       })
@@ -67,6 +76,7 @@ export function WorkspaceSelector({ authenticated, onSelected }: WorkspaceSelect
           ...nextPage,
           items,
           selectedWorkspaceId: nextPage.selectedWorkspaceId ?? current.selectedWorkspaceId,
+          selectedWorkspaceRole: nextPage.selectedWorkspaceRole ?? current.selectedWorkspaceRole,
         };
       });
     } catch {
@@ -86,9 +96,16 @@ export function WorkspaceSelector({ authenticated, onSelected }: WorkspaceSelect
     try {
       const selected = await selectAdminWorkspace(workspaceId);
       setSnapshot((current) =>
-        current ? { ...current, selectedWorkspaceId: selected.workspaceId } : current,
+        current
+          ? {
+              ...current,
+              selectedWorkspaceId: selected.workspaceId,
+              selectedWorkspaceRole: selected.role,
+            }
+          : current,
       );
       setMessage("Workspace selection was confirmed by the server.");
+      onRoleChanged(selected.role);
       await onSelected();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Workspace selection failed.");
