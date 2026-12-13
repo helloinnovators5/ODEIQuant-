@@ -11,6 +11,7 @@ import type {
   DemoDataSnapshot,
   EnvironmentVariableMetadata,
   PlatformHealthSnapshot,
+  WorkspaceDiscoverySnapshot,
 } from "./lib/adminApi";
 
 type MockIdentityUser = {
@@ -47,9 +48,11 @@ const { identityClient, adminApiMocks } = vi.hoisted(() => ({
     getPlatformHealth: vi.fn(async (): Promise<PlatformHealthSnapshot> => {
       throw new Error("unavailable");
     }),
-    getEnvironmentVariableMetadata: vi.fn(async (): Promise<{ items: EnvironmentVariableMetadata[] }> => {
-      throw new Error("unavailable");
-    }),
+    getEnvironmentVariableMetadata: vi.fn(
+      async (): Promise<{ items: EnvironmentVariableMetadata[] }> => {
+        throw new Error("unavailable");
+      },
+    ),
     getDemoDataSnapshot: vi.fn(async (): Promise<DemoDataSnapshot> => {
       throw new Error("unavailable");
     }),
