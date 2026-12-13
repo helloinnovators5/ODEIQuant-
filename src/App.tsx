@@ -43,7 +43,7 @@ import {
 } from "./lib/adminApi";
 import { ApiError } from "./lib/api";
 import { createServerSessionIdentityClient } from "./lib/identity";
-import { buildAppRoute, parseAppRoute } from "./lib/routes";
+import { buildAppRoute, parseAppRoute, shouldDeferRouteAuthorization } from "./lib/routes";
 import { hasPageAccess, roleFromServerPermissions } from "./lib/serverPermissions";
 
 type Page = DestinationId;
@@ -273,6 +273,9 @@ function App() {
     const syncRoute = () => {
       const candidate = parseAppRoute(window.location.hash);
       const destination = destinationById(candidate.page);
+      // Preserve a protected deep link until the server session and its permission snapshot
+      // have both restored. Redirecting during this window destroys the requested destination.
+      if (destination && shouldDeferRouteAuthorization(identityState, serverPermissionKeys)) return;
       const accessPending =
         identityState === "authenticated" &&
         workspaceRole === undefined &&
