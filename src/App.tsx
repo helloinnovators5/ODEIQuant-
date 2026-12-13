@@ -1277,24 +1277,14 @@ function App() {
                         icon="×"
                       />
                     </div>
-                    {changeRequests === null ? (
-                      <div className="empty-state">
-                        <strong>Approval queue unavailable</strong>
-                        <p>
-                          The current administrator may lack queue-read permission, or the database is
-                          unavailable.
-                        </p>
-                      </div>
-                    ) : (
-                      <ApprovalQueue
-                        rows={changeRequests ?? []}
-                        canRead={canReadChangeRequests}
-                        canCreate={canCreateChangeRequests}
-                        canDecide={canDecideChangeRequests}
-                        canCancel={canCancelChangeRequests}
-                        onChanged={refreshAdminData}
-                      />
-                    )}
+                    <ApprovalQueue
+                      rows={changeRequests}
+                      canRead={canReadChangeRequests}
+                      canCreate={canCreateChangeRequests}
+                      canDecide={canDecideChangeRequests}
+                      canCancel={canCancelChangeRequests}
+                      onChanged={refreshAdminData}
+                    />
                   </>
                 ),
                 policy: (
