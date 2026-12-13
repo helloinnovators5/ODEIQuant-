@@ -19,6 +19,7 @@ export function parseAppRoute(hash: string): AppRoute {
   if (!PAGE_IDS.has(page)) return DEFAULT_ROUTE;
 
   if (page === "modules") {
+    if (segments.length > 2) return DEFAULT_ROUTE;
     const moduleId =
       segments.length === 2 ? (modules.find((item) => item.id === segments[1])?.id ?? null) : null;
     return { page, moduleId };
