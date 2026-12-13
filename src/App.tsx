@@ -201,6 +201,8 @@ function App() {
   const [demoDataSnapshot, setDemoDataSnapshot] = useState<DemoDataSnapshot | null>(null);
   const [changeRequests, setChangeRequests] = useState<ChangeRequestSummary[] | null>(null);
   const [apiState, setApiState] = useState<"checking" | "connected" | "disconnected">("checking");
+  const [refreshRequested, setRefreshRequested] = useState(0);
+  const [adminRefreshing, setAdminRefreshing] = useState(false);
   const [platformHealth, setPlatformHealth] = useState<PlatformHealthSnapshot | null>(null);
   const [healthLoading, setHealthLoading] = useState(true);
   const [identityState, setIdentityState] = useState<
@@ -344,9 +346,19 @@ function App() {
   }, [identitySetup]);
 
   useEffect(() => {
-    if (identityState !== "authenticated" || !identitySetup.client) return;
+    if (identityState !== "authenticated" || !identitySetup.client) {
+      setServerModules(null);
+      setDashboardSnapshot(null);
+      setEnvironmentVariables(null);
+      setDemoDataSnapshot(null);
+      setChangeRequests(null);
+      setApiState("disconnected");
+      setAdminRefreshing(false);
+      return;
+    }
     let active = true;
     setApiState("checking");
+    setAdminRefreshing(true);
     Promise.all([getAdminModules(), getDashboardSnapshot()])
       .then(([moduleResponse, dashboard]) => {
         if (!active) return;
@@ -369,6 +381,12 @@ function App() {
             Math.round((dashboard.verifiedBuilt / dashboard.totalModules) * 100);
         if (!validRegistry || !validDashboard || dashboard.source !== "authoritative-registry") {
           setApiState("disconnected");
+          setServerModules(null);
+          setDashboardSnapshot(null);
+          setEnvironmentVariables(null);
+          setDemoDataSnapshot(null);
+          setChangeRequests(null);
+          setAdminRefreshing(false);
           return;
         }
         setServerModules(moduleResponse.items);
@@ -385,20 +403,46 @@ function App() {
           );
           setDemoDataSnapshot(demoResult.status === "fulfilled" ? demoResult.value : null);
           setChangeRequests(requestsResult.status === "fulfilled" ? requestsResult.value.items : null);
+          setAdminRefreshing(false);
         });
+        void getModuleReports()
+          .then((index) => {
+            if (!active) return;
+            setModuleReports(index);
+            setModuleReportState("ready");
+          })
+          .catch(() => {
+            if (!active) return;
+            setModuleReportState("unavailable");
+            setModuleReportError("The read-only module report API did not answer during refresh.");
+          });
       })
       .catch(() => {
-        if (active) setApiState("disconnected");
+        if (!active) return;
+        setApiState("disconnected");
+        setServerModules(null);
+        setDashboardSnapshot(null);
+        setEnvironmentVariables(null);
+        setDemoDataSnapshot(null);
+        setChangeRequests(null);
+        setAdminRefreshing(false);
       });
     return () => {
       active = false;
     };
-  }, [identityState, identitySetup]);
+  }, [identityState, identitySetup, refreshRequested]);
 
   const handleIdentityAction = async () => {
     if (!identitySetup.client) return;
     try {
       if (identityState === "authenticated") {
+        setServerModules(null);
+        setDashboardSnapshot(null);
+        setEnvironmentVariables(null);
+        setDemoDataSnapshot(null);
+        setChangeRequests(null);
+        setApiState("disconnected");
+        setAdminRefreshing(false);
         await identitySetup.client.signOut();
       } else {
         setIdentityState("checking");
@@ -638,6 +682,16 @@ function App() {
                   ? "Checking API"
                   : "Services disconnected"}
             </span>
+            {identityState === "authenticated" && (
+              <button
+                type="button"
+                className="text-button"
+                onClick={() => setRefreshRequested((current) => current + 1)}
+                disabled={adminRefreshing}
+              >
+                {adminRefreshing ? "Refreshing…" : "Refresh data"}
+              </button>
+            )}
             {identitySetup.client && (
               <button
                 type="button"
