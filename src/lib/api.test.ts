@@ -309,6 +309,50 @@ describe("administrative API client fail-closed behavior", () => {
     }
   });
 
+  it("bounds a stalled identity token lookup before making a network request", async () => {
+    vi.useFakeTimers();
+    vi.stubEnv("VITE_API_BASE_URL", "https://api.example.test");
+    vi.resetModules();
+    const { apiRequest: request, setApiAccessTokenProvider } = await import("./api");
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    setApiAccessTokenProvider(() => new Promise<string>(() => undefined));
+
+    try {
+      const pending = request("/v1/admin/dashboard");
+      const timedOut = expect(pending).rejects.toMatchObject({
+        name: "ApiError",
+        status: 504,
+        message: "Administrative identity token lookup timed out. Retry when the service is available.",
+      });
+      await vi.advanceTimersByTimeAsync(15_000);
+      await timedOut;
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally {
+      setApiAccessTokenProvider(null);
+      vi.useRealTimers();
+    }
+  });
+
+  it("preserves caller cancellation while the identity token provider is pending", async () => {
+    vi.stubEnv("VITE_API_BASE_URL", "https://api.example.test");
+    vi.resetModules();
+    const { apiRequest: request, setApiAccessTokenProvider } = await import("./api");
+    const caller = new AbortController();
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    setApiAccessTokenProvider(() => new Promise<string>(() => undefined));
+
+    try {
+      const pending = request("/v1/admin/dashboard", { signal: caller.signal });
+      caller.abort("caller cancelled");
+      await expect(pending).rejects.toBe("caller cancelled");
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally {
+      setApiAccessTokenProvider(null);
+    }
+  });
+
   it("rejects invalid or unavailable identity tokens before network access", async () => {
     vi.stubEnv("VITE_API_BASE_URL", "https://api.example.test");
     vi.resetModules();
