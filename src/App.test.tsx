@@ -251,6 +251,7 @@ describe("Tabbed destinations", () => {
     expect(screen.getAllByText("BASELINE", { exact: true })).toHaveLength(2);
     expect(screen.getByText("IN PROGRESS", { exact: true })).toBeInTheDocument();
     expect(screen.getByText("PENDING", { exact: true })).toBeInTheDocument();
+    expect(screen.getByText("Vercel sync execution and synthetic fixture provider")).toBeInTheDocument();
   });
 
   it("shows live health and readiness states with a manual refresh control", async () => {
