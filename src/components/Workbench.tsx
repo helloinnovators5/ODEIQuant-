@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { workbenchDefaults, type WorkbenchSpec } from "../data/workbench";
 import { runModuleWorkbench, type WorkbenchResponse } from "../lib/workbench";
 
@@ -26,22 +26,47 @@ export function Workbench({ spec }: { spec: WorkbenchSpec }) {
   const [state, setState] = useState<"idle" | "running" | "ready" | "error">("idle");
   const [response, setResponse] = useState<WorkbenchResponse | null>(null);
   const [error, setError] = useState("");
+  const requestController = useRef<AbortController | null>(null);
+  const requestGeneration = useRef(0);
+
+  useEffect(() => {
+    return () => {
+      requestGeneration.current += 1;
+      requestController.current?.abort();
+      requestController.current = null;
+    };
+  }, []);
 
   const update = (name: string, value: string) => {
     setValues((current) => ({ ...current, [name]: value }));
+    setResponse(null);
+    setError("");
+    setState("idle");
   };
 
   const run = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (requestController.current) return;
+    const controller = new AbortController();
+    const generation = ++requestGeneration.current;
+    requestController.current = controller;
     setState("running");
+    setResponse(null);
     setError("");
     try {
-      setResponse(await runModuleWorkbench(spec.moduleId, values));
+      const result = await runModuleWorkbench(spec.moduleId, values, { signal: controller.signal });
+      if (requestGeneration.current !== generation) return;
+      setResponse(result);
       setState("ready");
     } catch (cause) {
+      if (requestGeneration.current !== generation || controller.signal.aborted) return;
       setResponse(null);
       setError(cause instanceof Error ? cause.message : "The workbench calculation failed.");
       setState("error");
+    } finally {
+      if (requestGeneration.current === generation) {
+        requestController.current = null;
+      }
     }
   };
 
@@ -66,6 +91,7 @@ export function Workbench({ spec }: { spec: WorkbenchSpec }) {
                     id={fieldId}
                     value={values[field.name] ?? ""}
                     onChange={(event) => update(field.name, event.target.value)}
+                    disabled={state === "running"}
                   >
                     {field.options.map((option) => (
                       <option key={option} value={option}>
@@ -80,6 +106,7 @@ export function Workbench({ spec }: { spec: WorkbenchSpec }) {
                     onChange={(event) => update(field.name, event.target.value)}
                     spellCheck={false}
                     autoComplete="off"
+                    disabled={state === "running"}
                   />
                 )}
                 {field.hint && <small>{field.hint}</small>}

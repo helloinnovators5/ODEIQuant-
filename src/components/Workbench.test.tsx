@@ -1,0 +1,54 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { Workbench } from "./Workbench";
+import { workbenchSpecFor } from "../data/workbench";
+import { runModuleWorkbench } from "../lib/workbench";
+
+vi.mock("../lib/workbench", () => ({
+  runModuleWorkbench: vi.fn(),
+}));
+
+describe("Workbench request lifecycle", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+  });
+
+  it("clears an earlier result while a new calculation is running", async () => {
+    const user = userEvent.setup();
+    vi.mocked(runModuleWorkbench)
+      .mockResolvedValueOnce({ module: "OQ-01", result: { first: "result" } })
+      .mockImplementationOnce(() => new Promise(() => {}));
+    const spec = workbenchSpecFor("OQ-01");
+    if (!spec) throw new Error("OQ-01 workbench spec missing");
+    render(<Workbench spec={spec} />);
+
+    await user.click(screen.getByRole("button", { name: spec.action }));
+    expect(screen.getByText("result")).toBeInTheDocument();
+
+    await user.clear(screen.getByRole("textbox", { name: /Event type/ }));
+    await user.type(screen.getByRole("textbox", { name: /Event type/ }), "order.updated");
+    expect(screen.queryByText("result")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: spec.action }));
+    expect(screen.queryByText("result")).not.toBeInTheDocument();
+    expect(screen.getByText("Running the deterministic engine.")).toBeInTheDocument();
+  });
+
+  it("aborts an in-flight request when its module screen unmounts", async () => {
+    const user = userEvent.setup();
+    let requestSignal: AbortSignal | undefined;
+    vi.mocked(runModuleWorkbench).mockImplementation((_moduleId, _values, options) => {
+      requestSignal = options?.signal;
+      return new Promise(() => {});
+    });
+    const spec = workbenchSpecFor("OQ-01");
+    if (!spec) throw new Error("OQ-01 workbench spec missing");
+    const view = render(<Workbench spec={spec} />);
+
+    await user.click(screen.getByRole("button", { name: spec.action }));
+    expect(requestSignal?.aborted).toBe(false);
+    view.unmount();
+    expect(requestSignal?.aborted).toBe(true);
+  });
+});

@@ -17,6 +17,7 @@ export interface WorkbenchResponse {
 export async function runModuleWorkbench(
   moduleId: string,
   values: Record<string, string>,
+  options: { signal?: AbortSignal } = {},
 ): Promise<WorkbenchResponse> {
   if (!/^OQ-(0[1-9]|1[0-9]|2[0-4])$/.test(moduleId)) {
     throw new TypeError("A valid module identifier is required.");
@@ -29,7 +30,9 @@ export async function runModuleWorkbench(
     params.set(name, trimmed);
   }
   const query = params.toString();
-  const payload = await apiRequest<unknown>(`/v1/workbench/${moduleId}${query ? `?${query}` : ""}`);
+  const payload = await apiRequest<unknown>(`/v1/workbench/${moduleId}${query ? `?${query}` : ""}`, {
+    signal: options.signal,
+  });
   return parseWorkbenchResponse(moduleId, payload);
 }
 
