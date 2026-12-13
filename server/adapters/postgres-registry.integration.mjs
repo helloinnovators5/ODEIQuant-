@@ -242,6 +242,93 @@ test("PostgreSQL control-plane adapters enforce registry, OIDC, RBAC, audit and 
   );
   assert.ok(demoSnapshot.datasets.some((dataset) => dataset.scopeId === "ci-synthetic-ready"));
 
+  const hiddenDatasetId = "00000000-0000-4000-8000-000000000082";
+  const disabledDatasetId = "00000000-0000-4000-8000-000000000083";
+  const hideInput = {
+    actorId: userId,
+    action: "hide",
+    scopeId: "ci-synthetic-ready",
+    datasetId: hiddenDatasetId,
+    changeReason: "Hide the synthetic CI dataset after the initial inventory check.",
+    idempotencyKey: "ci-demo-hide-operation-0001",
+    requestId: "ci-demo-hide",
+  };
+  const hiddenOperation = await demoDataRegistry.requestOperation(hideInput);
+  assert.equal(hiddenOperation.state, "succeeded");
+  assert.equal(hiddenOperation.replayed, false);
+  const hiddenReplay = await demoDataRegistry.requestOperation(hideInput);
+  assert.equal(hiddenReplay.operationId, hiddenOperation.operationId);
+  assert.equal(hiddenReplay.replayed, true);
+  const hiddenDataset = await pool.query("SELECT state FROM demo_data.datasets WHERE id = $1", [
+    hiddenDatasetId,
+  ]);
+  assert.equal(hiddenDataset.rows[0].state, "hidden");
+
+  const shownOperation = await demoDataRegistry.requestOperation({
+    ...hideInput,
+    action: "show",
+    idempotencyKey: "ci-demo-show-operation-0001",
+    requestId: "ci-demo-show",
+  });
+  assert.equal(shownOperation.state, "succeeded");
+  const enabledOperation = await demoDataRegistry.requestOperation({
+    ...hideInput,
+    action: "enable",
+    scopeId: "ci-synthetic-disabled",
+    datasetId: disabledDatasetId,
+    idempotencyKey: "ci-demo-enable-operation-0001",
+    requestId: "ci-demo-enable",
+  });
+  assert.equal(enabledOperation.state, "succeeded");
+  const enabledDataset = await pool.query("SELECT state FROM demo_data.datasets WHERE id = $1", [
+    disabledDatasetId,
+  ]);
+  assert.equal(enabledDataset.rows[0].state, "ready");
+
+  await assert.rejects(
+    demoDataRegistry.requestOperation({
+      ...hideInput,
+      scopeId: "different-scope",
+      idempotencyKey: "ci-demo-cross-scope-0001",
+    }),
+    /not found in this scope/,
+  );
+  await assert.rejects(
+    demoDataRegistry.requestOperation({
+      ...hideInput,
+      action: "remove",
+      confirmation: "REMOVE incorrect-id",
+      idempotencyKey: "ci-demo-remove-invalid-0001",
+    }),
+    /exact confirmation phrase/,
+  );
+  const removal = await demoDataRegistry.requestOperation({
+    ...hideInput,
+    action: "remove",
+    confirmation: "REMOVE " + hiddenDatasetId,
+    idempotencyKey: "ci-demo-remove-operation-0001",
+    requestId: "ci-demo-remove",
+  });
+  assert.equal(removal.state, "succeeded");
+  const removedDataset = await pool.query(
+    "SELECT state, removed_at FROM demo_data.datasets WHERE id = $1",
+    [hiddenDatasetId],
+  );
+  assert.equal(removedDataset.rows[0].state, "removing");
+  assert.ok(removedDataset.rows[0].removed_at);
+  const remainingDemo = await demoDataRegistry.getSnapshot();
+  assert.equal(remainingDemo.datasets.some((dataset) => dataset.id === hiddenDatasetId), false);
+
+  const demoAudit = await pool.query(
+    "SELECT action FROM control_plane.audit_events WHERE target_reference = $1 ORDER BY occurred_at",
+    ["demo-dataset:" + hiddenDatasetId],
+  );
+  assert.deepEqual(demoAudit.rows.map((row) => row.action).sort(), [
+    "admin.demo_data.operation.hide",
+    "admin.demo_data.operation.remove",
+    "admin.demo_data.operation.show",
+  ]);
+
   const auditWriter = createPostgresAuditWriter(pool);
   const auditEvent = await auditWriter.write({
     actorId: userId,
