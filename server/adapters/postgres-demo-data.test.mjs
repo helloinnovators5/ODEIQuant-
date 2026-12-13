@@ -177,7 +177,7 @@ describe("PostgreSQL synthetic demo-data lifecycle operations", () => {
     expect(update.values).toEqual([datasetId, "removing", true]);
   });
 
-  it("rejects cross-scope, unavailable fixture-engine and idempotency conflicts without mutation", async () => {
+  it("rejects cross-scope, unsupported actions and idempotency conflicts without mutation", async () => {
     const missing = operationPool({ datasetRows: [] });
     await expect(createPostgresDemoDataRegistry(missing.pool).requestOperation(operationInput)).rejects.toMatchObject({
       status: 404,
@@ -189,7 +189,7 @@ describe("PostgreSQL synthetic demo-data lifecycle operations", () => {
     await expect(createPostgresDemoDataRegistry(fixture.pool).requestOperation({
       ...operationInput,
       action: "seed",
-    })).rejects.toMatchObject({ status: 503, code: "DEMO_DATA_ENGINE_UNAVAILABLE" });
+    })).rejects.toMatchObject({ status: 400, code: "BAD_REQUEST" });
     expect(fixture.calls).toHaveLength(0);
 
     const conflict = operationPool({
