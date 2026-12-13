@@ -6,6 +6,9 @@ const OPERATION = /^[a-z][a-z0-9._:-]{1,127}$/;
 const SENSITIVE_KEY =
   /(password|token|authorization|credential|private.?key|api.?key|cookie|session|dsn|connection.?string|secret(?!ref(erence)?))/i;
 const SECRET_REFERENCE = /^(secret|kms|vault):\/\/[a-zA-Z0-9._:/-]{1,450}$/;
+const CONFIGURATION_CLASSIFICATIONS = new Set(["public", "internal", "confidential", "secret"]);
+const CONFIGURATION_ENVIRONMENTS = new Set(["development", "preview", "production"]);
+const CONFIGURATION_VARIABLE_NAME = /^[A-Z][A-Z0-9_]{1,127}$/;
 
 function canonicalize(value, depth = 0, seen = new WeakSet()) {
   if (value === null || typeof value === "boolean") return value;
@@ -343,7 +346,7 @@ export function createPostgresChangeRequestService(pool) {
         transactionOpen = true;
 
         const requestResult = await client.query(
-          `SELECT id, requester_id, operation, target_reference, request_fingerprint, state
+          `SELECT id, requester_id, operation, target_reference, request_fingerprint, state, payload
              FROM control_plane.change_requests
             WHERE id = $1
             FOR UPDATE`,
