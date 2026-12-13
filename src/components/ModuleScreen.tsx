@@ -22,7 +22,7 @@ interface ModuleScreenProps {
   report: ModuleReport | null;
   reportState: ModuleReportState;
   reportError: string;
-  canRunWorkbench: boolean;
+  canRunWorkbench?: boolean;
   onBack: () => void;
 }
 
@@ -64,7 +64,7 @@ function SelfCheckPill({ status }: { status: ModuleReport["selfCheck"]["status"]
   );
 }
 
-export function ModuleScreen({ baseline, report, reportState, reportError, canRunWorkbench, onBack }: ModuleScreenProps) {
+export function ModuleScreen({ baseline, report, reportState, reportError, canRunWorkbench = true, onBack }: ModuleScreenProps) {
   const seams = report?.integration.providerSeams ?? [];
   const observations = report ? Object.entries(report.selfCheck.observed) : [];
   // The eight self-contained modules can be operated now; the rest stay sealed behind a provider
