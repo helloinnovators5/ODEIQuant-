@@ -215,7 +215,7 @@ export function ApprovalQueue({
                             )}
                             {!canDecide && !canCancel && (
                               <span>Read-only: no decision or cancellation grant.</span>
-                          )}
+                            )}
                           </div>
                         </div>
                       ) : (
