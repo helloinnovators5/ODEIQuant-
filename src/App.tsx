@@ -2,6 +2,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { ModuleScreen } from "./components/ModuleScreen";
 import { ApprovalQueue } from "./components/ApprovalQueue";
 import { DemoDataControls } from "./components/DemoDataControls";
+import { ConfigurationSyncRequest } from "./components/ConfigurationSyncRequest";
 import { WorkspaceSelector } from "./components/WorkspaceSelector";
 import { RoleDashboard } from "./components/RoleDashboard";
 import { Tabs } from "./components/Tabs";
@@ -1337,6 +1338,14 @@ function App() {
                               ? "The metadata API is unavailable or the current administrator lacks its dedicated read permission."
                               : "MAC has no environment metadata records yet. Secret values will remain masked when metadata is added."}
                           </p>
+                        </div>
+                      )}
+                      {environmentVariables && environmentVariables.length > 0 && (
+                        <div className="configuration-sync-panel">
+                          <ConfigurationSyncRequest
+                            rows={environmentVariables}
+                            onSubmitted={refreshAdminData}
+                          />
                         </div>
                       )}
                     </div>
