@@ -18,7 +18,10 @@ export function ConfigurationSyncRequest({ rows, onSubmitted }: ConfigurationSyn
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
-  const eligibleRows = rows.filter((row) => row.environment === environment);
+  const eligibleRows = rows.filter(
+    (row) =>
+      row.environment === environment && /^(secret|kms|vault):\\/\\//.test(row.secretReference),
+  );
 
   function toggleReference(reference: string, checked: boolean) {
     setSelectedReferences((current) =>
