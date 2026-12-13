@@ -39,6 +39,31 @@ describe("server-managed identity client", () => {
     expect(client.loginAvailable).toBe(true);
   });
 
+  it("refreshes the cached session and returns signed-out after session expiry", async () => {
+    let currentStatus: ServerSessionStatus = {
+      authenticated: true,
+      loginAvailable: true,
+      selectedWorkspaceId: "workspace-42",
+    };
+    const request = async <T>(path: string): Promise<T> => {
+      return (path === "/v1/auth/session" ? currentStatus : { ok: true }) as T;
+    };
+    const client = createServerSessionIdentityClient({ request });
+
+    await expect(client.initialize()).resolves.toMatchObject({
+      selectedWorkspaceId: "workspace-42",
+    });
+
+    currentStatus = {
+      authenticated: false,
+      loginAvailable: true,
+      selectedWorkspaceId: null,
+    };
+
+    await expect(client.refresh()).resolves.toBeNull();
+    expect(client.loginAvailable).toBe(true);
+  });
+
   it("redirects to the server OIDC authorization-code flow only when it is configured", async () => {
     const { request } = sessionRequest({
       authenticated: false,
