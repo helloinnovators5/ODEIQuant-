@@ -76,7 +76,161 @@ export function createPostgresDemoDataRegistry(pool) {
     throw new Error("A PostgreSQL pool with query() is required.");
   }
 
+
   return {
+    async requestOperation(input) {
+      const request = validateOperationInput(input);
+      if (typeof pool.connect !== "function") {
+        throw new DemoDataOperationError(503, "DEMO_DATA_UNAVAILABLE", "Synthetic demo-data operations are unavailable.");
+      }
+
+      let client;
+      let transactionOpen = false;
+      try {
+        client = await pool.connect();
+        await client.query("BEGIN");
+        transactionOpen = true;
+
+        const admin = await client.query(
+          "SELECT id FROM control_plane.admin_users WHERE id = $1 AND active = TRUE FOR UPDATE",
+          [request.actorId],
+        );
+        if (!admin.rows[0]) {
+          throw new DemoDataOperationError(403, "FORBIDDEN", "An active administrator is required.");
+        }
+
+        const replay = await client.query(
+          "SELECT id::text AS id, dataset_id::text AS dataset_id, action, state, created_at " +
+            "FROM demo_data.operations WHERE actor_id = $1 AND idempotency_key = $2 FOR UPDATE",
+          [request.actorId, request.idempotencyKey],
+        );
+        if (replay.rows[0]) {
+          const prior = replay.rows[0];
+          if (prior.dataset_id !== request.datasetId || prior.action !== request.action) {
+            throw new DemoDataOperationError(
+              409,
+              "IDEMPOTENCY_CONFLICT",
+              "The idempotency key was already used for a different demo-data operation.",
+            );
+          }
+          await client.query("COMMIT");
+          transactionOpen = false;
+          return Object.freeze({
+            operationId: prior.id,
+            state: prior.state,
+            acceptedAt: toIso(prior.created_at),
+            replayed: true,
+          });
+        }
+
+        const datasetResult = await client.query(
+          "SELECT id::text AS id, scope_id, synthetic, state FROM demo_data.datasets " +
+            "WHERE id = $1 AND scope_id = $2 AND synthetic IS TRUE AND removed_at IS NULL FOR UPDATE",
+          [request.datasetId, request.scopeId],
+        );
+        const dataset = datasetResult.rows[0];
+        if (!dataset) {
+          throw new DemoDataOperationError(
+            404,
+            "DEMO_DATASET_NOT_FOUND",
+            "The synthetic dataset was not found in this scope.",
+          );
+        }
+        if (
+          !DATASET_STATES.has(dataset.state) ||
+          ["seeding", "resetting", "removing"].includes(dataset.state)
+        ) {
+          throw new DemoDataOperationError(
+            409,
+            "DEMO_DATASET_BUSY",
+            "The synthetic dataset is in a transitional state.",
+          );
+        }
+
+        let nextState = dataset.state;
+        let remove = false;
+        if (request.action === "enable") {
+          if (dataset.state === "disabled" || dataset.state === "failed") nextState = "ready";
+        } else if (request.action === "disable") {
+          nextState = "disabled";
+        } else if (request.action === "show") {
+          if (dataset.state === "disabled") {
+            throw new DemoDataOperationError(
+              409,
+              "DEMO_DATASET_DISABLED",
+              "Enable the dataset before showing it.",
+            );
+          }
+          nextState = "ready";
+        } else if (request.action === "hide") {
+          if (dataset.state === "disabled") {
+            throw new DemoDataOperationError(
+              409,
+              "DEMO_DATASET_DISABLED",
+              "A disabled dataset cannot be hidden.",
+            );
+          }
+          nextState = "hidden";
+        } else if (request.action === "remove") {
+          nextState = "removing";
+          remove = true;
+        }
+
+        await client.query(
+          "UPDATE demo_data.datasets SET state = $2, " +
+            "removed_at = CASE WHEN $3 THEN clock_timestamp() ELSE removed_at END WHERE id = $1",
+          [request.datasetId, nextState, remove],
+        );
+
+        const inserted = await client.query(
+          "INSERT INTO demo_data.operations " +
+            "(id, dataset_id, actor_id, action, idempotency_key, state) " +
+            "VALUES ($1, $2, $3, $4, $5, 'succeeded') " +
+            "RETURNING id::text AS id, state, created_at",
+          [randomUUID(), request.datasetId, request.actorId, request.action, request.idempotencyKey],
+        );
+        const operation = inserted.rows[0];
+        if (!operation) throw new Error("Demo-data operation was not persisted.");
+
+        await insertPostgresAuditEvent(client, {
+          actorId: request.actorId,
+          action: "admin.demo_data.operation." + request.action,
+          targetReference: "demo-dataset:" + request.datasetId,
+          outcome: "success",
+          requestId: request.requestId,
+          metadata: {
+            operationId: operation.id,
+            scopeId: request.scopeId,
+            changeReason: request.changeReason,
+            state: operation.state,
+          },
+        });
+        await client.query("COMMIT");
+        transactionOpen = false;
+        return Object.freeze({
+          operationId: operation.id,
+          state: operation.state,
+          acceptedAt: toIso(operation.created_at),
+          replayed: false,
+        });
+      } catch (error) {
+        if (transactionOpen) {
+          try {
+            await client.query("ROLLBACK");
+          } catch {
+            /* preserve the safe operation error */
+          }
+        }
+        if (error instanceof DemoDataOperationError) throw error;
+        throw new DemoDataOperationError(
+          503,
+          "DEMO_DATA_UNAVAILABLE",
+          "Synthetic demo-data operation could not be completed.",
+        );
+      } finally {
+        client?.release();
+      }
+    },
     async getSnapshot() {
       try {
         const result = await pool.query(
