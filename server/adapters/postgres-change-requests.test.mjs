@@ -331,9 +331,9 @@ describe("PostgreSQL change request service", () => {
       true,
     );
     expect(fake.calls.some((call) => call.sql.includes("secret://"))).toBe(false);
-    expect(fake.calls.filter((call) => call.sql.includes("INSERT INTO control_plane.audit_events"))).toHaveLength(
-      2,
-    );
+    expect(
+      fake.calls.filter((call) => call.sql.includes("INSERT INTO control_plane.audit_events")),
+    ).toHaveLength(2);
     expect(fake.calls.at(-1).sql).toBe("COMMIT");
   });
 
