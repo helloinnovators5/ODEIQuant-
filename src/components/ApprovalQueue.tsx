@@ -15,7 +15,14 @@ interface ApprovalQueueProps {
   onChanged: () => Promise<void>;
 }
 
-export function ApprovalQueue({ rows, canRead, canCreate, canDecide, canCancel, onChanged }: ApprovalQueueProps) {
+export function ApprovalQueue({
+  rows,
+  canRead,
+  canCreate,
+  canDecide,
+  canCancel,
+  onChanged,
+}: ApprovalQueueProps) {
   const [operation, setOperation] = useState("environment_variable.sync");
   const [targetReference, setTargetReference] = useState("vercel:project:preview");
   const [changeReason, setChangeReason] = useState("");
@@ -65,7 +72,8 @@ export function ApprovalQueue({ rows, canRead, canCreate, canDecide, canCancel, 
 
   return (
     <div className="approval-workflows">
-      {canCreate && <div className="panel">
+      {canCreate && (
+        <div className="panel">
         <div className="panel-heading">
           <div>
             <h2>Submit a governed change request</h2>
@@ -110,7 +118,8 @@ export function ApprovalQueue({ rows, canRead, canCreate, canDecide, canCancel, 
             {busy === "create" ? "Submitting…" : "Submit for approval"}
           </button>
         </div>
-      </div>}
+        </div>
+      )}
 
       {error && (
         <div className="notice notice-error" role="alert">
@@ -123,7 +132,8 @@ export function ApprovalQueue({ rows, canRead, canCreate, canDecide, canCancel, 
         </div>
       )}
 
-      {canRead && rows !== null ? <div className="table-scroll">
+      {canRead && rows !== null ? (
+        <div className="table-scroll">
         <table>
           <thead>
             <tr>
@@ -211,7 +221,8 @@ export function ApprovalQueue({ rows, canRead, canCreate, canDecide, canCancel, 
             })}
           </tbody>
         </table>
-      </div> : (
+        </div>
+      ) : (
         <div className="empty-state compact">
           <strong>Queue details are not available</strong>
           <p>Your server-assigned permissions do not include change-request queue read access.</p>
