@@ -7,6 +7,7 @@ vi.mock("./api", () => ({
 
 import {
   getAdminModules,
+  getPlatformHealth,
   getEnvironmentVariableMetadata,
   getDemoDataSnapshot,
   getChangeRequests,
@@ -21,6 +22,40 @@ beforeEach(() => {
 });
 
 describe("administrative API contract client", () => {
+  it("separates healthy process liveness from platform readiness", async () => {
+    mockedApiRequest
+      .mockResolvedValueOnce({ status: "ok" } as never)
+      .mockResolvedValueOnce({ status: "ready" } as never);
+
+    await expect(getPlatformHealth()).resolves.toEqual({
+      health: "healthy",
+      readiness: "ready",
+    });
+    expect(mockedApiRequest).toHaveBeenNthCalledWith(1, "/v1/health");
+    expect(mockedApiRequest).toHaveBeenNthCalledWith(2, "/v1/ready");
+  });
+
+  it("reports a live but not-ready service when readiness returns HTTP 503", async () => {
+    mockedApiRequest
+      .mockResolvedValueOnce({ status: "ok" } as never)
+      .mockRejectedValueOnce(Object.assign(new Error("not ready"), { status: 503 }));
+
+    await expect(getPlatformHealth()).resolves.toEqual({
+      health: "healthy",
+      readiness: "not-ready",
+    });
+  });
+
+  it("does not claim readiness when the liveness endpoint is unavailable", async () => {
+    mockedApiRequest.mockRejectedValueOnce(Object.assign(new Error("API unavailable"), { status: 503 }));
+
+    await expect(getPlatformHealth()).resolves.toEqual({
+      health: "unavailable",
+      readiness: "unavailable",
+    });
+    expect(mockedApiRequest).toHaveBeenCalledOnce();
+  });
+
   it("encodes module filters as query parameters", () => {
     getAdminModules({ status: "Blocked", q: "risk & controls" });
 
