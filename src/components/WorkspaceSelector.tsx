@@ -16,6 +16,8 @@ export function WorkspaceSelector({ authenticated, onSelected, onRoleChanged }: 
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const requestGeneration = useRef(0);
+  const onRoleChangedRef = useRef(onRoleChanged);
+  onRoleChangedRef.current = onRoleChanged;
 
   useEffect(() => {
     let active = true;
@@ -26,7 +28,7 @@ export function WorkspaceSelector({ authenticated, onSelected, onRoleChanged }: 
       setLoadingMore(false);
       setError("");
       setMessage("");
-      onRoleChanged(null);
+      onRoleChangedRef.current(null);
       return () => {
         active = false;
         if (requestGeneration.current === generation) requestGeneration.current += 1;
@@ -38,13 +40,13 @@ export function WorkspaceSelector({ authenticated, onSelected, onRoleChanged }: 
       .then((result) => {
         if (active && requestGeneration.current === generation) {
           setSnapshot(result);
-          onRoleChanged(result.selectedWorkspaceRole);
+          onRoleChangedRef.current(result.selectedWorkspaceRole);
         }
       })
       .catch(() => {
         if (active && requestGeneration.current === generation) {
           setSnapshot(null);
-          onRoleChanged(null);
+          onRoleChangedRef.current(null);
           setError("Workspace memberships could not be loaded for this session.");
         }
       })
