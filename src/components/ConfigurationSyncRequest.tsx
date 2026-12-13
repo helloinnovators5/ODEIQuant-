@@ -1,8 +1,5 @@
 import { useState } from "react";
-import {
-  requestVercelConfigurationSync,
-  type EnvironmentVariableMetadata,
-} from "../lib/adminApi";
+import { requestVercelConfigurationSync, type EnvironmentVariableMetadata } from "../lib/adminApi";
 
 interface ConfigurationSyncRequestProps {
   rows: readonly EnvironmentVariableMetadata[];
@@ -71,7 +68,10 @@ export function ConfigurationSyncRequest({ rows, onSubmitted }: ConfigurationSyn
       <div className="panel-heading">
         <div>
           <h3>Request a Vercel sync approval</h3>
-          <p>Only opaque secret-manager references are sent. Plaintext values never enter this browser workflow.</p>
+          <p>
+            Only opaque secret-manager references are sent. Plaintext values never enter this browser
+            workflow.
+          </p>
         </div>
       </div>
       <div className="configuration-sync-grid">
@@ -116,7 +116,10 @@ export function ConfigurationSyncRequest({ rows, onSubmitted }: ConfigurationSyn
         </div>
         {eligibleRows.length > 0 ? (
           eligibleRows.map((row) => (
-            <label className="configuration-reference" key={`${row.name}:${row.scope}:${row.secretReference}`}>
+            <label
+              className="configuration-reference"
+              key={`${row.name}:${row.scope}:${row.secretReference}`}
+            >
               <input
                 type="checkbox"
                 checked={selectedReferences.includes(row.secretReference)}
@@ -124,12 +127,16 @@ export function ConfigurationSyncRequest({ rows, onSubmitted }: ConfigurationSyn
               />
               <span>
                 <strong>{row.name}</strong>
-                <small>{row.scope} · {row.classification} · {row.syncState}</small>
+                <small>
+                  {row.scope} · {row.classification} · {row.syncState}
+                </small>
               </span>
             </label>
           ))
         ) : (
-          <p className="configuration-sync-empty">No opaque secret references are registered for this environment.</p>
+          <p className="configuration-sync-empty">
+            No opaque secret references are registered for this environment.
+          </p>
         )}
       </div>
       <div className="configuration-sync-actions">
@@ -148,7 +155,9 @@ export function ConfigurationSyncRequest({ rows, onSubmitted }: ConfigurationSyn
         </button>
       </div>
       <div className="notice" role="note">
-        The project ID must be present in the server-side VERCEL_ALLOWED_PROJECT_IDS allowlist. This creates an approval request only; automatic Vercel execution still requires the Vercel worker and secret resolver.
+        The project ID must be present in the server-side VERCEL_ALLOWED_PROJECT_IDS allowlist. This creates
+          an approval request only; automatic Vercel execution still requires the Vercel worker and secret
+          resolver.
       </div>
       {error && (
         <div className="notice notice-error" role="alert">
