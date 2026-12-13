@@ -1,15 +1,12 @@
 import type { DemoDataset } from "../lib/adminApi";
 
 /**
- * Demo data opens ON so an operator can explore every screen without a configured backend.
+ * Local synthetic metadata for the MAC preview when the governed demo-data service is unavailable.
  *
- * These are constants in the client bundle, not records: nothing is written to a tenant, no
- * provider is called, and every lifecycle control stays locked until the governed demo-data
- * service exists. When the API answers, its snapshot replaces this local preview; when it does
- * not, the console still shows labelled synthetic content instead of an empty page. The only
- * screen that reads or manages this inventory is the Master Admin Console (MAC).
+ * These are constants in the client bundle, not persisted records. They are not seeded into module
+ * engines or tenant workspaces and must never be interpreted as global demo data being enabled.
+ * The authenticated service snapshot is the only source of authoritative ON/OFF and visibility state.
  */
-export const DEMO_DATA_ENABLED_BY_DEFAULT = true;
 
 export const DEMO_DATASETS: readonly DemoDataset[] = Object.freeze([
   {
