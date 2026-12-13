@@ -18,9 +18,15 @@ export function hasPageAccess(
   role: UserRole,
   authenticated: boolean,
   permissionKeys: readonly string[] | null,
+  workspaceRole: UserRole | null = null,
 ): boolean {
   if (!authenticated) {
     return role.permissions.includes(destinationById(page)?.permission ?? "module:read");
+  }
+  if (page === "dashboard" || page === "modules") {
+    return workspaceRole
+      ? workspaceRole.permissions.includes("module:read")
+      : permissionKeys?.includes("admin:read") === true;
   }
   if (!permissionKeys) return false;
   if (page === "approvals") {
