@@ -553,14 +553,14 @@ function App() {
     } finally {
       if (isCurrent()) setAdminRefreshing(false);
     }
-  }, [identityState, identitySetup, identityRefreshRevision]);
+  }, [identityState, identitySetup]);
 
   useEffect(() => {
     void refreshAdminData();
     return () => {
       adminRequestGeneration.current += 1;
     };
-  }, [refreshAdminData]);
+  }, [refreshAdminData, identityRefreshRevision]);
 
   const handleIdentityAction = async () => {
     if (!identitySetup.client) return;
