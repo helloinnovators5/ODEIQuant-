@@ -80,22 +80,38 @@ describe("PostgreSQL synthetic demo-data adapter", () => {
 });
 
 
-function operationPool({ datasetRows = [{ id: datasetId, scope_id: "integration-test", synthetic: true, state: "ready" }], replayRows = [] } = {}) {
+function operationPool({
+  datasetRows = [{ id: datasetId, scope_id: "integration-test", synthetic: true, state: "ready" }],
+  replayRows = [],
+} = {}) {
   const calls = [];
   let released = false;
   const client = {
     async query(sql, values = []) {
       calls.push({ sql, values });
       if (sql === "BEGIN" || sql === "COMMIT" || sql === "ROLLBACK") return { rows: [] };
-      if (sql.includes("FROM control_plane.admin_users")) return { rows: [{ id: "00000000-0000-4000-8000-000000000072" }] };
+      if (sql.includes("FROM control_plane.admin_users"))
+        return { rows: [{ id: "00000000-0000-4000-8000-000000000072" }] };
       if (sql.includes("FROM demo_data.operations")) return { rows: replayRows };
       if (sql.includes("FROM demo_data.datasets")) return { rows: datasetRows };
       if (sql.includes("UPDATE demo_data.datasets")) return { rows: [{ id: datasetId }] };
       if (sql.includes("INSERT INTO demo_data.operations")) {
-        return { rows: [{ id: "00000000-0000-4000-8000-000000000073", state: "succeeded", created_at: new Date("2026-12-12T00:00:00.000Z") }] };
+        return {
+          rows: [
+            {
+              id: "00000000-0000-4000-8000-000000000073",
+              state: "succeeded",
+              created_at: new Date("2026-12-12T00:00:00.000Z"),
+            },
+          ],
+        };
       }
       if (sql.includes("INSERT INTO control_plane.audit_events")) {
-        return { rows: [{ id: "00000000-0000-4000-8000-000000000074", occurred_at: new Date("2026-12-12T00:00:00.000Z") }] };
+        return {
+          rows: [
+            { id: "00000000-0000-4000-8000-000000000074", occurred_at: new Date("2026-12-12T00:00:00.000Z") },
+          ],
+        };
       }
       throw new Error("Unexpected SQL in demo-data operation test.");
     },
@@ -140,14 +156,16 @@ describe("PostgreSQL synthetic demo-data lifecycle operations", () => {
 
   it("replays the same operation without applying or auditing it twice", async () => {
     const mock = operationPool({
-      replayRows: [{
-        id: "00000000-0000-4000-8000-000000000073",
-        dataset_id: datasetId,
-        scope_id: "integration-test",
-        action: "hide",
-        state: "succeeded",
-        created_at: new Date("2026-12-12T00:00:00.000Z"),
-      }],
+      replayRows: [
+        {
+          id: "00000000-0000-4000-8000-000000000073",
+          dataset_id: datasetId,
+          scope_id: "integration-test",
+          action: "hide",
+          state: "succeeded",
+          created_at: new Date("2026-12-12T00:00:00.000Z"),
+        },
+      ],
     });
     const registry = createPostgresDemoDataRegistry(mock.pool);
     await expect(registry.requestOperation(operationInput)).resolves.toMatchObject({
@@ -155,18 +173,22 @@ describe("PostgreSQL synthetic demo-data lifecycle operations", () => {
       replayed: true,
     });
     expect(mock.calls.some((call) => call.sql.includes("UPDATE demo_data.datasets"))).toBe(false);
-    expect(mock.calls.some((call) => call.sql.includes("INSERT INTO control_plane.audit_events"))).toBe(false);
+    expect(mock.calls.some((call) => call.sql.includes("INSERT INTO control_plane.audit_events"))).toBe(
+      false,
+    );
     expect(mock.calls.at(-1).sql).toBe("COMMIT");
   });
 
   it("requires exact removal confirmation and soft-removes only the selected dataset", async () => {
     const mock = operationPool();
     const registry = createPostgresDemoDataRegistry(mock.pool);
-    await expect(registry.requestOperation({
-      ...operationInput,
-      action: "remove",
-      confirmation: "REMOVE wrong-id",
-    })).rejects.toMatchObject({ status: 400, code: "CONFIRMATION_REQUIRED" });
+    await expect(
+      registry.requestOperation({
+        ...operationInput,
+        action: "remove",
+        confirmation: "REMOVE wrong-id",
+      }),
+    ).rejects.toMatchObject({ status: 400, code: "CONFIRMATION_REQUIRED" });
     expect(mock.calls).toHaveLength(0);
 
     await registry.requestOperation({
@@ -180,30 +202,38 @@ describe("PostgreSQL synthetic demo-data lifecycle operations", () => {
 
   it("rejects cross-scope, unsupported actions and idempotency conflicts without mutation", async () => {
     const missing = operationPool({ datasetRows: [] });
-    await expect(createPostgresDemoDataRegistry(missing.pool).requestOperation(operationInput)).rejects.toMatchObject({
+    await expect(
+      createPostgresDemoDataRegistry(missing.pool).requestOperation(operationInput),
+    ).rejects.toMatchObject({
       status: 404,
       code: "DEMO_DATASET_NOT_FOUND",
     });
     expect(missing.calls.some((call) => call.sql.includes("UPDATE demo_data.datasets"))).toBe(false);
 
     const fixture = operationPool();
-    await expect(createPostgresDemoDataRegistry(fixture.pool).requestOperation({
-      ...operationInput,
-      action: "seed",
-    })).rejects.toMatchObject({ status: 400, code: "BAD_REQUEST" });
+    await expect(
+      createPostgresDemoDataRegistry(fixture.pool).requestOperation({
+        ...operationInput,
+        action: "seed",
+      }),
+    ).rejects.toMatchObject({ status: 400, code: "BAD_REQUEST" });
     expect(fixture.calls).toHaveLength(0);
 
     const conflict = operationPool({
-      replayRows: [{
-        id: "00000000-0000-4000-8000-000000000073",
-        dataset_id: datasetId,
-        scope_id: "integration-test",
-        action: "disable",
-        state: "succeeded",
-        created_at: new Date("2026-12-12T00:00:00.000Z"),
-      }],
+      replayRows: [
+        {
+          id: "00000000-0000-4000-8000-000000000073",
+          dataset_id: datasetId,
+          scope_id: "integration-test",
+          action: "disable",
+          state: "succeeded",
+          created_at: new Date("2026-12-12T00:00:00.000Z"),
+        },
+      ],
     });
-    await expect(createPostgresDemoDataRegistry(conflict.pool).requestOperation(operationInput)).rejects.toMatchObject({
+    await expect(
+      createPostgresDemoDataRegistry(conflict.pool).requestOperation(operationInput),
+    ).rejects.toMatchObject({
       status: 409,
       code: "IDEMPOTENCY_CONFLICT",
     });
