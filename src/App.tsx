@@ -1597,7 +1597,7 @@ function Metric({
     </div>
   );
 }
-function Milestone({ title, detail, state }: { title: string; detail: string; state: "done" | "pending" }) {
+function Milestone({ title, detail, state }: { title: string; detail: string; state: "done" | "in progress" | "pending" }) {
   return (
     <div className="milestone">
       <span className={`milestone-icon ${state}`}>{state === "done" ? "✓" : "·"}</span>
@@ -1605,7 +1605,7 @@ function Milestone({ title, detail, state }: { title: string; detail: string; st
         <strong>{title}</strong>
         <small>{detail}</small>
       </div>
-      <span className={`milestone-state ${state}`}>{state === "done" ? "BASELINE" : "PENDING"}</span>
+      <span className={`milestone-state ${state}`}>{state === "done" ? "BASELINE" : state === "in progress" ? "IN PROGRESS" : "PENDING"}</span>
     </div>
   );
 }
