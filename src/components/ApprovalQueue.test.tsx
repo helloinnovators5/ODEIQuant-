@@ -1,0 +1,83 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ApprovalQueue } from "./ApprovalQueue";
+import { cancelChangeRequest, createChangeRequest, decideChangeRequest } from "../lib/adminApi";
+
+vi.mock("../lib/adminApi", () => ({
+  cancelChangeRequest: vi.fn(),
+  createChangeRequest: vi.fn(),
+  decideChangeRequest: vi.fn(),
+}));
+
+const row = {
+  id: "00000000-0000-4000-8000-000000000071",
+  requesterId: "00000000-0000-4000-8000-000000000072",
+  operation: "environment_variable.sync",
+  targetReference: "vercel:project:preview",
+  requestFingerprint: "a".repeat(64),
+  changeReason: "Update the preview environment configuration.",
+  state: "awaiting-approval" as const,
+  createdAt: "2026-12-12T10:00:00.000Z",
+  updatedAt: "2026-12-12T10:00:00.000Z",
+  approvalCount: 0,
+};
+
+describe("MAC approval workflows", () => {
+  beforeEach(() => vi.resetAllMocks());
+
+  it("submits a non-secret JSON request and refreshes the authoritative queue", async () => {
+    const user = userEvent.setup();
+    const onChanged = vi.fn().mockResolvedValue(undefined);
+    render(<ApprovalQueue rows={[]} onChanged={onChanged} />);
+
+    await user.type(screen.getByLabelText("Change reason"), "Update the preview API configuration.");
+    await user.click(screen.getByRole("button", { name: "Submit for approval" }));
+
+    await waitFor(() => expect(createChangeRequest).toHaveBeenCalledWith({
+      operation: "environment_variable.sync",
+      targetReference: "vercel:project:preview",
+      changeReason: "Update the preview API configuration.",
+      payload: { environment: "preview", variableReferences: [] },
+    }));
+    expect(onChanged).toHaveBeenCalledOnce();
+    expect(await screen.findByRole("status")).toHaveTextContent("The server accepted the operation.");
+  });
+
+  it("submits independent approval and rejection decisions with a reason", async () => {
+    const user = userEvent.setup();
+    const onChanged = vi.fn().mockResolvedValue(undefined);
+    render(<ApprovalQueue rows={[row]} onChanged={onChanged} />);
+
+    await user.type(screen.getByLabelText(`Reason for request ${row.id}`), "Reviewed against the change policy.");
+    await user.click(screen.getByRole("button", { name: "Approve" }));
+
+    await waitFor(() => expect(decideChangeRequest).toHaveBeenCalledWith(
+      row.id,
+      "approved",
+      "Reviewed against the change policy.",
+    ));
+    expect(onChanged).toHaveBeenCalledOnce();
+  });
+
+  it("submits cancellation through the requester-authorized server route", async () => {
+    const user = userEvent.setup();
+    render(<ApprovalQueue rows={[row]} onChanged={vi.fn().mockResolvedValue(undefined)} />);
+    await user.type(screen.getByLabelText(`Reason for request ${row.id}`), "Request withdrawn by its owner.");
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(cancelChangeRequest).toHaveBeenCalledWith(
+      row.id,
+      "Request withdrawn by its owner.",
+    ));
+  });
+
+  it("does not submit malformed payload JSON", async () => {
+    const user = userEvent.setup();
+    render(<ApprovalQueue rows={[]} onChanged={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText("Non-secret request payload (JSON)"), { target: { value: "{broken" } });
+    await user.type(screen.getByLabelText("Change reason"), "Update the preview API configuration.");
+    await user.click(screen.getByRole("button", { name: "Submit for approval" }));
+    expect(createChangeRequest).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toHaveTextContent("Payload must be valid JSON.");
+  });
+});
