@@ -200,7 +200,7 @@ function persistRole(id: string): void {
 
 function App() {
   const [role, setRole] = useState<UserRole>(readRole);
-  const [workspaceRole, setWorkspaceRole] = useState<UserRole | null>(null);
+  const [workspaceRole, setWorkspaceRole] = useState<UserRole | null | undefined>(undefined);
   const [serverPermissionKeys, setServerPermissionKeys] = useState<string[] | null>(null);
   const [route, setRoute] = useState(() => {
     const candidate = parseAppRoute(window.location.hash);
