@@ -78,3 +78,133 @@ describe("PostgreSQL synthetic demo-data adapter", () => {
     expect(() => createPostgresDemoDataRegistry(null)).toThrow("query()");
   });
 });
+
+
+function operationPool({ datasetRows = [{ id: datasetId, scope_id: "integration-test", synthetic: true, state: "ready" }], replayRows = [] } = {}) {
+  const calls = [];
+  let released = false;
+  const client = {
+    async query(sql, values = []) {
+      calls.push({ sql, values });
+      if (sql === "BEGIN" || sql === "COMMIT" || sql === "ROLLBACK") return { rows: [] };
+      if (sql.includes("FROM control_plane.admin_users")) return { rows: [{ id: "00000000-0000-4000-8000-000000000072" }] };
+      if (sql.includes("FROM demo_data.operations")) return { rows: replayRows };
+      if (sql.includes("FROM demo_data.datasets")) return { rows: datasetRows };
+      if (sql.includes("UPDATE demo_data.datasets")) return { rows: [{ id: datasetId }] };
+      if (sql.includes("INSERT INTO demo_data.operations")) {
+        return { rows: [{ id: "00000000-0000-4000-8000-000000000073", state: "succeeded", created_at: new Date("2026-12-12T00:00:00.000Z") }] };
+      }
+      if (sql.includes("INSERT INTO control_plane.audit_events")) {
+        return { rows: [{ id: "00000000-0000-4000-8000-000000000074", occurred_at: new Date("2026-12-12T00:00:00.000Z") }] };
+      }
+      throw new Error("Unexpected SQL in demo-data operation test.");
+    },
+    release() {
+      released = true;
+    },
+  };
+  return {
+    pool: { query: async () => ({ rows: [] }), connect: async () => client },
+    calls,
+    wasReleased: () => released,
+  };
+}
+
+const operationInput = {
+  actorId: "00000000-0000-4000-8000-000000000072",
+  action: "hide",
+  scopeId: "integration-test",
+  datasetId,
+  changeReason: "Hide the integration test dataset after review.",
+  idempotencyKey: "demo-data-operation-00000001",
+  requestId: "req-demo-data-001",
+};
+
+describe("PostgreSQL synthetic demo-data lifecycle operations", () => {
+  it("applies a scoped dataset state change, persists an idempotent operation and audits it atomically", async () => {
+    const mock = operationPool();
+    const registry = createPostgresDemoDataRegistry(mock.pool);
+    await expect(registry.requestOperation(operationInput)).resolves.toEqual({
+      operationId: "00000000-0000-4000-8000-000000000073",
+      state: "succeeded",
+      acceptedAt: "2026-12-12T00:00:00.000Z",
+      replayed: false,
+    });
+    const update = mock.calls.find((call) => call.sql.includes("UPDATE demo_data.datasets"));
+    expect(update.values).toEqual([datasetId, "hidden", false]);
+    expect(mock.calls.some((call) => call.sql.includes("INSERT INTO demo_data.operations"))).toBe(true);
+    expect(mock.calls.some((call) => call.sql.includes("INSERT INTO control_plane.audit_events"))).toBe(true);
+    expect(mock.calls.at(-1).sql).toBe("COMMIT");
+    expect(mock.wasReleased()).toBe(true);
+  });
+
+  it("replays the same operation without applying or auditing it twice", async () => {
+    const mock = operationPool({
+      replayRows: [{
+        id: "00000000-0000-4000-8000-000000000073",
+        dataset_id: datasetId,
+        action: "hide",
+        state: "succeeded",
+        created_at: new Date("2026-12-12T00:00:00.000Z"),
+      }],
+    });
+    const registry = createPostgresDemoDataRegistry(mock.pool);
+    await expect(registry.requestOperation(operationInput)).resolves.toMatchObject({
+      operationId: "00000000-0000-4000-8000-000000000073",
+      replayed: true,
+    });
+    expect(mock.calls.some((call) => call.sql.includes("UPDATE demo_data.datasets"))).toBe(false);
+    expect(mock.calls.some((call) => call.sql.includes("INSERT INTO control_plane.audit_events"))).toBe(false);
+    expect(mock.calls.at(-1).sql).toBe("COMMIT");
+  });
+
+  it("requires exact removal confirmation and soft-removes only the selected dataset", async () => {
+    const mock = operationPool();
+    const registry = createPostgresDemoDataRegistry(mock.pool);
+    await expect(registry.requestOperation({
+      ...operationInput,
+      action: "remove",
+      confirmation: "REMOVE wrong-id",
+    })).rejects.toMatchObject({ status: 400, code: "CONFIRMATION_REQUIRED" });
+    expect(mock.calls).toHaveLength(0);
+
+    await registry.requestOperation({
+      ...operationInput,
+      action: "remove",
+      confirmation: `REMOVE ${datasetId}`,
+    });
+    const update = mock.calls.find((call) => call.sql.includes("UPDATE demo_data.datasets"));
+    expect(update.values).toEqual([datasetId, "removing", true]);
+  });
+
+  it("rejects cross-scope, unavailable fixture-engine and idempotency conflicts without mutation", async () => {
+    const missing = operationPool({ datasetRows: [] });
+    await expect(createPostgresDemoDataRegistry(missing.pool).requestOperation(operationInput)).rejects.toMatchObject({
+      status: 404,
+      code: "DEMO_DATASET_NOT_FOUND",
+    });
+    expect(missing.calls.some((call) => call.sql.includes("UPDATE demo_data.datasets"))).toBe(false);
+
+    const fixture = operationPool();
+    await expect(createPostgresDemoDataRegistry(fixture.pool).requestOperation({
+      ...operationInput,
+      action: "seed",
+    })).rejects.toMatchObject({ status: 503, code: "DEMO_DATA_ENGINE_UNAVAILABLE" });
+    expect(fixture.calls).toHaveLength(0);
+
+    const conflict = operationPool({
+      replayRows: [{
+        id: "00000000-0000-4000-8000-000000000073",
+        dataset_id: datasetId,
+        action: "disable",
+        state: "succeeded",
+        created_at: new Date("2026-12-12T00:00:00.000Z"),
+      }],
+    });
+    await expect(createPostgresDemoDataRegistry(conflict.pool).requestOperation(operationInput)).rejects.toMatchObject({
+      status: 409,
+      code: "IDEMPOTENCY_CONFLICT",
+    });
+    expect(conflict.calls.some((call) => call.sql.includes("UPDATE demo_data.datasets"))).toBe(false);
+  });
+});
