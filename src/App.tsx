@@ -13,7 +13,6 @@ import {
   destinationById,
   roleById,
   type DestinationId,
-  type Permission,
   type UserRole,
 } from "./data/roles";
 import { DEMO_DATASETS } from "./data/demo";
@@ -42,6 +41,7 @@ import {
 } from "./lib/adminApi";
 import { createIdentityClient, inspectIdentityConfiguration } from "./lib/identity";
 import { buildAppRoute, parseAppRoute } from "./lib/routes";
+import { hasPageAccess, roleFromServerPermissions } from "./lib/serverPermissions";
 
 type Page = DestinationId;
 
@@ -195,43 +195,6 @@ function persistRole(id: string): void {
   }
 }
 
-const SERVER_DESTINATION_GRANTS: Record<Page, readonly string[]> = {
-  dashboard: ["admin:read"],
-  modules: ["admin:read"],
-  approvals: ["admin:change_request:read", "admin:change_request:decide"],
-  configuration: ["admin:configuration:read", "admin:configuration:sync"],
-  demo: ["admin:demo-data:read", "admin:demo-data:manage"],
-};
-
-function hasPageAccess(page: Page, role: UserRole, authenticated: boolean, permissionKeys: readonly string[] | null): boolean {
-  if (!authenticated) return role.permissions.includes(destinationById(page)?.permission ?? "module:read");
-  if (!permissionKeys) return false;
-  return SERVER_DESTINATION_GRANTS[page].some((grant) => permissionKeys.includes(grant));
-}
-
-function roleFromServerPermissions(permissionKeys: readonly string[]): UserRole {
-  const knownPermissions = new Set<Permission>(["module:read", "research:run", "paper:submit", "risk:evaluate", "config:write", "member:manage", "approval:decide", "billing:manage"]);
-  const bridge: Record<string, Permission> = {
-    "admin:read": "module:read",
-    "admin:change_request:decide": "approval:decide",
-    "admin:configuration:sync": "config:write",
-    "admin:demo-data:manage": "member:manage",
-  };
-  const permissions: Permission[] = [];
-  for (const key of permissionKeys) {
-    const permission = knownPermissions.has(key as Permission) ? (key as Permission) : bridge[key];
-    if (permission && !permissions.includes(permission)) permissions.push(permission);
-  }
-  return {
-    id: "server-assigned",
-    label: "Server-assigned access",
-    short: "Server",
-    mandate: "This view is derived from the authenticated administrator database-assigned permissions.",
-    permissions: Object.freeze(permissions),
-    focus: [{ title: "Authoritative grants", detail: "The server permission catalog controls navigation and protected API operations." }],
-    kpis: ["modules", "checks", "permissions"],
-  };
-}
 function App() {
   const [role, setRole] = useState<UserRole>(readRole);
   const [serverPermissionKeys, setServerPermissionKeys] = useState<string[] | null>(null);
