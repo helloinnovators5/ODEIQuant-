@@ -402,3 +402,12 @@
 .module-evidence-list small{color:#8092ab;font-size:9px;text-align:right}
 .module-evidence-list code{color:#a9c2e8;font-size:10px;overflow-wrap:anywhere;white-space:pre-wrap}
 .module-evidence-list a{color:#a9c2e8;font-size:10px;overflow-wrap:anywhere;text-decoration:underline;text-underline-offset:2px}
+
+/* MAD overall module status distribution */
+.module-status-panel{margin-bottom:18px}
+.module-status-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.module-status-item{display:grid;gap:8px;min-width:0;padding:12px;border:1px solid #27364c;border-radius:8px;background:#101a2a}
+.module-status-item>strong{color:#e3ebf7;font-size:22px;font-variant-numeric:tabular-nums}
+.module-status-item .status-pill{width:max-content;max-width:100%;white-space:normal}
+@media(max-width:900px){.module-status-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:520px){.module-status-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}

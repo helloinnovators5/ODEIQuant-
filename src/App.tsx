@@ -8,7 +8,7 @@ import { ConfigurationVariableRequest } from "./components/ConfigurationVariable
 import { WorkspaceSelector } from "./components/WorkspaceSelector";
 import { RoleDashboard } from "./components/RoleDashboard";
 import { Tabs } from "./components/Tabs";
-import { modules, statusClass, workstreamLabelForStatus } from "./data/modules";
+import { modules, statusClass, workstreamLabelForStatus, type ModuleStatus } from "./data/modules";
 import {
   DESTINATIONS,
   USER_ROLES,
@@ -24,7 +24,7 @@ import {
   type ModuleReport,
   type ModuleReportIndex,
 } from "./lib/moduleReports";
-import { getModuleSummary } from "./lib/moduleSummary";
+import { getModuleStatusCounts, getModuleSummary } from "./lib/moduleSummary";
 import { summarizeConfiguration } from "./lib/configurationSummary";
 import {
   getAdminModules,
@@ -64,6 +64,14 @@ const PAGE_TAB_DEFAULTS: Record<Page, string> = {
   configuration: "inventory",
   demo: "datasets",
 };
+
+const MODULE_STATUS_ORDER: readonly ModuleStatus[] = [
+  "Not started",
+  "In progress",
+  "Blocked",
+  "In review",
+  "Verified built",
+];
 
 /** Readiness milestones, rendered as cards in the readiness tab of the overview. */
 const MILESTONES = [
@@ -605,6 +613,7 @@ function App() {
         : "Awaiting independent decision";
 
   const localSummary = getModuleSummary(activeModules);
+  const moduleStatusCounts = useMemo(() => getModuleStatusCounts(activeModules), [activeModules]);
   const verified =
     apiState === "connected" && dashboardSnapshot
       ? dashboardSnapshot.verifiedBuilt
@@ -965,6 +974,28 @@ function App() {
                         icon="↗"
                       />
                     </div>
+                    <section className="panel module-status-panel" aria-label="Overall module status">
+                      <div className="panel-heading">
+                        <div>
+                          <h2>Overall module status</h2>
+                          <p>Distribution across all {modules.length} registered modules</p>
+                        </div>
+                        <span className="subtle-tag">
+                          {apiState === "connected" ? "Authoritative snapshot" : "Local baseline only"}
+                        </span>
+                      </div>
+                      <div className="module-status-grid">
+                        {MODULE_STATUS_ORDER.map((status) => (
+                          <div className="module-status-item" key={status}>
+                            <strong>{moduleStatusCounts[status]}</strong>
+                            <span className={`status-pill ${statusClass[status]}`}>
+                              <i />
+                              {status}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </section>
                     <div className="panel progress-panel">
                       <div className="panel-heading">
                         <div>
