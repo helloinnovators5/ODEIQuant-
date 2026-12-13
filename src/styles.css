@@ -289,7 +289,7 @@
 .approval-workflows .form-grid input:focus,.approval-workflows .form-grid textarea:focus,.approval-workflows .approval-row-actions input:focus{border-color:#6b9cff}
 .approval-workflows .panel-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}
 .approval-workflows .panel-actions button{border:1px solid #354967;border-radius:6px;background:#1a2a43;color:#cbd9ed;padding:8px 11px;font-size:10px;font-weight:700;cursor:pointer}
-.approval-workflows .panel-actions button:hover:not(:disabled){border-color:#6b9cff;background:#223957}
+.approval-workflows .panel-actions button:hover{border-color:#6b9cff;background:#223957}
 .approval-workflows .panel-actions button:disabled{opacity:.45;cursor:not-allowed}
 .approval-workflows .panel-actions .primary-button{background:#315b9c;border-color:#4778c3;color:#fff}
 .approval-workflows .approval-row-actions{display:grid;gap:8px;min-width:190px}
