@@ -129,7 +129,8 @@ export function DemoDataControls({ rows, canManage, canRemove, onChanged }: Demo
           placeholder="Explain why this synthetic dataset change is required."
         />
       </div>
-      {canManage && <div className="demo-control-actions">
+      {canManage && (
+        <div className="demo-control-actions">
         <button
           type="button"
           onClick={() => void runBulk("enable")}
@@ -158,7 +159,8 @@ export function DemoDataControls({ rows, canManage, canRemove, onChanged }: Demo
         >
           {busy === "hide" ? "Hiding…" : "Hide all"}
         </button>
-      </div>}
+        </div>
+      )}
       {!canManage && !canRemove && (
         <div className="notice" role="note">
           This session has read-only demo-data access. No lifecycle mutation permission is assigned.
@@ -201,8 +203,9 @@ export function DemoDataControls({ rows, canManage, canRemove, onChanged }: Demo
                 </td>
                 <td>{row.scopeId}</td>
                 <td>{row.state}</td>
-                {canRemove && <td>
-                  <div className="demo-remove-control">
+                {canRemove && (
+                  <td>
+                    <div className="demo-remove-control">
                     <input
                       aria-label={`Confirm removal of ${row.id}`}
                       value={confirmations[row.id] ?? ""}
@@ -223,8 +226,9 @@ export function DemoDataControls({ rows, canManage, canRemove, onChanged }: Demo
                     >
                       {busy === row.id ? "Removing…" : "Remove"}
                     </button>
-                  </div>
-                </td>}
+                    </div>
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
