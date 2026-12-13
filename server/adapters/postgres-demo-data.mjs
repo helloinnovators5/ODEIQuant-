@@ -92,13 +92,16 @@ export function createPostgresDemoDataRegistry(pool) {
         }
 
         const replay = await client.query(
-          "SELECT id::text AS id, dataset_id::text AS dataset_id, action, state, created_at " +
-            "FROM demo_data.operations WHERE actor_id = $1 AND idempotency_key = $2 FOR UPDATE",
+          "SELECT operation.id::text AS id, operation.dataset_id::text AS dataset_id, " +
+            "operation.action, operation.state, operation.created_at, dataset.scope_id " +
+            "FROM demo_data.operations AS operation " +
+            "INNER JOIN demo_data.datasets AS dataset ON dataset.id = operation.dataset_id " +
+            "WHERE operation.actor_id = $1 AND operation.idempotency_key = $2 FOR UPDATE OF operation",
           [request.actorId, request.idempotencyKey],
         );
         if (replay.rows[0]) {
           const prior = replay.rows[0];
-          if (prior.dataset_id !== request.datasetId || prior.action !== request.action) {
+          if (prior.dataset_id !== request.datasetId || prior.scope_id !== request.scopeId || prior.action !== request.action) {
             throw new DemoDataOperationError(
               409,
               "IDEMPOTENCY_CONFLICT",
