@@ -380,7 +380,9 @@ This file is a point-in-time implementation report. Update it when repository ev
 - PR #147 added authenticated refresh for MAD/MAC snapshots, cancellable overlapping requests and clearing of cached administrative data on sign-out.
 - PR #149 corrected demo-data presentation: bundled dataset metadata is labelled local preview only and is not reported as globally enabled or seeded into module engines.
 - PR #150 added validated hash routing for all five destinations and OQ-01–OQ-24 detail screens, including direct links, refresh restoration, browser-history synchronization and role-aware destination redirects.
-- The merged PRs #141–#143, #146–#147 and #149–#150 do **not** change module acceptance totals. The evidence-based registry remains **24 total, 12 In progress, 12 Not started and 0 Verified built**. No UI, route, workbench, local preview or targeted security fix alone satisfies a module's full acceptance criteria.
+- PR #156 hardened all module workbench request lifecycles: calculations are abortable on unmount, duplicate/stale requests are guarded, previous results clear when a new run starts or inputs change, and component tests cover these behaviors. This improves frontend correctness only; it does not change module implementation or acceptance.
+- PR #158 corrected the account footer to label the selected role as `UI preview only` even after OIDC sign-in. The local role selector remains a presentation aid; authenticated server-side membership and permissions remain authoritative.
+- The merged PRs #141–#143, #146–#147, #149–#150, #156 and #158 do **not** change module acceptance totals. The evidence-based registry remains **24 total, 12 In progress, 12 Not started and 0 Verified built**. No UI, route, workbench, local preview or targeted security fix alone satisfies a module's full acceptance criteria.
 - Validation for the latest frontend route change: [Vite CI #49071882952](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49071882952) and [CodeQL #49071882961](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49071882961) both passed.
 
 ### Frontend integration still blocked by backend capabilities
