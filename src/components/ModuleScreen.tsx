@@ -1,4 +1,4 @@
-import { statusClass, type QuantModule } from "../data/modules";
+import { statusClass, workstreamLabelForStatus, type QuantModule } from "../data/modules";
 import { workbenchSpecFor } from "../data/workbench";
 import type { ModuleReport, ObservationValue } from "../lib/moduleReports";
 import { Workbench } from "./Workbench";
@@ -97,7 +97,7 @@ export function ModuleScreen({
             {baseline.status}
           </span>
           <span className="subtle-tag">
-            Workstream {baseline.workstreamState === "active" ? "open" : "closed"}
+            Workstream {workstreamLabelForStatus(baseline.status).toLowerCase()}
           </span>
         </div>
       </div>
