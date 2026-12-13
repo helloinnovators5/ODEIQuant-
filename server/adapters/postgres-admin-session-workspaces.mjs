@@ -119,7 +119,7 @@ export function createPostgresAdminSessionWorkspaceService(pool) {
         return Object.freeze({
           items: Object.freeze(items),
           hasMore,
-          nextCursor: hasMore ? items.at(-1)?.workspaceId ?? null : null,
+          nextCursor: hasMore ? (items.at(-1)?.workspaceId ?? null) : null,
         });
       } catch {
         try {
