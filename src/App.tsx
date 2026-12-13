@@ -200,6 +200,7 @@ function persistRole(id: string): void {
 
 function App() {
   const [role, setRole] = useState<UserRole>(readRole);
+  const [workspaceRole, setWorkspaceRole] = useState<UserRole | null>(null);
   const [serverPermissionKeys, setServerPermissionKeys] = useState<string[] | null>(null);
   const [route, setRoute] = useState(() => {
     const candidate = parseAppRoute(window.location.hash);
@@ -209,6 +210,10 @@ function App() {
       : { page: "dashboard" as Page, moduleId: null };
   });
   const page = route.page;
+  const activeRole = workspaceRole ?? role;
+  const handleWorkspaceRoleChange = useCallback((roleKey: string | null) => {
+    setWorkspaceRole(roleKey ? roleById(roleKey) : null);
+  }, []);
   const openModuleId = route.moduleId;
   const [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarCollapsed);
   const [query, setQuery] = useState("");
@@ -261,7 +266,7 @@ function App() {
       const destination = destinationById(candidate.page);
       const nextRoute =
         destination &&
-        hasPageAccess(candidate.page, role, identityState === "authenticated", serverPermissionKeys)
+        hasPageAccess(candidate.page, role, identityState === "authenticated", serverPermissionKeys, workspaceRole)
           ? candidate
           : { page: "dashboard" as Page, moduleId: null };
       setRoute(nextRoute);
@@ -284,7 +289,7 @@ function App() {
       window.removeEventListener("popstate", syncRoute);
       window.removeEventListener("hashchange", syncRoute);
     };
-  }, [role, identityState, serverPermissionKeys]);
+  }, [role, identityState, serverPermissionKeys, workspaceRole]);
 
   useEffect(() => {
     persistSidebarCollapsed(sidebarCollapsed);
@@ -720,6 +725,7 @@ function App() {
           <WorkspaceSelector
             authenticated={identityState === "authenticated"}
             onSelected={refreshAdminData}
+            onRoleChanged={handleWorkspaceRoleChange}
           />
           <div className="nav-label">CONTROL PLANE</div>
           <nav aria-label="Main navigation">
@@ -793,7 +799,7 @@ function App() {
           <div className="topbar-right">
             {identityState === "authenticated" ? (
               <span className="server-role-label" title="Server-assigned role">
-                {serverPermissionKeys ? role.label : "Loading permissions"}
+                {workspaceRole?.label ?? (serverPermissionKeys ? role.label : "Loading permissions")}
               </span>
             ) : (
               <label className="role-switcher">
@@ -881,7 +887,7 @@ function App() {
               </div>
             </div>
             <RoleDashboard
-              role={role}
+              role={activeRole}
               reports={moduleReports}
               changeRequests={changeRequests}
               onNavigate={selectPage}
@@ -1047,7 +1053,7 @@ function App() {
             report={reportsById?.get(openModule.id) ?? null}
             reportState={moduleReportState}
             reportError={moduleReportError}
-            canRunWorkbench={role.permissions.includes("research:run")}
+            canRunWorkbench={activeRole.permissions.includes("research:run")}
             onBack={() => navigateTo("modules")}
           />
         )}
