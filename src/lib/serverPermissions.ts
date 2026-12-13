@@ -43,7 +43,7 @@ export function hasPageAccess(
     );
   }
   if (page === "demo") return permissionKeys.includes("admin:demo-data:read");
-  return SERVER_DESTINATION_GRANTS[page].some((grant) => permissionKeys.includes(grant));
+  return false;
 }
 
 export function roleFromServerPermissions(permissionKeys: readonly string[]): UserRole {
