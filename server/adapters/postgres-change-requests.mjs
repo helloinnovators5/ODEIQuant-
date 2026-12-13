@@ -421,7 +421,7 @@ export function createPostgresChangeRequestService(pool) {
           const executing = await client.query(
             "UPDATE control_plane.change_requests " +
               "SET state = 'executing', updated_at = clock_timestamp() " +
-              "WHERE id = $1 AND state = 'executing' RETURNING state",
+              "WHERE id = $1 AND state = 'approved' RETURNING state",
             [changeRequestId],
           );
           if (executing.rows[0]?.state !== "executing") {
@@ -452,7 +452,7 @@ export function createPostgresChangeRequestService(pool) {
           const completed = await client.query(
             "UPDATE control_plane.change_requests " +
               "SET state = 'completed', updated_at = clock_timestamp() " +
-              "WHERE id = $1 AND state = 'approved' RETURNING state",
+              "WHERE id = $1 AND state = 'executing' RETURNING state",
             [changeRequestId],
           );
           if (completed.rows[0]?.state !== "completed") {
