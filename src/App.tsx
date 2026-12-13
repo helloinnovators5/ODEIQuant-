@@ -1436,7 +1436,7 @@ function App() {
                       <div className="panel-heading">
                         <div>
                           <h2>Registered synthetic datasets</h2>
-                          <p>Authoritative synthetic dataset inventory; lifecycle operations are managed through MAC.</p>
+                          <p>{demoDataSnapshot ? "Authoritative synthetic dataset inventory; lifecycle operations are managed through MAC." : "Local synthetic preview metadata only; no server dataset lifecycle is available."}</p>
                         </div>
                         <span className="subtle-tag">{demoDatasets.length} datasets</span>
                       </div>
