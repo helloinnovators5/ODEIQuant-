@@ -160,7 +160,7 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
   headers.delete("Authorization");
 
   if (accessTokenProvider) {
-    const accessToken = await getAccessToken(accessTokenProvider, init.signal);
+    const accessToken = await getAccessToken(accessTokenProvider, init.signal ?? undefined);
     if (accessToken !== null) {
       if (
         typeof accessToken !== "string" ||
