@@ -158,7 +158,8 @@ export function DemoDataControls({ rows, onChanged }: DemoDataControlsProps) {
         </button>
       </div>
       <div className="notice" role="note">
-        Seed and reset remain unavailable until a synthetic fixture provider is configured. These controls will not claim that test records were created or reset when no fixture engine exists.
+        Seed and reset remain unavailable until a synthetic fixture provider is configured. These controls
+        will not claim that test records were created or reset when no fixture engine exists.
       </div>
       {error && (
         <div className="notice notice-error" role="alert">
@@ -185,7 +186,11 @@ export function DemoDataControls({ rows, onChanged }: DemoDataControlsProps) {
               <tr key={row.id}>
                 <td>
                   <span className="module-id">{row.id}</span>
-                  <small>{row.createdAt ? new Date(row.createdAt).toLocaleString() : "Registered synthetic dataset"}</small>
+                  <small>
+                    {row.createdAt
+                      ? new Date(row.createdAt).toLocaleString()
+                      : "Registered synthetic dataset"}
+                  </small>
                 </td>
                 <td>{row.scopeId}</td>
                 <td>{row.state}</td>
