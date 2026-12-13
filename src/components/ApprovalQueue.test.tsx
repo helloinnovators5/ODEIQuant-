@@ -87,14 +87,16 @@ describe("MAC approval workflows", () => {
   });
 
   it("keeps the queue read-only when the session has no mutation grants", () => {
-    render(<ApprovalQueue
+    render(
+      <ApprovalQueue
         rows={[row]}
         canRead
         canCreate={false}
         canDecide={false}
         canCancel={false}
         onChanged={vi.fn()}
-      />);
+      />,
+    );
     expect(screen.getByText(row.changeReason)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Submit for approval" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
