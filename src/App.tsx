@@ -1412,11 +1412,11 @@ function App() {
                           {canSyncConfiguration &&
                             environmentVariables !== null &&
                             environmentVariables.length > 0 && (
-                            <ConfigurationSyncRequest
-                              rows={environmentVariables}
-                              onSubmitted={refreshAdminData}
-                            />
-                          )}
+                              <ConfigurationSyncRequest
+                                rows={environmentVariables}
+                                onSubmitted={refreshAdminData}
+                              />
+                            )}
                         </div>
                       )}
                     </div>
