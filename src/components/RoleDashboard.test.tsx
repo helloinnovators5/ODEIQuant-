@@ -4,7 +4,8 @@ import { describe, expect, it, vi } from "vitest";
 import { RoleDashboard } from "./RoleDashboard";
 import { destinationsFor, roleById } from "../data/roles";
 import type { ModuleReportIndex } from "../lib/moduleReports";
-import type { ChangeRequestSummary } from "../lib/adminApi";
+import type { AdminModule, ChangeRequestSummary, DashboardSnapshot } from "../lib/adminApi";
+import { modules } from "../data/modules";
 
 const owner = roleById("tenant_owner");
 const viewer = roleById("workspace_viewer");
@@ -126,4 +127,50 @@ describe("RoleDashboard", () => {
     expect(screen.getByText("Blocked")).toBeInTheDocument();
     expect(screen.getByText("In review")).toBeInTheDocument();
   });
+  it("uses the authenticated registry snapshot instead of the local baseline for delivery totals", () => {
+    const authoritativeModules: AdminModule[] = modules.map((module, index) => ({
+      id: module.id,
+      name: module.name,
+      status:
+        index < 2
+          ? "Verified built"
+          : index < 7
+            ? "Not started"
+            : index < 17
+              ? "In progress"
+              : index < 20
+                ? "Blocked"
+                : "In review",
+    }));
+    const snapshot: DashboardSnapshot = {
+      totalModules: 24,
+      verifiedBuilt: 2,
+      remaining: 22,
+      completionPercent: 8,
+      generatedAt: "2026-12-13T00:00:00.000Z",
+      source: "authoritative-registry",
+    };
+
+    render(
+      <RoleDashboard
+        role={owner}
+        dashboardSnapshot={snapshot}
+        serverModules={authoritativeModules}
+        reports={reportIndex}
+        changeRequests={[]}
+        availableDestinations={destinationsFor(owner)}
+        onNavigate={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText("2")).toBeInTheDocument();
+    expect(screen.getByText("22 remaining")).toBeInTheDocument();
+    expect(screen.getByText(/2 of 24 modules verified built · 8% complete · authoritative registry/)).toBeInTheDocument();
+    expect(screen.getByText("5")).toBeInTheDocument();
+    expect(screen.getByText("10")).toBeInTheDocument();
+    expect(screen.getByText("3")).toBeInTheDocument();
+    expect(screen.getByText("4")).toBeInTheDocument();
+    expect(screen.getByText("Authoritative registry · verified acceptance evidence")).toBeInTheDocument();
+  });
+
 });
