@@ -63,13 +63,7 @@ describe("WorkspaceSelector", () => {
       hasMore: false,
       nextCursor: null,
     });
-    render(
-      <WorkspaceSelector
-        authenticated
-        onSelected={vi.fn()}
-        onRoleChanged={onRoleChanged}
-      />,
-    );
+    render(<WorkspaceSelector authenticated onSelected={vi.fn()} onRoleChanged={onRoleChanged} />);
     await screen.findByRole("combobox", { name: "Select workspace" });
     await waitFor(() => expect(onRoleChanged).toHaveBeenCalledWith(workspace.role));
   });
@@ -124,7 +118,9 @@ describe("WorkspaceSelector", () => {
         nextCursor: workspace.workspaceId,
       })
       .mockReturnValueOnce(pendingPage);
-    const { rerender } = render(<WorkspaceSelector authenticated onSelected={vi.fn()} onRoleChanged={vi.fn()} />);
+    const { rerender } = render(
+      <WorkspaceSelector authenticated onSelected={vi.fn()} onRoleChanged={vi.fn()} />,
+    );
     await screen.findByRole("combobox", { name: "Select workspace" });
     await user.click(screen.getByRole("button", { name: "Load more workspaces" }));
 
