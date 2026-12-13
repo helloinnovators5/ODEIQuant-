@@ -1469,7 +1469,7 @@ function App() {
                         <span className="subtle-tag">{demoDatasets.length} datasets</span>
                       </div>
                       {demoDatasets.length > 0 ? (
-                        <DemoDatasetTable rows={demoDatasets} />
+                        <DemoDatasetTable rows={demoDatasets} previewOnly={!demoDataSnapshot} />
                       ) : (
                         <div className="empty-state compact">
                           <strong>No synthetic datasets registered</strong>
@@ -1692,7 +1692,13 @@ function EnvironmentTable({ rows }: { rows: EnvironmentVariableMetadata[] }) {
     </div>
   );
 }
-function DemoDatasetTable({ rows }: { rows: ReadonlyArray<DemoDataSnapshot["datasets"][number]> }) {
+function DemoDatasetTable({
+  rows,
+  previewOnly,
+}: {
+  rows: ReadonlyArray<DemoDataSnapshot["datasets"][number]>;
+  previewOnly: boolean;
+}) {
   return (
     <div className="table-scroll">
       <table>
@@ -1701,7 +1707,7 @@ function DemoDatasetTable({ rows }: { rows: ReadonlyArray<DemoDataSnapshot["data
             <th>DATASET</th>
             <th>SCOPE</th>
             <th>TYPE</th>
-            <th>STATE</th>
+            <th>STATE / SOURCE</th>
           </tr>
         </thead>
         <tbody>
@@ -1710,9 +1716,9 @@ function DemoDatasetTable({ rows }: { rows: ReadonlyArray<DemoDataSnapshot["data
               <td>
                 <span className="module-id">{item.id}</span>
               </td>
-              <td>{item.scopeId}</td>
+              <td>{previewOnly ? "Local bundle" : item.scopeId}</td>
               <td>Synthetic</td>
-              <td>{item.state}</td>
+              <td>{previewOnly ? "Preview only" : item.state}</td>
             </tr>
           ))}
         </tbody>
