@@ -208,6 +208,8 @@ export const requestDemoDataOperation = (request: DemoDataOperationRequest, idem
   });
 };
 
+const CHANGE_REQUEST_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export interface CreateChangeRequestInput {
   operation: string;
   targetReference: string;
@@ -247,7 +249,7 @@ export async function decideChangeRequest(
   decision: "approved" | "rejected",
   reason: string,
 ): Promise<void> {
-  if (!UUID.test(requestId)) throw new Error("The change-request identifier is invalid.");
+  if (!CHANGE_REQUEST_UUID.test(requestId)) throw new Error("The change-request identifier is invalid.");
   if (!reason.trim() || reason.length > 500)
     throw new Error("A decision reason is required (maximum 500 characters).");
   await apiRequest(`/v1/admin/change-requests/${requestId}/decision`, {
