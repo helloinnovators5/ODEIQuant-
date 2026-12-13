@@ -56,7 +56,7 @@ describe("administrative session request security", () => {
       role: "workspace_admin",
     };
     const workspaceSelectionService = {
-      listWorkspaces: vi.fn(async () => ({ items: [item], hasMore: false })),
+      listWorkspaces: vi.fn(async () => ({ items: [item], hasMore: false, nextCursor: null })),
     };
     const { security } = createSecurity({}, workspaceSelectionService);
     const principal = await security.authenticate({ headers: { cookie } });
@@ -64,12 +64,15 @@ describe("administrative session request security", () => {
       items: [item],
       selectedWorkspaceId: null,
       hasMore: false,
+      nextCursor: null,
     });
     expect(workspaceSelectionService.listWorkspaces).toHaveBeenCalledWith({
       sessionId,
       actorId: session.adminUserId,
+      cursor: null,
     });
     await expect(security.listWorkspaces({ ...principal })).resolves.toBeNull();
+    await expect(security.listWorkspaces(principal, "not-a-uuid")).resolves.toBeNull();
   });
 
   it("rejects malformed workspace discovery results and database failures", async () => {
