@@ -415,12 +415,16 @@ function App() {
         } else {
           setIdentityLabel("Platform Admin");
           setIdentityState("signed-out");
+          setServerPermissionKeys(null);
+          setRole(readRole());
           setApiState("disconnected");
         }
       })
       .catch(() => {
         if (!active) return;
         setIdentityState("error");
+        setServerPermissionKeys(null);
+        setRole(readRole());
         setIdentityError("OIDC sign-in could not be completed. Check the identity provider configuration.");
         setApiState("disconnected");
       });
