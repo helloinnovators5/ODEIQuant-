@@ -2,24 +2,53 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
+import { ApiError } from "./lib/api";
+import type {
+  AdminModule,
+  AdminPermissionSnapshot,
+  ChangeRequestSummary,
+  DashboardSnapshot,
+  DemoDataSnapshot,
+  EnvironmentVariableMetadata,
+  PlatformHealthSnapshot,
+} from "./lib/adminApi";
+
+type MockIdentityUser = {
+  profile: { name: string; sub: string; email?: string; preferred_username?: string };
+  selectedWorkspaceId: string | null;
+};
 
 const { identityClient, adminApiMocks } = vi.hoisted(() => ({
   identityClient: {
-    initialize: vi.fn(async (): Promise<any> => null),
-    refresh: vi.fn(async (): Promise<any> => null),
+    initialize: vi.fn(async (): Promise<MockIdentityUser | null> => null),
+    refresh: vi.fn(async (): Promise<MockIdentityUser | null> => null),
     signIn: vi.fn(async () => undefined),
     signOut: vi.fn(async () => undefined),
     getAccessToken: vi.fn(async () => null),
     loginAvailable: false as boolean | null,
   },
   adminApiMocks: {
-    getAdminModules: vi.fn(async (): Promise<any> => { throw new Error("unavailable"); }),
-    getAdminPermissions: vi.fn(async (): Promise<any> => { throw new Error("unavailable"); }),
-    getDashboardSnapshot: vi.fn(async (): Promise<any> => { throw new Error("unavailable"); }),
-    getPlatformHealth: vi.fn(async (): Promise<any> => { throw new Error("unavailable"); }),
-    getEnvironmentVariableMetadata: vi.fn(async (): Promise<any> => { throw new Error("unavailable"); }),
-    getDemoDataSnapshot: vi.fn(async (): Promise<any> => { throw new Error("unavailable"); }),
-    getChangeRequests: vi.fn(async (): Promise<any> => { throw new Error("unavailable"); }),
+    getAdminModules: vi.fn(async (): Promise<{ items: AdminModule[]; total: number }> => {
+      throw new Error("unavailable");
+    }),
+    getAdminPermissions: vi.fn(async (): Promise<AdminPermissionSnapshot> => {
+      throw new Error("unavailable");
+    }),
+    getDashboardSnapshot: vi.fn(async (): Promise<DashboardSnapshot> => {
+      throw new Error("unavailable");
+    }),
+    getPlatformHealth: vi.fn(async (): Promise<PlatformHealthSnapshot> => {
+      throw new Error("unavailable");
+    }),
+    getEnvironmentVariableMetadata: vi.fn(async (): Promise<{ items: EnvironmentVariableMetadata[] }> => {
+      throw new Error("unavailable");
+    }),
+    getDemoDataSnapshot: vi.fn(async (): Promise<DemoDataSnapshot> => {
+      throw new Error("unavailable");
+    }),
+    getChangeRequests: vi.fn(async (): Promise<{ items: ChangeRequestSummary[] }> => {
+      throw new Error("unavailable");
+    }),
   },
 }));
 
@@ -120,7 +149,7 @@ describe("App shell", () => {
     identityClient.refresh.mockResolvedValue(user);
 
     adminApiMocks.getAdminModules
-      .mockRejectedValueOnce(Object.assign(new Error("unauthorized"), { status: 401 }))
+      .mockRejectedValueOnce(new ApiError("unauthorized", 401))
       .mockResolvedValueOnce({
         total: 24,
         items: Array.from({ length: 24 }, (_, index) => ({
