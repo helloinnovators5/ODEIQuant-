@@ -1347,9 +1347,7 @@ function App() {
               <span className="notice-icon">i</span>
               <div>
                 <strong>
-                  {demoDataSnapshot
-                    ? "Governed demo-data service connected"
-                    : "Local synthetic preview only"}
+                  {demoDataSnapshot ? "Governed demo-data service connected" : "Local synthetic preview only"}
                 </strong>
                 <p>
                   {demoDataSnapshot
