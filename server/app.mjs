@@ -444,10 +444,12 @@ export function createAdminServer({
   auditWriter,
   readiness,
   allowedOrigins = [],
+  allowedVercelTargets = [],
   oidcLogin,
   sessionSecurity,
 } = {}) {
   const origins = new Set(allowedOrigins);
+  const vercelTargets = new Set(allowedVercelTargets);
 
   return createServer(async (request, response) => {
     const requestId = randomUUID();
@@ -2204,6 +2206,22 @@ export function createAdminServer({
             error: {
               code: "BAD_REQUEST",
               message: "Target, environment, secret references or change reason are invalid.",
+            },
+          },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+
+      if (!vercelTargets.has(body.targetId)) {
+        sendJson(
+          response,
+          403,
+          {
+            error: {
+              code: "VERCEL_TARGET_NOT_ALLOWLISTED",
+              message: "The requested Vercel project is not in the server-side allowlist.",
             },
           },
           requestId,
