@@ -153,7 +153,7 @@ describe("Module screen", () => {
     );
 
     expect(screen.getByText("Reads only · every write still needs an approval path")).toBeInTheDocument();
-    expect(screen.getByText(/answer 409 or 503 with an audit record/i)).toBeInTheDocument();
+    expect(screen.getByText(/does not submit orders, mutate tenant data or call external providers/i)).toBeInTheDocument();
   });
 
   it("reports a failing self-check instead of styling it as a pass", () => {
