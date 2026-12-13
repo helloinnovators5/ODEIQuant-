@@ -335,12 +335,12 @@
 .page-content .configuration-sync-grid input,.page-content .configuration-sync-grid select,.page-content .configuration-sync-grid textarea{width:100%;min-width:0;border:1px solid #2a3951;border-radius:7px;background:#111b2c;color:#dce5f2;padding:10px 11px;font:inherit;font-size:11px}
 .page-content .configuration-sync-grid textarea{resize:vertical;line-height:1.6}
 .page-content .configuration-reference-heading span{color:#8295af}
+.page-content .configuration-sync-request .panel-heading{padding:0;margin:0}
+.page-content .configuration-sync-grid .configuration-sync-reason{grid-column:1/-1}
 .page-content .configuration-reference input{width:15px;height:15px;accent-color:#6b9cff}
 .page-content .configuration-reference span{display:grid;gap:3px;min-width:0}
 .page-content .configuration-reference strong{color:#dce5f2;font-size:11px;overflow-wrap:anywhere}
 .page-content .configuration-reference small{color:#8092ab;font-size:9px}
-.page-content .configuration-sync-grid .configuration-sync-reason{grid-column:1/-1}
-.page-content .configuration-sync-request .panel-heading{padding:0;margin:0}
 .page-content .configuration-sync-request .notice-error{border-color:#704047;background:#2b1c25;color:#f1b6bb}
 .page-content .configuration-sync-request .notice-success{border-color:#285c50;background:#142a2a;color:#a5dfc8}
 @media(max-width:680px){
