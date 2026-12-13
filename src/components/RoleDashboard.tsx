@@ -1,12 +1,13 @@
 import type { ChangeRequestSummary } from "../lib/adminApi";
 import type { ModuleReportIndex } from "../lib/moduleReports";
 import { modules } from "../data/modules";
-import { DESTINATIONS, destinationsFor, type DestinationId, type KpiKey, type UserRole } from "../data/roles";
+import { DESTINATIONS, type Destination, type DestinationId, type KpiKey, type UserRole } from "../data/roles";
 
 interface RoleDashboardProps {
   role: UserRole;
   reports: ModuleReportIndex | null;
   changeRequests: ChangeRequestSummary[] | null;
+  availableDestinations: readonly Destination[];
   onNavigate: (destination: DestinationId) => void;
 }
 
@@ -24,9 +25,15 @@ interface Kpi {
  * metric that has no authoritative source shows a dash rather than a zero, so a
  * role cannot mistake "not fetched" for "nothing there".
  */
-export function RoleDashboard({ role, reports, changeRequests, onNavigate }: RoleDashboardProps) {
+export function RoleDashboard({
+  role,
+  reports,
+  changeRequests,
+  availableDestinations,
+  onNavigate,
+}: RoleDashboardProps) {
   const summary = reports?.summary ?? null;
-  const menu = destinationsFor(role);
+  const menu = availableDestinations;
 
   const kpi = (key: KpiKey): Kpi => {
     switch (key) {
@@ -133,7 +140,7 @@ export function RoleDashboard({ role, reports, changeRequests, onNavigate }: Rol
           <div className="panel-heading">
             <div>
               <h2>Sidebar menu</h2>
-              <p>Filtered by the permissions this role holds</p>
+              <p>Destinations available to this authenticated session</p>
             </div>
             <span className="subtle-tag">
               {menu.length} of {DESTINATIONS.length}
