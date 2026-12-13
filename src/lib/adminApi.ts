@@ -156,7 +156,7 @@ type DemoDataOperationRequest =
   | {
       action: Exclude<DemoDataAction, "remove">;
       scopeId: string;
-      datasetId?: string;
+      datasetId: string;
       changeReason: string;
     };
 
