@@ -703,11 +703,13 @@ describe("administrative HTTP foundation", () => {
       "admin:demo-data:manage",
     );
     expect(verifyMutationCsrf).toHaveBeenCalledOnce();
-    expect(requestOperation).toHaveBeenCalledWith(expect.objectContaining({
-      actorId: "00000000-0000-4000-8000-000000000072",
-      action: "hide",
-      idempotencyKey: "demo-data-operation-00000001",
-    }));
+    expect(requestOperation).toHaveBeenCalledWith(
+      expect.objectContaining({
+        actorId: "00000000-0000-4000-8000-000000000072",
+        action: "hide",
+        idempotencyKey: "demo-data-operation-00000001",
+      }),
+    );
   });
 
   it("requires separate removal permission before accepting a removal request", async () => {
