@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { ApiError } from "./api";
 import { createServerSessionIdentityClient, type ServerSessionStatus } from "./identity";
 
 function sessionRequest(status: ServerSessionStatus) {
@@ -104,6 +105,28 @@ describe("server-managed identity client", () => {
 
     expect(calls).toEqual([{ path: "/v1/auth/logout", init: { method: "POST" } }]);
     expect(redirect).toHaveBeenCalledWith("/");
+  });
+
+  it("clears the local session and redirects when the server session already expired", async () => {
+    const request = async <T>(): Promise<T> => {
+      throw new ApiError("Session expired.", 401);
+    };
+    const redirect = vi.fn();
+    const client = createServerSessionIdentityClient({ request, redirect });
+
+    await expect(client.signOut()).resolves.toBeUndefined();
+    expect(redirect).toHaveBeenCalledWith("/");
+  });
+
+  it("does not hide a CSRF failure during sign-out", async () => {
+    const request = async <T>(): Promise<T> => {
+      throw new ApiError("CSRF validation failed.", 403);
+    };
+    const redirect = vi.fn();
+    const client = createServerSessionIdentityClient({ request, redirect });
+
+    await expect(client.signOut()).rejects.toThrow("CSRF validation failed.");
+    expect(redirect).not.toHaveBeenCalled();
   });
 
   it("never exposes an access token to the browser application", async () => {
