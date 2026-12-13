@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { modules } from "./modules";
+import { modules, workstreamLabelForStatus } from "./modules";
 
 describe("ODEI Quant module baseline", () => {
   it("registers exactly 24 core modules", () => {
@@ -62,6 +62,13 @@ describe("ODEI Quant module baseline", () => {
       "OQ-18",
     ]);
     expect(modules.every((module) => module.status !== "Verified built")).toBe(true);
+  });
+  it("derives workstream labels from authoritative delivery status", () => {
+    expect(workstreamLabelForStatus("Not started")).toBe("Not opened");
+    expect(workstreamLabelForStatus("In progress")).toBe("Active");
+    expect(workstreamLabelForStatus("Blocked")).toBe("Blocked");
+    expect(workstreamLabelForStatus("In review")).toBe("In review");
+    expect(workstreamLabelForStatus("Verified built")).toBe("Complete");
   });
   it("provides names and responsibilities for every module", () => {
     expect(modules.every((module) => module.name.trim() && module.responsibility.trim())).toBe(true);
