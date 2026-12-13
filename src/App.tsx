@@ -674,7 +674,9 @@ function App() {
 
   // The sidebar is the menu this role holds. Filtering here is a convenience, not a control: the
   // API enforces the same grants, so a destination a role cannot use is never offered at all.
-  const nav = DESTINATIONS.filter((item) => role.permissions.includes(item.permission));
+  const nav = DESTINATIONS.filter((item) =>
+    hasPageAccess(item.id, role, identityState === "authenticated", serverPermissionKeys),
+  );
 
   // The first MAC destination the role can open is where the menu labels the group, so a role
   // without approvals still sees configuration and demo data grouped under MAC.
@@ -698,6 +700,7 @@ function App() {
   // A role switch must not strand the console on a page the new role cannot open; the dashboard is
   // the one destination every category holds.
   const changeRole = (id: string) => {
+    if (identityState === "authenticated") return;
     const next = roleById(id);
     if (!next) return;
     setRole(next);
@@ -777,7 +780,11 @@ function App() {
               <div className="avatar">OA</div>
               <div className="user-copy">
                 <strong>{identityLabel}</strong>
-                <small>{role.label} · UI preview only</small>
+                <small>
+              {identityState === "authenticated"
+                ? role.label + " · server-assigned permissions"
+                : role.label + " · UI preview only"}
+            </small>
               </div>
               <span className="chevron">⋯</span>
             </div>
@@ -800,21 +807,27 @@ function App() {
             ODEI Quant <span>/</span> {pageLabel}
           </div>
           <div className="topbar-right">
-            <label className="role-switcher">
-              <span>ROLE PREVIEW</span>
-              <select
-                value={role.id}
-                onChange={(event) => changeRole(event.target.value)}
-                aria-label="Role preview (local UI only)"
-                title="Local UI preview only; server-side authorization is authoritative."
-              >
-                {USER_ROLES.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+            {identityState === "authenticated" ? (
+              <span className="server-role-label" aria-label="Server-assigned role">
+                {role.label}
+              </span>
+            ) : (
+              <label className="role-switcher">
+                <span>ROLE PREVIEW</span>
+                <select
+                  value={role.id}
+                  onChange={(event) => changeRole(event.target.value)}
+                  aria-label="Role preview (local UI only)"
+                  title="Local UI preview only; server-side authorization is authoritative."
+                >
+                  {USER_ROLES.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <span className="environment-pill">
               <i /> DEVELOPMENT
             </span>
