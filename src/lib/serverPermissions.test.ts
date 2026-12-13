@@ -1,0 +1,53 @@
+import { describe, expect, it } from "vitest";
+import { USER_ROLES } from "../data/roles";
+import { hasPageAccess, roleFromServerPermissions } from "./serverPermissions";
+
+describe("server-authoritative frontend permissions", () => {
+  it("uses local role previews only before authentication", () => {
+    const viewer = USER_ROLES.find((role) => role.id === "workspace_viewer");
+    expect(viewer).toBeDefined();
+    expect(hasPageAccess("modules", viewer!, false, null)).toBe(true);
+    expect(hasPageAccess("approvals", viewer!, false, null)).toBe(false);
+  });
+
+  it("fails closed until the authenticated permission snapshot has loaded", () => {
+    expect(hasPageAccess("dashboard", USER_ROLES[0], true, null)).toBe(false);
+    expect(hasPageAccess("modules", USER_ROLES[0], true, [])).toBe(false);
+  });
+
+  it("maps server read grants to destinations without inventing mutation grants", () => {
+    const grants = ["admin:read", "admin:configuration:read", "admin:demo-data:read"];
+    expect(hasPageAccess("dashboard", USER_ROLES[0], true, grants)).toBe(true);
+    expect(hasPageAccess("modules", USER_ROLES[0], true, grants)).toBe(true);
+    expect(hasPageAccess("configuration", USER_ROLES[0], true, grants)).toBe(true);
+    expect(hasPageAccess("demo", USER_ROLES[0], true, grants)).toBe(true);
+    expect(hasPageAccess("approvals", USER_ROLES[0], true, grants)).toBe(false);
+
+    const role = roleFromServerPermissions(grants);
+    expect(role.label).toBe("Server-assigned access");
+    expect(role.permissions).toContain("module:read");
+    expect(role.permissions).not.toContain("config:write");
+    expect(role.permissions).not.toContain("member:manage");
+  });
+
+  it("maps only explicit decision and write grants into the role summary", () => {
+    const role = roleFromServerPermissions([
+      "admin:read",
+      "admin:change_request:decide",
+      "admin:configuration:sync",
+      "admin:demo-data:manage",
+    ]);
+    expect(role.permissions).toEqual([
+      "module:read",
+      "approval:decide",
+      "config:write",
+      "member:manage",
+    ]);
+    expect(role.label).toBe("Server-assigned access");
+  });
+
+  it("ignores unknown server permission names instead of treating them as capabilities", () => {
+    const role = roleFromServerPermissions(["admin:read", "admin:root:everything"]);
+    expect(role.permissions).toEqual(["module:read"]);
+  });
+});
