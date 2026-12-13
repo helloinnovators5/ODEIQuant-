@@ -3,6 +3,7 @@ import { ModuleScreen } from "./components/ModuleScreen";
 import { ApprovalQueue } from "./components/ApprovalQueue";
 import { DemoDataControls } from "./components/DemoDataControls";
 import { ConfigurationSyncRequest } from "./components/ConfigurationSyncRequest";
+import { ConfigurationVariableRequest } from "./components/ConfigurationVariableRequest";
 import { WorkspaceSelector } from "./components/WorkspaceSelector";
 import { RoleDashboard } from "./components/RoleDashboard";
 import { Tabs } from "./components/Tabs";
@@ -1385,12 +1386,15 @@ function App() {
                           </p>
                         </div>
                       )}
-                      {environmentVariables && environmentVariables.length > 0 && (
+                      {environmentVariables !== null && (
                         <div className="configuration-sync-panel">
-                          <ConfigurationSyncRequest
-                            rows={environmentVariables}
-                            onSubmitted={refreshAdminData}
-                          />
+                          <ConfigurationVariableRequest onSubmitted={refreshAdminData} />
+                          {environmentVariables.length > 0 && (
+                            <ConfigurationSyncRequest
+                              rows={environmentVariables}
+                              onSubmitted={refreshAdminData}
+                            />
+                          )}
                         </div>
                       )}
                     </div>

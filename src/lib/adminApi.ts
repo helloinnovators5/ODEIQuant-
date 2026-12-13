@@ -149,6 +149,15 @@ export interface SyncRequest {
   changeReason: string;
 }
 
+export interface ConfigurationVariableChangeRequest {
+  variableName: string;
+  classification: EnvironmentVariableMetadata["classification"];
+  scope: string;
+  environment: EnvironmentVariableMetadata["environment"];
+  secretReference: string;
+  changeReason: string;
+}
+
 export type DemoDataAction = "enable" | "disable" | "show" | "hide" | "remove";
 
 type DemoDataOperationRequest =
@@ -200,6 +209,29 @@ export const getChangeRequests = (state?: ChangeRequestSummary["state"]) => {
  * transmits plaintext secret values. Server-side authorization and approval
  * remain mandatory and are not replaced by this client-side validation.
  */
+export const requestConfigurationVariableChange = (
+  request: ConfigurationVariableChangeRequest,
+  idempotencyKey: string,
+) => {
+  if (request.changeReason.trim().length < 10) {
+    throw new Error("A change reason of at least 10 characters is required.");
+  }
+  if (!/^[A-Z][A-Z0-9_]{1,127}$/.test(request.variableName)) {
+    throw new Error("Variable names must use uppercase letters, numbers and underscores.");
+  }
+  if (!/^(secret|kms|vault):\/\/[A-Za-z0-9][A-Za-z0-9._:/-]{0,449}$/.test(request.secretReference)) {
+    throw new Error("Only an opaque secret-manager reference is accepted.");
+  }
+  return apiRequest<AdminOperation>("/v1/admin/configuration/variable-requests", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Idempotency-Key": requireIdempotencyKey(idempotencyKey),
+    },
+    body: JSON.stringify(request),
+  });
+};
+
 export const requestVercelConfigurationSync = (request: SyncRequest, idempotencyKey: string) => {
   if (request.changeReason.trim().length < 10) {
     throw new Error("A change reason of at least 10 characters is required.");

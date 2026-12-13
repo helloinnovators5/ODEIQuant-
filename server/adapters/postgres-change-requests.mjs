@@ -6,6 +6,9 @@ const OPERATION = /^[a-z][a-z0-9._:-]{1,127}$/;
 const SENSITIVE_KEY =
   /(password|token|authorization|credential|private.?key|api.?key|cookie|session|dsn|connection.?string|secret(?!ref(erence)?))/i;
 const SECRET_REFERENCE = /^(secret|kms|vault):\/\/[a-zA-Z0-9._:/-]{1,450}$/;
+const CONFIGURATION_CLASSIFICATIONS = new Set(["public", "internal", "confidential", "secret"]);
+const CONFIGURATION_ENVIRONMENTS = new Set(["development", "preview", "production"]);
+const CONFIGURATION_VARIABLE_NAME = /^[A-Z][A-Z0-9_]{1,127}$/;
 
 function canonicalize(value, depth = 0, seen = new WeakSet()) {
   if (value === null || typeof value === "boolean") return value;
@@ -343,7 +346,7 @@ export function createPostgresChangeRequestService(pool) {
         transactionOpen = true;
 
         const requestResult = await client.query(
-          `SELECT id, requester_id, operation, target_reference, request_fingerprint, state
+          `SELECT id, requester_id, operation, target_reference, request_fingerprint, state, payload
              FROM control_plane.change_requests
             WHERE id = $1
             FOR UPDATE`,
@@ -381,13 +384,112 @@ export function createPostgresChangeRequestService(pool) {
         const state = stateResult.rows[0]?.state;
         if (state !== input.decision) throw new Error("Approval decision did not transition the request.");
 
+        let finalState = state;
+        if (input.decision === "approved" && request.operation === "environment_variable.set") {
+          const payload =
+            request.payload && typeof request.payload === "object" && !Array.isArray(request.payload)
+              ? request.payload
+              : null;
+          const allowedPayloadKeys = new Set([
+            "variableName",
+            "classification",
+            "scope",
+            "environment",
+            "secretReference",
+          ]);
+          if (
+            !payload ||
+            Object.keys(payload).some((key) => !allowedPayloadKeys.has(key)) ||
+            Object.keys(payload).length !== allowedPayloadKeys.size ||
+            typeof payload.variableName !== "string" ||
+            !CONFIGURATION_VARIABLE_NAME.test(payload.variableName) ||
+            !CONFIGURATION_CLASSIFICATIONS.has(payload.classification) ||
+            typeof payload.scope !== "string" ||
+            payload.scope.trim().length < 1 ||
+            payload.scope.length > 200 ||
+            !CONFIGURATION_ENVIRONMENTS.has(payload.environment) ||
+            typeof payload.secretReference !== "string" ||
+            !SECRET_REFERENCE.test(payload.secretReference) ||
+            request.target_reference !==
+              ["configuration", "variable", payload.variableName, payload.scope, payload.environment].join(
+                ":",
+              )
+          ) {
+            throw new Error("Approved configuration variable payload is invalid.");
+          }
+
+          const executing = await client.query(
+            "UPDATE control_plane.change_requests " +
+              "SET state = 'executing', updated_at = clock_timestamp() " +
+              "WHERE id = $1 AND state = 'approved' RETURNING state",
+            [changeRequestId],
+          );
+          if (executing.rows[0]?.state !== "executing") {
+            throw new Error("Approved configuration variable request did not enter execution.");
+          }
+
+          const upserted = await client.query(
+            "INSERT INTO control_plane.environment_config " +
+              "(id, variable_name, classification, scope, environment, secret_reference) " +
+              "VALUES ($1, $2, $3, $4, $5::control_plane.environment_scope, $6) " +
+              "ON CONFLICT (variable_name, scope, environment) DO UPDATE SET " +
+              "classification = EXCLUDED.classification, " +
+              "secret_reference = EXCLUDED.secret_reference, " +
+              "version = control_plane.environment_config.version + 1, " +
+              "sync_state = 'not-synced', last_synced_at = NULL, updated_at = clock_timestamp() " +
+              "RETURNING version",
+            [
+              randomUUID(),
+              payload.variableName,
+              payload.classification,
+              payload.scope,
+              payload.environment,
+              payload.secretReference,
+            ],
+          );
+          if (!upserted.rows[0]) throw new Error("Approved configuration variable was not persisted.");
+
+          const completed = await client.query(
+            "UPDATE control_plane.change_requests " +
+              "SET state = 'completed', updated_at = clock_timestamp() " +
+              "WHERE id = $1 AND state = 'executing' RETURNING state",
+            [changeRequestId],
+          );
+          if (completed.rows[0]?.state !== "completed") {
+            throw new Error("Approved configuration variable request did not complete.");
+          }
+          finalState = "completed";
+
+          await insertPostgresAuditEvent(client, {
+            actorId: approverId,
+            action: "admin.environment_config.upserted",
+            targetReference: request.target_reference,
+            outcome: "success",
+            requestId: correlationId,
+            metadata: {
+              changeRequestId,
+              variableName: payload.variableName,
+              classification: payload.classification,
+              scope: payload.scope,
+              environment: payload.environment,
+              version: upserted.rows[0].version,
+            },
+          });
+        }
+
         await insertPostgresAuditEvent(client, {
           actorId: approverId,
-          action: `admin.change_request.${input.decision}`,
+          action:
+            input.decision === "approved" ? "admin.change_request.approved" : "admin.change_request.rejected",
           targetReference: request.target_reference,
           outcome: "success",
           requestId: correlationId,
-          metadata: { changeRequestId, operation: request.operation, decision: input.decision },
+          metadata: {
+            changeRequestId,
+            operation: request.operation,
+            decision: input.decision,
+            state: finalState,
+          },
         });
         await client.query("COMMIT");
         transactionOpen = false;
@@ -397,7 +499,7 @@ export function createPostgresChangeRequestService(pool) {
           changeRequestId,
           approverId,
           decision: input.decision,
-          state,
+          state: finalState,
           decidedAt: new Date(approvalResult.rows[0].decided_at).toISOString(),
         };
       } catch {

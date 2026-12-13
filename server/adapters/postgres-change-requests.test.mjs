@@ -8,7 +8,7 @@ const fingerprint = "a".repeat(64);
 const baseInput = {
   requesterId,
   idempotencyKey: "idempotency-change-0001",
-  operation: "environment_variable.set",
+  operation: "environment_variable.sync",
   targetReference: "vercel:project:preview:API_ENDPOINT",
   changeReason: "Update the preview API endpoint after independent review.",
   payload: {
@@ -271,6 +271,70 @@ describe("PostgreSQL change request service", () => {
     expect(fake.calls.some((call) => call.sql.includes("INSERT INTO control_plane.audit_events"))).toBe(true);
     expect(fake.calls.at(-1).sql).toBe("COMMIT");
     expect(fake.wasReleased()).toBe(true);
+  });
+
+  it("applies an approved environment-variable metadata change in the same transaction", async () => {
+    const payload = {
+      variableName: "API_ENDPOINT",
+      classification: "confidential",
+      scope: "admin-api",
+      environment: "preview",
+      secretReference: "secret://odei/preview/api-endpoint",
+    };
+    const fake = fakePool((sql, values) => {
+      if (sql.includes("FROM control_plane.change_requests") && sql.includes("FOR UPDATE")) {
+        return {
+          rows: [
+            {
+              id: requestId,
+              requester_id: requesterId,
+              operation: "environment_variable.set",
+              target_reference: "configuration:variable:API_ENDPOINT:admin-api:preview",
+              request_fingerprint: fingerprint,
+              state: "awaiting-approval",
+              payload,
+            },
+          ],
+        };
+      }
+      if (sql.includes("INSERT INTO control_plane.approvals")) {
+        return { rows: [{ decided_at: new Date("2026-12-04T01:00:00.000Z") }] };
+      }
+      if (sql.startsWith("SELECT state FROM control_plane.change_requests")) {
+        return { rows: [{ state: "approved" }] };
+      }
+      if (sql.includes("INSERT INTO control_plane.environment_config")) {
+        return { rows: [{ version: 1 }] };
+      }
+      if (sql.startsWith("UPDATE control_plane.change_requests") && sql.includes("SET state = 'executing'")) {
+        return { rows: [{ state: "executing" }] };
+      }
+      if (sql.startsWith("UPDATE control_plane.change_requests")) {
+        return { rows: [{ state: "completed" }] };
+      }
+      if (sql.includes("INSERT INTO control_plane.audit_events")) {
+        return { rows: [{ id: values[0], occurred_at: new Date("2026-12-04T01:00:00.000Z") }] };
+      }
+      return { rows: [{ id: approverId }] };
+    });
+    const service = createPostgresChangeRequestService(fake.pool);
+    const result = await service.decideRequest({
+      changeRequestId: requestId,
+      approverId,
+      decision: "approved",
+      reason: "Reviewed the variable metadata and approved the change.",
+      requestId: "req-config-approval-123",
+    });
+
+    expect(result.state).toBe("completed");
+    expect(fake.calls.some((call) => call.sql.includes("INSERT INTO control_plane.environment_config"))).toBe(
+      true,
+    );
+    expect(fake.calls.some((call) => call.sql.includes("secret://"))).toBe(false);
+    expect(
+      fake.calls.filter((call) => call.sql.includes("INSERT INTO control_plane.audit_events")),
+    ).toHaveLength(2);
+    expect(fake.calls.at(-1).sql).toBe("COMMIT");
   });
 
   it("rejects self-approval and rolls back without inserting an approval", async () => {
