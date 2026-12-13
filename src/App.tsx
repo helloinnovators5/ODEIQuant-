@@ -201,6 +201,8 @@ function App() {
   const [demoDataSnapshot, setDemoDataSnapshot] = useState<DemoDataSnapshot | null>(null);
   const [changeRequests, setChangeRequests] = useState<ChangeRequestSummary[] | null>(null);
   const [apiState, setApiState] = useState<"checking" | "connected" | "disconnected">("checking");
+  const [adminRefreshing, setAdminRefreshing] = useState(false);
+  const adminRequestGeneration = useRef(0);
   const [platformHealth, setPlatformHealth] = useState<PlatformHealthSnapshot | null>(null);
   const [healthLoading, setHealthLoading] = useState(true);
   const [identityState, setIdentityState] = useState<
@@ -343,62 +345,113 @@ function App() {
     };
   }, [identitySetup]);
 
-  useEffect(() => {
-    if (identityState !== "authenticated" || !identitySetup.client) return;
-    let active = true;
-    setApiState("checking");
-    Promise.all([getAdminModules(), getDashboardSnapshot()])
-      .then(([moduleResponse, dashboard]) => {
-        if (!active) return;
-        const ids: AdminModule["id"][] = moduleResponse.items.map((item) => item.id);
-        const validRegistry =
-          moduleResponse.total === 24 &&
-          moduleResponse.items.length === 24 &&
-          new Set<string>(ids).size === 24 &&
-          modules.every((baseline) => new Set<string>(ids).has(baseline.id));
-        const registryVerifiedCount = moduleResponse.items.filter(
-          (item) => item.status === "Verified built",
-        ).length;
-        const validDashboard =
-          dashboard.verifiedBuilt === registryVerifiedCount &&
-          dashboard.totalModules === 24 &&
-          dashboard.verifiedBuilt >= 0 &&
-          dashboard.verifiedBuilt <= 24 &&
-          dashboard.remaining === dashboard.totalModules - dashboard.verifiedBuilt &&
-          dashboard.completionPercent ===
-            Math.round((dashboard.verifiedBuilt / dashboard.totalModules) * 100);
-        if (!validRegistry || !validDashboard || dashboard.source !== "authoritative-registry") {
-          setApiState("disconnected");
-          return;
-        }
-        setServerModules(moduleResponse.items);
-        setDashboardSnapshot(dashboard);
-        setApiState("connected");
-        void Promise.allSettled([
-          getEnvironmentVariableMetadata(),
-          getDemoDataSnapshot(),
-          getChangeRequests(),
-        ]).then(([configurationResult, demoResult, requestsResult]) => {
-          if (!active) return;
-          setEnvironmentVariables(
-            configurationResult.status === "fulfilled" ? configurationResult.value.items : null,
-          );
-          setDemoDataSnapshot(demoResult.status === "fulfilled" ? demoResult.value : null);
-          setChangeRequests(requestsResult.status === "fulfilled" ? requestsResult.value.items : null);
-        });
-      })
-      .catch(() => {
-        if (active) setApiState("disconnected");
-      });
-    return () => {
-      active = false;
+  const refreshAdminData = useCallback(async () => {
+    if (identityState !== "authenticated" || !identitySetup.client) {
+      setServerModules(null);
+      setDashboardSnapshot(null);
+      setEnvironmentVariables(null);
+      setDemoDataSnapshot(null);
+      setChangeRequests(null);
+      setApiState("disconnected");
+      setAdminRefreshing(false);
+      return;
+    }
+
+    const generation = ++adminRequestGeneration.current;
+    const isCurrent = () => adminRequestGeneration.current === generation;
+    const clearAdminSnapshots = () => {
+      setServerModules(null);
+      setDashboardSnapshot(null);
+      setEnvironmentVariables(null);
+      setDemoDataSnapshot(null);
+      setChangeRequests(null);
     };
+
+    setApiState("checking");
+    setAdminRefreshing(true);
+    try {
+      const [moduleResponse, dashboard] = await Promise.all([getAdminModules(), getDashboardSnapshot()]);
+      if (!isCurrent()) return;
+
+      const ids: AdminModule["id"][] = moduleResponse.items.map((item) => item.id);
+      const validRegistry =
+        moduleResponse.total === 24 &&
+        moduleResponse.items.length === 24 &&
+        new Set<string>(ids).size === 24 &&
+        modules.every((baseline) => new Set<string>(ids).has(baseline.id));
+      const registryVerifiedCount = moduleResponse.items.filter(
+        (item) => item.status === "Verified built",
+      ).length;
+      const validDashboard =
+        dashboard.verifiedBuilt === registryVerifiedCount &&
+        dashboard.totalModules === 24 &&
+        dashboard.verifiedBuilt >= 0 &&
+        dashboard.verifiedBuilt <= 24 &&
+        dashboard.remaining === dashboard.totalModules - dashboard.verifiedBuilt &&
+        dashboard.completionPercent === Math.round((dashboard.verifiedBuilt / dashboard.totalModules) * 100);
+
+      if (!validRegistry || !validDashboard || dashboard.source !== "authoritative-registry") {
+        setApiState("disconnected");
+        clearAdminSnapshots();
+        return;
+      }
+
+      setServerModules(moduleResponse.items);
+      setDashboardSnapshot(dashboard);
+      setApiState("connected");
+
+      const [configurationResult, demoResult, requestsResult] = await Promise.allSettled([
+        getEnvironmentVariableMetadata(),
+        getDemoDataSnapshot(),
+        getChangeRequests(),
+      ]);
+      if (!isCurrent()) return;
+
+      setEnvironmentVariables(
+        configurationResult.status === "fulfilled" ? configurationResult.value.items : null,
+      );
+      setDemoDataSnapshot(demoResult.status === "fulfilled" ? demoResult.value : null);
+      setChangeRequests(requestsResult.status === "fulfilled" ? requestsResult.value.items : null);
+
+      void getModuleReports()
+        .then((index) => {
+          if (!isCurrent()) return;
+          setModuleReports(index);
+          setModuleReportState("ready");
+        })
+        .catch(() => {
+          if (!isCurrent()) return;
+          setModuleReports(null);
+          setModuleReportState("unavailable");
+          setModuleReportError("The read-only module report API did not answer during refresh.");
+        });
+    } catch {
+      if (!isCurrent()) return;
+      setApiState("disconnected");
+      clearAdminSnapshots();
+    } finally {
+      if (isCurrent()) setAdminRefreshing(false);
+    }
   }, [identityState, identitySetup]);
+
+  useEffect(() => {
+    void refreshAdminData();
+    return () => {
+      adminRequestGeneration.current += 1;
+    };
+  }, [refreshAdminData]);
 
   const handleIdentityAction = async () => {
     if (!identitySetup.client) return;
     try {
       if (identityState === "authenticated") {
+        setServerModules(null);
+        setDashboardSnapshot(null);
+        setEnvironmentVariables(null);
+        setDemoDataSnapshot(null);
+        setChangeRequests(null);
+        setApiState("disconnected");
+        setAdminRefreshing(false);
         await identitySetup.client.signOut();
       } else {
         setIdentityState("checking");
@@ -638,6 +691,16 @@ function App() {
                   ? "Checking API"
                   : "Services disconnected"}
             </span>
+            {identityState === "authenticated" && (
+              <button
+                type="button"
+                className="text-button"
+                onClick={() => void refreshAdminData()}
+                disabled={adminRefreshing}
+              >
+                {adminRefreshing ? "Refreshing…" : "Refresh data"}
+              </button>
+            )}
             {identitySetup.client && (
               <button
                 type="button"
