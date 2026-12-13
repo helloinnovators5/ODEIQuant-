@@ -31,6 +31,13 @@ const { identityClient, adminApiMocks } = vi.hoisted(() => ({
     getAdminModules: vi.fn(async (): Promise<{ items: AdminModule[]; total: number }> => {
       throw new Error("unavailable");
     }),
+    getAdminWorkspaces: vi.fn(async (): Promise<WorkspaceDiscoverySnapshot> => ({
+      items: [],
+      selectedWorkspaceId: null,
+      selectedWorkspaceRole: null,
+      hasMore: false,
+      nextCursor: null,
+    })),
     getAdminPermissions: vi.fn(async (): Promise<AdminPermissionSnapshot> => {
       throw new Error("unavailable");
     }),
@@ -58,6 +65,7 @@ vi.mock("./lib/identity", () => ({
 
 vi.mock("./lib/adminApi", () => ({
   getAdminModules: adminApiMocks.getAdminModules,
+  getAdminWorkspaces: adminApiMocks.getAdminWorkspaces,
   getAdminPermissions: adminApiMocks.getAdminPermissions,
   getDashboardSnapshot: adminApiMocks.getDashboardSnapshot,
   getPlatformHealth: adminApiMocks.getPlatformHealth,
