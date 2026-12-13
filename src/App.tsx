@@ -744,8 +744,8 @@ function App() {
                 <strong>{identityLabel}</strong>
                 <small>
               {identityState === "authenticated"
-                ? role.label + " · server-assigned permissions"
-                : role.label + " · UI preview only"}
+                ? `${role.label} · server-assigned permissions`
+                : `${role.label} · UI preview only`}
             </small>
               </div>
               <span className="chevron">⋯</span>
@@ -770,7 +770,7 @@ function App() {
           </div>
           <div className="topbar-right">
             {identityState === "authenticated" ? (
-              <span className="server-role-label" aria-label="Server-assigned role">
+              <span className="server-role-label" title="Server-assigned role">
                 {role.label}
               </span>
             ) : (
