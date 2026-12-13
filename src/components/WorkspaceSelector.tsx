@@ -53,9 +53,7 @@ export function WorkspaceSelector({ authenticated, onSelected }: WorkspaceSelect
     try {
       const selected = await selectAdminWorkspace(workspaceId);
       setSnapshot((current) =>
-        current
-          ? { ...current, selectedWorkspaceId: selected.workspaceId }
-          : current,
+        current ? { ...current, selectedWorkspaceId: selected.workspaceId } : current,
       );
       setMessage("Workspace selection was confirmed by the server.");
       await onSelected();
@@ -75,9 +73,13 @@ export function WorkspaceSelector({ authenticated, onSelected }: WorkspaceSelect
           <span>Sign in to load memberships</span>
         </div>
       ) : loading ? (
-        <div className="workspace-switch" role="status">Loading workspaces…</div>
+        <div className="workspace-switch" role="status">
+          Loading workspaces…
+        </div>
       ) : error && !snapshot ? (
-        <div className="workspace-switch workspace-unavailable" role="alert">{error}</div>
+        <div className="workspace-switch workspace-unavailable" role="alert">
+          {error}
+        </div>
       ) : snapshot && snapshot.items.length > 0 ? (
         <>
           <label className="workspace-switch workspace-switch-select">
@@ -88,7 +90,9 @@ export function WorkspaceSelector({ authenticated, onSelected }: WorkspaceSelect
               disabled={selecting}
               onChange={(event) => void handleSelection(event.target.value)}
             >
-              <option value="" disabled>Choose a workspace</option>
+              <option value="" disabled>
+                Choose a workspace
+              </option>
               {snapshot.selectedWorkspaceId &&
                 !snapshot.items.some((item) => item.workspaceId === snapshot.selectedWorkspaceId) && (
                   <option value={snapshot.selectedWorkspaceId} disabled>
@@ -105,11 +109,20 @@ export function WorkspaceSelector({ authenticated, onSelected }: WorkspaceSelect
           </label>
           {snapshot.hasMore && (
             <p className="workspace-hint" role="status">
-              More than 100 memberships exist. This list shows the first 100; request paged access from an administrator.
+              More than 100 memberships exist. This list shows the first 100; request paged access from an
+              administrator.
             </p>
           )}
-          {message && <p className="workspace-hint" role="status">{message}</p>}
-          {error && <p className="workspace-hint workspace-error" role="alert">{error}</p>}
+          {message && (
+            <p className="workspace-hint" role="status">
+              {message}
+            </p>
+          )}
+          {error && (
+            <p className="workspace-hint workspace-error" role="alert">
+              {error}
+            </p>
+          )}
         </>
       ) : (
         <div className="workspace-switch" role="status">
