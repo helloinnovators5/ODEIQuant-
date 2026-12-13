@@ -46,7 +46,10 @@ describe("DemoDataControls", () => {
     const onChanged = vi.fn().mockResolvedValue(undefined);
     render(<DemoDataControls rows={rows} onChanged={onChanged} />);
 
-    await user.type(screen.getByLabelText("Reason for governed operation"), "Disable synthetic datasets after test execution.");
+    await user.type(
+      screen.getByLabelText("Reason for governed operation"),
+      "Disable synthetic datasets after test execution.",
+    );
     await user.click(screen.getByRole("button", { name: "Turn OFF all" }));
 
     await waitFor(() => expect(requestDemoDataOperation).toHaveBeenCalledTimes(2));
@@ -81,11 +84,11 @@ describe("DemoDataControls", () => {
     const remove = screen.getByRole("button", { name: "Remove" });
     expect(remove).toBeDisabled();
 
-    await user.type(screen.getByLabelText("Reason for governed operation"), "Remove the retired synthetic fixture.");
     await user.type(
-      screen.getByLabelText(`Confirm removal of ${rows[0].id}`),
-      `REMOVE ${rows[0].id}`,
+      screen.getByLabelText("Reason for governed operation"),
+      "Remove the retired synthetic fixture.",
     );
+    await user.type(screen.getByLabelText(`Confirm removal of ${rows[0].id}`), `REMOVE ${rows[0].id}`);
     await user.click(remove);
 
     await waitFor(() =>
