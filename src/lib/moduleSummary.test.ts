@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { modules } from "../data/modules";
-import { getModuleSummary } from "./moduleSummary";
+import { getModuleStatusCounts, getModuleSummary } from "./moduleSummary";
 
 describe("MAD module summary", () => {
   it("reports the full 24-module baseline without overstating completion", () => {
@@ -30,6 +30,26 @@ describe("MAD module summary", () => {
       verifiedBuilt: 1,
       remaining: 23,
       completionPercent: 4,
+    });
+  });
+
+  it("counts every delivery status in the full registry", () => {
+    expect(getModuleStatusCounts(modules)).toEqual({
+      "Not started": 12,
+      "In progress": 12,
+      Blocked: 0,
+      "In review": 0,
+      "Verified built": 0,
+    });
+  });
+
+  it("keeps empty status categories visible as zero", () => {
+    expect(getModuleStatusCounts([])).toEqual({
+      "Not started": 0,
+      "In progress": 0,
+      Blocked: 0,
+      "In review": 0,
+      "Verified built": 0,
     });
   });
 
