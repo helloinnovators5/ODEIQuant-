@@ -1260,8 +1260,8 @@ function App() {
                 <strong>Configuration writes are locked</strong>
                 <p>
                   Environment metadata is read-only. MAC can submit sync requests for independent approval
-                  using opaque secret references, but the secret resolver and Vercel execution worker are
-                  not configured; no provider mutation occurs yet.
+                  using opaque secret references, but the secret resolver and Vercel execution worker are not
+                  configured; no provider mutation occurs yet.
                 </p>
               </div>
             </div>
