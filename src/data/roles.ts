@@ -20,7 +20,7 @@ export type Permission =
 
 export type DestinationId = "dashboard" | "modules" | "approvals" | "configuration" | "demo";
 
-export type KpiKey = "modules" | "checks" | "seams" | "exports" | "approvals" | "permissions" | "remaining";
+export type KpiKey = "modules" | "built" | "checks" | "seams" | "exports" | "approvals" | "permissions" | "remaining";
 
 export interface Destination {
   id: DestinationId;
@@ -132,7 +132,7 @@ export const USER_ROLES: readonly UserRole[] = Object.freeze([
         detail: "Secret values stay server-side; this console only collects change requests.",
       },
     ],
-    kpis: ["modules", "checks", "approvals", "permissions"],
+    kpis: ["modules", "built", "remaining", "checks", "approvals", "permissions"],
   },
   {
     id: "tenant_admin",
@@ -165,7 +165,7 @@ export const USER_ROLES: readonly UserRole[] = Object.freeze([
         detail: "Role assignment cannot exceed your own grants.",
       },
     ],
-    kpis: ["modules", "checks", "approvals", "seams"],
+    kpis: ["modules", "built", "remaining", "checks", "approvals", "seams"],
   },
   {
     id: "workspace_admin",
