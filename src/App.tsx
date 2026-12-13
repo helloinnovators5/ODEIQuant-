@@ -744,7 +744,9 @@ function App() {
                 <strong>{identityLabel}</strong>
                 <small>
               {identityState === "authenticated"
-                ? `${role.label} · server-assigned permissions`
+                ? serverPermissionKeys
+                  ? `${role.label} · server-assigned permissions`
+                  : "Loading server permissions"
                 : `${role.label} · UI preview only`}
             </small>
               </div>
@@ -771,7 +773,7 @@ function App() {
           <div className="topbar-right">
             {identityState === "authenticated" ? (
               <span className="server-role-label" title="Server-assigned role">
-                {role.label}
+                {serverPermissionKeys ? role.label : "Loading permissions"}
               </span>
             ) : (
               <label className="role-switcher">
