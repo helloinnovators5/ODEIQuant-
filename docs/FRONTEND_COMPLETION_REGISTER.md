@@ -1,6 +1,6 @@
 # ODEI Quant — Whole-Frontend Completion Register
 
-**Baseline:** `main` at `6809b7a8aee08565f7647ed78a456f5bd0440a53` (13 December 2026)  
+**Baseline:** `main` at `4b71793adf391631a62c412b548cd906bd10e6b0` (13 December 2026)  
 **Scope:** the complete Vite/React/TypeScript frontend, including every OQ-01–OQ-24 screen and the MAC/MAD control-plane surfaces.  
 **Purpose:** an evidence-based work register. This document does not mark a feature complete merely because a screen, route, button, mock, or API contract exists.
 
@@ -107,3 +107,13 @@ This checkpoint supersedes earlier baseline dates or CI evidence where they diff
 
 ### Evidence rule
 The successful CI checks above validate the repository's configured automated checks only. They do not establish production identity configuration, live tenant isolation, provider connectivity, Vercel project linkage, browser accessibility, Vercel sync execution, demo fixture seeding, or production readiness. Keep those gates open until independently verified.
+
+
+## Continuation checkpoint — PR #206 merged
+
+- Main now includes PR #206 at merge commit `4b71793adf391631a62c412b548cd906bd10e6b0`: protected deep links are preserved while the server-managed session identity and authoritative permission snapshot restore.
+- PR Vite CI [run 49155982263](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49155982263) passed.
+- PR CodeQL [run 49155982261](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49155982261) passed.
+- Post-merge main Vite CI [run 49156579762](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49156579762) and CodeQL [run 49156579812](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49156579812) were started and were still in progress at the time of this checkpoint. Their outcomes must be recorded after completion.
+- This route-restoration fix does not close FE-01/FE-02: live OIDC deployment, workspace-scoped grant resolution, revoked-membership handling and tenant-isolation acceptance remain open.
+- The frontend remains not fully accepted: real-browser, accessibility, responsive, deployed identity, provider integration, Vercel execution and isolated demo-fixture gates remain open as listed above.
