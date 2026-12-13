@@ -1,7 +1,13 @@
 import type { ChangeRequestSummary } from "../lib/adminApi";
 import type { ModuleReportIndex } from "../lib/moduleReports";
 import { modules } from "../data/modules";
-import { DESTINATIONS, type Destination, type DestinationId, type KpiKey, type UserRole } from "../data/roles";
+import {
+  DESTINATIONS,
+  type Destination,
+  type DestinationId,
+  type KpiKey,
+  type UserRole,
+} from "../data/roles";
 
 interface RoleDashboardProps {
   role: UserRole;
