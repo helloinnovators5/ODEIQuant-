@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildAppRoute, parseAppRoute } from "./routes";
+import { buildAppRoute, parseAppRoute, shouldDeferRouteAuthorization } from "./routes";
 
 describe("frontend hash routes", () => {
   it("parses top-level destinations", () => {
@@ -22,4 +22,13 @@ describe("frontend hash routes", () => {
     expect(buildAppRoute("modules", "OQ-99")).toBe("#/modules");
     expect(buildAppRoute("dashboard")).toBe("#/dashboard");
   });
+  it("defers protected-route decisions until authentication and permissions are restored", () => {
+    expect(shouldDeferRouteAuthorization("checking", null)).toBe(true);
+    expect(shouldDeferRouteAuthorization("authenticated", null)).toBe(true);
+    expect(shouldDeferRouteAuthorization("authenticated", [])).toBe(false);
+    expect(shouldDeferRouteAuthorization("signed-out", null)).toBe(false);
+    expect(shouldDeferRouteAuthorization("unconfigured", null)).toBe(false);
+    expect(shouldDeferRouteAuthorization("error", null)).toBe(false);
+  });
+
 });
