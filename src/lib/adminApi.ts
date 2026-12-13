@@ -207,3 +207,66 @@ export const requestDemoDataOperation = (request: DemoDataOperationRequest, idem
     body: JSON.stringify(request),
   });
 };
+
+const CHANGE_REQUEST_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export interface CreateChangeRequestInput {
+  operation: string;
+  targetReference: string;
+  changeReason: string;
+  payload: Record<string, unknown>;
+}
+
+/** Submit a governed change request; the server remains authoritative for identity and policy. */
+export async function createChangeRequest(input: CreateChangeRequestInput): Promise<void> {
+  if (!/^[a-z][a-z0-9._:-]{1,127}$/.test(input.operation)) {
+    throw new Error("Use a valid operation identifier.");
+  }
+  if (!input.targetReference.trim() || input.targetReference.length > 500) {
+    throw new Error("A valid target reference is required.");
+  }
+  if (input.changeReason.trim().length < 10 || input.changeReason.length > 500) {
+    throw new Error("A change reason of 10 to 500 characters is required.");
+  }
+  if (!input.payload || typeof input.payload !== "object" || Array.isArray(input.payload)) {
+    throw new Error("The request payload must be a JSON object.");
+  }
+  const idempotencyKey = globalThis.crypto?.randomUUID?.();
+  if (!idempotencyKey) throw new Error("A secure idempotency key could not be generated in this browser.");
+  await apiRequest("/v1/admin/change-requests", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Idempotency-Key": requireIdempotencyKey(idempotencyKey),
+    },
+    body: JSON.stringify({ ...input, idempotencyKey }),
+  });
+}
+
+/** Record an independent approval/rejection decision through the audited server route. */
+export async function decideChangeRequest(
+  requestId: string,
+  decision: "approved" | "rejected",
+  reason: string,
+): Promise<void> {
+  if (!CHANGE_REQUEST_UUID.test(requestId)) throw new Error("The change-request identifier is invalid.");
+  if (!reason.trim() || reason.length > 500)
+    throw new Error("A decision reason is required (maximum 500 characters).");
+  await apiRequest(`/v1/admin/change-requests/${requestId}/decision`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ decision, reason }),
+  });
+}
+
+/** Cancel a request through the server-side requester/ownership policy. */
+export async function cancelChangeRequest(requestId: string, reason: string): Promise<void> {
+  if (!CHANGE_REQUEST_UUID.test(requestId)) throw new Error("The change-request identifier is invalid.");
+  if (!reason.trim() || reason.length > 500)
+    throw new Error("A cancellation reason is required (maximum 500 characters).");
+  await apiRequest(`/v1/admin/change-requests/${requestId}/cancel`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ reason }),
+  });
+}
