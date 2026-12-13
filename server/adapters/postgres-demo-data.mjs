@@ -42,7 +42,7 @@ function validateOperationInput(input) {
   ) {
     throw new DemoDataOperationError(400, "BAD_REQUEST", "A valid idempotency key is required.");
   }
-  if (input.action === "remove" && input.confirmation !== "REMOVE " + input.datasetId) {
+  if (input.action === "remove" && input.confirmation !== `REMOVE ${input.datasetId}`) {
     throw new DemoDataOperationError(400, "CONFIRMATION_REQUIRED", "Dataset removal requires the exact confirmation phrase.");
   }
   return {
@@ -189,8 +189,8 @@ export function createPostgresDemoDataRegistry(pool) {
 
         await insertPostgresAuditEvent(client, {
           actorId: request.actorId,
-          action: "admin.demo_data.operation." + request.action,
-          targetReference: "demo-dataset:" + request.datasetId,
+          action: `admin.demo_data.operation.${request.action}`,
+          targetReference: `demo-dataset:${request.datasetId}`,
           outcome: "success",
           requestId: request.requestId,
           metadata: {
