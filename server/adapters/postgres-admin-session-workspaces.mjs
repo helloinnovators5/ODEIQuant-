@@ -47,7 +47,11 @@ export function createPostgresAdminSessionWorkspaceService(pool) {
         await client.query("BEGIN");
         const sessionResult = await client.query(
           `SELECT session.id,
-                  membership.role_key AS selected_workspace_role
+                  CASE
+                    WHEN tenant.id IS NOT NULL AND workspace.id IS NOT NULL
+                    THEN membership.role_key
+                    ELSE NULL
+                  END AS selected_workspace_role
              FROM control_plane.admin_sessions AS session
              INNER JOIN control_plane.admin_users AS admin
                ON admin.id = session.admin_user_id
