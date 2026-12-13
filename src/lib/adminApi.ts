@@ -113,8 +113,7 @@ export interface WorkspaceDiscoverySnapshot {
   hasMore: boolean;
 }
 
-export const getAdminWorkspaces = () =>
-  apiRequest<WorkspaceDiscoverySnapshot>("/v1/auth/workspaces");
+export const getAdminWorkspaces = () => apiRequest<WorkspaceDiscoverySnapshot>("/v1/auth/workspaces");
 
 export interface ChangeRequestSummary {
   id: string;
