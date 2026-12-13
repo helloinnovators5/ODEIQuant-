@@ -10,6 +10,10 @@ import App from "./App";
 const sidebarNav = () => within(screen.getByRole("navigation", { name: "Main navigation" }));
 const bottomNav = () => within(screen.getByRole("navigation", { name: "Primary" }));
 
+afterEach(() => {
+  window.history.replaceState(null, "", "/");
+});
+
 /**
  * These tests pin the honest-baseline behaviour of the MAD/MAC shell: with no
  * identity provider configured the UI must stay in local, unverified mode, must
