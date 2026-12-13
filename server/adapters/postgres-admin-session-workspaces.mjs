@@ -78,10 +78,11 @@ export function createPostgresAdminSessionWorkspaceService(pool) {
               AND workspace.state = 'active'
             WHERE membership.admin_user_id = $1
               AND membership.state = 'active'
-            ORDER BY lower(tenant.display_name), lower(workspace.display_name), workspace.id
+              AND ($2::uuid IS NULL OR workspace.id > $2::uuid)
+            ORDER BY workspace.id
             LIMIT 101
             FOR SHARE OF membership, tenant, workspace`,
-          [actorId],
+          [actorId, cursor ?? null],
         );
         const roles = new Set([
           "tenant_owner",
@@ -114,7 +115,11 @@ export function createPostgresAdminSessionWorkspaceService(pool) {
           });
         });
         await client.query("COMMIT");
-        return Object.freeze({ items: Object.freeze(items), hasMore });
+        return Object.freeze({
+          items: Object.freeze(items),
+          hasMore,
+          nextCursor: hasMore ? items.at(-1)?.workspaceId ?? null : null,
+        });
       } catch {
         try {
           await client?.query("ROLLBACK");
