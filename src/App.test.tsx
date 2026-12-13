@@ -178,7 +178,9 @@ describe("App shell", () => {
 
     expect(screen.getByText("Implementation evidence unavailable")).toBeInTheDocument();
     expect(
-      screen.getByText(/Sign in with an administrator session to load server-backed implementation evidence/i),
+      screen.getByText(
+        /Sign in with an administrator session to load server-backed implementation evidence/i,
+      ),
     ).toBeInTheDocument();
     expect(screen.queryByText("Loading implementation evidence")).not.toBeInTheDocument();
   });
