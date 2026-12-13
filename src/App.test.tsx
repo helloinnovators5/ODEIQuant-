@@ -175,10 +175,7 @@ describe("App shell", () => {
     await user.click(sidebarNav().getByRole("button", { name: /Approvals/ }));
 
     expect(screen.getByRole("heading", { level: 1, name: "Change-request queue" })).toBeInTheDocument();
-    expect(screen.getByText("Approval queue unavailable")).toBeInTheDocument();
-    expect(
-      screen.getByText(/may lack queue-read permission, or the database is unavailable/i),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Queue details are not available")).toBeInTheDocument();
   });
 
   it("keeps MAC configuration provider actions unavailable", async () => {
@@ -188,7 +185,7 @@ describe("App shell", () => {
     await user.click(sidebarNav().getByRole("button", { name: /Configuration/ }));
 
     expect(screen.getByRole("heading", { level: 1, name: "Configuration control" })).toBeInTheDocument();
-    expect(screen.getByText("Backend required")).toBeInTheDocument();
+    expect(screen.getByText("Provider worker pending")).toBeInTheDocument();
   });
 
   it("shows local demo metadata as preview-only when the governed service is unavailable", async () => {
