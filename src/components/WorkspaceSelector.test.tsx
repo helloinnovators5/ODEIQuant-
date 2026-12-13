@@ -54,6 +54,26 @@ describe("WorkspaceSelector", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Workspace selection was confirmed by the server.");
   });
 
+  it("restores the server-selected workspace role from the first discovery response", async () => {
+    const onRoleChanged = vi.fn();
+    vi.mocked(getAdminWorkspaces).mockResolvedValue({
+      items: [workspace],
+      selectedWorkspaceId: workspace.workspaceId,
+      selectedWorkspaceRole: workspace.role,
+      hasMore: false,
+      nextCursor: null,
+    });
+    render(
+      <WorkspaceSelector
+        authenticated
+        onSelected={vi.fn()}
+        onRoleChanged={onRoleChanged}
+      />,
+    );
+    await screen.findByRole("combobox", { name: "Select workspace" });
+    await waitFor(() => expect(onRoleChanged).toHaveBeenCalledWith(workspace.role));
+  });
+
   it("loads additional workspace pages without duplicating existing memberships", async () => {
     const user = userEvent.setup();
     const nextWorkspace = {
