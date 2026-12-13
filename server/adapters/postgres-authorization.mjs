@@ -53,7 +53,7 @@ export function createPostgresAuthorizer(pool) {
       typeof subject !== "string" ||
       subject.length < 1 ||
       subject.length > 255 ||
-      /[\\u0000-\\u001f\\u007f]/.test(subject)
+      /[\u0000-\u001f\u007f]/.test(subject)
     ) {
       return Object.freeze([]);
     }
