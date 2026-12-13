@@ -74,50 +74,50 @@ export function ApprovalQueue({
     <div className="approval-workflows">
       {canCreate && (
         <div className="panel">
-          <div className="panel-heading">
-            <div>
-              <h2>Submit a governed change request</h2>
-              <p>Requests are recorded for independent review. Submission never executes the operation.</p>
-            </div>
-        </div>
-        <div className="form-grid">
-          <label>
-            Operation identifier
-            <input value={operation} onChange={(event) => setOperation(event.target.value)} maxLength={128} />
-          </label>
-          <label>
-            Target reference
-            <input
-              value={targetReference}
-              onChange={(event) => setTargetReference(event.target.value)}
-              maxLength={500}
-            />
-          </label>
-          <label className="form-field-wide">
-            Change reason
-            <textarea
-              value={changeReason}
-              onChange={(event) => setChangeReason(event.target.value)}
-              minLength={10}
-              maxLength={500}
-              rows={2}
-            />
-          </label>
-          <label className="form-field-wide">
-            Non-secret request payload (JSON)
-            <textarea
-              value={payloadText}
-              onChange={(event) => setPayloadText(event.target.value)}
-              rows={4}
-              spellCheck={false}
-            />
-          </label>
-        </div>
-        <div className="panel-actions">
-          <button type="button" className="primary-button" onClick={requestChange} disabled={busy !== null}>
-            {busy === "create" ? "Submitting…" : "Submit for approval"}
-          </button>
-        </div>
+            <div className="panel-heading">
+              <div>
+                <h2>Submit a governed change request</h2>
+                <p>Requests are recorded for independent review. Submission never executes the operation.</p>
+              </div>
+          </div>
+          <div className="form-grid">
+            <label>
+              Operation identifier
+              <input value={operation} onChange={(event) => setOperation(event.target.value)} maxLength={128} />
+            </label>
+            <label>
+              Target reference
+              <input
+                value={targetReference}
+                onChange={(event) => setTargetReference(event.target.value)}
+                maxLength={500}
+              />
+            </label>
+            <label className="form-field-wide">
+              Change reason
+              <textarea
+                value={changeReason}
+                onChange={(event) => setChangeReason(event.target.value)}
+                minLength={10}
+                maxLength={500}
+                rows={2}
+              />
+            </label>
+            <label className="form-field-wide">
+              Non-secret request payload (JSON)
+              <textarea
+                value={payloadText}
+                onChange={(event) => setPayloadText(event.target.value)}
+                rows={4}
+                spellCheck={false}
+              />
+            </label>
+          </div>
+          <div className="panel-actions">
+            <button type="button" className="primary-button" onClick={requestChange} disabled={busy !== null}>
+              {busy === "create" ? "Submitting…" : "Submit for approval"}
+            </button>
+          </div>
         </div>
       )}
 
@@ -209,7 +209,9 @@ export function ApprovalQueue({
                                 Cancel
                               </button>
                             )}
-                            {!canDecide && !canCancel && <span>Read-only: no decision or cancellation grant.</span>}
+                            {!canDecide && !canCancel && (
+                            <span>Read-only: no decision or cancellation grant.</span>
+                          )}
                           </div>
                         </div>
                       ) : (
