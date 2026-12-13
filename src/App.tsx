@@ -1471,7 +1471,7 @@ function App() {
                         <span className="subtle-tag">{demoDatasets.length} datasets</span>
                       </div>
                       {demoDatasets.length > 0 ? (
-                        <DemoDatasetTable rows={demoDatasets} />
+                        <DemoDatasetTable rows={demoDatasets} previewOnly={!demoDataSnapshot} />
                       ) : (
                         <div className="empty-state compact">
                           <strong>No synthetic datasets registered</strong>
@@ -1641,7 +1641,7 @@ function ApprovalQueueTable({ rows }: { rows: ChangeRequestSummary[] }) {
             <th>REQUEST</th>
             <th>OPERATION</th>
             <th>TARGET</th>
-            <th>STATE</th>
+            <th>STATE / SOURCE</th>
             <th>APPROVALS</th>
           </tr>
         </thead>
@@ -1654,7 +1654,7 @@ function ApprovalQueueTable({ rows }: { rows: ChangeRequestSummary[] }) {
               </td>
               <td>{item.operation}</td>
               <td>{item.targetReference}</td>
-              <td>{item.state}</td>
+              <td>{previewOnly ? "Preview only" : item.state}</td>
               <td>{item.approvalCount}</td>
             </tr>
           ))}
@@ -1694,7 +1694,13 @@ function EnvironmentTable({ rows }: { rows: EnvironmentVariableMetadata[] }) {
     </div>
   );
 }
-function DemoDatasetTable({ rows }: { rows: ReadonlyArray<DemoDataSnapshot["datasets"][number]> }) {
+function DemoDatasetTable({
+  rows,
+  previewOnly,
+}: {
+  rows: ReadonlyArray<DemoDataSnapshot["datasets"][number]>;
+  previewOnly: boolean;
+}) {
   return (
     <div className="table-scroll">
       <table>
@@ -1712,7 +1718,7 @@ function DemoDatasetTable({ rows }: { rows: ReadonlyArray<DemoDataSnapshot["data
               <td>
                 <span className="module-id">{item.id}</span>
               </td>
-              <td>{item.scopeId}</td>
+              <td>{previewOnly ? "Local bundle" : item.scopeId}</td>
               <td>Synthetic</td>
               <td>{item.state}</td>
             </tr>
