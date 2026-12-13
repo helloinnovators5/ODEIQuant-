@@ -817,10 +817,10 @@ function App() {
                   {activeModules.filter((item) => item.status === "Not started").length} not started
                 </strong>
                 <p>
-                  All 24 modules are catalogued, but a catalogue entry is not an active implementation. Delivery
-                  status remains evidence-based: integration, security review and acceptance evidence are required
-                  before a module can be marked verified built. Open any module to inspect its engine, runtime
-                  self-check and provider seams.
+                  All 24 modules are catalogued, but a catalogue entry is not an active implementation.
+                  Delivery status remains evidence-based: integration, security review and acceptance evidence
+                  are required before a module can be marked verified built. Open any module to inspect its
+                  engine, runtime self-check and provider seams.
                 </p>
               </div>
             </div>
