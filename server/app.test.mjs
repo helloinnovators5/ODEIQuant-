@@ -1353,7 +1353,12 @@ describe("administrative HTTP foundation", () => {
   });
 
   it("requires an authenticated session for workspace discovery", async () => {
-    const listWorkspaces = vi.fn(async () => ({ items: [], selectedWorkspaceId: null, hasMore: false, nextCursor: null }));
+    const listWorkspaces = vi.fn(async () => ({
+      items: [],
+      selectedWorkspaceId: null,
+      hasMore: false,
+      nextCursor: null,
+    }));
     await start({
       sessionSecurity: {
         authenticate: async () => null,
