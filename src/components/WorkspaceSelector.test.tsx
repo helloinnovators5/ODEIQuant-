@@ -31,6 +31,7 @@ describe("WorkspaceSelector", () => {
       items: [workspace],
       selectedWorkspaceId: null,
       hasMore: false,
+      nextCursor: null,
     });
     vi.mocked(selectAdminWorkspace).mockResolvedValue({
       tenantId: workspace.tenantId,
@@ -48,6 +49,41 @@ describe("WorkspaceSelector", () => {
     expect(onSelected).toHaveBeenCalledOnce();
     expect(selector).toHaveValue(workspace.workspaceId);
     expect(screen.getByRole("status")).toHaveTextContent("Workspace selection was confirmed by the server.");
+  });
+
+  it("loads additional workspace pages without duplicating existing memberships", async () => {
+    const user = userEvent.setup();
+    const nextWorkspace = {
+      ...workspace,
+      workspaceId: "00000000-0000-4000-8000-000000000024",
+      workspaceName: "Execution Workspace",
+      membershipId: "00000000-0000-4000-8000-000000000025",
+    };
+    vi.mocked(getAdminWorkspaces)
+      .mockResolvedValueOnce({
+        items: [workspace],
+        selectedWorkspaceId: null,
+        hasMore: true,
+        nextCursor: workspace.workspaceId,
+      })
+      .mockResolvedValueOnce({
+        items: [workspace, nextWorkspace],
+        selectedWorkspaceId: null,
+        hasMore: false,
+        nextCursor: null,
+      });
+
+    render(<WorkspaceSelector authenticated onSelected={vi.fn()} />);
+    const selector = await screen.findByRole("combobox", { name: "Select workspace" });
+    await user.click(screen.getByRole("button", { name: "Load more workspaces" }));
+
+    await waitFor(() =>
+      expect(getAdminWorkspaces).toHaveBeenNthCalledWith(2, workspace.workspaceId),
+    );
+    expect(screen.getByRole("option", { name: /Execution Workspace/ })).toBeInTheDocument();
+    expect(screen.getAllByRole("option", { name: /Research Workspace/ })).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Load more workspaces" })).not.toBeInTheDocument();
+    expect(selector).toBeInTheDocument();
   });
 
   it("does not query memberships before authentication", () => {
@@ -71,6 +107,7 @@ describe("WorkspaceSelector", () => {
       items: [workspace],
       selectedWorkspaceId: null,
       hasMore: false,
+      nextCursor: null,
     });
     vi.mocked(selectAdminWorkspace).mockRejectedValue(new Error("Workspace access denied."));
     render(<WorkspaceSelector authenticated onSelected={vi.fn()} />);
