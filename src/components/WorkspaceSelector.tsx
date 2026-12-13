@@ -11,6 +11,7 @@ export function WorkspaceSelector({ authenticated, onSelected }: WorkspaceSelect
   const [snapshot, setSnapshot] = useState<WorkspaceDiscoverySnapshot | null>(null);
   const [loading, setLoading] = useState(false);
   const [selecting, setSelecting] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
@@ -44,6 +45,32 @@ export function WorkspaceSelector({ authenticated, onSelected }: WorkspaceSelect
       active = false;
     };
   }, [authenticated]);
+
+  async function loadMore() {
+    if (!snapshot?.nextCursor || loadingMore || selecting) return;
+    setLoadingMore(true);
+    setError("");
+    try {
+      const nextPage = await getAdminWorkspaces(snapshot.nextCursor);
+      setSnapshot((current) => {
+        if (!current) return nextPage;
+        const knownIds = new Set(current.items.map((item) => item.workspaceId));
+        const items = [
+          ...current.items,
+          ...nextPage.items.filter((item) => !knownIds.has(item.workspaceId)),
+        ];
+        return {
+          ...nextPage,
+          items,
+          selectedWorkspaceId: nextPage.selectedWorkspaceId ?? current.selectedWorkspaceId,
+        };
+      });
+    } catch {
+      setError("More workspace memberships could not be loaded. Retry to continue.");
+    } finally {
+      setLoadingMore(false);
+    }
+  }
 
   async function handleSelection(workspaceId: string) {
     if (!workspaceId || workspaceId === snapshot?.selectedWorkspaceId) return;
@@ -107,11 +134,15 @@ export function WorkspaceSelector({ authenticated, onSelected }: WorkspaceSelect
             </select>
             {selecting && <span className="workspace-selecting">Saving…</span>}
           </label>
-          {snapshot.hasMore && (
-            <p className="workspace-hint" role="status">
-              More than 100 memberships exist. This list shows the first 100; request paged access from an
-              administrator.
-            </p>
+          {snapshot.hasMore && snapshot.nextCursor && (
+            <button
+              type="button"
+              className="workspace-load-more"
+              onClick={() => void loadMore()}
+              disabled={loadingMore || selecting}
+            >
+              {loadingMore ? "Loading workspaces…" : "Load more workspaces"}
+            </button>
           )}
           {message && (
             <p className="workspace-hint" role="status">
