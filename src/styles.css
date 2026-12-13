@@ -371,3 +371,7 @@
   .page-content .configuration-sync-grid{grid-template-columns:1fr}
   .page-content .configuration-sync-grid .configuration-sync-reason{grid-column:auto}
 }
+
+
+.server-role-label{display:inline-flex;align-items:center;max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:1px solid #315b4f;border-radius:6px;background:#142a25;color:#a5dfc8;padding:7px 9px;font-size:10px;font-weight:700}
+@media(max-width:680px){.server-role-label{max-width:120px;padding:6px 7px;font-size:9px}}
