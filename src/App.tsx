@@ -1402,12 +1402,16 @@ function App() {
                         </div>
                       )}
                       {(canManageConfiguration ||
-                        (canSyncConfiguration && environmentVariables !== null && environmentVariables.length > 0)) && (
+                        (canSyncConfiguration &&
+                          environmentVariables !== null &&
+                          environmentVariables.length > 0)) && (
                         <div className="configuration-sync-panel">
                           {canManageConfiguration && (
                             <ConfigurationVariableRequest onSubmitted={refreshAdminData} />
                           )}
-                          {canSyncConfiguration && environmentVariables !== null && environmentVariables.length > 0 && (
+                          {canSyncConfiguration &&
+                            environmentVariables !== null &&
+                            environmentVariables.length > 0 && (
                             <ConfigurationSyncRequest
                               rows={environmentVariables}
                               onSubmitted={refreshAdminData}
