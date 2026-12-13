@@ -223,7 +223,6 @@ export function createIdentityClient(configuration: IdentityConfiguration, brows
   };
 }
 
-
 export interface ServerSessionStatus {
   authenticated: boolean;
   loginAvailable: boolean;
