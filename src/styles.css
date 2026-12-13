@@ -330,7 +330,6 @@
 .page-content .demo-data-controls .demo-control-reason textarea{resize:vertical;line-height:1.6}
 .page-content .demo-data-controls .demo-control-actions{display:flex;flex-wrap:wrap;gap:8px}
 .page-content .demo-data-controls .demo-control-actions button,.page-content .demo-data-controls .demo-remove-control button{border:1px solid #354967;border-radius:6px;background:#1a2a43;color:#cbd9ed;padding:8px 11px;font-size:10px;font-weight:700;cursor:pointer}
-.page-content .demo-data-controls .demo-control-actions button:hover:not(:disabled),.page-content .demo-data-controls .demo-remove-control button:hover:not(:disabled){border-color:#6b9cff;background:#223957}
 .page-content .demo-data-controls .demo-control-actions button:disabled,.page-content .demo-data-controls .demo-remove-control button:disabled{opacity:.45;cursor:not-allowed}
 .page-content .demo-data-controls .demo-remove-control{display:flex;gap:7px;min-width:230px}
 .page-content .demo-data-controls .demo-remove-control input{flex:1}
@@ -340,6 +339,7 @@
 .page-content .demo-data-controls td{white-space:normal;overflow-wrap:anywhere}
 .page-content .demo-data-controls td:first-child{min-width:175px}
 .page-content .demo-data-controls td:first-child small{display:block;margin-top:5px;color:#71829b;font-size:9px}
+.page-content .demo-data-controls .demo-control-actions button:hover:not(:disabled),.page-content .demo-data-controls .demo-remove-control button:hover:not(:disabled){border-color:#6b9cff;background:#223957}
 @media(max-width:680px){
   .page-content .demo-data-controls .demo-remove-control{min-width:200px;flex-wrap:wrap}
   .page-content .demo-data-controls .demo-remove-control button{width:100%}
