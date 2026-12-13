@@ -382,9 +382,9 @@
 #configuration-variable-request .configuration-variable-grid label{display:grid;gap:6px;color:#93a5bd;font-size:10px;font-weight:700}
 #configuration-variable-request .configuration-variable-grid input,#configuration-variable-request .configuration-variable-grid select,#configuration-variable-request .configuration-variable-grid textarea{width:100%;min-width:0;border:1px solid #2a3951;border-radius:7px;background:#111b2c;color:#dce5f2;padding:10px 11px;font:inherit;font-size:11px}
 #configuration-variable-request .configuration-variable-grid textarea{resize:vertical;line-height:1.6}
-#configuration-variable-request .configuration-variable-grid .configuration-variable-secret,#configuration-variable-request .configuration-variable-grid .configuration-variable-reason{grid-column:1/-1}
 #configuration-variable-request .notice-error{border-color:#704047;background:#2b1c25;color:#f1b6bb}
 #configuration-variable-request .notice-success{border-color:#285c50;background:#142a2a;color:#a5dfc8}
+#configuration-variable-request .configuration-variable-grid .configuration-variable-secret,#configuration-variable-request .configuration-variable-grid .configuration-variable-reason{grid-column:1/-1}
 @media(max-width:680px){
   #configuration-variable-request#configuration-variable-request .configuration-variable-grid{grid-template-columns:1fr}
   #configuration-variable-request#configuration-variable-request .configuration-variable-grid .configuration-variable-secret,#configuration-variable-request#configuration-variable-request .configuration-variable-grid .configuration-variable-reason{grid-column:auto}
