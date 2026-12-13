@@ -1,0 +1,81 @@
+# ODEI Quant — Whole-Frontend Completion Register
+
+**Baseline:** `main` at `41b9465b735bbb7441a5bc2e375f8e34011d78f6`  
+**Scope:** the complete Vite/React/TypeScript frontend, including every OQ-01–OQ-24 screen and the MAC/MAD control-plane surfaces.  
+**Purpose:** an evidence-based work register. This document does not mark a feature complete merely because a screen, route, button, mock, or API contract exists.
+
+## Current verified frontend foundations
+
+| Surface | Verified repository evidence | State |
+|---|---|---|
+| Application shell | Vite, React and TypeScript app; five primary destinations | Implemented |
+| Responsive navigation | Sidebar rail/drawer, mobile bottom navigation, persisted collapse preference | Implemented; browser/device QA still required |
+| Routing | Validated hash routes, direct module links, history and role-aware redirects | Implemented |
+| Module registry | All 24 OQ entries, filtering/status views and module drill-down | Implemented as frontend surface |
+| Module screens | OQ-01 through OQ-24 share evidence and workbench presentation | Screens implemented; module acceptance remains separate |
+| Workbenches | Deterministic request interface, validation, abort-on-unmount and stale-result protection | Frontend lifecycle implemented; engine/provider capability must be evidenced per module |
+| MAD | Delivery overview, totals/status presentation and health surface | UI implemented; authoritative values require authenticated API |
+| MAC | Approval queue, configuration inventory and demo-data surfaces | UI implemented; governed writes depend on server operations |
+| OIDC | Authorization-code flow, PKCE-capable OIDC client configuration, in-memory token store and bearer-token provider | Client foundation implemented; live provider/session acceptance required |
+| Role/workspace UI | Role preview explicitly labelled as local-only; workspace selector explicitly marked disconnected | Honest preview state; server membership/workspace integration outstanding |
+| Demo-data preview | Local bundle is explicitly labelled preview-only when no server snapshot exists | Implemented safeguard; lifecycle mutations outstanding |
+| Tests | Vitest/component tests for shell, routes, role menus, navigation, workbench lifecycle and summary logic | Automated unit/component coverage exists; full browser acceptance outstanding |
+
+## End-to-end integration gates
+
+The following are not to be represented as operational until the corresponding server behavior exists, is reachable from the deployed frontend, and passes end-to-end tests.
+
+| ID | Frontend capability | Current evidence / limitation | Completion gate |
+|---|---|---|---|
+| FE-01 | OIDC sign-in and callback | OIDC client exists; environment settings and live identity-provider configuration are deployment-dependent | Complete sign-in, callback, expired-session, sign-out and refresh tests against the configured issuer |
+| FE-02 | Server-authoritative identity and roles | Local role selector is explicitly a UI preview | Resolve membership and permissions from authenticated server claims/API; test forbidden routes and API calls |
+| FE-03 | Workspace/tenant selection | Workspace selector is explicitly NOT CONNECTED | Add authenticated workspace discovery/selection and enforce tenant scope on every request |
+| FE-04 | MAD authoritative dashboard | Frontend validates API totals and the 24-module registry | Verify all displayed totals/statuses against persisted registry and ensure unavailable data never falls back to a misleading success state |
+| FE-05 | Module evidence | Read-only module reports and per-module self-checks exist | Render all report states accurately; link evidence to exact build/test/provider results; distinguish local deterministic checks from production integration |
+| FE-06 | Module workbench | Shared UI calls the workbench API | Verify each of 24 request/response schemas, loading/error/empty states, cancellation and numerical correctness; never label local output as live provider data |
+| FE-07 | MAC environment inventory | Metadata read endpoint exists; values are not exposed | Verify scope filtering, secret-reference masking, target persistence and safe empty/unavailable states |
+| FE-08 | Vercel environment sync | Sync-request endpoint is contract-only; target mappings/worker are not implemented | Implement server-side allowlisted target mapping, approval, idempotency, audit, worker execution and deployment verification; then expose request/status UX |
+| FE-09 | MAC approval lifecycle | Queue read exists; mutation policy is server-authoritative | Implement request detail and decision operations server-side with separation of duties, CSRF, audit and idempotency; then integrate UI |
+| FE-10 | Demo-data lifecycle | Snapshot read exists; operation endpoint is contract-only | Implement isolated synthetic-only enable/disable/show/hide/seed/reset/remove operations with approvals, audit and status polling; then integrate controls |
+| FE-11 | Health/readiness | Public liveness and readiness probes are displayed | Validate real deployment probes, dependency degradation, timeout, retry and recovery states |
+| FE-12 | Accessibility | Semantic roles and accessible labels are covered in component tests | Run axe/WCAG review, keyboard-only workflows, focus management, contrast and screen-reader checks |
+| FE-13 | Responsive/browser QA | Responsive styles and mobile navigation tests exist | Run real-browser tests at supported breakpoints and browsers; verify overflow, dialogs, tables, forms and touch targets |
+| FE-14 | Security UX | Client avoids plaintext secrets and role UI is labelled preview | Verify no token/secret leakage, safe error messages, CSRF behavior, permission-denied states and session cleanup |
+| FE-15 | Performance/reliability | Request cancellation and stale-response guards exist in workbench | Measure production bundle, route load, API latency, repeated navigation, offline/reconnect and long-running request behavior |
+| FE-16 | Deployment configuration | Vite build-time public OIDC settings are documented in UI hints | Verify environment-specific build settings, redirect allowlists, CSP, asset paths and deployed smoke tests |
+
+## Whole-frontend acceptance checklist
+
+- [ ] Every primary destination works by mouse, keyboard and direct URL.
+- [ ] Every OQ-01–OQ-24 screen renders correct module identity, status, evidence, workbench fields and access state.
+- [ ] Every tab has a useful empty, loading, error and populated state where applicable.
+- [ ] Every interactive control either performs its documented action or is explicitly unavailable with a reason; no decorative/fake controls.
+- [ ] OIDC sign-in, callback, sign-out, expired session and unauthorized API response are tested against the real configured identity provider.
+- [ ] Server membership and tenant/workspace scope—not local role preview—control access.
+- [ ] MAD totals reconcile exactly with the authoritative module registry.
+- [ ] MAC inventory, approvals, environment sync and demo-data lifecycle reflect real server state and operation outcomes.
+- [ ] Secret values never enter browser responses, logs, URLs, analytics or rendered error messages.
+- [ ] All 24 workbench contracts have deterministic tests and provider-backed integration tests where providers are required.
+- [ ] Responsive, accessibility, cross-browser, security and performance acceptance suites pass.
+- [ ] Production deployment smoke tests pass and rollback behavior is documented.
+
+## Evidence and status rules
+
+1. A route or screen is **frontend implemented**, not an accepted module.
+2. A deterministic/local calculation is **local test evidence**, not live market/provider integration.
+3. A documented OpenAPI operation marked `contract-only` is **not implemented**; a frontend caller cannot make it operational.
+4. An unavailable API source must remain visibly unavailable; it must not be replaced with invented zeroes or a success state.
+5. A feature becomes **verified** only after implementation, automated tests, integration tests and recorded acceptance evidence all pass.
+6. Do not place secret values in Vite `VITE_*` variables; they are bundled into client assets.
+
+## Immediate execution sequence
+
+1. Run the complete existing frontend test/build/lint suite on the current main baseline and repair failures.
+2. Add real-browser route, tab, module, OIDC-state and responsive coverage.
+3. Complete the frontend states and API contract handling for every existing endpoint.
+4. Coordinate server-side implementation for FE-02, FE-03, FE-08, FE-09 and FE-10; these cannot be honestly completed by frontend-only code.
+5. Run the complete 24-module screen/workbench matrix and fix every discrepancy.
+6. Run accessibility, security, performance and deployed-environment acceptance.
+7. Update this register with exact PRs, test runs and deployment evidence; remove no gate without evidence.
+
+**Current conclusion:** the repository contains a substantial frontend foundation, but the whole frontend is not yet operationally complete. This register deliberately separates implemented presentation from outstanding end-to-end behavior so completion can be measured without omissions or false positives.
