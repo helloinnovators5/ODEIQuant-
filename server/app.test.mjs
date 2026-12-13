@@ -655,6 +655,7 @@ describe("administrative HTTP foundation", () => {
       authorize,
       sessionSecurity: { verifyMutationCsrf },
       changeRequestService: { createRequest },
+      allowedVercelTargets: ["prj_odeiquant_preview"],
     });
     const response = await fetch(`${baseUrl}/v1/admin/configuration/sync-requests`, {
       method: "POST",
