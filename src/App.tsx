@@ -3,6 +3,7 @@ import { ModuleScreen } from "./components/ModuleScreen";
 import { ApprovalQueue } from "./components/ApprovalQueue";
 import { DemoDataControls } from "./components/DemoDataControls";
 import { ConfigurationSyncRequest } from "./components/ConfigurationSyncRequest";
+import { ConfigurationVariableRequest } from "./components/ConfigurationVariableRequest";
 import { WorkspaceSelector } from "./components/WorkspaceSelector";
 import { RoleDashboard } from "./components/RoleDashboard";
 import { Tabs } from "./components/Tabs";
@@ -1301,11 +1302,11 @@ function App() {
             <div className="notice warning">
               <span className="notice-icon">!</span>
               <div>
-                <strong>Configuration writes are locked</strong>
+                <strong>Configuration changes require approval</strong>
                 <p>
-                  Environment metadata is read-only. MAC can submit sync requests for independent approval
-                  using opaque secret references, but the secret resolver and Vercel execution worker are not
-                  configured; no provider mutation occurs yet.
+                  MAC can register or update environment metadata through independent approval, and submit
+                  Vercel sync requests using opaque secret references. The secret resolver and Vercel
+                  execution worker are not configured; no provider mutation occurs yet.
                 </p>
               </div>
             </div>
@@ -1385,12 +1386,15 @@ function App() {
                           </p>
                         </div>
                       )}
-                      {environmentVariables && environmentVariables.length > 0 && (
+                      {environmentVariables !== null && (
                         <div className="configuration-sync-panel">
-                          <ConfigurationSyncRequest
-                            rows={environmentVariables}
-                            onSubmitted={refreshAdminData}
-                          />
+                          <ConfigurationVariableRequest onSubmitted={refreshAdminData} />
+                          {environmentVariables.length > 0 && (
+                            <ConfigurationSyncRequest
+                              rows={environmentVariables}
+                              onSubmitted={refreshAdminData}
+                            />
+                          )}
                         </div>
                       )}
                     </div>
