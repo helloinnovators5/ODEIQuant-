@@ -11,7 +11,7 @@ vi.mock("../lib/workbench", () => ({
 
 describe("Workbench request lifecycle", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
   });
 
   it("clears an earlier result while a new calculation is running", async () => {
@@ -26,8 +26,8 @@ describe("Workbench request lifecycle", () => {
     await user.click(screen.getByRole("button", { name: spec.action }));
     expect(screen.getByText("result")).toBeInTheDocument();
 
-    await user.clear(screen.getByRole("textbox", { name: "Event type" }));
-    await user.type(screen.getByRole("textbox", { name: "Event type" }), "order.updated");
+    await user.clear(screen.getByRole("textbox", { name: /Event type/ }));
+    await user.type(screen.getByRole("textbox", { name: /Event type/ }), "order.updated");
     expect(screen.queryByText("result")).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: spec.action }));
