@@ -24,6 +24,7 @@ import {
   type ModuleReportIndex,
 } from "./lib/moduleReports";
 import { getModuleSummary } from "./lib/moduleSummary";
+import { summarizeAcceptanceEvidence } from "./lib/moduleAcceptanceEvidence";
 import { summarizeConfiguration } from "./lib/configurationSummary";
 import {
   getAdminModules,
@@ -648,6 +649,10 @@ function App() {
     () => (moduleReports ? indexModuleReports(moduleReports.modules) : null),
     [moduleReports],
   );
+  const registryModulesById = useMemo(
+    () => (serverModules ? new Map(serverModules.map((item) => [item.id, item])) : null),
+    [serverModules],
+  );
   const openModule = openModuleId ? (activeModules.find((item) => item.id === openModuleId) ?? null) : null;
 
   const pageLabel =
@@ -988,7 +993,7 @@ function App() {
                           View full registry <span>→</span>
                         </button>
                       </div>
-                      <ModuleTable rows={activeModules} />
+                      <ModuleTable rows={activeModules} registryEvidence={registryModulesById} />
                     </div>
                   </>
                 ),
@@ -1147,6 +1152,7 @@ function App() {
                         rows={visibleModules}
                         showDivision
                         evidence={reportsById}
+                        registryEvidence={registryModulesById}
                         onOpen={(id) => navigateTo("modules", id)}
                       />
                     </div>
@@ -1772,11 +1778,13 @@ function ModuleTable({
   rows,
   showDivision = false,
   evidence = null,
+  registryEvidence = null,
   onOpen,
 }: {
   rows: typeof modules;
   showDivision?: boolean;
   evidence?: Map<string, ModuleReport> | null;
+  registryEvidence?: Map<string, AdminModule> | null;
   onOpen?: (id: string) => void;
 }) {
   return (
@@ -1788,6 +1796,7 @@ function ModuleTable({
             <th>RESPONSIBILITY</th>
             {showDivision && <th>DIVISION</th>}
             {evidence && <th>IMPLEMENTATION</th>}
+            {registryEvidence && <th>ACCEPTANCE EVIDENCE</th>}
             <th>DELIVERY STATUS</th>
             <th>WORKSTREAM</th>
             {onOpen && <th>EVIDENCE</th>}
@@ -1796,6 +1805,8 @@ function ModuleTable({
         <tbody>
           {rows.map((item) => {
             const report = evidence?.get(item.id) ?? null;
+            const registryRecord = registryEvidence?.get(item.id) ?? null;
+            const acceptanceEvidence = summarizeAcceptanceEvidence(registryRecord?.evidence);
             const selfCheckStatus = report?.selfCheck.status ?? "missing";
             const selfCheckLabel =
               selfCheckStatus === "pass"
@@ -1827,6 +1838,24 @@ function ModuleTable({
                       <span className="status-pill muted">
                         <i />
                         No report
+                      </span>
+                    )}
+                  </td>
+                )}
+                {registryEvidence && (
+                  <td>
+                    {registryRecord ? (
+                      <span
+                        className={`status-pill ${acceptanceEvidence.complete ? "green" : "muted"}`}
+                        aria-label={`${acceptanceEvidence.recorded} of ${acceptanceEvidence.required} required acceptance evidence types recorded`}
+                      >
+                        <i />
+                        {acceptanceEvidence.recorded}/{acceptanceEvidence.required} recorded
+                      </span>
+                    ) : (
+                      <span className="status-pill muted">
+                        <i />
+                        Unavailable
                       </span>
                     )}
                   </td>
