@@ -1,12 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import {
-  createServerSessionIdentityClient,
-  type ServerSessionStatus,
-} from "./identity";
+import { createServerSessionIdentityClient, type ServerSessionStatus } from "./identity";
 
 function sessionRequest(status: ServerSessionStatus) {
   const calls: Array<{ path: string; init?: RequestInit }> = [];
-  const request = async <T,>(path: string, init?: RequestInit): Promise<T> => {
+  const request = async <T>(path: string, init?: RequestInit): Promise<T> => {
     calls.push({ path, init });
     return (path === "/v1/auth/session" ? status : { ok: true }) as T;
   };
@@ -80,9 +77,7 @@ describe("server-managed identity client", () => {
 
     await client.signOut();
 
-    expect(calls).toEqual([
-      { path: "/v1/auth/logout", init: { method: "POST" } },
-    ]);
+    expect(calls).toEqual([{ path: "/v1/auth/logout", init: { method: "POST" } }]);
     expect(redirect).toHaveBeenCalledWith("/");
   });
 
