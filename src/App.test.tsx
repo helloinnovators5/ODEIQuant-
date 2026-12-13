@@ -37,6 +37,17 @@ describe("Client-side routes", () => {
     expect(window.location.hash).toBe("#/modules/OQ-07");
   });
 
+  it("redirects direct links to destinations outside the selected role preview", () => {
+    window.localStorage.setItem("odei.role", "workspace_viewer");
+    window.history.replaceState(null, "", "/#/approvals");
+
+    render(<App />);
+
+    expect(screen.getByRole("heading", { level: 1, name: "Platform overview" })).toBeInTheDocument();
+    expect(window.location.hash).toBe("#/dashboard");
+    window.localStorage.removeItem("odei.role");
+  });
+
   it("updates the URL for navigation and responds to browser history events", async () => {
     const user = userEvent.setup();
     render(<App />);
