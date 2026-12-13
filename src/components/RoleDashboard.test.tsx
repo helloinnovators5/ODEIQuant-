@@ -129,7 +129,7 @@ describe("RoleDashboard", () => {
   });
   it("uses the authenticated registry snapshot instead of the local baseline for delivery totals", () => {
     const authoritativeModules: AdminModule[] = modules.map((module, index) => ({
-      id: module.id,
+      id: module.id as AdminModule["id"],
       name: module.name,
       status: (index < 2
         ? "Verified built"
