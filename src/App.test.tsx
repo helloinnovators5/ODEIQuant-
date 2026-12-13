@@ -154,7 +154,7 @@ describe("App shell", () => {
     expect(screen.getByText("No modules match the current filters.")).toBeInTheDocument();
   });
 
-  it("keeps the approval queue read-only and unavailable", async () => {
+  it("keeps approval actions unavailable when the authenticated queue cannot be loaded", async () => {
     const user = userEvent.setup();
     render(<App />);
 
@@ -162,7 +162,7 @@ describe("App shell", () => {
 
     expect(screen.getByRole("heading", { level: 1, name: "Change-request queue" })).toBeInTheDocument();
     expect(screen.getByText("Approval queue unavailable")).toBeInTheDocument();
-    expect(screen.getByText(/does not approve, reject, cancel or execute requests/i)).toBeInTheDocument();
+    expect(screen.getByText(/may lack queue-read permission, or the database is unavailable/i)).toBeInTheDocument();
   });
 
   it("keeps MAC configuration writes locked", async () => {
