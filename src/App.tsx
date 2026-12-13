@@ -372,6 +372,7 @@ function App() {
       .then((user) => {
         if (!active) return;
         if (user) {
+          setWorkspaceRole(undefined);
           const email = user.profile.email;
           const preferredUsername = user.profile.preferred_username;
           const displayName = user.profile.name;
@@ -389,6 +390,7 @@ function App() {
           setIdentityLabel("Platform Admin");
           setIdentityState(identitySetup.client.loginAvailable ? "signed-out" : "unconfigured");
           setServerPermissionKeys(null);
+          setWorkspaceRole(null);
           setRole(readRole());
           setApiState("disconnected");
         }
@@ -397,6 +399,7 @@ function App() {
         if (!active) return;
         setIdentityState("error");
         setServerPermissionKeys(null);
+        setWorkspaceRole(null);
         setRole(readRole());
         setIdentityError("OIDC sign-in could not be completed. Check the identity provider configuration.");
         setApiState("disconnected");
