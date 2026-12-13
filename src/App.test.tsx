@@ -100,6 +100,18 @@ describe("App shell", () => {
     expect(screen.queryByText(/server-enforced/)).not.toBeInTheDocument();
   });
 
+  it("shows the full module status distribution and labels local baseline data", () => {
+    render(<App />);
+
+    const summary = screen.getByRole("region", { name: "Overall module status" });
+    expect(within(summary).getByText("Local baseline only")).toBeInTheDocument();
+    expect(within(summary).getAllByText("12")).toHaveLength(2);
+    expect(within(summary).getAllByText("0")).toHaveLength(3);
+    expect(within(summary).getByText("Blocked")).toBeInTheDocument();
+    expect(within(summary).getByText("In review")).toBeInTheDocument();
+    expect(within(summary).getByText("Verified built")).toBeInTheDocument();
+  });
+
   it("renders the MAD overview with zero verified modules", () => {
     render(<App />);
 
