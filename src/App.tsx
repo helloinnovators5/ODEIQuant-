@@ -189,10 +189,16 @@ function persistRole(id: string): void {
 }
 
 function App() {
-  const [route, setRoute] = useState(() => parseAppRoute(window.location.hash));
+  const [role, setRole] = useState<UserRole>(readRole);
+  const [route, setRoute] = useState(() => {
+    const candidate = parseAppRoute(window.location.hash);
+    const destination = destinationById(candidate.page);
+    return destination && role.permissions.includes(destination.permission)
+      ? candidate
+      : { page: "dashboard" as Page, moduleId: null };
+  });
   const page = route.page;
   const openModuleId = route.moduleId;
-  const [role, setRole] = useState<UserRole>(readRole);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarCollapsed);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("All statuses");
@@ -240,7 +246,12 @@ function App() {
 
   useEffect(() => {
     const syncRoute = () => {
-      const nextRoute = parseAppRoute(window.location.hash);
+      const candidate = parseAppRoute(window.location.hash);
+      const destination = destinationById(candidate.page);
+      const nextRoute =
+        destination && role.permissions.includes(destination.permission)
+          ? candidate
+          : { page: "dashboard" as Page, moduleId: null };
       setRoute(nextRoute);
       setActiveTab(PAGE_TAB_DEFAULTS[nextRoute.page]);
       const canonicalHash = buildAppRoute(nextRoute.page, nextRoute.moduleId);
@@ -261,7 +272,7 @@ function App() {
       window.removeEventListener("popstate", syncRoute);
       window.removeEventListener("hashchange", syncRoute);
     };
-  }, []);
+  }, [role]);
 
   useEffect(() => {
     persistSidebarCollapsed(sidebarCollapsed);
