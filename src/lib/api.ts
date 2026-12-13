@@ -86,7 +86,12 @@ async function getAccessToken(
   let abortListener: (() => void) | undefined;
   const timeout = new Promise<never>((_resolve, reject) => {
     timeoutId = globalThis.setTimeout(() => {
-      reject(new ApiError("Administrative identity token lookup timed out. Retry when the service is available.", 504));
+      reject(
+        new ApiError(
+          "Administrative identity token lookup timed out. Retry when the service is available.",
+          504,
+        ),
+      );
     }, IDENTITY_TOKEN_TIMEOUT_MS);
   });
   const aborted = signal
