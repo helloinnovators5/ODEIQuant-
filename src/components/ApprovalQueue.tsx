@@ -75,15 +75,30 @@ export function ApprovalQueue({ rows, onChanged }: ApprovalQueueProps) {
           </label>
           <label>
             Target reference
-            <input value={targetReference} onChange={(event) => setTargetReference(event.target.value)} maxLength={500} />
+            <input
+              value={targetReference}
+              onChange={(event) => setTargetReference(event.target.value)}
+              maxLength={500}
+            />
           </label>
           <label className="form-field-wide">
             Change reason
-            <textarea value={changeReason} onChange={(event) => setChangeReason(event.target.value)} minLength={10} maxLength={500} rows={2} />
+            <textarea
+              value={changeReason}
+              onChange={(event) => setChangeReason(event.target.value)}
+              minLength={10}
+              maxLength={500}
+              rows={2}
+            />
           </label>
           <label className="form-field-wide">
             Non-secret request payload (JSON)
-            <textarea value={payloadText} onChange={(event) => setPayloadText(event.target.value)} rows={4} spellCheck={false} />
+            <textarea
+              value={payloadText}
+              onChange={(event) => setPayloadText(event.target.value)}
+              rows={4}
+              spellCheck={false}
+            />
           </label>
         </div>
         <div className="panel-actions">
@@ -93,8 +108,16 @@ export function ApprovalQueue({ rows, onChanged }: ApprovalQueueProps) {
         </div>
       </div>
 
-      {error && <div className="notice notice-error" role="alert">{error}</div>}
-      {notice && <div className="notice notice-success" role="status">{notice}</div>}
+      {error && (
+        <div className="notice notice-error" role="alert">
+          {error}
+        </div>
+      )}
+      {notice && (
+        <div className="notice notice-success" role="status">
+          {notice}
+        </div>
+      )}
 
       <div className="table-scroll">
         <table>
@@ -132,18 +155,38 @@ export function ApprovalQueue({ rows, onChanged }: ApprovalQueueProps) {
                             aria-label={`Reason for request ${item.id}`}
                             value={reason}
                             maxLength={500}
-                            onChange={(event) => setReasons((current) => ({ ...current, [item.id]: event.target.value }))}
+                            onChange={(event) =>
+                setReasons((current) => ({ ...current, [item.id]: event.target.value }))
+              }
                             placeholder="Explain this decision"
                           />
                         </label>
                         <div className="panel-actions">
-                          <button type="button" onClick={() => void run(item.id, () => decideChangeRequest(item.id, "approved", reason))} disabled={busy !== null || reason.trim().length < 3}>
+                          <button
+                      type="button"
+                      onClick={() =>
+                        void run(item.id, () => decideChangeRequest(item.id, "approved", reason))
+                      }
+                      disabled={busy !== null || reason.trim().length < 3}
+                    >
                             {busy === item.id ? "Working…" : "Approve"}
                           </button>
-                          <button type="button" onClick={() => void run(item.id, () => decideChangeRequest(item.id, "rejected", reason))} disabled={busy !== null || reason.trim().length < 3}>
+                          <button
+                      type="button"
+                      onClick={() =>
+                        void run(item.id, () => decideChangeRequest(item.id, "rejected", reason))
+                      }
+                      disabled={busy !== null || reason.trim().length < 3}
+                    >
                             Reject
                           </button>
-                          <button type="button" onClick={() => void run(`${item.id}:cancel`, () => cancelChangeRequest(item.id, reason))} disabled={busy !== null || reason.trim().length < 3}>
+                          <button
+                      type="button"
+                      onClick={() =>
+                        void run(`${item.id}:cancel`, () => cancelChangeRequest(item.id, reason))
+                      }
+                      disabled={busy !== null || reason.trim().length < 3}
+                    >
                             Cancel
                           </button>
                         </div>
