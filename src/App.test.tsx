@@ -3,6 +3,20 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 
+const { identityClient } = vi.hoisted(() => ({
+  identityClient: {
+    initialize: vi.fn(async () => null),
+    signIn: vi.fn(async () => undefined),
+    signOut: vi.fn(async () => undefined),
+    getAccessToken: vi.fn(async () => null),
+    loginAvailable: false as boolean | null,
+  },
+}));
+
+vi.mock("./lib/identity", () => ({
+  createServerSessionIdentityClient: () => identityClient,
+}));
+
 /**
  * The shell renders both navigations so CSS can pick one per breakpoint, which means an
  * unscoped button query can match two elements. Each test names the navigation it drives.
@@ -69,6 +83,13 @@ describe("Client-side routes", () => {
 });
 
 describe("App shell", () => {
+  beforeEach(() => {
+    identityClient.initialize.mockResolvedValue(null);
+    identityClient.loginAvailable = false;
+    identityClient.signIn.mockClear();
+    identityClient.signOut.mockClear();
+  });
+
   it("requires an authenticated session before loading workspace memberships", () => {
     render(<App />);
 
@@ -101,27 +122,18 @@ describe("App shell", () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it("names the missing public OIDC settings instead of only reporting that sign-in is unavailable", () => {
+  it("explains that administrator sign-in is configured on the server, not in public SPA variables", () => {
     render(<App />);
 
-    const banner = screen.getByText(/Administrator sign-in needs these public OIDC SPA settings/i);
-    for (const key of [
-      "VITE_OIDC_AUTHORITY",
-      "VITE_OIDC_CLIENT_ID",
-      "VITE_OIDC_REDIRECT_URI",
-      "VITE_OIDC_POST_LOGOUT_REDIRECT_URI",
-    ]) {
-      expect(banner).toHaveTextContent(key);
-    }
-    expect(banner).toHaveTextContent("npm run verify:oidc");
+    expect(screen.getByText(/Configure the server-side OIDC issuer/i)).toBeInTheDocument();
+    expect(screen.queryByText(/VITE_OIDC_AUTHORITY/)).not.toBeInTheDocument();
   });
 
-  it("reports a configuration error instead of silently degrading when OIDC settings are incomplete", () => {
-    vi.stubEnv("VITE_OIDC_AUTHORITY", "https://issuer.example");
-
+  it("keeps sign-in disabled when the server reports OIDC or session storage is unavailable", () => {
     render(<App />);
 
-    expect(screen.getByRole("alert")).toHaveTextContent("Identity configuration error");
+    expect(screen.getByRole("alert")).toHaveTextContent("Server-managed sign-in not configured");
+    expect(screen.getByRole("button", { name: "Sign in" })).toBeDisabled();
   });
 
   it("lists all 24 blueprint modules in the registry", async () => {
