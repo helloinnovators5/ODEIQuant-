@@ -539,10 +539,7 @@ export function createAdminServer({
         );
         return;
       }
-      const expectedMethod =
-        POST_AUTH_PATHS.has(pathname) || POST_ADMIN_PATHS.has(pathname)
-          ? "POST"
-          : "GET";
+      const expectedMethod = POST_AUTH_PATHS.has(pathname) || POST_ADMIN_PATHS.has(pathname) ? "POST" : "GET";
       if (requestedMethod !== expectedMethod) {
         sendJson(
           response,
@@ -589,9 +586,7 @@ export function createAdminServer({
         "Referrer-Policy": "no-referrer",
         "X-Request-Id": requestId,
         "Access-Control-Allow-Methods":
-          POST_AUTH_PATHS.has(pathname) || POST_ADMIN_PATHS.has(pathname)
-            ? "POST, OPTIONS"
-            : "GET, OPTIONS",
+          POST_AUTH_PATHS.has(pathname) || POST_ADMIN_PATHS.has(pathname) ? "POST, OPTIONS" : "GET, OPTIONS",
         "Access-Control-Allow-Headers":
           "Authorization, Accept, Content-Type, X-ODEI-CSRF-Token, X-CSRF-Token, Idempotency-Key",
         "Access-Control-Max-Age": "600",
@@ -1976,11 +1971,11 @@ export function createAdminServer({
           ? "admin:configuration:read"
           : pathname === DEMO_DATA_PATH
             ? "admin:demo-data:read"
-          : pathname === DEMO_DATA_OPERATIONS_PATH
-            ? "admin:demo-data:manage"
-            : pathname === CHANGE_REQUESTS_PATH
-              ? "admin:change_request:read"
-              : "admin:read";
+            : pathname === DEMO_DATA_OPERATIONS_PATH
+              ? "admin:demo-data:manage"
+              : pathname === CHANGE_REQUESTS_PATH
+                ? "admin:change_request:read"
+                : "admin:read";
     let permitted = false;
     try {
       permitted = await authorize(principal, requiredPermission);
@@ -2191,8 +2186,8 @@ export function createAdminServer({
         !Array.isArray(body.variableReferences) ||
         body.variableReferences.length < 1 ||
         body.variableReferences.length > 100 ||
-        !body.variableReferences.every((reference) =>
-          typeof reference === "string" && referencePattern.test(reference),
+        !body.variableReferences.every(
+          (reference) => typeof reference === "string" && referencePattern.test(reference),
         ) ||
         new Set(body.variableReferences).size !== body.variableReferences.length ||
         typeof body.changeReason !== "string" ||
