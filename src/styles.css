@@ -325,27 +325,27 @@
 /* MAC configuration sync approval request */
 .page-content .configuration-sync-panel{margin-top:18px;padding-top:18px;border-top:1px solid #26354a}
 .page-content .configuration-sync-request{display:grid;gap:14px;min-width:0}
-.page-content .configuration-sync-request .panel-heading{padding:0;margin:0}
 .page-content .configuration-sync-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.page-content .configuration-reference-list{display:grid;gap:8px}
+.page-content .configuration-reference-heading{display:flex;justify-content:space-between;gap:10px;color:#b7c5d8;font-size:10px}
+.page-content .configuration-reference{display:flex;align-items:center;gap:10px;padding:9px 10px;border:1px solid #27364c;border-radius:7px;background:#101a2a;cursor:pointer}
+.page-content .configuration-sync-empty{color:#8495ad;font-size:10px}
+.page-content .configuration-sync-actions{display:flex;justify-content:flex-start}
 .page-content .configuration-sync-grid label{display:grid;gap:6px;color:#93a5bd;font-size:10px;font-weight:700}
 .page-content .configuration-sync-grid input,.page-content .configuration-sync-grid select,.page-content .configuration-sync-grid textarea{width:100%;min-width:0;border:1px solid #2a3951;border-radius:7px;background:#111b2c;color:#dce5f2;padding:10px 11px;font:inherit;font-size:11px}
 .page-content .configuration-sync-grid textarea{resize:vertical;line-height:1.6}
-.page-content .configuration-sync-grid .configuration-sync-reason{grid-column:1/-1}
-.page-content .configuration-reference-list{display:grid;gap:8px}
-.page-content .configuration-reference-heading{display:flex;justify-content:space-between;gap:10px;color:#b7c5d8;font-size:10px}
 .page-content .configuration-reference-heading span{color:#8295af}
-.page-content .configuration-reference{display:flex;align-items:center;gap:10px;padding:9px 10px;border:1px solid #27364c;border-radius:7px;background:#101a2a;cursor:pointer}
 .page-content .configuration-reference input{width:15px;height:15px;accent-color:#6b9cff}
 .page-content .configuration-reference span{display:grid;gap:3px;min-width:0}
 .page-content .configuration-reference strong{color:#dce5f2;font-size:11px;overflow-wrap:anywhere}
 .page-content .configuration-reference small{color:#8092ab;font-size:9px}
-.page-content .configuration-sync-empty{color:#8495ad;font-size:10px}
-.page-content .configuration-sync-actions{display:flex;justify-content:flex-start}
+.page-content .configuration-sync-grid .configuration-sync-reason{grid-column:1/-1}
+.page-content .configuration-sync-request .panel-heading{padding:0;margin:0}
 .page-content .configuration-sync-request .notice-error{border-color:#704047;background:#2b1c25;color:#f1b6bb}
 .page-content .configuration-sync-request .notice-success{border-color:#285c50;background:#142a2a;color:#a5dfc8}
 @media(max-width:680px){
-  .page-content .configuration-sync-grid{grid-template-columns:1fr}
-  .page-content .configuration-sync-grid .configuration-sync-reason{grid-column:auto}
+  .page-content .configuration-sync-grid.configuration-sync-grid{grid-template-columns:1fr}
+  .page-content .configuration-sync-grid.configuration-sync-grid .configuration-sync-reason{grid-column:auto}
 }
 
 /* Governed MAC demo-data lifecycle controls */
