@@ -179,13 +179,14 @@ export function createAdminSessionRequestSecurity({
         (result.hasMore && (!result.nextCursor || result.items.length === 0)) ||
         (!result.hasMore && result.nextCursor !== null) ||
         (result.selectedWorkspaceRole !== null &&
-          ![
-            "tenant_owner",
+          (principal.selectedWorkspaceId == null ||
+            ![
+              "tenant_owner",
             "tenant_admin",
             "workspace_admin",
             "workspace_member",
-            "workspace_viewer",
-          ].includes(result.selectedWorkspaceRole))
+              "workspace_viewer",
+            ].includes(result.selectedWorkspaceRole)))
       ) {
         throw new Error("Workspace discovery result is invalid.");
       }
