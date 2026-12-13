@@ -421,6 +421,16 @@ export function createPostgresChangeRequestService(pool) {
             throw new Error("Approved configuration variable payload is invalid.");
           }
 
+          const executing = await client.query(
+            "UPDATE control_plane.change_requests " +
+              "SET state = 'executing', updated_at = clock_timestamp() " +
+              "WHERE id = $1 AND state = 'executing' RETURNING state",
+            [changeRequestId],
+          );
+          if (executing.rows[0]?.state !== "executing") {
+            throw new Error("Approved configuration variable request did not enter execution.");
+          }
+
           const upserted = await client.query(
             "INSERT INTO control_plane.environment_config " +
               "(id, variable_name, classification, scope, environment, secret_reference) " +
