@@ -5,9 +5,9 @@ import { hasPageAccess, roleFromServerPermissions } from "./serverPermissions";
 describe("server-authoritative frontend permissions", () => {
   it("uses local role previews only before authentication", () => {
     const viewer = USER_ROLES.find((role) => role.id === "workspace_viewer");
-    expect(viewer).toBeDefined();
-    expect(hasPageAccess("modules", viewer!, false, null)).toBe(true);
-    expect(hasPageAccess("approvals", viewer!, false, null)).toBe(false);
+    if (!viewer) throw new Error("Workspace viewer role is missing.");
+    expect(hasPageAccess("modules", viewer, false, null)).toBe(true);
+    expect(hasPageAccess("approvals", viewer, false, null)).toBe(false);
   });
 
   it("fails closed until the authenticated permission snapshot has loaded", () => {
