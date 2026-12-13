@@ -1,5 +1,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ModuleScreen } from "./components/ModuleScreen";
+import { AcceptanceEvidenceCell } from "./components/AcceptanceEvidenceCell";
 import { ApprovalQueue } from "./components/ApprovalQueue";
 import { DemoDataControls } from "./components/DemoDataControls";
 import { ConfigurationSyncRequest } from "./components/ConfigurationSyncRequest";
@@ -24,7 +25,6 @@ import {
   type ModuleReportIndex,
 } from "./lib/moduleReports";
 import { getModuleSummary } from "./lib/moduleSummary";
-import { summarizeAcceptanceEvidence } from "./lib/moduleAcceptanceEvidence";
 import { summarizeConfiguration } from "./lib/configurationSummary";
 import {
   getAdminModules,
@@ -1806,7 +1806,6 @@ function ModuleTable({
           {rows.map((item) => {
             const report = evidence?.get(item.id) ?? null;
             const registryRecord = registryEvidence?.get(item.id) ?? null;
-            const acceptanceEvidence = summarizeAcceptanceEvidence(registryRecord?.evidence);
             const selfCheckStatus = report?.selfCheck.status ?? "missing";
             const selfCheckLabel =
               selfCheckStatus === "pass"
@@ -1842,24 +1841,7 @@ function ModuleTable({
                     )}
                   </td>
                 )}
-                {registryEvidence && (
-                  <td>
-                    {registryRecord ? (
-                      <span
-                        className={`status-pill ${acceptanceEvidence.complete ? "green" : "muted"}`}
-                        aria-label={`${acceptanceEvidence.recorded} of ${acceptanceEvidence.required} required acceptance evidence types recorded`}
-                      >
-                        <i />
-                        {acceptanceEvidence.recorded}/{acceptanceEvidence.required} recorded
-                      </span>
-                    ) : (
-                      <span className="status-pill muted">
-                        <i />
-                        Unavailable
-                      </span>
-                    )}
-                  </td>
-                )}
+                {registryEvidence && <AcceptanceEvidenceCell record={registryRecord} />}
                 <td>
                   <span className={`status-pill ${statusClass[item.status]}`}>
                     <i />
