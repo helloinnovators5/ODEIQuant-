@@ -927,6 +927,71 @@ describe("administrative HTTP foundation", () => {
     ).toBe(true);
   });
 
+  it("lists active workspace memberships for the authenticated administrative session", async () => {
+    const principal = { adminUserId: "00000000-0000-4000-8000-000000000024" };
+    const snapshot = {
+      items: [
+        {
+          tenantId: "00000000-0000-4000-8000-000000000022",
+          tenantName: "Example Tenant",
+          workspaceId: "00000000-0000-4000-8000-000000000021",
+          workspaceName: "Research Workspace",
+          membershipId: "00000000-0000-4000-8000-000000000023",
+          role: "workspace_admin",
+        },
+      ],
+      selectedWorkspaceId: "00000000-0000-4000-8000-000000000021",
+      hasMore: false,
+    };
+    const calls = [];
+    await start({
+      sessionSecurity: {
+        authenticate: async (request) => {
+          calls.push({ action: "authenticate", cookie: request.headers.cookie });
+          return principal;
+        },
+        listWorkspaces: async (authenticatedPrincipal) => {
+          calls.push({ action: "list", principal: authenticatedPrincipal });
+          return snapshot;
+        },
+      },
+    });
+    const response = await fetch(`${baseUrl}/v1/auth/workspaces`, {
+      headers: { Cookie: "__Host-odei_admin_session=opaque" },
+    });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual(snapshot);
+    expect(calls.map((call) => call.action)).toEqual(["authenticate", "list"]);
+    expect(calls[1].principal).toBe(principal);
+  });
+
+  it("requires an authenticated session for workspace discovery", async () => {
+    const listWorkspaces = vi.fn(async () => ({ items: [], selectedWorkspaceId: null, hasMore: false }));
+    await start({
+      sessionSecurity: {
+        authenticate: async () => null,
+        listWorkspaces,
+      },
+    });
+    const response = await fetch(`${baseUrl}/v1/auth/workspaces`);
+    expect(response.status).toBe(401);
+    expect(listWorkspaces).not.toHaveBeenCalled();
+  });
+
+  it("allows workspace-discovery preflight only for GET", async () => {
+    await start({ allowedOrigins: ["https://admin.odeiquant.example"] });
+    const response = await fetch(`${baseUrl}/v1/auth/workspaces`, {
+      method: "OPTIONS",
+      headers: {
+        Origin: "https://admin.odeiquant.example",
+        "Access-Control-Request-Method": "GET",
+        "Access-Control-Request-Headers": "accept",
+      },
+    });
+    expect(response.status).toBe(204);
+    expect(response.headers.get("access-control-allow-methods")).toBe("GET, OPTIONS");
+  });
+
   it("selects a workspace from the authenticated session using CSRF and database-derived membership", async () => {
     const csrf = Buffer.alloc(32, 21).toString("base64url");
     const workspaceId = "00000000-0000-4000-8000-000000000021";
