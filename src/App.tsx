@@ -222,8 +222,6 @@ function roleFromServerPermissions(permissionKeys: readonly string[]): UserRole 
     const permission = knownPermissions.has(key as Permission) ? (key as Permission) : bridge[key];
     if (permission && !permissions.includes(permission)) permissions.push(permission);
   }
-  const exactRole = USER_ROLES.find((candidate) => candidate.permissions.length === permissions.length && candidate.permissions.every((permission) => permissions.includes(permission)));
-  if (exactRole) return exactRole;
   return {
     id: "server-assigned",
     label: "Server-assigned access",
@@ -457,6 +455,7 @@ function App() {
       setDemoDataSnapshot(null);
       setChangeRequests(null);
       setServerPermissionKeys(null);
+      setRole(readRole());
     };
 
     setApiState("checking");
