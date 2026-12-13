@@ -284,7 +284,7 @@ describe("Module screen", () => {
     );
 
     expect(screen.getByRole("region", { name: "OQ-16 workbench" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Calculate risk" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Resolve mode" })).toBeInTheDocument();
   });
 
   it("lists dependencies when the module has them", () => {
