@@ -161,7 +161,9 @@ export function createAdminSessionRequestSecurity({
       !binding ||
       typeof workspaceSelectionService?.listWorkspaces !== "function" ||
       (cursor !== null && !UUID.test(cursor ?? ""))
-    ) return null;
+    ) {
+      return null;
+    }
     try {
       const result = await workspaceSelectionService.listWorkspaces({
         sessionId: binding.sessionId,
