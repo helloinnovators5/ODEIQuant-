@@ -245,6 +245,17 @@ describe("Tabbed destinations", () => {
     expect(screen.getByRole("tablist", { name: "Demo data sections" })).toBeInTheDocument();
   });
 
+  it("labels readiness milestones as baseline, in progress, or pending", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(screen.getByRole("tab", { name: "Readiness" }));
+
+    expect(screen.getByText("BASELINE", { exact: true })).toBeInTheDocument();
+    expect(screen.getByText("IN PROGRESS", { exact: true })).toBeInTheDocument();
+    expect(screen.getByText("PENDING", { exact: true })).toBeInTheDocument();
+  });
+
   it("shows live health and readiness states with a manual refresh control", async () => {
     const user = userEvent.setup();
     render(<App />);
