@@ -147,8 +147,8 @@ export function ModuleScreen({
           </dl>
           {serverModule.evidence && serverModule.evidence.length > 0 ? (
             <ul className="module-evidence-list" aria-label="Recorded acceptance evidence">
-              {serverModule.evidence.map((item, index) => (
-                <li key={item.kind + ":" + item.reference + ":" + item.recordedAt + ":" + index}>
+              {serverModule.evidence.map((item) => (
+                <li key={`${item.kind}:${item.reference}:${item.recordedAt}`}>
                   <div>
                     <strong>{item.kind.replaceAll("_", " ")}</strong>
                     <small>{new Date(item.recordedAt).toLocaleString()}</small>
