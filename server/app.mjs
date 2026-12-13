@@ -815,10 +815,7 @@ export function createAdminServer({
           return;
         }
         const cursorValues = searchParams.getAll("cursor");
-        if (
-          cursorValues.length > 1 ||
-          (cursorValues.length === 1 && !ADMIN_USER_ID.test(cursorValues[0]))
-        ) {
+        if (cursorValues.length > 1 || (cursorValues.length === 1 && !ADMIN_USER_ID.test(cursorValues[0]))) {
           sendJson(
             response,
             400,
