@@ -211,8 +211,8 @@ function App() {
   });
   const page = route.page;
   const activeRole = workspaceRole ?? role;
-  const handleWorkspaceRoleChange = useCallback((roleKey: string | null) => {
-    setWorkspaceRole(roleKey ? roleById(roleKey) : null);
+  const handleWorkspaceRoleChange = useCallback((roleKey: string | null | undefined) => {
+    setWorkspaceRole(roleKey === undefined ? undefined : roleKey ? roleById(roleKey) : null);
   }, []);
   const openModuleId = route.moduleId;
   const [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarCollapsed);
@@ -272,12 +272,12 @@ function App() {
         destination &&
         (accessPending ||
           hasPageAccess(
-          candidate.page,
-          role,
-          identityState === "authenticated",
-          serverPermissionKeys,
-          workspaceRole,
-        ))
+            candidate.page,
+            role,
+            identityState === "authenticated",
+            serverPermissionKeys,
+            workspaceRole,
+          ))
           ? candidate
           : { page: "dashboard" as Page, moduleId: null };
       setRoute(nextRoute);
