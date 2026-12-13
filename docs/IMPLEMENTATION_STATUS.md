@@ -380,7 +380,7 @@ This file is a point-in-time implementation report. Update it when repository ev
 - PR #147 added authenticated refresh for MAD/MAC snapshots, cancellable overlapping requests and clearing of cached administrative data on sign-out.
 - PR #149 corrected demo-data presentation: bundled dataset metadata is labelled local preview only and is not reported as globally enabled or seeded into module engines.
 - PR #150 added validated hash routing for all five destinations and OQ-01–OQ-24 detail screens, including direct links, refresh restoration, browser-history synchronization and role-aware destination redirects.
-- PR #141–#150 frontend and targeted security changes do **not** change module acceptance totals. The evidence-based registry remains **24 total, 12 In progress, 12 Not started and 0 Verified built**. No UI, route, workbench, local preview or targeted security fix alone satisfies a module's full acceptance criteria.
+- The merged PRs #141–#143, #146–#147 and #149–#150 do **not** change module acceptance totals. The evidence-based registry remains **24 total, 12 In progress, 12 Not started and 0 Verified built**. No UI, route, workbench, local preview or targeted security fix alone satisfies a module's full acceptance criteria.
 - Validation for the latest frontend route change: [Vite CI #49071882952](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49071882952) and [CodeQL #49071882961](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49071882961) both passed.
 
 ### Frontend integration still blocked by backend capabilities
