@@ -44,6 +44,7 @@ export function WorkspaceSelector({ authenticated, onSelected, onRoleChanged }: 
       .catch(() => {
         if (active && requestGeneration.current === generation) {
           setSnapshot(null);
+          onRoleChanged(null);
           setError("Workspace memberships could not be loaded for this session.");
         }
       })
