@@ -310,14 +310,16 @@ test("PostgreSQL control-plane adapters enforce registry, OIDC, RBAC, audit and 
     requestId: "ci-demo-remove",
   });
   assert.equal(removal.state, "succeeded");
-  const removedDataset = await pool.query(
-    "SELECT state, removed_at FROM demo_data.datasets WHERE id = $1",
-    [hiddenDatasetId],
-  );
+  const removedDataset = await pool.query("SELECT state, removed_at FROM demo_data.datasets WHERE id = $1", [
+    hiddenDatasetId,
+  ]);
   assert.equal(removedDataset.rows[0].state, "removing");
   assert.ok(removedDataset.rows[0].removed_at);
   const remainingDemo = await demoDataRegistry.getSnapshot();
-  assert.equal(remainingDemo.datasets.some((dataset) => dataset.id === hiddenDatasetId), false);
+  assert.equal(
+    remainingDemo.datasets.some((dataset) => dataset.id === hiddenDatasetId),
+    false,
+  );
 
   const demoAudit = await pool.query(
     "SELECT action FROM control_plane.audit_events WHERE target_reference = $1 ORDER BY occurred_at",
