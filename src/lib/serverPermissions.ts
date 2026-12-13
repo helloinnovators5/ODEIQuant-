@@ -1,9 +1,4 @@
-import {
-  destinationById,
-  type DestinationId,
-  type Permission,
-  type UserRole,
-} from "../data/roles";
+import { destinationById, type DestinationId, type Permission, type UserRole } from "../data/roles";
 
 export const SERVER_DESTINATION_GRANTS: Record<DestinationId, readonly string[]> = {
   dashboard: ["admin:read"],
