@@ -143,6 +143,7 @@ describe("PostgreSQL synthetic demo-data lifecycle operations", () => {
       replayRows: [{
         id: "00000000-0000-4000-8000-000000000073",
         dataset_id: datasetId,
+        scope_id: "integration-test",
         action: "hide",
         state: "succeeded",
         created_at: new Date("2026-12-12T00:00:00.000Z"),
@@ -196,6 +197,7 @@ describe("PostgreSQL synthetic demo-data lifecycle operations", () => {
       replayRows: [{
         id: "00000000-0000-4000-8000-000000000073",
         dataset_id: datasetId,
+        scope_id: "integration-test",
         action: "disable",
         state: "succeeded",
         created_at: new Date("2026-12-12T00:00:00.000Z"),
