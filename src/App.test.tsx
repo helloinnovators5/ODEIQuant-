@@ -169,6 +169,20 @@ describe("App shell", () => {
     expect(within(registryTable).getAllByText("In progress")).toHaveLength(12);
   });
 
+  it("does not leave implementation evidence in a loading state without an authenticated session", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(sidebarNav().getByRole("button", { name: /Module registry/ }));
+    await user.click(screen.getByRole("button", { name: /Open OQ-07 Technical Analysis/ }));
+
+    expect(screen.getByText("Implementation evidence unavailable")).toBeInTheDocument();
+    expect(
+      screen.getByText(/Sign in with an administrator session to load server-backed implementation evidence/i),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Loading implementation evidence")).not.toBeInTheDocument();
+  });
+
   it("filters the registry by search text and status", async () => {
     const user = userEvent.setup();
     render(<App />);
