@@ -282,18 +282,18 @@
 .approval-workflows{display:grid;gap:15px;min-width:0}
 .approval-workflows .panel{min-width:0}
 .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.form-grid label,.approval-row-actions label{display:flex;flex-direction:column;gap:6px;color:#93a5bd;font-size:10px;font-weight:700}
-.form-field-wide{grid-column:1/-1}
+.approval-workflows .form-grid label,.approval-workflows .approval-row-actions label{display:flex;flex-direction:column;gap:6px;color:#93a5bd;font-size:10px;font-weight:700}
+.approval-workflows .form-field-wide{grid-column:1/-1}
 .approval-workflows .form-grid input,.approval-workflows .form-grid textarea,.approval-workflows .approval-row-actions input{width:100%;min-width:0;border:1px solid #2a3951;border-radius:7px;background:#111b2c;color:#dce5f2;padding:10px 11px;font:inherit;font-size:11px;outline:none}
-.form-grid textarea{resize:vertical;line-height:1.6}
+.approval-workflows .form-grid textarea{resize:vertical;line-height:1.6}
 .approval-workflows .form-grid input:focus,.approval-workflows .form-grid textarea:focus,.approval-workflows .approval-row-actions input:focus{border-color:#6b9cff}
-.panel-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}
-.panel-actions button{border:1px solid #354967;border-radius:6px;background:#1a2a43;color:#cbd9ed;padding:8px 11px;font-size:10px;font-weight:700;cursor:pointer}
-.panel-actions button:hover:not(:disabled){border-color:#6b9cff;background:#223957}
+.approval-workflows .panel-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}
+.approval-workflows .panel-actions button{border:1px solid #354967;border-radius:6px;background:#1a2a43;color:#cbd9ed;padding:8px 11px;font-size:10px;font-weight:700;cursor:pointer}
+.approval-workflows .panel-actions button:hover:not(:disabled){border-color:#6b9cff;background:#223957}
 .approval-workflows .panel-actions button:disabled{opacity:.45;cursor:not-allowed}
-.panel-actions .primary-button{background:#315b9c;border-color:#4778c3;color:#fff}
-.approval-row-actions{display:grid;gap:8px;min-width:190px}
-.approval-row-actions .panel-actions{margin-top:0}
+.approval-workflows .panel-actions .primary-button{background:#315b9c;border-color:#4778c3;color:#fff}
+.approval-workflows .approval-row-actions{display:grid;gap:8px;min-width:190px}
+.approval-workflows .approval-row-actions .panel-actions{margin-top:0}
 .approval-workflows .approval-row-actions .panel-actions button{padding:6px 8px}
 .approval-workflows td{white-space:normal;overflow-wrap:anywhere}
 .approval-workflows td:first-child{min-width:190px}
