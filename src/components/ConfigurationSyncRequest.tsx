@@ -20,7 +20,8 @@ export function ConfigurationSyncRequest({ rows, onSubmitted }: ConfigurationSyn
 
   const eligibleRows = rows.filter(
     (row) =>
-      row.environment === environment && /^(secret|kms|vault):\\/\\//.test(row.secretReference),
+      row.environment === environment &&
+      ["secret://", "kms://", "vault://"].some((prefix) => row.secretReference.startsWith(prefix)),
   );
 
   function toggleReference(reference: string, checked: boolean) {
