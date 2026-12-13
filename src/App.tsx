@@ -423,7 +423,9 @@ function App() {
     if (identityState !== "authenticated" || !identitySetup.client) {
       setModuleReports(null);
       setModuleReportState("unavailable");
-      setModuleReportError("Sign in with an administrator session to load server-backed implementation evidence.");
+      setModuleReportError(
+        "Sign in with an administrator session to load server-backed implementation evidence.",
+      );
       setServerModules(null);
       setDashboardSnapshot(null);
       setEnvironmentVariables(null);
