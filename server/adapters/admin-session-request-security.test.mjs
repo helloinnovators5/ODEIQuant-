@@ -56,13 +56,19 @@ describe("administrative session request security", () => {
       role: "workspace_admin",
     };
     const workspaceSelectionService = {
-      listWorkspaces: vi.fn(async () => ({ items: [item], hasMore: false, nextCursor: null })),
+      listWorkspaces: vi.fn(async () => ({
+        items: [item],
+        hasMore: false,
+        nextCursor: null,
+        selectedWorkspaceRole: null,
+      })),
     };
     const { security } = createSecurity({}, workspaceSelectionService);
     const principal = await security.authenticate({ headers: { cookie } });
     await expect(security.listWorkspaces(principal)).resolves.toEqual({
       items: [item],
       selectedWorkspaceId: null,
+      selectedWorkspaceRole: null,
       hasMore: false,
       nextCursor: null,
     });
@@ -82,6 +88,7 @@ describe("administrative session request security", () => {
         listWorkspaces: vi.fn(async () => ({
           items: [{ tenantId: "bad" }],
           hasMore: false,
+          selectedWorkspaceRole: null,
         })),
       },
     );
