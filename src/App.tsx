@@ -242,6 +242,9 @@ function App() {
   const [identityState, setIdentityState] = useState<
     "checking" | "unconfigured" | "signed-out" | "authenticated" | "error"
   >("checking");
+  // A successful session revalidation must trigger a fresh admin-data load even when
+  // React sees no identity-state change (authenticated -> authenticated).
+  const [identityRefreshRevision, setIdentityRefreshRevision] = useState(0);
   const [identityLabel, setIdentityLabel] = useState("Platform Admin");
   const [identityError, setIdentityError] = useState("");
   const [moduleReports, setModuleReports] = useState<ModuleReportIndex | null>(null);
@@ -539,7 +542,8 @@ function App() {
           setIdentityState(
             user ? "authenticated" : identitySetup.client.loginAvailable ? "signed-out" : "unconfigured",
           );
-          if (!user) setIdentityError("");
+          if (user) setIdentityRefreshRevision((revision) => revision + 1);
+          else setIdentityError("");
         } catch {
           if (!isCurrent()) return;
           setIdentityState("error");
@@ -549,7 +553,7 @@ function App() {
     } finally {
       if (isCurrent()) setAdminRefreshing(false);
     }
-  }, [identityState, identitySetup]);
+  }, [identityState, identitySetup, identityRefreshRevision]);
 
   useEffect(() => {
     void refreshAdminData();
