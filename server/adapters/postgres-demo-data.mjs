@@ -4,7 +4,6 @@ import { insertPostgresAuditEvent } from "./postgres-audit.mjs";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MUTABLE_ACTIONS = new Set(["enable", "disable", "show", "hide", "remove"]);
-const FIXTURE_ACTIONS = new Set(["seed", "reset"]);
 
 class DemoDataOperationError extends Error {
   constructor(status, code, message) {
@@ -21,7 +20,7 @@ function validateOperationInput(input) {
   if (!UUID.test(input.actorId || "") || !UUID.test(input.datasetId || "")) {
     throw new DemoDataOperationError(400, "BAD_REQUEST", "A valid administrator and dataset are required.");
   }
-  if (!MUTABLE_ACTIONS.has(input.action) && !FIXTURE_ACTIONS.has(input.action)) {
+  if (!MUTABLE_ACTIONS.has(input.action)) {
     throw new DemoDataOperationError(400, "BAD_REQUEST", "Demo-data operation action is invalid.");
   }
   if (typeof input.scopeId !== "string" || input.scopeId.trim().length < 1 || input.scopeId.length > 100) {
@@ -45,13 +44,6 @@ function validateOperationInput(input) {
   }
   if (input.action === "remove" && input.confirmation !== "REMOVE " + input.datasetId) {
     throw new DemoDataOperationError(400, "CONFIRMATION_REQUIRED", "Dataset removal requires the exact confirmation phrase.");
-  }
-  if (FIXTURE_ACTIONS.has(input.action)) {
-    throw new DemoDataOperationError(
-      503,
-      "DEMO_DATA_ENGINE_UNAVAILABLE",
-      "The synthetic fixture engine is not configured; no dataset was changed.",
-    );
   }
   return {
     actorId: input.actorId,
