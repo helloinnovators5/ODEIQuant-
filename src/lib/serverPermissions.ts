@@ -3,9 +3,14 @@ import { destinationById, type DestinationId, type Permission, type UserRole } f
 export const SERVER_DESTINATION_GRANTS: Record<DestinationId, readonly string[]> = {
   dashboard: ["admin:read"],
   modules: ["admin:read"],
-  approvals: ["admin:change_request:read", "admin:change_request:decide"],
+  approvals: [
+    "admin:change_request:read",
+    "admin:change_request:create",
+    "admin:change_request:decide",
+    "admin:change_request:cancel",
+  ],
   configuration: ["admin:configuration:read", "admin:configuration:sync", "admin:configuration:manage"],
-  demo: ["admin:demo-data:read", "admin:demo-data:manage"],
+  demo: ["admin:demo-data:read", "admin:demo-data:manage", "admin:demo-data:remove"],
 };
 
 export function hasPageAccess(

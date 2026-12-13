@@ -41,6 +41,11 @@ describe("server-authoritative frontend permissions", () => {
     expect(role.label).toBe("Server-assigned access");
   });
 
+  it("exposes the approval destination to create-only and cancel-only grants", () => {
+    expect(hasPageAccess("approvals", USER_ROLES[0], true, ["admin:change_request:create"])).toBe(true);
+    expect(hasPageAccess("approvals", USER_ROLES[0], true, ["admin:change_request:cancel"])).toBe(true);
+  });
+
   it("exposes MAC configuration when the dedicated metadata-manage grant is present", () => {
     const grants = ["admin:configuration:manage"];
     expect(hasPageAccess("configuration", USER_ROLES[0], true, grants)).toBe(true);

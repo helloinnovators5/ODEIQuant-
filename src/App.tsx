@@ -649,6 +649,16 @@ function App() {
   const nav = DESTINATIONS.filter((item) =>
     hasPageAccess(item.id, role, identityState === "authenticated", serverPermissionKeys),
   );
+  const hasServerGrant = (permission: string) =>
+    identityState === "authenticated" && serverPermissionKeys?.includes(permission) === true;
+  const canCreateChangeRequests = hasServerGrant("admin:change_request:create");
+  const canReadChangeRequests = hasServerGrant("admin:change_request:read");
+  const canDecideChangeRequests = hasServerGrant("admin:change_request:decide");
+  const canCancelChangeRequests = hasServerGrant("admin:change_request:cancel");
+  const canManageConfiguration = hasServerGrant("admin:configuration:manage");
+  const canSyncConfiguration = hasServerGrant("admin:configuration:sync");
+  const canManageDemoData = hasServerGrant("admin:demo-data:manage");
+  const canRemoveDemoData = hasServerGrant("admin:demo-data:remove");
 
   // The first MAC destination the role can open is where the menu labels the group, so a role
   // without approvals still sees configuration and demo data grouped under MAC.
@@ -1267,17 +1277,14 @@ function App() {
                         icon="×"
                       />
                     </div>
-                    {changeRequests === null ? (
-                      <div className="empty-state">
-                        <strong>Approval queue unavailable</strong>
-                        <p>
-                          The current administrator may lack queue-read permission, or the database is
-                          unavailable.
-                        </p>
-                      </div>
-                    ) : (
-                      <ApprovalQueue rows={changeRequests} onChanged={refreshAdminData} />
-                    )}
+                    <ApprovalQueue
+                      rows={changeRequests}
+                      canRead={canReadChangeRequests}
+                      canCreate={canCreateChangeRequests}
+                      canDecide={canDecideChangeRequests}
+                      canCancel={canCancelChangeRequests}
+                      onChanged={refreshAdminData}
+                    />
                   </>
                 ),
                 policy: (
@@ -1305,16 +1312,16 @@ function App() {
                 <h1>Configuration control</h1>
                 <p>Central inventory and governed synchronization of ODEI Quant configuration.</p>
               </div>
-              <span className="health-badge">Backend required</span>
+              <span className="health-badge">Provider worker pending</span>
             </div>
             <div className="notice warning">
               <span className="notice-icon">!</span>
               <div>
-                <strong>Configuration writes are locked</strong>
+                <strong>Metadata changes are approval-governed</strong>
                 <p>
-                  Environment metadata is read-only. MAC can submit sync requests for independent approval
-                  using opaque secret references, but the secret resolver and Vercel execution worker are not
-                  configured; no provider mutation occurs yet.
+                  MAC can register or update environment-variable metadata using opaque secret-manager
+                  references and independent approval. Vercel secret resolution and the execution worker are
+                  not configured, so approved metadata changes do not mutate a Vercel environment.
                 </p>
               </div>
             </div>
@@ -1394,15 +1401,22 @@ function App() {
                           </p>
                         </div>
                       )}
-                      {environmentVariables !== null && (
+                      {(canManageConfiguration ||
+                        (canSyncConfiguration &&
+                          environmentVariables !== null &&
+                          environmentVariables.length > 0)) && (
                         <div className="configuration-sync-panel">
-                          <ConfigurationVariableRequest onSubmitted={refreshAdminData} />
-                          {environmentVariables.length > 0 && (
-                            <ConfigurationSyncRequest
-                              rows={environmentVariables}
-                              onSubmitted={refreshAdminData}
-                            />
+                          {canManageConfiguration && (
+                            <ConfigurationVariableRequest onSubmitted={refreshAdminData} />
                           )}
+                          {canSyncConfiguration &&
+                            environmentVariables !== null &&
+                            environmentVariables.length > 0 && (
+                              <ConfigurationSyncRequest
+                                rows={environmentVariables}
+                                onSubmitted={refreshAdminData}
+                              />
+                            )}
                         </div>
                       )}
                     </div>
@@ -1533,7 +1547,12 @@ function App() {
                         <span className="subtle-tag">{demoDataSnapshot ? "Connected" : "Unavailable"}</span>
                       </div>
                       {demoDataSnapshot ? (
-                        <DemoDataControls rows={demoDatasets} onChanged={refreshAdminData} />
+                        <DemoDataControls
+                          rows={demoDatasets}
+                          canManage={canManageDemoData}
+                          canRemove={canRemoveDemoData}
+                          onChanged={refreshAdminData}
+                        />
                       ) : (
                         <div className="empty-state compact">
                           <strong>Demo-data controls unavailable</strong>

@@ -3,6 +3,8 @@ import { requestDemoDataOperation, type DemoDataAction, type DemoDataset } from 
 
 interface DemoDataControlsProps {
   rows: readonly DemoDataset[];
+  canManage: boolean;
+  canRemove: boolean;
   onChanged: () => Promise<void>;
 }
 
@@ -14,7 +16,7 @@ function newIdempotencyKey() {
   return key;
 }
 
-export function DemoDataControls({ rows, onChanged }: DemoDataControlsProps) {
+export function DemoDataControls({ rows, canManage, canRemove, onChanged }: DemoDataControlsProps) {
   const [reason, setReason] = useState("");
   const [confirmations, setConfirmations] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
@@ -127,36 +129,43 @@ export function DemoDataControls({ rows, onChanged }: DemoDataControlsProps) {
           placeholder="Explain why this synthetic dataset change is required."
         />
       </div>
-      <div className="demo-control-actions">
-        <button
-          type="button"
-          onClick={() => void runBulk("enable")}
-          disabled={busy !== null || rows.length === 0}
-        >
-          {busy === "enable" ? "Enabling…" : "Turn ON all"}
-        </button>
-        <button
-          type="button"
-          onClick={() => void runBulk("disable")}
-          disabled={busy !== null || rows.length === 0}
-        >
-          {busy === "disable" ? "Disabling…" : "Turn OFF all"}
-        </button>
-        <button
-          type="button"
-          onClick={() => void runBulk("show")}
-          disabled={busy !== null || rows.length === 0}
-        >
-          {busy === "show" ? "Showing…" : "Show all"}
-        </button>
-        <button
-          type="button"
-          onClick={() => void runBulk("hide")}
-          disabled={busy !== null || rows.length === 0}
-        >
-          {busy === "hide" ? "Hiding…" : "Hide all"}
-        </button>
-      </div>
+      {canManage && (
+        <div className="demo-control-actions">
+          <button
+            type="button"
+            onClick={() => void runBulk("enable")}
+            disabled={busy !== null || rows.length === 0}
+          >
+            {busy === "enable" ? "Enabling…" : "Turn ON all"}
+          </button>
+          <button
+            type="button"
+            onClick={() => void runBulk("disable")}
+            disabled={busy !== null || rows.length === 0}
+          >
+            {busy === "disable" ? "Disabling…" : "Turn OFF all"}
+          </button>
+          <button
+            type="button"
+            onClick={() => void runBulk("show")}
+            disabled={busy !== null || rows.length === 0}
+          >
+            {busy === "show" ? "Showing…" : "Show all"}
+          </button>
+          <button
+            type="button"
+            onClick={() => void runBulk("hide")}
+            disabled={busy !== null || rows.length === 0}
+          >
+            {busy === "hide" ? "Hiding…" : "Hide all"}
+          </button>
+        </div>
+      )}
+      {!canManage && !canRemove && (
+        <div className="notice" role="note">
+          This session has read-only demo-data access. No lifecycle mutation permission is assigned.
+        </div>
+      )}
       <div className="notice" role="note">
         Seed and reset remain unavailable until a synthetic fixture provider is configured. These controls
         will not claim that test records were created or reset when no fixture engine exists.
@@ -178,7 +187,7 @@ export function DemoDataControls({ rows, onChanged }: DemoDataControlsProps) {
               <th>DATASET</th>
               <th>SCOPE</th>
               <th>STATE</th>
-              <th>REMOVE</th>
+              {canRemove && <th>REMOVE</th>}
             </tr>
           </thead>
           <tbody>
@@ -194,30 +203,32 @@ export function DemoDataControls({ rows, onChanged }: DemoDataControlsProps) {
                 </td>
                 <td>{row.scopeId}</td>
                 <td>{row.state}</td>
-                <td>
-                  <div className="demo-remove-control">
-                    <input
-                      aria-label={`Confirm removal of ${row.id}`}
-                      value={confirmations[row.id] ?? ""}
-                      onChange={(event) =>
-                        setConfirmations((current) => ({ ...current, [row.id]: event.target.value }))
-                      }
-                      placeholder={`REMOVE ${row.id}`}
-                      disabled={busy !== null}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => void removeDataset(row)}
-                      disabled={
-                        busy !== null ||
-                        ["seeding", "resetting", "removing"].includes(row.state) ||
-                        confirmations[row.id] !== `REMOVE ${row.id}`
-                      }
-                    >
-                      {busy === row.id ? "Removing…" : "Remove"}
-                    </button>
-                  </div>
-                </td>
+                {canRemove && (
+                  <td>
+                    <div className="demo-remove-control">
+                      <input
+                        aria-label={`Confirm removal of ${row.id}`}
+                        value={confirmations[row.id] ?? ""}
+                        onChange={(event) =>
+                          setConfirmations((current) => ({ ...current, [row.id]: event.target.value }))
+                        }
+                        placeholder={`REMOVE ${row.id}`}
+                        disabled={busy !== null}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => void removeDataset(row)}
+                        disabled={
+                          busy !== null ||
+                          ["seeding", "resetting", "removing"].includes(row.state) ||
+                          confirmations[row.id] !== `REMOVE ${row.id}`
+                        }
+                      >
+                        {busy === row.id ? "Removing…" : "Remove"}
+                      </button>
+                    </div>
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
