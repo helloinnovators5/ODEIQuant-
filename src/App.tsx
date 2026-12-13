@@ -1260,9 +1260,9 @@ function App() {
               <div>
                 <strong>Configuration writes are locked</strong>
                 <p>
-                  MAC can register or update environment metadata through independent approval, and submit Vercel sync
-                  requests using opaque secret references. The secret resolver and Vercel execution worker are
-                  not configured; no provider mutation occurs yet.
+                  MAC can register or update environment metadata through independent approval, and submit
+                  Vercel sync requests using opaque secret references. The secret resolver and Vercel
+                  execution worker are not configured; no provider mutation occurs yet.
                 </p>
               </div>
             </div>
