@@ -32,13 +32,15 @@ const { identityClient, adminApiMocks } = vi.hoisted(() => ({
     getAdminModules: vi.fn(async (): Promise<{ items: AdminModule[]; total: number }> => {
       throw new Error("unavailable");
     }),
-    getAdminWorkspaces: vi.fn(async (): Promise<WorkspaceDiscoverySnapshot> => ({
-      items: [],
-      selectedWorkspaceId: null,
-      selectedWorkspaceRole: null,
-      hasMore: false,
-      nextCursor: null,
-    })),
+    getAdminWorkspaces: vi.fn(
+      async (): Promise<WorkspaceDiscoverySnapshot> => ({
+        items: [],
+        selectedWorkspaceId: null,
+        selectedWorkspaceRole: null,
+        hasMore: false,
+        nextCursor: null,
+      }),
+    ),
     getAdminPermissions: vi.fn(async (): Promise<AdminPermissionSnapshot> => {
       throw new Error("unavailable");
     }),
@@ -48,11 +50,9 @@ const { identityClient, adminApiMocks } = vi.hoisted(() => ({
     getPlatformHealth: vi.fn(async (): Promise<PlatformHealthSnapshot> => {
       throw new Error("unavailable");
     }),
-    getEnvironmentVariableMetadata: vi.fn(
-      async (): Promise<{ items: EnvironmentVariableMetadata[] }> => {
-        throw new Error("unavailable");
-      },
-    ),
+    getEnvironmentVariableMetadata: vi.fn(async (): Promise<{ items: EnvironmentVariableMetadata[] }> => {
+      throw new Error("unavailable");
+    }),
     getDemoDataSnapshot: vi.fn(async (): Promise<DemoDataSnapshot> => {
       throw new Error("unavailable");
     }),
