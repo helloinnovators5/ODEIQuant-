@@ -13,13 +13,13 @@ const { identityClient, adminApiMocks } = vi.hoisted(() => ({
     loginAvailable: false as boolean | null,
   },
   adminApiMocks: {
-    getAdminModules: vi.fn(async () => { throw new Error("unavailable"); }),
-    getAdminPermissions: vi.fn(async () => { throw new Error("unavailable"); }),
-    getDashboardSnapshot: vi.fn(async () => { throw new Error("unavailable"); }),
-    getPlatformHealth: vi.fn(async () => { throw new Error("unavailable"); }),
-    getEnvironmentVariableMetadata: vi.fn(async () => { throw new Error("unavailable"); }),
-    getDemoDataSnapshot: vi.fn(async () => { throw new Error("unavailable"); }),
-    getChangeRequests: vi.fn(async () => { throw new Error("unavailable"); }),
+    getAdminModules: vi.fn(async (): Promise<any> => { throw new Error("unavailable"); }),
+    getAdminPermissions: vi.fn(async (): Promise<any> => { throw new Error("unavailable"); }),
+    getDashboardSnapshot: vi.fn(async (): Promise<any> => { throw new Error("unavailable"); }),
+    getPlatformHealth: vi.fn(async (): Promise<any> => { throw new Error("unavailable"); }),
+    getEnvironmentVariableMetadata: vi.fn(async (): Promise<any> => { throw new Error("unavailable"); }),
+    getDemoDataSnapshot: vi.fn(async (): Promise<any> => { throw new Error("unavailable"); }),
+    getChangeRequests: vi.fn(async (): Promise<any> => { throw new Error("unavailable"); }),
   },
 }));
 
