@@ -98,6 +98,13 @@ export interface DemoDataSnapshot {
   datasets: DemoDataset[];
 }
 
+export interface AdminPermissionSnapshot {
+  permissionKeys: string[];
+}
+
+export const getAdminPermissions = () =>
+  apiRequest<AdminPermissionSnapshot>("/v1/admin/permissions");
+
 export interface AdminWorkspace {
   tenantId: string;
   tenantName: string;
