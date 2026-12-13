@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { modules } from "../data/modules";
+import type { AdminModule } from "../lib/adminApi";
 import type { ModuleReport } from "../lib/moduleReports";
 import { ModuleScreen } from "./ModuleScreen";
 
@@ -83,6 +84,61 @@ describe("Module screen", () => {
     expect(within(seams).getAllByRole("listitem")).toHaveLength(2);
     expect(within(seams).getAllByText("Not connected")).toHaveLength(2);
     expect(screen.getByText("No upstream module")).toBeInTheDocument();
+  });
+
+  it("renders server-persisted acceptance evidence separately from deterministic self-checks", () => {
+    const serverModule: AdminModule = {
+      id: "OQ-01",
+      name: core.name,
+      status: "In progress",
+      owner: "Platform Engineering",
+      health: "healthy",
+      evidence: [
+        {
+          kind: "unit_tests",
+          reference: "https://github.com/helloinnovators5/ODEIQuant-/actions/runs/123",
+          recordedAt: "2026-12-13T08:00:00.000Z",
+        },
+      ],
+    };
+    render(
+      <ModuleScreen
+        baseline={core}
+        report={report()}
+        reportState="ready"
+        reportError=""
+        serverModule={serverModule}
+        onBack={() => {}}
+      />,
+    );
+
+    expect(screen.getByRole("region", { name: "Authoritative registry evidence" })).toBeInTheDocument();
+    expect(screen.getByText("Platform Engineering")).toBeInTheDocument();
+    expect(screen.getByText("healthy")).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Recorded acceptance evidence" })).toBeInTheDocument();
+    expect(
+      screen.getByText("https://github.com/helloinnovators5/ODEIQuant-/actions/runs/123"),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/does not infer a passing build/)).toBeInTheDocument();
+  });
+
+  it("states when the authoritative module has no recorded acceptance evidence", () => {
+    render(
+      <ModuleScreen
+        baseline={core}
+        report={report()}
+        reportState="ready"
+        reportError=""
+        serverModule={{ id: "OQ-01", name: core.name, status: "Not started" }}
+        onBack={() => {}}
+      />,
+    );
+
+    expect(
+      screen.getByText(
+        "No passing acceptance evidence is recorded for this module in the authoritative registry.",
+      ),
+    ).toBeInTheDocument();
   });
 
   it("keeps the fail-closed statement visible on every module", () => {

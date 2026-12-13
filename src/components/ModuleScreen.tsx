@@ -1,5 +1,6 @@
 import { statusClass, workstreamLabelForStatus, type QuantModule } from "../data/modules";
 import { workbenchSpecFor } from "../data/workbench";
+import type { AdminModule } from "../lib/adminApi";
 import type { ModuleReport, ObservationValue } from "../lib/moduleReports";
 import { Workbench } from "./Workbench";
 
@@ -23,6 +24,7 @@ interface ModuleScreenProps {
   reportState: ModuleReportState;
   reportError: string;
   canRunWorkbench?: boolean;
+  serverModule?: AdminModule | null;
   onBack: () => void;
 }
 
@@ -70,6 +72,7 @@ export function ModuleScreen({
   reportState,
   reportError,
   canRunWorkbench = false,
+  serverModule = null,
   onBack,
 }: ModuleScreenProps) {
   const seams = report?.integration.providerSeams ?? [];
@@ -115,6 +118,56 @@ export function ModuleScreen({
       </div>
 
       {workbench && canRunWorkbench && <Workbench spec={workbench} />}
+
+      {serverModule && (
+        <section className="panel module-authoritative-evidence" aria-label="Authoritative registry evidence">
+          <div className="panel-heading">
+            <div>
+              <h2>Authoritative registry evidence</h2>
+              <p>Server-persisted acceptance records for this module</p>
+            </div>
+            <span className={`status-pill ${statusClass[serverModule.status]}`}>
+              <i />
+              {serverModule.status}
+            </span>
+          </div>
+          <dl className="fact-list">
+            {serverModule.owner && (
+              <div className="fact-row">
+                <dt>Owner</dt>
+                <dd>{serverModule.owner}</dd>
+              </div>
+            )}
+            {serverModule.health && (
+              <div className="fact-row">
+                <dt>Runtime health</dt>
+                <dd>{serverModule.health}</dd>
+              </div>
+            )}
+          </dl>
+          {serverModule.evidence && serverModule.evidence.length > 0 ? (
+            <ul className="module-evidence-list" aria-label="Recorded acceptance evidence">
+              {serverModule.evidence.map((item) => (
+                <li key={`${item.kind}:${item.reference}:${item.recordedAt}`}>
+                  <div>
+                    <strong>{item.kind.replaceAll("_", " ")}</strong>
+                    <small>{new Date(item.recordedAt).toLocaleString()}</small>
+                  </div>
+                  <code>{item.reference}</code>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="detail-note">
+              No passing acceptance evidence is recorded for this module in the authoritative registry.
+            </p>
+          )}
+          <p className="detail-note">
+            Evidence references are displayed as supplied by the server; this screen does not infer a passing
+            build, security review or production deployment from a self-check.
+          </p>
+        </section>
+      )}
 
       {report ? (
         <>

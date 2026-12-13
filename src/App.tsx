@@ -1074,6 +1074,7 @@ function App() {
             reportState={moduleReportState}
             reportError={moduleReportError}
             canRunWorkbench={activeRole.permissions.includes("research:run")}
+            serverModule={serverModules?.find((item) => item.id === openModule.id) ?? null}
             onBack={() => navigateTo("modules")}
           />
         )}
