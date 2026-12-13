@@ -257,7 +257,8 @@ function App() {
       const candidate = parseAppRoute(window.location.hash);
       const destination = destinationById(candidate.page);
       const nextRoute =
-        destination && hasPageAccess(candidate.page, role, identityState === "authenticated", serverPermissionKeys)
+        destination &&
+        hasPageAccess(candidate.page, role, identityState === "authenticated", serverPermissionKeys)
           ? candidate
           : { page: "dashboard" as Page, moduleId: null };
       setRoute(nextRoute);
@@ -743,12 +744,12 @@ function App() {
               <div className="user-copy">
                 <strong>{identityLabel}</strong>
                 <small>
-              {identityState === "authenticated"
-                ? serverPermissionKeys
-                  ? `${role.label} · server-assigned permissions`
-                  : "Loading server permissions"
-                : `${role.label} · UI preview only`}
-            </small>
+                  {identityState === "authenticated"
+                    ? serverPermissionKeys
+                      ? `${role.label} · server-assigned permissions`
+                      : "Loading server permissions"
+                    : `${role.label} · UI preview only`}
+                </small>
               </div>
               <span className="chevron">⋯</span>
             </div>
