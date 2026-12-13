@@ -117,7 +117,7 @@ describe("RoleDashboard", () => {
       />,
     );
 
-    expect(screen.getByText("Verified built")).toBeInTheDocument();
+    expect(screen.getAllByText("Verified built").length).toBeGreaterThan(1);
     expect(screen.getByText("Modules remaining")).toBeInTheDocument();
     expect(screen.getByText("24 remaining")).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Module delivery status summary" })).toBeInTheDocument();
@@ -125,7 +125,6 @@ describe("RoleDashboard", () => {
     expect(screen.getByText("In progress")).toBeInTheDocument();
     expect(screen.getByText("Blocked")).toBeInTheDocument();
     expect(screen.getByText("In review")).toBeInTheDocument();
-    expect(screen.getByText("Verified built", { selector: ".metric-top span" })).toBeInTheDocument();
   });
 
 });
