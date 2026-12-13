@@ -44,7 +44,7 @@ describe("DemoDataControls", () => {
   it("turns off all eligible datasets through server operations and refreshes the snapshot", async () => {
     const user = userEvent.setup();
     const onChanged = vi.fn().mockResolvedValue(undefined);
-    render(<DemoDataControls rows={rows} onChanged={onChanged} />);
+    render(<DemoDataControls rows={rows} canManage canRemove onChanged={onChanged} />);
 
     await user.type(
       screen.getByLabelText("Reason for governed operation"),
@@ -80,7 +80,7 @@ describe("DemoDataControls", () => {
   it("requires the exact dataset-specific phrase before removal", async () => {
     const user = userEvent.setup();
     const onChanged = vi.fn().mockResolvedValue(undefined);
-    render(<DemoDataControls rows={[rows[0]]} onChanged={onChanged} />);
+    render(<DemoDataControls rows={[rows[0]]} canManage canRemove onChanged={onChanged} />);
     const remove = screen.getByRole("button", { name: "Remove" });
     expect(remove).toBeDisabled();
 
@@ -106,8 +106,16 @@ describe("DemoDataControls", () => {
     expect(onChanged).toHaveBeenCalledOnce();
   });
 
+  it("hides lifecycle mutation controls from a read-only administrator", () => {
+    render(<DemoDataControls rows={rows} canManage={false} canRemove={false} onChanged={vi.fn()} />);
+    expect(screen.getByRole("note")).toHaveTextContent("read-only demo-data access");
+    expect(screen.queryByRole("button", { name: "Turn ON all" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Turn OFF all" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Remove" })).not.toBeInTheDocument();
+  });
+
   it("does not represent seed or reset as available without a fixture provider", () => {
-    render(<DemoDataControls rows={rows} onChanged={vi.fn()} />);
+    render(<DemoDataControls rows={rows} canManage canRemove onChanged={vi.fn()} />);
     expect(screen.getByRole("note")).toHaveTextContent("Seed and reset remain unavailable");
     expect(screen.queryByRole("button", { name: /seed|reset/i })).not.toBeInTheDocument();
   });
