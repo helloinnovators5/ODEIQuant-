@@ -683,16 +683,18 @@ describe("administrative HTTP foundation", () => {
       "admin:configuration:sync",
     );
     expect(verifyMutationCsrf).toHaveBeenCalledOnce();
-    expect(createRequest).toHaveBeenCalledWith(expect.objectContaining({
-      requesterId: "00000000-0000-4000-8000-000000000072",
-      operation: "environment_variable.sync",
-      targetReference: "vercel:project:prj_odeiquant_preview:preview",
-      payload: {
-        targetId: "prj_odeiquant_preview",
-        environment: "preview",
-        variableReferences: ["secret://odei/preview/api-key"],
-      },
-    }));
+    expect(createRequest).toHaveBeenCalledWith(
+      expect.objectContaining({
+        requesterId: "00000000-0000-4000-8000-000000000072",
+        operation: "environment_variable.sync",
+        targetReference: "vercel:project:prj_odeiquant_preview:preview",
+        payload: {
+          targetId: "prj_odeiquant_preview",
+          environment: "preview",
+          variableReferences: ["secret://odei/preview/api-key"],
+        },
+      }),
+    );
   });
 
   it("rejects plaintext configuration values and production sync requests", async () => {
