@@ -69,6 +69,7 @@ describe("App shell", () => {
 
     expect(screen.getByRole("heading", { level: 1, name: "Module registry" })).toBeInTheDocument();
     expect(screen.getByText("24 of 24 modules")).toBeInTheDocument();
+    expect(screen.getByText("12 modules in progress · 12 not started")).toBeInTheDocument();
     expect(screen.getByText("Quant Core")).toBeInTheDocument();
     expect(screen.getByText("Institutional & White Label")).toBeInTheDocument();
     const registryTable = screen.getByRole("table");
@@ -484,6 +485,19 @@ describe("Role dashboards and menus", () => {
         .map((item) => item.textContent),
     ).toEqual(["◫Overview", "▦Module registry24"]);
     expect(window.localStorage.getItem("odei.role")).toBe("workspace_viewer");
+  });
+
+  it("hides research workbenches from read-only viewer roles", async () => {
+    const user = userEvent.setup();
+    window.localStorage.clear();
+    render(<App />);
+
+    await user.selectOptions(roleSelect(), "workspace_viewer");
+    await user.click(sidebarNav().getByRole("button", { name: /Module registry/ }));
+    await user.click(screen.getByRole("button", { name: "Open OQ-07 Technical Analysis" }));
+
+    expect(screen.getByRole("heading", { level: 1, name: "Technical Analysis" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Live workbench" })).not.toBeInTheDocument();
   });
 
   it("returns to the dashboard when the new role cannot open the current page", async () => {
