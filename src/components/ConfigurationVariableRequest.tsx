@@ -1,8 +1,5 @@
 import { useState } from "react";
-import {
-  requestConfigurationVariableChange,
-  type EnvironmentVariableMetadata,
-} from "../lib/adminApi";
+import { requestConfigurationVariableChange, type EnvironmentVariableMetadata } from "../lib/adminApi";
 
 interface ConfigurationVariableRequestProps {
   onSubmitted: () => Promise<void>;
@@ -13,8 +10,7 @@ export function ConfigurationVariableRequest({ onSubmitted }: ConfigurationVaria
   const [classification, setClassification] =
     useState<EnvironmentVariableMetadata["classification"]>("secret");
   const [scope, setScope] = useState("admin-api");
-  const [environment, setEnvironment] =
-    useState<EnvironmentVariableMetadata["environment"]>("preview");
+  const [environment, setEnvironment] = useState<EnvironmentVariableMetadata["environment"]>("preview");
   const [secretReference, setSecretReference] = useState("");
   const [changeReason, setChangeReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -148,7 +144,8 @@ export function ConfigurationVariableRequest({ onSubmitted }: ConfigurationVaria
         </button>
       </div>
       <div className="notice" role="note">
-        Approved requests update the MAC metadata registry and reset sync status to not-synced. Vercel execution remains a separate, unconfigured worker.
+        Approved requests update the MAC metadata registry and reset sync status to not-synced. Vercel
+        execution remains a separate, unconfigured worker.
       </div>
       {error && (
         <div className="notice notice-error" role="alert">
