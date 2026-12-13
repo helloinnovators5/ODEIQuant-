@@ -28,7 +28,10 @@ const rows = [
 describe("DemoDataControls", () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    vi.stubGlobal("crypto", { randomUUID: vi.fn(() => "demo-operation-key-000001") });
+    let keyIndex = 0;
+    vi.stubGlobal("crypto", {
+      randomUUID: vi.fn(() => `demo-operation-key-${String(++keyIndex).padStart(6, "0")}`),
+    });
     vi.mocked(requestDemoDataOperation).mockResolvedValue({
       operationId: "00000000-0000-4000-8000-000000000073",
       state: "succeeded",
@@ -56,6 +59,16 @@ describe("DemoDataControls", () => {
         changeReason: "Disable synthetic datasets after test execution.",
       },
       "demo-operation-key-000001",
+    );
+    expect(requestDemoDataOperation).toHaveBeenNthCalledWith(
+      2,
+      {
+        action: "disable",
+        scopeId: rows[1].scopeId,
+        datasetId: rows[1].id,
+        changeReason: "Disable synthetic datasets after test execution.",
+      },
+      "demo-operation-key-000002",
     );
     expect(onChanged).toHaveBeenCalledOnce();
     expect(await screen.findByRole("status")).toHaveTextContent("2 dataset operation(s) were accepted");
