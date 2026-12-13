@@ -1,4 +1,4 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
@@ -51,14 +51,14 @@ describe("Client-side routes", () => {
     expect(window.location.hash).toBe("#/modules/OQ-07");
   });
 
-  it("redirects direct links to destinations outside the selected role preview", () => {
+  it("redirects direct links to destinations outside the selected role preview after identity resolves", async () => {
     window.localStorage.setItem("odei.role", "workspace_viewer");
     window.history.replaceState(null, "", "/#/approvals");
 
     render(<App />);
 
+    await waitFor(() => expect(window.location.hash).toBe("#/dashboard"));
     expect(screen.getByRole("heading", { level: 1, name: "Platform overview" })).toBeInTheDocument();
-    expect(window.location.hash).toBe("#/dashboard");
     window.localStorage.removeItem("odei.role");
   });
 
