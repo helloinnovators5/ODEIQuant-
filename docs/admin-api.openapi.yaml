@@ -369,12 +369,16 @@ paths:
   /v1/admin/demo-data/operations:
     post:
       tags: [Demo Data]
-      summary: Request a governed demo-data lifecycle operation
-      x-implementation-status: contract-only
+      security:
+        - adminSessionCookie: []
+      summary: Apply a governed synthetic dataset lifecycle operation
+      x-implementation-status: implemented
       description: |
-        Only synthetic, isolated datasets are permitted. Production financial
-        records, customer funds, broker credentials and live execution are out
-        of scope. Remove must require a separate confirmation/approval policy.
+        Enable, disable, show and hide update only the registered synthetic
+        dataset state. Remove soft-removes one dataset and requires the
+        dedicated admin:demo-data:remove permission plus the exact
+        "REMOVE {datasetId}" confirmation. Seed/reset are intentionally not
+        offered until a real synthetic fixture provider is connected.
       parameters:
         - $ref: "#/components/parameters/CsrfToken"
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -384,13 +388,14 @@ paths:
           application/json:
             schema:
               type: object
-              required: [action, scopeId, changeReason]
+              additionalProperties: false
+              required: [action, scopeId, datasetId, changeReason]
               properties:
                 action:
                   type: string
-                  enum: [enable, disable, show, hide, seed, reset, remove]
+                  enum: [enable, disable, show, hide, remove]
                 scopeId: { type: string, minLength: 1, maxLength: 100 }
-                datasetId: { type: string, maxLength: 100 }
+                datasetId: { type: string, format: uuid }
                 confirmation: { type: string, maxLength: 100, pattern: "^REMOVE .+" }
                 changeReason: { type: string, minLength: 10, maxLength: 500 }
               allOf:
@@ -398,18 +403,19 @@ paths:
                     properties: { action: { const: remove } }
                     required: [action]
                   then:
-                    required: [datasetId, confirmation]
+                    required: [confirmation]
       responses:
         "202":
-          description: Target behaviour once implemented. The current service answers 501 and changes no state.
+          description: Operation applied and audit event committed in the same transaction.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Operation" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: The synthetic dataset does not exist in the requested scope. }
         "409": { $ref: "#/components/responses/Conflict" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
 components:
   securitySchemes:
     oidcBearer:
@@ -425,7 +431,7 @@ components:
   parameters:
     CsrfToken:
       in: header
-      name: X-CSRF-Token
+      name: X-ODEI-CSRF-Token
       required: true
       schema: { type: string, minLength: 16, maxLength: 512 }
     IdempotencyKey:
