@@ -74,7 +74,7 @@ export function Workbench({ spec }: { spec: WorkbenchSpec }) {
     <section className="panel workbench" aria-label={`${spec.moduleId} workbench`}>
       <div className="panel-heading">
         <div>
-          <h2>Live workbench</h2>
+          <h2>Deterministic workbench</h2>
           <p>{spec.summary}</p>
         </div>
         <span className="subtle-tag">Stateless API · no provider</span>
