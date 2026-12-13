@@ -113,7 +113,7 @@ describe("App shell", () => {
     expect(screen.getByText("Environment metadata unavailable")).toBeInTheDocument();
   });
 
-  it("manages demo data only in MAC, on by default and with locked controls", async () => {
+  it("shows local demo metadata as preview-only when the governed service is unavailable", async () => {
     const user = userEvent.setup();
     window.localStorage.clear();
     render(<App />);
@@ -124,8 +124,11 @@ describe("App shell", () => {
     expect(screen.getByText("MASTER ADMIN CONSOLE · MAC")).toBeInTheDocument();
     expect(screen.getByText("MAC only")).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1, name: "Demo data manager" })).toBeInTheDocument();
-    expect(screen.getByText("Demo data is ON by default")).toBeInTheDocument();
-    expect(screen.getByText("ENABLED")).toBeInTheDocument();
+    expect(screen.getByText("Local synthetic preview only")).toBeInTheDocument();
+    expect(screen.getByText("Local preview only")).toBeInTheDocument();
+    expect(screen.getByText("PREVIEW")).toBeInTheDocument();
+    expect(screen.getByText("LOCAL ONLY")).toBeInTheDocument();
+    expect(screen.getByText(/not connected to module engines or tenant data/i)).toBeInTheDocument();
     expect(screen.getByText("mkt-eq-daily")).toBeInTheDocument();
 
     // The lifecycle controls sit on their own tab now, and they must stay locked there.
