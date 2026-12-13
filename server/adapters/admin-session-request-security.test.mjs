@@ -73,22 +73,28 @@ describe("administrative session request security", () => {
   });
 
   it("rejects malformed workspace discovery results and database failures", async () => {
-    const malformed = createSecurity({}, {
-      listWorkspaces: vi.fn(async () => ({
-        items: [{ tenantId: "bad" }],
-        hasMore: false,
-      })),
-    });
+    const malformed = createSecurity(
+      {},
+      {
+        listWorkspaces: vi.fn(async () => ({
+          items: [{ tenantId: "bad" }],
+          hasMore: false,
+        })),
+      },
+    );
     const principal = await malformed.security.authenticate({ headers: { cookie } });
     await expect(malformed.security.listWorkspaces(principal)).rejects.toThrow(
       "Administrative workspace discovery is unavailable.",
     );
 
-    const unavailable = createSecurity({}, {
-      listWorkspaces: vi.fn(async () => {
-        throw new Error("private database detail");
-      }),
-    });
+    const unavailable = createSecurity(
+      {},
+      {
+        listWorkspaces: vi.fn(async () => {
+          throw new Error("private database detail");
+        }),
+      },
+    );
     const unavailablePrincipal = await unavailable.security.authenticate({ headers: { cookie } });
     await expect(unavailable.security.listWorkspaces(unavailablePrincipal)).rejects.toThrow(
       "Administrative workspace discovery is unavailable.",
