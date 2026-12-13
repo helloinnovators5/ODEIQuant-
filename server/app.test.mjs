@@ -1291,6 +1291,7 @@ describe("administrative HTTP foundation", () => {
       ],
       selectedWorkspaceId: "00000000-0000-4000-8000-000000000021",
       hasMore: false,
+      nextCursor: null,
     };
     const calls = [];
     await start({
@@ -1299,8 +1300,8 @@ describe("administrative HTTP foundation", () => {
           calls.push({ action: "authenticate", cookie: request.headers.cookie });
           return principal;
         },
-        listWorkspaces: async (authenticatedPrincipal) => {
-          calls.push({ action: "list", principal: authenticatedPrincipal });
+        listWorkspaces: async (authenticatedPrincipal, cursor) => {
+          calls.push({ action: "list", principal: authenticatedPrincipal, cursor });
           return snapshot;
         },
       },
@@ -1312,10 +1313,42 @@ describe("administrative HTTP foundation", () => {
     expect(await response.json()).toEqual(snapshot);
     expect(calls.map((call) => call.action)).toEqual(["authenticate", "list"]);
     expect(calls[1].principal).toBe(principal);
+    expect(calls[1].cursor).toBeNull();
+  });
+
+  it("passes a valid workspace cursor and rejects malformed cursors", async () => {
+    const cursor = "00000000-0000-4000-8000-000000000099";
+    const listWorkspaces = vi.fn(async (_principal, receivedCursor) => ({
+      items: [],
+      selectedWorkspaceId: null,
+      hasMore: false,
+      nextCursor: null,
+      receivedCursor,
+    }));
+    await start({
+      sessionSecurity: {
+        authenticate: async () => ({ adminUserId: "00000000-0000-4000-8000-000000000024" }),
+        listWorkspaces,
+      },
+    });
+    const response = await fetch(`${baseUrl}/v1/auth/workspaces?cursor=${cursor}`, {
+      headers: { Cookie: "__Host-odei_admin_session=opaque" },
+    });
+    expect(response.status).toBe(200);
+    expect(listWorkspaces).toHaveBeenCalledWith(
+      expect.objectContaining({ adminUserId: "00000000-0000-4000-8000-000000000024" }),
+      cursor,
+    );
+
+    const malformed = await fetch(`${baseUrl}/v1/auth/workspaces?cursor=bad`, {
+      headers: { Cookie: "__Host-odei_admin_session=opaque" },
+    });
+    expect(malformed.status).toBe(400);
+    expect(listWorkspaces).toHaveBeenCalledOnce();
   });
 
   it("requires an authenticated session for workspace discovery", async () => {
-    const listWorkspaces = vi.fn(async () => ({ items: [], selectedWorkspaceId: null, hasMore: false }));
+    const listWorkspaces = vi.fn(async () => ({ items: [], selectedWorkspaceId: null, hasMore: false, nextCursor: null }));
     await start({
       sessionSecurity: {
         authenticate: async () => null,
