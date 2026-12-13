@@ -78,7 +78,10 @@ const IDENTITY_TOKEN_TIMEOUT_MS = 15_000;
  * Identity SDK token acquisition is part of an administrative request, not an
  * unbounded preflight step. Bound it independently and preserve caller cancellation.
  */
-async function getAccessToken(provider: ApiAccessTokenProvider, signal?: AbortSignal): Promise<string | null> {
+async function getAccessToken(
+  provider: ApiAccessTokenProvider,
+  signal?: AbortSignal,
+): Promise<string | null> {
   let timeoutId: ReturnType<typeof globalThis.setTimeout> | undefined;
   let abortListener: (() => void) | undefined;
   const timeout = new Promise<never>((_resolve, reject) => {
@@ -88,7 +91,8 @@ async function getAccessToken(provider: ApiAccessTokenProvider, signal?: AbortSi
   });
   const aborted = signal
     ? new Promise<never>((_resolve, reject) => {
-        abortListener = () => reject(signal.reason ?? new DOMException("The operation was aborted.", "AbortError"));
+        abortListener = () =>
+          reject(signal.reason ?? new DOMException("The operation was aborted.", "AbortError"));
         if (signal.aborted) abortListener();
         else signal.addEventListener("abort", abortListener, { once: true });
       })
