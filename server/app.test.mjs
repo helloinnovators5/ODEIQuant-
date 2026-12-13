@@ -1290,6 +1290,7 @@ describe("administrative HTTP foundation", () => {
         },
       ],
       selectedWorkspaceId: "00000000-0000-4000-8000-000000000021",
+      selectedWorkspaceRole: "workspace_admin",
       hasMore: false,
       nextCursor: null,
     };
@@ -1321,6 +1322,7 @@ describe("administrative HTTP foundation", () => {
     const listWorkspaces = vi.fn(async (_principal, receivedCursor) => ({
       items: [],
       selectedWorkspaceId: null,
+      selectedWorkspaceRole: null,
       hasMore: true,
       nextCursor: receivedCursor,
     }));
@@ -1337,6 +1339,7 @@ describe("administrative HTTP foundation", () => {
     expect(await response.json()).toEqual({
       items: [],
       selectedWorkspaceId: null,
+      selectedWorkspaceRole: null,
       hasMore: true,
       nextCursor: cursor,
     });
