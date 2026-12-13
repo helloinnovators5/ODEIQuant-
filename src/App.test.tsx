@@ -196,10 +196,11 @@ describe("App shell", () => {
     expect(screen.getByText(/not connected to module engines or tenant data/i)).toBeInTheDocument();
     expect(screen.getByText("mkt-eq-daily")).toBeInTheDocument();
 
-    // The lifecycle controls sit on their own tab now, and they must stay locked there.
+    // Without an authenticated inventory, no local preview may be used to mutate demo data.
     await user.click(screen.getByRole("tab", { name: "Controls" }));
     expect(screen.getByRole("heading", { level: 2, name: "Governance controls · MAC" })).toBeInTheDocument();
-    expect(screen.getAllByText("LOCKED")).toHaveLength(4);
+    expect(screen.getByText("Unavailable")).toBeInTheDocument();
+    expect(screen.getByText("Demo-data controls unavailable")).toBeInTheDocument();
   });
 });
 
