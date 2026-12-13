@@ -116,6 +116,7 @@ export interface AdminWorkspace {
 export interface WorkspaceDiscoverySnapshot {
   items: AdminWorkspace[];
   selectedWorkspaceId: string | null;
+  selectedWorkspaceRole: string | null;
   hasMore: boolean;
   nextCursor: string | null;
 }
