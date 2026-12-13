@@ -56,7 +56,7 @@ describe("Workbench request lifecycle", () => {
 
       expect(screen.getByRole("heading", { name: "Deterministic workbench" })).toBeInTheDocument();
       for (const field of spec.fields) {
-        expect(screen.getByLabelText(field.label)).toBeInTheDocument();
+        expect(screen.getByLabelText(new RegExp(field.label))).toBeInTheDocument();
       }
 
       await user.click(screen.getByRole("button", { name: spec.action }));
@@ -66,7 +66,7 @@ describe("Workbench request lifecycle", () => {
         workbenchDefaults(spec),
         expect.objectContaining({ signal: expect.any(AbortSignal) }),
       );
-      expect(await screen.findByText("true")).toBeInTheDocument();
+      expect(await screen.findByText("true", { selector: "dd" })).toBeInTheDocument();
     },
   );
 
