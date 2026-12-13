@@ -18,7 +18,6 @@ export function AcceptanceEvidenceCell({ record }: { record: AdminModule | null 
     <td>
       <span
         className={`status-pill ${summary.complete ? "green" : "muted"}`}
-        aria-label={`${summary.recorded} of ${summary.required} required acceptance evidence types recorded`}
       >
         <i />
         {summary.recorded}/{summary.required} recorded
