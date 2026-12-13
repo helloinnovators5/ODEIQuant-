@@ -306,12 +306,16 @@ paths:
   /v1/admin/configuration/sync-requests:
     post:
       tags: [Configuration]
-      summary: Request an approved server-side Vercel configuration sync
-      x-implementation-status: contract-only
+      security:
+        - adminSessionCookie: []
+      summary: Submit a Vercel environment sync request for independent approval
+      x-implementation-status: implemented
       description: |
-        Must not accept secret values from the browser. Accept only approved
-        variable references and allowlisted targets. Require elevated permission,
-        approval policy, idempotency, audit and deployment verification.
+        This operation records a governed change request only. It accepts opaque
+        secret-manager references, never secret values, and restricts target
+        environments to development and preview. It does not call Vercel or
+        change deployment variables. A server-side Vercel worker and secret
+        resolver must be configured before approved requests can execute.
       parameters:
         - $ref: "#/components/parameters/CsrfToken"
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -321,27 +325,31 @@ paths:
           application/json:
             schema:
               type: object
+              additionalProperties: false
               required: [targetId, environment, variableReferences, changeReason]
               properties:
-                targetId: { type: string, minLength: 1, maxLength: 100 }
+                targetId: { type: string, pattern: "^[A-Za-z0-9_-]{1,160}$" }
                 environment: { type: string, enum: [development, preview] }
                 variableReferences:
                   type: array
                   minItems: 1
                   maxItems: 100
-                  items: { type: string, minLength: 1, maxLength: 160 }
+                  uniqueItems: true
+                  items:
+                    type: string
+                    maxLength: 500
+                    pattern: "^(secret|kms|vault)://[A-Za-z0-9][A-Za-z0-9._:/-]{0,449}$"
                 changeReason: { type: string, minLength: 10, maxLength: 500 }
       responses:
         "202":
-          description: Target behaviour once implemented. The current service answers 501 and changes no state.
+          description: Change request was recorded in the approval queue; no Vercel mutation was executed.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Operation" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
-        "409": { $ref: "#/components/responses/Conflict" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
   /v1/admin/demo-data:
     get:
       tags: [Demo Data]
