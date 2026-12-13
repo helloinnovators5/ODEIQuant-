@@ -34,6 +34,29 @@ tags:
   - name: Workspaces
   - name: Identity
 paths:
+  /v1/auth/session:
+    get:
+      tags: [Identity]
+      security:
+        - adminSessionCookie: []
+        - {}
+      summary: Report browser administrator session and server-side sign-in availability
+      description: Returns the authenticated state of the opaque browser session, whether the server has a complete OIDC login adapter, and the selected workspace. No token or session identifier is returned to the browser.
+      x-implementation-status: implemented
+      responses:
+        "200":
+          description: Current browser session status.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [authenticated, loginAvailable, selectedWorkspaceId]
+                properties:
+                  authenticated: { type: boolean }
+                  loginAvailable: { type: boolean }
+                  selectedWorkspaceId: { type: [string, "null"], format: uuid }
+        "503": { description: Browser session store is unavailable. }
+        "405": { $ref: "#/components/responses/MethodNotAllowed" }
   /v1/auth/workspaces:
     get:
       tags: [Workspaces]
