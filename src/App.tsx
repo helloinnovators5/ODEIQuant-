@@ -649,6 +649,16 @@ function App() {
   const nav = DESTINATIONS.filter((item) =>
     hasPageAccess(item.id, role, identityState === "authenticated", serverPermissionKeys),
   );
+  const hasServerGrant = (permission: string) =>
+    identityState === "authenticated" && serverPermissionKeys?.includes(permission) === true;
+  const canCreateChangeRequests = hasServerGrant("admin:change_request:create");
+  const canReadChangeRequests = hasServerGrant("admin:change_request:read");
+  const canDecideChangeRequests = hasServerGrant("admin:change_request:decide");
+  const canCancelChangeRequests = hasServerGrant("admin:change_request:cancel");
+  const canManageConfiguration = hasServerGrant("admin:configuration:manage");
+  const canSyncConfiguration = hasServerGrant("admin:configuration:sync");
+  const canManageDemoData = hasServerGrant("admin:demo-data:manage");
+  const canRemoveDemoData = hasServerGrant("admin:demo-data:remove");
 
   // The first MAC destination the role can open is where the menu labels the group, so a role
   // without approvals still sees configuration and demo data grouped under MAC.
@@ -1276,7 +1286,14 @@ function App() {
                         </p>
                       </div>
                     ) : (
-                      <ApprovalQueue rows={changeRequests} onChanged={refreshAdminData} />
+                      <ApprovalQueue
+                        rows={changeRequests ?? []}
+                        canRead={canReadChangeRequests}
+                        canCreate={canCreateChangeRequests}
+                        canDecide={canDecideChangeRequests}
+                        canCancel={canCancelChangeRequests}
+                        onChanged={refreshAdminData}
+                      />
                     )}
                   </>
                 ),
@@ -1394,10 +1411,13 @@ function App() {
                           </p>
                         </div>
                       )}
-                      {environmentVariables !== null && (
+                      {(canManageConfiguration ||
+                        (canSyncConfiguration && environmentVariables !== null && environmentVariables.length > 0)) && (
                         <div className="configuration-sync-panel">
-                          <ConfigurationVariableRequest onSubmitted={refreshAdminData} />
-                          {environmentVariables.length > 0 && (
+                          {canManageConfiguration && (
+                            <ConfigurationVariableRequest onSubmitted={refreshAdminData} />
+                          )}
+                          {canSyncConfiguration && environmentVariables !== null && environmentVariables.length > 0 && (
                             <ConfigurationSyncRequest
                               rows={environmentVariables}
                               onSubmitted={refreshAdminData}
@@ -1533,7 +1553,12 @@ function App() {
                         <span className="subtle-tag">{demoDataSnapshot ? "Connected" : "Unavailable"}</span>
                       </div>
                       {demoDataSnapshot ? (
-                        <DemoDataControls rows={demoDatasets} onChanged={refreshAdminData} />
+                        <DemoDataControls
+                          rows={demoDatasets}
+                          canManage={canManageDemoData}
+                          canRemove={canRemoveDemoData}
+                          onChanged={refreshAdminData}
+                        />
                       ) : (
                         <div className="empty-state compact">
                           <strong>Demo-data controls unavailable</strong>
