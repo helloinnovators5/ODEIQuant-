@@ -32,8 +32,9 @@ const OIDC_START_PATH = "/v1/auth/oidc/start";
 const OIDC_CALLBACK_PATH = "/v1/auth/oidc/callback";
 const LOGOUT_PATH = "/v1/auth/logout";
 const WORKSPACE_SELECTION_PATH = "/v1/auth/workspace-selection";
+const WORKSPACES_PATH = "/v1/auth/workspaces";
 const POST_AUTH_PATHS = new Set([LOGOUT_PATH, WORKSPACE_SELECTION_PATH]);
-const AUTH_PATHS = new Set([OIDC_START_PATH, OIDC_CALLBACK_PATH, ...POST_AUTH_PATHS]);
+const AUTH_PATHS = new Set([OIDC_START_PATH, OIDC_CALLBACK_PATH, WORKSPACES_PATH, ...POST_AUTH_PATHS]);
 const OIDC_STATE_COOKIE = "__Host-odei_oidc_state";
 const ADMIN_CSRF_COOKIE = "__Host-odei_admin_csrf";
 const ADMIN_SESSION_COOKIE = "__Host-odei_admin_session";
@@ -716,6 +717,110 @@ export function createAdminServer({
     }
 
     if (AUTH_PATHS.has(pathname)) {
+      if (pathname === WORKSPACES_PATH) {
+        if (request.method !== "GET") {
+          sendJson(
+            response,
+            405,
+            { error: { code: "METHOD_NOT_ALLOWED", message: "Only GET is allowed." } },
+            requestId,
+            { ...corsHeaders, Allow: "GET" },
+          );
+          return;
+        }
+        if (
+          typeof sessionSecurity?.authenticate !== "function" ||
+          typeof sessionSecurity?.listWorkspaces !== "function"
+        ) {
+          sendJson(
+            response,
+            503,
+            {
+              error: {
+                code: "SESSION_SECURITY_UNAVAILABLE",
+                message: "Administrative workspace discovery is unavailable.",
+              },
+            },
+            requestId,
+            corsHeaders,
+          );
+          return;
+        }
+        let principal;
+        try {
+          principal = await sessionSecurity.authenticate(request);
+        } catch {
+          sendJson(
+            response,
+            503,
+            {
+              error: {
+                code: "SESSION_SECURITY_UNAVAILABLE",
+                message: "Administrative session security is unavailable.",
+              },
+            },
+            requestId,
+            corsHeaders,
+          );
+          return;
+        }
+        if (!principal) {
+          sendJson(
+            response,
+            401,
+            { error: { code: "UNAUTHORIZED", message: "An active administrative session is required." } },
+            requestId,
+            corsHeaders,
+          );
+          return;
+        }
+        let result;
+        try {
+          result = await sessionSecurity.listWorkspaces(principal);
+        } catch {
+          sendJson(
+            response,
+            503,
+            {
+              error: {
+                code: "WORKSPACE_DISCOVERY_UNAVAILABLE",
+                message: "Administrative workspace discovery is unavailable.",
+              },
+            },
+            requestId,
+            corsHeaders,
+          );
+          return;
+        }
+        if (!result) {
+          sendJson(
+            response,
+            503,
+            {
+              error: {
+                code: "WORKSPACE_DISCOVERY_UNAVAILABLE",
+                message: "Administrative workspace discovery is unavailable.",
+              },
+            },
+            requestId,
+            corsHeaders,
+          );
+          return;
+        }
+        sendJson(
+          response,
+          200,
+          {
+            items: result.items,
+            selectedWorkspaceId: result.selectedWorkspaceId,
+            hasMore: result.hasMore,
+          },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+
       if (pathname === OIDC_START_PATH) {
         if (request.method !== "GET") {
           sendJson(
