@@ -2246,7 +2246,7 @@ export function createAdminServer({
           requesterId: principal.adminUserId,
           idempotencyKey,
           operation: "environment_variable.sync",
-          targetReference: "vercel:project:" + body.targetId + ":" + body.environment,
+          targetReference: `vercel:project:${body.targetId}:${body.environment}`,
           changeReason: body.changeReason,
           payload: {
             targetId: body.targetId,
