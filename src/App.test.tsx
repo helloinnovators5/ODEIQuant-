@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
@@ -15,6 +15,44 @@ const bottomNav = () => within(screen.getByRole("navigation", { name: "Primary" 
  * identity provider configured the UI must stay in local, unverified mode, must
  * never call the administrative API and must never claim a verified module.
  */
+describe("Client-side routes", () => {
+  beforeEach(() => {
+    window.history.replaceState(null, "", "/");
+  });
+
+  afterEach(() => {
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("restores a module screen from a direct URL on first render", () => {
+    window.history.replaceState(null, "", "/#/modules/OQ-07");
+
+    render(<App />);
+
+    expect(screen.getByRole("heading", { level: 1, name: "Technical Analysis" })).toBeInTheDocument();
+    expect(window.location.hash).toBe("#/modules/OQ-07");
+  });
+
+  it("updates the URL for navigation and responds to browser history events", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(sidebarNav().getByRole("button", { name: /Module registry/ }));
+    expect(window.location.hash).toBe("#/modules");
+
+    await user.click(screen.getByRole("button", { name: "Open OQ-07 Technical Analysis" }));
+    expect(window.location.hash).toBe("#/modules/OQ-07");
+
+    act(() => {
+      window.history.pushState(null, "", "/#/approvals");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+
+    expect(sidebarNav().getByRole("button", { name: /Approvals/ })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("heading", { level: 1, name: "Approval queue" })).toBeInTheDocument();
+  });
+});
+
 describe("App shell", () => {
   it("renders the MAD overview with zero verified modules", () => {
     render(<App />);
