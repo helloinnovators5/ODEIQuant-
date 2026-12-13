@@ -19,6 +19,7 @@ import {
   type ModuleReportIndex,
 } from "./lib/moduleReports";
 import { getModuleSummary } from "./lib/moduleSummary";
+import { summarizeConfiguration } from "./lib/configurationSummary";
 import {
   getAdminModules,
   getDashboardSnapshot,
@@ -516,6 +517,31 @@ function App() {
         : baseline;
     });
   }, [serverModules]);
+  const configurationSummary = useMemo(
+    () => summarizeConfiguration(environmentVariables, changeRequests),
+    [environmentVariables, changeRequests],
+  );
+  const lastSyncLabel =
+    environmentVariables === null
+      ? "—"
+      : configurationSummary.latestSyncAt
+        ? new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(
+            new Date(configurationSummary.latestSyncAt),
+          )
+        : "Never";
+  const lastSyncHelper =
+    environmentVariables === null
+      ? "Metadata unavailable"
+      : configurationSummary.latestSyncAt
+        ? "Latest timestamp reported by inventory"
+        : "No sync timestamp recorded";
+  const pendingApprovalsHelper =
+    changeRequests === null
+      ? "Queue unavailable"
+      : configurationSummary.pendingApprovals === 0
+        ? "No requests awaiting decision"
+        : "Awaiting independent decision";
+
   const localSummary = getModuleSummary(activeModules);
   const verified =
     apiState === "connected" && dashboardSnapshot
@@ -1278,27 +1304,35 @@ function App() {
                     <div className="metrics-grid config-metrics">
                       <Metric
                         label="Environment inventory"
-                        value={environmentVariables === null ? "—" : String(environmentVariables.length)}
+                        value={
+                          configurationSummary.variableCount === null
+                            ? "—"
+                            : String(configurationSummary.variableCount)
+                        }
                         helper="Metadata only · values stay server-side"
                         icon="▤"
                       />
                       <Metric
                         label="Vercel targets"
                         value={
-                          environmentVariables === null
+                          configurationSummary.targetCount === null
                             ? "—"
-                            : String(new Set(environmentVariables.flatMap((item) => item.targets)).size)
+                            : String(configurationSummary.targetCount)
                         }
-                        helper="Target mappings not yet persisted"
+                        helper="Distinct targets in environment metadata"
                         icon="⇄"
                       />
                       <Metric
                         label="Pending approvals"
-                        value="—"
-                        helper="Approval workflow not connected"
+                        value={
+                          configurationSummary.pendingApprovals === null
+                            ? "—"
+                            : String(configurationSummary.pendingApprovals)
+                        }
+                        helper={pendingApprovalsHelper}
                         icon="◷"
                       />
-                      <Metric label="Last sync" value="—" helper="No sync worker connected" icon="↻" />
+                      <Metric label="Last sync" value={lastSyncLabel} helper={lastSyncHelper} icon="↻" />
                     </div>
                     <div className="panel table-panel">
                       <div className="panel-heading">
