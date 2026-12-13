@@ -106,6 +106,13 @@ describe("DemoDataControls", () => {
     expect(onChanged).toHaveBeenCalledOnce();
   });
 
+  it("keeps removal separate from bulk lifecycle management", () => {
+    render(<DemoDataControls rows={[rows[0]]} canManage={false} canRemove onChanged={vi.fn()} />);
+    expect(screen.queryByRole("button", { name: "Turn ON all" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Turn OFF all" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Remove" })).toBeDisabled();
+  });
+
   it("hides lifecycle mutation controls from a read-only administrator", () => {
     render(<DemoDataControls rows={rows} canManage={false} canRemove={false} onChanged={vi.fn()} />);
     expect(screen.getByRole("note")).toHaveTextContent("read-only demo-data access");
