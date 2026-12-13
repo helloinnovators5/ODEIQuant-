@@ -131,34 +131,34 @@ export function DemoDataControls({ rows, canManage, canRemove, onChanged }: Demo
       </div>
       {canManage && (
         <div className="demo-control-actions">
-        <button
-          type="button"
-          onClick={() => void runBulk("enable")}
-          disabled={busy !== null || rows.length === 0}
-        >
-          {busy === "enable" ? "Enabling…" : "Turn ON all"}
-        </button>
-        <button
-          type="button"
-          onClick={() => void runBulk("disable")}
-          disabled={busy !== null || rows.length === 0}
-        >
-          {busy === "disable" ? "Disabling…" : "Turn OFF all"}
-        </button>
-        <button
-          type="button"
-          onClick={() => void runBulk("show")}
-          disabled={busy !== null || rows.length === 0}
-        >
-          {busy === "show" ? "Showing…" : "Show all"}
-        </button>
-        <button
-          type="button"
-          onClick={() => void runBulk("hide")}
-          disabled={busy !== null || rows.length === 0}
-        >
-          {busy === "hide" ? "Hiding…" : "Hide all"}
-        </button>
+          <button
+            type="button"
+            onClick={() => void runBulk("enable")}
+            disabled={busy !== null || rows.length === 0}
+          >
+            {busy === "enable" ? "Enabling…" : "Turn ON all"}
+          </button>
+          <button
+            type="button"
+            onClick={() => void runBulk("disable")}
+            disabled={busy !== null || rows.length === 0}
+          >
+            {busy === "disable" ? "Disabling…" : "Turn OFF all"}
+          </button>
+          <button
+            type="button"
+            onClick={() => void runBulk("show")}
+            disabled={busy !== null || rows.length === 0}
+          >
+            {busy === "show" ? "Showing…" : "Show all"}
+          </button>
+          <button
+            type="button"
+            onClick={() => void runBulk("hide")}
+            disabled={busy !== null || rows.length === 0}
+          >
+            {busy === "hide" ? "Hiding…" : "Hide all"}
+          </button>
         </div>
       )}
       {!canManage && !canRemove && (
@@ -206,26 +206,26 @@ export function DemoDataControls({ rows, canManage, canRemove, onChanged }: Demo
                 {canRemove && (
                   <td>
                     <div className="demo-remove-control">
-                    <input
-                      aria-label={`Confirm removal of ${row.id}`}
-                      value={confirmations[row.id] ?? ""}
-                      onChange={(event) =>
-                        setConfirmations((current) => ({ ...current, [row.id]: event.target.value }))
-                      }
-                      placeholder={`REMOVE ${row.id}`}
-                      disabled={busy !== null}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => void removeDataset(row)}
-                      disabled={
-                        busy !== null ||
-                        ["seeding", "resetting", "removing"].includes(row.state) ||
-                        confirmations[row.id] !== `REMOVE ${row.id}`
-                      }
-                    >
-                      {busy === row.id ? "Removing…" : "Remove"}
-                    </button>
+                      <input
+                        aria-label={`Confirm removal of ${row.id}`}
+                        value={confirmations[row.id] ?? ""}
+                        onChange={(event) =>
+                          setConfirmations((current) => ({ ...current, [row.id]: event.target.value }))
+                        }
+                        placeholder={`REMOVE ${row.id}`}
+                        disabled={busy !== null}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => void removeDataset(row)}
+                        disabled={
+                          busy !== null ||
+                          ["seeding", "resetting", "removing"].includes(row.state) ||
+                          confirmations[row.id] !== `REMOVE ${row.id}`
+                        }
+                      >
+                        {busy === row.id ? "Removing…" : "Remove"}
+                      </button>
                     </div>
                   </td>
                 )}
