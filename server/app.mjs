@@ -25,6 +25,7 @@ const WORKBENCH_PATH = "/v1/workbench";
 const ADMIN_USER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CONFIGURATION_PATH = "/v1/admin/configuration/variables";
 const CONFIGURATION_SYNC_PATH = "/v1/admin/configuration/sync-requests";
+const CONFIGURATION_VARIABLE_REQUESTS_PATH = "/v1/admin/configuration/variable-requests";
 const DEMO_DATA_PATH = "/v1/admin/demo-data";
 const DEMO_DATA_OPERATIONS_PATH = "/v1/admin/demo-data/operations";
 const CHANGE_REQUESTS_PATH = "/v1/admin/change-requests";
@@ -36,7 +37,11 @@ const LOGOUT_PATH = "/v1/auth/logout";
 const WORKSPACE_SELECTION_PATH = "/v1/auth/workspace-selection";
 const WORKSPACES_PATH = "/v1/auth/workspaces";
 const POST_AUTH_PATHS = new Set([LOGOUT_PATH, WORKSPACE_SELECTION_PATH]);
-const POST_ADMIN_PATHS = new Set([DEMO_DATA_OPERATIONS_PATH, CONFIGURATION_SYNC_PATH]);
+const POST_ADMIN_PATHS = new Set([
+  DEMO_DATA_OPERATIONS_PATH,
+  CONFIGURATION_SYNC_PATH,
+  CONFIGURATION_VARIABLE_REQUESTS_PATH,
+]);
 const AUTH_PATHS = new Set([OIDC_START_PATH, OIDC_CALLBACK_PATH, WORKSPACES_PATH, ...POST_AUTH_PATHS]);
 const OIDC_STATE_COOKIE = "__Host-odei_oidc_state";
 const ADMIN_CSRF_COOKIE = "__Host-odei_admin_csrf";
@@ -46,6 +51,7 @@ const ADMIN_PATHS = new Set([
   "/v1/admin/modules",
   CONFIGURATION_PATH,
   CONFIGURATION_SYNC_PATH,
+  CONFIGURATION_VARIABLE_REQUESTS_PATH,
   DEMO_DATA_PATH,
   DEMO_DATA_OPERATIONS_PATH,
   CHANGE_REQUESTS_PATH,
@@ -1967,7 +1973,9 @@ export function createAdminServer({
     const requiredPermission =
       pathname === CONFIGURATION_SYNC_PATH
         ? "admin:configuration:sync"
-        : pathname === CONFIGURATION_PATH
+        : pathname === CONFIGURATION_VARIABLE_REQUESTS_PATH
+          ? "admin:configuration:manage"
+          : pathname === CONFIGURATION_PATH
           ? "admin:configuration:read"
           : pathname === DEMO_DATA_PATH
             ? "admin:demo-data:read"
