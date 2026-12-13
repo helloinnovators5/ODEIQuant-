@@ -22,6 +22,40 @@ export interface DashboardSnapshot {
   source: "authoritative-registry";
 }
 
+export interface PlatformHealthSnapshot {
+  health: "healthy" | "unavailable";
+  readiness: "ready" | "not-ready" | "unavailable";
+}
+
+/**
+ * Liveness and readiness are deliberately separate. A healthy HTTP process can
+ * still be unable to serve administrative work when its dependencies are down.
+ */
+export async function getPlatformHealth(): Promise<PlatformHealthSnapshot> {
+  try {
+    const health = await apiRequest<{ status: string }>("/v1/health");
+    if (health.status !== "ok") return { health: "unavailable", readiness: "unavailable" };
+  } catch {
+    return { health: "unavailable", readiness: "unavailable" };
+  }
+
+  try {
+    const readiness = await apiRequest<{ status: string }>("/v1/ready");
+    return readiness.status === "ready"
+      ? { health: "healthy", readiness: "ready" }
+      : { health: "healthy", readiness: "unavailable" };
+  } catch (error) {
+    const status =
+      typeof error === "object" && error !== null && "status" in error
+        ? (error as { status?: unknown }).status
+        : null;
+    return {
+      health: "healthy",
+      readiness: status === 503 ? "not-ready" : "unavailable",
+    };
+  }
+}
+
 export interface ModuleEvidence {
   kind: string;
   reference: string;
