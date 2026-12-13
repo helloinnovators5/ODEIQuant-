@@ -106,12 +106,13 @@ describe("administrative API client fail-closed behavior", () => {
 
     try {
       const pending = request("/v1/admin/dashboard");
-      await vi.advanceTimersByTimeAsync(15_000);
-      await expect(pending).rejects.toMatchObject({
+      const timedOut = expect(pending).rejects.toMatchObject({
         name: "ApiError",
         status: 504,
         message: "ODEI Quant API request timed out. Retry when the service is available.",
       });
+      await vi.advanceTimersByTimeAsync(15_000);
+      await timedOut;
       expect(fetchMock).toHaveBeenCalledOnce();
     } finally {
       vi.useRealTimers();
