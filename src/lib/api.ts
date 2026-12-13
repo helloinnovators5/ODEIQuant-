@@ -72,6 +72,40 @@ function getCsrfToken(): string {
   return token;
 }
 
+const IDENTITY_TOKEN_TIMEOUT_MS = 15_000;
+
+/**
+ * Identity SDK token acquisition is part of an administrative request, not an
+ * unbounded preflight step. Bound it independently and preserve caller cancellation.
+ */
+async function getAccessToken(provider: ApiAccessTokenProvider, signal?: AbortSignal): Promise<string | null> {
+  let timeoutId: ReturnType<typeof globalThis.setTimeout> | undefined;
+  let abortListener: (() => void) | undefined;
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timeoutId = globalThis.setTimeout(() => {
+      reject(new ApiError("Administrative identity token lookup timed out. Retry when the service is available.", 504));
+    }, IDENTITY_TOKEN_TIMEOUT_MS);
+  });
+  const aborted = signal
+    ? new Promise<never>((_resolve, reject) => {
+        abortListener = () => reject(signal.reason ?? new DOMException("The operation was aborted.", "AbortError"));
+        if (signal.aborted) abortListener();
+        else signal.addEventListener("abort", abortListener, { once: true });
+      })
+    : new Promise<never>(() => undefined);
+
+  try {
+    return await Promise.race([Promise.resolve().then(provider), timeout, aborted]);
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 504) throw error;
+    if (signal?.aborted) throw error;
+    throw new ApiError("Administrative identity token is unavailable.", 401);
+  } finally {
+    if (timeoutId !== undefined) globalThis.clearTimeout(timeoutId);
+    if (abortListener) signal?.removeEventListener("abort", abortListener);
+  }
+}
+
 export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   const origin = SAME_ORIGIN ? (typeof window === "undefined" ? "" : window.location.origin) : API_BASE_URL;
   if (!origin) {
@@ -117,12 +151,7 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
   headers.delete("Authorization");
 
   if (accessTokenProvider) {
-    let accessToken: string | null;
-    try {
-      accessToken = await accessTokenProvider();
-    } catch {
-      throw new ApiError("Administrative identity token is unavailable.", 401);
-    }
+    const accessToken = await getAccessToken(accessTokenProvider, init.signal);
     if (accessToken !== null) {
       if (
         typeof accessToken !== "string" ||
