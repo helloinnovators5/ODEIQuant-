@@ -663,8 +663,10 @@ function App() {
             </div>
           </div>
           <div className="workspace-label">WORKSPACE</div>
-          <div className="workspace-switch">
-            <span className="workspace-dot" /> ODEI Quant <span className="chevron">⌄</span>
+          <div className="workspace-switch" role="status" aria-label="Workspace selection unavailable">
+            <span className="workspace-dot" aria-hidden="true" />
+            <span>Workspace selector</span>
+            <span className="subtle-tag">NOT CONNECTED</span>
           </div>
           <div className="nav-label">CONTROL PLANE</div>
           <nav aria-label="Main navigation">
@@ -733,11 +735,12 @@ function App() {
           </div>
           <div className="topbar-right">
             <label className="role-switcher">
-              <span>ROLE</span>
+              <span>ROLE PREVIEW</span>
               <select
                 value={role.id}
                 onChange={(event) => changeRole(event.target.value)}
-                aria-label="Signed-in role preview"
+                aria-label="Role preview (local UI only)"
+                title="Local UI preview only; server-side authorization is authoritative."
               >
                 {USER_ROLES.map((item) => (
                   <option key={item.id} value={item.id}>
@@ -929,7 +932,7 @@ function App() {
                     />
                     <HealthRow
                       label="Platform readiness"
-                      detail="GET /v1/ready · authentication, authorization, registry, audit and dependencies"
+                      detail="GET /v1/ready · configured auth, PostgreSQL and optional MongoDB ping"
                       state={
                         platformHealth?.readiness === "ready"
                           ? "healthy"
