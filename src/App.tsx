@@ -789,7 +789,13 @@ function App() {
                     <HealthRow
                       label="HTTP health endpoint"
                       detail="GET /v1/health · process liveness"
-                      state={platformHealth?.health === "healthy" ? "healthy" : healthLoading ? "checking" : "unavailable"}
+                      state={
+                        platformHealth?.health === "healthy"
+                          ? "healthy"
+                          : healthLoading
+                            ? "checking"
+                            : "unavailable"
+                      }
                     />
                     <HealthRow
                       label="Platform readiness"
@@ -807,7 +813,13 @@ function App() {
                     <HealthRow
                       label="Authenticated admin API"
                       detail="Module registry and dashboard endpoints"
-                      state={apiState === "connected" ? "healthy" : apiState === "checking" ? "checking" : "unavailable"}
+                      state={
+                        apiState === "connected"
+                          ? "healthy"
+                          : apiState === "checking"
+                            ? "checking"
+                            : "unavailable"
+                      }
                     />
                     <p className="detail-note">
                       Liveness does not mean the platform is ready. A not-ready result keeps administrative
