@@ -56,7 +56,10 @@ describe("Workbench request lifecycle", () => {
 
       expect(screen.getByRole("heading", { name: "Deterministic workbench" })).toBeInTheDocument();
       for (const field of spec.fields) {
-        expect(screen.getByLabelText((labelText) => labelText.includes(field.label))).toBeInTheDocument();
+        const fieldId = `wb-${spec.moduleId}-${field.name}`;
+        const fieldElement = document.getElementById(fieldId);
+        expect(fieldElement).toBeInTheDocument();
+        expect(fieldElement?.closest("label")).toHaveAttribute("for", fieldId);
       }
 
       await user.click(screen.getByRole("button", { name: spec.action }));
