@@ -39,6 +39,9 @@ export function Workbench({ spec }: { spec: WorkbenchSpec }) {
 
   const update = (name: string, value: string) => {
     setValues((current) => ({ ...current, [name]: value }));
+    setResponse(null);
+    setError("");
+    setState("idle");
   };
 
   const run = async (event: FormEvent<HTMLFormElement>) => {
@@ -88,6 +91,7 @@ export function Workbench({ spec }: { spec: WorkbenchSpec }) {
                     id={fieldId}
                     value={values[field.name] ?? ""}
                     onChange={(event) => update(field.name, event.target.value)}
+                    disabled={state === "running"}
                   >
                     {field.options.map((option) => (
                       <option key={option} value={option}>
@@ -102,6 +106,7 @@ export function Workbench({ spec }: { spec: WorkbenchSpec }) {
                     onChange={(event) => update(field.name, event.target.value)}
                     spellCheck={false}
                     autoComplete="off"
+                    disabled={state === "running"}
                   />
                 )}
                 {field.hint && <small>{field.hint}</small>}
