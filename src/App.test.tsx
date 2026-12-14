@@ -154,6 +154,51 @@ describe("App shell", () => {
     }
   });
 
+  it("does not restore privileged snapshots from an admin request that resolves after sign-out", async () => {
+    const user = userEvent.setup();
+    const administrator = {
+      profile: { name: "Administrator", sub: "server-session" },
+      selectedWorkspaceId: null,
+    };
+    identityClient.initialize.mockResolvedValue(administrator);
+    identityClient.loginAvailable = true;
+
+    let resolveModules!: (value: { items: AdminModule[]; total: number }) => void;
+    adminApiMocks.getAdminModules.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveModules = resolve;
+        }),
+    );
+    adminApiMocks.getDashboardSnapshot.mockResolvedValue({
+      totalModules: 24,
+      verifiedBuilt: 0,
+      remaining: 24,
+      completionPercent: 0,
+      generatedAt: "2026-12-14T20:00:00.000Z",
+      source: "authoritative-registry",
+    });
+    adminApiMocks.getAdminPermissions.mockResolvedValue({ permissionKeys: ["modules:read"] });
+
+    render(<App />);
+
+    const signOut = await screen.findByRole("button", { name: "Sign out" });
+    await user.click(signOut);
+    expect(identityClient.signOut).toHaveBeenCalledOnce();
+
+    resolveModules({
+      total: 24,
+      items: Array.from({ length: 24 }, (_, index) => ({
+        id: `OQ-${String(index + 1).padStart(2, "0")}`,
+        name: `Module ${index + 1}`,
+        status: "Not started" as const,
+      })),
+    });
+
+    await waitFor(() => expect(screen.getByText("Services disconnected")).toBeInTheDocument());
+    expect(screen.queryByText("Authoritative registry · verified acceptance evidence")).not.toBeInTheDocument();
+  });
+
   it("reloads admin snapshots after a 401 when session revalidation succeeds without changing identity state", async () => {
     const user = { profile: { name: "Administrator", sub: "server-session" }, selectedWorkspaceId: null };
     identityClient.initialize.mockResolvedValue(user);
