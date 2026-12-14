@@ -15,7 +15,7 @@
 
 ## Frontend environment label
 
-The shell's environment indicator reads the public `VITE_APP_ENV` value. Set it to exactly `development`, `preview`, or `production` in the corresponding Vercel build environment. A non-development build with a missing or invalid label displays `UNVERIFIED`; it must not default to `DEVELOPMENT`. This value is display metadata only and must never contain a credential or other secret.
+The Vite build maps Vercel's built-in `VERCEL_ENV` (`development`, `preview`, or `production`) into the public shell label automatically. Outside Vercel, the optional `VITE_APP_ENV` value is the fallback. A non-development build with no valid label displays `UNVERIFIED`; it must not default to `DEVELOPMENT`. This value is display metadata only and must never contain a credential or other secret.
 
 ## Deployment sequence
 
