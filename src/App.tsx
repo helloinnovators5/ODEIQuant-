@@ -322,7 +322,6 @@ function App() {
     persistSidebarCollapsed(sidebarCollapsed);
   }, [sidebarCollapsed]);
 
-
   const sidebarMenuRef = useRef<HTMLDivElement>(null);
   const sidebarRef = useRef<HTMLElement>(null);
   const sidebarToggleRef = useRef<HTMLButtonElement>(null);
@@ -375,7 +374,6 @@ function App() {
       first.focus();
     }
   };
-
 
   // The drawer and the rail share one scrolling column, so a drawer left scrolled down to its
   // footer would hand the rail an offset that hides the first destinations above its own top edge.
