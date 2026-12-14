@@ -120,6 +120,10 @@ async function getAccessToken(
 }
 
 export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+  if (init.signal?.aborted) {
+    throw init.signal.reason ?? new DOMException("The operation was aborted.", "AbortError");
+  }
+
   const origin = SAME_ORIGIN ? (typeof window === "undefined" ? "" : window.location.origin) : API_BASE_URL;
   if (!origin) {
     throw new ApiError(
