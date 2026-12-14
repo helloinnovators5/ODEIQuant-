@@ -608,6 +608,7 @@ function App() {
       }
     } catch {
       setSignOutPending(false);
+      setIdentityLabel("Platform Admin");
       setIdentityState("error");
       setIdentityError("The identity provider could not complete the requested action.");
     }
