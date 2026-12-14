@@ -164,3 +164,13 @@ This is a reliability improvement to the frontend identity/API boundary; it does
 7. Run deployed smoke, security, performance and rollback acceptance and record exact evidence here.
 
 This checkpoint corrects older descriptions in this document where later merged server work changed the integration state. It does not declare the whole frontend complete.
+
+
+## Verification checkpoint — PRs #218 and #219 (14 December 2026)
+
+The current main baseline is `36c669c4b59c9f2b3a5f51575e6056d79840a99f`. PR #218 closes a sign-out race in authenticated admin snapshot reads: a response started before sign-out is invalidated before privileged snapshots are cleared. PR #219 closes the corresponding workspace-selection race: a delayed selection response cannot restore the selected workspace role or trigger a privileged refresh after a session change.
+
+- PR #218: [merged](https://github.com/helloinnovators5/ODEIQuant-/pull/218); Vite CI [49215005765](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49215005765) passed (89 test files / 756 tests, production build, zero dependency vulnerabilities); CodeQL [49215005746](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49215005746) passed; both post-merge main checks passed.
+- PR #219: [merged](https://github.com/helloinnovators5/ODEIQuant-/pull/219); Vite CI [49215305815](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49215305815) passed (89 test files / 757 tests, production build, zero dependency vulnerabilities); CodeQL [49215305791](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49215305791) passed. Post-merge main Vite CI [49215507282](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49215507282) and CodeQL [49215507246](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49215507246) both passed.
+
+The authoritative module catalog remains 24 total, 12 In progress, 12 Not started and 0 Verified built. These auth race fixes improve frontend session isolation; they do not satisfy module provider integration or acceptance. Production OIDC deployment, tenant/workspace isolation acceptance, browser/mobile/accessibility suites, Vercel sync execution, synthetic fixture seed/reset, provider-backed module acceptance and deployed release verification remain open.
