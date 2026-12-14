@@ -585,7 +585,6 @@ function App() {
         const signedOutRole = roleById("workspace_viewer");
         if (signedOutRole) {
           setRole(signedOutRole);
-          persistRole(signedOutRole.id);
         } else {
           setRole(readRole());
         }
