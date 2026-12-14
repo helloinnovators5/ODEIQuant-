@@ -210,7 +210,7 @@ PR #225 is merged as \`9443334767a0ece665a4132aa46f69fa17edb851\`. Production re
 
 ### Live deployment is not yet available
 
-Vercel team \`helloinnovators5-9220\` currently has no linked Git projects, no Git origin connections, and no ODEI Quant deployments. Attempting to create the Git-linked project returned Vercel error \`400 bad_request\`: the GitHub account must first add a Vercel Login Connection. No deployment was created. The repository also has no Vercel project configuration or serverless API entrypoint in the current tree. A Vite build alone cannot provide the authenticated server lifecycle.
+Vercel team \`helloinnovators5-9220\` currently has no linked Git projects, no Git origin connections, and no ODEI Quant deployments. Attempting to create the Git-linked project returned Vercel error \`400 bad_request\`: the GitHub account must first add a Vercel Login Connection. No deployment was created. The repository now contains a Vercel project configuration and Node.js API function entrypoint (merged PR #227), but the Vercel team still has no linked ODEI Quant project or deployment. A Vite build alone cannot provide the authenticated server lifecycle.
 
 The user action required to unblock Vercel linking is to add/authorize the GitHub Login Connection in the Vercel account, then retry creation of the Git-linked ODEI Quant project. Do not create an unlinked placeholder project and call it deployed.
 
