@@ -62,4 +62,20 @@ describe("ConfigurationVariableRequest", () => {
     expect(submit).toBeDisabled();
     expect(requestConfigurationVariableChange).not.toHaveBeenCalled();
   });
+  it("reports the recorded variable request when the inventory refresh fails", async () => {
+    const user = userEvent.setup();
+    const onSubmitted = vi.fn().mockRejectedValue(new Error("refresh unavailable"));
+    render(<ConfigurationVariableRequest onSubmitted={onSubmitted} />);
+
+    await user.type(screen.getByLabelText("Variable name"), "API_ENDPOINT");
+    await user.type(screen.getByLabelText("Secret-manager reference"), "secret://odei/preview/api-endpoint");
+    await user.type(screen.getByLabelText("Change reason"), "Register the approved preview API endpoint.");
+    await user.click(screen.getByRole("button", { name: "Submit metadata change for approval" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Change request 00000000-0000-4000-8000-000000000092 was recorded, but the inventory refresh failed",
+    );
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(requestConfigurationVariableChange).toHaveBeenCalledOnce();
+  });
 });
