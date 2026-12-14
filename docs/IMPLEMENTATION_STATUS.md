@@ -466,3 +466,10 @@ This checkpoint does not change module acceptance: 24 total, 12 In Progress, 12 
 PR #235 merged at `32e33475e78f9d6094766027c639ccedfd9e7287`. The phone navigation now uses a labelled modal dialog wrapper, focus entry/restoration, a Tab/Shift+Tab focus trap, Escape dismissal, and inert background content while open. Regression tests cover the keyboard flow. PR Vite CI [49242177521](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49242177521) and CodeQL [49242177553](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49242177553) passed; post-merge main Vite CI [49242397813](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49242397813) passed. Post-merge main CodeQL [49242397758](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49242397758) was still running at this checkpoint.
 
 Full device/browser and WCAG acceptance remains outstanding. This change does not alter the module acceptance baseline (24 total, 12 In Progress, 12 Not Started, 0 Verified built) or the live deployment gates.
+
+
+## Deployment environment indicator update — 14 December 2026
+
+PR #237 (`4167654e0c3fce2b9faa3cc38bf2d98ee6d217e0`) replaces the hard-coded DEVELOPMENT badge with a validated environment label. PR #238 (`1fa8a1402d759503594a4ed1b25f46bc8436894a`) maps Vercel's built-in `VERCEL_ENV` into the public Vite environment value at build time, retaining `VITE_APP_ENV` as a fallback outside Vercel. Both PRs passed Vite CI and CodeQL. Post-merge main checks for PR #238 are still running at this checkpoint.
+
+The label is public display metadata, not an authentication or deployment-health assertion. Vercel still has no linked ODEI project or deployment, and live authenticated provider acceptance remains outstanding.
