@@ -148,4 +148,19 @@ describe("MAC approval workflows", () => {
     expect(createChangeRequest).not.toHaveBeenCalled();
     expect(screen.getByRole("alert")).toHaveTextContent("Payload must be valid JSON.");
   });
+  it("does not misreport an accepted change when the queue refresh fails", async () => {
+    const user = userEvent.setup();
+    const onChanged = vi.fn().mockRejectedValue(new Error("refresh unavailable"));
+    vi.mocked(createChangeRequest).mockResolvedValue(undefined);
+    render(<ApprovalQueue rows={[]} canRead canCreate canDecide canCancel onChanged={onChanged} />);
+
+    await user.type(screen.getByLabelText("Change reason"), "Update the preview API configuration.");
+    await user.click(screen.getByRole("button", { name: "Submit for approval" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "The server accepted the operation, but the queue could not be refreshed",
+    );
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(createChangeRequest).toHaveBeenCalledOnce();
+  });
 });
