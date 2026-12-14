@@ -45,11 +45,16 @@ import { ApiError } from "./lib/api";
 import { createServerSessionIdentityClient } from "./lib/identity";
 import { buildAppRoute, parseAppRoute, shouldDeferRouteAuthorization } from "./lib/routes";
 import { hasPageAccess, roleFromServerPermissions } from "./lib/serverPermissions";
+import { getDeploymentEnvironmentLabel } from "./lib/deploymentEnvironment";
 
 type Page = DestinationId;
 
 const NARROW_VIEWPORT_QUERY = "(max-width: 680px)";
 const SIDEBAR_STATE_KEY = "odei.sidebar.collapsed";
+const deploymentEnvironmentLabel = getDeploymentEnvironmentLabel(
+  import.meta.env.VITE_APP_ENV,
+  import.meta.env.DEV,
+);
 const ROLE_STATE_KEY = "odei.role";
 
 /**
@@ -964,7 +969,7 @@ function App() {
               </label>
             )}
             <span className="environment-pill">
-              <i /> DEVELOPMENT
+              <i /> {deploymentEnvironmentLabel}
             </span>
             <span className="topbar-divider" />
             <span className="system-state">
