@@ -26,6 +26,7 @@ export function WorkspaceSelector({ authenticated, onSelected, onRoleChanged }: 
       setSnapshot(null);
       setLoading(false);
       setLoadingMore(false);
+      setSelecting(false);
       setError("");
       setMessage("");
       onRoleChangedRef.current(null);
@@ -90,11 +91,16 @@ export function WorkspaceSelector({ authenticated, onSelected, onRoleChanged }: 
 
   async function handleSelection(workspaceId: string) {
     if (!workspaceId || workspaceId === snapshot?.selectedWorkspaceId) return;
+    const generation = requestGeneration.current;
+    const isCurrent = () => requestGeneration.current === generation;
     setSelecting(true);
     setError("");
     setMessage("");
     try {
       const selected = await selectAdminWorkspace(workspaceId);
+      // A workspace selection can finish after sign-out or a session change. Never
+      // restore the old membership role or refresh privileged data in that session.
+      if (!isCurrent()) return;
       setSnapshot((current) =>
         current
           ? {
@@ -108,9 +114,11 @@ export function WorkspaceSelector({ authenticated, onSelected, onRoleChanged }: 
       onRoleChanged(selected.role);
       await onSelected();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Workspace selection failed.");
+      if (isCurrent()) {
+        setError(cause instanceof Error ? cause.message : "Workspace selection failed.");
+      }
     } finally {
-      setSelecting(false);
+      if (isCurrent()) setSelecting(false);
     }
   }
 
