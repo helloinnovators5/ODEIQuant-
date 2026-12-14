@@ -1,6 +1,6 @@
 # ODEI Quant — Current Implementation Status
 
-## Current repository snapshot (10 December 2026)
+## Current repository snapshot (14 December 2026)
 
 This section supersedes earlier dated counts and module-status tables below. The live catalog at [server/modules/catalog.mjs](../server/modules/catalog.mjs) is authoritative for delivery status.
 
@@ -395,3 +395,10 @@ This file is a point-in-time implementation report. Update it when repository ev
 - The approvals queue is read-only. The browser's current direct OIDC bearer flow does not establish the cookie-bound session required by session-bound CSRF verification, and the production session adapter is not injected by the default server runtime.
 - The workspace-selection POST is session-bound, but the browser has no trusted workspace-discovery endpoint or picker.
 - These are explicit integration blockers, not frontend features to simulate. Do not enable buttons or show success until the corresponding server capability and acceptance evidence exist.
+
+
+## Current snapshot correction — 14 December 2026
+
+The catalog source still defines 24 modules with **12 In progress, 12 Not started and 0 Verified built**. The current main baseline is `1f14c79a8988334dfb4c0f186dfa6d3f1682a76f`. Frontend changes merged through PR #215 are recorded in [FRONTEND_COMPLETION_REGISTER.md](./FRONTEND_COMPLETION_REGISTER.md): PR #214 resets workbench state between modules; PR #215 corrects the false offline/network disclosure. Both PR Vite CI and CodeQL checks passed, and both post-merge main checks passed. PR #215 validation recorded 89 test files / 750 tests, successful production build and zero dependency-audit vulnerabilities.
+
+**Do not interpret these frontend checks as module acceptance.** The default runtime still needs a trusted production OIDC login integration; browser-level Playwright acceptance is absent; the Vercel sync worker and secret resolver are not operationally verified; demo-data seed/reset is not implemented by the metadata lifecycle registry; and provider-backed module acceptance evidence remains outstanding. Enable/disable/show/hide/remove metadata operations and governed approval requests are not the same as Vercel execution or synthetic fixture creation.

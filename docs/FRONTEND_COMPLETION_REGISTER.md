@@ -134,3 +134,33 @@ The successful CI checks above validate the repository's configured automated ch
 - No production OIDC provider, Vercel sync worker, linked ODEI Quant Vercel project, or synthetic fixture seed/reset provider is proven by these checks. Keep these release gates open.
 
 This is a reliability improvement to the frontend identity/API boundary; it does not constitute whole-frontend operational acceptance.
+
+
+## Continuation checkpoint — PRs #214 and #215 merged (14 December 2026)
+
+**Current main baseline:** `1f14c79a8988334dfb4c0f186dfa6d3f1682a76f`.
+
+### Verified frontend changes and CI
+- PR #214 merged: [reset workbench state when changing modules](https://github.com/helloinnovators5/ODEIQuant-/pull/214). The workbench is keyed by module identity, so module-specific input state does not leak across direct navigation. PR Vite CI [49211233798](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49211233798) and CodeQL [49211233827](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49211233827) passed.
+- PR #215 merged: [accurately disclose workbench API requests](https://github.com/helloinnovators5/ODEIQuant-/pull/215). The UI now states that calculations are sent to the stateless ODEI Quant API; it no longer claims they run without network access. PR Vite CI [49212306211](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49212306211) passed with 89 test files / 750 tests, production build passed, and dependency audit reported zero vulnerabilities. PR CodeQL [49212306244](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49212306244) passed.
+- Post-merge main Vite CI [49212448379](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49212448379) and CodeQL [49212448422](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49212448422) both passed.
+
+### Current integration status — supersedes older statements in this register
+- The authoritative module catalog still defines 24 modules: 12 In progress, 12 Not started, and 0 Verified built. The frontend's module screens, workbench forms and deterministic contract tests do not change module acceptance status.
+- MAC configuration-variable metadata and governed sync-request submission exist. A submitted sync request is not a Vercel environment update: the approved execution worker, server-side secret resolver, project allowlist/deployment verification and linked ODEI Quant Vercel project remain unverified.
+- Demo-data inventory and enable/disable/show/hide/remove metadata operations are backed by the PostgreSQL registry when the configured runtime has a database. These operations do not create/reset fixture records. A synthetic-only seed/reset provider and end-to-end isolation verification remain outstanding. Do not represent lifecycle metadata changes as fixture seeding.
+- Approval request creation and independent decisions are server-backed through the configured PostgreSQL service; deployed OIDC/session and production tenant/workspace authorization still require environment-level acceptance.
+- The default `server/index.mjs` calls `createServerRuntime()` without injecting a trusted OIDC login adapter. Production browser sign-in therefore still requires deployment identity configuration and a trusted adapter/factory.
+- The repository's current package manifest has no Playwright/browser automation dependency or browser-test script. Real-browser acceptance, cross-browser checks, mobile breakpoints and accessibility/focus testing remain open.
+- No live-trading activation is implied or authorized by these frontend checks. Keep live execution disabled pending the separate risk, provider, account, compliance and release gates.
+
+### Remaining frontend completion gates
+1. Establish a real OIDC deployment and verify callback, session restoration, expiry, logout, CSRF and revoked membership with deployed PostgreSQL-backed identity.
+2. Verify selected-workspace permission resolution and tenant isolation using multiple real tenant/workspace identities.
+3. Add and run browser-level route, module, workbench, approval, MAC/MAD and mobile/accessibility suites against a preview deployment.
+4. Complete the Vercel GitHub project connection and the server-side approved sync worker/secret resolver; prove drift detection, retry, audit and rollback without exposing secrets.
+5. Implement synthetic fixture seed/reset with strict synthetic-only tenant/workspace isolation and verify it end to end.
+6. Reconcile provider-backed integration and six-category acceptance evidence for each OQ module; do not mark a module Verified built without all required evidence.
+7. Run deployed smoke, security, performance and rollback acceptance and record exact evidence here.
+
+This checkpoint corrects older descriptions in this document where later merged server work changed the integration state. It does not declare the whole frontend complete.
