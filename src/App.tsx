@@ -820,17 +820,13 @@ function App() {
     if (current && !next.permissions.includes(current.permission)) selectPage("dashboard");
   };
 
-  return (
-    <div className="app-shell">
-      <aside
-        id="app-sidebar"
-        ref={sidebarRef}
-        className={`sidebar${sidebarCollapsed ? " is-collapsed" : ""}`}
-        role={phoneDrawerOpen ? "dialog" : undefined}
-        aria-modal={phoneDrawerOpen ? true : undefined}
-        aria-label={phoneDrawerOpen ? "Main menu" : undefined}
-        onKeyDown={handleSidebarKeyDown}
-      >
+  const sidebarMarkup = (
+    <aside
+      id="app-sidebar"
+      ref={sidebarRef}
+      className={`sidebar${sidebarCollapsed ? " is-collapsed" : ""}`}
+      onKeyDown={handleSidebarKeyDown}
+    >
         {/* The toggle sits outside the scrolling menu below, because it has to overhang the
             sidebar's edge and a scroll container would clip it. */}
         <button
@@ -916,6 +912,17 @@ function App() {
           </div>
         </div>
       </aside>
+  );
+
+  return (
+    <div className="app-shell">
+      {phoneDrawerOpen ? (
+        <div className="sidebar-dialog" role="dialog" aria-modal="true" aria-label="Main menu">
+          {sidebarMarkup}
+        </div>
+      ) : (
+        sidebarMarkup
+      )}
       {/* Present at every width but only reachable below the breakpoint, where the sidebar is an
           overlay drawer: tapping the dimmed page behind it is the expected way to dismiss it. */}
       <button
