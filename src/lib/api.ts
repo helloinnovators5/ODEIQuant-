@@ -7,7 +7,9 @@ const CONFIGURED_API_BASE_URL = import.meta.env.VITE_API_BASE_URL?.trim().replac
  * LAN can use `http://<lan-ip>:5173` without a tunnel, a second insecure origin or a CORS
  * exception; the browser only ever talks to the origin it loaded from.
  */
-const SAME_ORIGIN = CONFIGURED_API_BASE_URL === SAME_ORIGIN_SENTINEL;
+const SAME_ORIGIN =
+  CONFIGURED_API_BASE_URL === SAME_ORIGIN_SENTINEL ||
+  (import.meta.env.PROD && CONFIGURED_API_BASE_URL === "");
 const API_BASE_URL = SAME_ORIGIN ? "" : CONFIGURED_API_BASE_URL;
 
 export type ApiAccessTokenProvider = () => string | null | Promise<string | null>;

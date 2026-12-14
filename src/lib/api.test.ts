@@ -19,6 +19,23 @@ describe("administrative API client fail-closed behavior", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("defaults production builds to the same-origin API when no separate API base is configured", async () => {
+    vi.stubEnv("VITE_API_BASE_URL", "");
+    vi.stubEnv("PROD", true);
+    vi.resetModules();
+    const { apiRequest: request } = await import("./api");
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ status: "ok" }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(request("/v1/health")).resolves.toEqual({ status: "ok" });
+    expect(fetchMock.mock.calls[0][0]).toBe(`${window.location.origin}/v1/health`);
+  });
+
   it("sends same-origin mode to the origin that served the SPA so a LAN device needs no second API host", async () => {
     vi.stubEnv("VITE_API_BASE_URL", "same-origin");
     vi.resetModules();
