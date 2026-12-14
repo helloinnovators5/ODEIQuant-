@@ -114,3 +114,10 @@ remain disabled. Do not restore the former public SPA OIDC flow or place credent
 - Never disable server-side MFA, audience, issuer, nonce, PKCE or origin checks.
 - Never treat a successful authentication as a role grant or workspace membership.
 - Keep sign-in disabled until the complete server-managed adapter is configured and verified.
+
+
+## Live deployment gate update (14 December 2026)
+
+The runtime's production readiness endpoint now explicitly requires the browser-session security adapter and the complete OIDC authorization-code login adapter in addition to PostgreSQL and bearer authentication. See merged PR #225 and \`docs/operations/LIVE_AUTHENTICATED_DEPLOYMENT_GATES.md\`.
+
+The default \`server/index.mjs\` still calls \`createServerRuntime()\` without injecting \`oidcLoginFactory\`. The repository does not contain a production KMS implementation or confidential-client secret provider. Those capabilities must be supplied by the approved deployment environment; do not use local/demo crypto or put secrets in Vite variables to bypass this gate. A real provider/browser acceptance test remains required.
