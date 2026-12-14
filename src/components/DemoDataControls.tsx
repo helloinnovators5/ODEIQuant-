@@ -113,9 +113,15 @@ export function DemoDataControls({ rows, canManage, canRemove, onChanged }: Demo
         },
         newIdempotencyKey(),
       );
-      await onChanged();
-      setNotice(`Dataset removal request accepted. Operation ${result.operationId} state: ${result.state}.`);
       setConfirmations((current) => ({ ...current, [row.id]: "" }));
+      setNotice(`Dataset removal request accepted. Operation ${result.operationId} state: ${result.state}.`);
+      try {
+        await onChanged();
+      } catch {
+        setNotice(
+          `Dataset removal request accepted. Operation ${result.operationId} state: ${result.state}. The inventory refresh failed; refresh the page before retrying.`,
+        );
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Dataset removal failed.");
     } finally {
