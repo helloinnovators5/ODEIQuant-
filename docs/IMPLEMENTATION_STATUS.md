@@ -452,3 +452,10 @@ The Vercel GitHub Login Connection is still missing, so the project cannot yet b
 Merged PR #230 (`4b9684ddd3fb15edebd72debf0f7372ba31dd0be`) adds the SPA fallback rewrite to `/index.html` after the `/v1/*` Node API rewrite and adds a regression test for rule ordering. Validation passed: 91 test files / 768 tests, production build, zero dependency vulnerabilities, PostgreSQL migration tests and CodeQL.
 
 The API entrypoint and SPA fallback are now both present in the repository. Vercel GitHub Login Connection and a linked project are still absent, so live deployment, deep-link smoke tests, browser authentication and provider-backed ecosystem acceptance remain unverified.
+
+
+## Frontend accessibility announcement checkpoint — 14 December 2026
+
+PR #232 (`ef8cfa6b05bb5d7d110bcc5953b5277080999c55`) and PR #233 (`710b64b723ad11844e25e0d96613d40339f4eef7`) are merged. The workbench now announces its running/idle prompt and completed result through polite atomic live regions. PR #233 Vite CI [49237649636](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49237649636) and CodeQL [49237649593](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49237649593) passed. PR #232 post-merge main Vite CI [49237481154](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49237481154) and CodeQL [49237480993](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49237480993) passed. Full WCAG/axe, keyboard, focus, browser and deployed accessibility acceptance remains outstanding.
+
+This checkpoint does not change module acceptance: 24 total, 12 In Progress, 12 Not Started, 0 Verified built. Live authenticated deployment remains blocked by the absent Vercel GitHub Login Connection and unconfigured production PostgreSQL/KMS/OIDC dependencies; provider-backed module integrations, Vercel sync execution and isolated demo fixture seed/reset also remain open.
