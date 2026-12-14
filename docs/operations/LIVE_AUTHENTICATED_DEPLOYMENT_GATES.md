@@ -11,7 +11,7 @@
 - The OIDC runtime factory requires injected KMS encryption/decryption and confidential-client secret-provider capabilities.
 - The Vercel team has no Git-linked project, no Git origin connection and no ODEI Quant deployment records.
 - Creating the Git-linked Vercel project failed because the Vercel account must first add a GitHub Login Connection.
-- The repository currently has no Vercel project configuration or Vercel serverless API entrypoint. A static Vite deployment by itself cannot run the authenticated Node API.
+- The repository now contains a Vercel project configuration and Node.js API function entrypoint (merged PR #227), but the Vercel team still has no linked ODEI Quant project or deployment. A static Vite deployment by itself cannot run the authenticated Node API.
 
 ## Deployment sequence
 
