@@ -38,6 +38,18 @@ describe("Vercel Node API adapter", () => {
     expect(server.emit).toHaveBeenCalledWith("request", request, response);
   });
 
+  it("accepts a platform-preserved canonical source URL", () => {
+    const server = { emit: vi.fn() };
+    const handler = createVercelApiHandler({ server });
+    const request = { method: "GET", url: "/v1/ready?probe=1" };
+    const response = responseDouble();
+
+    handler(request, response);
+
+    expect(request.url).toBe("/v1/ready?probe=1");
+    expect(server.emit).toHaveBeenCalledWith("request", request, response);
+  });
+
   it("rejects paths outside the API namespace", () => {
     const server = { emit: vi.fn() };
     const handler = createVercelApiHandler({ server });
