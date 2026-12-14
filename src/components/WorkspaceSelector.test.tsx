@@ -149,6 +149,60 @@ describe("WorkspaceSelector", () => {
     expect(screen.queryByRole("combobox", { name: "Select workspace" })).not.toBeInTheDocument();
   });
 
+  it("discards a pending workspace selection when the session becomes unauthenticated", async () => {
+    const user = userEvent.setup();
+    let resolveSelection: (selection: {
+      tenantId: string;
+      workspaceId: string;
+      membershipId: string;
+      role: string;
+    }) => void = () => {};
+    const pendingSelection = new Promise<{
+      tenantId: string;
+      workspaceId: string;
+      membershipId: string;
+      role: string;
+    }>((resolve) => {
+      resolveSelection = resolve;
+    });
+    const onSelected = vi.fn().mockResolvedValue(undefined);
+    const onRoleChanged = vi.fn();
+    vi.mocked(getAdminWorkspaces).mockResolvedValue({
+      items: [workspace],
+      selectedWorkspaceId: null,
+      selectedWorkspaceRole: null,
+      hasMore: false,
+      nextCursor: null,
+    });
+    vi.mocked(selectAdminWorkspace).mockReturnValue(pendingSelection);
+
+    const { rerender } = render(
+      <WorkspaceSelector authenticated onSelected={onSelected} onRoleChanged={onRoleChanged} />,
+    );
+    const selector = await screen.findByRole("combobox", { name: "Select workspace" });
+    await user.selectOptions(selector, workspace.workspaceId);
+    await waitFor(() => expect(selectAdminWorkspace).toHaveBeenCalledWith(workspace.workspaceId));
+
+    rerender(
+      <WorkspaceSelector authenticated={false} onSelected={onSelected} onRoleChanged={onRoleChanged} />,
+    );
+    expect(screen.getByRole("status")).toHaveTextContent("Sign in to load memberships");
+
+    await act(async () => {
+      resolveSelection({
+        tenantId: workspace.tenantId,
+        workspaceId: workspace.workspaceId,
+        membershipId: workspace.membershipId,
+        role: workspace.role,
+      });
+      await pendingSelection;
+    });
+
+    expect(onRoleChanged).not.toHaveBeenCalledWith(workspace.role);
+    expect(onSelected).not.toHaveBeenCalled();
+    expect(screen.queryByRole("combobox", { name: "Select workspace" })).not.toBeInTheDocument();
+  });
+
   it("does not query memberships before authentication", () => {
     render(<WorkspaceSelector authenticated={false} onSelected={vi.fn()} onRoleChanged={vi.fn()} />);
     expect(screen.getByRole("status")).toHaveTextContent("Sign in to load memberships");
