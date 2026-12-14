@@ -119,7 +119,8 @@ export function Workbench({ spec }: { spec: WorkbenchSpec }) {
             {state === "running" ? "Running…" : spec.action}
           </button>
           <span className="detail-note">
-            Sent as a read-only calculation: nothing is stored and no tenant record is read.
+            Sent to the stateless ODEI Quant API as a read-only calculation; no external provider is called
+            and no tenant record is read.
           </span>
         </div>
       </form>

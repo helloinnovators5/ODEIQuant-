@@ -200,9 +200,11 @@ describe("Module screen", () => {
     );
 
     expect(screen.getByText("Reads only · every write still needs an approval path")).toBeInTheDocument();
+    expect(screen.getByText(/sends inputs to ODEI Quant.s stateless calculation API/i)).toBeInTheDocument();
     expect(
       screen.getByText(/does not submit orders, mutate tenant data or call external providers/i),
     ).toBeInTheDocument();
+    expect(screen.queryByText(/without network access/i)).not.toBeInTheDocument();
   });
 
   it("reports a failing self-check instead of styling it as a pass", () => {
