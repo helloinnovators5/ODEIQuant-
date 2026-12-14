@@ -322,6 +322,7 @@ function App() {
     persistSidebarCollapsed(sidebarCollapsed);
   }, [sidebarCollapsed]);
 
+
   const sidebarMenuRef = useRef<HTMLDivElement>(null);
   const sidebarRef = useRef<HTMLElement>(null);
   const sidebarToggleRef = useRef<HTMLButtonElement>(null);
@@ -374,6 +375,7 @@ function App() {
       first.focus();
     }
   };
+
 
   // The drawer and the rail share one scrolling column, so a drawer left scrolled down to its
   // footer would hand the rail an offset that hides the first destinations above its own top edge.
@@ -827,182 +829,90 @@ function App() {
       className={`sidebar${sidebarCollapsed ? " is-collapsed" : ""}`}
       onKeyDown={handleSidebarKeyDown}
     >
-      {/* The toggle sits outside the scrolling menu below, because it has to overhang the
-          sidebar's edge and a scroll container would clip it. */}
-      <button
-        type="button"
-        ref={sidebarToggleRef}
-        className="sidebar-toggle"
-        onClick={() => setSidebarCollapsed((collapsed) => !collapsed)}
-        aria-expanded={!sidebarCollapsed}
-        aria-controls="app-sidebar"
-        aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-        title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-      >
-        <span aria-hidden="true">{sidebarCollapsed ? "▸" : "◂"}</span>
-      </button>
-      {/* Scrolls on its own: on a short viewport the menu is taller than the rail, and letting it
-          push out of the box would paint the last destinations over the bottom bar. */}
-      <div className="sidebar-menu" ref={sidebarMenuRef}>
-        <div className="brand-lockup">
-          <div className="brand-mark">OQ</div>
-          <div className="brand-copy">
-            <strong>ODEI Quant</strong>
-            <span>PLATFORM CONTROL</span>
-          </div>
-        </div>
-        <WorkspaceSelector
-          authenticated={identityState === "authenticated"}
-          onSelected={refreshAdminData}
-          onRoleChanged={handleWorkspaceRoleChange}
-        />
-        <div className="nav-label">CONTROL PLANE</div>
-        <nav aria-label="Main navigation">
-          {nav.map((item) => (
-            <Fragment key={item.id}>
-              {/* Approvals, configuration and demo data are MAC surfaces. Demo-data management
-                  exists nowhere else, so the group label is part of that boundary. */}
-              {item.id === firstMacDestinationId && <div className="nav-label">MASTER ADMIN CONSOLE</div>}
-              <button
-                type="button"
-                className={`nav-item ${page === item.id ? "active" : ""}`}
-                onClick={() => selectPage(item.id)}
-                aria-current={page === item.id ? "page" : undefined}
-                title={sidebarCollapsed ? item.label : undefined}
-              >
-                <span className="nav-icon" aria-hidden="true">
-                  {item.icon}
-                </span>
-                <span className="nav-text">{item.label}</span>
-                {item.id === "modules" && <span className="nav-count">{modules.length}</span>}
-              </button>
-            </Fragment>
-          ))}
-        </nav>
-        <div className="sidebar-bottom">
-          <div className="secure-note">
-            <span className="secure-dot" />
-            <div className="secure-copy">
-              <strong>{identityState === "authenticated" ? "OIDC sign-in active" : "Safe mode"}</strong>
-              <small>
-                {identityState === "authenticated"
-                  ? "Server authorization still required"
-                  : identityState === "unconfigured"
-                    ? "Identity provider not configured"
-                    : "Administrative access unverified"}
-              </small>
+        {/* The toggle sits outside the scrolling menu below, because it has to overhang the
+            sidebar's edge and a scroll container would clip it. */}
+        <button
+          type="button"
+          ref={sidebarToggleRef}
+          className="sidebar-toggle"
+          onClick={() => setSidebarCollapsed((collapsed) => !collapsed)}
+          aria-expanded={!sidebarCollapsed}
+          aria-controls="app-sidebar"
+          aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+          title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+        >
+          <span aria-hidden="true">{sidebarCollapsed ? "▸" : "◂"}</span>
+        </button>
+        {/* Scrolls on its own: on a short viewport the menu is taller than the rail, and letting it
+            push out of the box would paint the last destinations over the bottom bar. */}
+        <div className="sidebar-menu" ref={sidebarMenuRef}>
+          <div className="brand-lockup">
+            <div className="brand-mark">OQ</div>
+            <div className="brand-copy">
+              <strong>ODEI Quant</strong>
+              <span>PLATFORM CONTROL</span>
             </div>
           </div>
-          <div className="user-chip">
-            <div className="avatar">OA</div>
-            <div className="user-copy">
-              <strong>{identityLabel}</strong>
-              <small>
-                {identityState === "authenticated"
-                  ? workspaceRole
-                    ? `${workspaceRole.label} · selected workspace membership`
-                    : serverPermissionKeys
-                      ? `${role.label} · global server permissions`
-                      : "Loading server permissions"
-                  : `${role.label} · UI preview only`}
-              </small>
+          <WorkspaceSelector
+            authenticated={identityState === "authenticated"}
+            onSelected={refreshAdminData}
+            onRoleChanged={handleWorkspaceRoleChange}
+          />
+          <div className="nav-label">CONTROL PLANE</div>
+          <nav aria-label="Main navigation">
+            {nav.map((item) => (
+              <Fragment key={item.id}>
+                {/* Approvals, configuration and demo data are MAC surfaces. Demo-data management
+                    exists nowhere else, so the group label is part of that boundary. */}
+                {item.id === firstMacDestinationId && <div className="nav-label">MASTER ADMIN CONSOLE</div>}
+                <button
+                  type="button"
+                  className={`nav-item ${page === item.id ? "active" : ""}`}
+                  onClick={() => selectPage(item.id)}
+                  aria-current={page === item.id ? "page" : undefined}
+                  title={sidebarCollapsed ? item.label : undefined}
+                >
+                  <span className="nav-icon" aria-hidden="true">
+                    {item.icon}
+                  </span>
+                  <span className="nav-text">{item.label}</span>
+                  {item.id === "modules" && <span className="nav-count">{modules.length}</span>}
+                </button>
+              </Fragment>
+            ))}
+          </nav>
+          <div className="sidebar-bottom">
+            <div className="secure-note">
+              <span className="secure-dot" />
+              <div className="secure-copy">
+                <strong>{identityState === "authenticated" ? "OIDC sign-in active" : "Safe mode"}</strong>
+                <small>
+                  {identityState === "authenticated"
+                    ? "Server authorization still required"
+                    : identityState === "unconfigured"
+                      ? "Identity provider not configured"
+                      : "Administrative access unverified"}
+                </small>
+              </div>
             </div>
-            <span className="chevron">⋯</span>
-          </div>
-        </div>
-      </div>
-      </aside>
-  const sidebarMarkup = (
-    <aside
-      id="app-sidebar"
-      ref={sidebarRef}
-      className={`sidebar${sidebarCollapsed ? " is-collapsed" : ""}`}
-      onKeyDown={handleSidebarKeyDown}
-    >
-      {/* The toggle sits outside the scrolling menu below, because it has to overhang the
-          sidebar's edge and a scroll container would clip it. */}
-      <button
-        type="button"
-        ref={sidebarToggleRef}
-        className="sidebar-toggle"
-        onClick={() => setSidebarCollapsed((collapsed) => !collapsed)}
-        aria-expanded={!sidebarCollapsed}
-        aria-controls="app-sidebar"
-        aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-        title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-      >
-        <span aria-hidden="true">{sidebarCollapsed ? "▸" : "◂"}</span>
-      </button>
-      {/* Scrolls on its own: on a short viewport the menu is taller than the rail, and letting it
-          push out of the box would paint the last destinations over the bottom bar. */}
-      <div className="sidebar-menu" ref={sidebarMenuRef}>
-        <div className="brand-lockup">
-          <div className="brand-mark">OQ</div>
-          <div className="brand-copy">
-            <strong>ODEI Quant</strong>
-            <span>PLATFORM CONTROL</span>
-          </div>
-        </div>
-        <WorkspaceSelector
-          authenticated={identityState === "authenticated"}
-          onSelected={refreshAdminData}
-          onRoleChanged={handleWorkspaceRoleChange}
-        />
-        <div className="nav-label">CONTROL PLANE</div>
-        <nav aria-label="Main navigation">
-          {nav.map((item) => (
-            <Fragment key={item.id}>
-              {/* Approvals, configuration and demo data are MAC surfaces. Demo-data management
-                  exists nowhere else, so the group label is part of that boundary. */}
-              {item.id === firstMacDestinationId && <div className="nav-label">MASTER ADMIN CONSOLE</div>}
-              <button
-                type="button"
-                className={`nav-item ${page === item.id ? "active" : ""}`}
-                onClick={() => selectPage(item.id)}
-                aria-current={page === item.id ? "page" : undefined}
-                title={sidebarCollapsed ? item.label : undefined}
-              >
-                <span className="nav-icon" aria-hidden="true">
-                  {item.icon}
-                </span>
-                <span className="nav-text">{item.label}</span>
-                {item.id === "modules" && <span className="nav-count">{modules.length}</span>}
-              </button>
-            </Fragment>
-          ))}
-        </nav>
-        <div className="sidebar-bottom">
-          <div className="secure-note">
-            <span className="secure-dot" />
-            <div className="secure-copy">
-              <strong>{identityState === "authenticated" ? "OIDC sign-in active" : "Safe mode"}</strong>
-              <small>
-                {identityState === "authenticated"
-                  ? "Server authorization still required"
-                  : identityState === "unconfigured"
-                    ? "Identity provider not configured"
-                    : "Administrative access unverified"}
-              </small>
+            <div className="user-chip">
+              <div className="avatar">OA</div>
+              <div className="user-copy">
+                <strong>{identityLabel}</strong>
+                <small>
+                  {identityState === "authenticated"
+                    ? workspaceRole
+                      ? `${workspaceRole.label} · selected workspace membership`
+                      : serverPermissionKeys
+                        ? `${role.label} · global server permissions`
+                        : "Loading server permissions"
+                    : `${role.label} · UI preview only`}
+                </small>
+              </div>
+              <span className="chevron">⋯</span>
             </div>
           </div>
-          <div className="user-chip">
-            <div className="avatar">OA</div>
-            <div className="user-copy">
-              <strong>{identityLabel}</strong>
-              <small>
-                {identityState === "authenticated"
-                  ? workspaceRole
-                    ? `${workspaceRole.label} · selected workspace membership`
-                    : serverPermissionKeys
-                      ? `${role.label} · global server permissions`
-                      : "Loading server permissions"
-                  : `${role.label} · UI preview only`}
-              </small>
-            </div>
-            <span className="chevron">⋯</span>
-          </div>
         </div>
-      </div>
     </aside>
   );
 
