@@ -183,6 +183,17 @@ The main baseline now includes PR #220 merge commit `03e0f7784347f92eb162d29faee
 - PR #220: [merged](https://github.com/helloinnovators5/ODEIQuant-/pull/220).
 - PR Vite CI [49218848864](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49218848864): 89 test files / 758 tests passed; production build passed; dependency audit reported zero vulnerabilities.
 - PR CodeQL [49218848870](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49218848870): passed.
-- Post-merge main Vite CI [49218993532](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49218993532) and CodeQL [49218993558](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49218993558): pending at the time this checkpoint was prepared; update with final outcomes before merging this documentation change.
+- Post-merge main Vite CI [49218993532](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49218993532) and CodeQL [49218993558](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49218993558): passed.
 
 The authoritative module catalog remains 24 total, 12 In progress, 12 Not started and 0 Verified built. PR #220 improves frontend session isolation only; it does not complete provider-backed module acceptance or the remaining production integration gates.
+
+
+## Verification checkpoint — PR #223 (14 December 2026)
+
+PR #223 is merged as `bd4b7a8c76faed74bd9bbf8c45a4fc68a6e48ee6`. Failed server-managed logout now clears the previous administrator identity label and keeps privileged navigation locked. This is deliberate: if the logout request fails, the server session may still be active, so the SPA must not restore privileges from the locally persisted role-preview setting. An explicit subsequent sign-in starts a new transition.
+
+- PR Vite CI [49219467449](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49219467449): 89 test files / 759 tests passed; production build passed; zero dependency vulnerabilities.
+- PR CodeQL [49219467480](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49219467480): passed.
+- Post-merge main Vite CI [49219605183](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49219605183) and CodeQL [49219605188](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49219605188): pending verification at checkpoint time.
+
+Module acceptance remains 24 total, 12 In Progress, 12 Not Started and 0 Verified built. No provider-backed module acceptance is implied by this session-state fix.
