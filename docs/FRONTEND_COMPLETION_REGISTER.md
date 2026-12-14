@@ -259,3 +259,11 @@ Merged PR #235 (`32e33475e78f9d6094766027c639ccedfd9e7287`) makes the expanded p
 PR Vite CI [49242177521](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49242177521) and CodeQL [49242177553](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49242177553) passed. Post-merge main Vite CI [49242397813](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49242397813) passed. Post-merge main CodeQL [49242397758](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49242397758) is pending at the time of this documentation update.
 
 This improves mobile keyboard interaction but does not replace real-device/browser testing, full WCAG/axe review, contrast checks or deployed authenticated acceptance. No module acceptance status changes.
+
+
+## Deployment environment indicator checkpoint — PRs #237 and #238 (14 December 2026)
+
+- PR #237 merged at `4167654e0c3fce2b9faa3cc38bf2d98ee6d217e0`: removed the hard-coded DEVELOPMENT badge; validated `VITE_APP_ENV` values are development/preview/production, and unlabeled non-development builds display UNVERIFIED.
+- PR #238 merged at `1fa8a1402d759503594a4ed1b25f46bc8436894a`: Vite maps Vercel's built-in `VERCEL_ENV` to the public frontend label, with `VITE_APP_ENV` as a fallback outside Vercel. Tests cover precedence and unknown/missing values.
+- PR Vite CI and CodeQL passed for both changes. Post-merge main checks for PR #238 are running at the time of this checkpoint.
+- This makes the label deployment-aware; it does not mean a Vercel project exists or that a deployment has occurred. Vercel account GitHub connection, project linking, live authenticated acceptance and provider-backed ecosystem gates remain outstanding.
