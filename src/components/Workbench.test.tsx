@@ -70,6 +70,7 @@ describe("Workbench request lifecycle", () => {
         expect.objectContaining({ signal: expect.any(AbortSignal) }),
       );
       expect(await screen.findByText("true", { selector: "dd" })).toBeInTheDocument();
+      expect(screen.getByLabelText("Workbench result")).toHaveAttribute("aria-live", "polite");
     },
   );
 
