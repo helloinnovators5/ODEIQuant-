@@ -242,3 +242,11 @@ Merged PR #230 (`4b9684ddd3fb15edebd72debf0f7372ba31dd0be`) adds the Vercel SPA 
 PR checks passed: Vite CI [49222084287](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49222084287) (91 test files / 768 tests, production build, zero dependency vulnerabilities), PostgreSQL migration tests [49222084217](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49222084217), and CodeQL [49222084251](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49222084251).
 
 This is repository-level routing implementation, not live deployment verification. Vercel GitHub Login Connection, project linking, preview deployment, real browser authentication and provider acceptance remain outstanding.
+
+
+## Accessibility announcement checkpoint — PR #232 and PR #233 (14 December 2026)
+
+- PR #232 merged at `ef8cfa6b05bb5d7d110bcc5953b5277080999c55`: workbench idle/running prompt status uses a polite atomic live region. Post-merge main Vite CI [49237481154](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49237481154) and CodeQL [49237480993](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49237480993) passed.
+- PR #233 merged at `710b64b723ad11844e25e0d96613d40339f4eef7`: completed workbench results use a polite atomic live region with a regression assertion. PR Vite CI [49237649636](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49237649636) and CodeQL [49237649593](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49237649593) both passed before merge.
+- These changes improve screen-reader announcements; they do not replace full keyboard, focus, axe/WCAG, cross-browser or deployed accessibility acceptance.
+- The Vercel GitHub Login Connection, live project/deployment, production PostgreSQL/KMS/OIDC composition, provider-backed module evidence, actual Vercel sync worker and demo fixture seed/reset remain outstanding. Module acceptance counts are unchanged until evidence is independently verified.
