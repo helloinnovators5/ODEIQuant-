@@ -289,7 +289,14 @@ describe("Module screen", () => {
 
   it("resets workbench inputs when navigating directly between module screens", () => {
     const view = render(
-      <ModuleScreen baseline={core} report={null} reportState="unavailable" reportError="" canRunWorkbench onBack={() => {}} />,
+      <ModuleScreen
+        baseline={core}
+        report={null}
+        reportState="unavailable"
+        reportError=""
+        canRunWorkbench
+        onBack={() => {}}
+      />,
     );
 
     const eventType = screen.getByRole("textbox", { name: /Event type/ });
