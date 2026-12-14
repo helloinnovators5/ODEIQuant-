@@ -576,6 +576,13 @@ function App() {
         // Invalidate every in-flight authenticated snapshot before clearing it. Otherwise a
         // request started before sign-out can resolve afterward and repopulate privileged UI.
         adminRequestGeneration.current += 1;
+        // Revoke the browser's authenticated presentation immediately, not only after the
+        // redirect/logout request completes. A slow or failed logout must not leave privileged
+        // navigation, workspace membership or role grants visible while the request is pending.
+        setIdentityState("checking");
+        setServerPermissionKeys(null);
+        setWorkspaceRole(null);
+        setRole(readRole());
         setServerModules(null);
         setDashboardSnapshot(null);
         setEnvironmentVariables(null);
@@ -584,6 +591,8 @@ function App() {
         setApiState("disconnected");
         setAdminRefreshing(false);
         await identitySetup.client.signOut();
+        setIdentityLabel("Platform Admin");
+        setIdentityState("signed-out");
       } else {
         setIdentityState("checking");
         await identitySetup.client.signIn();
