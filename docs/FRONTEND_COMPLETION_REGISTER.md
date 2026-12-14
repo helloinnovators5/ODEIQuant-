@@ -117,3 +117,20 @@ The successful CI checks above validate the repository's configured automated ch
 - Post-merge main Vite CI [run 49156579762](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49156579762) and CodeQL [run 49156579812](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49156579812) were started and were still in progress at the time of this checkpoint. Their outcomes must be recorded after completion.
 - This route-restoration fix does not close FE-01/FE-02: live OIDC deployment, workspace-scoped grant resolution, revoked-membership handling and tenant-isolation acceptance remain open.
 - The frontend remains not fully accepted: real-browser, accessibility, responsive, deployed identity, provider integration, Vercel execution and isolated demo-fixture gates remain open as listed above.
+
+
+## Continuation checkpoint — PR #210 merged (13 December 2026)
+
+**Current main baseline:** `8a771b1394fe84e133ef7d9f1168cef3e3cc8d9b` (PR #210 merge commit `8a771b1394fe84e133ef7d9f1168cef3e3cc8d9b`).
+
+- PR #210 merged: [bound asynchronous identity token lookup](https://github.com/helloinnovators5/ODEIQuant-/pull/210).
+- Identity token acquisition now has a 15-second timeout before API request execution; caller abort is preserved; token-provider errors remain generic and non-sensitive.
+- Regression coverage added for stalled token lookup and caller cancellation.
+- PR Vite CI: [49164404960](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49164404960) — passed; 89 test files / 747 tests, production build passed, dependency audit zero vulnerabilities.
+- PR CodeQL: [49164404953](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49164404953) — passed.
+- Post-merge main Vite CI: [49164947152](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49164947152) — passed.
+- Post-merge main CodeQL: [49164947209](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49164947209) — passed.
+- `package.json` still has no Playwright/browser automation dependency or browser-test script, and `playwright.config.ts` is absent. Real-browser route, identity, workspace, module, accessibility and responsive acceptance therefore remains an open gate.
+- No production OIDC provider, Vercel sync worker, linked ODEI Quant Vercel project, or synthetic fixture seed/reset provider is proven by these checks. Keep these release gates open.
+
+This is a reliability improvement to the frontend identity/API boundary; it does not constitute whole-frontend operational acceptance.
