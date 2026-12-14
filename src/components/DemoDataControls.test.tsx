@@ -134,4 +134,40 @@ describe("DemoDataControls", () => {
     expect(screen.getByRole("note")).toHaveTextContent("Seed and reset remain unavailable");
     expect(screen.queryByRole("button", { name: /seed|reset/i })).not.toBeInTheDocument();
   });
+  it("keeps bulk operation acceptance visible when the inventory refresh fails", async () => {
+    const user = userEvent.setup();
+    const onChanged = vi.fn().mockRejectedValue(new Error("refresh unavailable"));
+    render(<DemoDataControls rows={rows} canManage canRemove onChanged={onChanged} />);
+
+    await user.type(
+      screen.getByLabelText("Reason for governed operation"),
+      "Disable synthetic datasets after test execution.",
+    );
+    await user.click(screen.getByRole("button", { name: "Turn OFF all" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "2 dataset operation(s) were accepted, but the inventory refresh failed",
+    );
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(requestDemoDataOperation).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps removal acceptance visible when the inventory refresh fails", async () => {
+    const user = userEvent.setup();
+    const onChanged = vi.fn().mockRejectedValue(new Error("refresh unavailable"));
+    render(<DemoDataControls rows={[rows[0]]} canManage canRemove onChanged={onChanged} />);
+
+    await user.type(
+      screen.getByLabelText("Reason for governed operation"),
+      "Remove the retired synthetic fixture.",
+    );
+    await user.type(screen.getByLabelText(`Confirm removal of ${rows[0].id}`), `REMOVE ${rows[0].id}`);
+    await user.click(screen.getByRole("button", { name: "Remove" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Dataset removal request accepted. Operation 00000000-0000-4000-8000-000000000073 state: succeeded. The inventory refresh failed",
+    );
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(requestDemoDataOperation).toHaveBeenCalledOnce();
+  });
 });
