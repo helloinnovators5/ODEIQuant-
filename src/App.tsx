@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { ModuleScreen } from "./components/ModuleScreen";
 import { AcceptanceEvidenceCell } from "./components/AcceptanceEvidenceCell";
 import { ApprovalQueue } from "./components/ApprovalQueue";
@@ -343,7 +343,7 @@ function App() {
     wasPhoneDrawerOpen.current = phoneDrawerOpen;
   }, [phoneDrawerOpen]);
 
-  const handleSidebarKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
+  const handleSidebarKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (!phoneDrawerOpen) return;
     if (event.key === "Escape") {
       event.preventDefault();
