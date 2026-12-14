@@ -353,6 +353,21 @@ describe("administrative API client fail-closed behavior", () => {
     }
   });
 
+  it("does not call fetch for a pre-aborted request when no token provider is configured", async () => {
+    vi.stubEnv("VITE_API_BASE_URL", "https://api.example.test");
+    vi.resetModules();
+    const { apiRequest: request } = await import("./api");
+    const caller = new AbortController();
+    caller.abort("caller cancelled before request");
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(request("/v1/admin/dashboard", { signal: caller.signal })).rejects.toBe(
+      "caller cancelled before request",
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("does not start identity token lookup when the caller has already aborted", async () => {
     vi.stubEnv("VITE_API_BASE_URL", "https://api.example.test");
     vi.resetModules();
