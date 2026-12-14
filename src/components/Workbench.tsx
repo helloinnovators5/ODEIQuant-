@@ -131,7 +131,7 @@ export function Workbench({ spec }: { spec: WorkbenchSpec }) {
         </div>
       )}
       {response ? (
-        <dl className="fact-list workbench-result" aria-label="Workbench result">
+        <dl className="fact-list workbench-result" aria-label="Workbench result" aria-live="polite" aria-atomic="true">
           {Object.entries(response.result).map(([key, value]) => (
             <div className="fact-row" key={key}>
               <dt>{key}</dt>
