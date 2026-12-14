@@ -224,3 +224,12 @@ The user action required to unblock Vercel linking is to add/authorize the GitHu
 6. Verify all OQ module provider integrations and acceptance evidence, MAC approval/execution lifecycle, Vercel environment sync worker, demo fixture seed/reset, monitoring, rollback and production smoke tests.
 
 Module acceptance remains 24 total, 12 In Progress, 12 Not Started and 0 Verified built. No live deployment or provider-backed module acceptance is implied. Live trading remains disabled.
+
+
+## Vercel API entrypoint implementation update — 14 December 2026
+
+PR #227 is merged as \`0c1dd4e75cb408ed524f49f522be8f6a2073eb1d\`. The repository now includes \`api/[...path].mjs\`, a Node.js Function adapter, \`vercel.json\` rewrites from \`/v1/*\` to the function, request-body streaming configuration, and tests for rewritten and source-preserved paths. The production frontend API client now defaults to same-origin requests when \`VITE_API_BASE_URL\` is unset in production.
+
+PR #227 checks passed on its final head: Vite CI [49220834478](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49220834478) — 90 test files / 767 tests, production build and zero dependency vulnerabilities; PostgreSQL migration tests [49220834606](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49220834606); CodeQL [49220834525](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49220834525).
+
+**This is an implementation, not a deployment.** Vercel GitHub Login Connection is still missing, no linked project/deployment exists, and the default runtime still needs approved production OIDC/KMS/client-secret composition. Verify post-merge main checks and deploy only after those prerequisites are satisfied.
