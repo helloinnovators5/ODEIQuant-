@@ -723,13 +723,7 @@ function App() {
   const nav = signOutPending
     ? DESTINATIONS.filter((item) => item.id === "dashboard")
     : DESTINATIONS.filter((item) =>
-        hasPageAccess(
-          item.id,
-          role,
-          identityState === "authenticated",
-          serverPermissionKeys,
-          workspaceRole,
-        ),
+        hasPageAccess(item.id, role, identityState === "authenticated", serverPermissionKeys, workspaceRole),
       );
   const hasServerGrant = (permission: string) =>
     identityState === "authenticated" && serverPermissionKeys?.includes(permission) === true;
