@@ -353,6 +353,28 @@ describe("administrative API client fail-closed behavior", () => {
     }
   });
 
+  it("does not start identity token lookup when the caller has already aborted", async () => {
+    vi.stubEnv("VITE_API_BASE_URL", "https://api.example.test");
+    vi.resetModules();
+    const { apiRequest: request, setApiAccessTokenProvider } = await import("./api");
+    const caller = new AbortController();
+    caller.abort("caller cancelled before request");
+    const provider = vi.fn(() => "header.payload.signature");
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    setApiAccessTokenProvider(provider);
+
+    try {
+      await expect(request("/v1/admin/dashboard", { signal: caller.signal })).rejects.toBe(
+        "caller cancelled before request",
+      );
+      expect(provider).not.toHaveBeenCalled();
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally {
+      setApiAccessTokenProvider(null);
+    }
+  });
+
   it("rejects invalid or unavailable identity tokens before network access", async () => {
     vi.stubEnv("VITE_API_BASE_URL", "https://api.example.test");
     vi.resetModules();
