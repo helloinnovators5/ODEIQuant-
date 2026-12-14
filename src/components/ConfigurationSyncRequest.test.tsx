@@ -88,4 +88,23 @@ describe("ConfigurationSyncRequest", () => {
     expect(screen.getByRole("button", { name: "Submit for independent approval" })).toBeDisabled();
     expect(requestVercelConfigurationSync).not.toHaveBeenCalled();
   });
+  it("reports the recorded approval request when the inventory refresh fails", async () => {
+    const user = userEvent.setup();
+    const onSubmitted = vi.fn().mockRejectedValue(new Error("refresh unavailable"));
+    render(<ConfigurationSyncRequest rows={rows} onSubmitted={onSubmitted} />);
+
+    await user.type(screen.getByLabelText("Vercel project ID"), "prj_odeiquant_preview");
+    await user.click(screen.getByRole("checkbox", { name: /API_KEY/ }));
+    await user.type(
+      screen.getByLabelText("Change reason"),
+      "Synchronize the preview API key after rotation.",
+    );
+    await user.click(screen.getByRole("button", { name: "Submit for independent approval" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Approval request 00000000-0000-4000-8000-000000000091 was recorded, but the inventory refresh failed",
+    );
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(requestVercelConfigurationSync).toHaveBeenCalledOnce();
+  });
 });
