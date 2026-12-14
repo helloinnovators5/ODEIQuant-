@@ -174,3 +174,15 @@ The current main baseline is `36c669c4b59c9f2b3a5f51575e6056d79840a99f`. PR #218
 - PR #219: [merged](https://github.com/helloinnovators5/ODEIQuant-/pull/219); Vite CI [49215305815](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49215305815) passed (89 test files / 757 tests, production build, zero dependency vulnerabilities); CodeQL [49215305791](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49215305791) passed. Post-merge main Vite CI [49215507282](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49215507282) and CodeQL [49215507246](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49215507246) both passed.
 
 The authoritative module catalog remains 24 total, 12 In progress, 12 Not started and 0 Verified built. These auth race fixes improve frontend session isolation; they do not satisfy module provider integration or acceptance. Production OIDC deployment, tenant/workspace isolation acceptance, browser/mobile/accessibility suites, Vercel sync execution, synthetic fixture seed/reset, provider-backed module acceptance and deployed release verification remain open.
+
+
+## Verification checkpoint — PR #220 (14 December 2026)
+
+The main baseline now includes PR #220 merge commit `03e0f7784347f92eb162d29faee7079ced146fda`. The sign-out handler now invalidates pending admin requests, immediately clears authenticated permission/workspace state and privileged snapshots, switches the local presentation to the least-privileged workspace-viewer role, and restricts navigation to the dashboard only during the explicit pending sign-out transition. Generic initial identity checks retain their normal navigation behavior.
+
+- PR #220: [merged](https://github.com/helloinnovators5/ODEIQuant-/pull/220).
+- PR Vite CI [49218848864](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49218848864): 89 test files / 758 tests passed; production build passed; dependency audit reported zero vulnerabilities.
+- PR CodeQL [49218848870](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49218848870): passed.
+- Post-merge main Vite CI [49218993532](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49218993532) and CodeQL [49218993558](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49218993558): pending at the time this checkpoint was prepared; update with final outcomes before merging this documentation change.
+
+The authoritative module catalog remains 24 total, 12 In progress, 12 Not started and 0 Verified built. PR #220 improves frontend session isolation only; it does not complete provider-backed module acceptance or the remaining production integration gates.
