@@ -18,13 +18,21 @@ export function createVercelApiHandler({ server } = {}) {
       return;
     }
 
-    if (parsed.pathname !== "/api/v1" && !parsed.pathname.startsWith("/api/v1/")) {
+    const apiPath =
+      parsed.pathname === "/api/v1" || parsed.pathname.startsWith("/api/v1/")
+        ? parsed.pathname.slice(4)
+        : parsed.pathname === "/v1" || parsed.pathname.startsWith("/v1/")
+          ? parsed.pathname
+          : null;
+    if (!apiPath) {
       response.writeHead(404, { "Cache-Control": "no-store" });
       response.end();
       return;
     }
 
-    request.url = parsed.pathname.slice(4) + parsed.search;
+    // Some platform adapters preserve the source URL through a rewrite; accept
+    // both the canonical source and the rewritten function path.
+    request.url = apiPath + parsed.search;
     server.emit("request", request, response);
   };
 }
