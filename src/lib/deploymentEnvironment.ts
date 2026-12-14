@@ -1,17 +1,30 @@
 const DEPLOYMENT_ENVIRONMENTS = new Set(["development", "preview", "production"]);
 
 /**
- * Return a truthful, non-secret deployment label for the shell.
- * A production build without an explicit deployment label is unverified; it
- * must never silently present itself as a development environment.
+ * Resolve the build-time environment from Vercel's trusted build variable first,
+ * then the explicit public VITE_APP_ENV override. Unknown production/preview
+ * builds remain unverified rather than being mislabeled as development.
  */
+export function resolveDeploymentEnvironment(
+  vercelEnvironment: unknown,
+  configuredEnvironment: unknown,
+  mode: string,
+): string {
+  for (const candidate of [vercelEnvironment, configuredEnvironment]) {
+    if (typeof candidate !== "string") continue;
+    const normalized = candidate.trim().toLowerCase();
+    if (DEPLOYMENT_ENVIRONMENTS.has(normalized)) return normalized;
+  }
+  return mode === "development" ? "development" : "unverified";
+}
+
 export function getDeploymentEnvironmentLabel(
   configuredEnvironment: unknown,
   isDevelopmentBuild: boolean,
 ): string {
-  if (typeof configuredEnvironment === "string") {
-    const normalized = configuredEnvironment.trim().toLowerCase();
-    if (DEPLOYMENT_ENVIRONMENTS.has(normalized)) return normalized.toUpperCase();
-  }
-  return isDevelopmentBuild ? "DEVELOPMENT" : "UNVERIFIED";
+  return resolveDeploymentEnvironment(
+    undefined,
+    configuredEnvironment,
+    isDevelopmentBuild ? "development" : "production",
+  ).toUpperCase();
 }

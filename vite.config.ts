@@ -1,5 +1,6 @@
 import react from "@vitejs/plugin-react";
 import { defineConfig, loadEnv } from "vite";
+import { resolveDeploymentEnvironment } from "./src/lib/deploymentEnvironment";
 
 const DEFAULT_API_PROXY_TARGET = "http://127.0.0.1:8080";
 
@@ -27,7 +28,11 @@ function resolveApiProxyTarget(configured: string | undefined): string {
  */
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, ".", "");
+  const deploymentEnvironment = resolveDeploymentEnvironment(env.VERCEL_ENV, env.VITE_APP_ENV, mode);
   return {
+    define: {
+      "import.meta.env.VITE_APP_ENV": JSON.stringify(deploymentEnvironment),
+    },
     plugins: [react()],
     server: {
       port: 5173,
