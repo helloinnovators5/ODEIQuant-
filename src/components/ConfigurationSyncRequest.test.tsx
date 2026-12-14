@@ -95,7 +95,10 @@ describe("ConfigurationSyncRequest", () => {
 
     await user.type(screen.getByLabelText("Vercel project ID"), "prj_odeiquant_preview");
     await user.click(screen.getByRole("checkbox", { name: /API_KEY/ }));
-    await user.type(screen.getByLabelText("Change reason"), "Synchronize the preview API key after rotation.");
+    await user.type(
+      screen.getByLabelText("Change reason"),
+      "Synchronize the preview API key after rotation.",
+    );
     await user.click(screen.getByRole("button", { name: "Submit for independent approval" }));
 
     expect(await screen.findByRole("status")).toHaveTextContent(
