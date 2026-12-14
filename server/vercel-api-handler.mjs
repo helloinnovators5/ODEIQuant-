@@ -24,7 +24,7 @@ export function createVercelApiHandler({ server } = {}) {
       return;
     }
 
-    request.url = \`\${parsed.pathname.slice(4)}\${parsed.search}\`;
+    request.url = parsed.pathname.slice(4) + parsed.search;
     server.emit("request", request, response);
   };
 }
