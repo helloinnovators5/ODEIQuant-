@@ -83,7 +83,10 @@ export function DemoDataControls({ rows, canManage, canRemove, onChanged }: Demo
         const refreshMessage =
           " The authoritative inventory could not be refreshed; refresh the page before retrying.";
         if (failure) setError((current) => current + refreshMessage);
-        else setNotice(`${succeeded} dataset operation(s) were accepted, but the inventory refresh failed.${refreshMessage}`);
+        else
+          setNotice(
+            `${succeeded} dataset operation(s) were accepted, but the inventory refresh failed.${refreshMessage}`,
+          );
       }
     } finally {
       setBusy(null);
