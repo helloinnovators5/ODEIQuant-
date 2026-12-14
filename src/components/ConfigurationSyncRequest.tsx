@@ -50,12 +50,18 @@ export function ConfigurationSyncRequest({ rows, onSubmitted }: ConfigurationSyn
         },
         idempotencyKey,
       );
-      await onSubmitted();
+      setSelectedReferences([]);
+      setChangeReason("");
       setNotice(
         `Approval request ${result.operationId} was recorded. No Vercel environment was changed by this request.`,
       );
-      setSelectedReferences([]);
-      setChangeReason("");
+      try {
+        await onSubmitted();
+      } catch {
+        setNotice(
+          `Approval request ${result.operationId} was recorded, but the inventory refresh failed. Refresh the page before retrying. No Vercel environment was changed.`,
+        );
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Configuration sync request failed.");
     } finally {
