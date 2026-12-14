@@ -607,7 +607,8 @@ function App() {
         await identitySetup.client.signIn();
       }
     } catch {
-      setSignOutPending(false);
+      // If logout failed, retain the fail-closed navigation state. The server session may
+      // still be active; do not fall back to the locally persisted role preview.
       setIdentityLabel("Platform Admin");
       setIdentityState("error");
       setIdentityError("The identity provider could not complete the requested action.");
