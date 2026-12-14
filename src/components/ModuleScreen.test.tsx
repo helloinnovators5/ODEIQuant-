@@ -287,6 +287,37 @@ describe("Module screen", () => {
     expect(screen.getByRole("button", { name: "Resolve mode" })).toBeInTheDocument();
   });
 
+  it("resets workbench inputs when navigating directly between module screens", () => {
+    const view = render(
+      <ModuleScreen
+        baseline={core}
+        report={null}
+        reportState="unavailable"
+        reportError=""
+        canRunWorkbench
+        onBack={() => {}}
+      />,
+    );
+
+    const eventType = screen.getByRole("textbox", { name: /Event type/ });
+    expect(eventType).toHaveValue("order.placed");
+
+    view.rerender(
+      <ModuleScreen
+        baseline={execution}
+        report={null}
+        reportState="unavailable"
+        reportError=""
+        canRunWorkbench
+        onBack={() => {}}
+      />,
+    );
+
+    expect(screen.queryByRole("textbox", { name: /Event type/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: /Requested mode/ })).toHaveValue("sandbox");
+    expect(screen.getByRole("button", { name: "Resolve mode" })).toBeInTheDocument();
+  });
+
   it("lists dependencies when the module has them", () => {
     render(
       <ModuleScreen

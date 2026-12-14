@@ -127,7 +127,7 @@ export function ModuleScreen({
         </div>
       </div>
 
-      {workbench && canRunWorkbench && <Workbench spec={workbench} />}
+      {workbench && canRunWorkbench && <Workbench key={workbench.moduleId} spec={workbench} />}
 
       {serverModule && (
         <section className="panel module-authoritative-evidence" aria-label="Authoritative registry evidence">
