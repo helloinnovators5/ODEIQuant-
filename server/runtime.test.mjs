@@ -292,6 +292,27 @@ describe("server runtime wiring", () => {
     expect(lastPool.events[0].values[4]).toBe("denied");
   });
 
+  it("keeps production readiness closed until the browser OIDC lifecycle is composed", async () => {
+    await listen({
+      env: {
+        NODE_ENV: "production",
+        DATABASE_URL: "postgres://odei:server-only-secret@127.0.0.1:5432/odei",
+        OIDC_ISSUER: "https://identity.odeiquant.example/issuer",
+        OIDC_AUDIENCE: "odei-quant-admin-api",
+        OIDC_JWKS_URL: "https://identity.odeiquant.example/issuer/jwks",
+        OIDC_REQUIRED_ACR: "urn:odei:mfa",
+      },
+      PoolClass: FakePool,
+    });
+
+    // A healthy database and bearer authenticator are insufficient for the live
+    // browser deployment: trusted cookie/CSRF security and OIDC login callback
+    // composition must also be installed.
+    const ready = await fetch(`${baseUrl}/v1/ready`);
+    expect(ready.status).toBe(503);
+    expect(await ready.json()).toEqual({ status: "not_ready" });
+  });
+
   it("requires an explicitly injected OIDC login adapter to have database-backed browser session security", () => {
     expect(() =>
       createServerRuntime({

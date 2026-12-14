@@ -222,10 +222,15 @@ export function createServerRuntime({
     : resolvedAuthenticate;
 
   const readiness = async () => {
-    // The browser-session bootstrap is exposed for a trusted OIDC callback,
-    // but this runtime has no callback route until that flow is implemented.
-    // Do not advertise readiness until a trusted identity adapter is configured.
-    if (!pool || typeof resolvedAuthenticate !== "function") return false;
+    // Production readiness represents the complete browser-admin lifecycle, not merely
+    // bearer-token API availability. A production server must have PostgreSQL, the
+    // trusted-origin/session-security boundary and the composed OIDC authorization-code
+    // start/callback adapter before it can receive authenticated browser traffic.
+    const productionBrowserAuthReady =
+      env.NODE_ENV !== "production" || Boolean(sessionSecurity && resolvedOidcLogin);
+    if (!pool || typeof resolvedAuthenticate !== "function" || !productionBrowserAuthReady) {
+      return false;
+    }
     try {
       await pool.query("SELECT 1 AS healthy");
       if (mongoRuntimePromise) {
