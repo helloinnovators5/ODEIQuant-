@@ -31,3 +31,10 @@
 - **API hosting adapter:** must be implemented and tested before claiming the frontend is a live authenticated ecosystem.
 - **Provider acceptance:** unit tests and deterministic workbench fixtures are not proof of live provider integration.
 - Keep live trading disabled throughout preview and production acceptance. Do not promote or enable order execution until a separately approved, fully tested release gate is satisfied.
+
+
+## Vercel API adapter implementation update (14 December 2026)
+
+Merged PR #227 adds \`api/[...path].mjs\`, the Vercel Node.js Function adapter, \`vercel.json\` API rewrites and request-path regression tests. The production API client now defaults to same-origin requests when no separate API URL is configured. This closes the repository's initial API-entrypoint gap but does not itself deploy the service or configure browser authentication.
+
+The remaining external blocker is the Vercel GitHub Login Connection. Once linked, deploy a preview and verify \`/v1/health\` and fail-closed \`/v1/ready\`. Do not promote until the server-side PostgreSQL/KMS/OIDC composition and real browser acceptance pass.
