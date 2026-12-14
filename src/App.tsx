@@ -242,6 +242,7 @@ function App() {
   const [identityState, setIdentityState] = useState<
     "checking" | "unconfigured" | "signed-out" | "authenticated" | "error"
   >("checking");
+  const [signOutPending, setSignOutPending] = useState(false);
   // A successful session revalidation must trigger a fresh admin-data load even when
   // React sees no identity-state change (authenticated -> authenticated).
   const [identityRefreshRevision, setIdentityRefreshRevision] = useState(0);
@@ -579,6 +580,7 @@ function App() {
         // Revoke the browser's authenticated presentation immediately, not only after the
         // redirect/logout request completes. A slow or failed logout must not leave privileged
         // navigation, workspace membership or role grants visible while the request is pending.
+        setSignOutPending(true);
         setIdentityState("checking");
         setServerPermissionKeys(null);
         setWorkspaceRole(null);
@@ -598,11 +600,14 @@ function App() {
         await identitySetup.client.signOut();
         setIdentityLabel("Platform Admin");
         setIdentityState("signed-out");
+        setSignOutPending(false);
       } else {
+        setSignOutPending(false);
         setIdentityState("checking");
         await identitySetup.client.signIn();
       }
     } catch {
+      setSignOutPending(false);
       setIdentityState("error");
       setIdentityError("The identity provider could not complete the requested action.");
     }
@@ -715,18 +720,17 @@ function App() {
 
   // The sidebar is the menu this role holds. Filtering here is a convenience, not a control: the
   // API enforces the same grants, so a destination a role cannot use is never offered at all.
-  const nav =
-    identityState === "checking"
-      ? DESTINATIONS.filter((item) => item.id === "dashboard")
-      : DESTINATIONS.filter((item) =>
-          hasPageAccess(
-            item.id,
-            role,
-            identityState === "authenticated",
-            serverPermissionKeys,
-            workspaceRole,
-          ),
-        );
+  const nav = signOutPending
+    ? DESTINATIONS.filter((item) => item.id === "dashboard")
+    : DESTINATIONS.filter((item) =>
+        hasPageAccess(
+          item.id,
+          role,
+          identityState === "authenticated",
+          serverPermissionKeys,
+          workspaceRole,
+        ),
+      );
   const hasServerGrant = (permission: string) =>
     identityState === "authenticated" && serverPermissionKeys?.includes(permission) === true;
   const canCreateChangeRequests = hasServerGrant("admin:change_request:create");
