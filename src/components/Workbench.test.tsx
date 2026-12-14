@@ -41,7 +41,7 @@ describe("Workbench request lifecycle", () => {
 
     await user.click(screen.getByRole("button", { name: spec.action }));
     expect(screen.queryByText("result")).not.toBeInTheDocument();
-    expect(screen.getByText("Running the deterministic engine.")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Running the deterministic engine.");
   });
 
   it.each(Object.values(WORKBENCH_SPECS))(
