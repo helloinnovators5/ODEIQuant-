@@ -38,3 +38,10 @@
 Merged PR #227 adds \`api/[...path].mjs\`, the Vercel Node.js Function adapter, \`vercel.json\` API rewrites and request-path regression tests. The production API client now defaults to same-origin requests when no separate API URL is configured. This closes the repository's initial API-entrypoint gap but does not itself deploy the service or configure browser authentication.
 
 The remaining external blocker is the Vercel GitHub Login Connection. Once linked, deploy a preview and verify \`/v1/health\` and fail-closed \`/v1/ready\`. Do not promote until the server-side PostgreSQL/KMS/OIDC composition and real browser acceptance pass.
+
+
+## SPA routing implementation update — PR #230
+
+Merged PR #230 adds a Vercel SPA fallback rewrite to `/index.html` after the API rewrite for `/v1/*`. This preserves the Node API route and supports direct browser navigation/refresh on Vite client-side routes. A regression test protects the rewrite ordering. PR Vite CI, PostgreSQL migration tests and CodeQL passed (91 test files / 768 tests, production build, zero dependency vulnerabilities).
+
+The Vercel project is still not linked because the GitHub Login Connection is absent. Deployment-level route, cookie, authentication, readiness and browser smoke tests remain outstanding.
