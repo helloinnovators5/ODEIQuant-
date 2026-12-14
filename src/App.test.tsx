@@ -801,6 +801,32 @@ describe("Phone sidebar", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Demo data manager" })).toBeInTheDocument();
     expect(sidebar()).toHaveClass("is-collapsed");
   });
+
+  it("opens the phone drawer as a modal, traps focus, and restores focus on Escape", async () => {
+    const user = userEvent.setup();
+    stubViewport(true);
+    render(<App />);
+
+    await user.click(screen.getByRole("button", { name: "Expand sidebar" }));
+
+    expect(screen.getByRole("dialog", { name: "Main menu" })).toBeInTheDocument();
+    expect(document.querySelector("main")).toHaveAttribute("inert");
+    expect(document.querySelector(".bottom-nav")).toHaveAttribute("inert");
+    expect(screen.getByRole("button", { name: "Collapse sidebar" })).toHaveFocus();
+
+    await user.keyboard("{Shift>}{Tab}{/Shift}");
+    expect(sidebarNav().getByRole("button", { name: /Demo data/ })).toHaveFocus();
+
+    await user.keyboard("{Tab}");
+    expect(screen.getByRole("button", { name: "Collapse sidebar" })).toHaveFocus();
+
+    await user.keyboard("{Escape}");
+
+    expect(sidebar()).toHaveClass("is-collapsed");
+    expect(screen.getByRole("button", { name: "Expand sidebar" })).toHaveFocus();
+    expect(document.querySelector("main")).not.toHaveAttribute("inert");
+    expect(document.querySelector(".bottom-nav")).not.toHaveAttribute("inert");
+  });
 });
 
 /**
