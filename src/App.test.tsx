@@ -201,6 +201,53 @@ describe("App shell", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("removes authenticated workspace access immediately while sign-out is pending", async () => {
+    const user = userEvent.setup();
+    const administrator = {
+      profile: { name: "Administrator", sub: "server-session" },
+      selectedWorkspaceId: null,
+    };
+    identityClient.initialize.mockResolvedValue(administrator);
+    identityClient.loginAvailable = true;
+    let finishSignOut!: () => void;
+    identityClient.signOut.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          finishSignOut = resolve;
+        }),
+    );
+    adminApiMocks.getAdminModules.mockResolvedValue({
+      total: 24,
+      items: Array.from({ length: 24 }, (_, index) => ({
+        id: `OQ-${String(index + 1).padStart(2, "0")}`,
+        name: `Module ${index + 1}`,
+        status: "Not started" as const,
+      })),
+    });
+    adminApiMocks.getDashboardSnapshot.mockResolvedValue({
+      totalModules: 24,
+      verifiedBuilt: 0,
+      remaining: 24,
+      completionPercent: 0,
+      generatedAt: "2026-12-14T20:00:00.000Z",
+      source: "authoritative-registry",
+    });
+    adminApiMocks.getAdminPermissions.mockResolvedValue({
+      permissionKeys: ["modules:read", "admin:configuration:manage"],
+    });
+
+    render(<App />);
+
+    await screen.findByRole("button", { name: "Sign out" });
+    await user.click(screen.getByRole("button", { name: "Sign out" }));
+
+    expect(identityClient.signOut).toHaveBeenCalledOnce();
+    expect(await screen.findByText("Sign in to load memberships")).toBeInTheDocument();
+    expect(sidebarNav().queryByRole("button", { name: /Master Admin Console/ })).not.toBeInTheDocument();
+
+    await act(async () => finishSignOut());
+  });
+
   it("reloads admin snapshots after a 401 when session revalidation succeeds without changing identity state", async () => {
     const user = { profile: { name: "Administrator", sub: "server-session" }, selectedWorkspaceId: null };
     identityClient.initialize.mockResolvedValue(user);
