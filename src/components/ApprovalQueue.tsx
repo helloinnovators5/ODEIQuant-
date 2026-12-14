@@ -38,8 +38,15 @@ export function ApprovalQueue({
     setNotice("");
     try {
       await action();
-      await onChanged();
-      setNotice("The server accepted the operation. The queue has been refreshed.");
+      setNotice("The server accepted the operation. Refreshing the queue…");
+      try {
+        await onChanged();
+        setNotice("The server accepted the operation. The queue has been refreshed.");
+      } catch {
+        setNotice(
+          "The server accepted the operation, but the queue could not be refreshed. Refresh the page before retrying.",
+        );
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "The operation could not be completed.");
     } finally {
