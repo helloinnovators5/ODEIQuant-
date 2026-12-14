@@ -212,8 +212,8 @@ describe("App shell", () => {
     let finishSignOut!: () => void;
     identityClient.signOut.mockImplementation(
       () =>
-        new Promise<void>((resolve) => {
-          finishSignOut = resolve;
+        new Promise<undefined>((resolve) => {
+          finishSignOut = () => resolve(undefined);
         }),
     );
     adminApiMocks.getAdminModules.mockResolvedValue({
