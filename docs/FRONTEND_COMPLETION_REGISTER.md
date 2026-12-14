@@ -197,3 +197,30 @@ PR #223 is merged as `bd4b7a8c76faed74bd9bbf8c45a4fc68a6e48ee6`. Failed server-m
 - Post-merge main Vite CI [49219605183](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49219605183) and CodeQL [49219605188](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49219605188): pending verification at checkpoint time.
 
 Module acceptance remains 24 total, 12 In Progress, 12 Not Started and 0 Verified built. No provider-backed module acceptance is implied by this session-state fix.
+
+
+## Live authenticated deployment gate — 14 December 2026
+
+PR #225 is merged as \`9443334767a0ece665a4132aa46f69fa17edb851\`. Production readiness now remains closed unless PostgreSQL, trusted browser-session/CSRF security and the composed server-side OIDC authorization-code login/callback adapter are all present. This prevents a bearer-token-only API configuration from advertising the browser-admin ecosystem as ready.
+
+- PR #225 Vite CI [49220030113](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49220030113): passed.
+- PR #225 PostgreSQL control-plane migration tests [49220030072](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49220030072): passed.
+- PR #225 CodeQL [49220030161](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49220030161): passed.
+- Post-merge main Vite CI, PostgreSQL migration tests and CodeQL: pending verification at checkpoint preparation.
+
+### Live deployment is not yet available
+
+Vercel team \`helloinnovators5-9220\` currently has no linked Git projects, no Git origin connections, and no ODEI Quant deployments. Attempting to create the Git-linked project returned Vercel error \`400 bad_request\`: the GitHub account must first add a Vercel Login Connection. No deployment was created. The repository also has no Vercel project configuration or serverless API entrypoint in the current tree. A Vite build alone cannot provide the authenticated server lifecycle.
+
+The user action required to unblock Vercel linking is to add/authorize the GitHub Login Connection in the Vercel account, then retry creation of the Git-linked ODEI Quant project. Do not create an unlinked placeholder project and call it deployed.
+
+### Remaining production acceptance gates
+
+1. Add the Vercel GitHub Login Connection and link the intended production branch.
+2. Implement and verify the Vercel-compatible API/server deployment entrypoint and route \`/v1/*\` to the API without exposing server-only settings to Vite.
+3. Supply the approved production PostgreSQL, KMS and confidential-client secret-provider capabilities, trusted browser origins, OIDC issuer/client/endpoints/callback, and required MFA policy through server-only configuration. The repository intentionally does not invent these values or secrets.
+4. Inject the complete \`createAdminOidcRuntimeLogin\` factory into the deployed runtime and verify readiness returns healthy only after dependencies are actually reachable.
+5. Complete real identity-provider browser acceptance: login, MFA, callback, HttpOnly session and CSRF cookies, reload/session restoration, workspace membership isolation, revoked membership, logout and expired-session behavior.
+6. Verify all OQ module provider integrations and acceptance evidence, MAC approval/execution lifecycle, Vercel environment sync worker, demo fixture seed/reset, monitoring, rollback and production smoke tests.
+
+Module acceptance remains 24 total, 12 In Progress, 12 Not Started and 0 Verified built. No live deployment or provider-backed module acceptance is implied. Live trading remains disabled.
