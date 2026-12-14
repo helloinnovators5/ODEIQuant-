@@ -249,6 +249,27 @@ describe("App shell", () => {
     await act(async () => finishSignOut());
   });
 
+  it("clears the previous administrator label when sign-out fails", async () => {
+    const user = userEvent.setup();
+    identityClient.initialize.mockResolvedValue({
+      profile: { name: "Administrator", sub: "server-session", email: "admin@example.com" },
+      selectedWorkspaceId: null,
+    });
+    identityClient.loginAvailable = true;
+    identityClient.signOut.mockRejectedValue(new Error("logout unavailable"));
+
+    render(<App />);
+
+    await user.click(await screen.findByRole("button", { name: "Sign out" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "The identity provider could not complete the requested action.",
+    );
+    expect(screen.getByText("Platform Admin")).toBeInTheDocument();
+    expect(screen.queryByText("admin@example.com")).not.toBeInTheDocument();
+    expect(sidebarNav().queryByRole("button", { name: "Configuration" })).not.toBeInTheDocument();
+  });
+
   it("reloads admin snapshots after a 401 when session revalidation succeeds without changing identity state", async () => {
     const user = { profile: { name: "Administrator", sub: "server-session" }, selectedWorkspaceId: null };
     identityClient.initialize.mockResolvedValue(user);
