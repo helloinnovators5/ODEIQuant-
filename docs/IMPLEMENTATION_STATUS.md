@@ -438,3 +438,10 @@ Production \`/v1/ready\` now fails closed unless PostgreSQL, trusted browser-ses
 Unblocker: add the GitHub Login Connection in Vercel. Engineering gates after that: create/link the Vite project; add and test a Vercel-compatible API entrypoint and \`/v1/*\` routing; configure production PostgreSQL, KMS, confidential OIDC client secret provider, trusted origins and MFA policy server-side; inject the complete OIDC browser-login adapter; perform real browser acceptance and verify the live health/readiness endpoints.
 
 Other ecosystem gates remain: 24 OQ modules (12 In Progress, 12 Not Started, 0 Verified built), provider-backed acceptance, MAC Vercel sync worker and secret resolver, demo synthetic fixture seed/reset, tenant/workspace isolation, monitoring, rollback, accessibility/mobile and production smoke/security/performance testing. Live trading remains disabled.
+
+
+## Vercel API hosting implementation update — 14 December 2026
+
+PR #227 merged at \`0c1dd4e75cb408ed524f49f522be8f6a2073eb1d\`. A Vercel Node.js Function entrypoint now dispatches requests to the existing HTTP application; \`vercel.json\` rewrites \`/v1/*\` to the function, and the handler restores the canonical API URL while preserving query strings. The API client defaults to same-origin in production when no separate API base is configured. PR checks passed: 90 test files / 767 tests, production build, zero dependency vulnerabilities, PostgreSQL migration tests and CodeQL.
+
+The Vercel GitHub Login Connection is still missing, so the project cannot yet be linked or deployed. Production browser authentication also remains blocked until approved PostgreSQL, KMS, confidential-client secret-provider, trusted-origin and OIDC adapter dependencies are supplied and verified. No live authenticated deployment is claimed.
