@@ -582,7 +582,13 @@ function App() {
         setIdentityState("checking");
         setServerPermissionKeys(null);
         setWorkspaceRole(null);
-        setRole(readRole());
+        const signedOutRole = roleById("workspace_viewer");
+        if (signedOutRole) {
+          setRole(signedOutRole);
+          persistRole(signedOutRole.id);
+        } else {
+          setRole(readRole());
+        }
         setServerModules(null);
         setDashboardSnapshot(null);
         setEnvironmentVariables(null);
