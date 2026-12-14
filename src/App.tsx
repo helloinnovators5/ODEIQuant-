@@ -323,6 +323,57 @@ function App() {
   }, [sidebarCollapsed]);
 
   const sidebarMenuRef = useRef<HTMLDivElement>(null);
+  const sidebarRef = useRef<HTMLElement>(null);
+  const sidebarToggleRef = useRef<HTMLButtonElement>(null);
+  const phoneDrawerOpen = !sidebarCollapsed && isNarrowViewport();
+  const wasPhoneDrawerOpen = useRef(false);
+
+  // The phone navigation is a modal drawer: move focus into it on open, keep
+  // keyboard focus inside while it is visible, and return focus to its toggle
+  // when it closes. The page and bottom navigation become inert behind it.
+  useEffect(() => {
+    if (phoneDrawerOpen) {
+      const firstFocusable = sidebarRef.current?.querySelector<HTMLElement>(
+        'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      );
+      firstFocusable?.focus();
+    } else if (wasPhoneDrawerOpen.current) {
+      sidebarToggleRef.current?.focus();
+    }
+    wasPhoneDrawerOpen.current = phoneDrawerOpen;
+  }, [phoneDrawerOpen]);
+
+  const handleSidebarKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
+    if (!phoneDrawerOpen) return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      setSidebarCollapsed(true);
+      return;
+    }
+    if (event.key !== "Tab") return;
+
+    const focusable = Array.from(
+      sidebarRef.current?.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      ) ?? [],
+    );
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (!first || !last) {
+      event.preventDefault();
+      return;
+    }
+    if (!sidebarRef.current?.contains(document.activeElement)) {
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+    } else if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  };
 
   // The drawer and the rail share one scrolling column, so a drawer left scrolled down to its
   // footer would hand the rail an offset that hides the first destinations above its own top edge.
@@ -771,12 +822,12 @@ function App() {
 
   return (
     <div className="app-shell">
-      <aside id="app-sidebar" className={`sidebar${sidebarCollapsed ? " is-collapsed" : ""}`}>
+      <aside\n        id="app-sidebar"\n        ref={sidebarRef}\n        className={`sidebar${sidebarCollapsed ? " is-collapsed" : ""}`}\n        role={phoneDrawerOpen ? "dialog" : undefined}\n        aria-modal={phoneDrawerOpen ? true : undefined}\n        aria-label={phoneDrawerOpen ? "Main menu" : undefined}\n        onKeyDown={handleSidebarKeyDown}\n      >
         {/* The toggle sits outside the scrolling menu below, because it has to overhang the
             sidebar's edge and a scroll container would clip it. */}
         <button
           type="button"
-          className="sidebar-toggle"
+          ref={sidebarToggleRef}\n          className="sidebar-toggle"
           onClick={() => setSidebarCollapsed((collapsed) => !collapsed)}
           aria-expanded={!sidebarCollapsed}
           aria-controls="app-sidebar"
@@ -866,7 +917,7 @@ function App() {
         onClick={() => setSidebarCollapsed(true)}
       />
 
-      <main className="main-area">
+      <main className="main-area" inert={phoneDrawerOpen}>
         <header className="topbar">
           <div className="breadcrumbs">
             ODEI Quant <span>/</span> {pageLabel}
@@ -1697,7 +1748,7 @@ function App() {
         sidebar carries the same five destinations; keeping one component for both avoids the
         sidebar and the bottom bar drifting apart as destinations change.
       */}
-      <nav className="bottom-nav" aria-label="Primary">
+      <nav className="bottom-nav" aria-label="Primary" inert={phoneDrawerOpen}>
         {nav.map((item) => {
           const current = page === item.id;
           return (
