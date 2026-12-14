@@ -13,6 +13,10 @@
 - Creating the Git-linked Vercel project failed because the Vercel account must first add a GitHub Login Connection.
 - The repository now contains a Vercel project configuration and Node.js API function entrypoint (merged PR #227), but the Vercel team still has no linked ODEI Quant project or deployment. A static Vite deployment by itself cannot run the authenticated Node API.
 
+## Frontend environment label
+
+The shell's environment indicator reads the public `VITE_APP_ENV` value. Set it to exactly `development`, `preview`, or `production` in the corresponding Vercel build environment. A non-development build with a missing or invalid label displays `UNVERIFIED`; it must not default to `DEVELOPMENT`. This value is display metadata only and must never contain a credential or other secret.
+
 ## Deployment sequence
 
 1. **Connect GitHub to Vercel.** In the Vercel account, add the GitHub Login Connection and authorize access to helloinnovators5/ODEIQuant-. Recheck team Git deployment context before creating the project.
