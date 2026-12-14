@@ -233,3 +233,12 @@ PR #227 is merged as \`0c1dd4e75cb408ed524f49f522be8f6a2073eb1d\`. The repositor
 PR #227 checks passed on its final head: Vite CI [49220834478](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49220834478) — 90 test files / 767 tests, production build and zero dependency vulnerabilities; PostgreSQL migration tests [49220834606](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49220834606); CodeQL [49220834525](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49220834525).
 
 **This is an implementation, not a deployment.** Vercel GitHub Login Connection is still missing, no linked project/deployment exists, and the default runtime still needs approved production OIDC/KMS/client-secret composition. Verify post-merge main checks and deploy only after those prerequisites are satisfied.
+
+
+## Vercel SPA routing checkpoint — PR #230
+
+Merged PR #230 (`4b9684ddd3fb15edebd72debf0f7372ba31dd0be`) adds the Vercel SPA fallback after the `/v1/*` API rewrite. API requests route to the Node.js Function before unmatched frontend routes fall back to `/index.html`, preserving client-side navigation and direct deep-link refreshes. A regression test asserts rewrite ordering.
+
+PR checks passed: Vite CI [49222084287](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49222084287) (91 test files / 768 tests, production build, zero dependency vulnerabilities), PostgreSQL migration tests [49222084217](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49222084217), and CodeQL [49222084251](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49222084251).
+
+This is repository-level routing implementation, not live deployment verification. Vercel GitHub Login Connection, project linking, preview deployment, real browser authentication and provider acceptance remain outstanding.

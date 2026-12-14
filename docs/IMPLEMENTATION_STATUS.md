@@ -445,3 +445,10 @@ Other ecosystem gates remain: 24 OQ modules (12 In Progress, 12 Not Started, 0 V
 PR #227 merged at \`0c1dd4e75cb408ed524f49f522be8f6a2073eb1d\`. A Vercel Node.js Function entrypoint now dispatches requests to the existing HTTP application; \`vercel.json\` rewrites \`/v1/*\` to the function, and the handler restores the canonical API URL while preserving query strings. The API client defaults to same-origin in production when no separate API base is configured. PR checks passed: 90 test files / 767 tests, production build, zero dependency vulnerabilities, PostgreSQL migration tests and CodeQL.
 
 The Vercel GitHub Login Connection is still missing, so the project cannot yet be linked or deployed. Production browser authentication also remains blocked until approved PostgreSQL, KMS, confidential-client secret-provider, trusted-origin and OIDC adapter dependencies are supplied and verified. No live authenticated deployment is claimed.
+
+
+## Vercel SPA routing update — 14 December 2026
+
+Merged PR #230 (`4b9684ddd3fb15edebd72debf0f7372ba31dd0be`) adds the SPA fallback rewrite to `/index.html` after the `/v1/*` Node API rewrite and adds a regression test for rule ordering. Validation passed: 91 test files / 768 tests, production build, zero dependency vulnerabilities, PostgreSQL migration tests and CodeQL.
+
+The API entrypoint and SPA fallback are now both present in the repository. Vercel GitHub Login Connection and a linked project are still absent, so live deployment, deep-link smoke tests, browser authentication and provider-backed ecosystem acceptance remain unverified.
