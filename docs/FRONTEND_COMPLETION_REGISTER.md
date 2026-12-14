@@ -250,3 +250,12 @@ This is repository-level routing implementation, not live deployment verificatio
 - PR #233 merged at `710b64b723ad11844e25e0d96613d40339f4eef7`: completed workbench results use a polite atomic live region with a regression assertion. PR Vite CI [49237649636](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49237649636) and CodeQL [49237649593](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49237649593) both passed before merge.
 - These changes improve screen-reader announcements; they do not replace full keyboard, focus, axe/WCAG, cross-browser or deployed accessibility acceptance.
 - The Vercel GitHub Login Connection, live project/deployment, production PostgreSQL/KMS/OIDC composition, provider-backed module evidence, actual Vercel sync worker and demo fixture seed/reset remain outstanding. Module acceptance counts are unchanged until evidence is independently verified.
+
+
+## Mobile navigation accessibility checkpoint — PR #235 (14 December 2026)
+
+Merged PR #235 (`32e33475e78f9d6094766027c639ccedfd9e7287`) makes the expanded phone sidebar a labelled modal dialog. Focus moves into the drawer on open, Tab/Shift+Tab remain within it, Escape closes it, focus returns to the toggle, and the page plus bottom navigation are inert while open. Regression tests cover modal semantics, focus containment and restoration.
+
+PR Vite CI [49242177521](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49242177521) and CodeQL [49242177553](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49242177553) passed. Post-merge main Vite CI [49242397813](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49242397813) passed. Post-merge main CodeQL [49242397758](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/49242397758) is pending at the time of this documentation update.
+
+This improves mobile keyboard interaction but does not replace real-device/browser testing, full WCAG/axe review, contrast checks or deployed authenticated acceptance. No module acceptance status changes.
