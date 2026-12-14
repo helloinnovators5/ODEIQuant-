@@ -196,7 +196,9 @@ describe("App shell", () => {
     });
 
     await waitFor(() => expect(screen.getByText("Services disconnected")).toBeInTheDocument());
-    expect(screen.queryByText("Authoritative registry · verified acceptance evidence")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("Authoritative registry · verified acceptance evidence"),
+    ).not.toBeInTheDocument();
   });
 
   it("reloads admin snapshots after a 401 when session revalidation succeeds without changing identity state", async () => {
