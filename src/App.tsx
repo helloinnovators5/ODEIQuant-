@@ -822,12 +822,21 @@ function App() {
 
   return (
     <div className="app-shell">
-      <aside\n        id="app-sidebar"\n        ref={sidebarRef}\n        className={`sidebar${sidebarCollapsed ? " is-collapsed" : ""}`}\n        role={phoneDrawerOpen ? "dialog" : undefined}\n        aria-modal={phoneDrawerOpen ? true : undefined}\n        aria-label={phoneDrawerOpen ? "Main menu" : undefined}\n        onKeyDown={handleSidebarKeyDown}\n      >
+      <aside
+        id="app-sidebar"
+        ref={sidebarRef}
+        className={`sidebar${sidebarCollapsed ? " is-collapsed" : ""}`}
+        role={phoneDrawerOpen ? "dialog" : undefined}
+        aria-modal={phoneDrawerOpen ? true : undefined}
+        aria-label={phoneDrawerOpen ? "Main menu" : undefined}
+        onKeyDown={handleSidebarKeyDown}
+      >
         {/* The toggle sits outside the scrolling menu below, because it has to overhang the
             sidebar's edge and a scroll container would clip it. */}
         <button
           type="button"
-          ref={sidebarToggleRef}\n          className="sidebar-toggle"
+          ref={sidebarToggleRef}
+          className="sidebar-toggle"
           onClick={() => setSidebarCollapsed((collapsed) => !collapsed)}
           aria-expanded={!sidebarCollapsed}
           aria-controls="app-sidebar"
