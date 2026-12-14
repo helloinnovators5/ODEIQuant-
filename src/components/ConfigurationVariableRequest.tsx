@@ -38,13 +38,19 @@ export function ConfigurationVariableRequest({ onSubmitted }: ConfigurationVaria
         },
         idempotencyKey,
       );
-      await onSubmitted();
-      setNotice(
-        `Change request ${result.operationId} was recorded. After independent approval, MAC metadata will update; no Vercel environment was changed.`,
-      );
       setVariableName("");
       setSecretReference("");
       setChangeReason("");
+      setNotice(
+        `Change request ${result.operationId} was recorded. After independent approval, MAC metadata will update; no Vercel environment was changed.`,
+      );
+      try {
+        await onSubmitted();
+      } catch {
+        setNotice(
+          `Change request ${result.operationId} was recorded, but the inventory refresh failed. Refresh the page before retrying. No Vercel environment was changed.`,
+        );
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Configuration variable request failed.");
     } finally {
