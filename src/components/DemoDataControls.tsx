@@ -65,18 +65,26 @@ export function DemoDataControls({ rows, canManage, canRemove, onChanged }: Demo
           break;
         }
       }
-      await onChanged();
       if (failure) {
         setError(
           `${succeeded} of ${targets.length} dataset operations succeeded before the next operation failed: ${failure}`,
         );
       } else {
-        setNotice(
-          `${succeeded} dataset operation(s) were accepted and the authoritative inventory was refreshed.`,
-        );
+        setNotice(`${succeeded} dataset operation(s) were accepted.`);
       }
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "The demo-data inventory could not be refreshed.");
+      try {
+        await onChanged();
+        if (!failure) {
+          setNotice(
+            `${succeeded} dataset operation(s) were accepted and the authoritative inventory was refreshed.`,
+          );
+        }
+      } catch {
+        const refreshMessage =
+          " The authoritative inventory could not be refreshed; refresh the page before retrying.";
+        if (failure) setError((current) => current + refreshMessage);
+        else setNotice(`${succeeded} dataset operation(s) were accepted, but the inventory refresh failed.${refreshMessage}`);
+      }
     } finally {
       setBusy(null);
     }
