@@ -573,6 +573,9 @@ function App() {
     if (!identitySetup.client) return;
     try {
       if (identityState === "authenticated") {
+        // Invalidate every in-flight authenticated snapshot before clearing it. Otherwise a
+        // request started before sign-out can resolve afterward and repopulate privileged UI.
+        adminRequestGeneration.current += 1;
         setServerModules(null);
         setDashboardSnapshot(null);
         setEnvironmentVariables(null);
