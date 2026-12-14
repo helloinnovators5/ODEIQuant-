@@ -420,3 +420,10 @@
 .app-runtime-error p:not(.eyebrow){color:#9aabc2;font-size:13px;line-height:1.7}
 .app-runtime-error button{min-height:42px;margin-top:10px;padding:10px 15px;border:1px solid #4778c3;border-radius:7px;background:#315b9c;color:#fff;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
 .app-runtime-error button:focus-visible{outline:2px solid #a9c8ff;outline-offset:3px}
+
+/* The semantic dialog wrapper does not change the drawer's fixed positioning. */
+@media(max-width:680px){
+  .sidebar-dialog{position:fixed;inset:0;z-index:50;pointer-events:none}
+  .sidebar-dialog>.sidebar{pointer-events:auto}
+  .sidebar-dialog+.sidebar-scrim{display:block}
+}

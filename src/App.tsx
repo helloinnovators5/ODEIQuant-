@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { ModuleScreen } from "./components/ModuleScreen";
 import { AcceptanceEvidenceCell } from "./components/AcceptanceEvidenceCell";
 import { ApprovalQueue } from "./components/ApprovalQueue";
@@ -323,6 +323,57 @@ function App() {
   }, [sidebarCollapsed]);
 
   const sidebarMenuRef = useRef<HTMLDivElement>(null);
+  const sidebarRef = useRef<HTMLElement>(null);
+  const sidebarToggleRef = useRef<HTMLButtonElement>(null);
+  const phoneDrawerOpen = !sidebarCollapsed && isNarrowViewport();
+  const wasPhoneDrawerOpen = useRef(false);
+
+  // The phone navigation is a modal drawer: move focus into it on open, keep
+  // keyboard focus inside while it is visible, and return focus to its toggle
+  // when it closes. The page and bottom navigation become inert behind it.
+  useEffect(() => {
+    if (phoneDrawerOpen) {
+      const firstFocusable = sidebarRef.current?.querySelector<HTMLElement>(
+        'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      );
+      firstFocusable?.focus();
+    } else if (wasPhoneDrawerOpen.current) {
+      sidebarToggleRef.current?.focus();
+    }
+    wasPhoneDrawerOpen.current = phoneDrawerOpen;
+  }, [phoneDrawerOpen]);
+
+  const handleSidebarKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if (!phoneDrawerOpen) return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      setSidebarCollapsed(true);
+      return;
+    }
+    if (event.key !== "Tab") return;
+
+    const focusable = Array.from(
+      sidebarRef.current?.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      ) ?? [],
+    );
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (!first || !last) {
+      event.preventDefault();
+      return;
+    }
+    if (!sidebarRef.current?.contains(document.activeElement)) {
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+    } else if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  };
 
   // The drawer and the rail share one scrolling column, so a drawer left scrolled down to its
   // footer would hand the rail an offset that hides the first destinations above its own top edge.
@@ -769,93 +820,109 @@ function App() {
     if (current && !next.permissions.includes(current.permission)) selectPage("dashboard");
   };
 
-  return (
-    <div className="app-shell">
-      <aside id="app-sidebar" className={`sidebar${sidebarCollapsed ? " is-collapsed" : ""}`}>
-        {/* The toggle sits outside the scrolling menu below, because it has to overhang the
-            sidebar's edge and a scroll container would clip it. */}
-        <button
-          type="button"
-          className="sidebar-toggle"
-          onClick={() => setSidebarCollapsed((collapsed) => !collapsed)}
-          aria-expanded={!sidebarCollapsed}
-          aria-controls="app-sidebar"
-          aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-          title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-        >
-          <span aria-hidden="true">{sidebarCollapsed ? "▸" : "◂"}</span>
-        </button>
-        {/* Scrolls on its own: on a short viewport the menu is taller than the rail, and letting it
-            push out of the box would paint the last destinations over the bottom bar. */}
-        <div className="sidebar-menu" ref={sidebarMenuRef}>
-          <div className="brand-lockup">
-            <div className="brand-mark">OQ</div>
-            <div className="brand-copy">
-              <strong>ODEI Quant</strong>
-              <span>PLATFORM CONTROL</span>
-            </div>
-          </div>
-          <WorkspaceSelector
-            authenticated={identityState === "authenticated"}
-            onSelected={refreshAdminData}
-            onRoleChanged={handleWorkspaceRoleChange}
-          />
-          <div className="nav-label">CONTROL PLANE</div>
-          <nav aria-label="Main navigation">
-            {nav.map((item) => (
-              <Fragment key={item.id}>
-                {/* Approvals, configuration and demo data are MAC surfaces. Demo-data management
-                    exists nowhere else, so the group label is part of that boundary. */}
-                {item.id === firstMacDestinationId && <div className="nav-label">MASTER ADMIN CONSOLE</div>}
-                <button
-                  type="button"
-                  className={`nav-item ${page === item.id ? "active" : ""}`}
-                  onClick={() => selectPage(item.id)}
-                  aria-current={page === item.id ? "page" : undefined}
-                  title={sidebarCollapsed ? item.label : undefined}
-                >
-                  <span className="nav-icon" aria-hidden="true">
-                    {item.icon}
-                  </span>
-                  <span className="nav-text">{item.label}</span>
-                  {item.id === "modules" && <span className="nav-count">{modules.length}</span>}
-                </button>
-              </Fragment>
-            ))}
-          </nav>
-          <div className="sidebar-bottom">
-            <div className="secure-note">
-              <span className="secure-dot" />
-              <div className="secure-copy">
-                <strong>{identityState === "authenticated" ? "OIDC sign-in active" : "Safe mode"}</strong>
-                <small>
-                  {identityState === "authenticated"
-                    ? "Server authorization still required"
-                    : identityState === "unconfigured"
-                      ? "Identity provider not configured"
-                      : "Administrative access unverified"}
-                </small>
-              </div>
-            </div>
-            <div className="user-chip">
-              <div className="avatar">OA</div>
-              <div className="user-copy">
-                <strong>{identityLabel}</strong>
-                <small>
-                  {identityState === "authenticated"
-                    ? workspaceRole
-                      ? `${workspaceRole.label} · selected workspace membership`
-                      : serverPermissionKeys
-                        ? `${role.label} · global server permissions`
-                        : "Loading server permissions"
-                    : `${role.label} · UI preview only`}
-                </small>
-              </div>
-              <span className="chevron">⋯</span>
-            </div>
+  const sidebarMarkup = (
+    <aside
+      id="app-sidebar"
+      ref={sidebarRef}
+      className={`sidebar${sidebarCollapsed ? " is-collapsed" : ""}`}
+      onKeyDown={handleSidebarKeyDown}
+    >
+      {/* The toggle sits outside the scrolling menu below, because it has to overhang the
+          sidebar's edge and a scroll container would clip it. */}
+      <button
+        type="button"
+        ref={sidebarToggleRef}
+        className="sidebar-toggle"
+        onClick={() => setSidebarCollapsed((collapsed) => !collapsed)}
+        aria-expanded={!sidebarCollapsed}
+        aria-controls="app-sidebar"
+        aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+        title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+      >
+        <span aria-hidden="true">{sidebarCollapsed ? "▸" : "◂"}</span>
+      </button>
+      {/* Scrolls on its own: on a short viewport the menu is taller than the rail, and letting it
+          push out of the box would paint the last destinations over the bottom bar. */}
+      <div className="sidebar-menu" ref={sidebarMenuRef}>
+        <div className="brand-lockup">
+          <div className="brand-mark">OQ</div>
+          <div className="brand-copy">
+            <strong>ODEI Quant</strong>
+            <span>PLATFORM CONTROL</span>
           </div>
         </div>
-      </aside>
+        <WorkspaceSelector
+          authenticated={identityState === "authenticated"}
+          onSelected={refreshAdminData}
+          onRoleChanged={handleWorkspaceRoleChange}
+        />
+        <div className="nav-label">CONTROL PLANE</div>
+        <nav aria-label="Main navigation">
+          {nav.map((item) => (
+            <Fragment key={item.id}>
+              {/* Approvals, configuration and demo data are MAC surfaces. Demo-data management
+                  exists nowhere else, so the group label is part of that boundary. */}
+              {item.id === firstMacDestinationId && <div className="nav-label">MASTER ADMIN CONSOLE</div>}
+              <button
+                type="button"
+                className={`nav-item ${page === item.id ? "active" : ""}`}
+                onClick={() => selectPage(item.id)}
+                aria-current={page === item.id ? "page" : undefined}
+                title={sidebarCollapsed ? item.label : undefined}
+              >
+                <span className="nav-icon" aria-hidden="true">
+                  {item.icon}
+                </span>
+                <span className="nav-text">{item.label}</span>
+                {item.id === "modules" && <span className="nav-count">{modules.length}</span>}
+              </button>
+            </Fragment>
+          ))}
+        </nav>
+        <div className="sidebar-bottom">
+          <div className="secure-note">
+            <span className="secure-dot" />
+            <div className="secure-copy">
+              <strong>{identityState === "authenticated" ? "OIDC sign-in active" : "Safe mode"}</strong>
+              <small>
+                {identityState === "authenticated"
+                  ? "Server authorization still required"
+                  : identityState === "unconfigured"
+                    ? "Identity provider not configured"
+                    : "Administrative access unverified"}
+              </small>
+            </div>
+          </div>
+          <div className="user-chip">
+            <div className="avatar">OA</div>
+            <div className="user-copy">
+              <strong>{identityLabel}</strong>
+              <small>
+                {identityState === "authenticated"
+                  ? workspaceRole
+                    ? `${workspaceRole.label} · selected workspace membership`
+                    : serverPermissionKeys
+                      ? `${role.label} · global server permissions`
+                      : "Loading server permissions"
+                  : `${role.label} · UI preview only`}
+              </small>
+            </div>
+            <span className="chevron">⋯</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+  );
+
+  return (
+    <div className="app-shell">
+      {phoneDrawerOpen ? (
+        <div className="sidebar-dialog" role="dialog" aria-modal="true" aria-label="Main menu">
+          {sidebarMarkup}
+        </div>
+      ) : (
+        sidebarMarkup
+      )}
       {/* Present at every width but only reachable below the breakpoint, where the sidebar is an
           overlay drawer: tapping the dimmed page behind it is the expected way to dismiss it. */}
       <button
@@ -866,7 +933,7 @@ function App() {
         onClick={() => setSidebarCollapsed(true)}
       />
 
-      <main className="main-area">
+      <main className="main-area" inert={phoneDrawerOpen}>
         <header className="topbar">
           <div className="breadcrumbs">
             ODEI Quant <span>/</span> {pageLabel}
@@ -1697,7 +1764,7 @@ function App() {
         sidebar carries the same five destinations; keeping one component for both avoids the
         sidebar and the bottom bar drifting apart as destinations change.
       */}
-      <nav className="bottom-nav" aria-label="Primary">
+      <nav className="bottom-nav" aria-label="Primary" inert={phoneDrawerOpen}>
         {nav.map((item) => {
           const current = page === item.id;
           return (
