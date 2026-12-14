@@ -715,9 +715,12 @@ function App() {
 
   // The sidebar is the menu this role holds. Filtering here is a convenience, not a control: the
   // API enforces the same grants, so a destination a role cannot use is never offered at all.
-  const nav = DESTINATIONS.filter((item) =>
-    hasPageAccess(item.id, role, identityState === "authenticated", serverPermissionKeys, workspaceRole),
-  );
+  const nav =
+    identityState === "checking"
+      ? DESTINATIONS.filter((item) => item.id === "dashboard")
+      : DESTINATIONS.filter((item) =>
+          hasPageAccess(item.id, role, identityState === "authenticated", serverPermissionKeys, workspaceRole),
+        );
   const hasServerGrant = (permission: string) =>
     identityState === "authenticated" && serverPermissionKeys?.includes(permission) === true;
   const canCreateChangeRequests = hasServerGrant("admin:change_request:create");
