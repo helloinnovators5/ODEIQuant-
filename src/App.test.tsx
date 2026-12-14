@@ -243,7 +243,9 @@ describe("App shell", () => {
 
     expect(identityClient.signOut).toHaveBeenCalledOnce();
     expect(await screen.findByText("Sign in to load memberships")).toBeInTheDocument();
-    expect(sidebarNav().queryByRole("button", { name: /Master Admin Console/ })).not.toBeInTheDocument();
+    expect(sidebarNav().queryByRole("button", { name: "Configuration" })).not.toBeInTheDocument();
+    expect(sidebarNav().queryByRole("button", { name: "Demo data" })).not.toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Role preview (local UI only)" })).toHaveValue("workspace_viewer");
 
     await act(async () => finishSignOut());
   });
