@@ -11,7 +11,7 @@
 - The OIDC runtime factory requires injected KMS encryption/decryption and confidential-client secret-provider capabilities.
 - The Vercel team has no Git-linked project, no Git origin connection and no ODEI Quant deployment records.
 - Creating the Git-linked Vercel project failed because the Vercel account must first add a GitHub Login Connection.
-- The repository currently has no Vercel project configuration or Vercel serverless API entrypoint. A static Vite deployment by itself cannot run the authenticated Node API.
+- The repository now contains a Vercel project configuration and Node.js API function entrypoint (merged PR #227), but the Vercel team still has no linked ODEI Quant project or deployment. A static Vite deployment by itself cannot run the authenticated Node API.
 
 ## Deployment sequence
 
@@ -31,3 +31,10 @@
 - **API hosting adapter:** must be implemented and tested before claiming the frontend is a live authenticated ecosystem.
 - **Provider acceptance:** unit tests and deterministic workbench fixtures are not proof of live provider integration.
 - Keep live trading disabled throughout preview and production acceptance. Do not promote or enable order execution until a separately approved, fully tested release gate is satisfied.
+
+
+## Vercel API adapter implementation update (14 December 2026)
+
+Merged PR #227 adds \`api/[...path].mjs\`, the Vercel Node.js Function adapter, \`vercel.json\` API rewrites and request-path regression tests. The production API client now defaults to same-origin requests when no separate API URL is configured. This closes the repository's initial API-entrypoint gap but does not itself deploy the service or configure browser authentication.
+
+The remaining external blocker is the Vercel GitHub Login Connection. Once linked, deploy a preview and verify \`/v1/health\` and fail-closed \`/v1/ready\`. Do not promote until the server-side PostgreSQL/KMS/OIDC composition and real browser acceptance pass.
