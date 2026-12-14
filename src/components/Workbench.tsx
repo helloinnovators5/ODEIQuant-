@@ -141,7 +141,7 @@ export function Workbench({ spec }: { spec: WorkbenchSpec }) {
         </dl>
       ) : (
         state !== "error" && (
-          <p className="detail-note">
+          <p className="detail-note" role="status" aria-live="polite" aria-atomic="true">
             {state === "running"
               ? "Running the deterministic engine."
               : `Press “${spec.action}” to run the deterministic engine against the defaults.`}
