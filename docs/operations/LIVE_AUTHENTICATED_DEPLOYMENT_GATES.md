@@ -17,7 +17,7 @@
 
 1. **Connect GitHub to Vercel.** In the Vercel account, add the GitHub Login Connection and authorize access to helloinnovators5/ODEIQuant-. Recheck team Git deployment context before creating the project.
 2. **Link the project.** Create the Vercel Git-linked project for the repository, confirm Vite framework/build/output settings, and verify preview deployment before promoting a production release.
-3. **Deploy the API runtime.** Add a Vercel-compatible Node API entrypoint and routing for \`/v1/*\`. Keep browser static routes separate. Verify request body limits, timeouts, cookies, origin handling and cold-start/database connection behavior.
+3. **Deploy and verify the API runtime.** The Vercel Node.js Function entrypoint and \`/v1/*\` rewrite are already implemented in merged PR #227. Verify them in a linked preview deployment, including request body limits, timeouts, cookies, origin handling and cold-start/database connection behavior.
 4. **Provision server-side dependencies.** Supply production PostgreSQL and migrations, approved KMS encryption/decryption, a confidential-client secret provider, exact OIDC issuer/client/authorization/token/JWKS endpoints, exact HTTPS callback URI, trusted browser origins, allowed endpoint origins, and explicit ACR/AMR MFA policy. Do not expose any of these credentials in \`VITE_*\` variables or source control.
 5. **Compose browser OIDC.** Inject \`createAdminOidcRuntimeLogin\` into the runtime through the deployment's trusted server-only composition. Verify the OIDC transaction migration is applied and KMS AAD/key-reference handling works against the real provider.
 6. **Prove readiness.** \`/v1/ready\` must return not-ready until all required services are configured and healthy. Verify it returns ready only after PostgreSQL and required provider dependencies pass health checks.
@@ -28,7 +28,7 @@
 
 - **Vercel GitHub Login Connection:** requires account owner action; do not retry Git project creation until connected.
 - **KMS and client-secret provider:** deployment owner must provide approved implementations and credentials through server-only secret management. Do not invent keys, client secrets, OIDC values or production URLs.
-- **API hosting adapter:** must be implemented and tested before claiming the frontend is a live authenticated ecosystem.
+- **API hosting adapter:** implemented and unit-tested in PR #227; deployment-level routing, cookies, request streaming, runtime health and cold-start behavior remain unverified until the Vercel Git connection is restored and a preview is deployed.
 - **Provider acceptance:** unit tests and deterministic workbench fixtures are not proof of live provider integration.
 - Keep live trading disabled throughout preview and production acceptance. Do not promote or enable order execution until a separately approved, fully tested release gate is satisfied.
 
