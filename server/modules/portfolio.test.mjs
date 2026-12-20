@@ -87,7 +87,6 @@ describe("OQ-17 portfolio management", () => {
   });
 });
 
-
 import { calculatePortfolioConcentration } from "./portfolio.mjs";
 
 describe("OQ-17 portfolio concentration", () => {
