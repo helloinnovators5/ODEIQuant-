@@ -57,8 +57,16 @@ export function prorateMinor({ priceMinor, periodStartMs, periodEndMs, changeAtM
   if (totalMs <= 0) throw new RangeError("periodEndMs must be later than periodStartMs.");
   const usedMs = Math.min(Math.max(changeAtMs - periodStartMs, 0), totalMs);
   const remainingMs = totalMs - usedMs;
-  const exact = (priceMinor * remainingMs) / totalMs;
-  const amountMinor = Math.round(exact);
+  const numerator = BigInt(priceMinor) * BigInt(remainingMs);
+  const denominator = BigInt(totalMs);
+  const quotient = numerator / denominator;
+  const remainder = numerator % denominator;
+  const rounded = quotient + (remainder * 2n >= denominator ? 1n : 0n);
+  if (rounded > BigInt(Number.MAX_SAFE_INTEGER)) {
+    throw new RangeError("Prorated amount exceeds the safe integer range.");
+  }
+  const amountMinor = Number(rounded);
+  const exact = Number(quotient) + Number(remainder) / Number(denominator);
   return Object.freeze({
     amountMinor,
     remainingMs,
@@ -78,7 +86,7 @@ export function reconcileInvoice({ lineItems, taxBps = 0, invoiceTotalMinor } = 
   if (!Number.isSafeInteger(invoiceTotalMinor)) {
     throw new RangeError("invoiceTotalMinor must be an integer.");
   }
-  let subtotalMinor = 0;
+  let subtotal = 0n;
   for (const item of lineItems) {
     if (!item || typeof item.description !== "string" || item.description.length === 0) {
       throw new TypeError("Every line item requires a description.");
@@ -86,10 +94,29 @@ export function reconcileInvoice({ lineItems, taxBps = 0, invoiceTotalMinor } = 
     if (!Number.isSafeInteger(item.amountMinor)) {
       throw new RangeError("Every line item amountMinor must be an integer.");
     }
-    subtotalMinor += item.amountMinor;
+    subtotal += BigInt(item.amountMinor);
   }
-  const taxMinor = Math.round((subtotalMinor * taxBps) / 10_000);
-  const expectedTotalMinor = subtotalMinor + taxMinor;
+  const taxNumerator = subtotal * BigInt(taxBps);
+  const taxDenominator = 10_000n;
+  const taxAbs = taxNumerator < 0n ? -taxNumerator : taxNumerator;
+  const taxRounded = (taxAbs + taxDenominator / 2n) / taxDenominator;
+  const tax = taxNumerator < 0n ? -taxRounded : taxRounded;
+  const expectedTotal = subtotal + tax;
+  const minSafe = BigInt(Number.MIN_SAFE_INTEGER);
+  const maxSafe = BigInt(Number.MAX_SAFE_INTEGER);
+  if (
+    subtotal < minSafe ||
+    subtotal > maxSafe ||
+    tax < minSafe ||
+    tax > maxSafe ||
+    expectedTotal < minSafe ||
+    expectedTotal > maxSafe
+  ) {
+    throw new RangeError("Invoice totals exceed the safe integer range.");
+  }
+  const subtotalMinor = Number(subtotal);
+  const taxMinor = Number(tax);
+  const expectedTotalMinor = Number(expectedTotal);
   return Object.freeze({
     reconciled: expectedTotalMinor === invoiceTotalMinor,
     subtotalMinor,

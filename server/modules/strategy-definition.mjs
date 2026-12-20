@@ -4,6 +4,11 @@ const METRICS = new Set(["close", "volume", "sma", "ema", "rsi", "macd", "macd_s
 const COMPARISONS = new Set(["gt", "gte", "lt", "lte", "eq", "crosses_above", "crosses_below"]);
 const BOOLEAN_OPS = new Set(["and", "or"]);
 
+function assertOnlyKeys(value, allowed, label) {
+  const unknown = Object.keys(value).filter((key) => !allowed.includes(key));
+  if (unknown.length > 0) throw new TypeError(`${label} contains unsupported fields: ${unknown.join(", ")}.`);
+}
+
 function deepFreeze(value) {
   if (value && typeof value === "object" && !Object.isFrozen(value)) {
     for (const child of Object.values(value)) deepFreeze(child);
@@ -42,6 +47,7 @@ function normalizeExpression(expression, state, depth = 0) {
     throw new TypeError("Strategy expression must be a typed object.");
   }
   if (BOOLEAN_OPS.has(expression.op)) {
+    assertOnlyKeys(expression, ["op", "args"], "Boolean expression");
     if (!Array.isArray(expression.args) || expression.args.length < 2 || expression.args.length > 8) {
       throw new RangeError("Boolean expressions require between 2 and 8 child expressions.");
     }
@@ -51,9 +57,11 @@ function normalizeExpression(expression, state, depth = 0) {
     };
   }
   if (expression.op === "not") {
+    assertOnlyKeys(expression, ["op", "arg"], "Negation expression");
     return { op: "not", arg: normalizeExpression(expression.arg, state, depth + 1) };
   }
   if (COMPARISONS.has(expression.op)) {
+    assertOnlyKeys(expression, ["op", "left", "right"], "Comparison expression");
     return {
       op: expression.op,
       left: normalizeOperand(expression.left),
@@ -71,6 +79,11 @@ export function validateStrategyDefinition(input) {
   if (!input || typeof input !== "object" || Array.isArray(input)) {
     throw new TypeError("A strategy definition is required.");
   }
+  assertOnlyKeys(
+    input,
+    ["strategyId", "version", "name", "instrumentId", "interval", "rules", "risk"],
+    "Strategy definition",
+  );
   if (
     typeof input.strategyId !== "string" ||
     !UUID.test(input.strategyId) ||
@@ -92,6 +105,11 @@ export function validateStrategyDefinition(input) {
   if (!input.risk || typeof input.risk !== "object" || Array.isArray(input.risk)) {
     throw new TypeError("Explicit strategy risk constraints are required.");
   }
+  assertOnlyKeys(
+    input.risk,
+    ["maxPositionFraction", "stopLossFraction", "takeProfitFraction"],
+    "Strategy risk",
+  );
   const maxPositionFraction = input.risk.maxPositionFraction;
   const stopLossFraction = input.risk.stopLossFraction;
   const takeProfitFraction = input.risk.takeProfitFraction;
@@ -113,6 +131,7 @@ export function validateStrategyDefinition(input) {
     if (
       !rule ||
       typeof rule !== "object" ||
+      Array.isArray(rule) ||
       typeof rule.id !== "string" ||
       !/^[a-z][a-z0-9_-]{1,39}$/.test(rule.id) ||
       ruleIds.has(rule.id) ||
@@ -120,6 +139,7 @@ export function validateStrategyDefinition(input) {
     ) {
       throw new TypeError("Strategy rule identity or action is invalid.");
     }
+    assertOnlyKeys(rule, ["id", "action", "expression"], "Strategy rule");
     ruleIds.add(rule.id);
     return {
       id: rule.id,

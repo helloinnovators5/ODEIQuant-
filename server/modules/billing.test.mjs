@@ -88,3 +88,27 @@ describe("OQ-23 subscription and billing", () => {
     expect(BILLING_AUDIT_EVENTS).toContain("subscription.cancelled");
   });
 });
+
+describe("OQ-23 exact billing arithmetic", () => {
+  it("prorates large minor-unit values without floating-point multiplication", () => {
+    const result = prorateMinor({
+      priceMinor: Number.MAX_SAFE_INTEGER,
+      periodStartMs: 0,
+      periodEndMs: 3,
+      changeAtMs: 1,
+    });
+    expect(result.amountMinor).toBe(6_004_799_503_160_661);
+  });
+
+  it("rejects invoice subtotal overflow instead of returning imprecise money", () => {
+    expect(() =>
+      reconcileInvoice({
+        lineItems: [
+          { description: "large", amountMinor: Number.MAX_SAFE_INTEGER },
+          { description: "overflow", amountMinor: 1 },
+        ],
+        invoiceTotalMinor: Number.MAX_SAFE_INTEGER,
+      }),
+    ).toThrow(/safe integer range/);
+  });
+});

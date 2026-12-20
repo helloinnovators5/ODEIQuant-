@@ -14,11 +14,32 @@ export function evaluateMandate({ mandate, order } = {}) {
   if (!Number.isSafeInteger(mandate.maxNotionalMinor) || mandate.maxNotionalMinor <= 0) {
     throw new RangeError("mandate.maxNotionalMinor must be a positive integer.");
   }
-  if (!Array.isArray(mandate.allowedInstruments) || !Array.isArray(mandate.allowedDesks)) {
-    throw new TypeError("A mandate must list allowed instruments and desks.");
+  if (
+    !Array.isArray(mandate.allowedInstruments) ||
+    mandate.allowedInstruments.length === 0 ||
+    mandate.allowedInstruments.some(
+      (instrument) => typeof instrument !== "string" || !INSTRUMENT.test(instrument),
+    ) ||
+    new Set(mandate.allowedInstruments).size !== mandate.allowedInstruments.length
+  ) {
+    throw new TypeError("A mandate must list unique, valid allowed instruments.");
   }
-  if (!Number.isSafeInteger(mandate.secondApprovalAboveMinor) || mandate.secondApprovalAboveMinor < 0) {
-    throw new RangeError("mandate.secondApprovalAboveMinor must be a non-negative integer.");
+  if (
+    !Array.isArray(mandate.allowedDesks) ||
+    mandate.allowedDesks.length === 0 ||
+    mandate.allowedDesks.some(
+      (desk) => typeof desk !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/.test(desk),
+    ) ||
+    new Set(mandate.allowedDesks).size !== mandate.allowedDesks.length
+  ) {
+    throw new TypeError("A mandate must list unique, valid allowed desks.");
+  }
+  if (
+    !Number.isSafeInteger(mandate.secondApprovalAboveMinor) ||
+    mandate.secondApprovalAboveMinor < 0 ||
+    mandate.secondApprovalAboveMinor > mandate.maxNotionalMinor
+  ) {
+    throw new RangeError("mandate.secondApprovalAboveMinor must be within the notional limit.");
   }
   if (typeof order.instrument !== "string" || !INSTRUMENT.test(order.instrument)) {
     throw new TypeError("order.instrument must be an upper-case market symbol.");
@@ -26,7 +47,7 @@ export function evaluateMandate({ mandate, order } = {}) {
   if (!Number.isSafeInteger(order.notionalMinor) || order.notionalMinor <= 0) {
     throw new RangeError("order.notionalMinor must be a positive integer.");
   }
-  if (typeof order.deskId !== "string" || order.deskId.length === 0) {
+  if (typeof order.deskId !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/.test(order.deskId)) {
     throw new TypeError("order.deskId is required.");
   }
 
