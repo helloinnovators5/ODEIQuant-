@@ -116,7 +116,9 @@ describe("OQ-06 attributed intelligence and calendar normalization", () => {
 
   it("matches transparent category, impact and sentiment alert rules", () => {
     const event = normalizeAttributedNewsItem({
-      provider: "wire-a", sourceId: "s-2", sourceUrl: "https://news.example/s-2",
+      provider: "wire-a",
+      sourceId: "s-2",
+      sourceUrl: "https://news.example/s-2",
       headline: "Central bank rate hike and inflation surge",
       publishedAt: "2026-12-20T12:00:00.000Z",
     });
