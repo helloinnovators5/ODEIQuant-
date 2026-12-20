@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  authorizeApiKey,\n  createWebhookReplayGuard,
+  authorizeApiKey,
+  createWebhookReplayGuard,
   checkApiVersion,
   describeDeveloperContract,
   signWebhook,
