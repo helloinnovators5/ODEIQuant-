@@ -18,12 +18,28 @@ export function checkEntitlement({ licence, strategyVersion, nowMs = Date.now() 
   const reasons = [];
   if (licence.status === "suspended" || licence.status === "revoked") reasons.push("licence_suspended");
   if (licence.status === "expired") reasons.push("licence_expired");
+  if (
+    licence.expiresAtMs !== undefined &&
+    (!Number.isSafeInteger(licence.expiresAtMs) || licence.expiresAtMs < 0)
+  ) throw new RangeError("licence.expiresAtMs must be a non-negative integer timestamp.");
   if (Number.isSafeInteger(licence.expiresAtMs) && licence.expiresAtMs <= nowMs) {
     reasons.push("licence_expired");
   }
-  const versions = Array.isArray(licence.versions) ? licence.versions : [];
+  if (
+    !Array.isArray(licence.versions) ||
+    licence.versions.length === 0 ||
+    licence.versions.some((version) => typeof version !== "string" || version.trim().length === 0) ||
+    new Set(licence.versions).size !== licence.versions.length
+  ) throw new TypeError("licence.versions must contain unique, non-empty version identifiers.");
+  const versions = licence.versions;
   if (!versions.includes(strategyVersion)) reasons.push("version_not_licensed");
-  if (Number.isSafeInteger(licence.seats) && Number.isSafeInteger(licence.seatsUsed)) {
+  if (licence.seats !== undefined || licence.seatsUsed !== undefined) {
+    if (
+      !Number.isSafeInteger(licence.seats) ||
+      licence.seats <= 0 ||
+      !Number.isSafeInteger(licence.seatsUsed) ||
+      licence.seatsUsed < 0
+    ) throw new RangeError("Licence seats and seatsUsed must be valid non-negative integers.");
     if (licence.seatsUsed >= licence.seats) reasons.push("seat_limit_reached");
   }
   return Object.freeze({
