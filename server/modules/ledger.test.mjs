@@ -117,3 +117,38 @@ describe("OQ-19 quant ledger", () => {
     ).toThrow(/between 2 and 1000/);
   });
 });
+
+
+import { calculateTrialBalance } from "./ledger.mjs";
+
+describe("OQ-19 ledger trial balance", () => {
+  it("aggregates account balances and verifies total debits equal credits", () => {
+    const first = createJournalEntry(entryInput);
+    const second = createJournalEntry({
+      entryId: "je-2026-12-07-003",
+      postedAt: "2026-12-07T11:00:00.000Z",
+      reason: "cash withdrawal",
+      postings: [
+        { account: "liabilities:client", amountMinor: 25_000 },
+        { account: "assets:cash", amountMinor: -25_000 },
+      ],
+    });
+    const result = calculateTrialBalance({ entries: [first, second] });
+    expect(result.balanced).toBe(true);
+    expect(result.debitTotalMinor).toBe(125_000);
+    expect(result.creditTotalMinor).toBe(125_000);
+    expect(result.accounts).toEqual([
+      { account: "assets:cash", balanceMinor: 75_000 },
+      { account: "liabilities:client", balanceMinor: -75_000 },
+    ]);
+  });
+
+  it("fails closed on a tampered unbalanced entry or invalid posting", () => {
+    expect(calculateTrialBalance({
+      entries: [{ entryId: "tampered", postings: [{ account: "assets:cash", amountMinor: 10 }] }],
+    })).toMatchObject({ balanced: false, reason: "journal_entry_unbalanced" });
+    expect(() => calculateTrialBalance({
+      entries: [{ postings: [{ account: "bad account", amountMinor: 10 }, { account: "liability:x", amountMinor: -10 }] }],
+    })).toThrow(/valid account/);
+  });
+});
