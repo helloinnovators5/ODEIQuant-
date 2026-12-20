@@ -256,3 +256,205 @@ A release is not production-operational until all applicable gates pass:
 ## 8. Governance
 
 This register is a research and remediation map, not a substitute for the source blueprint, master traceability matrix, module acceptance register, architecture decision records or deployment runbooks. When evidence changes, update the authoritative implementation status and frontend completion register in the same delivery cycle. Report **fully operational**, **partially operational** and **not implemented / externally blocked** separately. Do not claim work, tests, deployments, provider access, profitability or live execution unless independently verified.
+
+
+---
+
+## 9. Consolidated ecosystem dashboard and delivery record
+
+This section consolidates the previous whole-ecosystem research, implementation audit, module status, repository changes, validation evidence and outstanding blockers into this single document. It is the executive entry point; detailed source-of-truth module and frontend registers remain maintained in their dedicated files.
+
+**Latest repository state observed:** `main` at `eb42ac58213a36de78a4472a857f7a64ec39b278`  
+**Audit date:** 20 December 2026  
+**Repository:** https://github.com/helloinnovators5/ODEIQuant-  
+**Architecture:** Vite + React + TypeScript frontend, Node.js server/API, PostgreSQL control plane and partially adopted MongoDB native datastore architecture.
+
+### 9.1 Executive status
+
+| Dimension | Status | Evidence / qualification |
+|---|---|---|
+| Frontend foundation | Implemented foundation | Vite/React/TypeScript routes, workbenches and API contracts exist |
+| MAC | Partially operational | UI and server-side configuration/approval foundations; no production Vercel execution worker |
+| MAD | Partially operational | Module catalog and reporting foundations; acceptance-backed production dashboard still required |
+| OQ module engines | Implemented foundations | 24 deterministic engines/catalog entries and module tests; not equivalent to production acceptance |
+| Authentication | Partially operational | Session/OIDC contracts and route foundations; production OIDC/KMS/durable session composition incomplete |
+| Market data | Partially operational | Domain contracts and engine foundations; licensed production provider connectivity incomplete |
+| AI research | Partially operational | Advisory council and research contracts; production model-provider orchestration incomplete |
+| Strategy/backtesting | Partially operational | Deterministic templates and simulation foundations; complete reproducible, cost-aware validation lifecycle incomplete |
+| Risk | Partially operational | Fail-closed checks and in-memory emergency latch; durable independent production risk service not complete |
+| OMS | Partially operational | Order workflow foundations; durable order/fill persistence and atomic account-wide reservations incomplete |
+| Broker gateway | Partially operational | Provider contracts and research; certified live provider connection not demonstrated |
+| Portfolio/ledger/treasury | Not accepted | Supporting contracts may exist; authoritative production reconciliation not demonstrated |
+| PQC | Research/documentation | Programme and standards research exist; end-to-end PQC migration not implemented |
+| Live authenticated deployment | Blocked / unverified | Connected Vercel account returned no ODEI project or deployment and requires GitHub Login Connection |
+| Production live execution | Not enabled / not accepted | Requires legal, broker, security, durable-risk, OMS and operational gates |
+
+### 9.2 Full 24-module register snapshot
+
+The authoritative catalog snapshot remains **24 total / 12 In Progress / 12 Not Started / 0 Verified built**. Status is evidence-based; an existing engine, UI or test does not qualify a module as production-operational.
+
+| ID | Module | Catalog status |
+|---|---|---|
+| OQ-01 | Quant Core | In Progress |
+| OQ-02 | Identity & Access | In Progress |
+| OQ-03 | Quant Administration | Not Started |
+| OQ-04 | Compliance & Governance | Not Started |
+| OQ-05 | Market Data Engine | In Progress |
+| OQ-06 | Market Intelligence | Not Started |
+| OQ-07 | Technical Analysis | In Progress |
+| OQ-08 | Quant Research Lab | In Progress |
+| OQ-09 | AI Quant Engine | Not Started |
+| OQ-10 | Strategy Studio | Not Started |
+| OQ-11 | Algorithmic Trading Engine | In Progress |
+| OQ-12 | Arbitrage Engine | In Progress |
+| OQ-13 | Backtesting Engine | In Progress |
+| OQ-14 | Paper Trading | In Progress |
+| OQ-15 | Order Management System | In Progress |
+| OQ-16 | Exchange & Broker Gateway | In Progress |
+| OQ-17 | Portfolio Management | Not Started |
+| OQ-18 | Risk Management Engine | In Progress |
+| OQ-19 | Quant Ledger | Not Started |
+| OQ-20 | Treasury & Settlement | Not Started |
+| OQ-21 | Strategy Marketplace | Not Started |
+| OQ-22 | Developer Platform | Not Started |
+| OQ-23 | Subscription & Billing | Not Started |
+| OQ-24 | Institutional & White Label | Not Started |
+
+### 9.3 Target end-to-end ecosystem lifecycle
+
+The production lifecycle is required to operate as one connected, observable and recoverable system:
+
+1. Market/provider data ingestion, licensing, validation and freshness checks.
+2. Normalization, point-in-time storage, provenance and dataset versioning.
+3. Independent research agents and forecasting with evidence and disagreement.
+4. Strategy hypothesis generation, reproducible experiments and walk-forward validation.
+5. Portfolio construction and exposure calculation.
+6. Independent server-side risk authorization and account-wide reservations.
+7. Durable OMS order creation, idempotent submission and lifecycle tracking.
+8. Broker/venue acknowledgement, partial fills, rejects, cancel/replace and recovery.
+9. Position, cash, fee, P&L and transaction-ledger reconciliation.
+10. Monitoring, alerting, incident response, emergency stop and audit retention.
+11. Scheduled research review and controlled strategy improvement.
+12. Release/deployment governance with explicit approvals, rollback and evidence-backed module status.
+
+AI remains advisory: no research model bypasses deterministic risk, signing-key custody, approval or order controls.
+
+### 9.4 Strategy and risk baseline to operationalise
+
+The native strategy research set includes:
+- SMA crossover (20/50).
+- RSI mean reversion (buy below 35; sell above 60).
+- RSI dip limit entry (approximately 1% below close).
+- Trend pullback (approximately 1% dip in an uptrend).
+- 20-day breakout with 10-day low exit.
+- 5% stop-loss template.
+
+These are candidate templates, not promises of profitability. Every strategy must be tested with point-in-time data, chronological splits, walk-forward and untouched holdout evaluation, realistic fees/spread/slippage/funding/borrow costs, capacity and liquidity constraints, and comparison with suitable baselines.
+
+The user-provided risk concepts to evaluate as configurable policy—not hard-coded universal guarantees—include regime confirmation over three bars, 15% maximum drawdown stop, 3% daily loss cap, maximum three open positions and attached protective stops. Account-level enforcement, failure behavior, market-specific suitability and broker capabilities must be tested before activation.
+
+### 9.5 Repository changes completed in this audit
+
+**PR #256 — emergency-stop restart validation**
+- Merged to main at `f552cca9d37bd93a4bf00a0a1cd414b629ba901c`.
+- Restart recovery now rejects non-finite, negative and above-one drawdown/daily-loss fractions.
+- Invalid recovery inputs cannot clear the in-memory emergency latch.
+- Regression tests cover invalid recovery measurements.
+- PR-head Vite CI, Chromium E2E, CodeQL and PostgreSQL migration checks passed. The exact merged-main Vite CI, Chromium E2E, PostgreSQL migration and CodeQL checks were subsequently observed passing.
+- Scope limitation: this is in-memory latch hardening, not a durable production kill switch.
+
+**PR #257 — whole ecosystem global research and remediation**
+- Merged to main at `eb42ac58213a36de78a4472a857f7a64ec39b278`.
+- Added this whole-ecosystem research/remediation document and indexed it in `docs/README.md`.
+- Updated implementation status and frontend completion documentation with the audit checkpoint.
+- Added VT Connect institutional connectivity research and Solana's announced post-quantum roadmap context.
+- PR-head Vite CI, Chromium E2E and CodeQL all passed.
+- New main-commit Vite CI, Chromium E2E and CodeQL were queued at the last inspection; their post-merge results must be checked before describing them as passed.
+
+### 9.6 External deployment prerequisite
+
+At the latest Vercel account inspection:
+- ODEI Quant project search returned zero projects.
+- ODEI Quant deployment search returned zero deployments.
+- Project creation was rejected because the Vercel account requires a GitHub Login Connection.
+
+**Required unblock:** In the intended Vercel team/account, connect GitHub under Account Settings → Login Connections and authorize access to `helloinnovators5/ODEIQuant-`. Then create/link the Vite project using the repository's actual build configuration, configure environment-specific secrets through approved secure channels, provision the approved database/KMS/identity services, deploy Preview, and execute authenticated browser acceptance before production promotion.
+
+No secrets, credentials, project identifiers, identity providers or broker permissions may be invented to bypass this dependency. No live deployment has been claimed.
+
+### 9.7 Prioritized autonomous remediation queue
+
+**P0 — correctness and release integrity**
+- Recheck post-merge CI on commit `eb42ac58213a36de78a4472a857f7a64ec39b278`.
+- Keep Vite CI, production-build Chromium E2E, CodeQL and migration checks required.
+- Resolve CSS specificity warnings without suppressing legitimate lint rules.
+- Preserve exact status/evidence and update this document plus the dedicated registers after material changes.
+
+**P1 — live authenticated foundation**
+- Connect repository to intended Vercel team/project.
+- Provision production database, KMS and identity provider.
+- Complete OIDC, MFA, durable session/transaction state, revocation, CSRF and tenant isolation.
+- Validate preview deployment, health, migrations, backups, rollback and real authenticated browser workflows.
+
+**P2 — MAC/MAD and demo-data operations**
+- Implement least-privilege Vercel sync worker with environment/project allowlists, approval binding, idempotency, retries, drift detection, redacted audit and deployment verification.
+- Ensure secret values are write-only and never returned to browser or logs.
+- Complete synthetic-only demo seed/disable/hide/remove/reset and tenant isolation.
+- Derive MAD totals/status from server-owned acceptance evidence.
+
+**P3 — durable domain infrastructure**
+- Complete MongoDB driver/runtime provisioning and native adapter adoption in owning workflows.
+- Persist orders, fills, positions, cash, approvals, risk state and idempotency records with explicit transactional semantics.
+- Implement event replay, reconciliation, backup/restore and provider-disconnect recovery.
+
+**P4 — research and market data**
+- Connect licensed market-data providers with freshness, provenance and entitlement checks.
+- Complete provider-neutral AI model adapters and bounded advisory orchestration.
+- Complete reproducible, event-driven backtests with realistic market microstructure and cost assumptions.
+- Add calibration, drift, multiple-testing, survivorship and look-ahead bias controls.
+
+**P5 — broker and execution qualification**
+- Confirm VT Markets contracting entity, jurisdiction, eligible account type, FIX/API documentation, sandbox, permissions, data rights, margin, execution model, fees and support.
+- Complete durable OMS, independent risk service, account-wide reservations, partial-fill and reconciliation behavior.
+- Complete sandbox/paper, fault-injection, kill-switch, alert and operational drills.
+- Obtain legal/compliance/security approvals before any staged live activation.
+
+**P6 — remaining modules and PQC**
+- Complete OQ-03, OQ-04, OQ-06, OQ-09, OQ-10, OQ-17 and OQ-19–OQ-24 to their actual acceptance criteria, alongside the remaining in-progress modules.
+- Build cryptographic inventory and crypto-agility plan; assess FIPS 203/204/205, NIST IR 8547 and protocol/provider support.
+- Track Solana PQC proposals, client/wallet/custody support and actual network activation; do not call a roadmap production support.
+
+### 9.8 Production acceptance checklist
+
+- [ ] Current main Vite CI, lint, typecheck, unit and integration checks pass.
+- [ ] Production-build Chromium E2E and CodeQL pass on the exact release commit.
+- [ ] Database migration, backup, restore and failover acceptance passes.
+- [ ] Real OIDC/MFA, session lifecycle, CSRF and tenant isolation pass in deployed Preview.
+- [ ] MAC secret handling, approval separation, Vercel sync, deployment verification and rollback pass.
+- [ ] Demo-data lifecycle is synthetic-only, isolated and auditable.
+- [ ] Licensed market-data freshness, entitlement and recovery pass.
+- [ ] Research provenance, reproducibility, out-of-sample and cost-aware acceptance pass.
+- [ ] Independent risk, durable OMS, reservations, broker recovery and reconciliation pass.
+- [ ] Broker-specific sandbox/paper certification and legal permissions pass.
+- [ ] Monitoring, alert delivery, incident response and emergency-stop drills pass.
+- [ ] All 24 modules have independently recorded acceptance evidence before status promotion.
+- [ ] Production live execution is enabled only after all applicable approvals and release gates.
+
+### 9.9 Reporting rules
+
+Every subsequent progress update must distinguish:
+- **Fully operational:** deployed, integrated, observable and acceptance-tested against real dependencies.
+- **Partially operational:** code/contracts/UI/tests exist, but one or more required integrations, persistence, deployment or acceptance gates remain.
+- **Not implemented / externally blocked:** required capability or dependency is absent.
+
+Never infer production operation from a page, mock, deterministic engine, unit test, passing build, research document or queued workflow. Never claim a deployment, external integration, profitable strategy or live trading without current independent evidence.
+
+### 9.10 Maintained supporting registers
+
+- [Implementation status register](IMPLEMENTATION_STATUS.md)
+- [Frontend completion register](FRONTEND_COMPLETION_REGISTER.md)
+- [Requirements traceability master](REQUIREMENTS_TRACEABILITY_MASTER.md)
+- [Open-source trading stack assessment](OPEN_SOURCE_TRADING_STACK_ASSESSMENT.md)
+- [Documentation index](README.md)
+
+This consolidated document is the single executive overview; the supporting registers remain authoritative for their detailed domains and should be reconciled whenever implementation evidence changes.
