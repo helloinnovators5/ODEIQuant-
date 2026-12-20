@@ -108,7 +108,9 @@ export function reconcileInvoice({ lineItems, taxBps = 0, invoiceTotalMinor } = 
     subtotal < minSafe || subtotal > maxSafe ||
     tax < minSafe || tax > maxSafe ||
     expectedTotal < minSafe || expectedTotal > maxSafe
-  ) throw new RangeError("Invoice totals exceed the safe integer range.");
+  ) {
+    throw new RangeError("Invoice totals exceed the safe integer range.");
+  }
   const subtotalMinor = Number(subtotal);
   const taxMinor = Number(tax);
   const expectedTotalMinor = Number(expectedTotal);
