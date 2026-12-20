@@ -106,7 +106,6 @@ describe("OQ-03 quant administration", () => {
   });
 });
 
-
 import { evaluateAdministrativeApproval } from "./administration.mjs";
 
 describe("OQ-03 approval separation and expiry", () => {
@@ -124,17 +123,26 @@ describe("OQ-03 approval separation and expiry", () => {
 
   it("rejects self-approval, expired approvals and excessive expiry windows", () => {
     const base = { requesterId: "admin-1", approverId: "admin-1", scope: "policy:update", nowMs: 10_000 };
-    expect(evaluateAdministrativeApproval({ ...base, expiresAtMs: 20_000 }).reasons)
-      .toContain("separation_of_duties_required");
-    expect(evaluateAdministrativeApproval({ ...base, approverId: "admin-2", expiresAtMs: 9_999 }).reasons)
-      .toContain("approval_expired");
-    expect(evaluateAdministrativeApproval({ ...base, approverId: "admin-2", expiresAtMs: 86_411_000 }).reasons)
-      .toContain("approval_expiry_too_far");
+    expect(evaluateAdministrativeApproval({ ...base, expiresAtMs: 20_000 }).reasons).toContain(
+      "separation_of_duties_required",
+    );
+    expect(
+      evaluateAdministrativeApproval({ ...base, approverId: "admin-2", expiresAtMs: 9_999 }).reasons,
+    ).toContain("approval_expired");
+    expect(
+      evaluateAdministrativeApproval({ ...base, approverId: "admin-2", expiresAtMs: 86_411_000 }).reasons,
+    ).toContain("approval_expiry_too_far");
   });
 
   it("rejects malformed identities and timestamps", () => {
-    expect(() => evaluateAdministrativeApproval({
-      requesterId: "bad\\nuser", approverId: "admin-2", scope: "x", expiresAtMs: 2, nowMs: 1,
-    })).toThrow(/valid bounded identifier/);
+    expect(() =>
+      evaluateAdministrativeApproval({
+        requesterId: "bad\\nuser",
+        approverId: "admin-2",
+        scope: "x",
+        expiresAtMs: 2,
+        nowMs: 1,
+      }),
+    ).toThrow(/valid bounded identifier/);
   });
 });
