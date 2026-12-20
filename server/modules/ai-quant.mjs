@@ -53,7 +53,7 @@ export function evaluateAiProposal({ proposal, policy } = {}) {
         typeof citation !== "string" ||
         citation.trim().length === 0 ||
         citation.length > 256 ||
-        /[\\x00-\\x1f\\x7f]/.test(citation),
+        [...citation].some((character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127),
     )
   ) reasons.push("invalid_source_citation");
   if (confidence < minConfidence) reasons.push("confidence_below_policy");
