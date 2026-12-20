@@ -75,3 +75,43 @@ describe("OQ-04 compliance and governance", () => {
     ).toThrow(/kycTier/);
   });
 });
+
+
+import { validateGovernanceDecision } from "./compliance.mjs";
+
+describe("OQ-04 governance decision evidence", () => {
+  const validDecision = {
+    decisionAuthor: "operator-1",
+    decisionTimestamp: "2026-12-20T12:00:00.000Z",
+    policyVersion: "policy-2.1",
+    evidenceReference: "evidence:case-123",
+    reviewerSignoff: { reviewerId: "reviewer-2", signedAt: "2026-12-20T12:05:00.000Z" },
+  };
+
+  it("accepts complete, independently reviewed and attributed decisions", () => {
+    expect(validateGovernanceDecision(validDecision)).toEqual({ valid: true, violations: [] });
+  });
+
+  it("rejects self-review, non-HTTPS evidence and missing policy provenance", () => {
+    const invalid = validateGovernanceDecision({
+      ...validDecision,
+      evidenceReference: "http://unsafe.example/evidence",
+      policyVersion: "",
+      reviewerSignoff: { reviewerId: "operator-1", signedAt: "2026-12-20T12:05:00.000Z" },
+    });
+    expect(invalid.valid).toBe(false);
+    expect(invalid.violations).toEqual(expect.arrayContaining([
+      "policy_version_invalid", "evidence_reference_invalid", "independent_reviewer_required",
+    ]));
+  });
+
+  it("rejects invalid timestamps and malformed reviewer records", () => {
+    expect(validateGovernanceDecision({
+      ...validDecision,
+      decisionTimestamp: "yesterday",
+      reviewerSignoff: null,
+    }).violations).toEqual(expect.arrayContaining([
+      "decision_timestamp_invalid", "reviewer_signoff_missing",
+    ]));
+  });
+});
