@@ -54,7 +54,7 @@ describe("Vercel Node API adapter", () => {
     "https://attacker.example/v1/health",
     "//attacker.example/v1/health",
     "/v1/health#fragment",
-    "/v1/health\\nX-Injected: yes",
+    "/v1/health\nX-Injected: yes",
   ])("rejects non-origin-form or ambiguous request targets: %s", (url) => {
     const server = { emit: vi.fn() };
     const handler = createVercelApiHandler({ server });
