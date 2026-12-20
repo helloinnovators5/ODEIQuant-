@@ -156,13 +156,13 @@ export function validateGovernanceDecision({
   const evidenceIsUrl =
     typeof evidenceReference === "string" &&
     (() => {
-    try {
-      const url = new URL(evidenceReference);
-      return url.protocol === "https:" && !url.username && !url.password;
-    } catch {
-      return false;
-    }
-  })();
+      try {
+        const url = new URL(evidenceReference);
+        return url.protocol === "https:" && !url.username && !url.password;
+      } catch {
+        return false;
+      }
+    })();
   const evidenceIsId =
     typeof evidenceReference === "string" &&
     /^evidence:[A-Za-z0-9][A-Za-z0-9._:-]{0,190}$/.test(evidenceReference);
