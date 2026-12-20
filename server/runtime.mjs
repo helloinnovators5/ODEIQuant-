@@ -22,9 +22,7 @@ export function parseAllowedVercelTargets(value = "") {
   if (value.trim() === "") return [];
 
   const targets = value.split(",").map((target) => target.trim());
-  if (
-    targets.some((target) => !/^[A-Za-z0-9_-]{1,160}$/.test(target))
-  ) {
+  if (targets.some((target) => !/^[A-Za-z0-9_-]{1,160}$/.test(target))) {
     throw new Error("VERCEL_ALLOWED_PROJECT_IDS contains an invalid project ID.");
   }
   return [...new Set(targets)];
@@ -81,9 +79,7 @@ export function createServerRuntime({
   oidcLoginFactory,
 } = {}) {
   const allowedOrigins = parseAllowedOrigins(env.ADMIN_ALLOWED_ORIGINS ?? "");
-  const allowedVercelTargets = parseAllowedVercelTargets(
-    env.VERCEL_ALLOWED_PROJECT_IDS ?? "",
-  );
+  const allowedVercelTargets = parseAllowedVercelTargets(env.VERCEL_ALLOWED_PROJECT_IDS ?? "");
   const pool = env.DATABASE_URL ? createPostgresPool({ env, PoolClass }) : null;
   const mongoConfigured = typeof env.MONGODB_URI === "string" && env.MONGODB_URI.trim().length > 0;
   if (mongoConfigured && typeof MongoClientClass !== "function") {
