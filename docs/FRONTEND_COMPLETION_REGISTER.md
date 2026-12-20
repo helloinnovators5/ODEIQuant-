@@ -1,6 +1,6 @@
 # ODEI Quant — Whole-Frontend Completion Register
 
-**Baseline:** `main` at `4b71793adf391631a62c412b548cd906bd10e6b0` (13 December 2026)  
+**Baseline:** `main` at `cbc7602640bfe3d143b0330d05583b2507e3d1bc` (20 December 2026)  
 **Scope:** the complete Vite/React/TypeScript frontend, including every OQ-01–OQ-24 screen and the MAC/MAD control-plane surfaces.  
 **Purpose:** an evidence-based work register. This document does not mark a feature complete merely because a screen, route, button, mock, or API contract exists.
 
@@ -290,3 +290,14 @@ This improves mobile keyboard interaction but does not replace real-device/brows
 - The browser tests verify the unauthenticated SPA shell and route rendering. They do not verify OIDC callback/session lifecycle, workspace/tenant authorization, MAC write workflows, connected providers, production deployment, or accessibility conformance.
 
 The live frontend remains not fully accepted. Vercel GitHub connection/project linking, approved server-side production OIDC/KMS/secret-provider composition, deployed tenant isolation, Vercel sync execution/secret resolution, isolated synthetic fixture seed/reset, provider-backed module workflows, full WCAG/accessibility and production smoke/rollback acceptance remain open. Do not mark a module Verified built or enable live trading based on these browser checks.
+
+
+## Production-build browser acceptance checkpoint — 20 December 2026
+
+**Verified main:** `cbc7602640bfe3d143b0330d05583b2507e3d1bc` (PR #247).
+
+- Post-merge `validate`, `chromium` and `Analyze TypeScript and JavaScript` checks all completed successfully on this exact commit.
+- Playwright now executes `npm run build` and launches `vite preview`; the browser acceptance target is the built production asset output, not the Vite development server.
+- Chromium acceptance covers desktop navigation/sidebar behavior, a narrow 390px viewport, all 24 module deep links, module identity and heading assertions, return-to-registry navigation, and keyboard operation of Overview tabs (ArrowRight, End, Home).
+- These checks verify frontend behavior against a local production build. They do not substitute for live authenticated deployment, real identity-provider callback/session tests, tenant-isolation acceptance, accessibility audit, provider integrations, or operational module evidence.
+- The MAC Vercel sync execution worker and secure secret resolver, live deployment OIDC/KMS/client-secret composition, and demo fixture seed/reset provider remain outstanding. Existing demo lifecycle controls and Vercel sync approval requests must not be represented as those missing execution capabilities.
