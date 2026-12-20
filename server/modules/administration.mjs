@@ -63,8 +63,12 @@ export function planRoleAssignment({ actorRole, targetRole, targetUserId } = {})
   const reasons = [];
   if (!MEMBERSHIP_ROLES.has(actorRole)) reasons.push("membership_role_required");
   if (!MEMBERSHIP_ROLES.has(targetRole)) reasons.push("invalid_target_role");
-  if (MEMBERSHIP_ROLES.has(targetRole) && !PRIVILEGED_ROLES.has(targetRole) &&
-      actorRole !== "workspace_admin" && actorRole !== "tenant_owner") {
+  if (
+    MEMBERSHIP_ROLES.has(targetRole) &&
+    !PRIVILEGED_ROLES.has(targetRole) &&
+    actorRole !== "workspace_admin" &&
+    actorRole !== "tenant_owner"
+  ) {
     reasons.push("admin_required");
   }
   const allowed = reasons.length === 0;
