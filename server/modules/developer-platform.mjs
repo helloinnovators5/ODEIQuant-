@@ -114,3 +114,41 @@ export function describeDeveloperContract() {
     maxClockSkewMs: 900_000,
   });
 }
+
+
+/**
+ * Create a bounded in-process webhook replay guard. Production deployments
+ * must back the same contract with a shared durable store across instances.
+ */
+export function createWebhookReplayGuard({ maxEntries = 10_000, ttlMs = 900_000 } = {}) {
+  if (!Number.isSafeInteger(maxEntries) || maxEntries < 1 || maxEntries > 1_000_000) {
+    throw new RangeError("maxEntries must be an integer between 1 and 1000000.");
+  }
+  if (!Number.isSafeInteger(ttlMs) || ttlMs < 1_000 || ttlMs > 86_400_000) {
+    throw new RangeError("ttlMs must be between 1000 and 86400000.");
+  }
+  const consumed = new Map();
+  return Object.freeze({
+    consume({ eventId, nowMs = Date.now() } = {}) {
+      if (
+        typeof eventId !== "string" ||
+        !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(eventId)
+      ) throw new TypeError("eventId must be a bounded webhook identifier.");
+      if (!Number.isSafeInteger(nowMs) || nowMs < 0) {
+        throw new RangeError("nowMs must be a non-negative integer timestamp.");
+      }
+      for (const [id, timestamp] of consumed) {
+        if (nowMs - timestamp > ttlMs) consumed.delete(id);
+      }
+      if (consumed.has(eventId)) return Object.freeze({ accepted: false, reason: "duplicate_event" });
+      if (consumed.size >= maxEntries) {
+        return Object.freeze({ accepted: false, reason: "replay_store_capacity" });
+      }
+      consumed.set(eventId, nowMs);
+      return Object.freeze({ accepted: true, reason: null });
+    },
+    get size() {
+      return consumed.size;
+    },
+  });
+}
