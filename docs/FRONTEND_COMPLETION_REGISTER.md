@@ -308,3 +308,13 @@ The live frontend remains not fully accepted. Vercel GitHub connection/project l
 - PR #248 merged at `ea0fb53f4aa29869a888fdec66220153fe86dded`.
 - Post-merge Vite CI `50600871320`, production-build Chromium E2E `50600871325`, and CodeQL `50600871324` all completed successfully.
 - This checkpoint records documentation reconciliation and verification only. It does not change the 24-module acceptance totals or close the live authenticated deployment gates.
+
+
+## Authorization hardening checkpoint — PR #253 (20 December 2026)
+
+- PR #253 merged to `main` as `953b6dd655ca74d6f210effa9e566df2769c14dd`.
+- OQ-03 workspace transition planning now rejects unknown membership roles; role assignment rejects unknown actor/target roles and malformed target-user identifiers; account-policy validation rejects unsupported fields instead of silently accepting them.
+- Regression tests cover unknown roles, control characters in identities and unrecognized policy keys.
+- PR-level Vite CI, Browser E2E, CodeQL and PostgreSQL control-plane migration checks all passed on head `881da8722421f4a32831e82955f8c0ac49fa7014`.
+- Post-merge main validation was triggered for commit `953b6dd655ca74d6f210effa9e566df2769c14dd`; Vite CI, Browser E2E, CodeQL and PostgreSQL migration checks were still running at this checkpoint.
+- This hardening improves the server authorization boundary. It does not close live OIDC, tenant-isolation, accessibility, provider-integration or deployment acceptance gates.
