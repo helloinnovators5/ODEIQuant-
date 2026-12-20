@@ -66,6 +66,18 @@ describe("PostgreSQL tenant/workspace membership resolver", () => {
     }
   });
 
+  it("fails closed when the database returns an invalid administrator identity or role", async () => {
+    for (const invalidRow of [
+      { ...row, admin_user_id: "not-a-uuid" },
+      { ...row, role_key: "superuser" },
+    ]) {
+      const resolve = createPostgresTenantWorkspaceResolver({
+        connect: async () => ({ query: async () => ({ rows: [invalidRow] }), release() {} }),
+      });
+      expect(await resolve(principal, workspaceId)).toBeNull();
+    }
+  });
+
   it("sanitizes database errors and releases the connection", async () => {
     let released = false;
     const resolve = createPostgresTenantWorkspaceResolver({
