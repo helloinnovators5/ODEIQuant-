@@ -407,7 +407,6 @@ describe("server runtime wiring", () => {
     expect(ready.status).toBe(200);
   });
 
-
   it("parses the Vercel project allowlist strictly and deduplicates approved IDs", () => {
     expect(parseAllowedVercelTargets(" project_preview_01,project_preview_01,project_dev_02 ")).toEqual([
       "project_preview_01",
