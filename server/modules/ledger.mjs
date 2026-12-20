@@ -129,7 +129,6 @@ export function assertBalancedJournal({ entries } = {}) {
   });
 }
 
-
 /**
  * Build a trial balance from append-only journal entries. BigInt is used for
  * aggregation and every account total is checked before returning minor units.
@@ -150,7 +149,10 @@ export function calculateTrialBalance({ entries } = {}) {
         !/^[A-Za-z0-9][A-Za-z0-9.:-]{1,63}$/.test(posting.account) ||
         !Number.isSafeInteger(posting.amountMinor) ||
         posting.amountMinor === 0
-      ) throw new TypeError("Every trial-balance posting must have a valid account and non-zero safe amount.");
+      )
+        throw new TypeError(
+          "Every trial-balance posting must have a valid account and non-zero safe amount.",
+        );
       const amount = BigInt(posting.amountMinor);
       entryNet += amount;
       if (amount > 0n) debitTotal += amount;
@@ -170,10 +172,12 @@ export function calculateTrialBalance({ entries } = {}) {
   }
   const accountBalances = [...accounts.entries()]
     .sort(([left], [right]) => left.localeCompare(right))
-    .map(([account, balance]) => Object.freeze({
-      account,
-      balanceMinor: safeMinorTotal(balance, `Account ${account} balance`),
-    }));
+    .map(([account, balance]) =>
+      Object.freeze({
+        account,
+        balanceMinor: safeMinorTotal(balance, `Account ${account} balance`),
+      }),
+    );
   const debitMinor = safeMinorTotal(debitTotal, "Trial balance debit total");
   const creditMinor = safeMinorTotal(creditTotal, "Trial balance credit total");
   return Object.freeze({
