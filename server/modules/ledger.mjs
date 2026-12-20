@@ -139,8 +139,8 @@ export function calculateTrialBalance({ entries } = {}) {
   let debitTotal = 0n;
   let creditTotal = 0n;
   for (const entry of entries) {
-    if (!entry || !Array.isArray(entry.postings) || entry.postings.length < 2) {
-      throw new TypeError("Every journal entry must contain at least two postings.");
+    if (!entry || !Array.isArray(entry.postings) || entry.postings.length === 0) {
+      throw new TypeError("Every journal entry must contain postings.");
     }
     let entryNet = 0n;
     for (const posting of entry.postings) {
