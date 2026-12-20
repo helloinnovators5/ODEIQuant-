@@ -112,15 +112,15 @@ describe("OQ-18 autonomous emergency risk gate", () => {
     expect(latch.restart({ manualConfirmation: true, drawdown: 0.15, dailyLossFraction: 0 }).restarted).toBe(
       false,
     );
-    expect(() =>
-      latch.restart({ manualConfirmation: true, drawdown: -0.01, dailyLossFraction: 0 }),
-    ).toThrow(/between zero and one/);
-    expect(() =>
-      latch.restart({ manualConfirmation: true, drawdown: 0, dailyLossFraction: -0.01 }),
-    ).toThrow(/between zero and one/);
-    expect(() =>
-      latch.restart({ manualConfirmation: true, drawdown: 1.01, dailyLossFraction: 0 }),
-    ).toThrow(/between zero and one/);
+    expect(() => latch.restart({ manualConfirmation: true, drawdown: -0.01, dailyLossFraction: 0 })).toThrow(
+      /between zero and one/,
+    );
+    expect(() => latch.restart({ manualConfirmation: true, drawdown: 0, dailyLossFraction: -0.01 })).toThrow(
+      /between zero and one/,
+    );
+    expect(() => latch.restart({ manualConfirmation: true, drawdown: 1.01, dailyLossFraction: 0 })).toThrow(
+      /between zero and one/,
+    );
     expect(latch.status().latched).toBe(true);
     expect(
       latch.restart({ manualConfirmation: true, drawdown: 0.02, dailyLossFraction: 0.01 }).restarted,
