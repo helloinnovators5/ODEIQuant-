@@ -488,3 +488,17 @@ The same delivery pass also started OQ-17, OQ-19 and OQ-20:
 - **OQ-20 Treasury & Settlement:** settlement completion now requires an unexpired attributed approval plus a valid evidence bundle containing provider reference, confirmed amount, canonical value timestamp, approval reference and reconciliation reference.
 
 The authoritative catalog now records **18 In Progress, 6 Not Started, 0 Verified built**. Not Started: OQ-09, OQ-10, OQ-21, OQ-22, OQ-23 and OQ-24. The new tests are being added to the same PR validation run; this checkpoint does not claim merged code or passing CI.
+
+
+### Remaining six module workstreams started — 20 December 2026
+
+A second parallel branch now starts the six remaining Not Started modules, bringing the catalog on this branch to **24 In Progress, 0 Not Started, 0 Verified built**:
+
+- **OQ-09 AI Quant:** fail-closed checks for citation bounds, supported advisory-only policy actions and safe paper-order notionals. AI remains advisory; it cannot authorize live execution.
+- **OQ-10 Strategy Studio:** strict allowlisted schema validation rejects unknown fields at strategy, risk, rule and expression levels to prevent ignored configuration from appearing accepted.
+- **OQ-21 Strategy Marketplace:** entitlement validation now rejects malformed/duplicate versions, invalid seat counts and malformed expiry timestamps.
+- **OQ-22 Developer Platform:** a bounded in-process webhook replay guard rejects duplicate event identities, expires old entries and fails closed at capacity. This is a local contract only; production requires a shared durable replay store.
+- **OQ-23 Subscription & Billing:** BigInt-backed proration rounding and invoice aggregation avoid unsafe floating-point multiplication and reject safe-integer overflow.
+- **OQ-24 Institutional & White Label:** mandate validation now requires non-empty unique instrument/desk scopes and approval thresholds within the maximum notional.
+
+The branch contains regression tests for these changes. This means all 24 delivery workstreams have been started; it does **not** mean all 24 are complete or operational. Persistent storage, provider/broker integrations, cross-tenant runtime enforcement, production deployment, and acceptance evidence remain required. The second branch is stacked on the first parallel-module PR and must be validated and merged in dependency order.
