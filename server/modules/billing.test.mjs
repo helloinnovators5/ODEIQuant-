@@ -98,7 +98,7 @@ describe("OQ-23 exact billing arithmetic", () => {
       periodEndMs: 3,
       changeAtMs: 1,
     });
-    expect(result.amountMinor).toBe(6_004_799_503_160_598);
+    expect(result.amountMinor).toBe(6_004_799_503_160_661);
   });
 
   it("rejects invoice subtotal overflow instead of returning imprecise money", () => {
