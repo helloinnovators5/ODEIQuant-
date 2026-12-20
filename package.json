@@ -13,7 +13,7 @@
     "preview": "vite preview --host 0.0.0.0",
     "typecheck": "tsc -b",
     "verify:blueprint": "node scripts/check-blueprint-text.mjs",
-    "lint": "biome lint .",
+    "lint": "biome lint . --max-diagnostics=100",
     "format": "biome format --write .",
     "format:check": "biome format .",
     "check": "biome check .",
