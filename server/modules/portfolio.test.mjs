@@ -86,3 +86,22 @@ describe("OQ-17 portfolio management", () => {
     ).toThrow(/safe integer range/);
   });
 });
+
+
+import { calculatePortfolioConcentration } from "./portfolio.mjs";
+
+describe("OQ-17 portfolio concentration", () => {
+  it("reports bounded HHI and largest position concentration", () => {
+    const result = calculatePortfolioConcentration({ positions, pricesMinor });
+    expect(result.positionCount).toBe(2);
+    expect(result.grossExposureMinor).toBe(210_000);
+    expect(result.largestPositionBps).toBe(5_714);
+    expect(result.hhi).toBeGreaterThan(0.5);
+    expect(result.hhi).toBeLessThanOrEqual(1);
+  });
+
+  it("rejects missing prices rather than hiding unpriced exposure", () => {
+    expect(() => calculatePortfolioConcentration({ positions, pricesMinor: { AAPL: 1_200 } }))
+      .toThrow(/price is required/);
+  });
+});
