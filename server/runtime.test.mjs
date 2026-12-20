@@ -409,9 +409,10 @@ describe("server runtime wiring", () => {
 
 
   it("parses the Vercel project allowlist strictly and deduplicates approved IDs", () => {
-    expect(
-      parseAllowedVercelTargets(" project_preview_01,project_preview_01,project_dev_02 "),
-    ).toEqual(["project_preview_01", "project_dev_02"]);
+    expect(parseAllowedVercelTargets(" project_preview_01,project_preview_01,project_dev_02 ")).toEqual([
+      "project_preview_01",
+      "project_dev_02",
+    ]);
     expect(parseAllowedVercelTargets("")).toEqual([]);
     expect(parseAllowedVercelTargets("   ")).toEqual([]);
     expect(() => parseAllowedVercelTargets("project_preview_01,invalid/project")).toThrow(
@@ -421,7 +422,6 @@ describe("server runtime wiring", () => {
       "VERCEL_ALLOWED_PROJECT_IDS contains an invalid project ID.",
     );
   });
-
 
   it("validates exact browser origins and rejects wildcard or insecure remote origins", () => {
     expect(() =>
