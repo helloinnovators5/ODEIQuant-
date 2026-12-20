@@ -112,7 +112,6 @@ export function validateAccountPolicy(policy) {
   });
 }
 
-
 /**
  * Evaluate a privileged administrative approval without applying the change.
  * Requests are bound to a distinct approver, explicit scope and short expiry.
@@ -125,7 +124,12 @@ export function evaluateAdministrativeApproval({
   nowMs = Date.now(),
 } = {}) {
   for (const [label, value] of Object.entries({ requesterId, approverId, scope })) {
-    if (typeof value !== "string" || value.trim().length === 0 || value.length > 200 || /[\\x00-\\x1f\\x7f]/.test(value)) {
+    if (
+      typeof value !== "string" ||
+      value.trim().length === 0 ||
+      value.length > 200 ||
+      /[\\x00-\\x1f\\x7f]/.test(value)
+    ) {
       throw new TypeError(`${label} must be a valid bounded identifier.`);
     }
   }
