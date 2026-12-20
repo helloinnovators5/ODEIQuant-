@@ -88,24 +88,31 @@ describe("OQ-10 declarative strategy definition", () => {
   });
 });
 
-
 describe("OQ-10 strict strategy schema", () => {
   it("rejects unknown strategy, risk, rule and expression properties", () => {
     expect(() => validateStrategyDefinition({ ...base, unexpected: true })).toThrow(/unsupported fields/);
-    expect(() => validateStrategyDefinition({
-      ...base,
-      risk: { ...base.risk, allowLeverage: true },
-    })).toThrow(/Strategy risk.*unsupported fields/);
-    expect(() => validateStrategyDefinition({
-      ...base,
-      rules: [{ ...base.rules[0], priority: 1 }],
-    })).toThrow(/Strategy rule.*unsupported fields/);
-    expect(() => validateStrategyDefinition({
-      ...base,
-      rules: [{
-        ...base.rules[0],
-        expression: { ...base.rules[0].expression, source: "ignored" },
-      }],
-    })).toThrow(/Boolean expression.*unsupported fields/);
+    expect(() =>
+      validateStrategyDefinition({
+        ...base,
+        risk: { ...base.risk, allowLeverage: true },
+      }),
+    ).toThrow(/Strategy risk.*unsupported fields/);
+    expect(() =>
+      validateStrategyDefinition({
+        ...base,
+        rules: [{ ...base.rules[0], priority: 1 }],
+      }),
+    ).toThrow(/Strategy rule.*unsupported fields/);
+    expect(() =>
+      validateStrategyDefinition({
+        ...base,
+        rules: [
+          {
+            ...base.rules[0],
+            expression: { ...base.rules[0].expression, source: "ignored" },
+          },
+        ],
+      }),
+    ).toThrow(/Boolean expression.*unsupported fields/);
   });
 });
