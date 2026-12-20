@@ -477,3 +477,14 @@ Continue the active OQ-01/02/05/07/08/11/12/13/14/15/16/18 workstreams while exp
 ### Acceptance boundary
 
 This checkpoint records code changes and test cases added on a feature branch. It is not evidence of merged code, passing CI, provider connectivity, live authenticated deployment, live trading, or profitability. Those claims require the corresponding merged-commit checks and independently recorded integration/production acceptance evidence.
+
+
+### Additional parallel workstream expansion — portfolio, ledger and treasury
+
+The same delivery pass also started OQ-17, OQ-19 and OQ-20:
+
+- **OQ-17 Portfolio Management:** added Herfindahl-Hirschman concentration (HHI), largest-position share and gross exposure diagnostics on the existing exact-minor-unit valuation engine. Missing prices still fail closed.
+- **OQ-19 Quant Ledger:** added a BigInt-backed trial-balance aggregator with account-level balances, exact debit/credit totals and tamper/unbalanced-entry detection.
+- **OQ-20 Treasury & Settlement:** settlement completion now requires an unexpired attributed approval plus a valid evidence bundle containing provider reference, confirmed amount, canonical value timestamp, approval reference and reconciliation reference.
+
+The authoritative catalog now records **18 In Progress, 6 Not Started, 0 Verified built**. Not Started: OQ-09, OQ-10, OQ-21, OQ-22, OQ-23 and OQ-24. The new tests are being added to the same PR validation run; this checkpoint does not claim merged code or passing CI.
