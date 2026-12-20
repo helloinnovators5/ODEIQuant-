@@ -318,3 +318,13 @@ The live frontend remains not fully accepted. Vercel GitHub connection/project l
 - PR-level Vite CI, Browser E2E, CodeQL and PostgreSQL control-plane migration checks all passed on head `881da8722421f4a32831e82955f8c0ac49fa7014`.
 - Post-merge main validation was triggered for commit `953b6dd655ca74d6f210effa9e566df2769c14dd`; Vite CI, Browser E2E, CodeQL and PostgreSQL migration checks were still running at this checkpoint.
 - This hardening improves the server authorization boundary. It does not close live OIDC, tenant-isolation, accessibility, provider-integration or deployment acceptance gates.
+
+
+## Primary-destination browser acceptance — PR #254 (20 December 2026)
+
+- PR #254 merged to `main` at `ae70d66e66d7ba8be7fcf2ac28a768f3a0e3f8bc`.
+- Expanded the production-build Chromium suite to exercise all five primary destinations, browser back/forward history, runtime page-error detection, and horizontal-overflow checks at 320, 360, 390, 680 and 768 CSS pixels.
+- Corrected the Playwright locator to match the Module registry button's accessible name, which includes its module-count badge. The corrected PR-head Browser E2E run `50604084506`, Vite CI run `50604084517`, and CodeQL run `50604084510` all passed on head `7f840fae35cd951ad401ae28d19111cb9b2d90e5`.
+- Post-merge main Vite CI `50604196882`, Browser E2E `50604196947`, and CodeQL `50604196933` were queued at this documentation checkpoint; do not claim those exact-main checks passed until verified.
+- This is unauthenticated production-build frontend acceptance only. It does not verify deployed OIDC/session behavior, tenant isolation, MAC execution, Vercel sync, demo fixture seed/reset, provider acceptance, or live trading.
+- The 24-module acceptance baseline remains 24 total / 12 In Progress / 12 Not Started / 0 Verified built. Live authenticated deployment remains blocked by the missing Vercel GitHub Login Connection and approved production-only OIDC/KMS/database dependencies.
