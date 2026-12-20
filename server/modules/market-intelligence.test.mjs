@@ -51,7 +51,6 @@ describe("OQ-06 market intelligence", () => {
   });
 });
 
-
 import {
   evaluateIntelligenceAlert,
   normalizeAttributedNewsItem,
@@ -75,28 +74,44 @@ describe("OQ-06 attributed intelligence and calendar normalization", () => {
 
   it("rejects unattributed, insecure and non-canonical news sources", () => {
     const input = {
-      provider: "wire-a", sourceId: "story-1", sourceUrl: "http://news.example/story",
-      headline: "Market update", publishedAt: "2026-12-20T12:00:00.000Z",
+      provider: "wire-a",
+      sourceId: "story-1",
+      sourceUrl: "http://news.example/story",
+      headline: "Market update",
+      publishedAt: "2026-12-20T12:00:00.000Z",
     };
     expect(() => normalizeAttributedNewsItem(input)).toThrow(/HTTPS/);
-    expect(() => normalizeAttributedNewsItem({ ...input, sourceUrl: "https://news.example", publishedAt: "2026-12-20" }))
-      .toThrow(/canonical ISO/);
-    expect(() => normalizeAttributedNewsItem({ ...input, provider: "../wire" })).toThrow(/provider identifier/);
+    expect(() =>
+      normalizeAttributedNewsItem({ ...input, sourceUrl: "https://news.example", publishedAt: "2026-12-20" }),
+    ).toThrow(/canonical ISO/);
+    expect(() => normalizeAttributedNewsItem({ ...input, provider: "../wire" })).toThrow(
+      /provider identifier/,
+    );
   });
 
   it("normalizes economic calendar data without inventing missing values", () => {
     const event = normalizeEconomicCalendarEvent({
-      provider: "calendar-a", eventId: "cpi-us", eventName: "US CPI",
-      currency: "USD", scheduledAt: "2026-12-21T13:30:00.000Z",
-      impact: "high", forecast: 2.8,
+      provider: "calendar-a",
+      eventId: "cpi-us",
+      eventName: "US CPI",
+      currency: "USD",
+      scheduledAt: "2026-12-21T13:30:00.000Z",
+      impact: "high",
+      forecast: 2.8,
     });
     expect(event.id).toBe("calendar-a:cpi-us");
     expect(event.actual).toBeNull();
     expect(event.forecast).toBe(2.8);
-    expect(() => normalizeEconomicCalendarEvent({
-      provider: "calendar-a", eventId: "x", eventName: "Event",
-      currency: "US", scheduledAt: "2026-12-21T13:30:00.000Z", impact: "extreme",
-    })).toThrow();
+    expect(() =>
+      normalizeEconomicCalendarEvent({
+        provider: "calendar-a",
+        eventId: "x",
+        eventName: "Event",
+        currency: "US",
+        scheduledAt: "2026-12-21T13:30:00.000Z",
+        impact: "extreme",
+      }),
+    ).toThrow();
   });
 
   it("matches transparent category, impact and sentiment alert rules", () => {
@@ -105,12 +120,17 @@ describe("OQ-06 attributed intelligence and calendar normalization", () => {
       headline: "Central bank rate hike and inflation surge",
       publishedAt: "2026-12-20T12:00:00.000Z",
     });
-    expect(evaluateIntelligenceAlert({
-      event: { ...event, impact: "high" },
-      rule: { category: "monetary_policy", minimumImpact: "medium", minimumAbsoluteSentiment: 0.5 },
-    }).matched).toBe(true);
-    expect(evaluateIntelligenceAlert({
-      event, rule: { category: "earnings" },
-    }).reasons).toContain("category_mismatch");
+    expect(
+      evaluateIntelligenceAlert({
+        event: { ...event, impact: "high" },
+        rule: { category: "monetary_policy", minimumImpact: "medium", minimumAbsoluteSentiment: 0.5 },
+      }).matched,
+    ).toBe(true);
+    expect(
+      evaluateIntelligenceAlert({
+        event,
+        rule: { category: "earnings" },
+      }).reasons,
+    ).toContain("category_mismatch");
   });
 });
