@@ -46,6 +46,13 @@ describe("OQ-20 treasury and settlement", () => {
         settlement: { state: "confirmed" },
         event: "settled",
         approval: { scope: "settlement:approve", expiresAtMs: 5_000, approvedBy: "admin-1" },
+        evidence: {
+          providerReference: "provider-1",
+          confirmedAmountMinor: 100_000,
+          valueTimestamp: "2026-12-20T12:00:00.000Z",
+          approvalReference: "approval-1",
+          reconciliationReference: "recon-1",
+        },
         nowMs: 1_000,
       }).allowed,
     ).toBe(true);
