@@ -763,6 +763,13 @@ const SELF_CHECKS = Object.freeze({
       settlement: { state: "confirmed" },
       event: "settled",
       approval: { scope: "settlement:approve", expiresAtMs: 5_000, approvedBy: UUID_ACTOR },
+      evidence: {
+        providerReference: "provider-self-check",
+        confirmedAmountMinor: 100_000,
+        valueTimestamp: "2026-12-20T12:00:00.000Z",
+        approvalReference: "approval-self-check",
+        reconciliationReference: "reconciliation-self-check",
+      },
       nowMs: 1_000,
     });
     const unapproved = treasury.advanceSettlement({ settlement: { state: "confirmed" }, event: "settled" });
