@@ -96,3 +96,131 @@ export function deduplicateAlerts(alerts, { windowMs = 60_000 } = {}) {
 export function listEventCategories() {
   return Object.freeze(Object.keys(CATEGORY_LEXICON));
 }
+
+/**
+ * Normalize a provider-attributed news item. The stable provider/source pair
+ * is retained for deduplication and every accepted item carries its source URL.
+ */
+export function normalizeAttributedNewsItem({ provider, sourceId, sourceUrl, headline, publishedAt } = {}) {
+  const identifier = (value, label) => {
+    if (typeof value !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(value)) {
+      throw new TypeError(`${label} must be a bounded provider identifier.`);
+    }
+    return value;
+  };
+  const normalizedProvider = identifier(provider, "provider");
+  const normalizedSourceId = identifier(sourceId, "sourceId");
+  if (typeof sourceUrl !== "string" || sourceUrl.length > 2_048) {
+    throw new TypeError("sourceUrl must be a valid HTTPS source URL.");
+  }
+  let parsedUrl;
+  try {
+    parsedUrl = new URL(sourceUrl);
+  } catch {
+    throw new TypeError("sourceUrl must be a valid HTTPS source URL.");
+  }
+  if (parsedUrl.protocol !== "https:" || !parsedUrl.hostname || parsedUrl.username || parsedUrl.password) {
+    throw new TypeError("sourceUrl must be a valid HTTPS source URL.");
+  }
+  const normalizedHeadline = requireText(headline, "headline", 512).trim();
+  if (typeof publishedAt !== "string" || !Number.isFinite(Date.parse(publishedAt))) {
+    throw new TypeError("publishedAt must be a valid ISO timestamp.");
+  }
+  const publishedAtMs = Date.parse(publishedAt);
+  if (new Date(publishedAtMs).toISOString() !== publishedAt) {
+    throw new TypeError("publishedAt must use canonical ISO-8601 UTC format.");
+  }
+  const classification = classifyEvent(normalizedHeadline);
+  const sentiment = scoreSentiment(normalizedHeadline);
+  return Object.freeze({
+    id: `${normalizedProvider}:${normalizedSourceId}`,
+    provider: normalizedProvider,
+    sourceId: normalizedSourceId,
+    sourceUrl: parsedUrl.toString(),
+    headline: normalizedHeadline,
+    publishedAt: new Date(publishedAtMs).toISOString(),
+    category: classification.category,
+    matchedTerms: classification.matchedTerms,
+    classificationConfidence: classification.confidence,
+    sentiment,
+  });
+}
+
+/** Normalize a calendar event without inventing missing consensus values. */
+export function normalizeEconomicCalendarEvent({
+  provider,
+  eventId,
+  eventName,
+  currency,
+  scheduledAt,
+  impact,
+  actual = null,
+  forecast = null,
+  previous = null,
+} = {}) {
+  for (const [label, value] of Object.entries({ provider, eventId, eventName })) {
+    if (typeof value !== "string" || value.trim().length === 0 || value.length > 256) {
+      throw new TypeError(`${label} is required and must be at most 256 characters.`);
+    }
+  }
+  if (typeof currency !== "string" || !/^[A-Z]{3}$/.test(currency)) {
+    throw new TypeError("currency must be a three-letter uppercase code.");
+  }
+  if (typeof scheduledAt !== "string" || !Number.isFinite(Date.parse(scheduledAt))) {
+    throw new TypeError("scheduledAt must be a valid ISO timestamp.");
+  }
+  const scheduledAtMs = Date.parse(scheduledAt);
+  if (new Date(scheduledAtMs).toISOString() !== scheduledAt) {
+    throw new TypeError("scheduledAt must use canonical ISO-8601 UTC format.");
+  }
+  if (!["low", "medium", "high"].includes(impact)) {
+    throw new RangeError("impact must be low, medium or high.");
+  }
+  for (const [label, value] of Object.entries({ actual, forecast, previous })) {
+    if (value !== null && (typeof value !== "number" || !Number.isFinite(value))) {
+      throw new TypeError(`${label} must be a finite number or null.`);
+    }
+  }
+  return Object.freeze({
+    id: `${provider}:${eventId}`,
+    provider,
+    eventId,
+    eventName: eventName.trim(),
+    currency,
+    scheduledAt: new Date(scheduledAtMs).toISOString(),
+    impact,
+    actual,
+    forecast,
+    previous,
+  });
+}
+
+/** Match transparent alert rules against normalized intelligence events. */
+export function evaluateIntelligenceAlert({ event, rule } = {}) {
+  if (!event || typeof event !== "object" || typeof rule !== "object" || !rule) {
+    throw new TypeError("A normalized event and alert rule are required.");
+  }
+  if (typeof event.id !== "string" || typeof event.category !== "string") {
+    throw new TypeError("The event must have an id and category.");
+  }
+  const reasons = [];
+  if (rule.category !== undefined && rule.category !== event.category) reasons.push("category_mismatch");
+  if (rule.minimumImpact !== undefined) {
+    const rank = { low: 1, medium: 2, high: 3 };
+    if (!Object.hasOwn(rank, rule.minimumImpact) || !Object.hasOwn(rank, event.impact)) {
+      reasons.push("impact_unavailable");
+    } else if (rank[event.impact] < rank[rule.minimumImpact]) {
+      reasons.push("impact_below_threshold");
+    }
+  }
+  if (rule.minimumAbsoluteSentiment !== undefined) {
+    const threshold = rule.minimumAbsoluteSentiment;
+    if (typeof threshold !== "number" || !Number.isFinite(threshold) || threshold < 0 || threshold > 1) {
+      throw new RangeError("minimumAbsoluteSentiment must be between 0 and 1.");
+    }
+    if (!event.sentiment || Math.abs(event.sentiment.score) < threshold) {
+      reasons.push("sentiment_below_threshold");
+    }
+  }
+  return Object.freeze({ matched: reasons.length === 0, eventId: event.id, reasons: Object.freeze(reasons) });
+}

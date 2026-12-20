@@ -111,3 +111,41 @@ export function validateAccountPolicy(policy) {
     violations: Object.freeze(violations.map((violation) => Object.freeze(violation))),
   });
 }
+
+/**
+ * Evaluate a privileged administrative approval without applying the change.
+ * Requests are bound to a distinct approver, explicit scope and short expiry.
+ */
+export function evaluateAdministrativeApproval({
+  requesterId,
+  approverId,
+  scope,
+  expiresAtMs,
+  nowMs = Date.now(),
+} = {}) {
+  for (const [label, value] of Object.entries({ requesterId, approverId, scope })) {
+    if (
+      typeof value !== "string" ||
+      value.trim().length === 0 ||
+      value.length > 200 ||
+      [...value].some((character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127)
+    ) {
+      throw new TypeError(`${label} must be a valid bounded identifier.`);
+    }
+  }
+  if (!Number.isSafeInteger(expiresAtMs) || !Number.isSafeInteger(nowMs)) {
+    throw new RangeError("Approval expiry and current time must be integer timestamps.");
+  }
+  const reasons = [];
+  if (requesterId === approverId) reasons.push("separation_of_duties_required");
+  if (expiresAtMs <= nowMs) reasons.push("approval_expired");
+  if (expiresAtMs > nowMs + 24 * 60 * 60 * 1000) reasons.push("approval_expiry_too_far");
+  return Object.freeze({
+    allowed: reasons.length === 0,
+    requesterId,
+    approverId,
+    scope,
+    expiresAtMs,
+    reasons: Object.freeze(reasons),
+  });
+}

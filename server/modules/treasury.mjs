@@ -21,7 +21,7 @@ export function listSettlementStates() {
  * approval with the settlement:approve scope, so neither a provider callback nor
  * an anonymous approval can move cash into a settled state.
  */
-export function advanceSettlement({ settlement, event, approval, nowMs = Date.now() } = {}) {
+export function advanceSettlement({ settlement, event, approval, evidence, nowMs = Date.now() } = {}) {
   if (!settlement || typeof settlement !== "object") throw new TypeError("A settlement is required.");
   if (!SETTLEMENT_STATES.includes(settlement.state)) {
     throw new RangeError("Settlement state is not a known lifecycle state.");
@@ -35,6 +35,8 @@ export function advanceSettlement({ settlement, event, approval, nowMs = Date.no
       reasons.push("settlement_approval_expired");
     } else if (typeof approval.approvedBy !== "string" || approval.approvedBy.length === 0) {
       reasons.push("settlement_approver_missing");
+    } else {
+      reasons.push(...validateSettlementEvidence(evidence).reasons);
     }
   }
   return Object.freeze({
@@ -72,3 +74,34 @@ export const SETTLEMENT_EVIDENCE = Object.freeze([
   "approval_reference",
   "reconciliation_reference",
 ]);
+
+/** Validate the independent provider, approval and reconciliation evidence bundle. */
+export function validateSettlementEvidence(evidence) {
+  if (!evidence || typeof evidence !== "object" || Array.isArray(evidence)) {
+    return Object.freeze({ valid: false, reasons: Object.freeze(["settlement_evidence_missing"]) });
+  }
+  const reasons = [];
+  for (const [field, value] of Object.entries({
+    providerReference: evidence.providerReference,
+    approvalReference: evidence.approvalReference,
+    reconciliationReference: evidence.reconciliationReference,
+  })) {
+    if (
+      typeof value !== "string" ||
+      value.trim().length === 0 ||
+      value.length > 256 ||
+      [...value].some((character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127)
+    )
+      reasons.push(`${field}_invalid`);
+  }
+  if (!Number.isSafeInteger(evidence.confirmedAmountMinor) || evidence.confirmedAmountMinor <= 0) {
+    reasons.push("confirmed_amount_invalid");
+  }
+  if (
+    typeof evidence.valueTimestamp !== "string" ||
+    !Number.isFinite(Date.parse(evidence.valueTimestamp)) ||
+    new Date(evidence.valueTimestamp).toISOString() !== evidence.valueTimestamp
+  )
+    reasons.push("value_timestamp_invalid");
+  return Object.freeze({ valid: reasons.length === 0, reasons: Object.freeze(reasons) });
+}

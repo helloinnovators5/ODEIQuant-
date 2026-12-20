@@ -458,3 +458,33 @@ Never infer production operation from a page, mock, deterministic engine, unit t
 - [Documentation index](README.md)
 
 This consolidated document is the single executive overview; the supporting registers remain authoritative for their detailed domains and should be reconciled whenever implementation evidence changes.
+
+
+## 10. Parallel module execution checkpoint — 20 December 2026
+
+A new implementation pass has started three previously Not Started workstreams in parallel with the existing twelve:
+
+- **OQ-03 Quant Administration:** added a deterministic approval evaluator that requires a distinct requester and approver, explicit bounded identifiers/scope, integer expiry and a maximum 24-hour approval window. It does not persist or execute administrative changes.
+- **OQ-04 Compliance & Governance:** added validation for attributed governance decisions, canonical UTC timestamps, policy-version identifiers, HTTPS or opaque evidence references, and independent reviewer sign-off. It does not perform live KYC/KYB, sanctions screening or regulatory determinations.
+- **OQ-06 Market Intelligence:** added provider/source-attributed news normalization with stable identity and source URL, economic-calendar normalization that preserves missing values as null, and transparent category/impact/sentiment alert-rule evaluation. No news/calendar provider, scheduler or alert delivery channel is connected.
+
+The catalog now records **15 In Progress, 9 Not Started, 0 Verified built**. Not Started: OQ-09, OQ-10, OQ-17, OQ-19, OQ-20, OQ-21, OQ-22, OQ-23 and OQ-24. The 0 Verified count is intentional: deterministic unit-tested logic is not module acceptance.
+
+### Parallel delivery sequence
+
+Continue the active OQ-01/02/05/07/08/11/12/13/14/15/16/18 workstreams while expanding OQ-03/04/06, then start OQ-17/19/20 as a connected portfolio-ledger-treasury workstream and OQ-09/10/21 as a research-strategy-publication workstream. OQ-22/23/24 follow with developer, billing and institutional controls. Dependencies must be enforced by the catalog and runtime authorization; workstream concurrency never bypasses identity, compliance, risk, approval or persistence gates.
+
+### Acceptance boundary
+
+This checkpoint records code changes and test cases added on a feature branch. It is not evidence of merged code, passing CI, provider connectivity, live authenticated deployment, live trading, or profitability. Those claims require the corresponding merged-commit checks and independently recorded integration/production acceptance evidence.
+
+
+### Additional parallel workstream expansion — portfolio, ledger and treasury
+
+The same delivery pass also started OQ-17, OQ-19 and OQ-20:
+
+- **OQ-17 Portfolio Management:** added Herfindahl-Hirschman concentration (HHI), largest-position share and gross exposure diagnostics on the existing exact-minor-unit valuation engine. Missing prices still fail closed.
+- **OQ-19 Quant Ledger:** added a BigInt-backed trial-balance aggregator with account-level balances, exact debit/credit totals and tamper/unbalanced-entry detection.
+- **OQ-20 Treasury & Settlement:** settlement completion now requires an unexpired attributed approval plus a valid evidence bundle containing provider reference, confirmed amount, canonical value timestamp, approval reference and reconciliation reference.
+
+The authoritative catalog now records **18 In Progress, 6 Not Started, 0 Verified built**. Not Started: OQ-09, OQ-10, OQ-21, OQ-22, OQ-23 and OQ-24. The new tests are being added to the same PR validation run; this checkpoint does not claim merged code or passing CI.
