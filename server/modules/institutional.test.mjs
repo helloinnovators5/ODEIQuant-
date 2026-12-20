@@ -68,3 +68,21 @@ describe("OQ-24 institutional and white label", () => {
     );
   });
 });
+
+
+describe("OQ-24 strict institutional mandate schema", () => {
+  it("rejects empty, duplicated and malformed instrument or desk scopes", () => {
+    expect(() => evaluateMandate({
+      mandate: { ...mandate, allowedInstruments: [] },
+      order: { instrument: "AAPL", notionalMinor: 1_000, deskId: "desk-north" },
+    })).toThrow(/unique, valid allowed instruments/);
+    expect(() => evaluateMandate({
+      mandate: { ...mandate, allowedDesks: ["desk-north", "desk-north"] },
+      order: { instrument: "AAPL", notionalMinor: 1_000, deskId: "desk-north" },
+    })).toThrow(/unique, valid allowed desks/);
+    expect(() => evaluateMandate({
+      mandate: { ...mandate, secondApprovalAboveMinor: 20_000_000 },
+      order: { instrument: "AAPL", notionalMinor: 1_000, deskId: "desk-north" },
+    })).toThrow(/within the notional limit/);
+  });
+});
