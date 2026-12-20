@@ -115,7 +115,6 @@ export function describeDeveloperContract() {
   });
 }
 
-
 /**
  * Create a bounded in-process webhook replay guard. Production deployments
  * must back the same contract with a shared durable store across instances.
@@ -130,10 +129,9 @@ export function createWebhookReplayGuard({ maxEntries = 10_000, ttlMs = 900_000 
   const consumed = new Map();
   return Object.freeze({
     consume({ eventId, nowMs = Date.now() } = {}) {
-      if (
-        typeof eventId !== "string" ||
-        !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(eventId)
-      ) throw new TypeError("eventId must be a bounded webhook identifier.");
+      if (typeof eventId !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(eventId)) {
+        throw new TypeError("eventId must be a bounded webhook identifier.");
+      }
       if (!Number.isSafeInteger(nowMs) || nowMs < 0) {
         throw new RangeError("nowMs must be a non-negative integer timestamp.");
       }
