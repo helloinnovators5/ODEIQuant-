@@ -38,3 +38,59 @@ test("narrow viewport keeps the navigation usable without horizontal page overfl
   }));
   expect(dimensions.document).toBeLessThanOrEqual(dimensions.viewport);
 });
+
+
+test("all primary destinations support navigation and browser history", async ({ page }) => {
+  const pageErrors = [];
+  page.on("pageerror", (error) => pageErrors.push(error.message));
+
+  await page.goto("/");
+  const navigation = page.getByRole("navigation", { name: "Main navigation" });
+  const destinations = [
+    "Overview",
+    "Module registry",
+    "Approvals",
+    "Configuration",
+    "Demo data",
+  ];
+
+  for (const label of destinations) {
+    const destination = navigation.getByRole("button", { name: label, exact: true });
+    await expect(destination).toBeVisible();
+    await destination.click();
+    await expect(destination).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  }
+
+  await page.goBack();
+  await expect(navigation.getByRole("button", { name: "Configuration", exact: true })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await page.goForward();
+  await expect(navigation.getByRole("button", { name: "Demo data", exact: true })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+
+  expect(pageErrors).toEqual([]);
+});
+
+test("primary destinations remain within the viewport at narrow and tablet widths", async ({ page }) => {
+  for (const width of [320, 360, 390, 680, 768]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+
+    const navigation = page.getByRole("navigation", { name: "Main navigation" });
+    await expect(navigation).toBeVisible();
+    await navigation.getByRole("button", { name: "Module registry", exact: true }).click();
+
+    const dimensions = await page.evaluate(() => ({
+      viewport: document.documentElement.clientWidth,
+      document: document.documentElement.scrollWidth,
+    }));
+    expect(dimensions.document, `horizontal overflow at ${width}px`).toBeLessThanOrEqual(
+      dimensions.viewport,
+    );
+  }
+});
