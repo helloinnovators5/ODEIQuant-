@@ -118,7 +118,6 @@ describe("OQ-19 quant ledger", () => {
   });
 });
 
-
 import { calculateTrialBalance } from "./ledger.mjs";
 
 describe("OQ-19 ledger trial balance", () => {
@@ -144,11 +143,22 @@ describe("OQ-19 ledger trial balance", () => {
   });
 
   it("fails closed on a tampered unbalanced entry or invalid posting", () => {
-    expect(calculateTrialBalance({
-      entries: [{ entryId: "tampered", postings: [{ account: "assets:cash", amountMinor: 10 }] }],
-    })).toMatchObject({ balanced: false, reason: "journal_entry_unbalanced" });
-    expect(() => calculateTrialBalance({
-      entries: [{ postings: [{ account: "bad account", amountMinor: 10 }, { account: "liability:x", amountMinor: -10 }] }],
-    })).toThrow(/valid account/);
+    expect(
+      calculateTrialBalance({
+        entries: [{ entryId: "tampered", postings: [{ account: "assets:cash", amountMinor: 10 }] }],
+      }),
+    ).toMatchObject({ balanced: false, reason: "journal_entry_unbalanced" });
+    expect(() =>
+      calculateTrialBalance({
+        entries: [
+          {
+            postings: [
+              { account: "bad account", amountMinor: 10 },
+              { account: "liability:x", amountMinor: -10 },
+            ],
+          },
+        ],
+      }),
+    ).toThrow(/valid account/);
   });
 });
