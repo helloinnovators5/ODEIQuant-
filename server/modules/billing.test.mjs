@@ -89,7 +89,6 @@ describe("OQ-23 subscription and billing", () => {
   });
 });
 
-
 describe("OQ-23 exact billing arithmetic", () => {
   it("prorates large minor-unit values without floating-point multiplication", () => {
     const result = prorateMinor({
@@ -102,12 +101,14 @@ describe("OQ-23 exact billing arithmetic", () => {
   });
 
   it("rejects invoice subtotal overflow instead of returning imprecise money", () => {
-    expect(() => reconcileInvoice({
-      lineItems: [
-        { description: "large", amountMinor: Number.MAX_SAFE_INTEGER },
-        { description: "overflow", amountMinor: 1 },
-      ],
-      invoiceTotalMinor: Number.MAX_SAFE_INTEGER,
-    })).toThrow(/safe integer range/);
+    expect(() =>
+      reconcileInvoice({
+        lineItems: [
+          { description: "large", amountMinor: Number.MAX_SAFE_INTEGER },
+          { description: "overflow", amountMinor: 1 },
+        ],
+        invoiceTotalMinor: Number.MAX_SAFE_INTEGER,
+      }),
+    ).toThrow(/safe integer range/);
   });
 });
