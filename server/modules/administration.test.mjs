@@ -17,6 +17,9 @@ describe("OQ-03 quant administration", () => {
     expect(
       planWorkspaceTransition({ from: "archived", to: "active", actorRole: "tenant_owner" }).allowed,
     ).toBe(false);
+    expect(
+      planWorkspaceTransition({ from: "draft", to: "active", actorRole: "unknown_role" }).reasons,
+    ).toContain("membership_role_required");
     expect(listWorkspaceStates()).toEqual(["draft", "active", "suspended", "archived"]);
   });
 
@@ -61,7 +64,24 @@ describe("OQ-03 quant administration", () => {
     expect(unauthorised.reasons).toEqual(["admin_required"]);
   });
 
-  it("rejects out-of-range account policy instead of clamping it", () => {
+  it("rejects unknown membership roles and malformed target identities", () => {
+    expect(
+      planRoleAssignment({
+        actorRole: "tenant_owner",
+        targetRole: "super_admin",
+        targetUserId: "user-4",
+      }).reasons,
+    ).toEqual(["invalid_target_role"]);
+    expect(() =>
+      planRoleAssignment({
+        actorRole: "tenant_owner",
+        targetRole: "workspace_member",
+        targetUserId: "bad\nidentity",
+      }),
+    ).toThrow("A valid target user identifier is required.");
+  });
+
+  it("rejects out-of-range and unsupported account policy fields", () => {
     const valid = validateAccountPolicy({
       maxOpenPositions: 20,
       maxDailyOrders: 500,
@@ -75,11 +95,13 @@ describe("OQ-03 quant administration", () => {
       maxDailyOrders: 500,
       maxNotionalMinorPerOrder: 1_000_000,
       sessionIdleTimeoutMs: 900_000.5,
+      allowUnboundedRisk: true,
     });
     expect(invalid.valid).toBe(false);
     expect(invalid.violations.map((violation) => violation.key)).toEqual([
       "maxOpenPositions",
       "sessionIdleTimeoutMs",
+      "allowUnboundedRisk",
     ]);
   });
 });
