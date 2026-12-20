@@ -75,7 +75,6 @@ export const SETTLEMENT_EVIDENCE = Object.freeze([
   "reconciliation_reference",
 ]);
 
-
 /** Validate the independent provider, approval and reconciliation evidence bundle. */
 export function validateSettlementEvidence(evidence) {
   if (!evidence || typeof evidence !== "object" || Array.isArray(evidence)) {
@@ -87,8 +86,13 @@ export function validateSettlementEvidence(evidence) {
     approvalReference: evidence.approvalReference,
     reconciliationReference: evidence.reconciliationReference,
   })) {
-    if (typeof value !== "string" || value.trim().length === 0 || value.length > 256 ||
-        /[\\x00-\\x1f\\x7f]/.test(value)) reasons.push(`${field}_invalid`);
+    if (
+      typeof value !== "string" ||
+      value.trim().length === 0 ||
+      value.length > 256 ||
+      /[\\x00-\\x1f\\x7f]/.test(value)
+    )
+      reasons.push(`${field}_invalid`);
   }
   if (!Number.isSafeInteger(evidence.confirmedAmountMinor) || evidence.confirmedAmountMinor <= 0) {
     reasons.push("confirmed_amount_invalid");
@@ -97,6 +101,7 @@ export function validateSettlementEvidence(evidence) {
     typeof evidence.valueTimestamp !== "string" ||
     !Number.isFinite(Date.parse(evidence.valueTimestamp)) ||
     new Date(evidence.valueTimestamp).toISOString() !== evidence.valueTimestamp
-  ) reasons.push("value_timestamp_invalid");
+  )
+    reasons.push("value_timestamp_invalid");
   return Object.freeze({ valid: reasons.length === 0, reasons: Object.freeze(reasons) });
 }
