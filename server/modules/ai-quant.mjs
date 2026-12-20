@@ -36,20 +36,37 @@ export function evaluateAiProposal({ proposal, policy } = {}) {
   if (!Array.isArray(proposal.citations)) {
     throw new TypeError("proposal.citations must be an array of source references.");
   }
-  if (!Array.isArray(policy.allowedActions) || policy.allowedActions.length === 0) {
-    throw new TypeError("policy.allowedActions must list at least one permitted action.");
+  if (
+    !Array.isArray(policy.allowedActions) ||
+    policy.allowedActions.length === 0 ||
+    policy.allowedActions.some((action) => !ADVISORY_ACTIONS.includes(action))
+  ) {
+    throw new TypeError("policy.allowedActions must contain only supported advisory actions.");
   }
 
   const reasons = [];
   if (proposal.citations.length === 0) reasons.push("missing_source_citations");
-  if (proposal.citations.some((citation) => typeof citation !== "string" || citation.length === 0)) {
-    reasons.push("invalid_source_citation");
-  }
+  if (
+    proposal.citations.length > 32 ||
+    proposal.citations.some(
+      (citation) =>
+        typeof citation !== "string" ||
+        citation.trim().length === 0 ||
+        citation.length > 256 ||
+        /[\\x00-\\x1f\\x7f]/.test(citation),
+    )
+  ) reasons.push("invalid_source_citation");
   if (confidence < minConfidence) reasons.push("confidence_below_policy");
-  if (!policy.allowedActions.includes(proposal.proposedAction)) reasons.push("action_not_permitted");
-  if (Number.isSafeInteger(proposal.notionalMinor) && proposal.notionalMinor > maxNotionalMinor) {
-    reasons.push("notional_above_policy");
+  if (typeof proposal.proposedAction !== "string" || !policy.allowedActions.includes(proposal.proposedAction)) {
+    reasons.push("action_not_permitted");
   }
+  if (
+    proposal.notionalMinor !== undefined &&
+    (!Number.isSafeInteger(proposal.notionalMinor) || proposal.notionalMinor < 0)
+  ) reasons.push("invalid_notional");
+  else if (proposal.proposedAction === "paper-order-proposal" && proposal.notionalMinor === undefined) {
+    reasons.push("invalid_notional");
+  } else if (proposal.notionalMinor > maxNotionalMinor) reasons.push("notional_above_policy");
 
   return Object.freeze({
     decision: reasons.length === 0 ? "needs_human_review" : "rejected",
