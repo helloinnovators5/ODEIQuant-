@@ -124,7 +124,7 @@ export function evaluateAdministrativeApproval({
   expiresAtMs,
   nowMs = Date.now(),
 } = {}) {
-  for ( (const [label, value] of Object.entries({ requesterId, approverId, scope })) ) {
+  for (const [label, value] of Object.entries({ requesterId, approverId, scope })) {
     if (typeof value !== "string" || value.trim().length === 0 || value.length > 200 || /[\\x00-\\x1f\\x7f]/.test(value)) {
       throw new TypeError(`${label} must be a valid bounded identifier.`);
     }
