@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  authorizeApiKey,
+  authorizeApiKey,\n  createWebhookReplayGuard,
   checkApiVersion,
   describeDeveloperContract,
   signWebhook,
@@ -65,5 +65,34 @@ describe("OQ-22 developer platform", () => {
     const contract = describeDeveloperContract();
     expect(contract.signatureAlgorithm).toBe("HMAC-SHA256");
     expect(contract.versions).toHaveLength(2);
+  });
+});
+
+
+describe("OQ-22 webhook replay guard", () => {
+  it("accepts an event once and rejects duplicate delivery inside the retention window", () => {
+    const guard = createWebhookReplayGuard({ maxEntries: 2, ttlMs: 10_000 });
+    expect(guard.consume({ eventId: "evt-1", nowMs: 1_000 })).toEqual({ accepted: true, reason: null });
+    expect(guard.consume({ eventId: "evt-1", nowMs: 2_000 })).toEqual({
+      accepted: false,
+      reason: "duplicate_event",
+    });
+    expect(guard.size).toBe(1);
+  });
+
+  it("expires old event identities and fails closed when capacity is exhausted", () => {
+    const guard = createWebhookReplayGuard({ maxEntries: 1, ttlMs: 1_000 });
+    expect(guard.consume({ eventId: "evt-1", nowMs: 1_000 }).accepted).toBe(true);
+    expect(guard.consume({ eventId: "evt-2", nowMs: 1_500 })).toEqual({
+      accepted: false,
+      reason: "replay_store_capacity",
+    });
+    expect(guard.consume({ eventId: "evt-2", nowMs: 2_001 }).accepted).toBe(true);
+  });
+
+  it("validates replay guard bounds and event identity", () => {
+    expect(() => createWebhookReplayGuard({ maxEntries: 0 })).toThrow(/maxEntries/);
+    const guard = createWebhookReplayGuard();
+    expect(() => guard.consume({ eventId: "bad id", nowMs: 1 })).toThrow(/eventId/);
   });
 });
