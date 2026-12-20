@@ -105,9 +105,12 @@ export function reconcileInvoice({ lineItems, taxBps = 0, invoiceTotalMinor } = 
   const minSafe = BigInt(Number.MIN_SAFE_INTEGER);
   const maxSafe = BigInt(Number.MAX_SAFE_INTEGER);
   if (
-    subtotal < minSafe || subtotal > maxSafe ||
-    tax < minSafe || tax > maxSafe ||
-    expectedTotal < minSafe || expectedTotal > maxSafe
+    subtotal < minSafe ||
+    subtotal > maxSafe ||
+    tax < minSafe ||
+    tax > maxSafe ||
+    expectedTotal < minSafe ||
+    expectedTotal > maxSafe
   ) {
     throw new RangeError("Invoice totals exceed the safe integer range.");
   }
