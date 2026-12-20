@@ -35,6 +35,8 @@ export function advanceSettlement({ settlement, event, approval, evidence, nowMs
       reasons.push("settlement_approval_expired");
     } else if (typeof approval.approvedBy !== "string" || approval.approvedBy.length === 0) {
       reasons.push("settlement_approver_missing");
+    } else {
+      reasons.push(...validateSettlementEvidence(evidence).reasons);
     }
   }
   return Object.freeze({
