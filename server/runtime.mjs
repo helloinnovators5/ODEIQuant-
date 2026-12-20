@@ -15,7 +15,7 @@ import { createPostgresTenantWorkspaceResolver } from "./adapters/postgres-tenan
 import { attachCoreRequestContext } from "./modules/core-context.mjs";
 import { createMongoRuntime } from "./adapters/mongodb-runtime.mjs";
 
-function parseAllowedVercelTargets(value = "") {
+export function parseAllowedVercelTargets(value = "") {
   if (typeof value !== "string") {
     throw new Error("VERCEL_ALLOWED_PROJECT_IDS must be a comma-separated project ID list.");
   }
