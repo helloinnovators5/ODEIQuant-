@@ -55,15 +55,22 @@ export function evaluateAiProposal({ proposal, policy } = {}) {
         citation.length > 256 ||
         [...citation].some((character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127),
     )
-  ) reasons.push("invalid_source_citation");
+  ) {
+    reasons.push("invalid_source_citation");
+  }
   if (confidence < minConfidence) reasons.push("confidence_below_policy");
-  if (typeof proposal.proposedAction !== "string" || !policy.allowedActions.includes(proposal.proposedAction)) {
+  if (
+    typeof proposal.proposedAction !== "string" ||
+    !policy.allowedActions.includes(proposal.proposedAction)
+  ) {
     reasons.push("action_not_permitted");
   }
   if (
     proposal.notionalMinor !== undefined &&
     (!Number.isSafeInteger(proposal.notionalMinor) || proposal.notionalMinor < 0)
-  ) reasons.push("invalid_notional");
+  ) {
+    reasons.push("invalid_notional");
+  }
   else if (proposal.proposedAction === "paper-order-proposal" && proposal.notionalMinor === undefined) {
     reasons.push("invalid_notional");
   } else if (proposal.notionalMinor > maxNotionalMinor) reasons.push("notional_above_policy");
