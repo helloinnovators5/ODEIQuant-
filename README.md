@@ -54,12 +54,12 @@ npm run typecheck       # tsc -b over src/ and the Vite config
 npm run lint            # biome lint .
 npm run format:check    # biome format . (report only, writes nothing)
 npm run verify:blueprint # guards preserved blueprint numbering and the 39 page boundaries
-npm test                # vitest run: 650 tests across 85 files (current main CI baseline)
+npm test                # Vitest unit/component/server contract suite (count varies with the current branch)
 npm run build           # tsc -b && vite build
 npm audit --audit-level=moderate  # dependency advisory gate
 ```
 
-All seven exit `0` on success, so they can be chained in a pre-push hook or a CI step.
+All seven commands exit `0` on success, so they can be chained in a pre-push hook or a CI step. The separate Playwright Chromium suite builds the production Vite bundle and checks browser navigation, module deep links and responsive behavior; run it with `npx playwright test` after installing `@playwright/test` and Chromium as shown in `.github/workflows/browser-e2e.yml`.
 `biome lint` now reports zero errors and zero warnings; the six `noDescendingSpecificity`
 warnings that used to appear against the minified `src/styles.css` were removed by
 expressing the affected selectors at their true specificity rather than suppressing the
