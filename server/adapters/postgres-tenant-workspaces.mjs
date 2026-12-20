@@ -1,4 +1,11 @@
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const MEMBERSHIP_ROLES = new Set([
+  "tenant_owner",
+  "tenant_admin",
+  "workspace_admin",
+  "workspace_member",
+  "workspace_viewer",
+]);
 
 /**
  * Resolve one explicitly selected workspace from authoritative server-side
@@ -51,8 +58,10 @@ export function createPostgresTenantWorkspaceResolver(pool) {
       if (result.rows.length !== 1) return null;
       const row = result.rows[0];
       if (
-        ![row.tenant_id, row.workspace_id, row.membership_id].every((value) => UUID.test(value ?? "")) ||
-        typeof row.role_key !== "string"
+        ![row.admin_user_id, row.tenant_id, row.workspace_id, row.membership_id].every((value) =>
+          UUID.test(value ?? ""),
+        ) ||
+        !MEMBERSHIP_ROLES.has(row.role_key)
       )
         return null;
       return Object.freeze({
