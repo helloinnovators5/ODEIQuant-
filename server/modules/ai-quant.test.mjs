@@ -62,27 +62,34 @@ describe("OQ-09 AI quant engine", () => {
   });
 });
 
-
 describe("OQ-09 strict proposal boundaries", () => {
   it("rejects malformed notionals, oversized citations and non-advisory policy actions", () => {
-    expect(evaluateAiProposal({
-      proposal: { ...proposal, notionalMinor: "1000" },
-      policy,
-    }).reasons).toContain("invalid_notional");
-    expect(evaluateAiProposal({
-      proposal: { ...proposal, citations: ["x".repeat(257)] },
-      policy,
-    }).reasons).toContain("invalid_source_citation");
-    expect(() => evaluateAiProposal({
-      proposal,
-      policy: { ...policy, allowedActions: ["live-order"] },
-    })).toThrow(/supported advisory actions/);
+    expect(
+      evaluateAiProposal({
+        proposal: { ...proposal, notionalMinor: "1000" },
+        policy,
+      }).reasons,
+    ).toContain("invalid_notional");
+    expect(
+      evaluateAiProposal({
+        proposal: { ...proposal, citations: ["x".repeat(257)] },
+        policy,
+      }).reasons,
+    ).toContain("invalid_source_citation");
+    expect(() =>
+      evaluateAiProposal({
+        proposal,
+        policy: { ...policy, allowedActions: ["live-order"] },
+      }),
+    ).toThrow(/supported advisory actions/);
   });
 
   it("requires a bounded notional for a paper-order proposal", () => {
-    expect(evaluateAiProposal({
-      proposal: { ...proposal, notionalMinor: undefined },
-      policy,
-    }).reasons).toContain("invalid_notional");
+    expect(
+      evaluateAiProposal({
+        proposal: { ...proposal, notionalMinor: undefined },
+        policy,
+      }).reasons,
+    ).toContain("invalid_notional");
   });
 });
