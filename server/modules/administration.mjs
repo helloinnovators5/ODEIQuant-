@@ -10,6 +10,13 @@ const TRANSITIONS = Object.freeze({
   suspended: Object.freeze(["active", "archived"]),
   archived: Object.freeze([]),
 });
+const MEMBERSHIP_ROLES = new Set([
+  "tenant_owner",
+  "tenant_admin",
+  "workspace_admin",
+  "workspace_member",
+  "workspace_viewer",
+]);
 const PRIVILEGED_ROLES = new Set(["tenant_owner", "tenant_admin"]);
 
 export function listWorkspaceStates() {
@@ -25,6 +32,7 @@ export function planWorkspaceTransition({ from, to, actorRole } = {}) {
     throw new RangeError("Workspace transition states must be known lifecycle states.");
   }
   const reasons = [];
+  if (!MEMBERSHIP_ROLES.has(actorRole)) reasons.push("membership_role_required");
   if (!TRANSITIONS[from].includes(to)) reasons.push("illegal_transition");
   if (to === "archived" && actorRole !== "tenant_owner") reasons.push("owner_required");
   if (to === "active" && from === "suspended" && !PRIVILEGED_ROLES.has(actorRole)) {
@@ -44,19 +52,28 @@ export function planWorkspaceTransition({ from, to, actorRole } = {}) {
  * role or when the actor is not the tenant owner.
  */
 export function planRoleAssignment({ actorRole, targetRole, targetUserId } = {}) {
-  if (typeof targetUserId !== "string" || targetUserId.length === 0) {
-    throw new TypeError("A target user identifier is required.");
+  if (
+    typeof targetUserId !== "string" ||
+    targetUserId.trim().length === 0 ||
+    targetUserId.length > 200 ||
+    /[\x00-\x1f\x7f]/.test(targetUserId)
+  ) {
+    throw new TypeError("A valid target user identifier is required.");
   }
-  const privileged = PRIVILEGED_ROLES.has(targetRole);
   const reasons = [];
-  if (!privileged && actorRole !== "workspace_admin" && actorRole !== "tenant_owner") {
+  if (!MEMBERSHIP_ROLES.has(actorRole)) reasons.push("membership_role_required");
+  if (!MEMBERSHIP_ROLES.has(targetRole)) reasons.push("invalid_target_role");
+  if (MEMBERSHIP_ROLES.has(targetRole) && !PRIVILEGED_ROLES.has(targetRole) &&
+      actorRole !== "workspace_admin" && actorRole !== "tenant_owner") {
     reasons.push("admin_required");
   }
+  const allowed = reasons.length === 0;
+  const privileged = PRIVILEGED_ROLES.has(targetRole);
   return Object.freeze({
-    allowed: reasons.length === 0,
+    allowed,
     targetRole,
     targetUserId,
-    requiresApproval: reasons.length === 0 ? privileged || actorRole !== "tenant_owner" : true,
+    requiresApproval: allowed && (privileged || actorRole !== "tenant_owner"),
     reasons: Object.freeze(reasons),
   });
 }
@@ -78,6 +95,11 @@ export function validateAccountPolicy(policy) {
     const value = policy[key];
     if (!Number.isSafeInteger(value) || value < minimum || value > maximum) {
       violations.push({ key, minimum, maximum, received: value ?? null });
+    }
+  }
+  for (const key of Object.keys(policy)) {
+    if (!Object.hasOwn(POLICY_BOUNDS, key)) {
+      violations.push({ key, reason: "unsupported_policy_field", received: policy[key] ?? null });
     }
   }
   return Object.freeze({
