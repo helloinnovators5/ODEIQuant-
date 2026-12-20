@@ -526,3 +526,13 @@ The label is public display metadata, not an authentication or deployment-health
 - Regression tests cover the unknown-role, malformed-identity and unsupported-policy cases.
 - PR-level Vite CI, Browser E2E, CodeQL and PostgreSQL control-plane migration tests passed on head `881da8722421f4a32831e82955f8c0ac49fa7014`.
 - Post-merge main checks for Vite CI, Browser E2E, CodeQL and PostgreSQL migration tests were still in progress at the time of this checkpoint. No post-merge pass is claimed until those exact-commit runs finish.
+
+
+## Primary-destination browser acceptance — PR #254 (20 December 2026)
+
+- PR #254 merged to `main` at `ae70d66e66d7ba8be7fcf2ac28a768f3a0e3f8bc`.
+- Expanded the production-build Chromium suite to exercise all five primary destinations, browser back/forward history, runtime page-error detection, and horizontal-overflow checks at 320, 360, 390, 680 and 768 CSS pixels.
+- Corrected the Playwright locator to match the Module registry button's accessible name, which includes its module-count badge. The corrected PR-head Browser E2E run `50604084506`, Vite CI run `50604084517`, and CodeQL run `50604084510` all passed on head `7f840fae35cd951ad401ae28d19111cb9b2d90e5`.
+- Post-merge main Vite CI `50604196882`, Browser E2E `50604196947`, and CodeQL `50604196933` were queued at this documentation checkpoint; do not claim those exact-main checks passed until verified.
+- This is unauthenticated production-build frontend acceptance only. It does not verify deployed OIDC/session behavior, tenant isolation, MAC execution, Vercel sync, demo fixture seed/reset, provider acceptance, or live trading.
+- The 24-module acceptance baseline remains 24 total / 12 In Progress / 12 Not Started / 0 Verified built. Live authenticated deployment remains blocked by the missing Vercel GitHub Login Connection and approved production-only OIDC/KMS/database dependencies.
