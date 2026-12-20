@@ -17,20 +17,30 @@ export function evaluateMandate({ mandate, order } = {}) {
   if (
     !Array.isArray(mandate.allowedInstruments) ||
     mandate.allowedInstruments.length === 0 ||
-    mandate.allowedInstruments.some((instrument) => typeof instrument !== "string" || !INSTRUMENT.test(instrument)) ||
+    mandate.allowedInstruments.some(
+      (instrument) => typeof instrument !== "string" || !INSTRUMENT.test(instrument),
+    ) ||
     new Set(mandate.allowedInstruments).size !== mandate.allowedInstruments.length
-  ) throw new TypeError("A mandate must list unique, valid allowed instruments.");
+  ) {
+    throw new TypeError("A mandate must list unique, valid allowed instruments.");
+  }
   if (
     !Array.isArray(mandate.allowedDesks) ||
     mandate.allowedDesks.length === 0 ||
-    mandate.allowedDesks.some((desk) => typeof desk !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/.test(desk)) ||
+    mandate.allowedDesks.some(
+      (desk) => typeof desk !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/.test(desk),
+    ) ||
     new Set(mandate.allowedDesks).size !== mandate.allowedDesks.length
-  ) throw new TypeError("A mandate must list unique, valid allowed desks.");
+  ) {
+    throw new TypeError("A mandate must list unique, valid allowed desks.");
+  }
   if (
     !Number.isSafeInteger(mandate.secondApprovalAboveMinor) ||
     mandate.secondApprovalAboveMinor < 0 ||
     mandate.secondApprovalAboveMinor > mandate.maxNotionalMinor
-  ) throw new RangeError("mandate.secondApprovalAboveMinor must be within the notional limit.");
+  ) {
+    throw new RangeError("mandate.secondApprovalAboveMinor must be within the notional limit.");
+  }
   if (typeof order.instrument !== "string" || !INSTRUMENT.test(order.instrument)) {
     throw new TypeError("order.instrument must be an upper-case market symbol.");
   }
