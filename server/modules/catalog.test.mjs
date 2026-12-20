@@ -15,7 +15,10 @@ describe("OQ-01 through OQ-24 implementation workstream catalog", () => {
     ).toEqual([
       "OQ-01",
       "OQ-02",
+      "OQ-03",
+      "OQ-04",
       "OQ-05",
+      "OQ-06",
       "OQ-07",
       "OQ-08",
       "OQ-11",
@@ -24,7 +27,10 @@ describe("OQ-01 through OQ-24 implementation workstream catalog", () => {
       "OQ-14",
       "OQ-15",
       "OQ-16",
+      "OQ-17",
       "OQ-18",
+      "OQ-19",
+      "OQ-20",
     ]);
     expect(OQ_MODULE_CATALOG.every((module) => module.deliveryStatus !== "Verified built")).toBe(true);
   });
