@@ -9,9 +9,23 @@ export function createVercelApiHandler({ server } = {}) {
   }
 
   return function handleVercelApiRequest(request, response) {
+    const requestTarget = request?.url;
+    // Vercel supplies an origin-form request target. Reject absolute-form and
+    // network-path references rather than silently routing by their path.
+    if (
+      typeof requestTarget !== "string" ||
+      !requestTarget.startsWith("/") ||
+      requestTarget.startsWith("//") ||
+      /[\\u0000-\\u0020\\u007f#]/.test(requestTarget)
+    ) {
+      response.writeHead(400, { "Cache-Control": "no-store" });
+      response.end();
+      return;
+    }
+
     let parsed;
     try {
-      parsed = new URL(request?.url ?? "/", "http://odei.internal");
+      parsed = new URL(requestTarget, "http://odei.internal");
     } catch {
       response.writeHead(400, { "Cache-Control": "no-store" });
       response.end();
