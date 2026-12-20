@@ -485,3 +485,13 @@ The label is public display metadata, not an authentication or deployment-health
 - No open pull requests were returned by the repository's current open-PR search at this checkpoint.
 
 **Next execution:** reconnect GitHub in Vercel Account Settings → Login Connections and authorize `helloinnovators5/ODEIQuant-`; then re-check the team context, create/link the Vercel project, deploy a preview, inject the approved server-only production dependencies, and run the real-browser and provider acceptance gates. Do not claim a live deployment before those steps are evidenced.
+
+
+## Repository continuation checkpoint — 20 December 2026
+
+- Main baseline after browser acceptance expansion: `719f3e6784461a82f5a36541f6eaa13ead31a1fd` (PR #245).
+- PR #243 corrected the production readiness predicate for a composed browser OIDC/session lifecycle; PR #244 added real Chromium shell/responsive tests; PR #245 added browser coverage for all 24 module detail routes and keyboard navigation of the overview tabs. All PR-level Vite CI, Chromium browser, and CodeQL checks passed.
+- The latest authoritative module acceptance counts remain **24 total; 12 In Progress; 12 Not Started; 0 Verified built**. Browser route rendering, deterministic workbench tests and successful CI are not six-category module acceptance evidence.
+- Production OIDC/KMS/client-secret composition, Vercel account GitHub connection and linked project, tenant/workspace isolation against real identities, MAC Vercel sync worker/secret resolver, synthetic demo fixture seed/reset, connected provider acceptance, and production smoke/security/accessibility/performance/rollback remain outstanding. No live deployment is claimed. Live broker execution remains disabled until its separate qualification and release gates pass.
+- PR-level check evidence: PR #244 Browser E2E [50599547554](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/50599547554), Vite CI [50599547493](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/50599547493), CodeQL [50599547459](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/50599547459); PR #245 Browser E2E [50599716366](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/50599716366), Vite CI [50599716324](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/50599716324), CodeQL [50599716322](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/50599716322).
+- PR #245 post-merge main workflows are pending at the time this checkpoint is drafted and must be reconciled after completion.
