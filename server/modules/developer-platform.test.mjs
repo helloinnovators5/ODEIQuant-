@@ -69,7 +69,6 @@ describe("OQ-22 developer platform", () => {
   });
 });
 
-
 describe("OQ-22 webhook replay guard", () => {
   it("accepts an event once and rejects duplicate delivery inside the retention window", () => {
     const guard = createWebhookReplayGuard({ maxEntries: 2, ttlMs: 10_000 });
