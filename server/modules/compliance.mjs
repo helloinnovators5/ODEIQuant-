@@ -127,7 +127,6 @@ export const GOVERNANCE_CONTROLS = Object.freeze([
   "reviewer_signoff",
 ]);
 
-
 /**
  * Validate an attributed governance decision. Evidence references may be
  * HTTPS URLs or opaque evidence identifiers; author and reviewer must differ.
@@ -150,12 +149,13 @@ export function validateGovernanceDecision({
     typeof decisionTimestamp !== "string" ||
     !Number.isFinite(Date.parse(decisionTimestamp)) ||
     new Date(decisionTimestamp).toISOString() !== decisionTimestamp
-  ) violations.push("decision_timestamp_invalid");
-  if (
-    typeof policyVersion !== "string" ||
-    !/^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$/.test(policyVersion)
-  ) violations.push("policy_version_invalid");
-  const evidenceIsUrl = typeof evidenceReference === "string" && (() => {
+  )
+    violations.push("decision_timestamp_invalid");
+  if (typeof policyVersion !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$/.test(policyVersion))
+    violations.push("policy_version_invalid");
+  const evidenceIsUrl =
+    typeof evidenceReference === "string" &&
+    (() => {
     try {
       const url = new URL(evidenceReference);
       return url.protocol === "https:" && !url.username && !url.password;
@@ -175,7 +175,8 @@ export function validateGovernanceDecision({
       typeof reviewerSignoff.signedAt !== "string" ||
       !Number.isFinite(Date.parse(reviewerSignoff.signedAt)) ||
       new Date(reviewerSignoff.signedAt).toISOString() !== reviewerSignoff.signedAt
-    ) violations.push("reviewer_timestamp_invalid");
+    )
+      violations.push("reviewer_timestamp_invalid");
     if (validIdentity(decisionAuthor) && reviewerSignoff.reviewerId === decisionAuthor) {
       violations.push("independent_reviewer_required");
     }
