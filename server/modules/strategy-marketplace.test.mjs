@@ -67,23 +67,28 @@ describe("OQ-21 strategy marketplace", () => {
   });
 });
 
-
 describe("OQ-21 strict licence records", () => {
   it("rejects malformed version lists and inconsistent seat counts", () => {
-    expect(() => checkEntitlement({
-      licence: { ...licence, versions: ["1.0.0", "1.0.0"] },
-      strategyVersion: "1.0.0",
-      nowMs: 1_000,
-    })).toThrow(/unique/);
-    expect(() => checkEntitlement({
-      licence: { ...licence, seats: 5, seatsUsed: -1 },
-      strategyVersion: "1.0.0",
-      nowMs: 1_000,
-    })).toThrow(/seatsUsed/);
-    expect(() => checkEntitlement({
-      licence: { ...licence, expiresAtMs: "never" },
-      strategyVersion: "1.0.0",
-      nowMs: 1_000,
-    })).toThrow(/expiresAtMs/);
+    expect(() =>
+      checkEntitlement({
+        licence: { ...licence, versions: ["1.0.0", "1.0.0"] },
+        strategyVersion: "1.0.0",
+        nowMs: 1_000,
+      }),
+    ).toThrow(/unique/);
+    expect(() =>
+      checkEntitlement({
+        licence: { ...licence, seats: 5, seatsUsed: -1 },
+        strategyVersion: "1.0.0",
+        nowMs: 1_000,
+      }),
+    ).toThrow(/seatsUsed/);
+    expect(() =>
+      checkEntitlement({
+        licence: { ...licence, expiresAtMs: "never" },
+        strategyVersion: "1.0.0",
+        nowMs: 1_000,
+      }),
+    ).toThrow(/expiresAtMs/);
   });
 });
