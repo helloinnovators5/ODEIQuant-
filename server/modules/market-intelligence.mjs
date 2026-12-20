@@ -97,18 +97,11 @@ export function listEventCategories() {
   return Object.freeze(Object.keys(CATEGORY_LEXICON));
 }
 
-
 /**
  * Normalize a provider-attributed news item. The stable provider/source pair
  * is retained for deduplication and every accepted item carries its source URL.
  */
-export function normalizeAttributedNewsItem({
-  provider,
-  sourceId,
-  sourceUrl,
-  headline,
-  publishedAt,
-} = {}) {
+export function normalizeAttributedNewsItem({ provider, sourceId, sourceUrl, headline, publishedAt } = {}) {
   const identifier = (value, label) => {
     if (typeof value !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(value)) {
       throw new TypeError(`${label} must be a bounded provider identifier.`);
