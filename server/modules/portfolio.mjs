@@ -151,14 +151,10 @@ export function attributePerformance({ positions, pricesMinor, previousPricesMin
   });
 }
 
-
 /** Herfindahl concentration and largest-position share from gross exposure. */
 export function calculatePortfolioConcentration({ positions, pricesMinor } = {}) {
   const exposure = describeExposure({ positions, pricesMinor });
-  const concentration = exposure.weights.reduce(
-    (sum, item) => sum + (item.weightBps / 10_000) ** 2,
-    0,
-  );
+  const concentration = exposure.weights.reduce((sum, item) => sum + (item.weightBps / 10_000) ** 2, 0);
   return Object.freeze({
     hhi: concentration,
     hhiBps: Math.round(concentration * 10_000),
