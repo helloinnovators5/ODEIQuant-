@@ -140,6 +140,9 @@ export function createEmergencyStopLatch({ maxDrawdown = 0.15, maxDailyLossFract
         return Object.freeze({ restarted: false, reason: "manual_confirmation_required" });
       finite(drawdown, "drawdown");
       finite(dailyLossFraction, "dailyLossFraction");
+      if (drawdown < 0 || drawdown > 1 || dailyLossFraction < 0 || dailyLossFraction > 1) {
+        throw new RangeError("Observed loss values must be between zero and one.");
+      }
       if (drawdown >= maxDrawdown || dailyLossFraction >= maxDailyLossFraction)
         return Object.freeze({ restarted: false, reason: "risk_limits_still_breached" });
       latched = false;
