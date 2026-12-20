@@ -70,8 +70,7 @@ export function evaluateAiProposal({ proposal, policy } = {}) {
     (!Number.isSafeInteger(proposal.notionalMinor) || proposal.notionalMinor < 0)
   ) {
     reasons.push("invalid_notional");
-  }
-  else if (proposal.proposedAction === "paper-order-proposal" && proposal.notionalMinor === undefined) {
+  } else if (proposal.proposedAction === "paper-order-proposal" && proposal.notionalMinor === undefined) {
     reasons.push("invalid_notional");
   } else if (proposal.notionalMinor > maxNotionalMinor) reasons.push("notional_above_policy");
 
