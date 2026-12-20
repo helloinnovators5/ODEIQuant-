@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  SETTLEMENT_EVIDENCE,\n  validateSettlementEvidence,
+  SETTLEMENT_EVIDENCE,
+  validateSettlementEvidence,
   advanceSettlement,
   listSettlementStates,
   reconcileSettlement,
@@ -63,7 +64,13 @@ describe("OQ-20 treasury and settlement", () => {
     expect(reconcileSettlement({ expectedMinor: 100_000, confirmedMinor: 99_995 }).reconciled).toBe(false);
   });
 
-  it("validates provider, approval and reconciliation evidence before settlement", () => {\n    expect(validateSettlementEvidence({ providerReference: "p-1", confirmedAmountMinor: 100, valueTimestamp: "2026-12-20T12:00:00.000Z", approvalReference: "a-1", reconciliationReference: "r-1" }).valid).toBe(true);\n    expect(validateSettlementEvidence({ providerReference: "p-1", confirmedAmountMinor: -1, valueTimestamp: "bad", approvalReference: "", reconciliationReference: "r-1" }).valid).toBe(false);\n    expect(advanceSettlement({ settlement: { state: "confirmed" }, event: "settled", approval: { scope: "settlement:approve", expiresAtMs: 5_000, approvedBy: "admin-1" }, nowMs: 1_000 }).reasons).toContain("settlement_evidence_missing");\n  });\n\n  it("validates states, amounts and required evidence", () => {
+  it("validates provider, approval and reconciliation evidence before settlement", () => {
+    expect(validateSettlementEvidence({ providerReference: "p-1", confirmedAmountMinor: 100, valueTimestamp: "2026-12-20T12:00:00.000Z", approvalReference: "a-1", reconciliationReference: "r-1" }).valid).toBe(true);
+    expect(validateSettlementEvidence({ providerReference: "p-1", confirmedAmountMinor: -1, valueTimestamp: "bad", approvalReference: "", reconciliationReference: "r-1" }).valid).toBe(false);
+    expect(advanceSettlement({ settlement: { state: "confirmed" }, event: "settled", approval: { scope: "settlement:approve", expiresAtMs: 5_000, approvedBy: "admin-1" }, nowMs: 1_000 }).reasons).toContain("settlement_evidence_missing");
+  });
+
+  it("validates states, amounts and required evidence", () => {
     expect(() => advanceSettlement({ settlement: { state: "lost" }, event: "settled" })).toThrow(/lifecycle/);
     expect(() => reconcileSettlement({ expectedMinor: -1, confirmedMinor: 0 })).toThrow(/non-negative/);
     expect(SETTLEMENT_EVIDENCE).toContain("provider_reference");
