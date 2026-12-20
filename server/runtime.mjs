@@ -226,9 +226,15 @@ export function createServerRuntime({
     // bearer-token API availability. A production server must have PostgreSQL, the
     // trusted-origin/session-security boundary and the composed OIDC authorization-code
     // start/callback adapter before it can receive authenticated browser traffic.
-    const productionBrowserAuthReady =
-      env.NODE_ENV !== "production" || Boolean(sessionSecurity && resolvedOidcLogin);
-    if (!pool || typeof resolvedAuthenticate !== "function" || !productionBrowserAuthReady) {
+    // In production, the browser's opaque session plus the composed OIDC
+    // authorization-code lifecycle is the required authentication path. A
+    // separate bearer-token authenticator is optional and must not be required
+    // for readiness when browser authentication is correctly configured.
+    const authenticationReady =
+      env.NODE_ENV === "production"
+        ? Boolean(sessionSecurity && resolvedOidcLogin)
+        : typeof resolvedAuthenticate === "function" || Boolean(sessionSecurity && resolvedOidcLogin);
+    if (!pool || !authenticationReady) {
       return false;
     }
     try {
