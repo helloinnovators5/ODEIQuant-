@@ -547,3 +547,13 @@ The label is public display metadata, not an authentication or deployment-health
 - These checks verify repository validation, production-build frontend behavior and static analysis. They do not establish a live Vercel deployment, configured production OIDC/KMS/database, tenant isolation in a deployed environment, automatic Vercel environment execution, demo fixture seed/reset, or provider-backed module acceptance.
 - The authoritative module baseline remains **24 total / 12 In Progress / 12 Not Started / 0 Verified built**. No module is promoted by these frontend checks.
 - Current external blocker is unchanged: the Vercel team still has no GitHub Login Connection, linked ODEI Quant project or deployment. The connected Vercel account must be linked before deployment verification can proceed.
+
+
+
+## Emergency-stop recovery validation — PR #256 (20 December 2026)
+
+- PR #256 merged to `main` at `f552cca9d37bd93a4bf00a0a1cd414b629ba901c`.
+- The OQ-18 in-memory emergency-stop latch now validates restart drawdown and daily-loss fractions against finite 0–1 bounds, matching the observation-time validation. Negative and over-range recovery measurements are rejected and cannot clear the latch.
+- Regression tests prove invalid recovery inputs throw while the latch remains engaged.
+- PR-head Vite validation, production-build Chromium browser acceptance, CodeQL and PostgreSQL migration checks all passed on head `14d5aa2e6418e017c99840f1a0298fd55e5a833d`.
+- Post-merge main checks were queued at the time of this checkpoint. This is a targeted fail-closed hardening change only: the latch remains in-memory and is not a durable production kill switch. Module acceptance remains **24 total / 12 In Progress / 12 Not Started / 0 Verified built**.
