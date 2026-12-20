@@ -301,3 +301,10 @@ The live frontend remains not fully accepted. Vercel GitHub connection/project l
 - Chromium acceptance covers desktop navigation/sidebar behavior, a narrow 390px viewport, all 24 module deep links, module identity and heading assertions, return-to-registry navigation, and keyboard operation of Overview tabs (ArrowRight, End, Home).
 - These checks verify frontend behavior against a local production build. They do not substitute for live authenticated deployment, real identity-provider callback/session tests, tenant-isolation acceptance, accessibility audit, provider integrations, or operational module evidence.
 - The MAC Vercel sync execution worker and secure secret resolver, live deployment OIDC/KMS/client-secret composition, and demo fixture seed/reset provider remain outstanding. Existing demo lifecycle controls and Vercel sync approval requests must not be represented as those missing execution capabilities.
+
+
+## Post-merge verification — PR #248 (20 December 2026)
+
+- PR #248 merged at `ea0fb53f4aa29869a888fdec66220153fe86dded`.
+- Post-merge Vite CI `50600871320`, production-build Chromium E2E `50600871325`, and CodeQL `50600871324` all completed successfully.
+- This checkpoint records documentation reconciliation and verification only. It does not change the 24-module acceptance totals or close the live authenticated deployment gates.
