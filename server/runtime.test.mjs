@@ -407,6 +407,26 @@ describe("server runtime wiring", () => {
     expect(ready.status).toBe(200);
   });
 
+
+  it("parses the Vercel project allowlist strictly and deduplicates approved IDs", async () => {
+    await listen({
+      env: {
+        VERCEL_ALLOWED_PROJECT_IDS: " project_preview_01,project_preview_01,project_dev_02 ",
+      },
+    });
+    expect(runtime).toBeDefined();
+    expect(() =>
+      createServerRuntime({
+        env: { VERCEL_ALLOWED_PROJECT_IDS: "project_preview_01,invalid/project" },
+      }),
+    ).toThrow("VERCEL_ALLOWED_PROJECT_IDS contains an invalid project ID.");
+    expect(() =>
+      createServerRuntime({
+        env: { VERCEL_ALLOWED_PROJECT_IDS: "project_preview_01,,project_dev_02" },
+      }),
+    ).toThrow("VERCEL_ALLOWED_PROJECT_IDS contains an invalid project ID.");
+  });
+
   it("validates exact browser origins and rejects wildcard or insecure remote origins", () => {
     expect(() =>
       createServerRuntime({
