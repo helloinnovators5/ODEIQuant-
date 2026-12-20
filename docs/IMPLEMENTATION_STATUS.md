@@ -517,3 +517,12 @@ The label is public display metadata, not an authentication or deployment-health
 - Post-merge main CodeQL run `50600871324`: success.
 - PR #248 reconciled documentation only; it did not change application code, module acceptance status, deployment readiness or provider integrations.
 - Current module evidence count remains **24 total / 12 In Progress / 12 Not Started / 0 Verified built**.
+
+
+## OQ-03 authorization hardening — PR #253 (20 December 2026)
+
+- PR #253 merged to `main` at `953b6dd655ca74d6f210effa9e566df2769c14dd`.
+- Workspace transition planning now fails closed for unknown membership roles. Role assignment rejects unsupported actor/target roles and malformed target-user identifiers (blank, overlong or control-character-containing values). Account-policy validation rejects unknown fields.
+- Regression tests cover the unknown-role, malformed-identity and unsupported-policy cases.
+- PR-level Vite CI, Browser E2E, CodeQL and PostgreSQL control-plane migration tests passed on head `881da8722421f4a32831e82955f8c0ac49fa7014`.
+- Post-merge main checks for Vite CI, Browser E2E, CodeQL and PostgreSQL migration tests were still in progress at the time of this checkpoint. No post-merge pass is claimed until those exact-commit runs finish.
