@@ -72,9 +72,32 @@ describe("OQ-20 treasury and settlement", () => {
   });
 
   it("validates provider, approval and reconciliation evidence before settlement", () => {
-    expect(validateSettlementEvidence({ providerReference: "p-1", confirmedAmountMinor: 100, valueTimestamp: "2026-12-20T12:00:00.000Z", approvalReference: "a-1", reconciliationReference: "r-1" }).valid).toBe(true);
-    expect(validateSettlementEvidence({ providerReference: "p-1", confirmedAmountMinor: -1, valueTimestamp: "bad", approvalReference: "", reconciliationReference: "r-1" }).valid).toBe(false);
-    expect(advanceSettlement({ settlement: { state: "confirmed" }, event: "settled", approval: { scope: "settlement:approve", expiresAtMs: 5_000, approvedBy: "admin-1" }, nowMs: 1_000 }).reasons).toContain("settlement_evidence_missing");
+    expect(
+      validateSettlementEvidence({
+        providerReference: "p-1",
+        confirmedAmountMinor: 100,
+        valueTimestamp: "2026-12-20T12:00:00.000Z",
+        approvalReference: "a-1",
+        reconciliationReference: "r-1",
+      }).valid,
+    ).toBe(true);
+    expect(
+      validateSettlementEvidence({
+        providerReference: "p-1",
+        confirmedAmountMinor: -1,
+        valueTimestamp: "bad",
+        approvalReference: "",
+        reconciliationReference: "r-1",
+      }).valid,
+    ).toBe(false);
+    expect(
+      advanceSettlement({
+        settlement: { state: "confirmed" },
+        event: "settled",
+        approval: { scope: "settlement:approve", expiresAtMs: 5_000, approvedBy: "admin-1" },
+        nowMs: 1_000,
+      }).reasons,
+    ).toContain("settlement_evidence_missing");
   });
 
   it("validates states, amounts and required evidence", () => {
