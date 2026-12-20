@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createServerRuntime } from "./runtime.mjs";
+import { createServerRuntime, parseAllowedVercelTargets } from "./runtime.mjs";
 
 let runtime;
 let baseUrl;
@@ -408,24 +408,20 @@ describe("server runtime wiring", () => {
   });
 
 
-  it("parses the Vercel project allowlist strictly and deduplicates approved IDs", async () => {
-    await listen({
-      env: {
-        VERCEL_ALLOWED_PROJECT_IDS: " project_preview_01,project_preview_01,project_dev_02 ",
-      },
-    });
-    expect(runtime).toBeDefined();
-    expect(() =>
-      createServerRuntime({
-        env: { VERCEL_ALLOWED_PROJECT_IDS: "project_preview_01,invalid/project" },
-      }),
-    ).toThrow("VERCEL_ALLOWED_PROJECT_IDS contains an invalid project ID.");
-    expect(() =>
-      createServerRuntime({
-        env: { VERCEL_ALLOWED_PROJECT_IDS: "project_preview_01,,project_dev_02" },
-      }),
-    ).toThrow("VERCEL_ALLOWED_PROJECT_IDS contains an invalid project ID.");
+  it("parses the Vercel project allowlist strictly and deduplicates approved IDs", () => {
+    expect(
+      parseAllowedVercelTargets(" project_preview_01,project_preview_01,project_dev_02 "),
+    ).toEqual(["project_preview_01", "project_dev_02"]);
+    expect(parseAllowedVercelTargets("")).toEqual([]);
+    expect(parseAllowedVercelTargets("   ")).toEqual([]);
+    expect(() => parseAllowedVercelTargets("project_preview_01,invalid/project")).toThrow(
+      "VERCEL_ALLOWED_PROJECT_IDS contains an invalid project ID.",
+    );
+    expect(() => parseAllowedVercelTargets("project_preview_01,,project_dev_02")).toThrow(
+      "VERCEL_ALLOWED_PROJECT_IDS contains an invalid project ID.",
+    );
   });
+
 
   it("validates exact browser origins and rejects wildcard or insecure remote origins", () => {
     expect(() =>
