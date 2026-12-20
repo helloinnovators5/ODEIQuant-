@@ -313,6 +313,30 @@ describe("server runtime wiring", () => {
     expect(await ready.json()).toEqual({ status: "not_ready" });
   });
 
+  it("marks production ready when browser OIDC is composed without a separate bearer authenticator", async () => {
+    const oidcLogin = {
+      beginLogin: vi.fn(async () => ({})),
+      callback: { handle: vi.fn(async () => ({ status: 401 })) },
+      authorizationOrigins: ["https://identity.example.test"],
+      redirectUri: "https://admin.odeiquant.example/v1/auth/oidc/callback",
+    };
+    await listen({
+      env: {
+        NODE_ENV: "production",
+        DATABASE_URL: "postgres://odei:server-only-secret@127.0.0.1:5432/odei",
+        ADMIN_ALLOWED_ORIGINS: "https://admin.odeiquant.example",
+      },
+      PoolClass: FakePool,
+      oidcLoginFactory: () => oidcLogin,
+    });
+
+    // Browser OIDC is the production identity path; no bearer-token OIDC
+    // issuer/JWKS configuration is required for this browser-only deployment.
+    const ready = await fetch(`${baseUrl}/v1/ready`);
+    expect(ready.status).toBe(200);
+    expect(await ready.json()).toEqual({ status: "ready" });
+  });
+
   it("requires an explicitly injected OIDC login adapter to have database-backed browser session security", () => {
     expect(() =>
       createServerRuntime({
