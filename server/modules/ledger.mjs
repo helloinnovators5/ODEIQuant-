@@ -128,3 +128,61 @@ export function assertBalancedJournal({ entries } = {}) {
     entryCount: entries.length,
   });
 }
+
+
+/**
+ * Build a trial balance from append-only journal entries. BigInt is used for
+ * aggregation and every account total is checked before returning minor units.
+ */
+export function calculateTrialBalance({ entries } = {}) {
+  if (!Array.isArray(entries)) throw new TypeError("entries must be an array.");
+  const accounts = new Map();
+  let debitTotal = 0n;
+  let creditTotal = 0n;
+  for (const entry of entries) {
+    if (!entry || !Array.isArray(entry.postings) || entry.postings.length < 2) {
+      throw new TypeError("Every journal entry must contain at least two postings.");
+    }
+    let entryNet = 0n;
+    for (const posting of entry.postings) {
+      if (
+        typeof posting?.account !== "string" ||
+        !/^[A-Za-z0-9][A-Za-z0-9.:-]{1,63}$/.test(posting.account) ||
+        !Number.isSafeInteger(posting.amountMinor) ||
+        posting.amountMinor === 0
+      ) throw new TypeError("Every trial-balance posting must have a valid account and non-zero safe amount.");
+      const amount = BigInt(posting.amountMinor);
+      entryNet += amount;
+      if (amount > 0n) debitTotal += amount;
+      else creditTotal -= amount;
+      accounts.set(posting.account, (accounts.get(posting.account) ?? 0n) + amount);
+    }
+    if (entryNet !== 0n) {
+      return Object.freeze({
+        balanced: false,
+        reason: "journal_entry_unbalanced",
+        entryId: entry.entryId ?? null,
+        accounts: Object.freeze([]),
+        debitTotalMinor: safeMinorTotal(debitTotal, "Trial balance debit total"),
+        creditTotalMinor: safeMinorTotal(creditTotal, "Trial balance credit total"),
+      });
+    }
+  }
+  const accountBalances = [...accounts.entries()]
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([account, balance]) => Object.freeze({
+      account,
+      balanceMinor: safeMinorTotal(balance, `Account ${account} balance`),
+    }));
+  const debitMinor = safeMinorTotal(debitTotal, "Trial balance debit total");
+  const creditMinor = safeMinorTotal(creditTotal, "Trial balance credit total");
+  return Object.freeze({
+    balanced: debitMinor === creditMinor,
+    reason: debitMinor === creditMinor ? null : "trial_balance_unbalanced",
+    entryId: null,
+    debitTotalMinor: debitMinor,
+    creditTotalMinor: creditMinor,
+    accounts: Object.freeze(accountBalances),
+    entryCount: entries.length,
+  });
+}
