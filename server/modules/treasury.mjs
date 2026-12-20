@@ -90,7 +90,7 @@ export function validateSettlementEvidence(evidence) {
       typeof value !== "string" ||
       value.trim().length === 0 ||
       value.length > 256 ||
-      /[\\x00-\\x1f\\x7f]/.test(value)
+      [...value].some((character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127)
     )
       reasons.push(`${field}_invalid`);
   }
