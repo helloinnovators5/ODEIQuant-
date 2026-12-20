@@ -137,7 +137,7 @@ describe("OQ-03 approval separation and expiry", () => {
   it("rejects malformed identities and timestamps", () => {
     expect(() =>
       evaluateAdministrativeApproval({
-        requesterId: "bad\\nuser",
+        requesterId: `bad${String.fromCharCode(10)}user`,
         approverId: "admin-2",
         scope: "x",
         expiresAtMs: 2,
