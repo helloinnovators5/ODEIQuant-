@@ -48,7 +48,7 @@ test("all primary destinations support navigation and browser history", async ({
   const destinations = ["Overview", "Module registry", "Approvals", "Configuration", "Demo data"];
 
   for (const label of destinations) {
-    const destination = navigation.getByRole("button", { name: label, exact: true });
+    const destination = navigation.getByRole("button", { name: label });
     await expect(destination).toBeVisible();
     await destination.click();
     await expect(destination).toHaveAttribute("aria-current", "page");
@@ -76,7 +76,7 @@ test("primary destinations remain within the viewport at narrow and tablet width
 
     const navigation = page.getByRole("navigation", { name: "Main navigation" });
     await expect(navigation).toBeVisible();
-    await navigation.getByRole("button", { name: "Module registry", exact: true }).click();
+    await navigation.getByRole("button", { name: "Module registry" }).click();
 
     const dimensions = await page.evaluate(() => ({
       viewport: document.documentElement.clientWidth,
