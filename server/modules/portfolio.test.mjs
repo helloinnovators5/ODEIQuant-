@@ -100,7 +100,8 @@ describe("OQ-17 portfolio concentration", () => {
   });
 
   it("rejects missing prices rather than hiding unpriced exposure", () => {
-    expect(() => calculatePortfolioConcentration({ positions, pricesMinor: { AAPL: 1_200 } }))
-      .toThrow(/price is required/);
+    expect(() => calculatePortfolioConcentration({ positions, pricesMinor: { AAPL: 1_200 } })).toThrow(
+      /price is required/,
+    );
   });
 });
