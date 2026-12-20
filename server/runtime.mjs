@@ -15,6 +15,21 @@ import { createPostgresTenantWorkspaceResolver } from "./adapters/postgres-tenan
 import { attachCoreRequestContext } from "./modules/core-context.mjs";
 import { createMongoRuntime } from "./adapters/mongodb-runtime.mjs";
 
+function parseAllowedVercelTargets(value = "") {
+  if (typeof value !== "string") {
+    throw new Error("VERCEL_ALLOWED_PROJECT_IDS must be a comma-separated project ID list.");
+  }
+  if (value.trim() === "") return [];
+
+  const targets = value.split(",").map((target) => target.trim());
+  if (
+    targets.some((target) => !/^[A-Za-z0-9_-]{1,160}$/.test(target))
+  ) {
+    throw new Error("VERCEL_ALLOWED_PROJECT_IDS contains an invalid project ID.");
+  }
+  return [...new Set(targets)];
+}
+
 function parseAllowedOrigins(value = "") {
   if (typeof value !== "string")
     throw new Error("ADMIN_ALLOWED_ORIGINS must be a comma-separated origin list.");
@@ -66,10 +81,9 @@ export function createServerRuntime({
   oidcLoginFactory,
 } = {}) {
   const allowedOrigins = parseAllowedOrigins(env.ADMIN_ALLOWED_ORIGINS ?? "");
-  const allowedVercelTargets = (env.VERCEL_ALLOWED_PROJECT_IDS ?? "")
-    .split(",")
-    .map((target) => target.trim())
-    .filter((target) => /^[A-Za-z0-9_-]{1,160}$/.test(target));
+  const allowedVercelTargets = parseAllowedVercelTargets(
+    env.VERCEL_ALLOWED_PROJECT_IDS ?? "",
+  );
   const pool = env.DATABASE_URL ? createPostgresPool({ env, PoolClass }) : null;
   const mongoConfigured = typeof env.MONGODB_URI === "string" && env.MONGODB_URI.trim().length > 0;
   if (mongoConfigured && typeof MongoClientClass !== "function") {
