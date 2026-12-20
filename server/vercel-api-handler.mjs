@@ -16,7 +16,7 @@ export function createVercelApiHandler({ server } = {}) {
       typeof requestTarget !== "string" ||
       !requestTarget.startsWith("/") ||
       requestTarget.startsWith("//") ||
-      /[\\u0000-\\u0020\\u007f#]/.test(requestTarget)
+      /[\u0000-\u0020\u007f#]/.test(requestTarget)
     ) {
       response.writeHead(400, { "Cache-Control": "no-store" });
       response.end();
