@@ -128,7 +128,7 @@ export function evaluateAdministrativeApproval({
       typeof value !== "string" ||
       value.trim().length === 0 ||
       value.length > 200 ||
-      /[\\x00-\\x1f\\x7f]/.test(value)
+      [...value].some((character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127)
     ) {
       throw new TypeError(`${label} must be a valid bounded identifier.`);
     }
