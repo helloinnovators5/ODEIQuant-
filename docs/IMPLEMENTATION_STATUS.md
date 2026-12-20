@@ -536,3 +536,14 @@ The label is public display metadata, not an authentication or deployment-health
 - Post-merge main Vite CI `50604196882`, Browser E2E `50604196947`, and CodeQL `50604196933` were queued at this documentation checkpoint; do not claim those exact-main checks passed until verified.
 - This is unauthenticated production-build frontend acceptance only. It does not verify deployed OIDC/session behavior, tenant isolation, MAC execution, Vercel sync, demo fixture seed/reset, provider acceptance, or live trading.
 - The 24-module acceptance baseline remains 24 total / 12 In Progress / 12 Not Started / 0 Verified built. Live authenticated deployment remains blocked by the missing Vercel GitHub Login Connection and approved production-only OIDC/KMS/database dependencies.
+
+
+## Reconciled main validation — 20 December 2026
+
+- Current main documentation checkpoint: `a25cc003208287ea2df65012d3fa781d74dd12c9` (`docs: record PR 254 browser acceptance`).
+- The exact main commit's Vite CI run `50604221960`, production-build Chromium Browser E2E run `50604221998`, and CodeQL run `50604221950` all completed successfully.
+- PR #253 post-merge Vite CI run `50603408073` and PostgreSQL control-plane migration run `50603408040` passed. Its intermediate post-merge Browser E2E and CodeQL runs were cancelled when subsequent main commits superseded that revision; PR-head checks had passed, and the newer exact-main checks above passed.
+- PR #254's corrected PR-head Vite CI `50604084517`, Chromium Browser E2E `50604084506`, and CodeQL `50604084510` all passed before merge. The later main commit above also passed all three workflows.
+- These checks verify repository validation, production-build frontend behavior and static analysis. They do not establish a live Vercel deployment, configured production OIDC/KMS/database, tenant isolation in a deployed environment, automatic Vercel environment execution, demo fixture seed/reset, or provider-backed module acceptance.
+- The authoritative module baseline remains **24 total / 12 In Progress / 12 Not Started / 0 Verified built**. No module is promoted by these frontend checks.
+- Current external blocker is unchanged: the Vercel team still has no GitHub Login Connection, linked ODEI Quant project or deployment. The connected Vercel account must be linked before deployment verification can proceed.
