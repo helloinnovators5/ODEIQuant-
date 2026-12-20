@@ -39,20 +39,13 @@ test("narrow viewport keeps the navigation usable without horizontal page overfl
   expect(dimensions.document).toBeLessThanOrEqual(dimensions.viewport);
 });
 
-
 test("all primary destinations support navigation and browser history", async ({ page }) => {
   const pageErrors = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
 
   await page.goto("/");
   const navigation = page.getByRole("navigation", { name: "Main navigation" });
-  const destinations = [
-    "Overview",
-    "Module registry",
-    "Approvals",
-    "Configuration",
-    "Demo data",
-  ];
+  const destinations = ["Overview", "Module registry", "Approvals", "Configuration", "Demo data"];
 
   for (const label of destinations) {
     const destination = navigation.getByRole("button", { name: label, exact: true });
@@ -89,8 +82,6 @@ test("primary destinations remain within the viewport at narrow and tablet width
       viewport: document.documentElement.clientWidth,
       document: document.documentElement.scrollWidth,
     }));
-    expect(dimensions.document, `horizontal overflow at ${width}px`).toBeLessThanOrEqual(
-      dimensions.viewport,
-    );
+    expect(dimensions.document, `horizontal overflow at ${width}px`).toBeLessThanOrEqual(dimensions.viewport);
   }
 });
