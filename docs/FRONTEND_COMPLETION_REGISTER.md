@@ -339,3 +339,12 @@ The live frontend remains not fully accepted. Vercel GitHub connection/project l
 - These checks verify repository validation, production-build frontend behavior and static analysis. They do not establish a live Vercel deployment, configured production OIDC/KMS/database, tenant isolation in a deployed environment, automatic Vercel environment execution, demo fixture seed/reset, or provider-backed module acceptance.
 - The authoritative module baseline remains **24 total / 12 In Progress / 12 Not Started / 0 Verified built**. No module is promoted by these frontend checks.
 - Current external blocker is unchanged: the Vercel team still has no GitHub Login Connection, linked ODEI Quant project or deployment. The connected Vercel account must be linked before deployment verification can proceed.
+
+
+
+## Whole-ecosystem audit checkpoint — 20 December 2026
+
+- Added [Whole Ecosystem Global Research and Remediation](WHOLE_ECOSYSTEM_GLOBAL_RESEARCH_AND_REMEDIATION.md), consolidating architecture, global standards, open-source benchmarks, implementation evidence, external blockers and prioritized acceptance gates.
+- PR #256's emergency-stop recovery validation is merged. Its PR-head Vite validation, Chromium browser acceptance, CodeQL and PostgreSQL migration checks passed; the post-merge main checks were queued at this checkpoint.
+- The latest inspected Vercel account context still returns zero ODEI Quant projects and zero deployment records. A live authenticated deployment therefore remains unverified and externally blocked pending the GitHub/Vercel connection and approved production infrastructure.
+- No module acceptance status changes: **24 total / 12 In Progress / 12 Not Started / 0 Verified built**. Browser tests and deterministic engines do not establish provider-backed or deployed module acceptance.
