@@ -97,12 +97,21 @@ Research and production execution should remain separate. A strategy can graduat
 | Freqtrade | Crypto strategy/dry-run comparison | GPL-3.0; no wholesale embedding without legal review |
 | Hummingbot | Market-making and connector workflows | Isolated service candidate; Apache-2.0 |
 | CCXT | Exchange API abstraction | Connector candidate; per-venue certification still required |
+| VT Connect | VT Markets institutional FIX API and multi-asset liquidity connectivity | Broker integration candidate; distinguish institutional onboarding from retail account API access |
 | TradingAgents | Multi-agent financial research patterns | Advisory research only; no direct order authority |
 | ai-hedge-fund / FinRobot / RD-Agent | Research diversity and hypothesis generation | Evaluate source, licence, model/data rights and reproducibility before adoption |
 
 The repository's existing `OPEN_SOURCE_TRADING_STACK_ASSESSMENT.md` remains the detailed licence and project inventory. Re-check licences at the exact commit before adopting any dependency. GitHub SPDX metadata alone is not a complete legal review.
 
-### 3.3 Standards and operational guidance
+### 3.3 VT Markets institutional connectivity
+
+VT Markets' institutional arm, VT Connect, publicly describes FIX API connectivity, multi-asset liquidity and integration for institutional firms. This is a credible route to investigate for ODEI Quant's broker programme, but it is not proof that an ordinary VT Markets retail account exposes the same API or execution permissions. Before implementation, obtain written confirmation of the contracting legal entity, jurisdiction, eligible account types, FIX/API specifications, sandbox availability, market-data rights, symbols, order types, margin/financing, execution model, rate limits, session recovery, reporting, fees and support SLAs. Keep the adapter isolated and subject to the independent OQ-18 risk gate and OQ-15 durable OMS.
+
+### 3.4 Solana post-quantum status (20 December 2026)
+
+Solana Foundation updates published in December 2026 describe an accelerated target of February 2027 for post-quantum asset security and consensus protection. The announced direction includes opt-in ML-DSA-44 transaction signing through a new transaction format, with wallet, SDK, indexer and infrastructure support still required. The Foundation's updates are roadmap statements, not evidence that network-wide mainnet migration is complete on this audit date. ODEI Quant should track the relevant SIMDs, client releases, wallet/custody support and mainnet activation evidence; test on appropriate networks before production use. Do not assume an existing Ed25519 wallet or imported key can be transparently upgraded without a defined recovery/migration path.
+
+### 3.5 Standards and operational guidance
 
 - NIST's finalized PQC baseline includes FIPS 203 ML-KEM, FIPS 204 ML-DSA and FIPS 205 SLH-DSA. Start with cryptographic inventory and migration planning; do not equate a library dependency with end-to-end quantum resistance.
 - Vercel encrypts environment-variable values at rest and separates values by environment. Secret values are write-only after saving; changing a variable affects future deployments, so deployment verification is part of the sync workflow.
@@ -226,6 +235,10 @@ A release is not production-operational until all applicable gates pass:
 
 - NIST Post-Quantum Cryptography project: https://csrc.nist.gov/Projects/Post-Quantum-Cryptography
 - NIST FIPS 203/204/205 announcement: https://www.nist.gov/news-events/news/2024/08/nist-releases-first-3-finalized-post-quantum-encryption-standards
+- NIST IR 8547 (final, October 2026): https://csrc.nist.gov/pubs/ir/8547/final
+- Solana Foundation December 17, 2026 PQ roadmap update: https://solana.com/news/solana-accelerates-post-quantum-roadmap-to-february-including-consensus
+- Solana post-quantum transaction signing: https://solana.com/upgrades/post-quantum-transaction-signing
+- VT Connect institutional FIX/API connectivity: https://connect.vtmarkets.com/
 - Vercel environment variables: https://vercel.com/docs/environment-variables
 - Vercel environment management: https://vercel.com/docs/environment-variables/managing-environment-variables
 - Vercel deployment environments: https://vercel.com/docs/deployments/environments
