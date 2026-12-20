@@ -495,3 +495,14 @@ The label is public display metadata, not an authentication or deployment-health
 - Production OIDC/KMS/client-secret composition, Vercel account GitHub connection and linked project, tenant/workspace isolation against real identities, MAC Vercel sync worker/secret resolver, synthetic demo fixture seed/reset, connected provider acceptance, and production smoke/security/accessibility/performance/rollback remain outstanding. No live deployment is claimed. Live broker execution remains disabled until its separate qualification and release gates pass.
 - PR-level check evidence: PR #244 Browser E2E [50599547554](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/50599547554), Vite CI [50599547493](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/50599547493), CodeQL [50599547459](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/50599547459); PR #245 Browser E2E [50599716366](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/50599716366), Vite CI [50599716324](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/50599716324), CodeQL [50599716322](https://github.com/helloinnovators5/ODEIQuant-/actions/runs/50599716322).
 - PR #245 post-merge main workflows are pending at the time this checkpoint is drafted and must be reconciled after completion.
+
+
+## Verified repository checkpoint — 20 December 2026
+
+- Main commit: `cbc7602640bfe3d143b0330d05583b2507e3d1bc` (PR #247).
+- Post-merge GitHub Actions checks on this exact main commit: production-build Chromium browser acceptance (`chromium`), repository validation (`validate`) and TypeScript/JavaScript CodeQL analysis all completed successfully.
+- The Chromium suite now starts the Vite production build and serves it with `vite preview` at `http://127.0.0.1:4173`; it does not use the Vite development server for acceptance.
+- The browser suite covers desktop navigation, sidebar interaction, a 390px viewport, all OQ-01–OQ-24 module deep links, module identity/headings, return navigation, and keyboard navigation across Overview tabs.
+- This is frontend/build acceptance evidence only. It does not prove a live OIDC issuer, production KMS/client-secret integration, deployed tenant isolation, Vercel environment mutation, fixture seeding/reset, durable MongoDB workflows, or live broker execution.
+- Module acceptance remains **24 total / 12 In progress / 12 Not started / 0 Verified built** until each module has its complete six-category acceptance evidence. Do not infer module completion from browser coverage.
+
