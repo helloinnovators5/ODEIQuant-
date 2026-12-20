@@ -473,3 +473,15 @@ Full device/browser and WCAG acceptance remains outstanding. This change does no
 PR #237 (`4167654e0c3fce2b9faa3cc38bf2d98ee6d217e0`) replaces the hard-coded DEVELOPMENT badge with a validated environment label. PR #238 (`1fa8a1402d759503594a4ed1b25f46bc8436894a`) maps Vercel's built-in `VERCEL_ENV` into the public Vite environment value at build time, retaining `VITE_APP_ENV` as a fallback outside Vercel. Both PRs passed Vite CI and CodeQL. Post-merge main checks for PR #238 are still running at this checkpoint.
 
 The label is public display metadata, not an authentication or deployment-health assertion. Vercel still has no linked ODEI project or deployment, and live authenticated provider acceptance remains outstanding.
+
+
+## Continuation checkpoint — main ab103300c7e1900574b21e57981ea8abc246ea27
+
+- Current main was re-inspected against the repository at this commit. The Vite CI, PostgreSQL control-plane migration tests, and CodeQL workflows for this exact push commit all completed successfully.
+- The connected Vercel team `helloinnovators5-9220` still reports zero Git origin connections and zero linked projects. A fresh project search returned zero ODEI projects, and the deployment list returned zero deployment records. This is an account/deployment blocker, not a CI failure.
+- The Vercel function entrypoint `api/[...path].mjs` still composes `createServerRuntime()` without injecting `createAdminOidcRuntimeLogin`. The OIDC factory requires approved server-side KMS encrypt/decrypt and confidential-client secret-provider capabilities, plus exact issuer/client/endpoint/origin/MFA configuration. These must not be guessed or moved into public Vite variables. Readiness must remain fail-closed until the trusted composition is configured.
+- The last authoritative module acceptance register remains **24 total; 12 In Progress; 12 Not Started; 0 Verified built**. No module status is promoted by this checkpoint. Deterministic calculations, UI coverage and CI success are not substitutes for provider-backed and deployed acceptance evidence.
+- MAC Vercel sync execution/secret resolver, synthetic demo fixture seed/reset, real OIDC/browser and tenant-isolation acceptance, provider-backed acceptance for each applicable module, and deployment smoke/security/accessibility/performance/rollback evidence remain open. Live trading remains disabled pending its separate qualification and authorization gates.
+- No open pull requests were returned by the repository's current open-PR search at this checkpoint.
+
+**Next execution:** reconnect GitHub in Vercel Account Settings → Login Connections and authorize `helloinnovators5/ODEIQuant-`; then re-check the team context, create/link the Vercel project, deploy a preview, inject the approved server-only production dependencies, and run the real-browser and provider acceptance gates. Do not claim a live deployment before those steps are evidenced.
