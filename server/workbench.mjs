@@ -704,6 +704,13 @@ const WORKBENCH = Object.freeze({
           expiresAtMs: WORKBENCH_NOW_MS + integerParam(params, "approvalMinutes", 15) * 60_000,
           approvedBy: "workbench-approver",
         },
+        evidence: {
+          providerReference: "workbench-provider-confirmation",
+          confirmedAmountMinor: integerParam(params, "confirmedMinor", 1_249_800),
+          valueTimestamp: "2026-12-20T12:00:00.000Z",
+          approvalReference: "workbench-approval-1",
+          reconciliationReference: "workbench-reconciliation-1",
+        },
         nowMs: WORKBENCH_NOW_MS,
       });
       const reconciliation = reconcileSettlement({
