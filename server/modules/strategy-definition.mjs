@@ -105,7 +105,11 @@ export function validateStrategyDefinition(input) {
   if (!input.risk || typeof input.risk !== "object" || Array.isArray(input.risk)) {
     throw new TypeError("Explicit strategy risk constraints are required.");
   }
-  assertOnlyKeys(input.risk, ["maxPositionFraction", "stopLossFraction", "takeProfitFraction"], "Strategy risk");
+  assertOnlyKeys(
+    input.risk,
+    ["maxPositionFraction", "stopLossFraction", "takeProfitFraction"],
+    "Strategy risk",
+  );
   const maxPositionFraction = input.risk.maxPositionFraction;
   const stopLossFraction = input.risk.stopLossFraction;
   const takeProfitFraction = input.risk.takeProfitFraction;
