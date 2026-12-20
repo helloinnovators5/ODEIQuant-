@@ -76,7 +76,6 @@ describe("OQ-04 compliance and governance", () => {
   });
 });
 
-
 import { validateGovernanceDecision } from "./compliance.mjs";
 
 describe("OQ-04 governance decision evidence", () => {
@@ -100,18 +99,22 @@ describe("OQ-04 governance decision evidence", () => {
       reviewerSignoff: { reviewerId: "operator-1", signedAt: "2026-12-20T12:05:00.000Z" },
     });
     expect(invalid.valid).toBe(false);
-    expect(invalid.violations).toEqual(expect.arrayContaining([
-      "policy_version_invalid", "evidence_reference_invalid", "independent_reviewer_required",
-    ]));
+    expect(invalid.violations).toEqual(
+      expect.arrayContaining([
+        "policy_version_invalid",
+        "evidence_reference_invalid",
+        "independent_reviewer_required",
+      ]),
+    );
   });
 
   it("rejects invalid timestamps and malformed reviewer records", () => {
-    expect(validateGovernanceDecision({
-      ...validDecision,
-      decisionTimestamp: "yesterday",
-      reviewerSignoff: null,
-    }).violations).toEqual(expect.arrayContaining([
-      "decision_timestamp_invalid", "reviewer_signoff_missing",
-    ]));
+    expect(
+      validateGovernanceDecision({
+        ...validDecision,
+        decisionTimestamp: "yesterday",
+        reviewerSignoff: null,
+      }).violations,
+    ).toEqual(expect.arrayContaining(["decision_timestamp_invalid", "reviewer_signoff_missing"]));
   });
 });
