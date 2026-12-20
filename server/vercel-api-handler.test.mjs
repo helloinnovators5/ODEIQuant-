@@ -50,6 +50,23 @@ describe("Vercel Node API adapter", () => {
     expect(server.emit).toHaveBeenCalledWith("request", request, response);
   });
 
+  it.each([
+    "https://attacker.example/v1/health",
+    "//attacker.example/v1/health",
+    "/v1/health#fragment",
+    "/v1/health\\nX-Injected: yes",
+  ])("rejects non-origin-form or ambiguous request targets: %s", (url) => {
+    const server = { emit: vi.fn() };
+    const handler = createVercelApiHandler({ server });
+    const response = responseDouble();
+
+    handler({ url }, response);
+
+    expect(server.emit).not.toHaveBeenCalled();
+    expect(response.writeHead).toHaveBeenCalledWith(400, { "Cache-Control": "no-store" });
+    expect(response.end).toHaveBeenCalledOnce();
+  });
+
   it("rejects paths outside the API namespace", () => {
     const server = { emit: vi.fn() };
     const handler = createVercelApiHandler({ server });
