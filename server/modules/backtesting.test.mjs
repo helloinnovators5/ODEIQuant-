@@ -77,14 +77,14 @@ describe("OQ-13 deterministic signal backtesting", () => {
         throw new Error("untrusted return getter executed");
       },
     });
-    expect(() => runSignalBacktest({
-      periodReturns: unsafeReturns,
-      targetPositions: [0],
-    })).toThrow(/accessors/);
-    expect(getterCalled).toBe(false);
     expect(() =>
-      runSignalBacktest({ periodReturns: Array(1), targetPositions: [0] }),
-    ).toThrow(/sparse/);
+      runSignalBacktest({
+        periodReturns: unsafeReturns,
+        targetPositions: [0],
+      }),
+    ).toThrow(/accessors/);
+    expect(getterCalled).toBe(false);
+    expect(() => runSignalBacktest({ periodReturns: Array(1), targetPositions: [0] })).toThrow(/sparse/);
   });
 
   it("validates lengths, finite values, exposures, costs and non-positive equity paths", () => {
