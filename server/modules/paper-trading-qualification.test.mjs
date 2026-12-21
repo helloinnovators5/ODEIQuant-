@@ -66,7 +66,9 @@ describe("OQ-13/OQ-14 live-release qualification gate", () => {
         throw new Error("paper session getter executed");
       },
     });
-    expect(() => evaluatePaperTradingQualification({ walkForward, paperSessions: unsafe })).toThrow(/accessors/);
+    expect(() => evaluatePaperTradingQualification({ walkForward, paperSessions: unsafe })).toThrow(
+      /accessors/,
+    );
     expect(getterCalled).toBe(false);
   });
 
@@ -80,19 +82,21 @@ describe("OQ-13/OQ-14 live-release qualification gate", () => {
         throw new Error("approval getter executed");
       },
     });
-    expect(() => evaluatePaperTradingQualification({
-      walkForward,
-      paperSessions: sessions(),
-      liveRequest: {
-        phrase: "go live",
-        actorId: "admin-1",
-        mfaVerified: true,
-        approvalIds,
-        riskPolicyVersion: "risk-v1",
-        scopedLiveCredentialsReady: true,
-        liveKillSwitchTestPassed: true,
-      },
-    })).toThrow(/accessors/);
+    expect(() =>
+      evaluatePaperTradingQualification({
+        walkForward,
+        paperSessions: sessions(),
+        liveRequest: {
+          phrase: "go live",
+          actorId: "admin-1",
+          mfaVerified: true,
+          approvalIds,
+          riskPolicyVersion: "risk-v1",
+          scopedLiveCredentialsReady: true,
+          liveKillSwitchTestPassed: true,
+        },
+      }),
+    ).toThrow(/accessors/);
     expect(getterCalled).toBe(false);
   });
 
