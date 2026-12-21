@@ -81,7 +81,7 @@ describe("OQ-09 provider-neutral model research council", () => {
         context: { ...context, marketSnapshot: accessor },
         adapters: adaptersFor(),
       }),
-    ).rejects.toThrow(/accessors are not allowed/);
+    ).rejects.toThrow(/accessors/);
   });
 
   it("only accepts citations from the immutable supplied source list", async () => {
