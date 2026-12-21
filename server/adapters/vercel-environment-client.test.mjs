@@ -25,9 +25,7 @@ describe("Vercel environment-variable API client", () => {
     ).resolves.toEqual({ id: "icfg_123" });
 
     const [url, options] = fetchImpl.mock.calls[0];
-    expect(String(url)).toBe(
-      "https://api.vercel.com/v10/projects/prj_123/env?upsert=true&teamId=team_123",
-    );
+    expect(String(url)).toBe("https://api.vercel.com/v10/projects/prj_123/env?upsert=true&teamId=team_123");
     expect(options.method).toBe("POST");
     expect(options.redirect).toBe("error");
     expect(options.cache).toBe("no-store");
@@ -89,18 +87,17 @@ describe("Vercel environment-variable API client", () => {
   });
 
   it("rejects ambiguous team scope and missing credentials at construction", () => {
-    expect(
-      () =>
-        createVercelEnvironmentVariableClient({
-          token: "token",
-          teamId: "team_1",
-          slug: "team",
-          fetchImpl: vi.fn(),
-        }),
+    expect(() =>
+      createVercelEnvironmentVariableClient({
+        token: "token",
+        teamId: "team_1",
+        slug: "team",
+        fetchImpl: vi.fn(),
+      }),
     ).toThrow(/either a Vercel team ID or team slug/);
-    expect(
-      () => createVercelEnvironmentVariableClient({ token: "", fetchImpl: vi.fn() }),
-    ).toThrow(/access token/);
+    expect(() => createVercelEnvironmentVariableClient({ token: "", fetchImpl: vi.fn() })).toThrow(
+      /access token/,
+    );
   });
 
   it("does not expose provider response bodies or transport errors", async () => {
