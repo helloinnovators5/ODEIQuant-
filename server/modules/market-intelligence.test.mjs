@@ -105,7 +105,15 @@ describe("OQ-06 attributed intelligence and calendar normalization", () => {
     });
     expect(() => normalizeAttributedNewsItem(unsafeNews)).toThrow(/accessors/);
     expect(getterCalled).toBe(false);
-    expect(() => normalizeEconomicCalendarEvent(Object.defineProperty({}, "provider", { get() { getterCalled = true; } }))).toThrow(/accessors/);
+    expect(() =>
+      normalizeEconomicCalendarEvent(
+        Object.defineProperty({}, "provider", {
+          get() {
+            getterCalled = true;
+          },
+        }),
+      ),
+    ).toThrow(/accessors/);
     expect(getterCalled).toBe(false);
   });
 
