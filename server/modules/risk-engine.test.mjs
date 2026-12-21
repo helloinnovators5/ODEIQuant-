@@ -46,6 +46,20 @@ describe("OQ-18 independent fail-closed risk evaluation", () => {
       ]),
     );
   });
+  it("rejects accessor-backed risk proposals without executing getters", () => {
+    let getterCalled = false;
+    const unsafe = { ...base };
+    Object.defineProperty(unsafe, "proposedExposure", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        throw new Error("untrusted risk getter executed");
+      },
+    });
+    expect(() => evaluateRiskProposal(unsafe)).toThrow(/accessors/);
+    expect(getterCalled).toBe(false);
+  });
+
   it("fails closed on missing or invalid controls", () => {
     const { killSwitchActive, ...missingSwitch } = base;
     expect(() => evaluateRiskProposal(missingSwitch)).toThrow(/explicitly boolean/);
@@ -126,6 +140,31 @@ describe("OQ-18 autonomous emergency risk gate", () => {
       latch.restart({ manualConfirmation: true, drawdown: 0.02, dailyLossFraction: 0.01 }).restarted,
     ).toBe(true);
   });
+  it("rejects accessor-backed emergency-stop policy and observation inputs", () => {
+    let getterCalled = false;
+    const unsafePolicy = {};
+    Object.defineProperty(unsafePolicy, "maxDrawdown", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        throw new Error("untrusted policy getter executed");
+      },
+    });
+    expect(() => evaluateAutonomousRiskGate({ ...autonomous, policy: unsafePolicy })).toThrow(/accessors/);
+    expect(getterCalled).toBe(false);
+    const latch = createEmergencyStopLatch();
+    const unsafeObservation = {};
+    Object.defineProperty(unsafeObservation, "drawdown", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        throw new Error("untrusted observation getter executed");
+      },
+    });
+    expect(() => latch.observe(unsafeObservation)).toThrow(/accessors/);
+    expect(getterCalled).toBe(false);
+  });
+
   it("prevents weakening the hard upper bounds", () => {
     expect(() => evaluateAutonomousRiskGate({ ...autonomous, policy: { maxDrawdown: 0.2 } })).toThrow(
       /may not exceed/,
