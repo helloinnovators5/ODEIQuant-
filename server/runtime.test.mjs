@@ -409,6 +409,7 @@ describe("server runtime wiring", () => {
     expect(await runtime.simulatedOrders).toBe(mongo.simulatedOrders);
     expect(await runtime.portfolioSnapshots).toBe(mongo.portfolioSnapshots);
     expect(await runtime.ledger).toBe(mongo.ledger);
+    expect(await runtime.settlements).toBe(mongo.settlements);
     expect(collections.has("execution_idempotency")).toBe(true);
     expect(collections.has("research_experiments")).toBe(true);
     expect(collections.has("webhook_replay")).toBe(true);
