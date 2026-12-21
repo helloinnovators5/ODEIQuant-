@@ -62,11 +62,13 @@ export function createWebhookIngress({ providerId, verifyRequest, replayGuard, d
       }
 
       try {
-        await dispatch(Object.freeze({
-          providerId,
-          eventId: verification.eventId,
-          payload: verification.payload,
-        }));
+        await dispatch(
+          Object.freeze({
+            providerId,
+            eventId: verification.eventId,
+            payload: verification.payload,
+          }),
+        );
       } catch {
         // The replay identity remains consumed. Recovery must use a durable
         // inbox/outbox or provider reconciliation; blindly replaying can
