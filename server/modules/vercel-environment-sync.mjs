@@ -210,11 +210,13 @@ export function createVercelEnvironmentSyncWorker({
           if (typeof result.id !== "string" || result.id.trim() === "") {
             throw new Error("Vercel did not confirm the environment-variable mutation.");
           }
-          results.push(Object.freeze({
-            variableName: variable.variableName,
-            vercelVariableId: result.id,
-            classification: variable.classification,
-          }));
+          results.push(
+            Object.freeze({
+              variableName: variable.variableName,
+              vercelVariableId: result.id,
+              classification: variable.classification,
+            }),
+          );
         }
 
         await requestStore.completeSyncRequest({
