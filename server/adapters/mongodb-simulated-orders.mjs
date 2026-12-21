@@ -155,7 +155,10 @@ export function createMongoSimulatedOrderStore({ collection } = {}) {
     }
     const result = await collection.updateOne(
       { ...scope, version: expectedVersion },
-      { $set: { order: normalized, version: normalized.version, updatedAt: new Date() }, $addToSet: { transitionEventIds: transitionEventId } },
+      {
+        $set: { order: normalized, version: normalized.version, updatedAt: new Date() },
+        $addToSet: { transitionEventIds: transitionEventId },
+      },
     );
     if (result?.matchedCount === 1) {
       return Object.freeze({ status: "updated", order: Object.freeze(normalized) });
