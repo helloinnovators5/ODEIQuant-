@@ -11,6 +11,14 @@ function requireObject(value, label) {
   return value;
 }
 
+
+function transitionEventId(orderId, version) {
+  if (!Number.isSafeInteger(version) || version < 1 || version > 0xffffffffffff) {
+    throw new RangeError("Order transition version is outside the supported event ID range.");
+  }
+  return `${orderId.slice(0, -12)}${version.toString(16).padStart(12, "0")}`;
+}
+
 function requireAdapter(adapter, method, label) {
   if (typeof adapter?.[method] !== "function") {
     throw new TypeError(`${label} must implement ${method}().`);
@@ -42,12 +50,17 @@ export async function executePaperWorkflow({
   portfolio,
   idempotencyStore,
   emergencyStopStore,
+  orderStore,
   accountId,
   nowMs = Date.now(),
 } = {}) {
   requireObject(riskPolicy, "A complete OQ-18 risk policy");
   requireObject(portfolio, "An OQ-14 virtual portfolio");
   requireAdapter(idempotencyStore, "reserve", "The idempotency store");
+  if (orderStore !== undefined) {
+    requireAdapter(orderStore, "create", "The durable simulation order store");
+    requireAdapter(orderStore, "transition", "The durable simulation order store");
+  }
 
   if (!Number.isSafeInteger(quantity) || quantity <= 0) {
     throw new RangeError("quantity must be a positive safe integer.");
@@ -127,10 +140,48 @@ export async function executePaperWorkflow({
     quantity: String(quantity),
     executionMode: "simulation",
   });
+  });
+
+  const persistCreatedOrder = async (createdOrder) => {
+    if (!orderStore) return;
+    const result = await orderStore.create(createdOrder);
+    if (
+      !result ||
+      !["created", "replay"].includes(result.status) ||
+      result.order?.orderId !== createdOrder.orderId ||
+      result.order?.version !== createdOrder.version ||
+      result.order?.status !== createdOrder.status
+    ) {
+      throw new Error("Durable simulation order creation conflicted; execution is blocked.");
+    }
+  };
+  const advanceOrder = async (transition) => {
+    const nextOrder = await transitionSimulatedOrder(transition);
+    if (orderStore) {
+      const result = await orderStore.transition({
+        tenantId: nextOrder.tenantId,
+        workspaceId: nextOrder.workspaceId,
+        orderId: nextOrder.orderId,
+        expectedVersion: transition.order.version,
+        eventId: transitionEventId(nextOrder.orderId, nextOrder.version),
+        nextOrder,
+      });
+      if (
+        !result ||
+        !["updated", "replay"].includes(result.status) ||
+        result.order?.version !== nextOrder.version ||
+        result.order?.status !== nextOrder.status
+      ) {
+        throw new Error("Durable simulation order transition conflicted; execution is blocked.");
+      }
+    }
+    return nextOrder;
+  };
 
   if (!intentResult.accepted) {
-    const pending = await transitionSimulatedOrder({ order, nextStatus: "pending_risk" });
-    const rejected = await transitionSimulatedOrder({ order: pending, nextStatus: "rejected" });
+    await persistCreatedOrder(order);
+    const pending = await advanceOrder({ order, nextStatus: "pending_risk" });
+    const rejected = await advanceOrder({ order: pending, nextStatus: "rejected" });
     return Object.freeze({
       outcome: "risk_rejected",
       intent: intentResult.intent,
@@ -156,11 +207,14 @@ export async function executePaperWorkflow({
     throw new Error("Idempotency conflict: the key is already bound to a different execution intent.");
   }
   if (reservation.status === "replay") {
+    const existingOrder = orderStore
+      ? await orderStore.get({ tenantId, workspaceId, orderId })
+      : null;
     return Object.freeze({
       outcome: "idempotent_replay",
       intent: intentResult.intent,
       risk: initialRisk,
-      order: null,
+      order: existingOrder,
       portfolio,
       fill: null,
       liveExecutionAllowed: false,
@@ -168,14 +222,15 @@ export async function executePaperWorkflow({
     });
   }
 
+  await persistCreatedOrder(order);
   const authorizeRisk = evaluateRisk;
-  const pending = await transitionSimulatedOrder({ order, nextStatus: "pending_risk" });
-  const approved = await transitionSimulatedOrder({
+  const pending = await advanceOrder({ order, nextStatus: "pending_risk" });
+  const approved = await advanceOrder({
     order: pending,
     nextStatus: "risk_approved",
     authorizeRisk,
   });
-  const submitted = await transitionSimulatedOrder({
+  const submitted = await advanceOrder({
     order: approved,
     nextStatus: "submitted",
     authorizeRisk,
@@ -183,7 +238,7 @@ export async function executePaperWorkflow({
 
   const fillRisk = await authorizeRisk();
   if (!fillRisk.allowed) {
-    const rejected = await transitionSimulatedOrder({ order: submitted, nextStatus: "rejected" });
+    const rejected = await advanceOrder({ order: submitted, nextStatus: "rejected" });
     return Object.freeze({
       outcome: "risk_rejected_at_fill",
       intent: intentResult.intent,
@@ -207,7 +262,7 @@ export async function executePaperWorkflow({
     },
   });
   if (fillResult.rejected) {
-    const rejected = await transitionSimulatedOrder({ order: submitted, nextStatus: "rejected" });
+    const rejected = await advanceOrder({ order: submitted, nextStatus: "rejected" });
     return Object.freeze({
       outcome: "paper_fill_rejected",
       intent: intentResult.intent,
@@ -220,7 +275,7 @@ export async function executePaperWorkflow({
     });
   }
 
-  const filled = await transitionSimulatedOrder({
+  const filled = await advanceOrder({
     order: submitted,
     nextStatus: "filled",
     authorizeRisk,
