@@ -16,7 +16,8 @@ export function checkEntitlement({ licence, strategyVersion, nowMs = Date.now() 
   if (!Number.isSafeInteger(nowMs)) throw new RangeError("nowMs must be an integer timestamp.");
 
   const reasons = [];
-  if (licence.status === "suspended" || licence.status === "revoked") reasons.push("licence_suspended");
+  if (licence.status === "suspended") reasons.push("licence_suspended");
+  if (licence.status === "revoked") reasons.push("licence_revoked");
   if (licence.status === "expired") reasons.push("licence_expired");
   if (
     licence.expiresAtMs !== undefined &&
