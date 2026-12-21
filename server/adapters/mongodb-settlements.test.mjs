@@ -106,7 +106,8 @@ describe("MongoDB durable settlement lifecycle", () => {
     expect((await store.create(instructed)).status).toBe("created");
     expect((await store.create(instructed)).status).toBe("replay");
     expect((await store.create({ ...instructed, expectedMinor: 11_000 })).status).toBe("conflict");
-    const { eventId, ...expectedSettlement } = instructed;
+    const expectedSettlement = { ...instructed };
+    delete expectedSettlement.eventId;
     expect(await store.get(ids)).toEqual(expectedSettlement);
   });
 
