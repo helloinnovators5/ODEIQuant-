@@ -80,14 +80,24 @@ describe("OQ-20 settlement to OQ-19 ledger posting", () => {
   });
 
   it("requires explicit currency-qualified, distinct ledger accounts", async () => {
-    await expect(postSettledSettlementToLedger({
-      ...request,
-      accounts: { debitAccount: "ASSET.CLEARING.EUR", creditAccount: "ASSET.CASH.USD" },
-    }, stores())).rejects.toThrow(/denominated in USD/);
-    await expect(postSettledSettlementToLedger({
-      ...request,
-      accounts: { debitAccount: "ASSET.CASH.USD", creditAccount: "ASSET.CASH.USD" },
-    }, stores())).rejects.toThrow(/different/);
+    await expect(
+      postSettledSettlementToLedger(
+        {
+          ...request,
+          accounts: { debitAccount: "ASSET.CLEARING.EUR", creditAccount: "ASSET.CASH.USD" },
+        },
+        stores(),
+      ),
+    ).rejects.toThrow(/denominated in USD/);
+    await expect(
+      postSettledSettlementToLedger(
+        {
+          ...request,
+          accounts: { debitAccount: "ASSET.CASH.USD", creditAccount: "ASSET.CASH.USD" },
+        },
+        stores(),
+      ),
+    ).rejects.toThrow(/different/);
   });
 
   it("rejects accessor-backed requests without executing getters", async () => {
@@ -105,6 +115,8 @@ describe("OQ-20 settlement to OQ-19 ledger posting", () => {
   });
 
   it("rejects a conflicting deterministic journal identity", async () => {
-    await expect(postSettledSettlementToLedger(request, stores(settled, "conflict"))).rejects.toThrow(/conflicts/);
+    await expect(postSettledSettlementToLedger(request, stores(settled, "conflict"))).rejects.toThrow(
+      /conflicts/,
+    );
   });
 });
