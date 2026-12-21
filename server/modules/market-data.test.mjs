@@ -56,8 +56,14 @@ describe("OQ-05 normalized market data and provenance", () => {
   });
 
   it("rejects mutated provenance before freshness can be trusted", () => {
-    const bar = { ...normalizeOhlcvBar(base), provenance: { ...normalizeOhlcvBar(base).provenance, providerId: "OTHER" } };
-    expect(() => assessMarketDataFreshness({ bar, now: new Date(base.receivedAt), maxAgeMs: 60_000 })).toThrow(/provenance/);
+    const normalized = normalizeOhlcvBar(base);
+    const bar = {
+      ...normalized,
+      provenance: { ...normalized.provenance, providerId: "OTHER" },
+    };
+    expect(() =>
+      assessMarketDataFreshness({ bar, now: new Date(base.receivedAt), maxAgeMs: 60_000 }),
+    ).toThrow(/provenance/);
   });
 
   it("classifies fresh, stale and future observations", () => {
