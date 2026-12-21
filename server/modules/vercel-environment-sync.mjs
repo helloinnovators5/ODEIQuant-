@@ -54,22 +54,23 @@ function normalizeVariables(value) {
   const names = new Set();
   return Object.freeze(
     value.map((item, index) => {
-    plainRecord(item, `Sync variable ${index}`);
-    if (
-      typeof item.variableName !== "string" ||
-      !VARIABLE_NAME.test(item.variableName) ||
-      names.has(item.variableName) ||
-      !CLASSIFICATIONS.has(item.classification) ||
-      typeof item.secretReference !== "string" ||
-      !SECRET_REFERENCE.test(item.secretReference)
-    ) {
-      throw new TypeError("Approved sync variable metadata is invalid or duplicated.");
-    }
-    names.add(item.variableName);
-    return Object.freeze({
-      variableName: item.variableName,
-      classification: item.classification,
-      secretReference: item.secretReference,
+      plainRecord(item, `Sync variable ${index}`);
+      if (
+        typeof item.variableName !== "string" ||
+        !VARIABLE_NAME.test(item.variableName) ||
+        names.has(item.variableName) ||
+        !CLASSIFICATIONS.has(item.classification) ||
+        typeof item.secretReference !== "string" ||
+        !SECRET_REFERENCE.test(item.secretReference)
+      ) {
+        throw new TypeError("Approved sync variable metadata is invalid or duplicated.");
+      }
+      names.add(item.variableName);
+      return Object.freeze({
+        variableName: item.variableName,
+        classification: item.classification,
+        secretReference: item.secretReference,
+      });
     }),
   );
 }
@@ -203,9 +204,10 @@ export function createVercelEnvironmentSyncWorker({
             environment: normalized.environment,
             key: variable.variableName,
             value,
-            type: variable.classification === "public" || variable.classification === "internal"
-              ? "plain"
-              : "encrypted",
+            type:
+              variable.classification === "public" || variable.classification === "internal"
+                ? "plain"
+                : "encrypted",
           });
           plainRecord(result, "Vercel mutation result");
           if (typeof result.id !== "string" || result.id.trim() === "") {
