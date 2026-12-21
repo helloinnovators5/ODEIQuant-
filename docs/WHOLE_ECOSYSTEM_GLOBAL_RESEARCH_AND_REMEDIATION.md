@@ -150,15 +150,15 @@ The following is a repository snapshot, not a claim of deployed service availabi
 
 ### 4.1 Module acceptance snapshot
 
-**24 total / 12 In Progress / 12 Not Started / 0 Verified built.**
+**24 total / 24 In Progress / 0 Not Started / 0 Verified built.**
 
-In progress: OQ-01, OQ-02, OQ-05, OQ-07, OQ-08, OQ-11, OQ-12, OQ-13, OQ-14, OQ-15, OQ-16 and OQ-18.
+All 24 catalog entries—OQ-01 through OQ-24—are In Progress. The catalog status is a workstream-tracking state, not a production-acceptance claim. No module is currently promoted to Verified built.
 
 No module is promoted solely because its engine, screen, self-check or CI suite exists. Acceptance evidence must cover its actual data/provider contract, persisted state, security, failure recovery, operational monitoring and end-to-end workflow as applicable.
 
 ### 4.2 Latest repository CI observation
 
-At audit time, main commit `28f5f245c0f9562f41f4a242c01ebe399b075624` had successful Vite CI, Browser E2E and CodeQL runs. A separate open PR #256 introduced stricter emergency-stop restart measurement validation. Its first Vite CI run failed only at formatting in `server/modules/risk-engine.test.mjs`; lint completed with warnings and the later test/build steps were skipped. The formatting correction was committed as `14d5aa2e6418e017c99840f1a0298fd55e5a833d`; new Vite CI, Browser E2E, CodeQL and PostgreSQL migration runs were queued. The corrected runs must pass before merge.
+**Current checked main snapshot:** `1ed751c767d36435ff0b534c03d5828ab2a49936`. Vite CI and Browser E2E passed on this exact main commit; CodeQL was still running at the latest check. PR #280 (OQ-10), #281 (OQ-13), #282 (OQ-06), #283 (OQ-07) and #284 (OQ-18) have since merged after all four required checks passed on their corrected heads. PR #285 (OQ-08 research-statistics/factor input hardening) is open on corrected head `f45a761db6c4638e9d36a440712229c262d8b497`: Vite CI and PostgreSQL migration tests passed; Browser E2E and CodeQL were still running at the latest check. Do not merge until all four pass. The earlier PR #256 formatting incident is historical and resolved; it is not the current CI state.
 
 ### 4.3 Vercel account/deployment observation
 
@@ -296,34 +296,34 @@ This section consolidates the previous whole-ecosystem research, implementation 
 
 ### 9.2 Full 24-module register snapshot
 
-The authoritative catalog snapshot remains **24 total / 12 In Progress / 12 Not Started / 0 Verified built**. Status is evidence-based; an existing engine, UI or test does not qualify a module as production-operational.
+The authoritative catalog snapshot is **24 total / 24 In Progress / 0 Not Started / 0 Verified built**. All 24 IDs are tracked as active workstreams. Status is evidence-based; an existing engine, UI or test does not qualify a module as production-operational.
 
 | ID | Module | Catalog status |
 |---|---|---|
 | OQ-01 | Quant Core | In Progress |
 | OQ-02 | Identity & Access | In Progress |
-| OQ-03 | Quant Administration | Not Started |
-| OQ-04 | Compliance & Governance | Not Started |
+| OQ-03 | Quant Administration | In Progress |
+| OQ-04 | Compliance & Governance | In Progress |
 | OQ-05 | Market Data Engine | In Progress |
-| OQ-06 | Market Intelligence | Not Started |
+| OQ-06 | Market Intelligence | In Progress |
 | OQ-07 | Technical Analysis | In Progress |
 | OQ-08 | Quant Research Lab | In Progress |
-| OQ-09 | AI Quant Engine | Not Started |
-| OQ-10 | Strategy Studio | Not Started |
+| OQ-09 | AI Quant Engine | In Progress |
+| OQ-10 | Strategy Studio | In Progress |
 | OQ-11 | Algorithmic Trading Engine | In Progress |
 | OQ-12 | Arbitrage Engine | In Progress |
 | OQ-13 | Backtesting Engine | In Progress |
 | OQ-14 | Paper Trading | In Progress |
 | OQ-15 | Order Management System | In Progress |
 | OQ-16 | Exchange & Broker Gateway | In Progress |
-| OQ-17 | Portfolio Management | Not Started |
+| OQ-17 | Portfolio Management | In Progress |
 | OQ-18 | Risk Management Engine | In Progress |
-| OQ-19 | Quant Ledger | Not Started |
-| OQ-20 | Treasury & Settlement | Not Started |
-| OQ-21 | Strategy Marketplace | Not Started |
-| OQ-22 | Developer Platform | Not Started |
-| OQ-23 | Subscription & Billing | Not Started |
-| OQ-24 | Institutional & White Label | Not Started |
+| OQ-19 | Quant Ledger | In Progress |
+| OQ-20 | Treasury & Settlement | In Progress |
+| OQ-21 | Strategy Marketplace | In Progress |
+| OQ-22 | Developer Platform | In Progress |
+| OQ-23 | Subscription & Billing | In Progress |
+| OQ-24 | Institutional & White Label | In Progress |
 
 ### 9.3 Target end-to-end ecosystem lifecycle
 
