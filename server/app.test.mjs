@@ -1656,7 +1656,7 @@ describe("provider webhook HTTP ingress", () => {
       return { accepted: true, status: 202, reason: null };
     });
     await start({ webhookHandlers: { "provider-a": { receive } } });
-    const response = await fetch(baseUrl + "/v1/webhooks/provider-a", {
+    const response = await fetch(`${baseUrl}/v1/webhooks/provider-a`, {
       method: "POST",
       headers: { "content-type": "application/json", "x-provider-signature": "signed-value" },
       body: '{"event":"settled"}',
@@ -1669,12 +1669,12 @@ describe("provider webhook HTTP ingress", () => {
 
   it("rejects unknown providers and non-POST methods", async () => {
     await start({ webhookHandlers: { "provider-a": { receive: vi.fn() } } });
-    const missing = await fetch(baseUrl + "/v1/webhooks/provider-b", {
+    const missing = await fetch(`${baseUrl}/v1/webhooks/provider-b`, {
       method: "POST",
       body: "{}",
     });
     expect(missing.status).toBe(404);
-    const method = await fetch(baseUrl + "/v1/webhooks/provider-a");
+    const method = await fetch(`${baseUrl}/v1/webhooks/provider-a`);
     expect(method.status).toBe(405);
     expect(method.headers.get("allow")).toBe("POST");
   });
@@ -1682,7 +1682,7 @@ describe("provider webhook HTTP ingress", () => {
   it("rejects oversized webhook bodies before invoking the provider handler", async () => {
     const receive = vi.fn();
     await start({ webhookHandlers: { "provider-a": { receive } } });
-    const response = await fetch(baseUrl + "/v1/webhooks/provider-a", {
+    const response = await fetch(`${baseUrl}/v1/webhooks/provider-a`, {
       method: "POST",
       body: new Uint8Array(1_048_577),
     });
@@ -1704,7 +1704,7 @@ describe("provider webhook HTTP ingress", () => {
         },
       },
     });
-    const response = await fetch(baseUrl + "/v1/webhooks/provider-a", {
+    const response = await fetch(`${baseUrl}/v1/webhooks/provider-a`, {
       method: "POST",
       body: "{}",
     });
