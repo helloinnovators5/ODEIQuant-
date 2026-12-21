@@ -502,3 +502,24 @@ A second parallel branch now starts the six remaining Not Started modules, bring
 - **OQ-24 Institutional & White Label:** mandate validation now requires non-empty unique instrument/desk scopes and approval thresholds within the maximum notional.
 
 The branch contains regression tests for these changes. This means all 24 delivery workstreams have been started; it does **not** mean all 24 are complete or operational. Persistent storage, provider/broker integrations, cross-tenant runtime enforcement, production deployment, and acceptance evidence remain required. The second branch is stacked on the first parallel-module PR and must be validated and merged in dependency order.
+
+
+## 10. Execution checkpoint — 21 December 2026
+
+### Parallel module delivery
+The authoritative module catalog currently records 24 modules In Progress, 0 Not Started and 0 Verified built. "In Progress" means an implementation workstream has been opened; it does not mean production acceptance. The full 24-module list and per-module deterministic foundations remain recorded in `docs/IMPLEMENTATION_STATUS.md` and `server/modules/catalog.mjs`.
+
+### OQ-22 durable webhook replay follow-through
+PR #261 adds a MongoDB-backed replay guard adapter, unique provider/event identity index, TTL expiry index, expired-identity reclamation, fail-closed storage behavior, contract tests and an integration contract document. It deliberately remains unwired until production MongoDB driver provisioning, runtime injection and the provider receiver integration are completed.
+
+The initial PR CI run exposed three lint errors in the new adapter and tests. Those three errors were corrected in commit `8fa87f18574236331052a8ade3b4b746e81a390a`. The rerun of Vite CI, Browser E2E, PostgreSQL migration tests and CodeQL is queued. The previous run passed Browser E2E, PostgreSQL migration tests and CodeQL; Vite CI failed on the lint issues now corrected. Do not merge until the rerun passes.
+
+### Current production blockers
+- Vercel project creation/deployment remains blocked until the GitHub login connection is authorized in Vercel account settings.
+- Production MongoDB service/driver injection and adapter wiring remain outstanding.
+- Provider-backed market data, AI model calls and broker execution remain unqualified.
+- Durable production OMS reservations, reconciliation and kill-switch state remain outstanding.
+- Live authenticated deployment and production acceptance have not been demonstrated.
+
+### Reporting rule
+Continue all 24 module workstreams in parallel subject to explicit dependency and authorization gates. Report each capability as fully operational only after code, integration, persistence, security, deployment and acceptance evidence is present. A deterministic evaluator, UI screen, adapter contract or passing unit test alone is not production acceptance.
