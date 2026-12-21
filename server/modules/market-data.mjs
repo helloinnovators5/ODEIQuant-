@@ -3,7 +3,12 @@ const IDENTIFIER = /^[A-Z0-9][A-Z0-9._:/-]{0,63}$/;
 const INTERVALS = new Set(["1m", "5m", "15m", "30m", "1h", "4h", "1d", "1w"]);
 
 function assertPlainDataRecord(value, label) {
-  if (!value || typeof value !== "object" || Array.isArray(value) || Object.getPrototypeOf(value) !== Object.prototype) {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    Object.getPrototypeOf(value) !== Object.prototype
+  ) {
     throw new TypeError(`${label} must be a plain data object.`);
   }
   for (const key of Reflect.ownKeys(value)) {
