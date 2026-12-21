@@ -152,6 +152,9 @@ export function validateStrategyDefinition(input) {
   if (input.rules.length < 1 || input.rules.length > 20) {
     throw new RangeError("A strategy must contain between 1 and 20 rules.");
   }
+  if (!input.risk || typeof input.risk !== "object" || Array.isArray(input.risk)) {
+    throw new TypeError("Explicit strategy risk constraints are required.");
+  }
   assertPlainDataRecord(input.risk, "Strategy risk");
   assertOnlyKeys(
     input.risk,
