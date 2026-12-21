@@ -73,20 +73,10 @@ function validateInputs({
   finiteNumber(initialCapital, "initialCapital");
   finiteNumber(feeBps, "feeBps");
   finiteNumber(slippageBps, "slippageBps");
-  if (
-    initialCapital <= 0 ||
-    feeBps < 0 ||
-    feeBps > 10_000 ||
-    slippageBps < 0 ||
-    slippageBps > 10_000
-  ) {
+  if (initialCapital <= 0 || feeBps < 0 || feeBps > 10_000 || slippageBps < 0 || slippageBps > 10_000) {
     throw new RangeError("Capital must be positive and cost basis points must be between 0 and 10000.");
   }
-  if (
-    !Number.isSafeInteger(periodsPerYear) ||
-    periodsPerYear < 1 ||
-    periodsPerYear > 1_000_000
-  ) {
+  if (!Number.isSafeInteger(periodsPerYear) || periodsPerYear < 1 || periodsPerYear > 1_000_000) {
     throw new RangeError("periodsPerYear must be a positive safe integer.");
   }
   periodReturns.forEach((value, index) => {
