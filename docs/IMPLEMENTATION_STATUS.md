@@ -1,3 +1,5 @@
+> **Latest repository update — 21 December 2026:** PR #265 (provider-neutral OQ-22 webhook ingress) is merged at `30370de85e5077665644cdf5cecef380debf0c0c`; PR #266 (OQ-15 MongoDB execution-idempotency service exposed through server runtime) is merged at `98a8c43095bb8a7914c81e74e93c01dbc7d9b1c6`. Both corrected PR heads passed Vite CI, Browser E2E, CodeQL and PostgreSQL migration tests. The OQ-22 ingress still requires provider-specific verification, HTTP routing, durable inbox/outbox, retry and reconciliation. OQ-15 still requires durable order/fill aggregates, atomic portfolio reservations, execution-workflow composition and broker reconciliation. PR #267 is open and proposes durable OQ-18 emergency-stop persistence; it is not merged or accepted yet. These changes do not change the 24 In Progress / 0 Verified Built module count.
+
 # ODEI Quant — Current Implementation Status
 
 ## Current repository snapshot (21 December 2026 — parallel workstream expansion)
