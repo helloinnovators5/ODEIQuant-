@@ -87,6 +87,7 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
       webhookReplay,
       emergencyStop,
       simulatedOrders,
+      portfolioSnapshots,
       ledger,
       async ping() {
         await database.command({ ping: 1 });
