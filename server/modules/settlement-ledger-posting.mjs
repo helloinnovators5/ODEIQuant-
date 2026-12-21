@@ -65,9 +65,11 @@ export async function postSettledSettlementToLedger(input, { settlementStore, le
   const accountId = uuid(input.accountId, "accountId");
   const settlementId = uuid(input.settlementId, "settlementId");
   const accounts = plainDataObject(input.accounts, "Settlement ledger account mapping");
-  if (Reflect.ownKeys(accounts).length !== 2 ||
-      !Object.hasOwn(accounts, "debitAccount") ||
-      !Object.hasOwn(accounts, "creditAccount")) {
+  if (
+    Reflect.ownKeys(accounts).length !== 2 ||
+    !Object.hasOwn(accounts, "debitAccount") ||
+    !Object.hasOwn(accounts, "creditAccount")
+  ) {
     throw new TypeError("Settlement ledger mapping must contain exactly debitAccount and creditAccount.");
   }
   if (!settlementStore || typeof settlementStore.get !== "function") {
