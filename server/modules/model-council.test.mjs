@@ -130,7 +130,9 @@ describe("OQ-09 provider-neutral model research council", () => {
         throw new Error("context getter executed");
       },
     });
-    await expect(runResearchCouncil({ context: unsafeContext, adapters: adaptersFor() })).rejects.toThrow(/accessors/);
+    await expect(runResearchCouncil({ context: unsafeContext, adapters: adaptersFor() })).rejects.toThrow(
+      /accessors/,
+    );
     expect(getterCalled).toBe(false);
 
     const unsafeAdapters = {};
@@ -162,7 +164,9 @@ describe("OQ-09 provider-neutral model research council", () => {
       });
       return opinion;
     };
-    await expect(runResearchCouncil({ context, adapters: unsafeOpinionAdapters })).rejects.toThrow(/accessors/);
+    await expect(runResearchCouncil({ context, adapters: unsafeOpinionAdapters })).rejects.toThrow(
+      /accessors/,
+    );
     expect(getterCalled).toBe(false);
   });
 
@@ -174,7 +178,9 @@ describe("OQ-09 provider-neutral model research council", () => {
     await expect(runResearchCouncil({ context, adapters: adaptersFor(), roles })).rejects.toThrow(/sparse/);
 
     const marketSnapshot = { ...context.marketSnapshot, series: new Array(2) };
-    await expect(runResearchCouncil({ context: { ...context, marketSnapshot }, adapters: adaptersFor() })).rejects.toThrow(/sparse/);
+    await expect(
+      runResearchCouncil({ context: { ...context, marketSnapshot }, adapters: adaptersFor() }),
+    ).rejects.toThrow(/sparse/);
   });
 
   it("lists configured model identifiers without claiming one is universally best", () => {
