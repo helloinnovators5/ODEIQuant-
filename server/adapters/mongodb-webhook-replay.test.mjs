@@ -7,7 +7,7 @@ function createCollection() {
     records,
     createIndex: vi.fn(async () => "index-created"),
     async insertOne(record) {
-      const key = record.providerId + ":" + record.eventId;
+      const key = `${record.providerId}:${record.eventId}`;
       if (records.has(key)) {
         const error = new Error("duplicate key");
         error.code = 11000;
@@ -17,7 +17,7 @@ function createCollection() {
       return { acknowledged: true };
     },
     async deleteOne(filter) {
-      const key = filter.providerId + ":" + filter.eventId;
+      const key = `${filter.providerId}:${filter.eventId}`;
       const record = records.get(key);
       if (record && record.expiresAt <= filter.expiresAt.$lte) {
         records.delete(key);
