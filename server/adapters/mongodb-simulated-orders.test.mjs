@@ -94,7 +94,11 @@ describe("MongoDB simulated order aggregate", () => {
   it("rejects stale writers without overwriting the winner", async () => {
     const store = createMongoSimulatedOrderStore({ collection: fakeCollection() });
     await store.create(order);
-    await store.transition({ ...ids, expectedVersion: 1, nextOrder: { ...order, status: "pending_risk", version: 2 } });
+    await store.transition({
+      ...ids,
+      expectedVersion: 1,
+      nextOrder: { ...order, status: "pending_risk", version: 2 },
+    });
     const result = await store.transition({
       ...ids,
       eventId: "00000000-0000-4000-8000-000000000005",
@@ -122,17 +126,29 @@ describe("MongoDB simulated order aggregate", () => {
     const store = createMongoSimulatedOrderStore({ collection: fakeCollection() });
     await expect(store.create({ ...order, synthetic: false })).rejects.toThrow(/simulation/);
     await store.create(order);
-    await expect(store.transition({
-      ...ids,
-      expectedVersion: 1,
-      nextOrder: { ...order, version: 2, status: "pending_risk", tenantId: "00000000-0000-4000-8000-000000000006" },
-    })).rejects.toThrow(/cannot change/);
+    await expect(
+      store.transition({
+        ...ids,
+        expectedVersion: 1,
+        nextOrder: {
+          ...order,
+          version: 2,
+          status: "pending_risk",
+          tenantId: "00000000-0000-4000-8000-000000000006",
+        },
+      }),
+    ).rejects.toThrow(/cannot change/);
   });
 
   it("rejects invalid versions and malformed fill records", async () => {
     const store = createMongoSimulatedOrderStore({ collection: fakeCollection() });
     await expect(store.create({ ...order, version: 0 })).rejects.toThrow(/version/);
-    await expect(store.create({ ...order, fillEvents: [{ eventId: ids.eventId, quantity: 0, priceMinor: 1, notionalMinor: 1 }] })).rejects.toThrow(/positive/);
+    await expect(
+      store.create({
+        ...order,
+        fillEvents: [{ eventId: ids.eventId, quantity: 0, priceMinor: 1, notionalMinor: 1 }],
+      }),
+    ).rejects.toThrow(/positive/);
   });
 
   it("sanitizes unexpected persistence failures", async () => {
