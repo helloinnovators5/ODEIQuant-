@@ -56,10 +56,12 @@ describe("OQ-10 declarative strategy definition", () => {
     expect(() =>
       validateStrategyDefinition({
         ...base,
-        rules: [{
-          ...base.rules[0],
-          expression: { op: "and", args: unsafeArgs },
-        }],
+        rules: [
+          {
+            ...base.rules[0],
+            expression: { op: "and", args: unsafeArgs },
+          },
+        ],
       }),
     ).toThrow(/accessors/);
     expect(getterCalled).toBe(false);
