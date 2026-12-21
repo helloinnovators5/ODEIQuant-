@@ -11,7 +11,6 @@ function requireObject(value, label) {
   return value;
 }
 
-
 function transitionEventId(orderId, version) {
   if (!Number.isSafeInteger(version) || version < 1 || version > 0xffffffffffff) {
     throw new RangeError("Order transition version is outside the supported event ID range.");
@@ -207,9 +206,7 @@ export async function executePaperWorkflow({
     throw new Error("Idempotency conflict: the key is already bound to a different execution intent.");
   }
   if (reservation.status === "replay") {
-    const existingOrder = orderStore
-      ? await orderStore.get({ tenantId, workspaceId, orderId })
-      : null;
+    const existingOrder = orderStore ? await orderStore.get({ tenantId, workspaceId, orderId }) : null;
     return Object.freeze({
       outcome: "idempotent_replay",
       intent: intentResult.intent,
