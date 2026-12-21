@@ -25,7 +25,9 @@ function cloneAndFreezeJson(value, state = { nodes: 0, seen: new WeakSet() }, de
     return value;
   }
   if (typeof value !== "object") throw new TypeError("Research snapshot must contain JSON data only.");
-  if (state.seen.has(value)) throw new TypeError("Research snapshot cannot contain cycles or shared object references.");
+  if (state.seen.has(value)) {
+    throw new TypeError("Research snapshot cannot contain cycles or shared object references.");
+  }
   state.seen.add(value);
   let copy;
   if (Array.isArray(value)) {
