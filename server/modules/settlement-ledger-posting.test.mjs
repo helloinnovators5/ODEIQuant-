@@ -68,10 +68,13 @@ describe("OQ-20 settlement to OQ-19 ledger posting", () => {
     await postSettledSettlementToLedger(request, first);
     const firstId = first.ledgerStore.create.mock.calls[0][0].entry.entryId;
     const second = stores();
-    await postSettledSettlementToLedger({
-      ...request,
-      accountId: "00000000-0000-4000-8000-000000000299",
-    }, second);
+    await postSettledSettlementToLedger(
+      {
+        ...request,
+        accountId: "00000000-0000-4000-8000-000000000299",
+      },
+      second,
+    );
     const secondId = second.ledgerStore.create.mock.calls[0][0].entry.entryId;
     expect(firstId).toMatch(/^[a-f0-9]{64}$/);
     expect(secondId).toMatch(/^[a-f0-9]{64}$/);
