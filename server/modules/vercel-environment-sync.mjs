@@ -45,6 +45,12 @@ function normalizeVariables(value) {
   if (keys.length !== value.length + 1 || keys.some((key) => typeof key !== "string" && key !== "length")) {
     throw new TypeError("Sync variables must be a dense array without custom properties.");
   }
+  for (let index = 0; index < value.length; index += 1) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+    if (!descriptor || !Object.hasOwn(descriptor, "value")) {
+      throw new TypeError("Sync variables cannot contain sparse entries or accessors.");
+    }
+  }
   const names = new Set();
   return Object.freeze(value.map((item, index) => {
     plainRecord(item, `Sync variable ${index}`);
