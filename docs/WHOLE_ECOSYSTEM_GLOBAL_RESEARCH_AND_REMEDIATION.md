@@ -523,3 +523,28 @@ The initial PR CI run exposed three lint errors in the new adapter and tests. Th
 
 ### Reporting rule
 Continue all 24 module workstreams in parallel subject to explicit dependency and authorization gates. Report each capability as fully operational only after code, integration, persistence, security, deployment and acceptance evidence is present. A deterministic evaluator, UI screen, adapter contract or passing unit test alone is not production acceptance.
+
+
+## 11. Verified continuation checkpoint — 21 December 2026
+
+### OQ-22 durable replay protection merged
+- PR #262, **feat: add durable MongoDB webhook replay protection**, merged to `main` at `f5bd3196465fedc91d3a94edb62c93634544afa5`.
+- The adapter in `server/adapters/mongodb-webhook-replay.mjs` uses a unique provider/event identity index, a TTL expiry index, explicit expired-identity reclamation, duplicate-key handling and fail-closed storage behavior.
+- The adapter contract tests and integration documentation are included. PR-head Vite CI, production-build Chromium Browser E2E, PostgreSQL migration tests and CodeQL all passed on head `068a738df0513f40917970e9e629203e6e67fc37` (runs 50723662151, 50723662250, 50723662172 and 50723662119).
+- Post-merge main checks on `f5bd3196465fedc91d3a94edb62c93634544afa5` were started as runs 50723920744 (Vite CI), 50723920746 (Browser E2E), 50723920760 (CodeQL) and 50723920844 (PostgreSQL migration tests). Their results must be checked before being reported as passed.
+- This is **partially operational**. The adapter is not yet composed into the webhook receiver, and the server entrypoint does not provision/inject the official MongoDB driver. A durable adapter plus unit/contract tests does not establish live webhook processing or MongoDB service acceptance.
+
+### Current catalog snapshot and reporting correction
+- The authoritative `server/modules/catalog.mjs` on main records **24 active workstreams, 24 In Progress, 0 Not Started and 0 Verified built**. This supersedes earlier 12/12 and 15/9/18/6 dated snapshots in this document and the historical checkpoint tables; those remain historical records, not the current count.
+- All 24 modules have workstreams open. No module is yet certified fully built under the six-category evidence rule. Keep the per-module acceptance register separate from the workstream activation count.
+
+### Remaining blockers
+- OQ-22: MongoDB driver/service provisioning, runtime injection, receiver integration and real MongoDB concurrency/TTL acceptance.
+- MAC: approved secret resolver and Vercel sync worker; configuration mutation routes remain contract-only/read-only where documented.
+- Demo Data: isolated synthetic fixture seed, hide, disable, remove and reset lifecycle.
+- Live authenticated deployment: Vercel GitHub Login Connection, linked project, production database/KMS/OIDC dependencies and deployed browser acceptance.
+- Cross-module: durable OMS orders/fills and account-wide reservations, durable independent risk/kill-switch state, connected market-data/AI/broker providers, reconciliation, observability and operational recovery.
+- Live broker execution remains disabled until legal, provider, security, risk, operational and release gates pass. PQC/Solana remains research and migration planning, not deployed integration.
+
+### Next parallel execution
+Continue OQ-22 runtime/receiver integration only after the MongoDB dependency and server-side configuration can be supplied safely. In parallel, continue durable OQ-15/OQ-18 execution-state work, MAC/MAD evidence and mutation workflows, demo-data lifecycle, and OQ-05/OQ-06 provider contracts. Enforce the catalog dependency graph and preserve fail-closed identity, compliance, risk and approval gates. Do not fabricate credentials, external service provisioning or production acceptance.
