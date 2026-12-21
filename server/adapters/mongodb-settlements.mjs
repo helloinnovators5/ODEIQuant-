@@ -311,10 +311,10 @@ export function createMongoSettlementStore({ collection } = {}) {
         });
       }
       if (
-        evidence.confirmedAmountMinor !== current.settlement.confirmedMinor ||
-        evidence.providerReference !== current.settlement.providerReference ||
-        evidence.valueTimestamp !== current.settlement.valueTimestamp ||
-        current.settlement.reconciliation?.reconciled !== true
+        evidence.confirmedAmountMinor !== storedSettlement.confirmedAmountMinor ||
+        evidence.providerReference !== storedSettlement.providerReference ||
+        evidence.valueTimestamp !== storedSettlement.valueTimestamp ||
+        storedSettlement.reconciliation?.reconciled !== true
       ) {
         return Object.freeze({
           status: "rejected",
