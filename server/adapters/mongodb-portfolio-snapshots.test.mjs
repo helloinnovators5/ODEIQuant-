@@ -135,15 +135,15 @@ describe("MongoDB immutable portfolio snapshots", () => {
     const store = createMongoPortfolioSnapshotStore({
       collection: fakeCollection(),
     });
-    await expect(
-      store.create({ ...snapshot, priceAsOf: "2026-12-21T10:00:01.000Z" }),
-    ).rejects.toThrow(/later/);
-    await expect(
-      store.create({ ...snapshot, pricesMinor: { "BTC-USD": 10_000 } }),
-    ).rejects.toThrow(/price is required/);
-    await expect(
-      store.create({ ...snapshot, cashMinor: Number.MAX_SAFE_INTEGER + 1 }),
-    ).rejects.toThrow(/integer/);
+    await expect(store.create({ ...snapshot, priceAsOf: "2026-12-21T10:00:01.000Z" })).rejects.toThrow(
+      /later/,
+    );
+    await expect(store.create({ ...snapshot, pricesMinor: { "BTC-USD": 10_000 } })).rejects.toThrow(
+      /price is required/,
+    );
+    await expect(store.create({ ...snapshot, cashMinor: Number.MAX_SAFE_INTEGER + 1 })).rejects.toThrow(
+      /integer/,
+    );
   });
 
   it("rejects accessors and unbounded list requests", async () => {
