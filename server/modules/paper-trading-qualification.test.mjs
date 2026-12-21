@@ -37,6 +37,65 @@ function sessions(days = 30) {
   }));
 }
 describe("OQ-13/OQ-14 live-release qualification gate", () => {
+  it("rejects accessor-backed qualification requests and walk-forward records without executing getters", () => {
+    let getterCalled = false;
+    const unsafe = { ...walkForward };
+    Object.defineProperty(unsafe, "yearsOfData", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        throw new Error("walk-forward getter executed");
+      },
+    });
+    expect(() => evaluatePaperTradingQualification({ walkForward: unsafe, paperSessions: sessions() })).toThrow(
+      /accessors/,
+    );
+    expect(getterCalled).toBe(false);
+  });
+
+  it("rejects sparse and accessor-backed paper-session arrays without executing getters", () => {
+    const sparse = new Array(30);
+    sparse[0] = sessions(1)[0];
+    expect(() => evaluatePaperTradingQualification({ walkForward, paperSessions: sparse })).toThrow(/sparse/);
+    let getterCalled = false;
+    const unsafe = sessions();
+    Object.defineProperty(unsafe, "0", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        throw new Error("paper session getter executed");
+      },
+    });
+    expect(() => evaluatePaperTradingQualification({ walkForward, paperSessions: unsafe })).toThrow(/accessors/);
+    expect(getterCalled).toBe(false);
+  });
+
+  it("rejects accessor-backed live approval arrays without executing getters", () => {
+    let getterCalled = false;
+    const approvalIds = ["approval-a", "approval-b"];
+    Object.defineProperty(approvalIds, "0", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        throw new Error("approval getter executed");
+      },
+    });
+    expect(() => evaluatePaperTradingQualification({
+      walkForward,
+      paperSessions: sessions(),
+      liveRequest: {
+        phrase: "go live",
+        actorId: "admin-1",
+        mfaVerified: true,
+        approvalIds,
+        riskPolicyVersion: "risk-v1",
+        scopedLiveCredentialsReady: true,
+        liveKillSwitchTestPassed: true,
+      },
+    })).toThrow(/accessors/);
+    expect(getterCalled).toBe(false);
+  });
+
   it("qualifies only five-year walk-forward evidence plus 30 healthy consecutive paper days", () => {
     const result = evaluatePaperTradingQualification({ walkForward, paperSessions: sessions() });
     expect(result.paperQualified).toBe(true);
