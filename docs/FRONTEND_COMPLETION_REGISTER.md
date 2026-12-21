@@ -348,3 +348,13 @@ The live frontend remains not fully accepted. Vercel GitHub connection/project l
 - PR #256's emergency-stop recovery validation is merged. Its PR-head Vite validation, Chromium browser acceptance, CodeQL and PostgreSQL migration checks passed; the post-merge main checks were queued at this checkpoint.
 - The latest inspected Vercel account context still returns zero ODEI Quant projects and zero deployment records. A live authenticated deployment therefore remains unverified and externally blocked pending the GitHub/Vercel connection and approved production infrastructure.
 - No module acceptance status changes: **24 total / 12 In Progress / 12 Not Started / 0 Verified built**. Browser tests and deterministic engines do not establish provider-backed or deployed module acceptance.
+
+
+## Continuation checkpoint — 21 December 2026
+
+- The frontend baseline remains the Vite/React/TypeScript application shell, responsive navigation, all 24 module screens, module evidence drill-downs, deterministic read-only workbenches, MAC approval/configuration/demo-data surfaces and MAD evidence-backed dashboard UI described above.
+- Backend delivery advanced after the previous frontend snapshot: OQ-09 PR #272 and OQ-15 PR #273 are merged; OQ-22 bounded provider webhook HTTP ingress is under review in PR #274. These backend changes do not by themselves complete the frontend-to-production lifecycle.
+- **Fully operational in repository/CI scope:** frontend shell and navigation contracts, 24 module screen/form coverage, read-only workbench contracts and authenticated server API integration tests as recorded above.
+- **Partially operational:** MAC approval/configuration metadata and demo-data control interfaces, MAD registry-backed reporting, OIDC/session UI contracts, and backend workflow foundations.
+- **Not yet production accepted:** deployed authenticated OIDC login and selected-workspace browser flow; live Vercel deployment; production database/driver/KMS and provider provisioning; MAC secret resolution and Vercel sync worker; demo fixture seed/reset; real provider-backed market data/AI/broker operations; full OMS/risk/ledger reconciliation; deployed cross-browser/accessibility and operational recovery acceptance.
+- Vercel project creation remains blocked on the user's GitHub Login Connection authorization in Vercel account settings. No live authenticated deployment is claimed.
