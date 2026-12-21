@@ -55,10 +55,7 @@ export function createVercelEnvironmentVariableClient({
         throw new TypeError("Secret environment variables cannot use the Vite public prefix.");
       }
 
-      const url = new URL(
-        `/v10/projects/${encodeURIComponent(projectId)}/env`,
-        "https://api.vercel.com",
-      );
+      const url = new URL(`/v10/projects/${encodeURIComponent(projectId)}/env`, "https://api.vercel.com");
       url.searchParams.set("upsert", "true");
       if (team) url.searchParams.set("teamId", team);
       if (teamSlug) url.searchParams.set("slug", teamSlug);
