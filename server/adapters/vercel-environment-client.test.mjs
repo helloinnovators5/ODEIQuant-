@@ -84,8 +84,8 @@ describe("Vercel environment-variable API client", () => {
         value: "secret",
         type: "encrypted",
       }),
-    ).resolves.toBeDefined();
-    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    ).rejects.toThrow(/Vite public prefix/);
+    expect(fetchImpl).not.toHaveBeenCalled();
   });
 
   it("rejects ambiguous team scope and missing credentials at construction", () => {
