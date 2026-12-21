@@ -147,6 +147,18 @@ describe("MongoDB emergency-stop store", () => {
     ).rejects.toThrow(/expectedRevision/);
   });
 
+  it("fails closed when persisted latch state is malformed", async () => {
+    const collection = fakeCollection();
+    collection.records.set("tenant-a|workspace-a|account-a", {
+      ...scope,
+      latched: "false",
+      revision: 0,
+      reason: null,
+    });
+    const store = createMongoEmergencyStopStore({ collection });
+    await expect(store.status(scope)).rejects.toThrow(/malformed/);
+  });
+
   it("fails closed when persistence is unavailable", async () => {
     const collection = fakeCollection();
     collection.updateOne.mockRejectedValue(new Error("database unavailable"));
