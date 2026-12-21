@@ -56,7 +56,11 @@ describe("OQ-22 provider-neutral webhook ingress", () => {
 
   it("fails closed when durable replay protection is unavailable", async () => {
     const { ingress, dispatch } = setup({
-      replayGuard: { consume: vi.fn(async () => { throw new Error("database unavailable"); }) },
+      replayGuard: {
+        consume: vi.fn(async () => {
+          throw new Error("database unavailable");
+        }),
+      },
     });
     await expect(ingress.receive({ headers: {}, rawBody: "{}" })).resolves.toMatchObject({
       accepted: false,
@@ -80,7 +84,9 @@ describe("OQ-22 provider-neutral webhook ingress", () => {
 
   it("does not retry downstream dispatch after a dispatch failure", async () => {
     const { ingress, replayGuard, dispatch } = setup({
-      dispatch: vi.fn(async () => { throw new Error("downstream unavailable"); }),
+      dispatch: vi.fn(async () => {
+        throw new Error("downstream unavailable");
+      }),
     });
     await expect(ingress.receive({ headers: {}, rawBody: "{}" })).resolves.toMatchObject({
       accepted: false,
