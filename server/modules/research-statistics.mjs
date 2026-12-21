@@ -254,10 +254,7 @@ export function benjaminiHochberg(pValues, options = {}) {
   assertDenseDataArray(pValues, "pValues", 100_000);
   assertPlainDataRecord(options, "Benjamini-Hochberg options");
   const { alpha = 0.05 } = options;
-  if (
-    pValues.length === 0 ||
-    pValues.some((value) => !Number.isFinite(value) || value < 0 || value > 1)
-  ) {
+  if (pValues.length === 0 || pValues.some((value) => !Number.isFinite(value) || value < 0 || value > 1)) {
     throw new TypeError("pValues must be a non-empty array of finite values between zero and one.");
   }
   if (!Number.isFinite(alpha) || alpha <= 0 || alpha >= 1) {
