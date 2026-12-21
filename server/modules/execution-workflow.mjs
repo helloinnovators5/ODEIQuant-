@@ -60,6 +60,7 @@ export async function executePaperWorkflow({
   if (orderStore !== undefined) {
     requireAdapter(orderStore, "create", "The durable simulation order store");
     requireAdapter(orderStore, "transition", "The durable simulation order store");
+    requireAdapter(orderStore, "get", "The durable simulation order store");
   }
 
   if (!Number.isSafeInteger(quantity) || quantity <= 0) {
@@ -139,7 +140,6 @@ export async function executePaperWorkflow({
     orderType: "limit",
     quantity: String(quantity),
     executionMode: "simulation",
-  });
   });
 
   const persistCreatedOrder = async (createdOrder) => {
