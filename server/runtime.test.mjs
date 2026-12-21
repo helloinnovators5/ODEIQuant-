@@ -415,6 +415,16 @@ describe("server runtime wiring", () => {
     expect(ready.status).toBe(200);
   });
 
+
+  it("requires durable MongoDB replay protection before configuring webhook providers", () => {
+    expect(() =>
+      createServerRuntime({
+        env: {},
+        webhookProviders: [{ providerId: "provider-a", verifyRequest: vi.fn(), dispatch: vi.fn() }],
+      }),
+    ).toThrow(/durable MongoDB replay-protection runtime/);
+  });
+
   it("parses the Vercel project allowlist strictly and deduplicates approved IDs", () => {
     expect(parseAllowedVercelTargets(" project_preview_01,project_preview_01,project_dev_02 ")).toEqual([
       "project_preview_01",
