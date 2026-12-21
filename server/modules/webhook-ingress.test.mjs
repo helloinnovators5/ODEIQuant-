@@ -18,7 +18,12 @@ function setup(overrides = {}) {
     dispatch,
     ...overrides,
   });
-  return { ingress, verifyRequest, replayGuard, dispatch };
+  return {
+    ingress,
+    verifyRequest: overrides.verifyRequest ?? verifyRequest,
+    replayGuard: overrides.replayGuard ?? replayGuard,
+    dispatch: overrides.dispatch ?? dispatch,
+  };
 }
 
 describe("OQ-22 provider-neutral webhook ingress", () => {
