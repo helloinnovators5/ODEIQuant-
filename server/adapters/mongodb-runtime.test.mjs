@@ -19,6 +19,7 @@ function makeClient({ failPing = false, failIndex = false } = {}) {
     ["core_domain_events", makeCollection()],
     ["webhook_replay", makeCollection()],
     ["emergency_stop_state", makeCollection()],
+    ["simulated_orders", makeCollection()],
   ]);
   const database = {
     collection: (name) => collections.get(name),
@@ -62,11 +63,13 @@ describe("MongoDB runtime lifecycle", () => {
     expect(fake.collections.get("core_domain_events").createIndex).toHaveBeenCalledTimes(2);
     expect(fake.collections.get("webhook_replay").createIndex).toHaveBeenCalledTimes(2);
     expect(fake.collections.get("emergency_stop_state").createIndex).toHaveBeenCalledOnce();
+    expect(fake.collections.get("simulated_orders").createIndex).toHaveBeenCalledOnce();
     expect(runtime.executionIdempotency).toBeDefined();
     expect(runtime.researchExperiments).toBeDefined();
     expect(runtime.coreDomainEvents).toBeDefined();
     expect(runtime.webhookReplay).toBeDefined();
     expect(runtime.emergencyStop).toBeDefined();
+    expect(runtime.simulatedOrders).toBeDefined();
     await runtime.ping();
     await runtime.close();
     expect(fake.client.close).toHaveBeenCalledOnce();
