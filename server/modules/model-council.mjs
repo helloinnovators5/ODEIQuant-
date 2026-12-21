@@ -31,10 +31,11 @@ function cloneAndFreezeJson(value, state = { nodes: 0, seen: new WeakSet() }, de
   state.seen.add(value);
   let copy;
   if (Array.isArray(value)) {
+    denseDataArray(value, "Research snapshot arrays", MAX_SNAPSHOT_NODES);
     copy = [];
     for (let index = 0; index < value.length; index += 1) {
-      if (!Object.hasOwn(value, index)) throw new TypeError("Research snapshot arrays must be dense.");
-      copy.push(cloneAndFreezeJson(value[index], state, depth + 1));
+      const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+      copy.push(cloneAndFreezeJson(descriptor.value, state, depth + 1));
     }
   } else {
     if (Object.getPrototypeOf(value) !== Object.prototype) {
@@ -65,8 +66,55 @@ export const DEFAULT_MODEL_COUNCIL = Object.freeze([
   Object.freeze({ role: "quant_skeptic", provider: "xai", modelId: "grok-4.7" }),
 ]);
 function record(value, label) {
-  if (!value || typeof value !== "object" || Array.isArray(value))
-    throw new TypeError(`${label} must be an object.`);
+  try {
+    if (
+      !value ||
+      typeof value !== "object" ||
+      Array.isArray(value) ||
+      Object.getPrototypeOf(value) !== Object.prototype
+    ) {
+      throw new TypeError(`${label} must be a plain data object.`);
+    }
+    for (const key of Reflect.ownKeys(value)) {
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (typeof key !== "string" || !descriptor || !Object.hasOwn(descriptor, "value")) {
+        throw new TypeError(`${label} cannot contain symbols or accessors.`);
+      }
+    }
+  } catch (error) {
+    if (error instanceof TypeError && /plain data object|symbols or accessors/.test(error.message)) {
+      throw error;
+    }
+    throw new TypeError(`${label} must be a safe plain data object.`);
+  }
+  return value;
+}
+function denseDataArray(value, label, maximum) {
+  try {
+    if (!Array.isArray(value) || value.length > maximum) {
+      throw new TypeError(`${label} must be a bounded array.`);
+    }
+    for (const key of Reflect.ownKeys(value)) {
+      if (key === "length") continue;
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (
+        typeof key !== "string" ||
+        !Number.isSafeInteger(Number(key)) ||
+        String(Number(key)) !== key ||
+        Number(key) >= value.length ||
+        !descriptor ||
+        !Object.hasOwn(descriptor, "value")
+      ) {
+        throw new TypeError(`${label} cannot contain symbols, accessors or custom properties.`);
+      }
+    }
+    for (let index = 0; index < value.length; index += 1) {
+      if (!Object.hasOwn(value, index)) throw new TypeError(`${label} cannot contain sparse entries.`);
+    }
+  } catch (error) {
+    if (error instanceof TypeError || error instanceof RangeError) throw error;
+    throw new TypeError(`${label} must be a safe dense data array.`);
+  }
   return value;
 }
 function validateRole(role) {
@@ -84,11 +132,10 @@ function validateContext(context) {
   ) {
     throw new TypeError("context.asOf must be a canonical UTC ISO timestamp.");
   }
+  denseDataArray(context.sourceIds, "context.sourceIds", MAX_SOURCE_IDS);
   if (
-    !Array.isArray(context.sourceIds) ||
     context.sourceIds.length === 0 ||
-    context.sourceIds.length > MAX_SOURCE_IDS ||
-    context.sourceIds.some((id) => typeof id !== "string" || id.length === 0)
+    context.sourceIds.some((id) => typeof id !== "string" || id.length === 0 || id.length > 512)
   )
     throw new TypeError("context.sourceIds must contain source identifiers.");
   if (new Set(context.sourceIds).size !== context.sourceIds.length)
@@ -116,19 +163,17 @@ function validateOpinion(opinion, sourceIds, role) {
     opinion.confidence > 1
   )
     throw new RangeError(`${role}.confidence must be between zero and one.`);
-  if (
-    !Array.isArray(opinion.citations) ||
-    opinion.citations.length === 0 ||
-    opinion.citations.some((id) => !sourceIds.has(id))
-  )
+  denseDataArray(opinion.citations, `${role}.citations`, MAX_SOURCE_IDS);
+  if (opinion.citations.length === 0 || opinion.citations.some((id) => typeof id !== "string" || !sourceIds.has(id)))
     throw new TypeError(`${role}.citations must reference supplied source IDs only.`);
+  denseDataArray(opinion.invalidationConditions, `${role}.invalidationConditions`, 50);
   if (
-    !Array.isArray(opinion.invalidationConditions) ||
     opinion.invalidationConditions.length === 0 ||
-    opinion.invalidationConditions.some((item) => typeof item !== "string" || item.trim() === "")
+    opinion.invalidationConditions.some((item) => typeof item !== "string" || item.trim() === "" || item.length > 1_000)
   )
     throw new TypeError(`${role}.invalidationConditions must be non-empty strings.`);
-  if (!Array.isArray(opinion.riskFlags) || opinion.riskFlags.some((item) => typeof item !== "string"))
+  denseDataArray(opinion.riskFlags, `${role}.riskFlags`, 50);
+  if (opinion.riskFlags.some((item) => typeof item !== "string" || item.length > 512))
     throw new TypeError(`${role}.riskFlags must be strings.`);
   return Object.freeze({
     role,
@@ -145,19 +190,23 @@ function validateOpinion(opinion, sourceIds, role) {
  * network client, broker tool or execution authority of its own. All model
  * opinions must cite IDs in the immutable input snapshot.
  */
-export async function runResearchCouncil({ context, adapters, roles = DEFAULT_MODEL_COUNCIL } = {}) {
+export async function runResearchCouncil(input = {}) {
+  record(input, "research council request");
+  const { context, adapters, roles = DEFAULT_MODEL_COUNCIL } = input;
   const immutableContext = validateContext(context);
   record(adapters, "adapters");
-  if (!Array.isArray(roles) || roles.length !== 4)
-    throw new TypeError("Exactly four council roles are required.");
+  denseDataArray(roles, "Council roles", 4);
+  if (roles.length !== 4) throw new TypeError("Exactly four council roles are required.");
   const roleIds = new Set();
   for (const role of roles) {
     record(role, "role");
     validateRole(role);
     if (roleIds.has(role.role)) throw new TypeError("Council roles must be unique.");
     roleIds.add(role.role);
-    if (!adapters[role.provider] || typeof adapters[role.provider].analyze !== "function")
-      throw new TypeError(`Missing ${role.provider} model adapter.`);
+    const adapter = adapters[role.provider];
+    if (!adapter) throw new TypeError(`Missing ${role.provider} model adapter.`);
+    record(adapter, `${role.provider} model adapter`);
+    if (typeof adapter.analyze !== "function") throw new TypeError(`Missing ${role.provider} model adapter.`);
   }
   for (const required of ROLE_IDS)
     if (!roleIds.has(required)) throw new TypeError(`Missing required council role: ${required}.`);
