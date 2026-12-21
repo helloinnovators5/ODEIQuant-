@@ -339,6 +339,7 @@ export function createServerRuntime({
       ? mongoRuntimePromise.then((mongo) => mongo.portfolioSnapshots)
       : null,
     ledger: mongoRuntimePromise ? mongoRuntimePromise.then((mongo) => mongo.ledger) : null,
+    settlements: mongoRuntimePromise ? mongoRuntimePromise.then((mongo) => mongo.settlements) : null,
     executePaperWorkflow: mongoRuntimePromise
       ? async (input) => {
           const mongo = await mongoRuntimePromise;

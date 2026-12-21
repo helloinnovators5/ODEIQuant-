@@ -22,6 +22,7 @@ function makeClient({ failPing = false, failIndex = false } = {}) {
     ["simulated_orders", makeCollection()],
     ["portfolio_snapshots", makeCollection()],
     ["ledger_entries", makeCollection()],
+    ["settlements", makeCollection()],
   ]);
   const database = {
     collection: (name) => collections.get(name),
@@ -68,6 +69,7 @@ describe("MongoDB runtime lifecycle", () => {
     expect(fake.collections.get("simulated_orders").createIndex).toHaveBeenCalledOnce();
     expect(fake.collections.get("portfolio_snapshots").createIndex).toHaveBeenCalledTimes(2);
     expect(fake.collections.get("ledger_entries").createIndex).toHaveBeenCalledTimes(2);
+    expect(fake.collections.get("settlements").createIndex).toHaveBeenCalledTimes(2);
     expect(runtime.executionIdempotency).toBeDefined();
     expect(runtime.researchExperiments).toBeDefined();
     expect(runtime.coreDomainEvents).toBeDefined();
@@ -76,6 +78,7 @@ describe("MongoDB runtime lifecycle", () => {
     expect(runtime.simulatedOrders).toBeDefined();
     expect(runtime.portfolioSnapshots).toBeDefined();
     expect(runtime.ledger).toBeDefined();
+    expect(runtime.settlements).toBeDefined();
     await runtime.ping();
     await runtime.close();
     expect(fake.client.close).toHaveBeenCalledOnce();
