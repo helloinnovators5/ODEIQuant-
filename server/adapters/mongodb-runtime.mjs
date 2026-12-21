@@ -4,6 +4,7 @@ import { createMongoCoreDomainEventStore } from "./mongodb-core-domain-events.mj
 import { createMongoWebhookReplayGuard } from "./mongodb-webhook-replay.mjs";
 import { createMongoEmergencyStopStore } from "./mongodb-emergency-stop.mjs";
 import { createMongoSimulatedOrderStore } from "./mongodb-simulated-orders.mjs";
+import { createMongoLedgerStore } from "./mongodb-ledger.mjs";
 
 const DATABASE_NAME = /^[A-Za-z0-9_-]{1,63}$/;
 
@@ -60,6 +61,9 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
     const simulatedOrders = createMongoSimulatedOrderStore({
       collection: database.collection("simulated_orders"),
     });
+    const ledger = createMongoLedgerStore({
+      collection: database.collection("ledger_entries"),
+    });
     await Promise.all([
       executionIdempotency.ensureIndexes(),
       researchExperiments.ensureIndexes(),
@@ -67,6 +71,7 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
       webhookReplay.ensureIndexes(),
       emergencyStop.ensureIndexes(),
       simulatedOrders.ensureIndexes(),
+      ledger.ensureIndexes(),
     ]);
 
     return Object.freeze({
@@ -77,6 +82,7 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
       webhookReplay,
       emergencyStop,
       simulatedOrders,
+      ledger,
       async ping() {
         await database.command({ ping: 1 });
       },
