@@ -38,6 +38,35 @@ function plainDataObject(value, label) {
   return value;
 }
 
+function denseDataArray(value, label, maximum) {
+  try {
+    if (!Array.isArray(value) || value.length < 1 || value.length > maximum) {
+      throw new RangeError(`${label} must contain between 1 and ${maximum} entries.`);
+    }
+    for (const key of Reflect.ownKeys(value)) {
+      if (key === "length") continue;
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (
+        typeof key !== "string" ||
+        !Number.isSafeInteger(Number(key)) ||
+        String(Number(key)) !== key ||
+        Number(key) >= value.length ||
+        !descriptor ||
+        !Object.hasOwn(descriptor, "value")
+      ) {
+        throw new TypeError(`${label} cannot contain symbols, accessors or custom properties.`);
+      }
+    }
+    for (let index = 0; index < value.length; index += 1) {
+      if (!Object.hasOwn(value, index)) throw new TypeError(`${label} cannot contain sparse entries.`);
+    }
+  } catch (error) {
+    if (error instanceof TypeError || error instanceof RangeError) throw error;
+    throw new TypeError(`${label} must be a safe dense data array.`);
+  }
+  return value;
+}
+
 function normalizeSnapshot(input) {
   plainDataObject(input, "Portfolio snapshot");
   const tenantId = uuid(input.tenantId, "tenantId");
@@ -53,9 +82,7 @@ function normalizeSnapshot(input) {
     throw new TypeError("A normalized priceSource identifier is required.");
   }
   const priceSnapshotId = uuid(input.priceSnapshotId, "priceSnapshotId");
-  if (!Array.isArray(input.positions) || input.positions.length < 1 || input.positions.length > 500) {
-    throw new RangeError("A portfolio snapshot must contain between 1 and 500 positions.");
-  }
+  denseDataArray(input.positions, "Portfolio positions", 500);
   const positions = input.positions.map((position, index) => {
     plainDataObject(position, `Position ${index}`);
     return {
