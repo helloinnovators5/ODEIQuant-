@@ -14,6 +14,7 @@ import { createAdminSessionRequestSecurity } from "./adapters/admin-session-requ
 import { createPostgresTenantWorkspaceResolver } from "./adapters/postgres-tenant-workspaces.mjs";
 import { attachCoreRequestContext } from "./modules/core-context.mjs";
 import { createMongoRuntime } from "./adapters/mongodb-runtime.mjs";
+import { createWebhookIngress } from "./modules/webhook-ingress.mjs";
 import { executePaperWorkflow } from "./modules/execution-workflow.mjs";
 
 export function parseAllowedVercelTargets(value = "") {
@@ -78,6 +79,7 @@ export function createServerRuntime({
   MongoClientClass,
   oidcLogin,
   oidcLoginFactory,
+  webhookProviders = [],
 } = {}) {
   const allowedOrigins = parseAllowedOrigins(env.ADMIN_ALLOWED_ORIGINS ?? "");
   const allowedVercelTargets = parseAllowedVercelTargets(env.VERCEL_ALLOWED_PROJECT_IDS ?? "");
@@ -96,6 +98,28 @@ export function createServerRuntime({
         MongoClientClass,
       })
     : null;
+
+  if (!Array.isArray(webhookProviders) || webhookProviders.length > 20) {
+    throw new TypeError("webhookProviders must be an array containing at most 20 provider adapters.");
+  }
+  const providerIds = new Set();
+  for (const provider of webhookProviders) {
+    if (
+      !provider ||
+      typeof provider !== "object" ||
+      typeof provider.providerId !== "string" ||
+      !/^[a-z0-9][a-z0-9._-]{0,63}$/.test(provider.providerId) ||
+      typeof provider.verifyRequest !== "function" ||
+      typeof provider.dispatch !== "function" ||
+      providerIds.has(provider.providerId)
+    ) {
+      throw new TypeError("Each webhook provider requires a unique normalized ID, verifier and dispatcher.");
+    }
+    providerIds.add(provider.providerId);
+  }
+  if (webhookProviders.length > 0 && !mongoConfigured) {
+    throw new Error("Webhook providers require the durable MongoDB replay-protection runtime.");
+  }
 
   const registry = pool ? createPostgresRegistry(pool) : undefined;
   const configurationRegistry = pool ? createPostgresConfigurationRegistry(pool) : undefined;
@@ -260,6 +284,24 @@ export function createServerRuntime({
     }
   };
 
+  const webhookHandlers = Object.fromEntries(
+    webhookProviders.map(({ providerId, verifyRequest, dispatch }) => [
+      providerId,
+      {
+        receive: async ({ headers, rawBody }) => {
+          const mongo = await mongoRuntimePromise;
+          const ingress = createWebhookIngress({
+            providerId,
+            verifyRequest,
+            replayGuard: mongo.webhookReplay,
+            dispatch,
+          });
+          return ingress.receive({ headers, rawBody });
+        },
+      },
+    ]),
+  );
+
   const server = createAdminServer({
     authenticate: authenticateRequest,
     authorize,
@@ -273,6 +315,7 @@ export function createServerRuntime({
     allowedVercelTargets,
     oidcLogin: resolvedOidcLogin,
     sessionSecurity,
+    webhookHandlers,
   });
 
   return {
