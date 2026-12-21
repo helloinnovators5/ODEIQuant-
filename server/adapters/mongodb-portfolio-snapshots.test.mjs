@@ -146,6 +146,26 @@ describe("MongoDB immutable portfolio snapshots", () => {
     );
   });
 
+  it("rejects sparse, accessor-backed and custom-property position arrays before iteration", async () => {
+    const store = createMongoPortfolioSnapshotStore({ collection: fakeCollection() });
+    const sparse = [snapshot.positions[0], , snapshot.positions[1]];
+    await expect(store.create({ ...snapshot, positions: sparse })).rejects.toThrow(/sparse/);
+    let getterCalled = false;
+    const unsafe = [snapshot.positions[0]];
+    Object.defineProperty(unsafe, "0", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        throw new Error("position getter executed");
+      },
+    });
+    await expect(store.create({ ...snapshot, positions: unsafe })).rejects.toThrow(/accessors/);
+    expect(getterCalled).toBe(false);
+    const custom = [...snapshot.positions];
+    custom.extra = "not a position";
+    await expect(store.create({ ...snapshot, positions: custom })).rejects.toThrow(/custom properties/);
+  });
+
   it("rejects accessors and unbounded list requests", async () => {
     const store = createMongoPortfolioSnapshotStore({ collection: fakeCollection() });
     const unsafe = { ...snapshot, positions: [{ ...snapshot.positions[0] }] };
