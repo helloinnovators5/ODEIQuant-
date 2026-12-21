@@ -588,3 +588,10 @@ The label is public display metadata, not an authentication or deployment-health
 - OQ-22 remains **partially operational**: the replay guard is now runtime-composed when MongoDB is configured, but the official MongoDB driver/service is not provisioned by the production entrypoint and no provider-facing signed webhook receiver is connected. Signature verification, provider event normalization, durable inbox/dispatch, retry/reconciliation and real MongoDB concurrency acceptance remain open.
 - The authoritative catalog remains **24 active workstreams / 24 In Progress / 0 Not Started / 0 Verified built**. Workstream activation is not module completion. No module currently has all required acceptance evidence.
 - Live authenticated deployment remains blocked by the Vercel GitHub Login Connection/project, approved production database/KMS/OIDC dependencies and deployed browser acceptance. MAC Vercel secret synchronization, demo-data fixture seed/reset, provider-backed market data/AI/broker integrations, durable OMS/risk state and live execution qualification remain outstanding. Live broker execution remains disabled.
+
+
+## Parallel continuation — OQ-12 and OQ-15 (21 December 2026)
+
+- **OQ-15 PR #270** adds tenant/workspace-scoped MongoDB simulation-order aggregates, unique order identity, optimistic version checks, transition-event idempotency and runtime composition. CI exposed a test-fixture mismatch in the cross-workspace write assertion; the fixture has been corrected and checks are rerunning. The adapter remains simulation-only and is not yet composed into paper execution.
+- **OQ-12 PR #271** strengthens cross-venue arbitrage screening: rejects duplicate venue legs, inconsistent instrument or quote-currency metadata, zero liquidity and excessive fee inputs. Regression tests added. Initial formatter failure corrected; updated-head checks are pending/running.
+- Neither PR is merged or counted as accepted completion. Both remain simulation/domain foundations, not live execution authorization.
