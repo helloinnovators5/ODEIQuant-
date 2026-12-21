@@ -1,0 +1,269 @@
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const PROJECT_ID = /^[A-Za-z0-9_-]{1,160}$/;
+const WORKER_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{2,127}$/;
+const VARIABLE_NAME = /^[A-Z][A-Z0-9_]{1,127}$/;
+const SECRET_REFERENCE = /^(secret|kms|vault):\/\/[A-Za-z0-9][A-Za-z0-9._:/-]{0,449}$/;
+const CLASSIFICATIONS = new Set(["public", "internal", "confidential", "secret"]);
+const ENVIRONMENTS = new Set(["development", "preview"]);
+const MAX_VARIABLES = 50;
+
+function plainRecord(value, label) {
+  try {
+    if (
+      !value ||
+      typeof value !== "object" ||
+      Array.isArray(value) ||
+      Object.getPrototypeOf(value) !== Object.prototype
+    ) {
+      throw new TypeError(`${label} must be a plain data object.`);
+    }
+    for (const key of Reflect.ownKeys(value)) {
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (typeof key !== "string" || !descriptor || !Object.hasOwn(descriptor, "value")) {
+        throw new TypeError(`${label} cannot contain symbols or accessors.`);
+      }
+    }
+  } catch (error) {
+    if (error instanceof TypeError && /plain data object|symbols or accessors/.test(error.message)) {
+      throw error;
+    }
+    throw new TypeError(`${label} must be a safe plain data object.`);
+  }
+  return value;
+}
+
+function uuid(value, label) {
+  if (typeof value !== "string" || !UUID.test(value)) throw new TypeError(`${label} must be a UUID.`);
+  return value.toLowerCase();
+}
+
+function normalizeVariables(value) {
+  if (!Array.isArray(value) || value.length < 1 || value.length > MAX_VARIABLES) {
+    throw new TypeError(`An approved sync must contain between 1 and ${MAX_VARIABLES} variables.`);
+  }
+  const keys = Reflect.ownKeys(value);
+  if (keys.length !== value.length + 1 || keys.some((key) => typeof key !== "string" && key !== "length")) {
+    throw new TypeError("Sync variables must be a dense array without custom properties.");
+  }
+  const names = new Set();
+  return Object.freeze(value.map((item, index) => {
+    plainRecord(item, `Sync variable ${index}`);
+    if (
+      typeof item.variableName !== "string" ||
+      !VARIABLE_NAME.test(item.variableName) ||
+      names.has(item.variableName) ||
+      !CLASSIFICATIONS.has(item.classification) ||
+      typeof item.secretReference !== "string" ||
+      !SECRET_REFERENCE.test(item.secretReference)
+    ) {
+      throw new TypeError("Approved sync variable metadata is invalid or duplicated.");
+    }
+    names.add(item.variableName);
+    return Object.freeze({
+      variableName: item.variableName,
+      classification: item.classification,
+      secretReference: item.secretReference,
+    });
+  }));
+}
+
+function validateClaim(claim, { allowedProjectIds, nowMs }) {
+  plainRecord(claim, "Approved sync claim");
+  if (claim.status !== "claimed") throw new Error("Sync request was not atomically claimed.");
+  const executionId = uuid(claim.executionId, "executionId");
+  const request = plainRecord(claim.request, "Approved sync request");
+  if (
+    request.state !== "executing" ||
+    request.operation !== "environment_variable.sync" ||
+    typeof request.requesterId !== "string" ||
+    request.requesterId.trim() === "" ||
+    typeof request.approverId !== "string" ||
+    request.approverId.trim() === "" ||
+    request.approverId === request.requesterId
+  ) {
+    throw new Error("Sync request is not independently approved for execution.");
+  }
+  const approval = plainRecord(request.approval, "Sync approval");
+  if (
+    approval.scope !== "admin:configuration:sync" ||
+    !Number.isSafeInteger(approval.approvedAtMs) ||
+    approval.approvedAtMs > nowMs ||
+    !Number.isSafeInteger(approval.expiresAtMs) ||
+    approval.expiresAtMs <= nowMs
+  ) {
+    throw new Error("Sync approval is missing, expired or outside its authorized scope.");
+  }
+  const target = plainRecord(request.target, "Vercel sync target");
+  if (
+    typeof target.projectId !== "string" ||
+    !PROJECT_ID.test(target.projectId) ||
+    !allowedProjectIds.has(target.projectId) ||
+    !ENVIRONMENTS.has(target.environment)
+  ) {
+    throw new Error("Vercel sync target is not allowlisted for this worker.");
+  }
+  const variables = normalizeVariables(request.variables);
+  return Object.freeze({
+    executionId,
+    requestId: uuid(request.id, "request ID"),
+    projectId: target.projectId,
+    environment: target.environment,
+    variables,
+  });
+}
+
+/**
+ * Server-only MAC Vercel sync executor.
+ *
+ * All persistence, secret resolution and Vercel API operations are injected.
+ * The worker accepts only atomically claimed, independently approved,
+ * non-expired development/preview requests for explicitly allowlisted projects.
+ * Secret values are passed directly from the resolver to the Vercel adapter and
+ * are never returned, audited or persisted by this module.
+ */
+export function createVercelEnvironmentSyncWorker({
+  requestStore,
+  secretResolver,
+  vercelClient,
+  allowedProjectIds,
+  audit = async () => {},
+  clock = () => Date.now(),
+} = {}) {
+  if (
+    !requestStore ||
+    typeof requestStore.claimApprovedSyncRequest !== "function" ||
+    typeof requestStore.completeSyncRequest !== "function" ||
+    typeof requestStore.failSyncRequest !== "function"
+  ) {
+    throw new TypeError("A durable approved-sync request store is required.");
+  }
+  if (!secretResolver || typeof secretResolver.resolve !== "function") {
+    throw new TypeError("A server-side secret reference resolver is required.");
+  }
+  if (!vercelClient || typeof vercelClient.upsertEnvironmentVariable !== "function") {
+    throw new TypeError("A Vercel environment-variable client is required.");
+  }
+  if (
+    !Array.isArray(allowedProjectIds) ||
+    allowedProjectIds.length > 100 ||
+    allowedProjectIds.some((id) => typeof id !== "string" || !PROJECT_ID.test(id))
+  ) {
+    throw new TypeError("A bounded Vercel project allowlist is required.");
+  }
+  if (typeof audit !== "function" || typeof clock !== "function") {
+    throw new TypeError("Audit and clock adapters must be functions.");
+  }
+  const allowlist = new Set(allowedProjectIds);
+
+  return Object.freeze({
+    async execute({ requestId, workerId } = {}) {
+      const id = uuid(requestId, "requestId");
+      if (typeof workerId !== "string" || !WORKER_ID.test(workerId)) {
+        throw new TypeError("A bounded sync worker identity is required.");
+      }
+      const nowMs = clock();
+      if (!Number.isSafeInteger(nowMs) || nowMs < 0) throw new TypeError("Worker clock is invalid.");
+      const claim = await requestStore.claimApprovedSyncRequest({
+        requestId: id,
+        workerId,
+        nowMs,
+      });
+      if (claim?.status !== "claimed") {
+        return Object.freeze({ status: "not_claimed", requestId: id });
+      }
+
+      let normalized;
+      try {
+        normalized = validateClaim(claim, { allowedProjectIds: allowlist, nowMs });
+        await audit({
+          action: "admin.vercel_environment_sync.started",
+          requestId: normalized.requestId,
+          executionId: normalized.executionId,
+          projectId: normalized.projectId,
+          environment: normalized.environment,
+          variableCount: normalized.variables.length,
+          variableNames: normalized.variables.map((item) => item.variableName),
+        });
+
+        const results = [];
+        for (const variable of normalized.variables) {
+          const value = await secretResolver.resolve(variable.secretReference);
+          if (typeof value !== "string" || value.length === 0 || value.length > 65_536) {
+            throw new Error("Resolved environment secret is invalid.");
+          }
+          const result = await vercelClient.upsertEnvironmentVariable({
+            projectId: normalized.projectId,
+            environment: normalized.environment,
+            key: variable.variableName,
+            value,
+            type: variable.classification === "public" || variable.classification === "internal"
+              ? "plain"
+              : "encrypted",
+          });
+          plainRecord(result, "Vercel mutation result");
+          if (typeof result.id !== "string" || result.id.trim() === "") {
+            throw new Error("Vercel did not confirm the environment-variable mutation.");
+          }
+          results.push(Object.freeze({
+            variableName: variable.variableName,
+            vercelVariableId: result.id,
+            classification: variable.classification,
+          }));
+        }
+
+        await requestStore.completeSyncRequest({
+          requestId: normalized.requestId,
+          executionId: normalized.executionId,
+          completedAtMs: clock(),
+          results,
+        });
+        await audit({
+          action: "admin.vercel_environment_sync.completed",
+          requestId: normalized.requestId,
+          executionId: normalized.executionId,
+          projectId: normalized.projectId,
+          environment: normalized.environment,
+          variableCount: results.length,
+          variableNames: results.map((item) => item.variableName),
+        });
+        return Object.freeze({
+          status: "completed",
+          requestId: normalized.requestId,
+          executionId: normalized.executionId,
+          projectId: normalized.projectId,
+          environment: normalized.environment,
+          results: Object.freeze(results),
+        });
+      } catch {
+        const requestIdForFailure = normalized?.requestId ?? id;
+        const executionIdForFailure = normalized?.executionId ?? claim.executionId;
+        try {
+          await requestStore.failSyncRequest({
+            requestId: requestIdForFailure,
+            executionId: executionIdForFailure,
+            failedAtMs: clock(),
+            errorCode: "vercel_environment_sync_failed",
+          });
+        } catch {
+          throw new Error("Vercel sync failed and durable failure state could not be recorded.");
+        }
+        try {
+          await audit({
+            action: "admin.vercel_environment_sync.failed",
+            requestId: requestIdForFailure,
+            executionId: executionIdForFailure,
+            errorCode: "vercel_environment_sync_failed",
+          });
+        } catch {
+          // The durable request failure state remains authoritative.
+        }
+        return Object.freeze({
+          status: "failed",
+          requestId: requestIdForFailure,
+          executionId: executionIdForFailure,
+          errorCode: "vercel_environment_sync_failed",
+        });
+      }
+    },
+  });
+}
