@@ -148,7 +148,9 @@ describe("MongoDB immutable portfolio snapshots", () => {
 
   it("rejects sparse, accessor-backed and custom-property position arrays before iteration", async () => {
     const store = createMongoPortfolioSnapshotStore({ collection: fakeCollection() });
-    const sparse = [snapshot.positions[0], , snapshot.positions[1]];
+    const sparse = new Array(3);
+    sparse[0] = snapshot.positions[0];
+    sparse[2] = snapshot.positions[1];
     await expect(store.create({ ...snapshot, positions: sparse })).rejects.toThrow(/sparse/);
     let getterCalled = false;
     const unsafe = [snapshot.positions[0]];
