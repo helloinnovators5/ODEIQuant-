@@ -52,11 +52,15 @@ describe("OQ-22 durable MongoDB webhook replay guard", () => {
     const first = createMongoWebhookReplayGuard({ collection });
     const second = createMongoWebhookReplayGuard({ collection });
 
-    await expect(first.consume({ providerId: "provider-a", eventId: "event-1", nowMs: 10_000 })).resolves.toEqual({
+    await expect(
+      first.consume({ providerId: "provider-a", eventId: "event-1", nowMs: 10_000 }),
+    ).resolves.toEqual({
       accepted: true,
       reason: null,
     });
-    await expect(second.consume({ providerId: "provider-a", eventId: "event-1", nowMs: 11_000 })).resolves.toEqual({
+    await expect(
+      second.consume({ providerId: "provider-a", eventId: "event-1", nowMs: 11_000 }),
+    ).resolves.toEqual({
       accepted: false,
       reason: "duplicate_event",
     });
@@ -67,7 +71,9 @@ describe("OQ-22 durable MongoDB webhook replay guard", () => {
     const guard = createMongoWebhookReplayGuard({ collection, ttlMs: 1_000 });
 
     await guard.consume({ providerId: "provider-a", eventId: "event-1", nowMs: 10_000 });
-    await expect(guard.consume({ providerId: "provider-a", eventId: "event-1", nowMs: 11_001 })).resolves.toEqual({
+    await expect(
+      guard.consume({ providerId: "provider-a", eventId: "event-1", nowMs: 11_001 }),
+    ).resolves.toEqual({
       accepted: true,
       reason: null,
     });
@@ -80,9 +86,9 @@ describe("OQ-22 durable MongoDB webhook replay guard", () => {
     });
     const guard = createMongoWebhookReplayGuard({ collection });
 
-    await expect(guard.consume({ providerId: "provider-a", eventId: "event-1", nowMs: 10_000 })).rejects.toThrow(
-      "database unavailable",
-    );
+    await expect(
+      guard.consume({ providerId: "provider-a", eventId: "event-1", nowMs: 10_000 }),
+    ).rejects.toThrow("database unavailable");
   });
 
   it("validates identifiers, timestamps and storage dependencies", async () => {
