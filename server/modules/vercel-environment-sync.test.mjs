@@ -162,6 +162,27 @@ describe("MAC approved Vercel environment sync worker", () => {
     }));
   });
 
+  it("rejects accessor-backed variable array entries without executing getters", async () => {
+    const dependencies = setup();
+    let getterCalled = false;
+    const variables = [...request.variables];
+    Object.defineProperty(variables, "0", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        throw new Error("variable getter executed");
+      },
+    });
+    dependencies.requestStore.claimApprovedSyncRequest.mockResolvedValue({
+      ...claim,
+      request: { ...request, variables },
+    });
+    expect((await dependencies.worker.execute({ requestId: ids.requestId, workerId: "odei-sync-worker" })).status)
+      .toBe("failed");
+    expect(getterCalled).toBe(false);
+    expect(dependencies.secretResolver.resolve).not.toHaveBeenCalled();
+  });
+
   it("rejects unsafe worker identity and malformed request ID before claiming", async () => {
     const dependencies = setup();
     await expect(dependencies.worker.execute({ requestId: "bad", workerId: "worker" })).rejects.toThrow(/UUID/);
