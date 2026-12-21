@@ -4,6 +4,7 @@ import { createMongoCoreDomainEventStore } from "./mongodb-core-domain-events.mj
 import { createMongoWebhookReplayGuard } from "./mongodb-webhook-replay.mjs";
 import { createMongoEmergencyStopStore } from "./mongodb-emergency-stop.mjs";
 import { createMongoSimulatedOrderStore } from "./mongodb-simulated-orders.mjs";
+import { createMongoPortfolioSnapshotStore } from "./mongodb-portfolio-snapshots.mjs";
 import { createMongoLedgerStore } from "./mongodb-ledger.mjs";
 
 const DATABASE_NAME = /^[A-Za-z0-9_-]{1,63}$/;
@@ -61,6 +62,9 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
     const simulatedOrders = createMongoSimulatedOrderStore({
       collection: database.collection("simulated_orders"),
     });
+    const portfolioSnapshots = createMongoPortfolioSnapshotStore({
+      collection: database.collection("portfolio_snapshots"),
+    });
     const ledger = createMongoLedgerStore({
       collection: database.collection("ledger_entries"),
     });
@@ -71,6 +75,7 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
       webhookReplay.ensureIndexes(),
       emergencyStop.ensureIndexes(),
       simulatedOrders.ensureIndexes(),
+      portfolioSnapshots.ensureIndexes(),
       ledger.ensureIndexes(),
     ]);
 
