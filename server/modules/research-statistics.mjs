@@ -1,9 +1,60 @@
-function validateSample(values, label) {
-  if (!Array.isArray(values) || values.length < 2) {
-    throw new TypeError(`${label} must contain at least two observations.`);
+function assertPlainDataRecord(value, label) {
+  try {
+    if (
+      !value ||
+      typeof value !== "object" ||
+      Array.isArray(value) ||
+      Object.getPrototypeOf(value) !== Object.prototype
+    ) {
+      throw new TypeError(`${label} must be a plain data object.`);
+    }
+    for (const key of Reflect.ownKeys(value)) {
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (typeof key !== "string" || !descriptor || !Object.hasOwn(descriptor, "value")) {
+        throw new TypeError(`${label} cannot contain symbols or accessors.`);
+      }
+    }
+  } catch (error) {
+    if (error instanceof TypeError && /plain data object|symbols or accessors/.test(error.message))
+      throw error;
+    throw new TypeError(`${label} must be a safe plain data object.`);
   }
-  if (values.some((value) => typeof value !== "number" || !Number.isFinite(value))) {
-    throw new TypeError(`${label} must contain only finite numbers.`);
+}
+
+function assertDenseDataArray(values, label, maximum = 1_000_000) {
+  try {
+    if (!Array.isArray(values)) throw new TypeError(`${label} must be an array.`);
+    if (values.length > maximum) throw new RangeError(`${label} exceeds the maximum supported length.`);
+    for (const key of Reflect.ownKeys(values)) {
+      if (key === "length") continue;
+      const descriptor = Object.getOwnPropertyDescriptor(values, key);
+      if (
+        typeof key !== "string" ||
+        !Number.isSafeInteger(Number(key)) ||
+        String(Number(key)) !== key ||
+        Number(key) >= values.length ||
+        !descriptor ||
+        !Object.hasOwn(descriptor, "value")
+      ) {
+        throw new TypeError(`${label} cannot contain symbols, accessors or custom properties.`);
+      }
+    }
+    for (let index = 0; index < values.length; index += 1) {
+      if (!Object.hasOwn(values, index)) throw new TypeError(`${label} cannot contain sparse entries.`);
+    }
+  } catch (error) {
+    if (error instanceof TypeError || error instanceof RangeError) throw error;
+    throw new TypeError(`${label} must be a safe data array.`);
+  }
+}
+
+function validateSample(values, label) {
+  assertDenseDataArray(values, label);
+  if (values.length < 2) throw new TypeError(`${label} must contain at least two observations.`);
+  for (const value of values) {
+    if (typeof value !== "number" || !Number.isFinite(value)) {
+      throw new TypeError(`${label} must contain only finite numbers.`);
+    }
   }
 }
 
@@ -22,7 +73,9 @@ export function arithmeticMean(values) {
   return mean;
 }
 
-export function variance(values, { sample = true } = {}) {
+export function variance(values, options = {}) {
+  assertPlainDataRecord(options, "Variance options");
+  const { sample = true } = options;
   if (typeof sample !== "boolean") throw new TypeError("sample must be a boolean.");
   validateSample(values, "values");
   const divisor = values.length - (sample ? 1 : 0);
@@ -33,7 +86,9 @@ export function variance(values, { sample = true } = {}) {
   return sumSquaredDeviation / divisor;
 }
 
-export function covariance(x, y, { sample = true } = {}) {
+export function covariance(x, y, options = {}) {
+  assertPlainDataRecord(options, "Covariance options");
+  const { sample = true } = options;
   if (typeof sample !== "boolean") throw new TypeError("sample must be a boolean.");
   pairedSamples(x, y);
   const divisor = x.length - (sample ? 1 : 0);
@@ -96,8 +151,11 @@ function averageRanks(values) {
  * strictly after that date. The caller is responsible for point-in-time
  * universe construction and non-overlapping label horizons.
  */
-export function evaluateFactorResearch({ observations, quantiles = 5 }) {
-  if (!Array.isArray(observations) || observations.length < 4 || observations.length > 1_000_000) {
+export function evaluateFactorResearch(input) {
+  assertPlainDataRecord(input, "Factor research input");
+  const { observations, quantiles = 5 } = input;
+  assertDenseDataArray(observations, "Factor observations");
+  if (observations.length < 4 || observations.length > 1_000_000) {
     throw new RangeError("Factor observations must contain between 4 and 1,000,000 rows.");
   }
   if (!Number.isSafeInteger(quantiles) || quantiles < 2 || quantiles > 10) {
@@ -106,6 +164,7 @@ export function evaluateFactorResearch({ observations, quantiles = 5 }) {
   const uniqueKeys = new Set();
   const byDate = new Map();
   for (const row of observations) {
+    assertPlainDataRecord(row, "Factor observation");
     if (
       !row ||
       typeof row !== "object" ||
@@ -191,13 +250,11 @@ export function evaluateFactorResearch({ observations, quantiles = 5 }) {
 }
 
 /** Benjamini-Hochberg false-discovery-rate adjustment for a family of p-values. */
-export function benjaminiHochberg(pValues, { alpha = 0.05 } = {}) {
-  if (
-    !Array.isArray(pValues) ||
-    pValues.length === 0 ||
-    pValues.length > 100_000 ||
-    pValues.some((value) => !Number.isFinite(value) || value < 0 || value > 1)
-  ) {
+export function benjaminiHochberg(pValues, options = {}) {
+  assertDenseDataArray(pValues, "pValues", 100_000);
+  assertPlainDataRecord(options, "Benjamini-Hochberg options");
+  const { alpha = 0.05 } = options;
+  if (pValues.length === 0 || pValues.some((value) => !Number.isFinite(value) || value < 0 || value > 1)) {
     throw new TypeError("pValues must be a non-empty array of finite values between zero and one.");
   }
   if (!Number.isFinite(alpha) || alpha <= 0 || alpha >= 1) {
@@ -218,7 +275,9 @@ export function benjaminiHochberg(pValues, { alpha = 0.05 } = {}) {
 }
 
 /** Forecast accuracy against a same-horizon naive benchmark. */
-export function compareForecastToNaive({ actual, forecast, naive }) {
+export function compareForecastToNaive(input) {
+  assertPlainDataRecord(input, "Forecast comparison input");
+  const { actual, forecast, naive } = input;
   pairedSamples(actual, forecast);
   pairedSamples(actual, naive);
   const metrics = (predicted) => {
