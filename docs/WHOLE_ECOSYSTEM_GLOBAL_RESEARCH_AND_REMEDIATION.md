@@ -1,3 +1,5 @@
+> **Latest repository update — 21 December 2026:** PR #265 and PR #266 are now merged. PR #265 (`30370de85e5077665644cdf5cecef380debf0c0c`) adds a provider-neutral OQ-22 ingress boundary that delegates cryptographic verification to injected provider adapters and consumes durable replay identity before dispatch. It does not add a provider-specific receiver, durable inbox/outbox or delivery reconciliation. PR #266 (`98a8c43095bb8a7914c81e74e93c01dbc7d9b1c6`) exposes the MongoDB execution-idempotency store through server runtime; durable order/fill aggregates and execution workflow composition remain open. PR #267 is an open OQ-18 durable emergency-stop proposal under CI, not a merged implementation. Earlier PR-state notes below should be read as historical snapshots where they conflict with this update.
+
 # ODEI Quant — Whole Ecosystem Global Research and Remediation Register
 
 **Research and repository audit date:** 21 December 2026  
