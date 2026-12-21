@@ -1,0 +1,368 @@
+import {
+  advanceSettlement,
+  listSettlementStates,
+  reconcileSettlement,
+  validateSettlementEvidence,
+} from "../modules/treasury.mjs";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const CURRENCY = /^[A-Z]{3,8}$/;
+const PROVIDER = /^[a-z0-9][a-z0-9._-]{0,63}$/;
+
+function uuid(value, label) {
+  if (typeof value !== "string" || !UUID.test(value)) throw new TypeError(`${label} must be a UUID.`);
+  return value.toLowerCase();
+}
+
+function plainDataObject(value, label) {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    Object.getPrototypeOf(value) !== Object.prototype
+  ) {
+    throw new TypeError(`${label} must be a plain data object.`);
+  }
+  for (const key of Reflect.ownKeys(value)) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, key);
+    if (typeof key !== "string" || !descriptor || !Object.hasOwn(descriptor, "value")) {
+      throw new TypeError(`${label} cannot contain symbols or accessors.`);
+    }
+  }
+  return value;
+}
+
+function canonicalTimestamp(value, label) {
+  if (typeof value !== "string" || !Number.isFinite(Date.parse(value))) {
+    throw new TypeError(`${label} must be a canonical UTC timestamp.`);
+  }
+  if (new Date(value).toISOString() !== value) {
+    throw new TypeError(`${label} must use canonical UTC ISO-8601 format.`);
+  }
+  return value;
+}
+
+function normalizeSettlement(input) {
+  plainDataObject(input, "Settlement");
+  const settlement = {
+    settlementId: uuid(input.settlementId, "settlementId"),
+    tenantId: uuid(input.tenantId, "tenantId"),
+    workspaceId: uuid(input.workspaceId, "workspaceId"),
+    accountId: uuid(input.accountId, "accountId"),
+    providerId: input.providerId,
+    requestedBy: input.requestedBy,
+    currency: input.currency,
+    expectedMinor: input.expectedMinor,
+    state: input.state,
+    version: input.version,
+  };
+  if (typeof settlement.providerId !== "string" || !PROVIDER.test(settlement.providerId)) {
+    throw new TypeError("A normalized settlement providerId is required.");
+  }
+  if (
+    typeof settlement.requestedBy !== "string" ||
+    settlement.requestedBy.trim().length === 0 ||
+    settlement.requestedBy.length > 128 ||
+    [...settlement.requestedBy].some(
+      (character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127,
+    )
+  ) {
+    throw new TypeError("A bounded settlement requester identity is required.");
+  }
+  if (typeof settlement.currency !== "string" || !CURRENCY.test(settlement.currency)) {
+    throw new TypeError("Settlement currency must be an uppercase currency code.");
+  }
+  if (!Number.isSafeInteger(settlement.expectedMinor) || settlement.expectedMinor <= 0) {
+    throw new RangeError("Settlement expectedMinor must be a positive safe integer.");
+  }
+  if (settlement.state !== "instructed" || settlement.version !== 1) {
+    throw new TypeError("New settlements must start in instructed state at version 1.");
+  }
+  return Object.freeze(settlement);
+}
+
+function validateStoredSettlement(record, scope) {
+  const settlement = record?.settlement;
+  if (!settlement || typeof settlement !== "object" || Array.isArray(settlement)) {
+    throw new Error("Stored settlement aggregate is invalid.");
+  }
+  if (
+    record.tenantId !== scope.tenantId ||
+    record.workspaceId !== scope.workspaceId ||
+    record.accountId !== scope.accountId ||
+    record.settlementId !== scope.settlementId ||
+    settlement.tenantId !== scope.tenantId ||
+    settlement.workspaceId !== scope.workspaceId ||
+    settlement.accountId !== scope.accountId ||
+    settlement.settlementId !== scope.settlementId ||
+    typeof settlement.requestedBy !== "string" ||
+    settlement.requestedBy.trim().length === 0 ||
+    record.version !== settlement.version ||
+    record.state !== settlement.state ||
+    !Number.isSafeInteger(settlement.version) ||
+    settlement.version < 1 ||
+    !listSettlementStates().includes(settlement.state) ||
+    !Number.isSafeInteger(settlement.expectedMinor) ||
+    settlement.expectedMinor <= 0
+  ) {
+    throw new Error("Stored settlement scope or lifecycle invariants are invalid.");
+  }
+  if (
+    !Array.isArray(record.transitionEventIds) ||
+    record.transitionEventIds.length > 1_000 ||
+    new Set(record.transitionEventIds).size !== record.transitionEventIds.length ||
+    record.transitionEventIds.some((id) => typeof id !== "string" || !UUID.test(id))
+  ) {
+    throw new Error("Stored settlement transition history is invalid.");
+  }
+  return Object.freeze(settlement);
+}
+
+function validateConfirmationEvidence(evidence, settlement) {
+  plainDataObject(evidence, "Provider confirmation evidence");
+  if (
+    typeof evidence.providerReference !== "string" ||
+    evidence.providerReference.trim().length === 0 ||
+    evidence.providerReference.length > 256 ||
+    [...evidence.providerReference].some(
+      (character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127,
+    )
+  ) {
+    throw new TypeError("A bounded providerReference is required.");
+  }
+  if (!Number.isSafeInteger(evidence.confirmedAmountMinor) || evidence.confirmedAmountMinor <= 0) {
+    throw new RangeError("confirmedAmountMinor must be a positive safe integer.");
+  }
+  const valueTimestamp = canonicalTimestamp(evidence.valueTimestamp, "valueTimestamp");
+  if (typeof evidence.providerId !== "string" || evidence.providerId !== settlement.providerId) {
+    throw new TypeError("Provider confirmation must match the instructed settlement provider.");
+  }
+  return Object.freeze({
+    providerReference: evidence.providerReference,
+    confirmedAmountMinor: evidence.confirmedAmountMinor,
+    valueTimestamp,
+    providerId: evidence.providerId,
+  });
+}
+
+/**
+ * Durable OQ-20 settlement lifecycle. State transitions are single-document,
+ * optimistic-versioned updates. Provider confirmation and final settlement
+ * approval are separate gates; only reconciled confirmed settlements can close.
+ */
+export function createMongoSettlementStore({ collection } = {}) {
+  if (
+    !collection ||
+    typeof collection.createIndex !== "function" ||
+    typeof collection.insertOne !== "function" ||
+    typeof collection.findOne !== "function" ||
+    typeof collection.updateOne !== "function"
+  ) {
+    throw new TypeError(
+      "A MongoDB collection implementing createIndex, insertOne, findOne and updateOne is required.",
+    );
+  }
+
+  async function ensureIndexes() {
+    return Promise.all([
+      collection.createIndex(
+        { tenantId: 1, workspaceId: 1, accountId: 1, settlementId: 1 },
+        { unique: true, name: "uq_settlement_scope_id" },
+      ),
+      collection.createIndex(
+        { tenantId: 1, workspaceId: 1, accountId: 1, state: 1, updatedAt: -1 },
+        { name: "ix_settlement_scope_state_time" },
+      ),
+    ]);
+  }
+
+  async function create(input) {
+    const settlement = normalizeSettlement(input);
+    const document = {
+      tenantId: settlement.tenantId,
+      workspaceId: settlement.workspaceId,
+      accountId: settlement.accountId,
+      settlementId: settlement.settlementId,
+      state: settlement.state,
+      version: settlement.version,
+      settlement,
+      transitionEventIds: [],
+      transitionEvents: [],
+      schemaVersion: 1,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    try {
+      await collection.insertOne(document);
+      return Object.freeze({ status: "created", settlement });
+    } catch (error) {
+      if (error?.code !== 11000) throw new Error("Settlement persistence failed.");
+      const existing = await collection.findOne({
+        tenantId: settlement.tenantId,
+        workspaceId: settlement.workspaceId,
+        accountId: settlement.accountId,
+        settlementId: settlement.settlementId,
+      });
+      if (!existing) throw new Error("Duplicate settlement winner could not be read.");
+      const stored = validateStoredSettlement(existing, {
+        tenantId: settlement.tenantId,
+        workspaceId: settlement.workspaceId,
+        accountId: settlement.accountId,
+        settlementId: settlement.settlementId,
+      });
+      const same = JSON.stringify(stored) === JSON.stringify(settlement);
+      return Object.freeze({ status: same ? "replay" : "conflict", settlement: stored });
+    }
+  }
+
+  async function get({ tenantId, workspaceId, accountId, settlementId } = {}) {
+    const scope = {
+      tenantId: uuid(tenantId, "tenantId"),
+      workspaceId: uuid(workspaceId, "workspaceId"),
+      accountId: uuid(accountId, "accountId"),
+      settlementId: uuid(settlementId, "settlementId"),
+    };
+    const record = await collection.findOne(scope);
+    return record ? validateStoredSettlement(record, scope) : null;
+  }
+
+  async function transition({
+    tenantId,
+    workspaceId,
+    accountId,
+    settlementId,
+    expectedVersion,
+    eventId,
+    nextState,
+    approval,
+    evidence,
+    toleranceMinor = 0,
+    nowMs = Date.now(),
+  } = {}) {
+    const scope = {
+      tenantId: uuid(tenantId, "tenantId"),
+      workspaceId: uuid(workspaceId, "workspaceId"),
+      accountId: uuid(accountId, "accountId"),
+      settlementId: uuid(settlementId, "settlementId"),
+    };
+    if (!Number.isSafeInteger(expectedVersion) || expectedVersion < 1) {
+      throw new RangeError("expectedVersion must be a positive safe integer.");
+    }
+    const transitionEventId = uuid(eventId, "eventId");
+    const current = await collection.findOne(scope);
+    if (!current) return Object.freeze({ status: "not_found" });
+    const storedSettlement = validateStoredSettlement(current, scope);
+    if (current.version !== expectedVersion) {
+      const replayed = (current.transitionEventIds ?? []).includes(transitionEventId);
+      return Object.freeze({
+        status: replayed ? "replay" : "version_conflict",
+        settlement: storedSettlement,
+      });
+    }
+    if ((current.transitionEventIds ?? []).includes(transitionEventId)) {
+      return Object.freeze({ status: "replay", settlement: Object.freeze(current.settlement) });
+    }
+    if ((current.transitionEventIds ?? []).length >= 1_000) {
+      throw new RangeError("Settlement transition history reached its safety limit.");
+    }
+
+    if (evidence !== undefined) plainDataObject(evidence, "Settlement evidence");
+    if (approval !== undefined) plainDataObject(approval, "Settlement approval");
+    const decision = advanceSettlement({
+      settlement: storedSettlement,
+      event: nextState,
+      approval,
+      evidence,
+      nowMs,
+    });
+    if (!decision.allowed) {
+      return Object.freeze({
+        status: "rejected",
+        reasons: decision.reasons,
+        settlement: Object.freeze(current.settlement),
+      });
+    }
+
+    if (nextState === "settled" && approval?.approvedBy === storedSettlement.requestedBy) {
+      return Object.freeze({
+        status: "rejected",
+        reasons: Object.freeze(["independent_settlement_approver_required"]),
+        settlement: storedSettlement,
+      });
+    }
+
+    let confirmation;
+    let reconciliation;
+    if (nextState === "confirmed") {
+      confirmation = validateConfirmationEvidence(evidence, current.settlement);
+      reconciliation = reconcileSettlement({
+        expectedMinor: storedSettlement.expectedMinor,
+        confirmedMinor: confirmation.confirmedAmountMinor,
+        toleranceMinor,
+      });
+    }
+    if (nextState === "settled") {
+      const validated = validateSettlementEvidence(evidence);
+      if (!validated.valid) {
+        return Object.freeze({
+          status: "rejected",
+          reasons: validated.reasons,
+          settlement: Object.freeze(current.settlement),
+        });
+      }
+      if (
+        evidence.confirmedAmountMinor !== current.settlement.confirmedMinor ||
+        evidence.providerReference !== current.settlement.providerReference ||
+        evidence.valueTimestamp !== current.settlement.valueTimestamp ||
+        current.settlement.reconciliation?.reconciled !== true
+      ) {
+        return Object.freeze({
+          status: "rejected",
+          reasons: Object.freeze(["settlement_confirmation_or_reconciliation_mismatch"]),
+          settlement: Object.freeze(current.settlement),
+        });
+      }
+    }
+
+    const next = Object.freeze({
+      ...storedSettlement,
+      ...(confirmation ?? {}),
+      ...(reconciliation ? { reconciliation } : {}),
+      state: nextState,
+      version: expectedVersion + 1,
+      ...(nextState === "settled"
+        ? {
+            approvalReference: evidence.approvalReference,
+            reconciliationReference: evidence.reconciliationReference,
+            approvedBy: approval.approvedBy,
+          }
+        : {}),
+    });
+    const event = Object.freeze({
+      eventId: transitionEventId,
+      from: current.settlement.state,
+      to: nextState,
+      occurredAt: new Date(nowMs).toISOString(),
+    });
+    const result = await collection.updateOne(
+      { ...scope, version: expectedVersion, transitionEventIds: { $ne: transitionEventId } },
+      {
+        $set: { settlement: next, state: nextState, version: next.version, updatedAt: new Date(nowMs) },
+        $addToSet: { transitionEventIds: transitionEventId },
+        $push: { transitionEvents: { $each: [event], $slice: -200 } },
+      },
+    );
+    if (result?.matchedCount === 1) {
+      return Object.freeze({ status: "updated", settlement: next });
+    }
+    const winner = await collection.findOne(scope);
+    if (!winner) return Object.freeze({ status: "not_found" });
+    const replayed = (winner.transitionEventIds ?? []).includes(transitionEventId);
+    return Object.freeze({
+      status: replayed ? "replay" : "version_conflict",
+      settlement: validateStoredSettlement(winner, scope),
+    });
+  }
+
+  return Object.freeze({ ensureIndexes, create, get, transition });
+}
