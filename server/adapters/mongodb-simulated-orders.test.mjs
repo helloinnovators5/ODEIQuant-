@@ -70,7 +70,6 @@ describe("MongoDB simulated order aggregate", () => {
     const store = createMongoSimulatedOrderStore({ collection });
     expect((await store.create(order)).status).toBe("created");
     expect((await store.create(order)).status).toBe("replay");
-    expect((await store.get(ids)).status).toBeUndefined();
     expect(await store.get(ids)).toEqual(order);
     expect(collection.records.size).toBe(1);
   });
