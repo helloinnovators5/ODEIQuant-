@@ -81,7 +81,7 @@ describe("OQ-09 provider-neutral model research council", () => {
         context: { ...context, marketSnapshot: accessor },
         adapters: adaptersFor(),
       }),
-    ).rejects.toThrow(/accessors are not allowed/);
+    ).rejects.toThrow(/accessors/);
   });
 
   it("only accepts citations from the immutable supplied source list", async () => {
@@ -120,6 +120,69 @@ describe("OQ-09 provider-neutral model research council", () => {
       }),
     ).rejects.toThrow(/supported provider catalogue/);
   });
+  it("rejects accessor-backed council requests, adapters and opinions without executing getters", async () => {
+    let getterCalled = false;
+    const unsafeContext = { ...context };
+    Object.defineProperty(unsafeContext, "asOf", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        throw new Error("context getter executed");
+      },
+    });
+    await expect(runResearchCouncil({ context: unsafeContext, adapters: adaptersFor() })).rejects.toThrow(
+      /accessors/,
+    );
+    expect(getterCalled).toBe(false);
+
+    const unsafeAdapters = {};
+    Object.defineProperty(unsafeAdapters, "openai", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        throw new Error("adapter getter executed");
+      },
+    });
+    await expect(runResearchCouncil({ context, adapters: unsafeAdapters })).rejects.toThrow(/accessors/);
+    expect(getterCalled).toBe(false);
+
+    const unsafeOpinionAdapters = adaptersFor();
+    unsafeOpinionAdapters.openai.analyze = async () => {
+      const opinion = {
+        thesis: "This assessment includes a sufficiently long, testable and falsifiable thesis.",
+        confidence: 0.8,
+        citations: [context.sourceIds[0]],
+        invalidationConditions: ["A completed close invalidates this assessment."],
+        riskFlags: [],
+      };
+      Object.defineProperty(opinion, "stance", {
+        enumerable: true,
+        get() {
+          getterCalled = true;
+          throw new Error("opinion getter executed");
+        },
+      });
+      return opinion;
+    };
+    await expect(runResearchCouncil({ context, adapters: unsafeOpinionAdapters })).rejects.toThrow(
+      /accessors/,
+    );
+    expect(getterCalled).toBe(false);
+  });
+
+  it("rejects sparse council role and nested research arrays", async () => {
+    const roles = new Array(4);
+    roles[0] = DEFAULT_MODEL_COUNCIL[0];
+    roles[1] = DEFAULT_MODEL_COUNCIL[1];
+    roles[3] = DEFAULT_MODEL_COUNCIL[3];
+    await expect(runResearchCouncil({ context, adapters: adaptersFor(), roles })).rejects.toThrow(/sparse/);
+
+    const marketSnapshot = { ...context.marketSnapshot, series: new Array(2) };
+    await expect(
+      runResearchCouncil({ context: { ...context, marketSnapshot }, adapters: adaptersFor() }),
+    ).rejects.toThrow(/sparse/);
+  });
+
   it("lists configured model identifiers without claiming one is universally best", () => {
     expect(listSupportedCouncilModels()).toEqual(
       expect.arrayContaining([
