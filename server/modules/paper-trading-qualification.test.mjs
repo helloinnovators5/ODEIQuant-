@@ -47,9 +47,9 @@ describe("OQ-13/OQ-14 live-release qualification gate", () => {
         throw new Error("walk-forward getter executed");
       },
     });
-    expect(() => evaluatePaperTradingQualification({ walkForward: unsafe, paperSessions: sessions() })).toThrow(
-      /accessors/,
-    );
+    expect(() =>
+      evaluatePaperTradingQualification({ walkForward: unsafe, paperSessions: sessions() }),
+    ).toThrow(/accessors/);
     expect(getterCalled).toBe(false);
   });
 
