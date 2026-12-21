@@ -1647,7 +1647,6 @@ describe("public module workbench", () => {
   });
 });
 
-
 describe("provider webhook HTTP ingress", () => {
   it("passes bounded raw request bytes and normalized headers to the provider verifier", async () => {
     const receive = vi.fn(async ({ headers, rawBody }) => {
