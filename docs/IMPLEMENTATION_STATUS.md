@@ -557,3 +557,13 @@ The label is public display metadata, not an authentication or deployment-health
 - Regression tests prove invalid recovery inputs throw while the latch remains engaged.
 - PR-head Vite validation, production-build Chromium browser acceptance, CodeQL and PostgreSQL migration checks all passed on head `14d5aa2e6418e017c99840f1a0298fd55e5a833d`.
 - Post-merge main checks were queued at the time of this checkpoint. This is a targeted fail-closed hardening change only: the latch remains in-memory and is not a durable production kill switch. Module acceptance remains **24 total / 12 In Progress / 12 Not Started / 0 Verified built**.
+
+
+## Verified continuation checkpoint — 21 December 2026
+
+- PR #262 merged to `main` at `f5bd3196465fedc91d3a94edb62c93634544afa5`. It adds the MongoDB-backed OQ-22 webhook replay guard with unique provider/event identity, TTL expiry, expired-identity reclamation, duplicate handling, fail-closed storage behavior, tests and integration documentation.
+- PR-head checks passed on `068a738df0513f40917970e9e629203e6e67fc37`: Vite CI run 50723662151, Browser E2E run 50723662250, PostgreSQL migration run 50723662172 and CodeQL run 50723662119.
+- Post-merge checks on the merge commit were still running: Vite CI 50723920744, Browser E2E 50723920746, CodeQL 50723920760 and PostgreSQL migration tests 50723920844.
+- OQ-22 remains **Partially operational**: the durable adapter is merged but is not yet wired to the webhook receiver; production MongoDB driver/service provisioning and runtime injection remain absent.
+- Current authoritative catalog: **24 active / 24 In Progress / 0 Not Started / 0 Verified built**. Earlier 12 In Progress / 12 Not Started counts in dated checkpoints are historical snapshots. Activation of every workstream is not completion or acceptance.
+- Production blockers remain: Vercel GitHub Login Connection and project/deployment; approved production PostgreSQL/KMS/OIDC configuration; MAC secret resolution and Vercel sync worker; demo-data fixture lifecycle; provider-backed market data/AI/broker integrations; durable OMS and risk state; real tenant-isolation and deployed acceptance. Live broker execution remains disabled.
