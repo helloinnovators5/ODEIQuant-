@@ -68,6 +68,35 @@ describe("OQ-07 deterministic technical analysis", () => {
     expect(definedHistogram.every((value) => Number.isFinite(value))).toBe(true);
   });
 
+  it("rejects accessor-backed and sparse price series without executing getters", () => {
+    let getterCalled = false;
+    const unsafePrices = [100, 101, 102];
+    Object.defineProperty(unsafePrices, "1", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        throw new Error("untrusted price getter executed");
+      },
+    });
+    expect(() => simpleMovingAverage(unsafePrices, 2)).toThrow(/accessors/);
+    expect(getterCalled).toBe(false);
+    expect(() => exponentialMovingAverage(Array(3), 2)).toThrow(/sparse/);
+  });
+
+  it("rejects accessor-backed MACD options without executing getters", () => {
+    let getterCalled = false;
+    const unsafeOptions = {};
+    Object.defineProperty(unsafeOptions, "fastPeriod", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        throw new Error("untrusted MACD option getter executed");
+      },
+    });
+    expect(() => movingAverageConvergenceDivergence([1, 2, 3], unsafeOptions)).toThrow(/accessors/);
+    expect(getterCalled).toBe(false);
+  });
+
   it("rejects invalid, non-finite, non-positive and insufficient input", () => {
     expect(() => simpleMovingAverage([], 2)).toThrow();
     expect(() => simpleMovingAverage([1, 2, Number.NaN], 2)).toThrow();
