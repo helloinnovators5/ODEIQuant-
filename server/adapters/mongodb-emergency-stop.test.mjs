@@ -69,15 +69,33 @@ describe("MongoDB emergency-stop store", () => {
   it("requires manual confirmation, recovered metrics and a current revision to restart", async () => {
     const store = createMongoEmergencyStopStore({ collection: fakeCollection() });
     await store.observe({ ...scope, drawdown: 0.15, dailyLossFraction: 0 });
-    expect(await store.restart({
-      ...scope, manualConfirmation: false, drawdown: 0, dailyLossFraction: 0, expectedRevision: 1,
-    })).toMatchObject({ restarted: false, reason: "manual_confirmation_required" });
-    expect(await store.restart({
-      ...scope, manualConfirmation: true, drawdown: 0.15, dailyLossFraction: 0, expectedRevision: 1,
-    })).toMatchObject({ restarted: false, reason: "risk_limits_still_breached" });
-    expect(await store.restart({
-      ...scope, manualConfirmation: true, drawdown: 0.01, dailyLossFraction: 0, expectedRevision: 1,
-    })).toMatchObject({ restarted: true, revision: 2 });
+    expect(
+      await store.restart({
+        ...scope,
+        manualConfirmation: false,
+        drawdown: 0,
+        dailyLossFraction: 0,
+        expectedRevision: 1,
+      }),
+    ).toMatchObject({ restarted: false, reason: "manual_confirmation_required" });
+    expect(
+      await store.restart({
+        ...scope,
+        manualConfirmation: true,
+        drawdown: 0.15,
+        dailyLossFraction: 0,
+        expectedRevision: 1,
+      }),
+    ).toMatchObject({ restarted: false, reason: "risk_limits_still_breached" });
+    expect(
+      await store.restart({
+        ...scope,
+        manualConfirmation: true,
+        drawdown: 0.01,
+        dailyLossFraction: 0,
+        expectedRevision: 1,
+      }),
+    ).toMatchObject({ restarted: true, revision: 2 });
     expect(await store.status(scope)).toMatchObject({ latched: false, revision: 2 });
   });
 
@@ -85,9 +103,15 @@ describe("MongoDB emergency-stop store", () => {
     const store = createMongoEmergencyStopStore({ collection: fakeCollection() });
     await store.observe({ ...scope, drawdown: 0.15, dailyLossFraction: 0 });
     await store.observe({ ...scope, drawdown: 0, dailyLossFraction: 0.03 });
-    expect(await store.restart({
-      ...scope, manualConfirmation: true, drawdown: 0, dailyLossFraction: 0, expectedRevision: 1,
-    })).toMatchObject({ restarted: false, reason: "emergency_stop_state_changed" });
+    expect(
+      await store.restart({
+        ...scope,
+        manualConfirmation: true,
+        drawdown: 0,
+        dailyLossFraction: 0,
+        expectedRevision: 1,
+      }),
+    ).toMatchObject({ restarted: false, reason: "emergency_stop_state_changed" });
     expect(await store.status(scope)).toMatchObject({ latched: true, revision: 2 });
   });
 
@@ -102,13 +126,25 @@ describe("MongoDB emergency-stop store", () => {
 
   it("rejects invalid metrics, weakened hard limits and missing restart revisions", async () => {
     const store = createMongoEmergencyStopStore({ collection: fakeCollection() });
-    await expect(store.observe({ ...scope, drawdown: -0.1, dailyLossFraction: 0 })).rejects.toThrow(/fraction/);
-    await expect(store.observe({
-      ...scope, drawdown: 0, dailyLossFraction: 0, maxDrawdown: 0.2,
-    })).rejects.toThrow(/may not exceed/);
-    await expect(store.restart({
-      ...scope, manualConfirmation: true, drawdown: 0, dailyLossFraction: 0,
-    })).rejects.toThrow(/expectedRevision/);
+    await expect(
+      store.observe({ ...scope, drawdown: -0.1, dailyLossFraction: 0 }),
+    ).rejects.toThrow(/fraction/);
+    await expect(
+      store.observe({
+        ...scope,
+        drawdown: 0,
+        dailyLossFraction: 0,
+        maxDrawdown: 0.2,
+      }),
+    ).rejects.toThrow(/may not exceed/);
+    await expect(
+      store.restart({
+        ...scope,
+        manualConfirmation: true,
+        drawdown: 0,
+        dailyLossFraction: 0,
+      }),
+    ).rejects.toThrow(/expectedRevision/);
   });
 
   it("fails closed when persistence is unavailable", async () => {
