@@ -4,7 +4,7 @@
 
 The MAC can submit a governed environment-sync request to the PostgreSQL change-request queue. The request contains opaque secret-manager references only; it never accepts plaintext environment-variable values from the browser.
 
-**This is an approval-request workflow, not yet an automatic Vercel sync.** No Vercel API mutation is performed by the current endpoint. The server-side Vercel execution worker and secret resolver remain outstanding.
+**The approval-request workflow now has a merged server-side execution boundary (PR #290), but it is not yet an automatic production sync.** The worker accepts only atomically claimed, independently approved, non-expired requests; revalidates the project allowlist; restricts targets to development/preview; resolves opaque references through an injected server-side resolver; and sends values to an injected Vercel client without exposing plaintext in audit/results. No real Vercel API mutation is performed until the required adapters and runtime composition below are provisioned and tested.
 
 ## Bootstrap configuration
 
@@ -36,10 +36,13 @@ The request response means only that the approval request was recorded. It does 
 The following must be implemented and verified before an approved request can mutate Vercel:
 
 - A server-only Vercel API credential held by the approved secret manager; never expose it to Vite or browser code.
+- A PostgreSQL adapter implementing atomic `claimApprovedSyncRequest`, `completeSyncRequest` and `failSyncRequest` transitions, including approval identity/scope/expiry and execution leases.
 - A server-side resolver for `secret://`, `kms://` or `vault://` references.
+- A Vercel API adapter implementing idempotent create/update, conflict reconciliation and target-specific deployment semantics.
 - A worker that consumes only approved, non-expired change requests and revalidates target/environment allowlists.
 - Idempotent Vercel environment-variable create/update behavior with drift detection.
 - A verified deployment or redeployment step, with operation status, audit correlation and failure recovery.
+- Runtime composition and a scheduled/queue worker with bounded concurrency, leases, retries and partial-batch recovery.
 - Integration tests against a non-production Vercel project, including duplicate requests, rejected approvals, revoked permissions, missing secrets and provider failures.
 
 Until those requirements pass, MAC must continue to describe sync requests as pending approval and must not display a successful Vercel sync state.
