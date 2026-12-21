@@ -157,7 +157,7 @@ No module is promoted solely because its engine, screen, self-check or CI suite 
 
 ### 4.2 Latest repository CI observation
 
-**Latest code merge:** `88e2bdb46e2b03d4fef8e69bd8227644c18ca49b`. PRs #280–#285 have all merged after their corrected heads passed Vite CI, Browser E2E, CodeQL and PostgreSQL migration tests. All four post-merge checks on this exact code-merge commit also passed after rerunning jobs that had been cancelled by a subsequent push. The earlier PR #256 formatting incident is historical and resolved; it is not the current CI state.
+**Latest documented code merge:** `b93fb7f7dcb9b90839a5f313a46fc8fa9537cd46`. PRs #286–#291 are merged; their corrected PR heads passed Vite CI, Browser E2E, CodeQL and PostgreSQL migration tests before merge. The implementation-status record says the four post-merge checks on this main commit were pending at its latest observation. Recheck the exact current main SHA and all required workflow runs before claiming main is green. The earlier PR #256 formatting incident is historical and resolved.
 
 ### 4.3 Vercel account/deployment observation
 
@@ -639,3 +639,23 @@ The OQ-22 webhook path is **partially operational as a generic server ingress fo
 ## OQ-19 durable ledger continuation — 21 December 2026
 
 PR #275 is open: [append-only tenant/workspace-scoped MongoDB ledger store](https://github.com/helloinnovators5/ODEIQuant-/pull/275). It adds balanced-entry validation before persistence, unique scoped journal identity, chronological listing, idempotent retry/conflict detection, exact-original reversal validation, bounded reads and a create/get/list-only API. The ledger collection is composed into MongoDB and server runtime. Adapter/runtime tests cover indexes, isolation, reversals and persistence errors. CI was queued at this checkpoint; the PR is not merged. This does not yet automatically post OMS fills, coordinate journal/portfolio/treasury transactions, run financial reconciliation or enforce database-level immutability through production roles.
+
+
+## Verified continuation — PRs #275–#291 (21 December 2026 UTC)
+
+This continuation reconciles the earlier chronological notes below with the latest main-branch status record. Earlier entries describing these PRs as open or checks as pending are historical checkpoints, not current PR states.
+
+- **#275 OQ-19:** merged durable append-only tenant/workspace-scoped MongoDB ledger journal store with balanced-entry validation, retry/conflict detection, reversal validation and bounded reads. It is a durable journal-store foundation, not full automatic posting/reconciliation or production database-role immutability.
+- **#276 OQ-17:** merged immutable durable portfolio snapshot store with canonical valuation/exposure/concentration calculations, price provenance, scoped identity, idempotent replay and bounded history. It is not a live portfolio book or atomic OMS reservation system.
+- **#277 OQ-20:** merged durable settlement state-machine persistence with provider-matched confirmation, amount reconciliation, independent approval and versioned transitions. It is not a payment-rail/custody adapter or complete financial reconciliation service.
+- **#278–#285:** merged input-boundary hardening across OQ-05, OQ-06, OQ-07, OQ-08, OQ-10, OQ-13, OQ-16 and OQ-18. These changes reject unsafe accessor/proxy/symbol/sparse-array inputs and add regression coverage; they do not create the external providers or production services those modules still require.
+- **#286 OQ-20:** merged retry-safe settlement-to-ledger posting boundary, gated on provider-confirmed, independently approved, reconciled settlement and explicit currency-qualified debit/credit accounts. It is not a transactional outbox or atomic cross-store transaction.
+- **#287 OQ-17:** merged bounded dense-array validation for portfolio position snapshots; no broker-position sync or ledger reconciliation is implied.
+- **#288 OQ-09:** merged defensive validation of multi-agent council requests, roles, adapters, opinions and immutable research snapshot lists. No external model provider, credential or scheduler is connected by this change.
+- **#289 OQ-20:** merged account-scoped deterministic SHA-256 journal identity to avoid cross-account settlement ID collisions.
+- **#290 MAC:** merged injected, server-only Vercel environment-sync worker boundary with independent approval, allowlists, opaque secret references and sanitized outcomes. The PostgreSQL atomic request adapter, KMS/Vault resolver, actual Vercel API client, credentials, scheduled worker and production integration remain outstanding. Production targets remain disabled.
+- **#291 OQ-14:** merged hardening of qualification requests, walk-forward records, paper-session records and live-approval evidence. The evaluator remains evidence-only; it does not run the five-year research process, schedule 30 paper days or authorize live trading.
+
+**Current status remains 24 In Progress / 0 Not Started / 0 Verified built.** The current implementation-status record identifies production MongoDB driver/service provisioning and owning-workflow adoption, provider connectivity, broker certification, full transactional settlement outbox/reconciliation, MAC Vercel worker composition and live authenticated deployment as outstanding. The connected Vercel account inspection returned no linked ODEI project and project search returned zero matches. The main-commit post-merge CI state was pending in the latest implementation-status observation; confirm it from GitHub Actions before release decisions.
+
+External architecture/governance research should also be read alongside current primary guidance: [FCA AI financial-services good practice](https://www.fca.org.uk/publications/good-poor-practice/ai-financial-services), [Bank of England AI Consortium Report 2026](https://www.bankofengland.co.uk/report/2026/artificial-intelligence-consortium-report-2026), [Federal Reserve model-risk guidance](https://www.federalreserve.gov/frrs/guidance/supervisory-guidance-on-model-risk-management.htm), [AWS systematic backtesting architecture](https://aws.amazon.com/blogs/industries/how-to-build-and-backtest-systematic-trading-strategies-on-aws-with-aws-batch-and-airflow/) and [Agentic Quantitative Trading survey (2026)](https://arxiv.org/abs/2608.31041).
