@@ -15,6 +15,7 @@ import { createPostgresTenantWorkspaceResolver } from "./adapters/postgres-tenan
 import { attachCoreRequestContext } from "./modules/core-context.mjs";
 import { createMongoRuntime } from "./adapters/mongodb-runtime.mjs";
 import { createWebhookIngress } from "./modules/webhook-ingress.mjs";
+import { executePaperWorkflow } from "./modules/execution-workflow.mjs";
 
 export function parseAllowedVercelTargets(value = "") {
   if (typeof value !== "string") {
@@ -334,6 +335,17 @@ export function createServerRuntime({
       : null,
     emergencyStop: mongoRuntimePromise ? mongoRuntimePromise.then((mongo) => mongo.emergencyStop) : null,
     simulatedOrders: mongoRuntimePromise ? mongoRuntimePromise.then((mongo) => mongo.simulatedOrders) : null,
+    executePaperWorkflow: mongoRuntimePromise
+      ? async (input) => {
+          const mongo = await mongoRuntimePromise;
+          return executePaperWorkflow({
+            ...input,
+            idempotencyStore: mongo.executionIdempotency,
+            emergencyStopStore: mongo.emergencyStop,
+            orderStore: mongo.simulatedOrders,
+          });
+        }
+      : null,
     async close() {
       if (mongoRuntimePromise) {
         try {
