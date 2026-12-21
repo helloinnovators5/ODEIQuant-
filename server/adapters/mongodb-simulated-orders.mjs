@@ -75,6 +75,7 @@ export function createMongoSimulatedOrderStore({ collection } = {}) {
       version: normalized.version,
       order: normalized,
       schemaVersion: 1,
+      transitionEventIds: [],
       createdAt: new Date(),
       updatedAt: new Date(),
     };
@@ -119,20 +120,16 @@ export function createMongoSimulatedOrderStore({ collection } = {}) {
         normalized.orderId !== scope.orderId) {
       throw new TypeError("Order transition cannot change its tenant, workspace or order identity.");
     }
-    const fillEvents = normalized.fillEvents ?? [];
-    if (!fillEvents.some((fill) => fill.eventId?.toLowerCase() === transitionEventId)) {
-      throw new TypeError("Every persisted order transition must include its idempotency event ID in fillEvents or transition metadata.");
-    }
     const result = await collection.updateOne(
       { ...scope, version: expectedVersion },
-      { $set: { order: normalized, version: normalized.version, updatedAt: new Date() } },
+      { $set: { order: normalized, version: normalized.version, updatedAt: new Date() }, $addToSet: { transitionEventIds: transitionEventId } },
     );
     if (result?.matchedCount === 1) {
       return Object.freeze({ status: "updated", order: Object.freeze(normalized) });
     }
     const existing = await collection.findOne(scope);
     if (!existing) return Object.freeze({ status: "not_found" });
-    const replayed = (existing.order?.fillEvents ?? []).some((fill) => fill.eventId?.toLowerCase() === transitionEventId);
+    const replayed = (existing.transitionEventIds ?? []).includes(transitionEventId);
     return Object.freeze({
       status: replayed ? "replay" : "version_conflict",
       order: Object.freeze(validateOrder(existing.order)),
