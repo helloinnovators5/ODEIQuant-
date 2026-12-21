@@ -45,10 +45,14 @@ function cloneAndFreezeJson(value, state = { nodes: 0, seen: new WeakSet() }, de
       if (!descriptor || !Object.hasOwn(descriptor, "value")) {
         throw new TypeError("Research snapshot accessors are not allowed.");
       }
-      copy[key] = cloneAndFreezeJson(descriptor.value, state, depth + 1);
+      Object.defineProperty(copy, key, {
+        value: cloneAndFreezeJson(descriptor.value, state, depth + 1),
+        enumerable: true,
+        writable: false,
+        configurable: false,
+      });
     }
   }
-  state.seen.delete(value);
   return Object.freeze(copy);
 }
 
@@ -89,7 +93,7 @@ function validateContext(context) {
     throw new TypeError("context.sourceIds must be unique.");
   record(context.marketSnapshot, "context.marketSnapshot");
   return Object.freeze({
-    asOf: immutableContext.asOf,
+    asOf: context.asOf,
     sourceIds: Object.freeze([...context.sourceIds]),
     marketSnapshot: cloneAndFreezeJson(context.marketSnapshot),
   });
@@ -177,7 +181,7 @@ export async function runResearchCouncil({ context, adapters, roles = DEFAULT_MO
   const leaders = Object.entries(votes).filter(([, count]) => count >= 3);
   const consensus = leaders.length === 1 ? leaders[0][0] : "contested";
   return Object.freeze({
-    asOf: context.asOf,
+    asOf: immutableContext.asOf,
     consensus,
     votes: Object.freeze(votes),
     opinions: Object.freeze(opinions),
