@@ -123,7 +123,18 @@ export function createMongoLedgerStore({ collection } = {}) {
     };
     if (!scope.entryId) throw new TypeError("entryId is invalid.");
     const record = await collection.findOne(scope);
-    return record ? normalizeStoredEntry(record.entry) : null;
+    if (!record) return null;
+    const entry = normalizeStoredEntry(record.entry);
+    if (entry.reversal === true) {
+      const original = await collection.findOne({
+        tenantId: scope.tenantId,
+        workspaceId: scope.workspaceId,
+        entryId: entry.reversesEntryId,
+      });
+      if (!original) throw new Error("The original journal entry is missing for a stored reversal.");
+      validateReversal(entry, normalizeStoredEntry(original.entry));
+    }
+    return entry;
   }
 
   async function create({ tenantId, workspaceId, entry: input } = {}) {
@@ -135,7 +146,7 @@ export function createMongoLedgerStore({ collection } = {}) {
     if (entry.reversal === true) {
       const original = await collection.findOne({ ...scope, entryId: entry.reversesEntryId });
       if (!original) throw new Error("The original journal entry must exist before its reversal.");
-      validateReversal(entry, original.entry);
+      validateReversal(entry, normalizeStoredEntry(original.entry));
     }
     const document = {
       ...scope,
@@ -174,7 +185,22 @@ export function createMongoLedgerStore({ collection } = {}) {
     if (!Array.isArray(records) || records.length > limit) {
       throw new Error("Ledger query returned an invalid result set.");
     }
-    return Object.freeze(records.map((record) => normalizeStoredEntry(record.entry)));
+    const entries = await Promise.all(
+      records.map(async (record) => {
+        const entry = normalizeStoredEntry(record.entry);
+        if (entry.reversal === true) {
+          const original = await collection.findOne({
+            tenantId: scope.tenantId,
+            workspaceId: scope.workspaceId,
+            entryId: entry.reversesEntryId,
+          });
+          if (!original) throw new Error("The original journal entry is missing for a stored reversal.");
+          validateReversal(entry, normalizeStoredEntry(original.entry));
+        }
+        return entry;
+      }),
+    );
+    return Object.freeze(entries);
   }
 
   return Object.freeze({ ensureIndexes, create, get, list });
