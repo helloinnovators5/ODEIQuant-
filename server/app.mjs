@@ -525,7 +525,7 @@ export function createAdminServer({
     }
 
 
-    const webhookMatch = /^\\/v1\\/webhooks\\/([a-z0-9][a-z0-9._-]{0,63})$/.exec(pathname);
+    const webhookMatch = /^\/v1\/webhooks\/([a-z0-9][a-z0-9._-]{0,63})$/.exec(pathname);
     if (webhookMatch) {
       if (request.method !== "POST") {
         sendJson(response, 405, { error: { code: "METHOD_NOT_ALLOWED", message: "Webhook endpoints accept POST only." } }, requestId, { Allow: "POST" });
