@@ -133,7 +133,9 @@ describe("MongoDB immutable portfolio snapshots", () => {
   });
 
   it("rejects future price observations, missing prices and unsafe amounts", async () => {
-    const store = createMongoPortfolioSnapshotStore({ collection: fakeCollection() });
+    const store = createMongoPortfolioSnapshotStore({
+      collection: fakeCollection(),
+    });
     await expect(
       store.create({ ...snapshot, priceAsOf: "2026-12-21T10:00:01.000Z" }),
     ).rejects.toThrow(/later/);
