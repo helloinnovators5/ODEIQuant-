@@ -97,6 +97,7 @@ describe("server runtime wiring", () => {
     });
 
     expect(runtime.sessionBootstrap).toBeDefined();
+    expect(runtime.postSettledSettlementToLedger).toBeNull();
     // Cookie sessions require an explicit trusted-origin policy. The database
     // adapter may be present without enabling browser-cookie authentication.
     expect(runtime.sessionSecurity).toBeUndefined();
@@ -410,6 +411,7 @@ describe("server runtime wiring", () => {
     expect(await runtime.portfolioSnapshots).toBe(mongo.portfolioSnapshots);
     expect(await runtime.ledger).toBe(mongo.ledger);
     expect(await runtime.settlements).toBe(mongo.settlements);
+    expect(runtime.postSettledSettlementToLedger).toEqual(expect.any(Function));
     expect(collections.has("execution_idempotency")).toBe(true);
     expect(collections.has("research_experiments")).toBe(true);
     expect(collections.has("webhook_replay")).toBe(true);
