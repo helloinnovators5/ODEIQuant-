@@ -1,3 +1,7 @@
+> **Authoritative continuation snapshot — current main `ce0d383fe58aafb2784cd2139ad939735f93f631`:** PR #273 (OQ-15 paper execution integration), #274 (OQ-22 bounded provider webhook HTTP ingress) and #275 (OQ-19 durable append-only MongoDB ledger persistence) are merged. PR #275 passed Vite CI, Browser E2E, CodeQL and PostgreSQL migration tests before merge. PR #276 (OQ-17 immutable durable portfolio snapshots) is open; its current head `b6944465f1a6040c750f77a152df46929bc93c50` has all four required workflows queued. The OQ-17 adapter recalculates valuation, exposure and concentration using canonical domain functions, records price provenance, and offers append-only scoped snapshots. Do not claim PR #276 is merged or CI-verified until checks complete.
+>
+> **Current module acceptance remains 24 In Progress / 0 Verified Built.** Merged adapters are engineering foundations, not production module acceptance. Production MongoDB provisioning, live authenticated Vercel deployment, broker/provider certification, OMS-to-ledger posting/reconciliation and MAC Vercel secret synchronization remain outstanding.
+
 # ODEI Quant — Whole-Frontend Completion Register
 
 **Baseline:** `main` at `cbc7602640bfe3d143b0330d05583b2507e3d1bc` (20 December 2026)  
