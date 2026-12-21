@@ -370,6 +370,7 @@ describe("server runtime wiring", () => {
                 updateOne: async () => ({}),
                 findOne: async () => null,
                 insertOne: async () => ({}),
+                deleteOne: async () => ({}),
                 find: () => ({ sort: () => ({ limit: () => ({ toArray: async () => [] }) }) }),
               });
             }
@@ -400,9 +401,12 @@ describe("server runtime wiring", () => {
     expect(mongo.executionIdempotency).toBeDefined();
     expect(mongo.researchExperiments).toBeDefined();
     expect(mongo.coreDomainEvents).toBeDefined();
+    expect(mongo.webhookReplay).toBeDefined();
     expect(await runtime.coreDomainEvents).toBe(mongo.coreDomainEvents);
+    expect(await runtime.webhookReplay).toBe(mongo.webhookReplay);
     expect(collections.has("execution_idempotency")).toBe(true);
     expect(collections.has("research_experiments")).toBe(true);
+    expect(collections.has("webhook_replay")).toBe(true);
     const ready = await fetch(`${baseUrl}/v1/ready`);
     expect(ready.status).toBe(200);
   });
