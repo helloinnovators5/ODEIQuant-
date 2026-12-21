@@ -26,7 +26,7 @@ const settled = {
 };
 
 function stores(settlement = settled, status = "created") {
-  const entry = { entryId: `settlement-${scope.settlementId}` };
+  const entry = { entryId: "e".repeat(64) };
   return {
     settlementStore: { get: vi.fn(async () => settlement) },
     ledgerStore: { create: vi.fn(async () => ({ status, entry })) },
@@ -43,7 +43,7 @@ describe("OQ-20 settlement to OQ-19 ledger posting", () => {
       tenantId: scope.tenantId,
       workspaceId: scope.workspaceId,
       entry: expect.objectContaining({
-        entryId: `settlement-${scope.settlementId}`,
+        entryId: expect.stringMatching(/^[a-f0-9]{64}$/),
         postedAt: settled.valueTimestamp,
         debitTotalMinor: 12500,
         creditTotalMinor: 12500,
@@ -61,6 +61,25 @@ describe("OQ-20 settlement to OQ-19 ledger posting", () => {
     const pending = stores({ ...settled, state: "confirmed" });
     expect((await postSettledSettlementToLedger(request, pending)).status).toBe("not_settled");
     expect(pending.ledgerStore.create).not.toHaveBeenCalled();
+  });
+
+  it("uses an account-scoped deterministic journal identity", async () => {
+    const first = stores();
+    await postSettledSettlementToLedger(request, first);
+    const firstId = first.ledgerStore.create.mock.calls[0][0].entry.entryId;
+    const secondAccountId = "00000000-0000-4000-8000-000000000299";
+    const second = stores({ ...settled, accountId: secondAccountId });
+    await postSettledSettlementToLedger(
+      {
+        ...request,
+        accountId: secondAccountId,
+      },
+      second,
+    );
+    const secondId = second.ledgerStore.create.mock.calls[0][0].entry.entryId;
+    expect(firstId).toMatch(/^[a-f0-9]{64}$/);
+    expect(secondId).toMatch(/^[a-f0-9]{64}$/);
+    expect(secondId).not.toBe(firstId);
   });
 
   it("uses stable identity and recognizes idempotent ledger retries", async () => {
