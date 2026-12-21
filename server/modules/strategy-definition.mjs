@@ -4,7 +4,52 @@ const METRICS = new Set(["close", "volume", "sma", "ema", "rsi", "macd", "macd_s
 const COMPARISONS = new Set(["gt", "gte", "lt", "lte", "eq", "crosses_above", "crosses_below"]);
 const BOOLEAN_OPS = new Set(["and", "or"]);
 
+function assertPlainDataRecord(value, label) {
+  try {
+    if (!value || typeof value !== "object" || Array.isArray(value) || Object.getPrototypeOf(value) !== Object.prototype) {
+      throw new TypeError(`${label} must be a plain data object.`);
+    }
+    for (const key of Reflect.ownKeys(value)) {
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (typeof key !== "string" || !descriptor || !Object.hasOwn(descriptor, "value")) {
+        throw new TypeError(`${label} cannot contain symbols or accessors.`);
+      }
+    }
+  } catch (error) {
+    if (error instanceof TypeError && /plain data object|symbols or accessors/.test(error.message)) throw error;
+    throw new TypeError(`${label} must be a safe plain data object.`);
+  }
+  return value;
+}
+
+function assertDenseDataArray(value, label) {
+  try {
+    if (!Array.isArray(value)) throw new TypeError(`${label} must be an array.`);
+    for (const key of Reflect.ownKeys(value)) {
+      if (key === "length") continue;
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (
+        typeof key !== "string" ||
+        !/^(0|[1-9]\\d*)$/.test(key) ||
+        Number(key) >= value.length ||
+        !descriptor ||
+        !Object.hasOwn(descriptor, "value")
+      ) {
+        throw new TypeError(`${label} cannot contain symbols, accessors or custom properties.`);
+      }
+    }
+    for (let index = 0; index < value.length; index += 1) {
+      if (!Object.hasOwn(value, index)) throw new TypeError(`${label} cannot contain sparse entries.`);
+    }
+  } catch (error) {
+    if (error instanceof TypeError && /array|symbols|accessors|sparse/.test(error.message)) throw error;
+    throw new TypeError(`${label} must be a safe data array.`);
+  }
+  return value;
+}
+
 function assertOnlyKeys(value, allowed, label) {
+  assertPlainDataRecord(value, label);
   const unknown = Object.keys(value).filter((key) => !allowed.includes(key));
   if (unknown.length > 0) throw new TypeError(`${label} contains unsupported fields: ${unknown.join(", ")}.`);
 }
@@ -18,9 +63,7 @@ function deepFreeze(value) {
 }
 
 function normalizeOperand(value) {
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    throw new TypeError("Strategy operands must be typed objects.");
-  }
+  assertPlainDataRecord(value, "Strategy operand");
   if (Object.keys(value).length === 1 && Object.hasOwn(value, "value")) {
     if (typeof value.value !== "number" || !Number.isFinite(value.value)) {
       throw new TypeError("Numeric strategy literals must be finite.");
@@ -46,9 +89,11 @@ function normalizeExpression(expression, state, depth = 0) {
   if (!expression || typeof expression !== "object" || Array.isArray(expression)) {
     throw new TypeError("Strategy expression must be a typed object.");
   }
+  assertPlainDataRecord(expression, "Strategy expression");
   if (BOOLEAN_OPS.has(expression.op)) {
     assertOnlyKeys(expression, ["op", "args"], "Boolean expression");
-    if (!Array.isArray(expression.args) || expression.args.length < 2 || expression.args.length > 8) {
+    assertDenseDataArray(expression.args, "Boolean expression arguments");
+    if (expression.args.length < 2 || expression.args.length > 8) {
       throw new RangeError("Boolean expressions require between 2 and 8 child expressions.");
     }
     return {
@@ -76,9 +121,7 @@ function normalizeExpression(expression, state, depth = 0) {
  * eval/Function, imports, network calls and custom operators are not accepted.
  */
 export function validateStrategyDefinition(input) {
-  if (!input || typeof input !== "object" || Array.isArray(input)) {
-    throw new TypeError("A strategy definition is required.");
-  }
+  assertPlainDataRecord(input, "Strategy definition");
   assertOnlyKeys(
     input,
     ["strategyId", "version", "name", "instrumentId", "interval", "rules", "risk"],
@@ -99,12 +142,11 @@ export function validateStrategyDefinition(input) {
   ) {
     throw new TypeError("Strategy identity, version, instrument or interval is invalid.");
   }
-  if (!Array.isArray(input.rules) || input.rules.length < 1 || input.rules.length > 20) {
+  assertDenseDataArray(input.rules, "Strategy rules");
+  if (input.rules.length < 1 || input.rules.length > 20) {
     throw new RangeError("A strategy must contain between 1 and 20 rules.");
   }
-  if (!input.risk || typeof input.risk !== "object" || Array.isArray(input.risk)) {
-    throw new TypeError("Explicit strategy risk constraints are required.");
-  }
+  assertPlainDataRecord(input.risk, "Strategy risk");
   assertOnlyKeys(
     input.risk,
     ["maxPositionFraction", "stopLossFraction", "takeProfitFraction"],
@@ -128,10 +170,8 @@ export function validateStrategyDefinition(input) {
   const ruleIds = new Set();
   const state = { nodes: 0 };
   const rules = input.rules.map((rule) => {
+    assertPlainDataRecord(rule, "Strategy rule");
     if (
-      !rule ||
-      typeof rule !== "object" ||
-      Array.isArray(rule) ||
       typeof rule.id !== "string" ||
       !/^[a-z][a-z0-9_-]{1,39}$/.test(rule.id) ||
       ruleIds.has(rule.id) ||
