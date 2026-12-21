@@ -126,9 +126,9 @@ describe("MongoDB emergency-stop store", () => {
 
   it("rejects invalid metrics, weakened hard limits and missing restart revisions", async () => {
     const store = createMongoEmergencyStopStore({ collection: fakeCollection() });
-    await expect(
-      store.observe({ ...scope, drawdown: -0.1, dailyLossFraction: 0 }),
-    ).rejects.toThrow(/fraction/);
+    await expect(store.observe({ ...scope, drawdown: -0.1, dailyLossFraction: 0 })).rejects.toThrow(
+      /fraction/,
+    );
     await expect(
       store.observe({
         ...scope,
