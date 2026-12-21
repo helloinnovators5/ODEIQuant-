@@ -523,7 +523,6 @@ export function createAdminServer({
       return;
     }
 
-
     const webhookMatch = /^\/v1\/webhooks\/([a-z0-9][a-z0-9._-]{0,63})$/.exec(pathname);
     if (webhookMatch) {
       if (request.method !== "POST") {
