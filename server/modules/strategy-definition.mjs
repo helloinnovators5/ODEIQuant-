@@ -30,7 +30,7 @@ function assertDenseDataArray(value, label) {
       const descriptor = Object.getOwnPropertyDescriptor(value, key);
       if (
         typeof key !== "string" ||
-        !/^(0|[1-9]\\d*)$/.test(key) ||
+        !/^(0|[1-9]\d*)$/.test(key) ||
         Number(key) >= value.length ||
         !descriptor ||
         !Object.hasOwn(descriptor, "value")
