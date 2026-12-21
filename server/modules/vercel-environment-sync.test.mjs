@@ -1,0 +1,252 @@
+import { describe, expect, it, vi } from "vitest";
+import { createVercelEnvironmentSyncWorker } from "./vercel-environment-sync.mjs";
+
+const ids = {
+  requestId: "00000000-0000-4000-8000-000000000301",
+  executionId: "00000000-0000-4000-8000-000000000302",
+};
+const request = {
+  id: ids.requestId,
+  state: "executing",
+  operation: "environment_variable.sync",
+  requesterId: "admin-requester",
+  approverId: "admin-approver",
+  approval: {
+    scope: "admin:configuration:sync",
+    approvedAtMs: 1_000,
+    expiresAtMs: 10_000,
+  },
+  target: { projectId: "odei-preview", environment: "preview" },
+  variables: [
+    {
+      variableName: "MARKET_DATA_KEY",
+      classification: "secret",
+      secretReference: "secret://odei/market-data",
+    },
+    {
+      variableName: "PUBLIC_API_ORIGIN",
+      classification: "public",
+      secretReference: "vault://odei/public-origin",
+    },
+  ],
+};
+const claim = { status: "claimed", executionId: ids.executionId, request };
+
+function setup(overrides = {}) {
+  const requestStore = {
+    claimApprovedSyncRequest: vi.fn(async () => claim),
+    completeSyncRequest: vi.fn(async () => ({ state: "completed" })),
+    failSyncRequest: vi.fn(async () => ({ state: "failed" })),
+  };
+  const secretResolver = {
+    resolve: vi.fn(async (reference) =>
+      reference.includes("market-data") ? "private-market-secret" : "https://api.example.test",
+    ),
+  };
+  const vercelClient = {
+    upsertEnvironmentVariable: vi.fn(async ({ key }) => ({ id: `vercel-${key}` })),
+  };
+  const audit = vi.fn(async () => {});
+  const worker = createVercelEnvironmentSyncWorker({
+    requestStore,
+    secretResolver,
+    vercelClient,
+    allowedProjectIds: ["odei-preview"],
+    audit,
+    clock: () => 2_000,
+    ...overrides,
+  });
+  return { worker, requestStore, secretResolver, vercelClient, audit };
+}
+
+describe("MAC approved Vercel environment sync worker", () => {
+  it("resolves opaque references server-side and applies only approved preview variables", async () => {
+    const dependencies = setup();
+    const result = await dependencies.worker.execute({
+      requestId: ids.requestId,
+      workerId: "odei-sync-worker",
+    });
+    expect(result.status).toBe("completed");
+    expect(dependencies.secretResolver.resolve).toHaveBeenCalledTimes(2);
+    expect(dependencies.vercelClient.upsertEnvironmentVariable).toHaveBeenNthCalledWith(1, {
+      projectId: "odei-preview",
+      environment: "preview",
+      key: "MARKET_DATA_KEY",
+      value: "private-market-secret",
+      type: "encrypted",
+    });
+    expect(dependencies.vercelClient.upsertEnvironmentVariable).toHaveBeenNthCalledWith(2, {
+      projectId: "odei-preview",
+      environment: "preview",
+      key: "PUBLIC_API_ORIGIN",
+      value: "https://api.example.test",
+      type: "plain",
+    });
+    expect(dependencies.requestStore.completeSyncRequest).toHaveBeenCalledWith(
+      expect.objectContaining({
+        requestId: ids.requestId,
+        executionId: ids.executionId,
+        results: [
+          {
+            variableName: "MARKET_DATA_KEY",
+            vercelVariableId: "vercel-MARKET_DATA_KEY",
+            classification: "secret",
+          },
+          {
+            variableName: "PUBLIC_API_ORIGIN",
+            vercelVariableId: "vercel-PUBLIC_API_ORIGIN",
+            classification: "public",
+          },
+        ],
+      }),
+    );
+    expect(JSON.stringify(result)).not.toContain("private-market-secret");
+    expect(JSON.stringify(dependencies.audit.mock.calls)).not.toContain("private-market-secret");
+  });
+
+  it("does not execute a request that could not be atomically claimed", async () => {
+    const dependencies = setup();
+    dependencies.requestStore.claimApprovedSyncRequest.mockResolvedValue({ status: "already_claimed" });
+    expect(
+      (await dependencies.worker.execute({ requestId: ids.requestId, workerId: "odei-sync-worker" })).status,
+    ).toBe("not_claimed");
+    expect(dependencies.secretResolver.resolve).not.toHaveBeenCalled();
+    expect(dependencies.vercelClient.upsertEnvironmentVariable).not.toHaveBeenCalled();
+  });
+
+  it("fails closed for unallowlisted projects and production targets", async () => {
+    for (const target of [
+      { projectId: "other-project", environment: "preview" },
+      { projectId: "odei-preview", environment: "production" },
+    ]) {
+      const dependencies = setup();
+      dependencies.requestStore.claimApprovedSyncRequest.mockResolvedValue({
+        ...claim,
+        request: { ...request, target },
+      });
+      expect(
+        (await dependencies.worker.execute({ requestId: ids.requestId, workerId: "odei-sync-worker" }))
+          .status,
+      ).toBe("failed");
+      expect(dependencies.secretResolver.resolve).not.toHaveBeenCalled();
+      expect(dependencies.vercelClient.upsertEnvironmentVariable).not.toHaveBeenCalled();
+      expect(dependencies.requestStore.failSyncRequest).toHaveBeenCalled();
+    }
+  });
+
+  it("requires unexpired independent approval with the exact sync scope", async () => {
+    for (const approval of [
+      { ...request.approval, expiresAtMs: 1_999 },
+      { ...request.approval, scope: "admin:configuration:read" },
+    ]) {
+      const dependencies = setup();
+      dependencies.requestStore.claimApprovedSyncRequest.mockResolvedValue({
+        ...claim,
+        request: { ...request, approval },
+      });
+      expect(
+        (await dependencies.worker.execute({ requestId: ids.requestId, workerId: "odei-sync-worker" }))
+          .status,
+      ).toBe("failed");
+      expect(dependencies.vercelClient.upsertEnvironmentVariable).not.toHaveBeenCalled();
+    }
+    const sameActor = setup();
+    sameActor.requestStore.claimApprovedSyncRequest.mockResolvedValue({
+      ...claim,
+      request: { ...request, approverId: request.requesterId },
+    });
+    expect(
+      (await sameActor.worker.execute({ requestId: ids.requestId, workerId: "odei-sync-worker" })).status,
+    ).toBe("failed");
+  });
+
+  it("rejects duplicate, invalid or excessive variable metadata before resolving secrets", async () => {
+    const invalid = [
+      [request.variables[0], request.variables[0]],
+      [{ ...request.variables[0], variableName: "VITE_SECRET" }],
+      [{ ...request.variables[0], secretReference: "secret://invalid value" }],
+    ];
+    for (const variables of invalid) {
+      const dependencies = setup();
+      dependencies.requestStore.claimApprovedSyncRequest.mockResolvedValue({
+        ...claim,
+        request: { ...request, variables },
+      });
+      expect(
+        (await dependencies.worker.execute({ requestId: ids.requestId, workerId: "odei-sync-worker" }))
+          .status,
+      ).toBe("failed");
+      expect(dependencies.secretResolver.resolve).not.toHaveBeenCalled();
+    }
+  });
+
+  it("records a failed state after resolver or provider failure without exposing details", async () => {
+    const dependencies = setup();
+    dependencies.secretResolver.resolve.mockRejectedValue(new Error("secret backend credential leak"));
+    const result = await dependencies.worker.execute({
+      requestId: ids.requestId,
+      workerId: "odei-sync-worker",
+    });
+    expect(result).toMatchObject({ status: "failed", errorCode: "vercel_environment_sync_failed" });
+    expect(JSON.stringify(result)).not.toContain("credential leak");
+    expect(dependencies.requestStore.failSyncRequest).toHaveBeenCalledWith(
+      expect.objectContaining({
+        requestId: ids.requestId,
+        executionId: ids.executionId,
+        errorCode: "vercel_environment_sync_failed",
+      }),
+    );
+  });
+
+  it("rejects accessor-backed variable array entries without executing getters", async () => {
+    const dependencies = setup();
+    let getterCalled = false;
+    const variables = [...request.variables];
+    Object.defineProperty(variables, "0", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        throw new Error("variable getter executed");
+      },
+    });
+    dependencies.requestStore.claimApprovedSyncRequest.mockResolvedValue({
+      ...claim,
+      request: { ...request, variables },
+    });
+    expect(
+      (await dependencies.worker.execute({ requestId: ids.requestId, workerId: "odei-sync-worker" })).status,
+    ).toBe("failed");
+    expect(getterCalled).toBe(false);
+    expect(dependencies.secretResolver.resolve).not.toHaveBeenCalled();
+  });
+
+  it("rejects unsafe worker identity and malformed request ID before claiming", async () => {
+    const dependencies = setup();
+    await expect(dependencies.worker.execute({ requestId: "bad", workerId: "worker" })).rejects.toThrow(
+      /UUID/,
+    );
+    await expect(dependencies.worker.execute({ requestId: ids.requestId, workerId: "x" })).rejects.toThrow(
+      /worker identity/,
+    );
+    expect(dependencies.requestStore.claimApprovedSyncRequest).not.toHaveBeenCalled();
+  });
+
+  it("rejects accessor-backed variable arrays and request records without executing getters", async () => {
+    const dependencies = setup();
+    const unsafe = { ...request };
+    Object.defineProperty(unsafe, "requesterId", {
+      enumerable: true,
+      get() {
+        throw new Error("getter executed");
+      },
+    });
+    dependencies.requestStore.claimApprovedSyncRequest.mockResolvedValue({
+      ...claim,
+      request: unsafe,
+    });
+    expect(
+      (await dependencies.worker.execute({ requestId: ids.requestId, workerId: "odei-sync-worker" })).status,
+    ).toBe("failed");
+    expect(dependencies.vercelClient.upsertEnvironmentVariable).not.toHaveBeenCalled();
+  });
+});
