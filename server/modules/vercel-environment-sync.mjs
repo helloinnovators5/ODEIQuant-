@@ -52,7 +52,8 @@ function normalizeVariables(value) {
     }
   }
   const names = new Set();
-  return Object.freeze(value.map((item, index) => {
+  return Object.freeze(
+    value.map((item, index) => {
     plainRecord(item, `Sync variable ${index}`);
     if (
       typeof item.variableName !== "string" ||
@@ -69,8 +70,8 @@ function normalizeVariables(value) {
       variableName: item.variableName,
       classification: item.classification,
       secretReference: item.secretReference,
-    });
-  }));
+    }),
+  );
 }
 
 function validateClaim(claim, { allowedProjectIds, nowMs }) {
