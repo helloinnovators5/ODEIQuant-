@@ -2,7 +2,6 @@ import { createJournalEntry } from "../modules/ledger.mjs";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const ENTRY_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{2,63}$/;
-const ACCOUNT = /^[A-Za-z0-9][A-Za-z0-9.:-]{1,63}$/;
 
 function uuid(value, label) {
   if (typeof value !== "string" || !UUID.test(value)) {
@@ -12,7 +11,12 @@ function uuid(value, label) {
 }
 
 function plainDataObject(value, label) {
-  if (!value || typeof value !== "object" || Array.isArray(value) || Object.getPrototypeOf(value) !== Object.prototype) {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    Object.getPrototypeOf(value) !== Object.prototype
+  ) {
     throw new TypeError(`${label} must be a plain data object.`);
   }
   for (const key of Reflect.ownKeys(value)) {
@@ -44,7 +48,10 @@ function normalizeEntry(input) {
     entryId: input.entryId,
     postedAt: input.postedAt,
     reason: input.reason,
-    postings: input.postings.map((posting) => ({ account: posting.account, amountMinor: posting.amountMinor })),
+    postings: input.postings.map((posting) => ({
+      account: posting.account,
+      amountMinor: posting.amountMinor,
+    })),
   });
   if (input.reversal === true) {
     if (typeof input.reversesEntryId !== "string" || !ENTRY_ID.test(input.reversesEntryId)) {
@@ -99,7 +106,9 @@ export function createMongoLedgerStore({ collection } = {}) {
     typeof collection.findOne !== "function" ||
     typeof collection.find !== "function"
   ) {
-    throw new TypeError("A MongoDB collection implementing createIndex, insertOne, findOne and find is required.");
+    throw new TypeError(
+      "A MongoDB collection implementing createIndex, insertOne, findOne and find is required.",
+    );
   }
 
   async function ensureIndexes() {
