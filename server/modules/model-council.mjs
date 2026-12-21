@@ -76,7 +76,7 @@ function validateContext(context) {
   record(context, "context");
   if (
     typeof context.asOf !== "string" ||
-    !/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/.test(context.asOf) ||
+    !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(context.asOf) ||
     !Number.isFinite(Date.parse(context.asOf)) ||
     new Date(context.asOf).toISOString() !== context.asOf
   ) {
