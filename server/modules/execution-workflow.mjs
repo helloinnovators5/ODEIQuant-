@@ -75,7 +75,9 @@ export async function executePaperWorkflow({
   if (emergencyStopStore !== undefined) {
     requireAdapter(emergencyStopStore, "observe", "The durable emergency-stop store");
     if (typeof accountId !== "string" || accountId.length < 1 || accountId.length > 64) {
-      throw new TypeError("A bounded accountId is required when the durable emergency-stop store is configured.");
+      throw new TypeError(
+        "A bounded accountId is required when the durable emergency-stop store is configured.",
+      );
     }
   }
 
