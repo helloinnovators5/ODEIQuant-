@@ -590,3 +590,6 @@ This refresh supplements the architecture and module design above; external road
 
 ### ODEI engineering implication
 Keep OQ-16 broker connectivity behind a provider-neutral gateway contract and certification suite; keep OQ PQC work behind versioned crypto-provider interfaces and an algorithm inventory. Neither research update changes module acceptance status or authorizes live execution.
+
+
+> **Parallel remediation update — 21 December 2026:** OQ-15 PR #270 has received an additional test correction after CI exposed a cross-workspace fixture expectation mismatch; its updated CI is running. OQ-12 PR #271 adds distinct-venue, same-instrument/same-quote-currency, positive-liquidity and bounded-fee guards to arbitrage screening. Its first CI run caught a formatting-only failure, which has been corrected and pushed; checks for the updated head are pending/running. Neither PR is merged yet.
