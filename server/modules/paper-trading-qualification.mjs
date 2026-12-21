@@ -4,8 +4,55 @@ function finite(value, label) {
   return value;
 }
 function requireObject(value, label) {
-  if (!value || typeof value !== "object" || Array.isArray(value))
-    throw new TypeError(`${label} must be an object.`);
+  try {
+    if (
+      !value ||
+      typeof value !== "object" ||
+      Array.isArray(value) ||
+      Object.getPrototypeOf(value) !== Object.prototype
+    ) {
+      throw new TypeError(`${label} must be a plain data object.`);
+    }
+    for (const key of Reflect.ownKeys(value)) {
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (typeof key !== "string" || !descriptor || !Object.hasOwn(descriptor, "value")) {
+        throw new TypeError(`${label} cannot contain symbols or accessors.`);
+      }
+    }
+  } catch (error) {
+    if (error instanceof TypeError && /plain data object|symbols or accessors/.test(error.message)) {
+      throw error;
+    }
+    throw new TypeError(`${label} must be a safe plain data object.`);
+  }
+  return value;
+}
+function denseDataArray(value, label, maximum) {
+  try {
+    if (!Array.isArray(value) || value.length > maximum) {
+      throw new TypeError(`${label} must be a bounded array.`);
+    }
+    for (const key of Reflect.ownKeys(value)) {
+      if (key === "length") continue;
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (
+        typeof key !== "string" ||
+        !Number.isSafeInteger(Number(key)) ||
+        String(Number(key)) !== key ||
+        Number(key) >= value.length ||
+        !descriptor ||
+        !Object.hasOwn(descriptor, "value")
+      ) {
+        throw new TypeError(`${label} cannot contain symbols, accessors or custom properties.`);
+      }
+    }
+    for (let index = 0; index < value.length; index += 1) {
+      if (!Object.hasOwn(value, index)) throw new TypeError(`${label} cannot contain sparse entries.`);
+    }
+  } catch (error) {
+    if (error instanceof TypeError || error instanceof RangeError) throw error;
+    throw new TypeError(`${label} must be a safe dense data array.`);
+  }
   return value;
 }
 function validDate(value, label) {
@@ -21,10 +68,11 @@ function validDate(value, label) {
  * paper trading. This returns eligibility for a separate human review only;
  * it never enables live execution or changes broker configuration.
  */
-export function evaluatePaperTradingQualification({ walkForward, paperSessions, liveRequest } = {}) {
+export function evaluatePaperTradingQualification(input = {}) {
+  requireObject(input, "qualification request");
+  const { walkForward, paperSessions, liveRequest } = input;
   requireObject(walkForward, "walkForward");
-  if (!Array.isArray(paperSessions) || paperSessions.length > 365)
-    throw new TypeError("paperSessions must be an array of at most 365 entries.");
+  denseDataArray(paperSessions, "paperSessions", 365);
   const reasons = [];
   if (paperSessions.length < 30) reasons.push("insufficient_paper_days");
   const yearsOfData = finite(walkForward.yearsOfData, "walkForward.yearsOfData");
@@ -110,12 +158,17 @@ export function evaluatePaperTradingQualification({ walkForward, paperSessions, 
     if (typeof liveRequest.actorId !== "string" || liveRequest.actorId.trim() === "")
       reasons.push("live_request_actor_missing");
     if (liveRequest.mfaVerified !== true) reasons.push("live_request_mfa_missing");
-    if (
-      !Array.isArray(liveRequest.approvalIds) ||
-      new Set(liveRequest.approvalIds).size < 2 ||
-      liveRequest.approvalIds.some((id) => typeof id !== "string" || id.trim() === "")
-    )
+    if (!Array.isArray(liveRequest.approvalIds)) {
       reasons.push("independent_live_approvals_missing");
+    } else {
+      denseDataArray(liveRequest.approvalIds, "liveRequest.approvalIds", 10);
+      if (
+        new Set(liveRequest.approvalIds).size < 2 ||
+        liveRequest.approvalIds.some((id) => typeof id !== "string" || id.trim() === "" || id.length > 128)
+      ) {
+        reasons.push("independent_live_approvals_missing");
+      }
+    }
     if (typeof liveRequest.riskPolicyVersion !== "string" || liveRequest.riskPolicyVersion.trim() === "")
       reasons.push("live_risk_policy_version_missing");
     if (liveRequest.scopedLiveCredentialsReady !== true) reasons.push("scoped_live_credentials_not_ready");
