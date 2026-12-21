@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { createJournalEntry } from "./ledger.mjs";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -122,9 +123,9 @@ export async function postSettledSettlementToLedger(input, { settlementStore, le
   }
 
   const entry = createJournalEntry({
-    entryId: `settlement-${settlementId}`,
+    entryId: createHash("sha256").update(`${accountId}:${settlementId}`).digest("hex"),
     postedAt: settlement.valueTimestamp,
-    reason: `settlement:${settlementId} provider:${settlement.providerReference}`,
+    reason: `settlement:${settlementId}`,
     postings: [
       { account: debitAccount, amountMinor: settlement.confirmedAmountMinor },
       { account: creditAccount, amountMinor: -settlement.confirmedAmountMinor },
