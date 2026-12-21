@@ -6,7 +6,12 @@ const BOOLEAN_OPS = new Set(["and", "or"]);
 
 function assertPlainDataRecord(value, label) {
   try {
-    if (!value || typeof value !== "object" || Array.isArray(value) || Object.getPrototypeOf(value) !== Object.prototype) {
+    if (
+      !value ||
+      typeof value !== "object" ||
+      Array.isArray(value) ||
+      Object.getPrototypeOf(value) !== Object.prototype
+    ) {
       throw new TypeError(`${label} must be a plain data object.`);
     }
     for (const key of Reflect.ownKeys(value)) {
@@ -16,7 +21,8 @@ function assertPlainDataRecord(value, label) {
       }
     }
   } catch (error) {
-    if (error instanceof TypeError && /plain data object|symbols or accessors/.test(error.message)) throw error;
+    if (error instanceof TypeError && /plain data object|symbols or accessors/.test(error.message))
+      throw error;
     throw new TypeError(`${label} must be a safe plain data object.`);
   }
   return value;
