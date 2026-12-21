@@ -30,24 +30,48 @@ export function detectBasisOpportunity({
   }
   requireInteger(maxLatencyMs, "maxLatencyMs");
   requireInteger(maxQuoteAgeMs, "maxQuoteAgeMs");
-  requireInteger(minDepthUnits, "minDepthUnits");
+  if (!Number.isSafeInteger(minDepthUnits) || minDepthUnits < 1) {
+    throw new RangeError("minDepthUnits must be a positive safe integer.");
+  }
   if (!Number.isSafeInteger(slippageBps) || slippageBps < 0 || slippageBps > 2_000) {
     throw new RangeError("slippageBps must be an integer between 0 and 2000.");
   }
   if (observedAtMs !== undefined) requireInteger(observedAtMs, "observedAtMs");
   requireInteger(maxObservationSkewMs, "maxObservationSkewMs");
 
+  const seenVenues = new Set();
+  const instrumentIds = new Set();
+  const quoteCurrencies = new Set();
   for (const leg of legs) {
     if (typeof leg?.venue !== "string" || !VENUES.test(leg.venue)) {
       throw new TypeError("Every leg requires a bounded venue identifier.");
     }
+    if (seenVenues.has(leg.venue)) {
+      throw new TypeError("Each arbitrage observation must use a distinct venue.");
+    }
+    seenVenues.add(leg.venue);
     if (!["buy", "sell"].includes(leg.side)) throw new TypeError("Every leg must be buy or sell.");
     if (!Number.isSafeInteger(leg.priceMinor) || leg.priceMinor <= 0) {
       throw new RangeError("Every leg requires a positive integer price.");
     }
     requireInteger(leg.feeBps, `${leg.venue}.feeBps`);
+    if (leg.feeBps > 10_000) throw new RangeError(`${leg.venue}.feeBps cannot exceed 10000.`);
     requireInteger(leg.latencyMs, `${leg.venue}.latencyMs`);
-    requireInteger(leg.depthUnits, `${leg.venue}.depthUnits`);
+    if (!Number.isSafeInteger(leg.depthUnits) || leg.depthUnits < 1) {
+      throw new RangeError(`${leg.venue}.depthUnits must be a positive safe integer.`);
+    }
+    if (leg.instrumentId !== undefined) {
+      if (typeof leg.instrumentId !== "string" || !/^[A-Z0-9][A-Z0-9._/-]{1,63}$/.test(leg.instrumentId)) {
+        throw new TypeError(`${leg.venue}.instrumentId must be a normalized instrument identifier.`);
+      }
+      instrumentIds.add(leg.instrumentId);
+    }
+    if (leg.quoteCurrency !== undefined) {
+      if (typeof leg.quoteCurrency !== "string" || !/^[A-Z]{3,12}$/.test(leg.quoteCurrency)) {
+        throw new TypeError(`${leg.venue}.quoteCurrency must be a normalized currency code.`);
+      }
+      quoteCurrencies.add(leg.quoteCurrency);
+    }
     requireInteger(leg.quoteAgeMs, `${leg.venue}.quoteAgeMs`);
     if (leg.quoteTimestampMs !== undefined) {
       requireInteger(leg.quoteTimestampMs, `${leg.venue}.quoteTimestampMs`);
@@ -58,6 +82,13 @@ export function detectBasisOpportunity({
         throw new RangeError(`${leg.venue} quote timestamp cannot be in the future.`);
       }
     }
+  }
+
+  if (instrumentIds.size > 1 || (instrumentIds.size === 1 && legs.some((leg) => leg.instrumentId === undefined))) {
+    throw new TypeError("All arbitrage legs must identify the same instrument.");
+  }
+  if (quoteCurrencies.size > 1 || (quoteCurrencies.size === 1 && legs.some((leg) => leg.quoteCurrency === undefined))) {
+    throw new TypeError("All arbitrage legs must use the same quote currency.");
   }
 
   const buys = legs.filter((leg) => leg.side === "buy");
