@@ -41,6 +41,8 @@ export async function executePaperWorkflow({
   riskPolicy,
   portfolio,
   idempotencyStore,
+  emergencyStopStore,
+  accountId,
   nowMs = Date.now(),
 } = {}) {
   requireObject(riskPolicy, "A complete OQ-18 risk policy");
@@ -70,11 +72,39 @@ export async function executePaperWorkflow({
   if (!Number.isFinite(proposedExposure)) {
     throw new RangeError("Projected exposure exceeds the finite numeric range.");
   }
+  if (emergencyStopStore !== undefined) {
+    requireAdapter(emergencyStopStore, "observe", "The durable emergency-stop store");
+    if (typeof accountId !== "string" || accountId.length < 1 || accountId.length > 64) {
+      throw new TypeError(
+        "A bounded accountId is required when the durable emergency-stop store is configured.",
+      );
+    }
+  }
+
   const riskInput = {
     ...riskPolicy,
     proposedExposure,
   };
-  const initialRisk = evaluateAutonomousRiskGate(riskInput);
+  const evaluateRisk = async () => {
+    let emergencyStopLatched = riskPolicy.emergencyStopLatched;
+    if (emergencyStopStore) {
+      const persisted = await emergencyStopStore.observe({
+        tenantId,
+        workspaceId,
+        accountId,
+        drawdown: riskPolicy.drawdown,
+        dailyLossFraction: riskPolicy.dailyLossFraction,
+        maxDrawdown: riskPolicy.policy?.maxDrawdown ?? riskPolicy.maxDrawdown ?? 0.15,
+        maxDailyLossFraction: riskPolicy.policy?.maxDailyLossFraction ?? 0.03,
+      });
+      if (!persisted || typeof persisted.latched !== "boolean") {
+        throw new Error("The durable emergency-stop store returned an invalid state; execution is blocked.");
+      }
+      emergencyStopLatched = persisted.latched;
+    }
+    return evaluateAutonomousRiskGate({ ...riskInput, emergencyStopLatched });
+  };
+  const initialRisk = await evaluateRisk();
   const intentResult = createExecutionIntent({
     strategyVersion,
     instrument,
@@ -138,7 +168,7 @@ export async function executePaperWorkflow({
     });
   }
 
-  const authorizeRisk = async () => evaluateAutonomousRiskGate(riskInput);
+  const authorizeRisk = evaluateRisk;
   const pending = await transitionSimulatedOrder({ order, nextStatus: "pending_risk" });
   const approved = await transitionSimulatedOrder({
     order: pending,
