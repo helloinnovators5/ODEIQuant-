@@ -35,6 +35,55 @@ describe("OQ-09 provider-neutral model research council", () => {
     expect(result.executionAuthorized).toBe(false);
     expect(result.liveExecutionAuthorized).toBe(false);
   });
+  it("passes a deeply frozen defensive copy of the canonical research snapshot", async () => {
+    const original = {
+      ...context,
+      marketSnapshot: { ...context.marketSnapshot, indicators: { rsi: 42 } },
+    };
+    const adapters = adaptersFor();
+    for (const provider of Object.keys(adapters)) {
+      const analyze = adapters[provider].analyze;
+      adapters[provider].analyze = async (input) => {
+        expect(Object.isFrozen(input.marketSnapshot)).toBe(true);
+        expect(Object.isFrozen(input.marketSnapshot.indicators)).toBe(true);
+        expect(Object.isFrozen(input.sourceIds)).toBe(true);
+        expect(() => {
+          input.marketSnapshot.indicators.rsi = 99;
+        }).toThrow();
+        return analyze(input);
+      };
+    }
+    await runResearchCouncil({ context: original, adapters });
+    expect(original.marketSnapshot.indicators.rsi).toBe(42);
+  });
+
+  it("rejects non-canonical timestamps, cyclic snapshots and accessor properties", async () => {
+    await expect(
+      runResearchCouncil({
+        context: { ...context, asOf: "2026-12-09" },
+        adapters: adaptersFor(),
+      }),
+    ).rejects.toThrow(/canonical UTC ISO timestamp/);
+
+    const cyclic = {};
+    cyclic.self = cyclic;
+    await expect(
+      runResearchCouncil({
+        context: { ...context, marketSnapshot: cyclic },
+        adapters: adaptersFor(),
+      }),
+    ).rejects.toThrow(/cycles or shared object references/);
+
+    const accessor = {};
+    Object.defineProperty(accessor, "price", { enumerable: true, get: () => 10 });
+    await expect(
+      runResearchCouncil({
+        context: { ...context, marketSnapshot: accessor },
+        adapters: adaptersFor(),
+      }),
+    ).rejects.toThrow(/accessors are not allowed/);
+  });
+
   it("only accepts citations from the immutable supplied source list", async () => {
     const adapters = adaptersFor();
     adapters.openai.analyze = async () => ({
