@@ -39,6 +39,7 @@ describe("OQ-16 exchange and broker gateway", () => {
         mode: "live",
         approval: { scope: "live:execute", approvedBy: "risk-1", expiresAtMs: 100 },
         nowMs: 200,
+        requestedBy: "trader-1",
       }).reasons,
     ).toEqual(["live_approval_expired"]);
     const approval = { scope: "live:execute", approvedBy: "risk-1", expiresAtMs: 5_000 };
@@ -47,6 +48,7 @@ describe("OQ-16 exchange and broker gateway", () => {
         mode: "live",
         approval,
         nowMs: 1_000,
+        requestedBy: "trader-1",
       }).reasons,
     ).toEqual([
       "live_execution_disabled",
@@ -58,6 +60,7 @@ describe("OQ-16 exchange and broker gateway", () => {
         mode: "live",
         approval: { ...approval, approvedBy: "   " },
         nowMs: 1_000,
+        requestedBy: "trader-1",
       }).reasons,
     ).toEqual(["live_approver_missing"]);
     for (const approvedBy of [" risk-1", "risk-1 ", "risk\nadmin", "x".repeat(129)]) {
@@ -66,6 +69,7 @@ describe("OQ-16 exchange and broker gateway", () => {
           mode: "live",
           approval: { ...approval, approvedBy },
           nowMs: 1_000,
+          requestedBy: "trader-1",
         }).reasons,
       ).toEqual(["live_approver_missing"]);
     }
@@ -77,8 +81,33 @@ describe("OQ-16 exchange and broker gateway", () => {
         liveExecutionEnabled: true,
         adapterValidated: true,
         credentialScopes: ["read:account", "live:execute"],
+        requestedBy: "trader-1",
       }).allowed,
     ).toBe(true);
+    expect(
+      resolveExecutionMode({
+        mode: "live",
+        approval,
+        nowMs: 1_000,
+        liveExecutionEnabled: true,
+        adapterValidated: true,
+        credentialScopes: ["live:execute"],
+        requestedBy: "risk-1",
+      }).reasons,
+    ).toEqual(["live_approver_must_be_independent"]);
+    let approvalGetterCalled = false;
+    const unsafeApproval = {};
+    Object.defineProperty(unsafeApproval, "scope", {
+      enumerable: true,
+      get() {
+        approvalGetterCalled = true;
+        throw new Error("untrusted approval getter executed");
+      },
+    });
+    expect(
+      resolveExecutionMode({ mode: "live", approval: unsafeApproval, requestedBy: "trader-1" }).reasons,
+    ).toContain("live_approval_missing");
+    expect(approvalGetterCalled).toBe(false);
     expect(() => resolveExecutionMode({ mode: "yolo" })).toThrow(/read-only, sandbox or live/);
   });
 
