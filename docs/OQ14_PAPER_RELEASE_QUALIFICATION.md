@@ -16,6 +16,10 @@ After paper qualification, a separate request must contain the exact phrase `go 
 
 Even when all evidence is present, this evaluator returns only `liveReviewEligible`. It always returns `liveExecutionAuthorized: false`. A separate, audited release and provider activation process remains mandatory; a chat phrase alone never turns on live trading.
 
+## Input-boundary hardening
+
+PR #291 adds plain-data validation for the qualification request, walk-forward evidence, paper-session records and live approval ID arrays. It rejects accessor-backed records, sparse arrays, symbols and custom array properties before reading evidence. This is a safety hardening of the deterministic evaluator; it does not add the five-year backtest runner, paper-trading scheduler or live-release service.
+
 ## Current implementation boundary
 
 This is a deterministic evidence evaluator and module self-check, not a five-year backtest runner, paper-trading scheduler, Telegram bot or production live-release service. The required datasets, 30-day production paper records, Telegram transport, persistent evidence store, MFA/approval workflow and live credential manager are not connected yet.
