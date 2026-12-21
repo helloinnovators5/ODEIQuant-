@@ -7,6 +7,7 @@ function makeCollection() {
     updateOne: vi.fn(),
     findOne: vi.fn(),
     insertOne: vi.fn(),
+    deleteOne: vi.fn(),
     find: vi.fn(),
   };
 }
@@ -16,6 +17,7 @@ function makeClient({ failPing = false, failIndex = false } = {}) {
     ["execution_idempotency", makeCollection()],
     ["research_experiments", makeCollection()],
     ["core_domain_events", makeCollection()],
+    ["webhook_replay", makeCollection()],
   ]);
   const database = {
     collection: (name) => collections.get(name),
@@ -57,9 +59,11 @@ describe("MongoDB runtime lifecycle", () => {
     expect(fake.collections.get("execution_idempotency").createIndex).toHaveBeenCalledOnce();
     expect(fake.collections.get("research_experiments").createIndex).toHaveBeenCalledOnce();
     expect(fake.collections.get("core_domain_events").createIndex).toHaveBeenCalledTimes(2);
+    expect(fake.collections.get("webhook_replay").createIndex).toHaveBeenCalledTimes(2);
     expect(runtime.executionIdempotency).toBeDefined();
     expect(runtime.researchExperiments).toBeDefined();
     expect(runtime.coreDomainEvents).toBeDefined();
+    expect(runtime.webhookReplay).toBeDefined();
     await runtime.ping();
     await runtime.close();
     expect(fake.client.close).toHaveBeenCalledOnce();

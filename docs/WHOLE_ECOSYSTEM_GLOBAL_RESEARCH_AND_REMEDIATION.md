@@ -1,8 +1,8 @@
 # ODEI Quant — Whole Ecosystem Global Research and Remediation Register
 
-**Research and repository audit date:** 20 December 2026  
+**Research and repository audit date:** 21 December 2026  
 **Repository:** `helloinnovators5/ODEIQuant-`  
-**Audited baseline:** `main` at `28f5f245c0f9562f41f4a242c01ebe399b075624`  
+**Audited baseline:** `main` after OQ-22 durable replay merge and ecosystem status reconciliation (see latest execution checkpoint below)  
 **Application architecture:** Vite + React + TypeScript frontend; Node.js server/API; PostgreSQL transitional control plane; MongoDB accepted native datastore architecture.  
 **Status:** Research, repository inspection and prioritized remediation plan. This document does not certify production readiness, profitability, regulatory approval, live broker connectivity or quantum resistance.
 
@@ -10,7 +10,7 @@
 
 ODEI Quant has substantial frontend, module-engine, API-contract, security-hardening, documentation and CI foundations. It is not yet a complete production-operated autonomous trading platform.
 
-The authoritative repository status snapshot records **24 modules: 12 In Progress, 12 Not Started and 0 Verified built**. A deterministic engine, test, workbench or report is not equivalent to provider-backed operational acceptance. Each module must satisfy its own acceptance evidence before status promotion.
+The current authoritative module catalog records **24 active workstreams: 24 In Progress, 0 Not Started and 0 Verified built**. Earlier 12/12 counts in dated sections are historical snapshots, not the current status. A deterministic engine, test, workbench or report is not equivalent to provider-backed operational acceptance. Each module must satisfy its own acceptance evidence before status promotion.
 
 The README and implementation register explicitly identify these production gaps:
 - No completed live authenticated Vercel deployment; current Vercel account context returns zero ODEI projects and zero deployment records.
@@ -548,3 +548,21 @@ Continue all 24 module workstreams in parallel subject to explicit dependency an
 
 ### Next parallel execution
 Continue OQ-22 runtime/receiver integration only after the MongoDB dependency and server-side configuration can be supplied safely. In parallel, continue durable OQ-15/OQ-18 execution-state work, MAC/MAD evidence and mutation workflows, demo-data lifecycle, and OQ-05/OQ-06 provider contracts. Enforce the catalog dependency graph and preserve fail-closed identity, compliance, risk and approval gates. Do not fabricate credentials, external service provisioning or production acceptance.
+
+
+## 11. Execution checkpoint — 21 December 2026
+
+### Verified repository delivery
+- OQ-22 PR #262 merged the MongoDB durable webhook replay adapter, unique provider/event identity index, TTL expiry, explicit expiry reclamation, duplicate handling, fail-closed storage behavior, contract tests and integration notes. PR-head Vite CI, Browser E2E, PostgreSQL migration tests and CodeQL passed. On the merge commit, Vite CI, Browser E2E and PostgreSQL migration tests passed; CodeQL was still running at last inspection.
+- PR #263 merged the research/status reconciliation documentation. Mainline commit: `98eae4851f575ae5db2560608d4056a24eb4190f`.
+
+### Current follow-on implementation
+- PR #264 (open): composes the durable webhook replay collection into MongoDB startup, creates its unique/TTL indexes, and exposes the replay service through MongoDB and server runtime composition. It extends runtime tests for collection initialization and service exposure.
+- PR #264 does not yet add a provider-facing HTTP receiver or provision MongoDB. The official driver remains injected; `server/index.mjs` does not provision it. A receiver must verify the provider signature first, then await `webhookReplay.consume({ providerId, eventId })` before side effects and fail closed on storage errors.
+
+### Current authoritative status
+- `server/modules/catalog.mjs` records **24 active / 24 In Progress / 0 Not Started / 0 Verified built**. Active workstreams are not accepted production modules. All six acceptance-evidence categories remain required for a Verified built status.
+- Production blockers remain: Vercel GitHub Login Connection and linked project/deployment; production database/driver/KMS/OIDC provisioning; MAC secret resolution and Vercel sync worker; demo-data fixture lifecycle; provider-backed market data/AI/broker integrations; durable OMS reservations/fills and risk/kill-switch state; authenticated deployed acceptance. Live execution remains disabled.
+
+### Parallel execution priorities
+Continue the remaining module workstreams concurrently while respecting the catalog dependency graph: OQ-22 runtime/receiver integration; OQ-15/OQ-18 durable execution and risk state; MAC/MAD evidence and secure mutation workflows; demo-data lifecycle; OQ-05/OQ-06 provider ingestion; OQ-08/OQ-09/OQ-10/OQ-13 reproducible research and cost-aware walk-forward; OQ-17/OQ-19/OQ-20 financial reconciliation; and OQ-21/OQ-23/OQ-24 commercial/institutional workflows. Do not claim external service provisioning, credentials, profitability or production acceptance without evidence.

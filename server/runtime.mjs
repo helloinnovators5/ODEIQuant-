@@ -285,6 +285,7 @@ export function createServerRuntime({
     coreDomainEvents: mongoRuntimePromise
       ? mongoRuntimePromise.then((mongo) => mongo.coreDomainEvents)
       : null,
+    webhookReplay: mongoRuntimePromise ? mongoRuntimePromise.then((mongo) => mongo.webhookReplay) : null,
     async close() {
       if (mongoRuntimePromise) {
         try {
