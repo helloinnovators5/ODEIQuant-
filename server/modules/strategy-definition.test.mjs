@@ -32,6 +32,41 @@ describe("OQ-10 declarative strategy definition", () => {
     expect(Object.isFrozen(result.rules[0].expression.args[0])).toBe(true);
   });
 
+  it("rejects accessor-backed strategy data without executing getters", () => {
+    let getterCalled = false;
+    const unsafe = { ...base };
+    Object.defineProperty(unsafe, "name", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        throw new Error("untrusted strategy getter executed");
+      },
+    });
+    expect(() => validateStrategyDefinition(unsafe)).toThrow(/accessors/);
+    expect(getterCalled).toBe(false);
+
+    const unsafeArgs = [...base.rules[0].expression.args];
+    Object.defineProperty(unsafeArgs, "0", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        throw new Error("untrusted array getter executed");
+      },
+    });
+    expect(() =>
+      validateStrategyDefinition({
+        ...base,
+        rules: [
+          {
+            ...base.rules[0],
+            expression: { op: "and", args: unsafeArgs },
+          },
+        ],
+      }),
+    ).toThrow(/accessors/);
+    expect(getterCalled).toBe(false);
+  });
+
   it("rejects arbitrary code, unknown operators, unsupported metrics and invalid periods", () => {
     expect(() =>
       validateStrategyDefinition({
