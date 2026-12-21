@@ -404,6 +404,7 @@ describe("server runtime wiring", () => {
     expect(mongo.webhookReplay).toBeDefined();
     expect(await runtime.coreDomainEvents).toBe(mongo.coreDomainEvents);
     expect(await runtime.webhookReplay).toBe(mongo.webhookReplay);
+    expect(await runtime.executionIdempotency).toBe(mongo.executionIdempotency);
     expect(collections.has("execution_idempotency")).toBe(true);
     expect(collections.has("research_experiments")).toBe(true);
     expect(collections.has("webhook_replay")).toBe(true);
