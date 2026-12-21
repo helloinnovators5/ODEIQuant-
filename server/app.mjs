@@ -203,7 +203,6 @@ async function readCanonicalJsonObject(request, maximumBytes = 4_096) {
   return value;
 }
 
-
 async function readRawWebhookBody(request, maximumBytes = 1_048_576) {
   const lengthHeader = request.headers?.["content-length"];
   if (lengthHeader !== undefined) {
@@ -528,12 +527,23 @@ export function createAdminServer({
     const webhookMatch = /^\/v1\/webhooks\/([a-z0-9][a-z0-9._-]{0,63})$/.exec(pathname);
     if (webhookMatch) {
       if (request.method !== "POST") {
-        sendJson(response, 405, { error: { code: "METHOD_NOT_ALLOWED", message: "Webhook endpoints accept POST only." } }, requestId, { Allow: "POST" });
+        sendJson(
+          response,
+          405,
+          { error: { code: "METHOD_NOT_ALLOWED", message: "Webhook endpoints accept POST only." } },
+          requestId,
+          { Allow: "POST" },
+        );
         return;
       }
       const handler = webhooks.get(webhookMatch[1]);
       if (!handler) {
-        sendJson(response, 404, { error: { code: "NOT_FOUND", message: "Webhook provider is not configured." } }, requestId);
+        sendJson(
+          response,
+          404,
+          { error: { code: "NOT_FOUND", message: "Webhook provider is not configured." } },
+          requestId,
+        );
         return;
       }
       let rawBody;
@@ -541,9 +551,17 @@ export function createAdminServer({
         rawBody = await readRawWebhookBody(request);
       } catch (error) {
         const tooLarge = error instanceof RangeError;
-        sendJson(response, tooLarge ? 413 : 400, {
-          error: { code: tooLarge ? "PAYLOAD_TOO_LARGE" : "INVALID_WEBHOOK_BODY", message: tooLarge ? "Webhook body exceeds the permitted size." : "Webhook body is invalid." },
-        }, requestId);
+        sendJson(
+          response,
+          tooLarge ? 413 : 400,
+          {
+            error: {
+              code: tooLarge ? "PAYLOAD_TOO_LARGE" : "INVALID_WEBHOOK_BODY",
+              message: tooLarge ? "Webhook body exceeds the permitted size." : "Webhook body is invalid.",
+            },
+          },
+          requestId,
+        );
         return;
       }
       let result;
@@ -552,13 +570,21 @@ export function createAdminServer({
       } catch {
         result = { accepted: false, status: 503, reason: "webhook_handler_unavailable" };
       }
-      const status = Number.isInteger(result?.status) && result.status >= 400 && result.status <= 599
-        ? result.status
-        : result?.accepted === true && result.status === 202 ? 202 : 503;
-      sendJson(response, status, {
-        accepted: result?.accepted === true,
-        ...(result?.reason ? { reason: result.reason } : {}),
-      }, requestId);
+      const status =
+        Number.isInteger(result?.status) && result.status >= 400 && result.status <= 599
+          ? result.status
+          : result?.accepted === true && result.status === 202
+            ? 202
+            : 503;
+      sendJson(
+        response,
+        status,
+        {
+          accepted: result?.accepted === true,
+          ...(result?.reason ? { reason: result.reason } : {}),
+        },
+        requestId,
+      );
       return;
     }
 
