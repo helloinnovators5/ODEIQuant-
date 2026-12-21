@@ -17,7 +17,7 @@ function isDuplicateKey(error) {
 
 function validateIdentifier(value, pattern, label) {
   if (typeof value !== "string" || !pattern.test(value)) {
-    throw new TypeError(label + " must be a bounded identifier.");
+    throw new TypeError(`${label} must be a bounded identifier.`);
   }
 }
 
