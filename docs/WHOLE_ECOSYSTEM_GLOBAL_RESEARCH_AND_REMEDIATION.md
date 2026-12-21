@@ -575,3 +575,18 @@ Continue the remaining module workstreams concurrently while respecting the cata
 PR #264 merged to main at `bb0e7c1ea5ca1398d5822aec89be1cf1a262f1e0`. The MongoDB runtime initializes and exposes the durable OQ-22 webhook replay guard and prepares its unique provider/event and TTL indexes; server runtime composition exposes the guard to a trusted receiver. The corrected PR head `6dc8f6a24a36e0af0029a790c1bbb052024bcce4` passed Vite CI, Browser E2E, CodeQL and PostgreSQL migration checks before merge. Post-merge checks on the exact main commit were queued as runs 50724547113, 50724547033, 50724547046 and 50724547076 and require completion verification.
 
 This advances OQ-22 but does not complete it: production MongoDB driver/service provisioning and a provider-facing receiver with signature verification, normalized event identity, durable inbox/dispatch, retry and reconciliation are still absent. The catalog remains 24 active workstreams, 24 In Progress, 0 Not Started and 0 Verified built. No module is promoted to fully operational by workstream activation or unit tests. Vercel project linkage, production OIDC/KMS/database configuration, MAC secret sync, demo-data seed/reset, provider integrations, durable OMS/risk and live deployment acceptance remain open; live trading remains disabled.
+
+
+## 15. External research refresh — 21 December 2026
+
+This refresh supplements the architecture and module design above; external roadmap statements are not ODEI implementation evidence.
+
+### Post-quantum cryptography
+- NIST's finalized foundational standards remain FIPS 203 (ML-KEM key establishment), FIPS 204 (ML-DSA signatures) and FIPS 205 (SLH-DSA signatures). NIST advises organizations to inventory cryptographic dependencies and begin migration planning; the project should maintain crypto-agility rather than hard-code a single algorithm. References: [NIST PQC standards](https://csrc.nist.gov/Projects/Post-Quantum-Cryptography), [NIST PQC migration resources](https://www.nist.gov/pqc).
+- Solana's official December 17 update moved its stated post-quantum asset-security and consensus-safety target to February 2027, including ML-DSA-44 for the initial asset-signature path. This is a roadmap target, not proof of current mainnet activation. ODEI should track feature activation, wallet/custody support, transaction-format compatibility, signature sizes, recovery-key workflows and independent audits before enabling Solana PQC signing. References: [Solana accelerated PQ roadmap](https://solana.com/news/solana-accelerates-post-quantum-roadmap-to-february-including-consensus), [Solana PQ transaction signing](https://solana.com/upgrades/post-quantum-transaction-signing), [Solana PQ working group](https://solana.com/news/announcing-solanas-post-quantum-working-group).
+
+### VT Markets institutional connectivity
+- VT Connect publicly describes institutional FIX API connectivity, liquidity access and multi-asset coverage. This supports continued investigation of an institutional connectivity route, but does not prove that any particular ODEI legal entity, account, jurisdiction or retail account has API/FIX permission. Obtain written eligibility, counterparty/legal entity details, protocol specifications, session/venue rules, symbols, order types, market-data rights, pricing, reject semantics, certification and disaster-recovery terms before integration. Reference: [VT Connect](https://connect.vtmarkets.com/).
+
+### ODEI engineering implication
+Keep OQ-16 broker connectivity behind a provider-neutral gateway contract and certification suite; keep OQ PQC work behind versioned crypto-provider interfaces and an algorithm inventory. Neither research update changes module acceptance status or authorizes live execution.
