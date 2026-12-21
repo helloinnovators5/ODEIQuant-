@@ -164,12 +164,17 @@ function validateOpinion(opinion, sourceIds, role) {
   )
     throw new RangeError(`${role}.confidence must be between zero and one.`);
   denseDataArray(opinion.citations, `${role}.citations`, MAX_SOURCE_IDS);
-  if (opinion.citations.length === 0 || opinion.citations.some((id) => typeof id !== "string" || !sourceIds.has(id)))
+  if (
+    opinion.citations.length === 0 ||
+    opinion.citations.some((id) => typeof id !== "string" || !sourceIds.has(id))
+  )
     throw new TypeError(`${role}.citations must reference supplied source IDs only.`);
   denseDataArray(opinion.invalidationConditions, `${role}.invalidationConditions`, 50);
   if (
     opinion.invalidationConditions.length === 0 ||
-    opinion.invalidationConditions.some((item) => typeof item !== "string" || item.trim() === "" || item.length > 1_000)
+    opinion.invalidationConditions.some(
+      (item) => typeof item !== "string" || item.trim() === "" || item.length > 1_000,
+    )
   )
     throw new TypeError(`${role}.invalidationConditions must be non-empty strings.`);
   denseDataArray(opinion.riskFlags, `${role}.riskFlags`, 50);
