@@ -47,10 +47,19 @@ export function createMongoEmergencyStopStore({ collection } = {}) {
   async function read(scope) {
     const record = await collection.findOne(scope);
     if (!record) throw new Error("Emergency-stop state could not be read after initialization.");
+    if (
+      typeof record.latched !== "boolean" ||
+      !Number.isSafeInteger(record.revision) ||
+      record.revision < 0 ||
+      (record.latched && !["drawdown_limit", "daily_loss_limit"].includes(record.reason)) ||
+      (!record.latched && record.reason !== null)
+    ) {
+      throw new Error("Persisted emergency-stop state is malformed; execution must remain blocked.");
+    }
     return Object.freeze({
-      latched: record.latched === true,
-      reason: record.latched === true ? record.reason : null,
-      revision: Number.isSafeInteger(record.revision) && record.revision >= 0 ? record.revision : 0,
+      latched: record.latched,
+      reason: record.latched ? record.reason : null,
+      revision: record.revision,
     });
   }
 
