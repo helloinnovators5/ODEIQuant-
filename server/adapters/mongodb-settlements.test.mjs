@@ -1,0 +1,264 @@
+import { describe, expect, it, vi } from "vitest";
+import { createMongoSettlementStore } from "./mongodb-settlements.mjs";
+
+const ids = {
+  tenantId: "00000000-0000-4000-8000-000000000201",
+  workspaceId: "00000000-0000-4000-8000-000000000202",
+  accountId: "00000000-0000-4000-8000-000000000203",
+  settlementId: "00000000-0000-4000-8000-000000000204",
+  eventId: "00000000-0000-4000-8000-000000000205",
+};
+
+const instructed = {
+  ...ids,
+  providerId: "bank-connector",
+  requestedBy: "requesting-operator",
+  currency: "USD",
+  expectedMinor: 10_000,
+  state: "instructed",
+  version: 1,
+};
+
+const confirmation = {
+  providerId: "bank-connector",
+  providerReference: "provider-ref-001",
+  confirmedAmountMinor: 10_000,
+  valueTimestamp: "2026-12-21T10:00:00.000Z",
+};
+
+const approval = {
+  scope: "settlement:approve",
+  expiresAtMs: Date.parse("2026-12-21T12:00:00.000Z"),
+  approvedBy: "independent-approver",
+};
+
+const settledEvidence = {
+  ...confirmation,
+  approvalReference: "approval-ref-001",
+  reconciliationReference: "reconciliation-ref-001",
+};
+
+function fakeCollection() {
+  const records = new Map();
+  const keyOf = ({ tenantId, workspaceId, accountId, settlementId }) =>
+    [tenantId, workspaceId, accountId, settlementId].join("|");
+  return {
+    records,
+    createIndex: vi.fn(async (keys, options) => ({ keys, options })),
+    insertOne: vi.fn(async (document) => {
+      const key = keyOf(document);
+      if (records.has(key)) {
+        const error = new Error("duplicate key");
+        error.code = 11000;
+        throw error;
+      }
+      records.set(key, structuredClone(document));
+      return { acknowledged: true };
+    }),
+    findOne: vi.fn(async (scope) => records.get(keyOf(scope)) ?? null),
+    updateOne: vi.fn(async (scope, update) => {
+      const key = keyOf(scope);
+      const record = records.get(key);
+      if (
+        !record ||
+        record.version !== scope.version ||
+        (scope.transitionEventIds?.$ne &&
+          (record.transitionEventIds ?? []).includes(scope.transitionEventIds.$ne))
+      ) {
+        return { matchedCount: 0 };
+      }
+      Object.assign(record, structuredClone(update.$set));
+      for (const [field, value] of Object.entries(update.$addToSet ?? {})) {
+        record[field] ??= [];
+        if (!record[field].includes(value)) record[field].push(value);
+      }
+      for (const [field, operation] of Object.entries(update.$push ?? {})) {
+        record[field] ??= [];
+        record[field].push(...structuredClone(operation.$each));
+        if (Number.isSafeInteger(operation.$slice)) {
+          record[field] = record[field].slice(operation.$slice);
+        }
+      }
+      records.set(key, record);
+      return { matchedCount: 1 };
+    }),
+  };
+}
+
+describe("MongoDB durable settlement lifecycle", () => {
+  it("creates scoped unique identity and state/time indexes", async () => {
+    const collection = fakeCollection();
+    await createMongoSettlementStore({ collection }).ensureIndexes();
+    expect(collection.createIndex).toHaveBeenNthCalledWith(
+      1,
+      { tenantId: 1, workspaceId: 1, accountId: 1, settlementId: 1 },
+      { unique: true, name: "uq_settlement_scope_id" },
+    );
+    expect(collection.createIndex).toHaveBeenNthCalledWith(
+      2,
+      { tenantId: 1, workspaceId: 1, accountId: 1, state: 1, updatedAt: -1 },
+      { name: "ix_settlement_scope_state_time" },
+    );
+  });
+
+  it("persists instructed settlements and distinguishes retries from conflicting IDs", async () => {
+    const store = createMongoSettlementStore({ collection: fakeCollection() });
+    expect((await store.create(instructed)).status).toBe("created");
+    expect((await store.create(instructed)).status).toBe("replay");
+    expect((await store.create({ ...instructed, expectedMinor: 11_000 })).status).toBe("conflict");
+    expect(await store.get({ ...ids, eventId: undefined })).toEqual(instructed);
+  });
+
+  it("requires matching provider evidence and reconciles before confirmation", async () => {
+    const store = createMongoSettlementStore({ collection: fakeCollection() });
+    await store.create(instructed);
+    await expect(
+      store.transition({
+        ...ids,
+        expectedVersion: 1,
+        eventId: ids.eventId,
+        nextState: "confirmed",
+        evidence: { ...confirmation, providerId: "different-provider" },
+      }),
+    ).rejects.toThrow(/match the instructed/);
+    const result = await store.transition({
+      ...ids,
+      expectedVersion: 1,
+      eventId: ids.eventId,
+      nextState: "confirmed",
+      evidence: { ...confirmation, confirmedAmountMinor: 9_000 },
+      toleranceMinor: 0,
+    });
+    expect(result.status).toBe("updated");
+    expect(result.settlement.reconciliation).toMatchObject({
+      reconciled: false,
+      differenceMinor: -1_000,
+    });
+  });
+
+  it("requires independent approval and reconciled confirmation before settlement", async () => {
+    const store = createMongoSettlementStore({ collection: fakeCollection() });
+    await store.create(instructed);
+    await store.transition({
+      ...ids,
+      expectedVersion: 1,
+      eventId: ids.eventId,
+      nextState: "confirmed",
+      evidence: confirmation,
+    });
+    const rejected = await store.transition({
+      ...ids,
+      expectedVersion: 2,
+      eventId: "00000000-0000-4000-8000-000000000206",
+      nextState: "settled",
+      evidence: settledEvidence,
+      approval: { ...approval, scope: "settlement:view" },
+      nowMs: Date.parse("2026-12-21T11:00:00.000Z"),
+    });
+    expect(rejected.status).toBe("rejected");
+    expect(rejected.reasons).toContain("settlement_approval_missing");
+    const sameActor = await store.transition({
+      ...ids,
+      expectedVersion: 2,
+      eventId: "00000000-0000-4000-8000-000000000210",
+      nextState: "settled",
+      evidence: settledEvidence,
+      approval: { ...approval, approvedBy: "requesting-operator" },
+      nowMs: Date.parse("2026-12-21T11:00:00.000Z"),
+    });
+    expect(sameActor.status).toBe("rejected");
+    expect(sameActor.reasons).toContain("independent_settlement_approver_required");
+    const result = await store.transition({
+      ...ids,
+      expectedVersion: 2,
+      eventId: "00000000-0000-4000-8000-000000000207",
+      nextState: "settled",
+      evidence: settledEvidence,
+      approval,
+      nowMs: Date.parse("2026-12-21T11:00:00.000Z"),
+    });
+    expect(result.status).toBe("updated");
+    expect(result.settlement.state).toBe("settled");
+    expect(result.settlement.version).toBe(3);
+  });
+
+  it("rejects final settlement when provider confirmation does not reconcile", async () => {
+    const store = createMongoSettlementStore({ collection: fakeCollection() });
+    await store.create(instructed);
+    await store.transition({
+      ...ids,
+      expectedVersion: 1,
+      eventId: ids.eventId,
+      nextState: "confirmed",
+      evidence: { ...confirmation, confirmedAmountMinor: 9_000 },
+    });
+    const result = await store.transition({
+      ...ids,
+      expectedVersion: 2,
+      eventId: "00000000-0000-4000-8000-000000000208",
+      nextState: "settled",
+      evidence: { ...settledEvidence, confirmedAmountMinor: 9_000 },
+      approval,
+      nowMs: Date.parse("2026-12-21T11:00:00.000Z"),
+    });
+    expect(result.status).toBe("rejected");
+    expect(result.reasons).toContain("settlement_confirmation_or_reconciliation_mismatch");
+  });
+
+  it("uses optimistic versions and idempotent transition event IDs", async () => {
+    const store = createMongoSettlementStore({ collection: fakeCollection() });
+    await store.create(instructed);
+    const args = {
+      ...ids,
+      expectedVersion: 1,
+      eventId: ids.eventId,
+      nextState: "failed",
+      nowMs: Date.parse("2026-12-21T11:00:00.000Z"),
+    };
+    expect((await store.transition(args)).status).toBe("updated");
+    expect((await store.transition(args)).status).toBe("replay");
+    const stale = await store.transition({
+      ...args,
+      eventId: "00000000-0000-4000-8000-000000000209",
+      nextState: "cancelled",
+    });
+    expect(stale.status).toBe("version_conflict");
+    expect(stale.settlement.state).toBe("failed");
+  });
+
+  it("isolates settlements by account, workspace and tenant", async () => {
+    const store = createMongoSettlementStore({ collection: fakeCollection() });
+    await store.create(instructed);
+    expect(await store.get({ ...ids, accountId: "00000000-0000-4000-8000-000000000299" })).toBeNull();
+    expect(await store.get({ ...ids, tenantId: "00000000-0000-4000-8000-000000000298" })).toBeNull();
+  });
+
+  it("rejects accessor-backed provider evidence without executing getters", async () => {
+    const store = createMongoSettlementStore({ collection: fakeCollection() });
+    await store.create(instructed);
+    const unsafeEvidence = { ...confirmation };
+    Object.defineProperty(unsafeEvidence, "providerReference", {
+      enumerable: true,
+      get() {
+        throw new Error("getter must not execute");
+      },
+    });
+    await expect(
+      store.transition({
+        ...ids,
+        expectedVersion: 1,
+        eventId: ids.eventId,
+        nextState: "confirmed",
+        evidence: unsafeEvidence,
+      }),
+    ).rejects.toThrow(/accessors/);
+  });
+
+  it("rejects unsafe initial records and sanitizes persistence failures", async () => {
+    const collection = fakeCollection();
+    const store = createMongoSettlementStore({ collection });
+    await expect(store.create({ ...instructed, expectedMinor: 0 })).rejects.toThrow(/positive safe integer/);
+    collection.insertOne.mockRejectedValue(new Error("private database detail"));
+    await expect(store.create(instructed)).rejects.toThrow("Settlement persistence failed.");
+  });
+});
