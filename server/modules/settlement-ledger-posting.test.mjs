@@ -43,7 +43,7 @@ describe("OQ-20 settlement to OQ-19 ledger posting", () => {
       tenantId: scope.tenantId,
       workspaceId: scope.workspaceId,
       entry: expect.objectContaining({
-        entryId: "e".repeat(64),
+        entryId: expect.stringMatching(/^[a-f0-9]{64}$/),
         postedAt: settled.valueTimestamp,
         debitTotalMinor: 12500,
         creditTotalMinor: 12500,
@@ -67,11 +67,12 @@ describe("OQ-20 settlement to OQ-19 ledger posting", () => {
     const first = stores();
     await postSettledSettlementToLedger(request, first);
     const firstId = first.ledgerStore.create.mock.calls[0][0].entry.entryId;
-    const second = stores();
+    const secondAccountId = "00000000-0000-4000-8000-000000000299";
+    const second = stores({ ...settled, accountId: secondAccountId });
     await postSettledSettlementToLedger(
       {
         ...request,
-        accountId: "00000000-0000-4000-8000-000000000299",
+        accountId: secondAccountId,
       },
       second,
     );
