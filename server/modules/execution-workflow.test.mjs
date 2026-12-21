@@ -166,4 +166,59 @@ describe("OQ-11/OQ-14/OQ-15/OQ-16 cross-module paper execution workflow", () => 
       }),
     ).rejects.toThrow(/safe integer range/);
   });
+  it("uses the persisted emergency-stop latch instead of a caller-supplied false value", async () => {
+    const idempotencyStore = createIdempotencyStore();
+    const emergencyStopStore = {
+      observe: vi.fn(async () => ({ latched: true, reason: "daily_loss_limit", revision: 1 })),
+    };
+    const result = await executePaperWorkflow({
+      ...base,
+      accountId: "paper-account-1",
+      emergencyStopStore,
+      idempotencyStore,
+    });
+
+    expect(result.outcome).toBe("risk_rejected");
+    expect(result.reasons).toContain("emergency_stop_latched");
+    expect(emergencyStopStore.observe).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tenantId: base.tenantId,
+        workspaceId: base.workspaceId,
+        accountId: "paper-account-1",
+        drawdown: 0,
+        dailyLossFraction: 0,
+      }),
+    );
+    expect(idempotencyStore.reserve).not.toHaveBeenCalled();
+  });
+
+  it("fails closed when durable emergency-stop persistence is unavailable", async () => {
+    const idempotencyStore = createIdempotencyStore();
+    const emergencyStopStore = {
+      observe: vi.fn(async () => {
+        throw new Error("emergency-stop database unavailable");
+      }),
+    };
+
+    await expect(
+      executePaperWorkflow({
+        ...base,
+        accountId: "paper-account-1",
+        emergencyStopStore,
+        idempotencyStore,
+      }),
+    ).rejects.toThrow("emergency-stop database unavailable");
+    expect(idempotencyStore.reserve).not.toHaveBeenCalled();
+  });
+
+  it("requires an account scope when durable emergency-stop persistence is enabled", async () => {
+    await expect(
+      executePaperWorkflow({
+        ...base,
+        emergencyStopStore: { observe: vi.fn() },
+        idempotencyStore: createIdempotencyStore(),
+      }),
+    ).rejects.toThrow(/accountId/);
+  });
+
 });
