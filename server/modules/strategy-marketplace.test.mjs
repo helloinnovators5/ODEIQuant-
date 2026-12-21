@@ -38,6 +38,16 @@ describe("OQ-21 strategy marketplace", () => {
     ).toEqual(["seat_limit_reached"]);
   });
 
+  it("reports revoked licences distinctly from suspended licences", () => {
+    expect(
+      checkEntitlement({
+        licence: { ...licence, status: "revoked" },
+        strategyVersion: "1.0.0",
+        nowMs: 1_000,
+      }).reasons,
+    ).toEqual(["licence_revoked"]);
+  });
+
   it("classifies disclosed risk into the four published labels", () => {
     expect(classifyStrategyRisk({ maxDrawdownPct: 8, annualisedVolatilityPct: 12, leverage: 1 }).label).toBe(
       "low",
