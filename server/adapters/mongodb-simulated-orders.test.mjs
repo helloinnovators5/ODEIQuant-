@@ -117,7 +117,12 @@ describe("MongoDB simulated order aggregate", () => {
       ...ids,
       workspaceId: "00000000-0000-4000-8000-000000000007",
       expectedVersion: 1,
-      nextOrder: { ...order, version: 2, status: "pending_risk" },
+      nextOrder: {
+        ...order,
+        workspaceId: "00000000-0000-4000-8000-000000000007",
+        version: 2,
+        status: "pending_risk",
+      },
     });
     expect(result.status).toBe("not_found");
   });
