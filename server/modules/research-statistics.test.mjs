@@ -32,6 +32,35 @@ describe("OQ-08 reproducible research statistics", () => {
     });
   });
 
+  it("rejects accessor-backed and sparse statistical vectors without executing getters", () => {
+    let getterCalled = false;
+    const unsafe = [1, 2, 3];
+    Object.defineProperty(unsafe, "1", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        throw new Error("untrusted statistic getter executed");
+      },
+    });
+    expect(() => arithmeticMean(unsafe)).toThrow(/accessors/);
+    expect(getterCalled).toBe(false);
+    expect(() => variance(Array(2))).toThrow(/sparse/);
+  });
+
+  it("rejects accessor-backed statistical options without executing getters", () => {
+    let getterCalled = false;
+    const unsafeOptions = {};
+    Object.defineProperty(unsafeOptions, "sample", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        throw new Error("untrusted statistics option getter executed");
+      },
+    });
+    expect(() => variance([1, 2], unsafeOptions)).toThrow(/accessors/);
+    expect(getterCalled).toBe(false);
+  });
+
   it("rejects mismatched, too-short, non-finite and constant regression predictors", () => {
     expect(() => arithmeticMean([1])).toThrow();
     expect(() => variance([1, 2], { sample: "yes" })).toThrow(/sample must be a boolean/);
@@ -65,6 +94,28 @@ describe("OQ-08 factor and forecasting diagnostics", () => {
     expect(result.periods[0].quantileReturns[2]).toBeCloseTo(0.055, 12);
     expect(result.periods[0].quantileReturns[3]).toBeCloseTo(0.075, 12);
     expect(result.periods[0].quantileReturns[4]).toBeCloseTo(0.095, 12);
+  });
+
+  it("rejects accessor-backed factor inputs and rows without executing getters", () => {
+    let getterCalled = false;
+    const unsafeRow = {
+      date: "2026-01-01",
+      instrumentId: "BTC-USD",
+      factorValue: 1,
+      forwardReturn: 0.1,
+    };
+    Object.defineProperty(unsafeRow, "factorValue", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        throw new Error("untrusted factor getter executed");
+      },
+    });
+    expect(() =>
+      evaluateFactorResearch({ observations: [unsafeRow, unsafeRow, unsafeRow, unsafeRow] }),
+    ).toThrow(/accessors/);
+    expect(getterCalled).toBe(false);
+    expect(() => evaluateFactorResearch({ observations: Array(4) })).toThrow(/sparse/);
   });
 
   it("rejects duplicate instrument-date rows, invalid dates and undersized cross-sections", () => {
