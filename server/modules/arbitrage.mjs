@@ -84,10 +84,16 @@ export function detectBasisOpportunity({
     }
   }
 
-  if (instrumentIds.size > 1 || (instrumentIds.size === 1 && legs.some((leg) => leg.instrumentId === undefined))) {
+  if (
+    instrumentIds.size > 1 ||
+    (instrumentIds.size === 1 && legs.some((leg) => leg.instrumentId === undefined))
+  ) {
     throw new TypeError("All arbitrage legs must identify the same instrument.");
   }
-  if (quoteCurrencies.size > 1 || (quoteCurrencies.size === 1 && legs.some((leg) => leg.quoteCurrency === undefined))) {
+  if (
+    quoteCurrencies.size > 1 ||
+    (quoteCurrencies.size === 1 && legs.some((leg) => leg.quoteCurrency === undefined))
+  ) {
     throw new TypeError("All arbitrage legs must use the same quote currency.");
   }
 
