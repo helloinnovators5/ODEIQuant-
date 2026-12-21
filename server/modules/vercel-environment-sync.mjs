@@ -60,6 +60,8 @@ function normalizeVariables(value) {
         !VARIABLE_NAME.test(item.variableName) ||
         names.has(item.variableName) ||
         !CLASSIFICATIONS.has(item.classification) ||
+        ((item.classification === "secret" || item.classification === "confidential") &&
+          item.variableName.startsWith("VITE_")) ||
         typeof item.secretReference !== "string" ||
         !SECRET_REFERENCE.test(item.secretReference)
       ) {
