@@ -110,6 +110,10 @@ describe("OQ-16 exchange and broker gateway", () => {
       resolveExecutionMode({ mode: "live", approval: unsafeApproval, requestedBy: "trader-1" }).reasons,
     ).toContain("live_approval_missing");
     expect(approvalGetterCalled).toBe(false);
+    const proxyApproval = new Proxy({}, { getPrototypeOf() { throw new Error("proxy trap"); } });
+    expect(
+      resolveExecutionMode({ mode: "live", approval: proxyApproval, requestedBy: "trader-1" }).reasons,
+    ).toContain("live_approval_missing");
     expect(() => resolveExecutionMode({ mode: "yolo" })).toThrow(/read-only, sandbox or live/);
   });
 
