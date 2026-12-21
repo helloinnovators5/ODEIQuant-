@@ -143,8 +143,10 @@ describe("MAC approved Vercel environment sync worker", () => {
         ...claim,
         request: { ...request, approval },
       });
-      expect((await dependencies.worker.execute({ requestId: ids.requestId, workerId: "odei-sync-worker" })).status)
-        .toBe("failed");
+      expect(
+        (await dependencies.worker.execute({ requestId: ids.requestId, workerId: "odei-sync-worker" }))
+          .status,
+      ).toBe("failed");
       expect(dependencies.vercelClient.upsertEnvironmentVariable).not.toHaveBeenCalled();
     }
     const sameActor = setup();
@@ -169,8 +171,10 @@ describe("MAC approved Vercel environment sync worker", () => {
         ...claim,
         request: { ...request, variables },
       });
-      expect((await dependencies.worker.execute({ requestId: ids.requestId, workerId: "odei-sync-worker" })).status)
-        .toBe("failed");
+      expect(
+        (await dependencies.worker.execute({ requestId: ids.requestId, workerId: "odei-sync-worker" }))
+          .status,
+      ).toBe("failed");
       expect(dependencies.secretResolver.resolve).not.toHaveBeenCalled();
     }
   });
@@ -239,8 +243,9 @@ describe("MAC approved Vercel environment sync worker", () => {
       ...claim,
       request: unsafe,
     });
-    expect((await dependencies.worker.execute({ requestId: ids.requestId, workerId: "odei-sync-worker" })).status)
-      .toBe("failed");
+    expect(
+      (await dependencies.worker.execute({ requestId: ids.requestId, workerId: "odei-sync-worker" })).status,
+    ).toBe("failed");
     expect(dependencies.vercelClient.upsertEnvironmentVariable).not.toHaveBeenCalled();
   });
 });
