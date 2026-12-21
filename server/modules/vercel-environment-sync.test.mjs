@@ -125,7 +125,8 @@ describe("MAC approved Vercel environment sync worker", () => {
         request: { ...request, target },
       });
       expect(
-        (await dependencies.worker.execute({ requestId: ids.requestId, workerId: "odei-sync-worker" })).status,
+        (await dependencies.worker.execute({ requestId: ids.requestId, workerId: "odei-sync-worker" }))
+          .status,
       ).toBe("failed");
       expect(dependencies.secretResolver.resolve).not.toHaveBeenCalled();
       expect(dependencies.vercelClient.upsertEnvironmentVariable).not.toHaveBeenCalled();
