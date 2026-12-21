@@ -28,18 +28,22 @@ export function validateAdapterContract(adapter) {
 }
 
 function isPlainDataRecord(value) {
-  if (
-    !value ||
-    typeof value !== "object" ||
-    Array.isArray(value) ||
-    Object.getPrototypeOf(value) !== Object.prototype
-  ) {
+  try {
+    if (
+      !value ||
+      typeof value !== "object" ||
+      Array.isArray(value) ||
+      Object.getPrototypeOf(value) !== Object.prototype
+    ) {
+      return false;
+    }
+    return Reflect.ownKeys(value).every((key) => {
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      return typeof key === "string" && descriptor && Object.hasOwn(descriptor, "value");
+    });
+  } catch {
     return false;
   }
-  return Reflect.ownKeys(value).every((key) => {
-    const descriptor = Object.getOwnPropertyDescriptor(value, key);
-    return typeof key === "string" && descriptor && Object.hasOwn(descriptor, "value");
-  });
 }
 
 function validActorIdentity(value) {
