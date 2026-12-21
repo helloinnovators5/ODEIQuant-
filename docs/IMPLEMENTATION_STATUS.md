@@ -622,3 +622,13 @@ Open. The current branch adds deep defensive cloning/freezing, canonical UTC tim
 - OQ-15 remains simulation-only. Atomic persistence of order, portfolio, cash/inventory reservation and fill is not yet implemented; external broker reconciliation remains outstanding.
 - Current module catalog remains 24 In Progress / 0 Verified Built. This is an activation register, not a claim that every module is implemented.
 - Production MongoDB provisioning, authenticated Vercel deployment, MAC-to-Vercel environment sync, production OIDC/MFA/KMS, independent account-wide risk aggregation and broker certification remain blockers.
+
+
+## Authoritative continuation — 21 December 2026 (main `e9c75c2beec8de09bd3a24a1314459c179327496`)
+
+- **OQ-09 PR #272 merged:** `d3ff394a598102a1b2605d2b7fc911b9934941e8`; Vite CI, Browser E2E, CodeQL and PostgreSQL migration checks passed. Model research snapshots are defensively cloned/frozen, canonical-UTC timestamped and complexity-bounded.
+- **OQ-15 PR #273 merged:** `e9c75c2beec8de09bd3a24a1314459c179327496`; Vite CI, Browser E2E, CodeQL and PostgreSQL migration checks passed. The runtime now composes MongoDB execution-idempotency, emergency-stop and simulated-order stores into a paper-execution entry point; order creation and lifecycle transitions are persisted, version-checked and idempotent. Replays return the durable order without applying another paper fill.
+- OQ-15 is still a simulation workflow, not a complete live OMS. Portfolio/fill/cash reservations are not transactionally committed with the order aggregate; account-wide atomic reservations and external broker reconciliation remain open.
+- **OQ-22 next parallel task:** a bounded HTTP webhook ingress route is being added to compose injected provider signature verifiers and dispatchers with the durable MongoDB replay guard. No provider-specific signature implementation or production webhook provider has been certified.
+- Module catalog remains 24 active / 24 In Progress / 0 Verified Built. This activation count is not completion evidence.
+- Production MongoDB driver/service provisioning, live authenticated Vercel deployment, MAC-to-Vercel secret sync, production OIDC/MFA/KMS, provider-backed market data, independent account-wide risk aggregation and broker certification remain blockers.
