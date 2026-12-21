@@ -602,3 +602,12 @@ The label is public display metadata, not an authentication or deployment-health
 ### Verified OQ-15 simulation order aggregate — PR #270
 
 Merged at `62a71666d00d7faa97f239a01cf5d6217306008e`. The MongoDB simulation order aggregate has unique tenant/workspace/order identity, optimistic version transitions, idempotent transition-event recording and runtime exposure. Its tests and all four required CI workflows passed. It is not yet composed into paper execution and does not complete broker order/fill persistence, account-wide reservations or reconciliation.
+
+
+### Verified OQ-12 cross-venue market integrity — PR #271
+
+Merged at `9341be38f07ab588a79f9b0576116c49b26408d7`. The arbitrage detector rejects duplicate venues, inconsistent instrument/currency metadata, zero liquidity and excessive venue fees. Regression tests and all four required CI workflows passed. This is simulation-only screening, not broker execution or proof of executable arbitrage.
+
+### OQ-09 immutable research snapshot — PR #272
+
+Open. The current branch adds deep defensive cloning/freezing, canonical UTC timestamp validation, source-count and snapshot complexity bounds, and rejects cycles, repeated references, accessors, sparse arrays and non-JSON data. The first Vite CI failure was a formatting issue and has been corrected on the branch. The corrected head's CI has not yet been observed; do not treat this PR as merged or passed.
