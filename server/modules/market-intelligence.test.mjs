@@ -42,6 +42,21 @@ describe("OQ-06 market intelligence", () => {
     expect(result.suppressedCount).toBe(1);
   });
 
+  it("rejects accessor-backed alert records and sparse alert arrays without executing getters", () => {
+    let getterCalled = false;
+    const unsafeAlert = { fingerprint: "fp-1", receivedAtMs: 1_000 };
+    Object.defineProperty(unsafeAlert, "fingerprint", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        throw new Error("untrusted alert getter executed");
+      },
+    });
+    expect(() => deduplicateAlerts([unsafeAlert])).toThrow(/accessors/);
+    expect(getterCalled).toBe(false);
+    expect(() => deduplicateAlerts(Array(1))).toThrow(/sparse/);
+  });
+
   it("rejects empty text and malformed alerts", () => {
     expect(() => classifyEvent("")).toThrow(/headline/);
     expect(() => scoreSentiment("x".repeat(2_001))).toThrow(/text must be/);
@@ -70,6 +85,28 @@ describe("OQ-06 attributed intelligence and calendar normalization", () => {
     expect(item.category).toBe("monetary_policy");
     expect(item.sourceUrl).toBe("https://news.example/story/123");
     expect(item.sentiment.score).toBe(1);
+  });
+
+  it("rejects accessor-backed attributed news and calendar inputs without executing getters", () => {
+    let getterCalled = false;
+    const unsafeNews = {
+      provider: "wire-a",
+      sourceId: "story-1",
+      sourceUrl: "https://news.example/story",
+      headline: "Market update",
+      publishedAt: "2026-12-20T12:00:00.000Z",
+    };
+    Object.defineProperty(unsafeNews, "headline", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        throw new Error("untrusted headline getter executed");
+      },
+    });
+    expect(() => normalizeAttributedNewsItem(unsafeNews)).toThrow(/accessors/);
+    expect(getterCalled).toBe(false);
+    expect(() => normalizeEconomicCalendarEvent(Object.defineProperty({}, "provider", { get() { getterCalled = true; } }))).toThrow(/accessors/);
+    expect(getterCalled).toBe(false);
   });
 
   it("rejects unattributed, insecure and non-canonical news sources", () => {
