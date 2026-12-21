@@ -2,6 +2,24 @@ const DECIMAL = /^(?:0|[1-9]\d{0,17})(?:\.\d{1,12})?$/;
 const IDENTIFIER = /^[A-Z0-9][A-Z0-9._:/-]{0,63}$/;
 const INTERVALS = new Set(["1m", "5m", "15m", "30m", "1h", "4h", "1d", "1w"]);
 
+function assertPlainDataRecord(value, label) {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    Object.getPrototypeOf(value) !== Object.prototype
+  ) {
+    throw new TypeError(`${label} must be a plain data object.`);
+  }
+  for (const key of Reflect.ownKeys(value)) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, key);
+    if (typeof key !== "string" || !descriptor || !Object.hasOwn(descriptor, "value")) {
+      throw new TypeError(`${label} cannot contain symbols or accessors.`);
+    }
+  }
+  return value;
+}
+
 function decimalToScaled(value, label, { allowZero = false } = {}) {
   if (typeof value !== "string" || !DECIMAL.test(value)) {
     throw new TypeError(`${label} must be a non-exponent decimal string with at most 12 fractional digits.`);
@@ -34,9 +52,7 @@ function validTimestamp(value, label) {
  * timestamp remain attached to the normalized observation.
  */
 export function normalizeOhlcvBar(input) {
-  if (!input || typeof input !== "object" || Array.isArray(input)) {
-    throw new TypeError("A market-data bar is required.");
-  }
+  assertPlainDataRecord(input, "Market-data bar");
   const providerId = input.providerId;
   const instrumentId = input.instrumentId;
   const interval = input.interval;
@@ -95,7 +111,21 @@ export function normalizeOhlcvBar(input) {
 
 /** Reject stale, future-dated and malformed observations fail-closed. */
 export function assessMarketDataFreshness({ bar, now = new Date(), maxAgeMs } = {}) {
-  if (!bar || typeof bar !== "object") throw new TypeError("A normalized market-data bar is required.");
+  assertPlainDataRecord(bar, "Normalized market-data bar");
+  assertPlainDataRecord(bar.provenance, "Market-data provenance");
+  if (
+    typeof bar.providerId !== "string" ||
+    !IDENTIFIER.test(bar.providerId) ||
+    typeof bar.instrumentId !== "string" ||
+    !IDENTIFIER.test(bar.instrumentId) ||
+    !INTERVALS.has(bar.interval) ||
+    bar.provenance.providerId !== bar.providerId ||
+    bar.provenance.sourceTimestamp !== bar.timestamp ||
+    bar.provenance.receivedAt !== bar.receivedAt
+  ) {
+    throw new TypeError("Normalized market-data identity or provenance is inconsistent.");
+  }
+  validTimestamp(bar.receivedAt, "bar.receivedAt");
   if (
     !(now instanceof Date) ||
     !Number.isFinite(now.getTime()) ||

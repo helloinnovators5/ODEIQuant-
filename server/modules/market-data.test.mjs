@@ -23,6 +23,20 @@ describe("OQ-05 normalized market data and provenance", () => {
     expect(Object.isFrozen(bar)).toBe(true);
   });
 
+  it("rejects accessor-backed bars without executing provider getters", () => {
+    let getterCalled = false;
+    const unsafe = { ...base };
+    Object.defineProperty(unsafe, "close", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        throw new Error("untrusted getter executed");
+      },
+    });
+    expect(() => normalizeOhlcvBar(unsafe)).toThrow(/accessors/);
+    expect(getterCalled).toBe(false);
+  });
+
   it("rejects invalid provider, instrument, interval and decimal formats", () => {
     expect(() => normalizeOhlcvBar({ ...base, providerId: "bad provider" })).toThrow(/metadata/);
     expect(() => normalizeOhlcvBar({ ...base, interval: "2m" })).toThrow(/metadata/);
@@ -39,6 +53,17 @@ describe("OQ-05 normalized market data and provenance", () => {
         timestamp: "2026-12-05T12:01:00.000Z",
       }),
     ).toThrow(/future/);
+  });
+
+  it("rejects mutated provenance before freshness can be trusted", () => {
+    const normalized = normalizeOhlcvBar(base);
+    const bar = {
+      ...normalized,
+      provenance: { ...normalized.provenance, providerId: "OTHER" },
+    };
+    expect(() =>
+      assessMarketDataFreshness({ bar, now: new Date(base.receivedAt), maxAgeMs: 60_000 }),
+    ).toThrow(/provenance/);
   });
 
   it("classifies fresh, stale and future observations", () => {
