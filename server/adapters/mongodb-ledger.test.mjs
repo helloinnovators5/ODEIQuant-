@@ -41,11 +41,14 @@ function fakeCollection() {
             return {
               toArray: async () =>
                 [...records.values()]
-                  .filter((record) =>
-                    record.tenantId === scope.tenantId && record.workspaceId === scope.workspaceId,
+                  .filter(
+                    (record) =>
+                      record.tenantId === scope.tenantId && record.workspaceId === scope.workspaceId,
                   )
-                  .sort((left, right) =>
-                    left.postedAt.localeCompare(right.postedAt) || left.entryId.localeCompare(right.entryId),
+                  .sort(
+                    (left, right) =>
+                      left.postedAt.localeCompare(right.postedAt) ||
+                      left.entryId.localeCompare(right.entryId),
                   )
                   .slice(0, limit),
             };
@@ -76,9 +79,9 @@ describe("MongoDB append-only quant ledger", () => {
     const store = createMongoLedgerStore({ collection: fakeCollection() });
     expect((await store.create({ ...ids, entry })).status).toBe("created");
     expect((await store.create({ ...ids, entry })).status).toBe("replay");
-    expect(
-      (await store.create({ ...ids, entry: { ...entry, reason: "different reason" } })).status,
-    ).toBe("conflict");
+    expect((await store.create({ ...ids, entry: { ...entry, reason: "different reason" } })).status).toBe(
+      "conflict",
+    );
     expect((await store.get({ ...ids, entryId: entry.entryId })).postings).toEqual(entry.postings);
   });
 
@@ -103,8 +106,9 @@ describe("MongoDB append-only quant ledger", () => {
   it("isolates get and list by tenant and workspace", async () => {
     const store = createMongoLedgerStore({ collection: fakeCollection() });
     await store.create({ ...ids, entry });
-    expect(await store.get({ ...ids, tenantId: "00000000-0000-4000-8000-000000000499", entryId: entry.entryId }))
-      .toBeNull();
+    expect(
+      await store.get({ ...ids, tenantId: "00000000-0000-4000-8000-000000000499", entryId: entry.entryId }),
+    ).toBeNull();
     expect(await store.list({ ...ids })).toHaveLength(1);
     expect(await store.list({ ...ids, workspaceId: "00000000-0000-4000-8000-000000000498" })).toHaveLength(0);
   });
