@@ -415,7 +415,6 @@ describe("server runtime wiring", () => {
     expect(ready.status).toBe(200);
   });
 
-
   it("requires durable MongoDB replay protection before configuring webhook providers", () => {
     expect(() =>
       createServerRuntime({
