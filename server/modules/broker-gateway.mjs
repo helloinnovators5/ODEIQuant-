@@ -27,6 +27,38 @@ export function validateAdapterContract(adapter) {
   });
 }
 
+function isPlainDataRecord(value) {
+  try {
+    if (
+      !value ||
+      typeof value !== "object" ||
+      Array.isArray(value) ||
+      Object.getPrototypeOf(value) !== Object.prototype
+    ) {
+      return false;
+    }
+    return Reflect.ownKeys(value).every((key) => {
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      return typeof key === "string" && descriptor && Object.hasOwn(descriptor, "value");
+    });
+  } catch {
+    return false;
+  }
+}
+
+function validActorIdentity(value) {
+  return (
+    typeof value === "string" &&
+    value.length > 0 &&
+    value.length <= 128 &&
+    value.trim() === value &&
+    ![...value].some((character) => {
+      const code = character.charCodeAt(0);
+      return code <= 0x1f || code === 0x7f;
+    })
+  );
+}
+
 /**
  * Resolve the operational mode. Live requires an unexpired approval, an
  * explicit server-side enablement, a validated adapter and a scoped credential.
@@ -39,25 +71,35 @@ export function resolveExecutionMode({
   liveExecutionEnabled = false,
   adapterValidated = false,
   credentialScopes = [],
+  requestedBy,
 } = {}) {
   if (!EXECUTION_MODES.includes(mode)) throw new RangeError("mode must be read-only, sandbox or live.");
   if (mode !== "live") {
     return Object.freeze({ mode, allowed: true, settlesLiveFunds: false, reasons: Object.freeze([]) });
   }
   const reasons = [];
-  if (approval?.scope !== "live:execute") reasons.push("live_approval_missing");
-  if (approval && (!Number.isSafeInteger(approval.expiresAtMs) || approval.expiresAtMs <= nowMs)) {
-    reasons.push("live_approval_expired");
+  if (!validActorIdentity(requestedBy)) reasons.push("live_requester_identity_missing");
+  if (!isPlainDataRecord(approval)) {
+    reasons.push("live_approval_missing");
+  } else if (approval.scope !== "live:execute") {
+    reasons.push("live_approval_missing");
   }
   if (
-    approval &&
-    (typeof approval.approvedBy !== "string" ||
-      approval.approvedBy.length > 128 ||
-      approval.approvedBy.trim().length === 0 ||
-      approval.approvedBy.trim() !== approval.approvedBy ||
-      /[\u0000-\u001f\u007f]/.test(approval.approvedBy))
+    isPlainDataRecord(approval) &&
+    (!Number.isSafeInteger(approval.expiresAtMs) || approval.expiresAtMs <= nowMs)
   ) {
+    reasons.push("live_approval_expired");
+  }
+  if (isPlainDataRecord(approval) && !validActorIdentity(approval.approvedBy)) {
     reasons.push("live_approver_missing");
+  }
+  if (
+    validActorIdentity(requestedBy) &&
+    isPlainDataRecord(approval) &&
+    validActorIdentity(approval.approvedBy) &&
+    approval.approvedBy === requestedBy
+  ) {
+    reasons.push("live_approver_must_be_independent");
   }
   if (reasons.length === 0) {
     if (liveExecutionEnabled !== true) reasons.push("live_execution_disabled");
