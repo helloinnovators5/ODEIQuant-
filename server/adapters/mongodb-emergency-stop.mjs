@@ -24,7 +24,9 @@ export function createMongoEmergencyStopStore({ collection } = {}) {
     typeof collection.updateOne !== "function" ||
     typeof collection.findOne !== "function"
   ) {
-    throw new TypeError("A MongoDB collection implementing createIndex(), updateOne() and findOne() is required.");
+    throw new TypeError(
+      "A MongoDB collection implementing createIndex(), updateOne() and findOne() is required.",
+    );
   }
 
   async function ensureIndexes() {
