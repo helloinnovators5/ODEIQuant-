@@ -20,6 +20,7 @@ function makeClient({ failPing = false, failIndex = false } = {}) {
     ["webhook_replay", makeCollection()],
     ["emergency_stop_state", makeCollection()],
     ["simulated_orders", makeCollection()],
+    ["ledger_entries", makeCollection()],
   ]);
   const database = {
     collection: (name) => collections.get(name),
