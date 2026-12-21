@@ -33,9 +33,9 @@ describe("OQ-16 exchange and broker gateway", () => {
       reasons: [],
     });
     expect(resolveExecutionMode({ mode: "sandbox" }).allowed).toBe(true);
-    expect(
-      resolveExecutionMode({ mode: "live", requestedBy: "trader-1" }).reasons,
-    ).toEqual(["live_approval_missing"]);
+    expect(resolveExecutionMode({ mode: "live", requestedBy: "trader-1" }).reasons).toEqual([
+      "live_approval_missing",
+    ]);
     expect(
       resolveExecutionMode({
         mode: "live",
