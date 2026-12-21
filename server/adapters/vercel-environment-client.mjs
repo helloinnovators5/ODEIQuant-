@@ -51,6 +51,9 @@ export function createVercelEnvironmentVariableClient({
         throw new TypeError("Vercel environment-variable value is invalid.");
       }
       if (!VARIABLE_TYPES.has(type)) throw new TypeError("Vercel environment-variable type is invalid.");
+      if (type === "encrypted" && key.startsWith("VITE_")) {
+        throw new TypeError("Secret environment variables cannot use the Vite public prefix.");
+      }
 
       const url = new URL(
         `/v10/projects/${encodeURIComponent(projectId)}/env`,
