@@ -158,12 +158,17 @@ export function evaluatePaperTradingQualification(input = {}) {
     if (typeof liveRequest.actorId !== "string" || liveRequest.actorId.trim() === "")
       reasons.push("live_request_actor_missing");
     if (liveRequest.mfaVerified !== true) reasons.push("live_request_mfa_missing");
-    denseDataArray(liveRequest.approvalIds, "liveRequest.approvalIds", 10);
-    if (
-      new Set(liveRequest.approvalIds).size < 2 ||
-      liveRequest.approvalIds.some((id) => typeof id !== "string" || id.trim() === "" || id.length > 128)
-    )
+    if (!Array.isArray(liveRequest.approvalIds)) {
       reasons.push("independent_live_approvals_missing");
+    } else {
+      denseDataArray(liveRequest.approvalIds, "liveRequest.approvalIds", 10);
+      if (
+        new Set(liveRequest.approvalIds).size < 2 ||
+        liveRequest.approvalIds.some((id) => typeof id !== "string" || id.trim() === "" || id.length > 128)
+      ) {
+        reasons.push("independent_live_approvals_missing");
+      }
+    }
     if (typeof liveRequest.riskPolicyVersion !== "string" || liveRequest.riskPolicyVersion.trim() === "")
       reasons.push("live_risk_policy_version_missing");
     if (liveRequest.scopedLiveCredentialsReady !== true) reasons.push("scoped_live_credentials_not_ready");
