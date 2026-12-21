@@ -86,6 +86,51 @@ describe("OQ-12 arbitrage engine", () => {
       }),
     ).toThrow(/safe integer range/);
   });
+  it("rejects duplicate venues, mismatched instruments and quote currencies", () => {
+    expect(() =>
+      detectBasisOpportunity({
+        ...base,
+        legs: [base.legs[0], { ...base.legs[1], venue: "ALPHA" }],
+      }),
+    ).toThrow(/distinct venue/);
+
+    expect(() =>
+      detectBasisOpportunity({
+        ...base,
+        legs: [
+          { ...base.legs[0], instrumentId: "BTC-USD" },
+          { ...base.legs[1], instrumentId: "ETH-USD" },
+        ],
+      }),
+    ).toThrow(/same instrument/);
+
+    expect(() =>
+      detectBasisOpportunity({
+        ...base,
+        legs: [
+          { ...base.legs[0], quoteCurrency: "USD" },
+          { ...base.legs[1], quoteCurrency: "EUR" },
+        ],
+      }),
+    ).toThrow(/same quote currency/);
+  });
+
+  it("rejects zero liquidity and unreasonable venue fees", () => {
+    expect(() =>
+      detectBasisOpportunity({
+        ...base,
+        legs: [{ ...base.legs[0], depthUnits: 0 }, base.legs[1]],
+      }),
+    ).toThrow(/positive safe integer/);
+    expect(() => detectBasisOpportunity({ ...base, minDepthUnits: 0 })).toThrow(/positive safe integer/);
+    expect(() =>
+      detectBasisOpportunity({
+        ...base,
+        legs: [base.legs[0], { ...base.legs[1], feeBps: 10_001 }],
+      }),
+    ).toThrow(/cannot exceed 10000/);
+  });
+
   it("rejects unsynchronized cross-venue observations", () => {
     const result = detectBasisOpportunity({
       ...base,
