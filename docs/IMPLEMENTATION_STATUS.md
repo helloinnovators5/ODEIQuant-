@@ -632,3 +632,10 @@ Open. The current branch adds deep defensive cloning/freezing, canonical UTC tim
 - **OQ-22 next parallel task:** a bounded HTTP webhook ingress route is being added to compose injected provider signature verifiers and dispatchers with the durable MongoDB replay guard. No provider-specific signature implementation or production webhook provider has been certified.
 - Module catalog remains 24 active / 24 In Progress / 0 Verified Built. This activation count is not completion evidence.
 - Production MongoDB driver/service provisioning, live authenticated Vercel deployment, MAC-to-Vercel secret sync, production OIDC/MFA/KMS, provider-backed market data, independent account-wide risk aggregation and broker certification remain blockers.
+
+
+## OQ-22 webhook HTTP ingress — parallel implementation (21 December 2026)
+
+PR #274 is open: [bounded provider webhook HTTP ingress](https://github.com/helloinnovators5/ODEIQuant-/pull/274). It adds a POST-only `/v1/webhooks/:providerId` route, exact raw-body pass-through for injected provider verifiers, a 1 MiB request limit, sanitized handler failures, provider allowlisting, and runtime composition with MongoDB durable replay protection. Runtime rejects webhook provider configuration when durable MongoDB replay storage is absent. The PR also preserves the merged OQ-15 runtime paper-execution composition. Vite CI, Browser E2E, CodeQL and PostgreSQL migration checks were queued at the time of this update; PR #274 is not merged.
+
+Provider-specific signature implementations, real provider configuration, durable inbox/outbox, retry processing and reconciliation after dispatch failure remain outstanding. The replay guard consumes an event identity before dispatch, so a dispatch failure requires an explicit recovery/reconciliation workflow rather than blind replay.
