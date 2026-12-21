@@ -1,4 +1,26 @@
 const POLICY_VERSION = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+function assertPlainDataRecord(value, label) {
+  try {
+    if (
+      !value ||
+      typeof value !== "object" ||
+      Array.isArray(value) ||
+      Object.getPrototypeOf(value) !== Object.prototype
+    ) {
+      throw new TypeError(`${label} must be a plain data object.`);
+    }
+    for (const key of Reflect.ownKeys(value)) {
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (typeof key !== "string" || !descriptor || !Object.hasOwn(descriptor, "value")) {
+        throw new TypeError(`${label} cannot contain symbols or accessors.`);
+      }
+    }
+  } catch (error) {
+    if (error instanceof TypeError && /plain data object|symbols or accessors/.test(error.message))
+      throw error;
+    throw new TypeError(`${label} must be a safe plain data object.`);
+  }
+}
 function finite(value, label) {
   if (typeof value !== "number" || !Number.isFinite(value))
     throw new TypeError(`${label} must be a finite number.`);
@@ -6,8 +28,7 @@ function finite(value, label) {
 }
 /** Evaluate a proposal against independent, explicit risk limits. */
 export function evaluateRiskProposal(input) {
-  if (!input || typeof input !== "object" || Array.isArray(input))
-    throw new TypeError("A risk proposal is required.");
+  assertPlainDataRecord(input, "Risk proposal");
   const policyVersion = input.policyVersion;
   if (typeof policyVersion !== "string" || !POLICY_VERSION.test(policyVersion))
     throw new TypeError("A valid risk policy version is required.");
@@ -56,8 +77,7 @@ export function evaluateRiskProposal(input) {
 }
 /** Strict OQ-18 gate: <=15% drawdown, <=3% daily loss, <=3 positions and a stop on entries. */
 export function evaluateAutonomousRiskGate(input) {
-  if (!input || typeof input !== "object" || Array.isArray(input))
-    throw new TypeError("An autonomous risk proposal is required.");
+  assertPlainDataRecord(input, "Autonomous risk proposal");
   const dailyLossFraction = finite(input.dailyLossFraction, "dailyLossFraction");
   const openPositions = input.openPositions;
   const maxOpenPositions = input.maxOpenPositions ?? 3;
@@ -76,6 +96,7 @@ export function evaluateAutonomousRiskGate(input) {
   if (dailyLossFraction < 0 || dailyLossFraction > 1)
     throw new RangeError("dailyLossFraction must be between zero and one.");
   const policy = input.policy ?? {};
+  assertPlainDataRecord(policy, "Autonomous risk policy");
   const maxDailyLossFraction = policy.maxDailyLossFraction ?? 0.03;
   const maxDrawdown = policy.maxDrawdown ?? 0.15;
   finite(maxDailyLossFraction, "policy.maxDailyLossFraction");
@@ -106,7 +127,9 @@ export function evaluateAutonomousRiskGate(input) {
   });
 }
 /** In-memory latch for tests/paper only; production requires durable transactional state. */
-export function createEmergencyStopLatch({ maxDrawdown = 0.15, maxDailyLossFraction = 0.03 } = {}) {
+export function createEmergencyStopLatch(options = {}) {
+  assertPlainDataRecord(options, "Emergency-stop options");
+  const { maxDrawdown = 0.15, maxDailyLossFraction = 0.03 } = options;
   if (
     !Number.isFinite(maxDrawdown) ||
     maxDrawdown <= 0 ||
@@ -120,7 +143,9 @@ export function createEmergencyStopLatch({ maxDrawdown = 0.15, maxDailyLossFract
   let latched = false;
   let reason = null;
   return Object.freeze({
-    observe({ drawdown, dailyLossFraction } = {}) {
+    observe(input = {}) {
+      assertPlainDataRecord(input, "Emergency-stop observation");
+      const { drawdown, dailyLossFraction } = input;
       finite(drawdown, "drawdown");
       finite(dailyLossFraction, "dailyLossFraction");
       if (drawdown < 0 || drawdown > 1 || dailyLossFraction < 0 || dailyLossFraction > 1)
@@ -135,7 +160,9 @@ export function createEmergencyStopLatch({ maxDrawdown = 0.15, maxDailyLossFract
       }
       return Object.freeze({ latched, reason });
     },
-    restart({ manualConfirmation, drawdown, dailyLossFraction } = {}) {
+    restart(input = {}) {
+      assertPlainDataRecord(input, "Emergency-stop restart");
+      const { manualConfirmation, drawdown, dailyLossFraction } = input;
       if (manualConfirmation !== true)
         return Object.freeze({ restarted: false, reason: "manual_confirmation_required" });
       finite(drawdown, "drawdown");
