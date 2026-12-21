@@ -642,3 +642,10 @@ Provider-specific signature implementations, real provider configuration, durabl
 
 
 > **OQ-22 PR #274 CI correction — 21 December 2026:** An initial Vite CI run found formatting-only issues in the new webhook route and tests; those were corrected. On corrected head `ea58536ea7caf055187a1fc5dcd088bb2b921be3`, Vite CI, Browser E2E and PostgreSQL migration tests passed; CodeQL remained in progress at the latest check. Do not merge until CodeQL also completes successfully.
+
+
+## Verified OQ-22 webhook ingress merge — 21 December 2026
+
+PR #274 merged to main at `164e598e9702684a0dddbf0012b852a8dc56a025`. Its corrected PR head `ea58536ea7caf055187a1fc5dcd088bb2b921be3` passed all four required checks: Vite CI, Browser E2E, CodeQL and PostgreSQL control-plane migration tests. The merged change adds the POST-only bounded raw-body webhook HTTP ingress, provider-keyed verifier/dispatcher injection and MongoDB durable replay-guard composition. The immediate post-merge main checks were queued at the latest observation and still require verification.
+
+The OQ-22 webhook path is **partially operational as a generic server ingress foundation**, not a production provider integration. Provider-specific signature algorithms/configuration, durable inbox/outbox, retries and reconciliation after dispatch failure remain outstanding. MongoDB driver/service provisioning remains a deployment dependency. Do not claim any provider is certified or connected.
