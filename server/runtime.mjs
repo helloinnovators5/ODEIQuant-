@@ -290,6 +290,7 @@ export function createServerRuntime({
       ? mongoRuntimePromise.then((mongo) => mongo.executionIdempotency)
       : null,
     emergencyStop: mongoRuntimePromise ? mongoRuntimePromise.then((mongo) => mongo.emergencyStop) : null,
+    simulatedOrders: mongoRuntimePromise ? mongoRuntimePromise.then((mongo) => mongo.simulatedOrders) : null,
     async close() {
       if (mongoRuntimePromise) {
         try {
