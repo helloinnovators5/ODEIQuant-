@@ -575,3 +575,14 @@ The label is public display metadata, not an authentication or deployment-health
 - PR #264 is open and adds startup creation/index preparation for the `webhook_replay` collection, exposes the durable replay guard through MongoDB runtime and server runtime composition, and tests that wiring.
 - PR #264 does not add a provider HTTP receiver. Production MongoDB remains optional and requires an injected driver, URI and database name. The runtime executable does not provision those dependencies. Receiver dispatch must verify signatures, await durable replay consumption and fail closed before side effects.
 - No module is Verified built. Current catalog: 24 active / 24 In Progress / 0 Not Started / 0 Verified built.
+
+
+## Latest verified repository continuation — OQ-22 runtime composition
+
+- PR #264, **feat: compose durable webhook replay store into MongoDB runtime**, merged to `main` at `bb0e7c1ea5ca1398d5822aec89be1cf1a262f1e0`.
+- MongoDB runtime now initializes the `webhook_replay` collection and its unique provider/event and TTL indexes, exposes the durable replay guard, and makes it available through server runtime composition.
+- The corrected PR head was `6dc8f6a24a36e0af0029a790c1bbb052024bcce4`. Vite CI, production-build Browser E2E, CodeQL and PostgreSQL migration checks all passed on that PR head before merge.
+- Exact post-merge main checks on `bb0e7c1ea5ca1398d5822aec89be1cf1a262f1e0` were queued at this checkpoint: Vite CI run 50724547113, Browser E2E run 50724547033, CodeQL run 50724547046 and PostgreSQL migration run 50724547076. Do not report post-merge checks as passed until each exact-commit run completes successfully.
+- OQ-22 remains **partially operational**: the replay guard is now runtime-composed when MongoDB is configured, but the official MongoDB driver/service is not provisioned by the production entrypoint and no provider-facing signed webhook receiver is connected. Signature verification, provider event normalization, durable inbox/dispatch, retry/reconciliation and real MongoDB concurrency acceptance remain open.
+- The authoritative catalog remains **24 active workstreams / 24 In Progress / 0 Not Started / 0 Verified built**. Workstream activation is not module completion. No module currently has all required acceptance evidence.
+- Live authenticated deployment remains blocked by the Vercel GitHub Login Connection/project, approved production database/KMS/OIDC dependencies and deployed browser acceptance. MAC Vercel secret synchronization, demo-data fixture seed/reset, provider-backed market data/AI/broker integrations, durable OMS/risk state and live execution qualification remain outstanding. Live broker execution remains disabled.
