@@ -1,8 +1,4 @@
-import {
-  calculatePortfolioConcentration,
-  describeExposure,
-  valuePortfolio,
-} from "../modules/portfolio.mjs";
+import { calculatePortfolioConcentration, describeExposure, valuePortfolio } from "../modules/portfolio.mjs";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const PROVIDER = /^[a-z0-9][a-z0-9._-]{0,63}$/;
@@ -68,7 +64,9 @@ function normalizeSnapshot(input) {
   const priceCopy = {};
   for (const [instrument, price] of Object.entries(pricesMinor)) {
     if (!/^[A-Z0-9.:-]{2,32}$/.test(instrument) || !Number.isSafeInteger(price) || price <= 0) {
-      throw new RangeError("Every snapshot price must have a valid instrument and positive safe-integer minor-unit price.");
+      throw new RangeError(
+        "Every snapshot price must have a valid instrument and positive safe-integer minor-unit price.",
+      );
     }
     Object.defineProperty(priceCopy, instrument, {
       value: price,
