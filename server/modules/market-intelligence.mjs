@@ -20,6 +20,56 @@ const CATEGORY_LEXICON = Object.freeze({
 const POSITIVE_TERMS = Object.freeze(["beat", "surge", "upgrade", "growth", "record", "expand", "rally"]);
 const NEGATIVE_TERMS = Object.freeze(["miss", "plunge", "downgrade", "recession", "default", "cut", "fraud"]);
 
+function assertPlainDataRecord(value, label) {
+  try {
+    if (
+      !value ||
+      typeof value !== "object" ||
+      Array.isArray(value) ||
+      Object.getPrototypeOf(value) !== Object.prototype
+    ) {
+      throw new TypeError(`${label} must be a plain data object.`);
+    }
+    for (const key of Reflect.ownKeys(value)) {
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (typeof key !== "string" || !descriptor || !Object.hasOwn(descriptor, "value")) {
+        throw new TypeError(`${label} cannot contain symbols or accessors.`);
+      }
+    }
+  } catch (error) {
+    if (error instanceof TypeError && /plain data object|symbols or accessors/.test(error.message))
+      throw error;
+    throw new TypeError(`${label} must be a safe plain data object.`);
+  }
+}
+
+function assertDenseDataArray(value, label, maximum = 100_000) {
+  try {
+    if (!Array.isArray(value)) throw new TypeError(`${label} must be an array.`);
+    if (value.length > maximum) throw new RangeError(`${label} exceeds the maximum supported length.`);
+    for (const key of Reflect.ownKeys(value)) {
+      if (key === "length") continue;
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (
+        typeof key !== "string" ||
+        !Number.isSafeInteger(Number(key)) ||
+        String(Number(key)) !== key ||
+        Number(key) >= value.length ||
+        !descriptor ||
+        !Object.hasOwn(descriptor, "value")
+      ) {
+        throw new TypeError(`${label} cannot contain symbols, accessors or custom properties.`);
+      }
+    }
+    for (let index = 0; index < value.length; index += 1) {
+      if (!Object.hasOwn(value, index)) throw new TypeError(`${label} cannot contain sparse entries.`);
+    }
+  } catch (error) {
+    if (error instanceof TypeError || error instanceof RangeError) throw error;
+    throw new TypeError(`${label} must be a safe data array.`);
+  }
+}
+
 function requireText(value, label, maximum = 2_000) {
   if (typeof value !== "string" || value.trim().length === 0 || value.length > maximum) {
     throw new TypeError(`${label} must be 1 to ${maximum} characters of text.`);
@@ -65,11 +115,14 @@ export function scoreSentiment(text) {
  * Keep the first alert per fingerprint inside a rolling window. Alerts are
  * consumed in arrival order so the result does not depend on input order.
  */
-export function deduplicateAlerts(alerts, { windowMs = 60_000 } = {}) {
-  if (!Array.isArray(alerts)) throw new TypeError("alerts must be an array.");
+export function deduplicateAlerts(alerts, options = {}) {
+  assertDenseDataArray(alerts, "alerts");
+  assertPlainDataRecord(options, "Alert options");
+  const { windowMs = 60_000 } = options;
   if (!Number.isSafeInteger(windowMs) || windowMs < 0 || windowMs > 86_400_000) {
     throw new RangeError("windowMs must be a non-negative safe integer below one day.");
   }
+  for (const alert of alerts) assertPlainDataRecord(alert, "Alert");
   const ordered = [...alerts].sort((left, right) => left.receivedAtMs - right.receivedAtMs);
   const lastKeptAt = new Map();
   const kept = [];
@@ -101,7 +154,9 @@ export function listEventCategories() {
  * Normalize a provider-attributed news item. The stable provider/source pair
  * is retained for deduplication and every accepted item carries its source URL.
  */
-export function normalizeAttributedNewsItem({ provider, sourceId, sourceUrl, headline, publishedAt } = {}) {
+export function normalizeAttributedNewsItem(input) {
+  assertPlainDataRecord(input, "Attributed news input");
+  const { provider, sourceId, sourceUrl, headline, publishedAt } = input;
   const identifier = (value, label) => {
     if (typeof value !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(value)) {
       throw new TypeError(`${label} must be a bounded provider identifier.`);
@@ -147,17 +202,19 @@ export function normalizeAttributedNewsItem({ provider, sourceId, sourceUrl, hea
 }
 
 /** Normalize a calendar event without inventing missing consensus values. */
-export function normalizeEconomicCalendarEvent({
-  provider,
-  eventId,
-  eventName,
-  currency,
-  scheduledAt,
-  impact,
-  actual = null,
-  forecast = null,
-  previous = null,
-} = {}) {
+export function normalizeEconomicCalendarEvent(input) {
+  assertPlainDataRecord(input, "Economic calendar input");
+  const {
+    provider,
+    eventId,
+    eventName,
+    currency,
+    scheduledAt,
+    impact,
+    actual = null,
+    forecast = null,
+    previous = null,
+  } = input;
   for (const [label, value] of Object.entries({ provider, eventId, eventName })) {
     if (typeof value !== "string" || value.trim().length === 0 || value.length > 256) {
       throw new TypeError(`${label} is required and must be at most 256 characters.`);
@@ -196,10 +253,11 @@ export function normalizeEconomicCalendarEvent({
 }
 
 /** Match transparent alert rules against normalized intelligence events. */
-export function evaluateIntelligenceAlert({ event, rule } = {}) {
-  if (!event || typeof event !== "object" || typeof rule !== "object" || !rule) {
-    throw new TypeError("A normalized event and alert rule are required.");
-  }
+export function evaluateIntelligenceAlert(input) {
+  assertPlainDataRecord(input, "Intelligence alert input");
+  const { event, rule } = input;
+  assertPlainDataRecord(event, "Intelligence event");
+  assertPlainDataRecord(rule, "Intelligence alert rule");
   if (typeof event.id !== "string" || typeof event.category !== "string") {
     throw new TypeError("The event must have an id and category.");
   }
@@ -218,8 +276,18 @@ export function evaluateIntelligenceAlert({ event, rule } = {}) {
     if (typeof threshold !== "number" || !Number.isFinite(threshold) || threshold < 0 || threshold > 1) {
       throw new RangeError("minimumAbsoluteSentiment must be between 0 and 1.");
     }
-    if (!event.sentiment || Math.abs(event.sentiment.score) < threshold) {
+    if (!event.sentiment) {
       reasons.push("sentiment_below_threshold");
+    } else {
+      assertPlainDataRecord(event.sentiment, "Intelligence event sentiment");
+      if (
+        typeof event.sentiment.score !== "number" ||
+        !Number.isFinite(event.sentiment.score) ||
+        Math.abs(event.sentiment.score) > 1
+      ) {
+        throw new TypeError("Intelligence event sentiment score must be finite and between -1 and 1.");
+      }
+      if (Math.abs(event.sentiment.score) < threshold) reasons.push("sentiment_below_threshold");
     }
   }
   return Object.freeze({ matched: reasons.length === 0, eventId: event.id, reasons: Object.freeze(reasons) });
