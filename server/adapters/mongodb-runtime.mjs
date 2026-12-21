@@ -6,6 +6,7 @@ import { createMongoEmergencyStopStore } from "./mongodb-emergency-stop.mjs";
 import { createMongoSimulatedOrderStore } from "./mongodb-simulated-orders.mjs";
 import { createMongoPortfolioSnapshotStore } from "./mongodb-portfolio-snapshots.mjs";
 import { createMongoLedgerStore } from "./mongodb-ledger.mjs";
+import { createMongoSettlementStore } from "./mongodb-settlements.mjs";
 
 const DATABASE_NAME = /^[A-Za-z0-9_-]{1,63}$/;
 
@@ -68,6 +69,9 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
     const ledger = createMongoLedgerStore({
       collection: database.collection("ledger_entries"),
     });
+    const settlements = createMongoSettlementStore({
+      collection: database.collection("settlements"),
+    });
     await Promise.all([
       executionIdempotency.ensureIndexes(),
       researchExperiments.ensureIndexes(),
@@ -77,6 +81,7 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
       simulatedOrders.ensureIndexes(),
       portfolioSnapshots.ensureIndexes(),
       ledger.ensureIndexes(),
+      settlements.ensureIndexes(),
     ]);
 
     return Object.freeze({
@@ -89,6 +94,7 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
       simulatedOrders,
       portfolioSnapshots,
       ledger,
+      settlements,
       async ping() {
         await database.command({ ping: 1 });
       },
