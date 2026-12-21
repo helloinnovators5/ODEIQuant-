@@ -203,6 +203,32 @@ async function readCanonicalJsonObject(request, maximumBytes = 4_096) {
   return value;
 }
 
+
+async function readRawWebhookBody(request, maximumBytes = 1_048_576) {
+  const lengthHeader = request.headers?.["content-length"];
+  if (lengthHeader !== undefined) {
+    const declaredLength = Number(lengthHeader);
+    if (
+      !Number.isSafeInteger(declaredLength) ||
+      declaredLength < 0 ||
+      String(declaredLength) !== lengthHeader ||
+      declaredLength > maximumBytes
+    ) {
+      throw new RangeError("Webhook body exceeds the permitted size.");
+    }
+  }
+  const chunks = [];
+  let total = 0;
+  for await (const chunk of request) {
+    const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    total += bytes.byteLength;
+    if (total > maximumBytes) throw new RangeError("Webhook body exceeds the permitted size.");
+    chunks.push(bytes);
+  }
+  if (total === 0) throw new TypeError("Webhook body is empty.");
+  return Buffer.concat(chunks, total);
+}
+
 function cookieAge(expiresAt, maximum = 43_200) {
   const expiry = typeof expiresAt === "string" ? Date.parse(expiresAt) : NaN;
   if (!Number.isFinite(expiry)) return 0;
@@ -462,7 +488,18 @@ export function createAdminServer({
   allowedVercelTargets = [],
   oidcLogin,
   sessionSecurity,
+  webhookHandlers = {},
 } = {}) {
+  if (!webhookHandlers || typeof webhookHandlers !== "object" || Array.isArray(webhookHandlers)) {
+    throw new TypeError("Webhook handlers must be a provider-keyed object.");
+  }
+  const webhooks = new Map();
+  for (const [providerId, handler] of Object.entries(webhookHandlers)) {
+    if (!/^[a-z0-9][a-z0-9._-]{0,63}$/.test(providerId) || typeof handler?.receive !== "function") {
+      throw new TypeError("Each webhook provider must have a valid ID and receive() handler.");
+    }
+    webhooks.set(providerId, handler);
+  }
   const origins = new Set(allowedOrigins);
   const vercelTargets = new Set(allowedVercelTargets);
 
@@ -484,6 +521,44 @@ export function createAdminServer({
         { error: { code: "BAD_REQUEST", message: "Request URL is invalid." } },
         requestId,
       );
+      return;
+    }
+
+
+    const webhookMatch = /^\/v1\/webhooks\/([a-z0-9][a-z0-9._-]{0,63})$/.exec(pathname);
+    if (webhookMatch) {
+      if (request.method !== "POST") {
+        sendJson(response, 405, { error: { code: "METHOD_NOT_ALLOWED", message: "Webhook endpoints accept POST only." } }, requestId, { Allow: "POST" });
+        return;
+      }
+      const handler = webhooks.get(webhookMatch[1]);
+      if (!handler) {
+        sendJson(response, 404, { error: { code: "NOT_FOUND", message: "Webhook provider is not configured." } }, requestId);
+        return;
+      }
+      let rawBody;
+      try {
+        rawBody = await readRawWebhookBody(request);
+      } catch (error) {
+        const tooLarge = error instanceof RangeError;
+        sendJson(response, tooLarge ? 413 : 400, {
+          error: { code: tooLarge ? "PAYLOAD_TOO_LARGE" : "INVALID_WEBHOOK_BODY", message: tooLarge ? "Webhook body exceeds the permitted size." : "Webhook body is invalid." },
+        }, requestId);
+        return;
+      }
+      let result;
+      try {
+        result = await handler.receive({ headers: request.headers, rawBody });
+      } catch {
+        result = { accepted: false, status: 503, reason: "webhook_handler_unavailable" };
+      }
+      const status = Number.isInteger(result?.status) && result.status >= 400 && result.status <= 599
+        ? result.status
+        : result?.accepted === true && result.status === 202 ? 202 : 503;
+      sendJson(response, status, {
+        accepted: result?.accepted === true,
+        ...(result?.reason ? { reason: result.reason } : {}),
+      }, requestId);
       return;
     }
 
