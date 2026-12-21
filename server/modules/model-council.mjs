@@ -6,6 +6,52 @@ const MODEL_IDS = Object.freeze({
 });
 const ROLE_IDS = new Set(["market_analyst", "bull_case", "bear_case", "quant_skeptic"]);
 const STANCES = new Set(["bullish", "bearish", "neutral"]);
+const MAX_SNAPSHOT_NODES = 10_000;
+const MAX_SNAPSHOT_DEPTH = 16;
+const MAX_SOURCE_IDS = 100;
+
+function cloneAndFreezeJson(value, state = { nodes: 0, seen: new WeakSet() }, depth = 0) {
+  state.nodes += 1;
+  if (state.nodes > MAX_SNAPSHOT_NODES || depth > MAX_SNAPSHOT_DEPTH) {
+    throw new RangeError("Research snapshot exceeds the bounded complexity limit.");
+  }
+  if (value === null || typeof value === "boolean") return value;
+  if (typeof value === "string") {
+    if (value.length > 20_000) throw new RangeError("Research snapshot string is too large.");
+    return value;
+  }
+  if (typeof value === "number") {
+    if (!Number.isFinite(value)) throw new TypeError("Research snapshot numbers must be finite.");
+    return value;
+  }
+  if (typeof value !== "object") throw new TypeError("Research snapshot must contain JSON data only.");
+  if (state.seen.has(value)) throw new TypeError("Research snapshot cannot contain cycles or shared object references.");
+  state.seen.add(value);
+  let copy;
+  if (Array.isArray(value)) {
+    copy = [];
+    for (let index = 0; index < value.length; index += 1) {
+      if (!Object.hasOwn(value, index)) throw new TypeError("Research snapshot arrays must be dense.");
+      copy.push(cloneAndFreezeJson(value[index], state, depth + 1));
+    }
+  } else {
+    if (Object.getPrototypeOf(value) !== Object.prototype) {
+      throw new TypeError("Research snapshot objects must be plain JSON objects.");
+    }
+    copy = {};
+    for (const key of Reflect.ownKeys(value)) {
+      if (typeof key !== "string") throw new TypeError("Research snapshot keys must be strings.");
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (!descriptor || !Object.hasOwn(descriptor, "value")) {
+        throw new TypeError("Research snapshot accessors are not allowed.");
+      }
+      copy[key] = cloneAndFreezeJson(descriptor.value, state, depth + 1);
+    }
+  }
+  state.seen.delete(value);
+  return Object.freeze(copy);
+}
+
 export const DEFAULT_MODEL_COUNCIL = Object.freeze([
   Object.freeze({ role: "market_analyst", provider: "openai", modelId: "gpt-6.2-sol" }),
   Object.freeze({ role: "bull_case", provider: "anthropic", modelId: "claude-opus-5-5" }),
@@ -24,17 +70,29 @@ function validateRole(role) {
 }
 function validateContext(context) {
   record(context, "context");
-  if (typeof context.asOf !== "string" || !Number.isFinite(Date.parse(context.asOf)))
-    throw new TypeError("context.asOf must be a valid timestamp.");
+  if (
+    typeof context.asOf !== "string" ||
+    !/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/.test(context.asOf) ||
+    !Number.isFinite(Date.parse(context.asOf)) ||
+    new Date(context.asOf).toISOString() !== context.asOf
+  ) {
+    throw new TypeError("context.asOf must be a canonical UTC ISO timestamp.");
+  }
   if (
     !Array.isArray(context.sourceIds) ||
     context.sourceIds.length === 0 ||
+    context.sourceIds.length > MAX_SOURCE_IDS ||
     context.sourceIds.some((id) => typeof id !== "string" || id.length === 0)
   )
     throw new TypeError("context.sourceIds must contain source identifiers.");
   if (new Set(context.sourceIds).size !== context.sourceIds.length)
     throw new TypeError("context.sourceIds must be unique.");
   record(context.marketSnapshot, "context.marketSnapshot");
+  return Object.freeze({
+    asOf: immutableContext.asOf,
+    sourceIds: Object.freeze([...context.sourceIds]),
+    marketSnapshot: cloneAndFreezeJson(context.marketSnapshot),
+  });
 }
 function validateOpinion(opinion, sourceIds, role) {
   record(opinion, `${role}.opinion`);
@@ -82,7 +140,7 @@ function validateOpinion(opinion, sourceIds, role) {
  * opinions must cite IDs in the immutable input snapshot.
  */
 export async function runResearchCouncil({ context, adapters, roles = DEFAULT_MODEL_COUNCIL } = {}) {
-  validateContext(context);
+  const immutableContext = validateContext(context);
   record(adapters, "adapters");
   if (!Array.isArray(roles) || roles.length !== 4)
     throw new TypeError("Exactly four council roles are required.");
@@ -97,16 +155,16 @@ export async function runResearchCouncil({ context, adapters, roles = DEFAULT_MO
   }
   for (const required of ROLE_IDS)
     if (!roleIds.has(required)) throw new TypeError(`Missing required council role: ${required}.`);
-  const sourceIds = new Set(context.sourceIds);
+  const sourceIds = new Set(immutableContext.sourceIds);
   const opinions = await Promise.all(
     roles.map(async (role) => {
       const raw = await adapters[role.provider].analyze(
         Object.freeze({
           role: role.role,
           modelId: role.modelId,
-          asOf: context.asOf,
-          marketSnapshot: context.marketSnapshot,
-          sourceIds: Object.freeze([...context.sourceIds]),
+          asOf: immutableContext.asOf,
+          marketSnapshot: immutableContext.marketSnapshot,
+          sourceIds: immutableContext.sourceIds,
         }),
       );
       return validateOpinion(raw, sourceIds, role.role);
