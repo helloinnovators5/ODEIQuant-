@@ -48,7 +48,10 @@ function validActorIdentity(value) {
     value.length > 0 &&
     value.length <= 128 &&
     value.trim() === value &&
-    !/[\\u0000-\\u001f\\u007f]/.test(value)
+    ![...value].some((character) => {
+      const code = character.charCodeAt(0);
+      return code <= 0x1f || code === 0x7f;
+    })
   );
 }
 
@@ -83,9 +86,7 @@ export function resolveExecutionMode({
   ) {
     reasons.push("live_approval_expired");
   }
-  if (
-    isPlainDataRecord(approval) && !validActorIdentity(approval.approvedBy)
-  ) {
+  if (isPlainDataRecord(approval) && !validActorIdentity(approval.approvedBy)) {
     reasons.push("live_approver_missing");
   }
   if (
