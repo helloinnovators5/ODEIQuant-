@@ -184,11 +184,7 @@ export function createMongoPortfolioSnapshotStore({ collection } = {}) {
     if (!Number.isSafeInteger(limit) || limit < 1 || limit > 500) {
       throw new RangeError("Portfolio snapshot list limit must be between 1 and 500.");
     }
-    const records = await collection
-      .find(scope)
-      .sort({ asOf: -1, snapshotId: -1 })
-      .limit(limit)
-      .toArray();
+    const records = await collection.find(scope).sort({ asOf: -1, snapshotId: -1 }).limit(limit).toArray();
     if (!Array.isArray(records) || records.length > limit) {
       throw new Error("Portfolio snapshot query returned an invalid result set.");
     }
