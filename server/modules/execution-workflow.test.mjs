@@ -53,7 +53,85 @@ function createIdempotencyStore() {
   };
 }
 
+function createOrderStore() {
+  const records = new Map();
+  const events = new Map();
+  return {
+    records,
+    create: vi.fn(async (order) => {
+      const existing = records.get(order.orderId);
+      if (existing) {
+        return {
+          status: JSON.stringify(existing) === JSON.stringify(order) ? "replay" : "conflict",
+          order: existing,
+        };
+      }
+      records.set(order.orderId, structuredClone(order));
+      return { status: "created", order: structuredClone(order) };
+    }),
+    get: vi.fn(async ({ orderId }) => {
+      const order = records.get(orderId);
+      return order ? Object.freeze(structuredClone(order)) : null;
+    }),
+    transition: vi.fn(async ({ orderId, expectedVersion, eventId, nextOrder }) => {
+      const existing = records.get(orderId);
+      if (!existing) return { status: "not_found" };
+      if (events.has(eventId)) return { status: "replay", order: structuredClone(existing) };
+      if (existing.version !== expectedVersion) {
+        return { status: "version_conflict", order: structuredClone(existing) };
+      }
+      records.set(orderId, structuredClone(nextOrder));
+      events.set(eventId, true);
+      return { status: "updated", order: structuredClone(nextOrder) };
+    }),
+  };
+}
+
 describe("OQ-11/OQ-14/OQ-15/OQ-16 cross-module paper execution workflow", () => {
+  it("persists every paper order transition and returns the durable order on replay", async () => {
+    const idempotencyStore = createIdempotencyStore();
+    const orderStore = createOrderStore();
+    const first = await executePaperWorkflow({ ...base, idempotencyStore, orderStore });
+
+    expect(first.outcome).toBe("paper_filled");
+    expect(first.order).toMatchObject({ status: "filled", version: 5 });
+    expect(orderStore.create).toHaveBeenCalledTimes(1);
+    expect(orderStore.transition).toHaveBeenCalledTimes(4);
+    expect(orderStore.records.get(base.orderId)).toMatchObject({
+      status: "filled",
+      version: 5,
+      synthetic: true,
+      executionMode: "simulation",
+    });
+
+    const replay = await executePaperWorkflow({
+      ...base,
+      idempotencyStore,
+      orderStore,
+      portfolio: first.portfolio,
+    });
+    expect(replay.outcome).toBe("idempotent_replay");
+    expect(replay.order).toMatchObject({ orderId: base.orderId, status: "filled", version: 5 });
+    expect(orderStore.create).toHaveBeenCalledTimes(1);
+    expect(orderStore.transition).toHaveBeenCalledTimes(4);
+    expect(replay.portfolio.fillCount).toBe(1);
+  });
+
+  it("fails closed when a durable order transition conflicts", async () => {
+    const orderStore = createOrderStore();
+    orderStore.transition.mockResolvedValue({
+      status: "version_conflict",
+      order: { ...base, status: "draft", version: 1 },
+    });
+    await expect(
+      executePaperWorkflow({
+        ...base,
+        idempotencyStore: createIdempotencyStore(),
+        orderStore,
+      }),
+    ).rejects.toThrow(/Durable simulation order transition conflicted/);
+  });
+
   it("runs risk, intent, order lifecycle and virtual fill as one simulation path", async () => {
     const idempotencyStore = createIdempotencyStore();
     const result = await executePaperWorkflow({ ...base, idempotencyStore });
