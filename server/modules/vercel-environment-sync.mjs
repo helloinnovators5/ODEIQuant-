@@ -195,12 +195,20 @@ export function createVercelEnvironmentSyncWorker({
           variableNames: normalized.variables.map((item) => item.variableName),
         });
 
-        const results = [];
+        // Resolve and validate the complete secret set before the first provider
+        // mutation. A resolver failure must not leave an avoidable partially
+        // applied environment update.
+        const resolvedVariables = [];
         for (const variable of normalized.variables) {
           const value = await secretResolver.resolve(variable.secretReference);
           if (typeof value !== "string" || value.length === 0 || value.length > 65_536) {
             throw new Error("Resolved environment secret is invalid.");
           }
+          resolvedVariables.push({ variable, value });
+        }
+
+        const results = [];
+        for (const { variable, value } of resolvedVariables) {
           const result = await vercelClient.upsertEnvironmentVariable({
             projectId: normalized.projectId,
             environment: normalized.environment,
