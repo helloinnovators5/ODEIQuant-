@@ -53,6 +53,40 @@ describe("OQ-13 deterministic signal backtesting", () => {
     expect(flat.annualizedSharpeRatio).toBeNull();
   });
 
+  it("rejects accessor-backed inputs and sparse or accessor-backed data arrays", () => {
+    let getterCalled = false;
+    const unsafeInput = {
+      periodReturns: [0.1],
+      targetPositions: [0],
+    };
+    Object.defineProperty(unsafeInput, "feeBps", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        throw new Error("untrusted backtest getter executed");
+      },
+    });
+    expect(() => runSignalBacktest(unsafeInput)).toThrow(/accessors/);
+    expect(getterCalled).toBe(false);
+
+    const unsafeReturns = [0.1];
+    Object.defineProperty(unsafeReturns, "0", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        throw new Error("untrusted return getter executed");
+      },
+    });
+    expect(() =>
+      runSignalBacktest({
+        periodReturns: unsafeReturns,
+        targetPositions: [0],
+      }),
+    ).toThrow(/accessors/);
+    expect(getterCalled).toBe(false);
+    expect(() => runSignalBacktest({ periodReturns: Array(1), targetPositions: [0] })).toThrow(/sparse/);
+  });
+
   it("validates lengths, finite values, exposures, costs and non-positive equity paths", () => {
     expect(() => runSignalBacktest({ periodReturns: [0.1], targetPositions: [] })).toThrow();
     expect(() => runSignalBacktest({ periodReturns: [Number.NaN], targetPositions: [0] })).toThrow();

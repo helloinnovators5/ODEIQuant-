@@ -1,3 +1,52 @@
+function assertPlainDataRecord(value, label) {
+  try {
+    if (
+      !value ||
+      typeof value !== "object" ||
+      Array.isArray(value) ||
+      Object.getPrototypeOf(value) !== Object.prototype
+    ) {
+      throw new TypeError(`${label} must be a plain data object.`);
+    }
+    for (const key of Reflect.ownKeys(value)) {
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (typeof key !== "string" || !descriptor || !Object.hasOwn(descriptor, "value")) {
+        throw new TypeError(`${label} cannot contain symbols or accessors.`);
+      }
+    }
+  } catch (error) {
+    if (error instanceof TypeError && /plain data object|symbols or accessors/.test(error.message))
+      throw error;
+    throw new TypeError(`${label} must be a safe plain data object.`);
+  }
+}
+
+function assertDenseDataArray(value, label) {
+  try {
+    if (!Array.isArray(value)) throw new TypeError(`${label} must be an array.`);
+    for (const key of Reflect.ownKeys(value)) {
+      if (key === "length") continue;
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (
+        typeof key !== "string" ||
+        !Number.isSafeInteger(Number(key)) ||
+        String(Number(key)) !== key ||
+        Number(key) >= value.length ||
+        !descriptor ||
+        !Object.hasOwn(descriptor, "value")
+      ) {
+        throw new TypeError(`${label} cannot contain symbols, accessors or custom properties.`);
+      }
+    }
+    for (let index = 0; index < value.length; index += 1) {
+      if (!Object.hasOwn(value, index)) throw new TypeError(`${label} cannot contain sparse entries.`);
+    }
+  } catch (error) {
+    if (error instanceof TypeError && /array|symbols|accessors|sparse/.test(error.message)) throw error;
+    throw new TypeError(`${label} must be a safe data array.`);
+  }
+}
+
 function finiteNumber(value, label) {
   if (typeof value !== "number" || !Number.isFinite(value)) {
     throw new TypeError(`${label} must be a finite number.`);
@@ -12,10 +61,11 @@ function validateInputs({
   slippageBps,
   periodsPerYear,
 }) {
+  assertDenseDataArray(periodReturns, "periodReturns");
+  assertDenseDataArray(targetPositions, "targetPositions");
   if (
-    !Array.isArray(periodReturns) ||
     periodReturns.length === 0 ||
-    !Array.isArray(targetPositions) ||
+    periodReturns.length > 1_000_000 ||
     targetPositions.length !== periodReturns.length
   ) {
     throw new TypeError("Returns and target positions must be non-empty arrays of equal length.");
@@ -31,7 +81,9 @@ function validateInputs({
   }
   periodReturns.forEach((value, index) => {
     finiteNumber(value, `periodReturns[${index}]`);
-    if (value <= -1) throw new RangeError("A simple market return cannot be less than or equal to -100%.");
+    if (value <= -1) {
+      throw new RangeError("A simple market return cannot be less than or equal to -100%.");
+    }
   });
   targetPositions.forEach((value, index) => {
     finiteNumber(value, `targetPositions[${index}]`);
@@ -49,14 +101,16 @@ function validateInputs({
  * next period. No broker, exchange, wallet or order-management adapter exists
  * in this module; it is a pure mathematical simulation.
  */
-export function runSignalBacktest({
-  periodReturns,
-  targetPositions,
-  initialCapital = 100_000,
-  feeBps = 0,
-  slippageBps = 0,
-  periodsPerYear = 252,
-}) {
+export function runSignalBacktest(input) {
+  assertPlainDataRecord(input, "Backtest input");
+  const {
+    periodReturns,
+    targetPositions,
+    initialCapital = 100_000,
+    feeBps = 0,
+    slippageBps = 0,
+    periodsPerYear = 252,
+  } = input;
   validateInputs({ periodReturns, targetPositions, initialCapital, feeBps, slippageBps, periodsPerYear });
 
   const costRate = (feeBps + slippageBps) / 10_000;
