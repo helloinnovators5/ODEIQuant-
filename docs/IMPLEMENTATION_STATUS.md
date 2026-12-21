@@ -613,3 +613,12 @@ Merged at `9341be38f07ab588a79f9b0576116c49b26408d7`. The arbitrage detector rej
 ### OQ-09 immutable research snapshot — PR #272
 
 Open. The current branch adds deep defensive cloning/freezing, canonical UTC timestamp validation, source-count and snapshot complexity bounds, and rejects cycles, repeated references, accessors, sparse arrays and non-JSON data. The first Vite CI failure was a formatting issue and has been corrected on the branch. The corrected head's CI has not yet been observed; do not treat this PR as merged or passed.
+
+
+## Continuation checkpoint — 21 December 2026 (verified repository state)
+
+- **OQ-09 PR #272 merged:** `d3ff394a598102a1b2605d2b7fc911b9934941e8`. All four required checks passed (Vite CI, Browser E2E, CodeQL and PostgreSQL control-plane migration tests). Research snapshots are now defensively copied/frozen, timestamped with canonical UTC timestamps, complexity bounded and validated against cycles, accessors, sparse arrays and non-JSON values.
+- **OQ-15 PR #273 open:** [connect durable simulated orders to paper execution](https://github.com/helloinnovators5/ODEIQuant-/pull/273). The proposed runtime entry point composes MongoDB execution idempotency, emergency-stop and simulated-order stores; persists order lifecycle transitions with optimistic versions and deterministic transition IDs; and returns the durable order on replay without applying a second fill. All four PR checks were still running at this checkpoint. Not merged or accepted yet.
+- OQ-15 remains simulation-only. Atomic persistence of order, portfolio, cash/inventory reservation and fill is not yet implemented; external broker reconciliation remains outstanding.
+- Current module catalog remains 24 In Progress / 0 Verified Built. This is an activation register, not a claim that every module is implemented.
+- Production MongoDB provisioning, authenticated Vercel deployment, MAC-to-Vercel environment sync, production OIDC/MFA/KMS, independent account-wide risk aggregation and broker certification remain blockers.
