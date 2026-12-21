@@ -6,7 +6,12 @@ function uuid(value, label) {
 }
 
 function validateOrder(order, { expectedVersion } = {}) {
-  if (!order || typeof order !== "object" || Array.isArray(order) || Object.getPrototypeOf(order) !== Object.prototype) {
+  if (
+    !order ||
+    typeof order !== "object" ||
+    Array.isArray(order) ||
+    Object.getPrototypeOf(order) !== Object.prototype
+  ) {
     throw new TypeError("Order aggregate must be a plain data object.");
   }
   const normalized = {
@@ -24,7 +29,21 @@ function validateOrder(order, { expectedVersion } = {}) {
   if (expectedVersion !== undefined && order.version !== expectedVersion) {
     throw new RangeError("Order aggregate version does not match the expected version.");
   }
-  if (!["draft", "pending_risk", "risk_approved", "submitted", "partially_filled", "filled", "cancelled", "rejected", "expired", "failed", "pending"].includes(order.status)) {
+  if (
+    ![
+      "draft",
+      "pending_risk",
+      "risk_approved",
+      "submitted",
+      "partially_filled",
+      "filled",
+      "cancelled",
+      "rejected",
+      "expired",
+      "failed",
+      "pending",
+    ].includes(order.status)
+  ) {
     throw new TypeError("Order aggregate status is invalid.");
   }
   if (order.fillEvents !== undefined) {
@@ -35,9 +54,14 @@ function validateOrder(order, { expectedVersion } = {}) {
       const fillId = uuid(fill.eventId, "fill eventId");
       if (ids.has(fillId)) throw new TypeError("Order aggregate contains duplicate fill event IDs.");
       ids.add(fillId);
-      if (!Number.isSafeInteger(fill.quantity) || fill.quantity < 1 ||
-          !Number.isSafeInteger(fill.priceMinor) || fill.priceMinor < 1 ||
-          !Number.isSafeInteger(fill.notionalMinor) || fill.notionalMinor < 1) {
+      if (
+        !Number.isSafeInteger(fill.quantity) ||
+        fill.quantity < 1 ||
+        !Number.isSafeInteger(fill.priceMinor) ||
+        fill.priceMinor < 1 ||
+        !Number.isSafeInteger(fill.notionalMinor) ||
+        fill.notionalMinor < 1
+      ) {
         throw new RangeError("Fill quantities and minor-unit prices must be positive safe integers.");
       }
     }
@@ -53,10 +77,16 @@ function validateOrder(order, { expectedVersion } = {}) {
  * is deliberately simulation-only and is not a live broker order repository.
  */
 export function createMongoSimulatedOrderStore({ collection } = {}) {
-  if (!collection || typeof collection.createIndex !== "function" ||
-      typeof collection.insertOne !== "function" || typeof collection.findOne !== "function" ||
-      typeof collection.updateOne !== "function") {
-    throw new TypeError("A MongoDB collection implementing createIndex, insertOne, findOne and updateOne is required.");
+  if (
+    !collection ||
+    typeof collection.createIndex !== "function" ||
+    typeof collection.insertOne !== "function" ||
+    typeof collection.findOne !== "function" ||
+    typeof collection.updateOne !== "function"
+  ) {
+    throw new TypeError(
+      "A MongoDB collection implementing createIndex, insertOne, findOne and updateOne is required.",
+    );
   }
 
   async function ensureIndexes() {
@@ -116,8 +146,11 @@ export function createMongoSimulatedOrderStore({ collection } = {}) {
     }
     const transitionEventId = uuid(eventId, "eventId");
     const normalized = validateOrder(nextOrder, { expectedVersion: expectedVersion + 1 });
-    if (normalized.tenantId !== scope.tenantId || normalized.workspaceId !== scope.workspaceId ||
-        normalized.orderId !== scope.orderId) {
+    if (
+      normalized.tenantId !== scope.tenantId ||
+      normalized.workspaceId !== scope.workspaceId ||
+      normalized.orderId !== scope.orderId
+    ) {
       throw new TypeError("Order transition cannot change its tenant, workspace or order identity.");
     }
     const result = await collection.updateOne(
