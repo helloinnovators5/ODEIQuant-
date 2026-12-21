@@ -28,7 +28,12 @@ export function validateAdapterContract(adapter) {
 }
 
 function isPlainDataRecord(value) {
-  if (!value || typeof value !== "object" || Array.isArray(value) || Object.getPrototypeOf(value) !== Object.prototype) {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    Object.getPrototypeOf(value) !== Object.prototype
+  ) {
     return false;
   }
   return Reflect.ownKeys(value).every((key) => {
@@ -38,7 +43,13 @@ function isPlainDataRecord(value) {
 }
 
 function validActorIdentity(value) {
-  return typeof value === "string" && value.length > 0 && value.length <= 128 && value.trim() === value && !/[\\u0000-\\u001f\\u007f]/.test(value);
+  return (
+    typeof value === "string" &&
+    value.length > 0 &&
+    value.length <= 128 &&
+    value.trim() === value &&
+    !/[\\u0000-\\u001f\\u007f]/.test(value)
+  );
 }
 
 /**
@@ -66,16 +77,14 @@ export function resolveExecutionMode({
   } else if (approval.scope !== "live:execute") {
     reasons.push("live_approval_missing");
   }
-  if (isPlainDataRecord(approval) && (!Number.isSafeInteger(approval.expiresAtMs) || approval.expiresAtMs <= nowMs)) {
+  if (
+    isPlainDataRecord(approval) &&
+    (!Number.isSafeInteger(approval.expiresAtMs) || approval.expiresAtMs <= nowMs)
+  ) {
     reasons.push("live_approval_expired");
   }
   if (
-    approval &&
-    (typeof approval.approvedBy !== "string" ||
-      approval.approvedBy.length > 128 ||
-      approval.approvedBy.trim().length === 0 ||
-      approval.approvedBy.trim() !== approval.approvedBy ||
-      /[\u0000-\u001f\u007f]/.test(approval.approvedBy))
+    isPlainDataRecord(approval) && !validActorIdentity(approval.approvedBy)
   ) {
     reasons.push("live_approver_missing");
   }
