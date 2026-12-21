@@ -122,6 +122,18 @@ Solana Foundation updates published in December 2026 describe an accelerated tar
 - Vercel Local/Preview/Production environments should have isolated configuration. Preview is the default acceptance environment before production promotion.
 - Trading-system control guidance emphasizes pre-trade controls, kill switches, audit trails, recovery, and independent risk oversight. Controls must exist in the server-side order path, not only in the user interface.
 
+### 3.6 Uganda market-entry and regulatory boundary
+
+The preserved blueprint identifies Uganda as the initial market. The regulatory perimeter must be assessed against the actual activities and contracting entities, not inferred from the product's software label.
+
+- Uganda's Capital Markets Authority Act, Cap. 64, section 50 lists regulated capacities including stockbroker, dealer, commodities broker, investment adviser, fund manager, custodian and market adviser, and requires approval to carry on those activities. The CMA's published licensed-firms register should be checked before selecting or onboarding a broker/adviser partner: https://ulii.org/en/akn/ug/act/statute/1996/1/eng%402023-12-31 and https://cmauganda.co.ug/cma-licensed-firms/
+- The Bank of Uganda's National Payment Systems Act and 2025 oversight framework govern payment-system operators and payment-service providers. Entities providing regulated payment services or operating payment systems in Uganda require the applicable BoU licence; requirements include governance, AML/CFT, KYC, consumer protection, safeguarding and technology-risk controls. Use licensed partners for payment services unless OIPTECH obtains the required authorization: https://bou.or.ug/financial_infrastructure_innovation and https://bou.or.ug/uploads/Revised_BOU_National_Payment_Systems_Oversight_Framework_2025_698b3e9745.pdf
+- The Capital Markets Authority and Bank of Uganda have different mandates. A broker API contract does not by itself authorize OIPTECH to act as a broker, investment adviser, fund manager, custodian or payment provider.
+- Before Uganda launch, obtain a written activity-by-activity legal perimeter assessment covering research tools, personalized recommendations, discretionary/non-discretionary portfolio management, order routing, custody, customer money, funding/withdrawals, derivatives/CFDs, cross-border services and marketing. Record the relevant legal entity, regulator, licence/partner, client category and permitted products in OQ-04.
+- Preserve the separation between Quant Ledger trading books, broker-held assets, customer payment funds and ODELPay HUB payment/wallet services. Reconcile transfers independently; a payment success event is not evidence that a broker credited a trading account.
+
+This is a product-engineering control map, not a legal opinion or a determination that any particular ODEI Quant activity requires or is exempt from a licence. Confirm the current law, regulations and regulator interpretation with qualified Ugandan counsel and the relevant authority before offering regulated services.
+
 ## 4. Repository implementation evidence
 
 The following is a repository snapshot, not a claim of deployed service availability.
