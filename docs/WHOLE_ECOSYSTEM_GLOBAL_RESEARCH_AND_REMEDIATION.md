@@ -566,3 +566,10 @@ Continue OQ-22 runtime/receiver integration only after the MongoDB dependency an
 
 ### Parallel execution priorities
 Continue the remaining module workstreams concurrently while respecting the catalog dependency graph: OQ-22 runtime/receiver integration; OQ-15/OQ-18 durable execution and risk state; MAC/MAD evidence and secure mutation workflows; demo-data lifecycle; OQ-05/OQ-06 provider ingestion; OQ-08/OQ-09/OQ-10/OQ-13 reproducible research and cost-aware walk-forward; OQ-17/OQ-19/OQ-20 financial reconciliation; and OQ-21/OQ-23/OQ-24 commercial/institutional workflows. Do not claim external service provisioning, credentials, profitability or production acceptance without evidence.
+
+
+## Latest repository continuation — durable webhook replay runtime composition
+
+PR #264 has now merged to main at `bb0e7c1ea5ca1398d5822aec89be1cf1a262f1e0`. The MongoDB runtime initializes and exposes the durable OQ-22 webhook replay guard and prepares its unique provider/event and TTL indexes; server runtime composition exposes the guard to a trusted receiver. The corrected PR head `6dc8f6a24a36e0af0029a790c1bbb052024bcce4` passed Vite CI, Browser E2E, CodeQL and PostgreSQL migration checks before merge. Post-merge checks on the exact main commit were queued as runs 50724547113, 50724547033, 50724547046 and 50724547076 and require completion verification.
+
+This advances OQ-22 but does not complete it: production MongoDB driver/service provisioning and a provider-facing receiver with signature verification, normalized event identity, durable inbox/dispatch, retry and reconciliation are still absent. The catalog remains 24 active workstreams, 24 In Progress, 0 Not Started and 0 Verified built. No module is promoted to fully operational by workstream activation or unit tests. Vercel project linkage, production OIDC/KMS/database configuration, MAC secret sync, demo-data seed/reset, provider integrations, durable OMS/risk and live deployment acceptance remain open; live trading remains disabled.
