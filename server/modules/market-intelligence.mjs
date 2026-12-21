@@ -22,7 +22,12 @@ const NEGATIVE_TERMS = Object.freeze(["miss", "plunge", "downgrade", "recession"
 
 function assertPlainDataRecord(value, label) {
   try {
-    if (!value || typeof value !== "object" || Array.isArray(value) || Object.getPrototypeOf(value) !== Object.prototype) {
+    if (
+      !value ||
+      typeof value !== "object" ||
+      Array.isArray(value) ||
+      Object.getPrototypeOf(value) !== Object.prototype
+    ) {
       throw new TypeError(`${label} must be a plain data object.`);
     }
     for (const key of Reflect.ownKeys(value)) {
@@ -32,7 +37,8 @@ function assertPlainDataRecord(value, label) {
       }
     }
   } catch (error) {
-    if (error instanceof TypeError && /plain data object|symbols or accessors/.test(error.message)) throw error;
+    if (error instanceof TypeError && /plain data object|symbols or accessors/.test(error.message))
+      throw error;
     throw new TypeError(`${label} must be a safe plain data object.`);
   }
 }
@@ -274,12 +280,15 @@ export function evaluateIntelligenceAlert(input) {
       reasons.push("sentiment_below_threshold");
     } else {
       assertPlainDataRecord(event.sentiment, "Intelligence event sentiment");
-      if (typeof event.sentiment.score !== "number" || !Number.isFinite(event.sentiment.score) || Math.abs(event.sentiment.score) > 1) {
+      if (
+        typeof event.sentiment.score !== "number" ||
+        !Number.isFinite(event.sentiment.score) ||
+        Math.abs(event.sentiment.score) > 1
+      ) {
         throw new TypeError("Intelligence event sentiment score must be finite and between -1 and 1.");
       }
       if (Math.abs(event.sentiment.score) < threshold) reasons.push("sentiment_below_threshold");
     }
-
   }
   return Object.freeze({ matched: reasons.length === 0, eventId: event.id, reasons: Object.freeze(reasons) });
 }
