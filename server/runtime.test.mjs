@@ -407,6 +407,7 @@ describe("server runtime wiring", () => {
     expect(await runtime.executionIdempotency).toBe(mongo.executionIdempotency);
     expect(await runtime.emergencyStop).toBe(mongo.emergencyStop);
     expect(await runtime.simulatedOrders).toBe(mongo.simulatedOrders);
+    expect(await runtime.portfolioSnapshots).toBe(mongo.portfolioSnapshots);
     expect(await runtime.ledger).toBe(mongo.ledger);
     expect(collections.has("execution_idempotency")).toBe(true);
     expect(collections.has("research_experiments")).toBe(true);

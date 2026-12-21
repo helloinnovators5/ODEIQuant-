@@ -335,6 +335,9 @@ export function createServerRuntime({
       : null,
     emergencyStop: mongoRuntimePromise ? mongoRuntimePromise.then((mongo) => mongo.emergencyStop) : null,
     simulatedOrders: mongoRuntimePromise ? mongoRuntimePromise.then((mongo) => mongo.simulatedOrders) : null,
+    portfolioSnapshots: mongoRuntimePromise
+      ? mongoRuntimePromise.then((mongo) => mongo.portfolioSnapshots)
+      : null,
     ledger: mongoRuntimePromise ? mongoRuntimePromise.then((mongo) => mongo.ledger) : null,
     executePaperWorkflow: mongoRuntimePromise
       ? async (input) => {
