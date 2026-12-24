@@ -268,4 +268,44 @@ describe("MAC approved Vercel environment sync worker", () => {
     ).toBe("failed");
     expect(dependencies.vercelClient.upsertEnvironmentVariable).not.toHaveBeenCalled();
   });
+
+  it("records already-applied variables and requires reconciliation after a later provider failure", async () => {
+    const dependencies = setup();
+    dependencies.vercelClient.upsertEnvironmentVariable
+      .mockResolvedValueOnce({ id: "vercel-MARKET_DATA_KEY" })
+      .mockRejectedValueOnce(new Error("provider response contains sensitive details"));
+
+    const result = await dependencies.worker.execute({
+      requestId: ids.requestId,
+      workerId: "odei-sync-worker",
+    });
+
+    expect(result).toMatchObject({
+      status: "partial",
+      requestId: ids.requestId,
+      executionId: ids.executionId,
+      errorCode: "vercel_environment_sync_failed",
+      appliedVariableNames: ["MARKET_DATA_KEY"],
+      reconciliationRequired: true,
+    });
+    expect(dependencies.requestStore.failSyncRequest).toHaveBeenCalledWith(
+      expect.objectContaining({
+        requestId: ids.requestId,
+        executionId: ids.executionId,
+        reconciliationRequired: true,
+        appliedResults: [
+          {
+            variableName: "MARKET_DATA_KEY",
+            vercelVariableId: "vercel-MARKET_DATA_KEY",
+            classification: "secret",
+          },
+        ],
+      }),
+    );
+    expect(JSON.stringify(result)).not.toContain("private-market-secret");
+    expect(JSON.stringify(dependencies.requestStore.failSyncRequest.mock.calls)).not.toContain(
+      "private-market-secret",
+    );
+    expect(JSON.stringify(result)).not.toContain("sensitive details");
+  });
 });
