@@ -402,10 +402,9 @@ export function createPostgresChangeRequestService(pool) {
                 ((variable.classification === "secret" || variable.classification === "confidential") &&
                   variable.variableName.startsWith("VITE_")) ||
                 typeof variable.secretReference !== "string" ||
-                !/^(secret|kms|vault):\/\/[A-Za-z0-9][A-Za-z0-9._:/-]{0,449}$/.test(
-                  variable.secretReference,
-                )
-              ) return true;
+                !/^(secret|kms|vault):\/\/[A-Za-z0-9][A-Za-z0-9._:/-]{0,449}$/.test(variable.secretReference)
+              )
+                return true;
               variableNames.add(variable.variableName);
               return false;
             })
