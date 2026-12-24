@@ -53,7 +53,14 @@ describe("PostgreSQL Vercel environment sync store", () => {
   it("atomically claims a currently approved, scoped, non-expired sync request", async () => {
     const fake = fakePool((sql) => {
       if (sql.includes("SELECT request.id")) return { rows: [approvalRow] };
-      return { rows: [{ id: requestId }] };
+      if (sql.includes("SELECT variable_name, classification, secret_reference")) {
+        return { rows: [{
+          variable_name: "MARKET_DATA_KEY",
+          classification: "secret",
+          secret_reference: "vault://odei/preview/MARKET_DATA_KEY",
+        }] };
+      }
+      return { rows: [{ id: requestId, payload }] };
     });
     const store = createPostgresVercelEnvironmentSyncStore(fake.pool, { leaseMs: 30_000 });
     const claim = await store.claimApprovedSyncRequest({
@@ -117,7 +124,11 @@ describe("PostgreSQL Vercel environment sync store", () => {
   });
 
   it("persists completion only while the execution lease is owned", async () => {
-    const fake = fakePool((sql) => ({ rows: sql.includes("RETURNING request_id") || sql.includes("RETURNING id") ? [{ id: requestId }] : [] }));
+    const fake = fakePool((sql) => {
+      if (sql.includes("RETURNING request_id")) return { rows: [{ request_id: requestId }] };
+      if (sql.includes("RETURNING payload")) return { rows: [{ payload }] };
+      return { rows: [] };
+    });
     const store = createPostgresVercelEnvironmentSyncStore(fake.pool);
     await store.completeSyncRequest({
       requestId,
