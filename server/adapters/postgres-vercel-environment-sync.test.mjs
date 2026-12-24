@@ -146,7 +146,11 @@ describe("PostgreSQL Vercel environment sync store", () => {
   });
 
   it("persists partial mutation evidence and requires reconciliation after provider failure", async () => {
-    const fake = fakePool((sql) => ({ rows: sql.includes("RETURNING request_id") || sql.includes("RETURNING id") ? [{ id: requestId }] : [] }));
+    const fake = fakePool((sql) => {
+      if (sql.includes("RETURNING request_id")) return { rows: [{ request_id: requestId }] };
+      if (sql.includes("RETURNING payload")) return { rows: [{ payload }] };
+      return { rows: [] };
+    });
     const store = createPostgresVercelEnvironmentSyncStore(fake.pool);
     await store.failSyncRequest({
       requestId,
