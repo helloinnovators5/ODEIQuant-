@@ -1,4 +1,16 @@
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const ORDER_TRANSITIONS = Object.freeze({
+  draft: new Set(["pending_risk"]),
+  pending_risk: new Set(["risk_approved", "rejected"]),
+  risk_approved: new Set(["submitted", "rejected"]),
+  submitted: new Set(["partially_filled", "filled", "cancelled", "rejected", "expired", "failed"]),
+  partially_filled: new Set(["partially_filled", "filled", "cancelled", "failed"]),
+  filled: new Set(),
+  cancelled: new Set(),
+  rejected: new Set(),
+  expired: new Set(),
+  failed: new Set(),
+});
 
 function uuid(value, label) {
   if (typeof value !== "string" || !UUID.test(value)) throw new TypeError(`${label} must be a UUID.`);
@@ -153,8 +165,38 @@ export function createMongoSimulatedOrderStore({ collection } = {}) {
     ) {
       throw new TypeError("Order transition cannot change its tenant, workspace or order identity.");
     }
+    const existing = await collection.findOne(scope);
+    if (!existing) return Object.freeze({ status: "not_found" });
+    const currentOrder = validateOrder(existing.order);
+    if ((existing.transitionEventIds ?? []).includes(transitionEventId)) {
+      return Object.freeze({ status: "replay", order: Object.freeze(currentOrder) });
+    }
+    if (existing.version !== expectedVersion) {
+      return Object.freeze({ status: "version_conflict", order: Object.freeze(currentOrder) });
+    }
+    if (!ORDER_TRANSITIONS[currentOrder.status]?.has(normalized.status)) {
+      throw new Error("Durable simulation order transition is not permitted.");
+    }
+    for (const field of [
+      "tenantId",
+      "workspaceId",
+      "orderId",
+      "synthetic",
+      "executionMode",
+      "side",
+      "instrumentId",
+      "orderType",
+      "quantity",
+    ]) {
+      if (normalized[field] !== currentOrder[field]) {
+        throw new Error("Durable simulation order terms are immutable after creation.");
+      }
+    }
+    if (JSON.stringify(normalized.fillEvents ?? []) !== JSON.stringify(currentOrder.fillEvents ?? [])) {
+      throw new Error("Durable simulation fill events require a separately authorized fill transition.");
+    }
     const result = await collection.updateOne(
-      { ...scope, version: expectedVersion },
+      { ...scope, version: expectedVersion, "order.status": currentOrder.status },
       {
         $set: { order: normalized, version: normalized.version, updatedAt: new Date() },
         $addToSet: { transitionEventIds: transitionEventId },
@@ -163,12 +205,12 @@ export function createMongoSimulatedOrderStore({ collection } = {}) {
     if (result?.matchedCount === 1) {
       return Object.freeze({ status: "updated", order: Object.freeze(normalized) });
     }
-    const existing = await collection.findOne(scope);
-    if (!existing) return Object.freeze({ status: "not_found" });
-    const replayed = (existing.transitionEventIds ?? []).includes(transitionEventId);
+    const latest = await collection.findOne(scope);
+    if (!latest) return Object.freeze({ status: "not_found" });
+    const replayed = (latest.transitionEventIds ?? []).includes(transitionEventId);
     return Object.freeze({
       status: replayed ? "replay" : "version_conflict",
-      order: Object.freeze(validateOrder(existing.order)),
+      order: Object.freeze(validateOrder(latest.order)),
     });
   }
 

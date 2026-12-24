@@ -21,7 +21,12 @@ function fakeCollection() {
     updateOne: vi.fn(async (scope, update) => {
       const key = keyOf(scope);
       const existing = records.get(key);
-      if (!existing || existing.version !== scope.version) return { matchedCount: 0 };
+      if (
+        !existing ||
+        existing.version !== scope.version ||
+        (scope["order.status"] !== undefined && existing.order.status !== scope["order.status"])
+      )
+        return { matchedCount: 0 };
       Object.assign(existing, structuredClone(update.$set));
       if (update.$addToSet) {
         for (const [field, value] of Object.entries(update.$addToSet)) {
@@ -89,6 +94,30 @@ describe("MongoDB simulated order aggregate", () => {
     expect((await store.transition(args)).status).toBe("updated");
     expect((await store.transition(args)).status).toBe("replay");
     expect((await store.get(ids)).status).toBe("pending_risk");
+  });
+
+  it("rejects state-machine bypasses even when the expected version is current", async () => {
+    const store = createMongoSimulatedOrderStore({ collection: fakeCollection() });
+    await store.create(order);
+    await expect(
+      store.transition({
+        ...ids,
+        expectedVersion: 1,
+        nextOrder: { ...order, status: "filled", version: 2 },
+      }),
+    ).rejects.toThrow("transition is not permitted");
+  });
+
+  it("prevents order terms from being changed during a valid status transition", async () => {
+    const store = createMongoSimulatedOrderStore({ collection: fakeCollection() });
+    await store.create(order);
+    await expect(
+      store.transition({
+        ...ids,
+        expectedVersion: 1,
+        nextOrder: { ...order, quantity: "99", status: "pending_risk", version: 2 },
+      }),
+    ).rejects.toThrow("terms are immutable");
   });
 
   it("rejects stale writers without overwriting the winner", async () => {
