@@ -1,0 +1,191 @@
+# ODEI Quant — whole-ecosystem research refresh and delivery checkpoint
+
+**Research date:** 24 December 2026  
+**Repository baseline:** `main` at `17b425a7c4a53c973b9e68d13bec16524facdfd1`  
+**Application architecture:** Vite + React + TypeScript frontend; Node.js server; PostgreSQL-backed transitional control plane; MongoDB is the accepted native datastore architecture.  
+**Status:** Research and repository checkpoint. This document is not a production-readiness, regulatory-approval, profitability or live-trading certification.
+
+## 1. Executive position
+
+ODEI Quant has a substantial set of deterministic domain services, administrative and identity foundations, database adapters, tests, frontend surfaces, research documentation and CI controls. It is not yet a complete live autonomous trading ecosystem.
+
+The authoritative module catalog records **24 active workstreams, all 24 In Progress, 0 Not started and 0 Verified Built**. In Progress means work has begun; it does not mean that full module scope is implemented or accepted. Every module still needs its six current acceptance-evidence categories: deployed implementation, unit tests, integration tests, security review, acceptance sign-off and runtime health.
+
+PR #296 has now been merged as `17b425a7c4a53c973b9e68d13bec16524facdfd1`, reconciling the module-count and requirements-status documentation. PRs #293–#297 are also represented in the recent main history: OQ-21 revoked-licence reporting, a server-only Vercel environment-variable client, Uganda-first market-entry controls and MAC secret-resolution preflight hardening. The #296 merge triggered Browser E2E, CodeQL and Vite CI; Vite passed while Browser E2E and CodeQL were still running at the last observation.
+
+The most material ecosystem blockers remain:
+- No ODEI Quant project is linked to the connected Vercel team, so no authenticated live deployment or autonomous Vercel environment sync can be claimed.
+- MAC's Vercel worker remains an injectable executor boundary. A durable PostgreSQL request-claim/complete/fail adapter, KMS/Vault secret resolver, runtime credential provisioning, scheduler and real allowlisted Vercel project are not composed.
+- MongoDB runtime requires an injected driver; the production entrypoint does not provision the driver/service. Several stores exist but not all owning domain workflows use them.
+- Production ODEI ID/OIDC configuration, complete identity lifecycle and authenticated deployment remain unverified.
+- Market-data, AI-provider, broker and exchange production adapters are not certified or connected.
+- Paper execution, account-wide order/cash reservations, live broker fills, settlement reconciliation and production risk enforcement remain incomplete.
+- Demo-data lifecycle controls have UI/API and persistence foundations, but the full isolated seed/test/reset/remove execution lifecycle is not accepted.
+
+## 2. Global research findings and architecture implications
+
+### 2.1 Algorithmic trading controls and market integrity
+
+ESMA's 26 February 2026 supervisory briefing emphasizes governance, pre-trade controls, testing frameworks, outsourcing and AI-related risks in algorithmic trading. MiFID II Article 17 requires resilient systems, appropriate trading thresholds and limits, prevention of erroneous orders, continuity arrangements, testing, monitoring and records. The briefing discusses hard blocks and strongly recommends soft blocks in relevant contexts.
+
+**ODEI Quant implication:** OQ-18 must be an independent order gate, not a strategy setting or AI suggestion. Hard blocks should cover price collars, order value/quantity, message rate, repeated strategy execution, exposure and authorization. Soft blocks may warn or require an additional approval but must never weaken hard limits. Every order transition and provider response needs timestamped, attributable evidence. Test harnesses must cover outages, malformed orders, stale data, duplicated requests, partial fills, kill-switch behavior and recovery.
+
+References:
+- ESMA, [Supervisory Briefing on Algorithmic Trading in the EU (26 February 2026)](https://www.esma.europa.eu/press-news/esma-news/esma-issues-supervisory-briefing-algorithmic-trading)
+- ESMA, [MiFID II Article 17 — Algorithmic trading](https://www.esma.europa.eu/publications-and-data/interactive-single-rulebook/mifid-ii/article-17-algorithmic-trading)
+- ESMA briefing [PDF](https://www.esma.europa.eu/sites/default/files/2026-02/ESMA74-1505669079-10311_Supervisory_Briefing_on_Algorithmic_Trading_in_the_EU.pdf)
+
+### 2.2 Execution interoperability and post-trade
+
+FIX is a vendor-neutral application-level business messaging standard spanning market data, order routing, execution reports and post-trade workflows. FIX guidance covers market-data book updates, execution transparency, allocations, confirmations, settlement instructions, collateral, margin and payment-management messages.
+
+**ODEI Quant implication:** keep internal canonical contracts provider-neutral; implement FIX where a counterparty supports it, and use explicit proprietary adapters where it does not. Normalize every provider's symbol, precision, time, order status, execution ID, fee, reject code and sequence semantics. The OMS must reconcile internal order/fill state against provider state instead of treating a successful HTTP response as final execution.
+
+References:
+- FIX Trading Community, [FIX Protocol](https://fixtrading.org/standards/fix-protocol/)
+- FIX Trading Community, [Data and transparency](https://fixtrading.org/guidelines/data-transparency/)
+- FIX Trading Community, [Post-trade processing](https://fixtrading.org/guidelines/post-trade/)
+
+### 2.3 Quant research, forecasting and strategy validation
+
+Research must be point-in-time, chronological and reproducible. A strategy result is invalid if it leaks future observations, uses survivorship-biased universes, silently changes corporate-action treatment, or omits spread, commissions, slippage, market impact, borrow/funding and liquidity constraints. Multiple-testing and parameter-search effects require correction and untouched holdouts. Walk-forward testing must preserve frozen datasets, code/configuration fingerprints and run seeds.
+
+**ODEI Quant implication:** OQ-08/OQ-09/OQ-10/OQ-13 should share an immutable experiment lineage. Compare complex forecasts and agent-generated hypotheses against naive baselines; measure calibration, error, directional utility, drift, turnover, capacity and risk-adjusted net returns. A strategy may proceed to paper qualification only after independent out-of-sample evidence. No backtest proves future profitability.
+
+Research references:
+- [QuantConnect research guide — common backtesting biases](https://www.quantconnect.com/docs/v2/writing-algorithms/key-concepts/research-guide)
+- [LSEG — execution costs and market impact](https://www.lseg.com/)
+- [NIST AI Risk Management Framework](https://www.nist.gov/itl/ai-risk-management-framework)
+
+### 2.4 AI governance and multi-agent research
+
+NIST AI RMF organizes risk management around Govern, Map, Measure and Manage, with iterative lifecycle controls and context-specific profiles. The ODEI research council's analyst, bull, bear and quant-skeptic roles are useful as a challenge process, not as independent evidence of correctness.
+
+**ODEI Quant implication:** preserve each agent's sources, assumptions, disagreement and confidence; evaluate models against fixed tasks and baselines; defend against prompt injection and data exfiltration; prohibit model output from changing permissions, risk limits, secret material or live execution state. Human approvals and the independent risk service remain authoritative.
+
+References:
+- NIST, [AI Risk Management Framework](https://www.nist.gov/itl/ai-risk-management-framework)
+- NIST, [AI RMF Profiles](https://airc.nist.gov/airmf-resources/airmf/6-sec-profile/)
+
+### 2.5 Security, software assurance and identity
+
+OWASP ASVS 5.0.0 is a suitable application-security verification baseline for authentication, session management, access control, validation, cryptography, logging and API security. ODEI's server-only secrets, exact-origin browser sessions, CSRF enforcement, tenant/workspace request context, separation of duties and append-only audit patterns should be tested as one authenticated lifecycle, not only as isolated functions.
+
+**ODEI Quant implication:** create a traceable ASVS control map, add negative tests for privilege escalation and tenant crossover, and perform an independent security review before production. Never put secrets in `VITE_*` variables or browser bundles. MAC should retain secret references and metadata only; secret plaintext should be resolved server-side and never returned or logged.
+
+Reference:
+- OWASP, [Application Security Verification Standard](https://owasp.org/www-project-application-security-verification-standard/)
+
+### 2.6 Post-quantum cryptography and Solana
+
+NIST finalized IR 8547 in October 2026 as its transition roadmap away from quantum-vulnerable public-key algorithms. The principal published standards are FIPS 203 (ML-KEM key establishment), FIPS 204 (ML-DSA signatures) and FIPS 205 (SLH-DSA signatures). NIST describes a broad transition horizon extending to 2035, with high-risk systems moving earlier.
+
+**ODEI Quant implication:** inventory algorithms and certificates across TLS, OIDC, service identity, signing, backups, secrets, CI/CD and third-party providers; define crypto agility and staged hybrid migration where supported; use vetted libraries and protocol implementations rather than custom cryptography. Track certificate size, handshake latency, HSM/KMS support, key rotation, recovery and partner interoperability.
+
+Solana requires a separate network-compatibility track. Application-level post-quantum signing or custody wrappers do **not** replace Solana's native transaction-signature scheme or make the network quantum-resistant. Any integration must clearly distinguish wallet custody, application signatures, bridges, validator/client changes and protocol-level adoption.
+
+References:
+- NIST, [IR 8547 — Transition to Post-Quantum Cryptography Standards (October 2026)](https://csrc.nist.gov/pubs/ir/8547/final)
+- NIST, [IR 8547 announcement](https://csrc.nist.gov/news/2026/transition-to-pqc-standards-nist-ir-8547)
+- NIST, [PQC standards and migration programme](https://csrc.nist.gov/Projects/Post-Quantum-Cryptography)
+
+### 2.7 Uganda-first regulatory and data-protection research
+
+The Uganda Capital Markets Authority Act, Cap. 64, Section 50 lists regulated capacities including stock broker, dealer, investment adviser, fund manager, custodian and market adviser; the statutory text prohibits acting in those capacities without the required approval. CMA's public licensed-person register is a live verification source and should be checked before any regulated counterparty or business model is enabled.
+
+The National Payment Systems Act, 2020 prohibits offering payment services, operating a payment system or issuing a payment instrument without the relevant Bank of Uganda licence, subject to the Act's exceptions. Bank of Uganda's supervisory framework and licensed-provider directory are relevant to any payment-service design. Payment success must not be treated as proof of broker funding, custody or settlement.
+
+Uganda's PDPO states that data collectors, controllers and processors are required to register unless exempted. ODEI must establish its actual roles and processing purposes, assess cross-border transfers and retention, maintain breach response and verify registration obligations with qualified counsel.
+
+**ODEI Quant implication:** keep capital-markets activities, payment services, broker-held assets, customer assets and Quant Ledger distinct. Product features, marketing, discretionary control, custody, advisory and execution roles need a service-by-service legal classification. Use licensed partners where appropriate; software controls do not replace legal authorization. This is engineering research, not legal advice.
+
+References:
+- Uganda, [Capital Markets Authority Act, Cap. 64 — Section 50](https://ulii.org/en/akn/ug/act/statute/1996/1/eng%402023-12-31)
+- CMA Uganda, [Licensed and approved persons](https://cmauganda.co.ug/cma-licensed-firms/)
+- Uganda, [National Payment Systems Act, 2020 — Section 6](https://media.ulii.org/media/legislation/18297/source_file/d1fd12f2a2195d1e/2020-15.pdf)
+- Bank of Uganda, [Financial infrastructure and supervised payment service providers](https://bou.or.ug/financial_infrastructure_innovation)
+- PDPO Uganda, [Registration, classification and guidance notes](https://pdpo.go.ug/media/2022/01/20102021105143-Registration_Classification_and_Guidance_Notes.pdf)
+
+## 3. What is implemented — evidence-based inventory
+
+The following are existing code foundations, not module acceptance.
+
+| Area | Implemented foundations | Operational gap |
+|---|---|---|
+| Frontend / MAD | Vite, React, TypeScript, module catalog, workbench/reporting and browser E2E foundations | Authenticated production deployment, live backend health and evidence-driven acceptance integration |
+| MAC configuration | Metadata registry, opaque secret references, governed change requests, server-only Vercel API client, worker executor boundary and full-secret preflight before provider mutations | Durable request claim/complete/fail adapter, KMS/Vault resolver, runtime credentials, scheduler, actual Vercel project binding, retries and drift reconciliation |
+| Demo Data | Dataset/operation schema, registry and administrative UI/API foundations | Isolated deterministic seed/test/reset/remove workers and proof of separation from real users, ledgers and brokers |
+| OQ-01–04 | Tenant/workspace request-context and event foundations; OIDC/session and CSRF foundations; administrative approval evaluator; governance/compliance validation | Production ODEI ID identity, full MFA/device lifecycle, durable end-to-end admin and legal/compliance acceptance |
+| OQ-05–08 | Market-data provenance and regime foundations; news/calendar normalization; technical indicators; factor diagnostics, forecast comparisons and research statistics | Licensed live providers, freshness/failover, full point-in-time data, alert delivery and research job orchestration |
+| OQ-09–10 | Four-role advisory council, source-ID citation checks, experiment ledger foundations, nightly review selector and native strategy templates | Connected model APIs, durable orchestration/scheduler, visual/code authoring lifecycle, production experiment store |
+| OQ-11–16 | Strategy intents, arbitrage checks, backtest metrics, paper qualification gate, order state/limit simulation, broker gateway and independent live approval foundations | Durable account-wide OMS/reservations, complete event-driven simulator, provider certification, broker fills and production paper operation |
+| OQ-17–20 | Portfolio valuation/concentration, risk limits and emergency-stop stores, double-entry ledger, settlement evidence and settlement-to-ledger posting | Production account metrics, atomic cross-domain posting/reconciliation, treasury/provider integration and independent operational controls |
+| OQ-21–24 | Marketplace licence/entitlement checks, webhook signature/replay foundations, invoice/proration arithmetic, institutional mandate validation | Full publishing/payment lifecycle, provider-specific webhook retry/outbox, subscription integrations and enterprise/white-label operations |
+| Infrastructure | PostgreSQL-backed admin/control-plane adapters, injected MongoDB runtime and multiple MongoDB persistence adapters, CI and browser tests | Production MongoDB driver/service provisioning, durable worker fleet, monitoring, backups/recovery, load tests and deployment verification |
+| PQC / Solana | Research and architecture documentation | No deployed PQC cryptographic migration or native Solana PQC integration claimed |
+
+### Existing deterministic trading and risk foundations
+
+- Six classic strategy templates: SMA crossover, RSI reversion, RSI dip limit, trend pullback, breakout and stop-loss.
+- Advanced intents: market making with inventory skew, grid/DCA ladders and volatility-adjusted momentum rotation.
+- Four-state regime classification: calm, ranging, nervous and free fall, with three-observation confirmation.
+- Risk policy foundations: 15% drawdown limit, 3% daily loss cap, maximum three open positions, protective-stop requirement and emergency-stop latch.
+- Backtest/release qualification foundations: five-year point-in-time walk-forward, buy-and-hold comparison, cost-aware net performance and 30 consecutive healthy paper days with alert evidence.
+
+These calculations and policy evaluators do not prove profitability or production enforcement. The live connector remains disabled until its legal, provider, risk, security and operational gates pass.
+
+## 4. MAC / MAD operational target
+
+**MAC must become the canonical control point** for environment-variable metadata and approved changes. Secret values remain in a KMS/Vault-class secret manager. The sync worker must claim approved requests atomically, validate requester/approver separation and expiry, resolve all secrets before the first mutation, apply only allowlisted Development/Preview targets, record redacted results, retry safely, reconcile drift and verify deployment health. Production sync needs a distinct dual-control release path.
+
+**MAD must calculate** total modules, verified-built modules, remaining modules and completion percentage from the authoritative catalog plus evidence records. It must show blocked dependencies, latest CI and security evidence, service health, integration state, deployment state and the reason a module is not accepted. It must never infer completion from UI presence or a green frontend build.
+
+**Demo Data lifecycle** must be OFF by default and tenant/workspace isolated. ON/OFF, Hide/Show, Seed, Reset and Remove must be authenticated, idempotent, audited and deterministic. Synthetic data must never share real customer ledgers, credentials, broker accounts, positions or orders. Autonomous testing must run Seed → Test → Verify → Report → Cleanup and publish its evidence to MAD.
+
+## 5. Parallel remediation order
+
+Workstreams should proceed in parallel where dependencies permit. A dependency is a gate only for the operation that actually depends on it; unrelated module implementation and tests should continue.
+
+| Priority | Work package | Main modules | Next measurable exit |
+|---|---|---|---|
+| P0 | MAC durable execution composition | MAC / OQ-01–04 | Atomic PostgreSQL sync claim/complete/fail store, approval-scope/expiry evidence, secret-provider adapter contract and worker tests |
+| P0 | Production identity and deployment | OQ-01–03 | Production OIDC/session wiring, ODEI ID integration contract, Vercel project binding and authenticated browser lifecycle |
+| P0 | Durable paper OMS and account-wide risk | OQ-11, OQ-14–18 | Persisted order/fill state, account-scoped reservations, per-transition risk checks and reconciliation tests |
+| P0 | MongoDB service provisioning | OQ-01, OQ-08–20, OQ-22 | Official driver dependency, production URI/secret injection, readiness, migration/backup/recovery tests and owning-workflow adoption |
+| P1 | Market data and intelligence adapters | OQ-05–06 | Licensed source, provenance/freshness/failover tests and alert delivery |
+| P1 | Research/AI production lifecycle | OQ-08–10, OQ-13 | Durable experiment jobs, model adapters/evaluation, point-in-time datasets and repeatable walk-forward jobs |
+| P1 | Broker/venue certification | OQ-12, OQ-15–16 | Capability matrix, read-only/sandbox adapter tests, account reconciliation, outage and kill-switch drills |
+| P1 | Ledger and settlement reconciliation | OQ-17–20 | Atomic journal/outbox design, provider evidence, fee/FX reconciliation and exception queue |
+| P1 | Demo Data and autonomous QA | MAC/MAD, OQ-01–24 | Isolated lifecycle workers and evidence-producing seed/test/cleanup pipeline |
+| P2 | Marketplace, developer, billing and institutional lifecycle | OQ-21–24 | Publishing/licensing, signed durable webhooks, subscriptions/metering and enterprise UAT |
+| P2 | PQC migration engineering | Cross-cutting | Crypto inventory, crypto-agility ADR, vendor compatibility tests and staged migration plan |
+
+## 6. Immediate technical findings and constraints
+
+1. The MAC sync worker currently resolves every secret before the first Vercel mutation, which prevents partial provider changes caused solely by a later secret-resolution failure. It does **not** prevent partial changes if a subsequent Vercel API mutation fails. Durable applied-variable recording and reconciliation are still required.
+2. The Vercel client is server-only and limited to Development/Preview. No production project ID, Vercel token or secret-manager credential should be invented or placed in source control.
+3. The MongoDB runtime is deliberately injected and fail-closed. Do not silently redirect PostgreSQL control-plane data to MongoDB; preserve authorization, approvals and immutable audit semantics during the migration.
+4. The current paper workflow exposes a MongoDB simulated-order store and uses persisted emergency-stop/idempotency dependencies when MongoDB is configured. This is still not equivalent to live broker connectivity or full account-wide reservation.
+5. The server production entrypoint currently creates the runtime without injecting the MongoDB driver or ODEI ID/OIDC login adapter. Production readiness therefore remains closed until those dependencies are configured and tested.
+6. The current Vercel team context returns no Git-linked projects. Link the intended ODEI Quant project before deployment or sync can be verified.
+7. Do not activate live trading, custody, payment services or regulated investment advice solely because a code path exists. Legal classification, licences/partners, broker certification, risk evidence and release approvals are separate gates.
+
+## 7. Acceptance and reporting rules
+
+- Maintain one authoritative 24-module catalog.
+- Keep implementation state distinct from acceptance state.
+- For every claimed capability, record code path, tests, integration evidence, security review and runtime evidence.
+- Distinguish **fully operational**, **partially operational**, **not integrated**, **blocked** and **not implemented** in delivery reports.
+- Do not label a module Verified Built until all six evidence categories exist for the current module version.
+- Do not claim profitability, regulatory approval, live execution, PQC protection or deployment success without direct evidence.
+- Update this research register whenever a material standard, regulatory source, provider contract or repository implementation changes.
+
+## 8. Source-of-truth repository links
+
+- [Authoritative module catalog](../server/modules/catalog.mjs)
+- [Current implementation status](IMPLEMENTATION_STATUS.md)
+- [Master requirements and acceptance traceability](REQUIREMENTS_TRACEABILITY_MASTER.md)
+- [Original whole-ecosystem global research and remediation register](WHOLE_ECOSYSTEM_GLOBAL_RESEARCH_AND_REMEDIATION.md)
+- [Post-quantum cryptography programme](POST_QUANTUM_CRYPTOGRAPHY_PROGRAMME.md)
+- [Solana post-quantum assessment](SOLANA_POST_QUANTUM_ASSESSMENT.md)
+- [VT Markets production execution programme](VT_MARKETS_PRODUCTION_EXECUTION_PROGRAMME.md)
