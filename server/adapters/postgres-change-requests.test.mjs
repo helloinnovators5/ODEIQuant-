@@ -237,8 +237,8 @@ describe("PostgreSQL change request service", () => {
             {
               id: requestId,
               requester_id: requesterId,
-              operation: baseInput.operation,
-              target_reference: baseInput.targetReference,
+              operation: "admin.settings.review",
+              target_reference: "admin:settings:review",
               request_fingerprint: fingerprint,
               state: "awaiting-approval",
             },
