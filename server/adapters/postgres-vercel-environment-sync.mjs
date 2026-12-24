@@ -36,9 +36,13 @@ function safeResults(value) {
   });
 }
 
-function rollbackQuietly(client, open) {
-  if (!open || !client) return client?.query("ROLLBACK").catch(() => {});
-  return Promise.resolve();
+async function rollbackQuietly(client, open) {
+  if (!open || !client) return;
+  try {
+    await client.query("ROLLBACK");
+  } catch {
+    // Preserve the original safe error.
+  }
 }
 
 export function createPostgresVercelEnvironmentSyncStore(pool, { leaseMs = 120_000 } = {}) {
@@ -151,6 +155,31 @@ export function createPostgresVercelEnvironmentSyncStore(pool, { leaseMs = 120_0
           return Object.freeze({ status: "not_claimed" });
         }
 
+        const configured = await client.query(
+          `SELECT variable_name, classification, secret_reference
+             FROM control_plane.environment_config
+            WHERE scope = $1
+              AND environment = $2::control_plane.environment_scope
+              AND variable_name = ANY($3::text[])`,
+          [payload.scope, target.environment, [...names]],
+        );
+        const configuredByName = new Map(
+          configured.rows.map((row) => [row.variable_name, row]),
+        );
+        if (
+          configured.rows.length !== variables.length ||
+          variables.some((variable) => {
+            const stored = configuredByName.get(variable.variableName);
+            return !stored ||
+              stored.classification !== variable.classification ||
+              stored.secret_reference !== variable.secretReference;
+          })
+        ) {
+          await client.query("COMMIT");
+          open = false;
+          return Object.freeze({ status: "not_claimed" });
+        }
+
         const executionId = randomUUID();
         await client.query(
           `UPDATE control_plane.change_requests
@@ -230,10 +259,20 @@ export function createPostgresVercelEnvironmentSyncStore(pool, { leaseMs = 120_0
           `UPDATE control_plane.change_requests
               SET state = 'completed', updated_at = clock_timestamp()
             WHERE id = $1 AND state = 'executing'
-            RETURNING id`,
+            RETURNING payload`,
           [id],
         );
         if (!request.rows[0]) throw new Error("Sync request state transition failed.");
+        const payload = request.rows[0].payload;
+        await client.query(
+          `UPDATE control_plane.environment_config
+              SET sync_state = 'synced', last_synced_at = to_timestamp($4 / 1000.0),
+                  updated_at = clock_timestamp()
+            WHERE scope = $1
+              AND environment = $2::control_plane.environment_scope
+              AND variable_name = ANY($3::text[])`,
+          [payload.scope, payload.target.environment, applied.map((item) => item.variableName), completedAtMs],
+        );
         await client.query("COMMIT");
         open = false;
       } catch {
@@ -279,10 +318,23 @@ export function createPostgresVercelEnvironmentSyncStore(pool, { leaseMs = 120_0
           `UPDATE control_plane.change_requests
               SET state = 'failed', updated_at = clock_timestamp()
             WHERE id = $1 AND state = 'executing'
-            RETURNING id`,
+            RETURNING payload`,
           [id],
         );
         if (!request.rows[0]) throw new Error("Sync request failure transition failed.");
+        const payload = request.rows[0].payload;
+        await client.query(
+          `UPDATE control_plane.environment_config
+              SET sync_state = CASE WHEN $4::boolean THEN 'drifted' ELSE 'failed' END,
+                  updated_at = clock_timestamp()
+            WHERE scope = $1
+              AND environment = $2::control_plane.environment_scope
+              AND variable_name = ANY($3::text[])`,
+          [payload.scope, payload.target.environment, [...new Set([
+            ...applied.map((item) => item.variableName),
+            ...((payload.variables ?? []).map((item) => item.variableName)),
+          ])], reconciliationRequired],
+        );
         await client.query("COMMIT");
         open = false;
       } catch {
