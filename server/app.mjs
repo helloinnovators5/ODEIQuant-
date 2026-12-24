@@ -2707,7 +2707,8 @@ export function createAdminServer({
         if (!Array.isArray(configuredVariables)) throw new Error("Invalid configuration inventory.");
         selectedVariables = body.variableReferences.map((reference) => {
           const matches = configuredVariables.filter(
-            (variable) => variable?.secretReference === reference && variable.environment === body.environment,
+            (variable) =>
+              variable?.secretReference === reference && variable.environment === body.environment,
           );
           return matches.length === 1 ? matches[0] : null;
         });
