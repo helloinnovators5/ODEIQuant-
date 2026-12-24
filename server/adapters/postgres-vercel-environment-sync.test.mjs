@@ -40,7 +40,9 @@ function fakePool(handler) {
       calls.push({ sql, values });
       return handler(sql, values);
     },
-    release() { released = true; },
+    release() {
+      released = true;
+    },
   };
   return {
     pool: { connect: async () => client },
@@ -54,11 +56,15 @@ describe("PostgreSQL Vercel environment sync store", () => {
     const fake = fakePool((sql) => {
       if (sql.includes("SELECT request.id")) return { rows: [approvalRow] };
       if (sql.includes("SELECT variable_name, classification, secret_reference")) {
-        return { rows: [{
-          variable_name: "MARKET_DATA_KEY",
-          classification: "secret",
-          secret_reference: "vault://odei/preview/MARKET_DATA_KEY",
-        }] };
+        return {
+          rows: [
+            {
+              variable_name: "MARKET_DATA_KEY",
+              classification: "secret",
+              secret_reference: "vault://odei/preview/MARKET_DATA_KEY",
+            },
+          ],
+        };
       }
       return { rows: [{ id: requestId, payload }] };
     });
@@ -94,9 +100,7 @@ describe("PostgreSQL Vercel environment sync store", () => {
 
   it("does not claim an expired approval", async () => {
     const fake = fakePool((sql) => ({
-      rows: sql.includes("SELECT request.id")
-        ? [{ ...approvalRow, expires_at: new Date(nowMs - 1) }]
-        : [],
+      rows: sql.includes("SELECT request.id") ? [{ ...approvalRow, expires_at: new Date(nowMs - 1) }] : [],
     }));
     const store = createPostgresVercelEnvironmentSyncStore(fake.pool);
     const claim = await store.claimApprovedSyncRequest({
@@ -111,7 +115,12 @@ describe("PostgreSQL Vercel environment sync store", () => {
   it("rejects malformed payloads without claiming them", async () => {
     const fake = fakePool((sql) => ({
       rows: sql.includes("SELECT request.id")
-        ? [{ ...approvalRow, payload: { ...payload, target: { ...payload.target, environment: "production" } } }]
+        ? [
+            {
+              ...approvalRow,
+              payload: { ...payload, target: { ...payload.target, environment: "production" } },
+            },
+          ]
         : [],
     }));
     const store = createPostgresVercelEnvironmentSyncStore(fake.pool);
@@ -134,11 +143,13 @@ describe("PostgreSQL Vercel environment sync store", () => {
       requestId,
       executionId,
       completedAtMs: nowMs,
-      results: [{
-        variableName: "MARKET_DATA_KEY",
-        vercelVariableId: "vercel-var-123",
-        classification: "secret",
-      }],
+      results: [
+        {
+          variableName: "MARKET_DATA_KEY",
+          vercelVariableId: "vercel-var-123",
+          classification: "secret",
+        },
+      ],
     });
     expect(fake.calls.some((call) => call.sql.includes("state = 'completed'"))).toBe(true);
     expect(fake.calls.some((call) => call.sql.includes("SET state = 'completed'"))).toBe(true);
@@ -157,11 +168,13 @@ describe("PostgreSQL Vercel environment sync store", () => {
       executionId,
       failedAtMs: nowMs,
       errorCode: "vercel_environment_sync_failed",
-      appliedResults: [{
-        variableName: "MARKET_DATA_KEY",
-        vercelVariableId: "vercel-var-123",
-        classification: "secret",
-      }],
+      appliedResults: [
+        {
+          variableName: "MARKET_DATA_KEY",
+          vercelVariableId: "vercel-var-123",
+          classification: "secret",
+        },
+      ],
       reconciliationRequired: true,
     });
     const update = fake.calls.find((call) => call.sql.includes("SET state = CASE"));
@@ -173,15 +186,19 @@ describe("PostgreSQL Vercel environment sync store", () => {
 
   it("rejects inconsistent reconciliation metadata", async () => {
     const store = createPostgresVercelEnvironmentSyncStore({
-      connect: async () => { throw new Error("database should not be touched"); },
+      connect: async () => {
+        throw new Error("database should not be touched");
+      },
     });
-    await expect(store.failSyncRequest({
-      requestId,
-      executionId,
-      failedAtMs: nowMs,
-      errorCode: "vercel_environment_sync_failed",
-      appliedResults: [],
-      reconciliationRequired: true,
-    })).rejects.toThrow("reconciliation metadata");
+    await expect(
+      store.failSyncRequest({
+        requestId,
+        executionId,
+        failedAtMs: nowMs,
+        errorCode: "vercel_environment_sync_failed",
+        appliedResults: [],
+        reconciliationRequired: true,
+      }),
+    ).rejects.toThrow("reconciliation metadata");
   });
 });
