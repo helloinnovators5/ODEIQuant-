@@ -127,9 +127,7 @@ export function createServerRuntime({
   const configurationRegistry = pool ? createPostgresConfigurationRegistry(pool) : undefined;
   const demoDataRegistry = pool ? createPostgresDemoDataRegistry(pool) : undefined;
   const changeRequestService = pool ? createPostgresChangeRequestService(pool) : undefined;
-  const vercelEnvironmentSyncStore = pool
-    ? createPostgresVercelEnvironmentSyncStore(pool)
-    : undefined;
+  const vercelEnvironmentSyncStore = pool ? createPostgresVercelEnvironmentSyncStore(pool) : undefined;
   const sessionService = pool ? createPostgresAdminSessionService(pool) : undefined;
   const workspaceSelectionService = pool ? createPostgresAdminSessionWorkspaceService(pool) : undefined;
   const tenantWorkspaceResolver = pool ? createPostgresTenantWorkspaceResolver(pool) : undefined;
