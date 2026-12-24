@@ -25,7 +25,8 @@ function fakeCollection() {
         !existing ||
         existing.version !== scope.version ||
         (scope["order.status"] !== undefined && existing.order.status !== scope["order.status"])
-      ) return { matchedCount: 0 };
+      )
+        return { matchedCount: 0 };
       Object.assign(existing, structuredClone(update.$set));
       if (update.$addToSet) {
         for (const [field, value] of Object.entries(update.$addToSet)) {
