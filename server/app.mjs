@@ -2646,7 +2646,7 @@ export function createAdminServer({
         !["development", "preview"].includes(body.environment) ||
         !Array.isArray(body.variableReferences) ||
         body.variableReferences.length < 1 ||
-        body.variableReferences.length > 100 ||
+        body.variableReferences.length > 25 ||
         !body.variableReferences.every(
           (reference) => typeof reference === "string" && referencePattern.test(reference),
         ) ||
