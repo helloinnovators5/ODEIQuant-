@@ -19,14 +19,20 @@ function safeResults(value) {
   const names = new Set();
   return value.map((item) => {
     if (
-      !item || typeof item !== "object" || Array.isArray(item) ||
+      !item ||
+      typeof item !== "object" ||
+      Array.isArray(item) ||
       Object.keys(item).sort().join(",") !== "classification,variableName,vercelVariableId" ||
-      typeof item.variableName !== "string" || !VARIABLE_NAME.test(item.variableName) ||
+      typeof item.variableName !== "string" ||
+      !VARIABLE_NAME.test(item.variableName) ||
       names.has(item.variableName) ||
       !CLASSIFICATIONS.has(item.classification) ||
       typeof item.vercelVariableId !== "string" ||
-      item.vercelVariableId.length < 1 || item.vercelVariableId.length > 200
-    ) throw new TypeError("Sync result metadata is invalid.");
+      item.vercelVariableId.length < 1 ||
+      item.vercelVariableId.length > 200
+    ) {
+      throw new TypeError("Sync result metadata is invalid.");
+    }
     names.add(item.variableName);
     return {
       variableName: item.variableName,
@@ -127,25 +133,41 @@ export function createPostgresVercelEnvironmentSyncStore(pool, { leaseMs = 120_0
         const variables = payload?.variables;
         const names = new Set();
         if (
-          !payload || typeof payload !== "object" || Array.isArray(payload) ||
+          !payload ||
+          typeof payload !== "object" ||
+          Array.isArray(payload) ||
           Object.keys(payload).sort().join(",") !== "scope,target,variables" ||
-          typeof payload.scope !== "string" || payload.scope.length < 1 || payload.scope.length > 200 ||
-          !target || typeof target !== "object" || Array.isArray(target) ||
+          typeof payload.scope !== "string" ||
+          payload.scope.length < 1 ||
+          payload.scope.length > 200 ||
+          !target ||
+          typeof target !== "object" ||
+          Array.isArray(target) ||
           Object.keys(target).sort().join(",") !== "environment,projectId" ||
-          typeof target.projectId !== "string" || !PROJECT_ID.test(target.projectId) ||
+          typeof target.projectId !== "string" ||
+          !PROJECT_ID.test(target.projectId) ||
           !ENVIRONMENTS.has(target.environment) ||
-          request.target_reference !== ["vercel", "project", target.environment, target.projectId].join(":") ||
-          !Array.isArray(variables) || variables.length < 1 || variables.length > 50 ||
+          request.target_reference !==
+            ["vercel", "project", target.environment, target.projectId].join(":") ||
+          !Array.isArray(variables) ||
+          variables.length < 1 ||
+          variables.length > 50 ||
           variables.some((variable) => {
             if (!variable || typeof variable !== "object" || Array.isArray(variable)) return true;
-            if (Object.keys(variable).sort().join(",") !== "classification,secretReference,variableName") return true;
+            if (Object.keys(variable).sort().join(",") !== "classification,secretReference,variableName")
+              return true;
             if (
-              typeof variable.variableName !== "string" || !VARIABLE_NAME.test(variable.variableName) ||
-              names.has(variable.variableName) || !CLASSIFICATIONS.has(variable.classification) ||
+              typeof variable.variableName !== "string" ||
+              !VARIABLE_NAME.test(variable.variableName) ||
+              names.has(variable.variableName) ||
+              !CLASSIFICATIONS.has(variable.classification) ||
               ((variable.classification === "secret" || variable.classification === "confidential") &&
                 variable.variableName.startsWith("VITE_")) ||
-              typeof variable.secretReference !== "string" || !SECRET_REFERENCE.test(variable.secretReference)
-            ) return true;
+              typeof variable.secretReference !== "string" ||
+              !SECRET_REFERENCE.test(variable.secretReference)
+            ) {
+              return true;
+            }
             names.add(variable.variableName);
             return false;
           })
@@ -163,16 +185,16 @@ export function createPostgresVercelEnvironmentSyncStore(pool, { leaseMs = 120_0
               AND variable_name = ANY($3::text[])`,
           [payload.scope, target.environment, [...names]],
         );
-        const configuredByName = new Map(
-          configured.rows.map((row) => [row.variable_name, row]),
-        );
+        const configuredByName = new Map(configured.rows.map((row) => [row.variable_name, row]));
         if (
           configured.rows.length !== variables.length ||
           variables.some((variable) => {
             const stored = configuredByName.get(variable.variableName);
-            return !stored ||
+            return (
+              !stored ||
               stored.classification !== variable.classification ||
-              stored.secret_reference !== variable.secretReference;
+              stored.secret_reference !== variable.secretReference
+            );
           })
         ) {
           await client.query("COMMIT");
@@ -271,7 +293,12 @@ export function createPostgresVercelEnvironmentSyncStore(pool, { leaseMs = 120_0
             WHERE scope = $1
               AND environment = $2::control_plane.environment_scope
               AND variable_name = ANY($3::text[])`,
-          [payload.scope, payload.target.environment, applied.map((item) => item.variableName), completedAtMs],
+          [
+            payload.scope,
+            payload.target.environment,
+            applied.map((item) => item.variableName),
+            completedAtMs,
+          ],
         );
         await client.query("COMMIT");
         open = false;
@@ -284,16 +311,24 @@ export function createPostgresVercelEnvironmentSyncStore(pool, { leaseMs = 120_0
     },
 
     async failSyncRequest({
-      requestId, executionId, failedAtMs, errorCode, appliedResults = [], reconciliationRequired = false,
+      requestId,
+      executionId,
+      failedAtMs,
+      errorCode,
+      appliedResults = [],
+      reconciliationRequired = false,
     }) {
       const id = uuid(requestId, "requestId");
       const execution = uuid(executionId, "executionId");
-      if (!Number.isSafeInteger(failedAtMs) || failedAtMs < 0 ||
-          errorCode !== "vercel_environment_sync_failed") {
+      if (
+        !Number.isSafeInteger(failedAtMs) ||
+        failedAtMs < 0 ||
+        errorCode !== "vercel_environment_sync_failed"
+      ) {
         throw new TypeError("Vercel sync failure metadata is invalid.");
       }
       const applied = safeResults(appliedResults);
-      if (reconciliationRequired !== (applied.length > 0)) {
+      if (reconciliationRequired !== applied.length > 0) {
         throw new TypeError("Vercel sync reconciliation metadata is inconsistent.");
       }
       let client;
@@ -330,10 +365,17 @@ export function createPostgresVercelEnvironmentSyncStore(pool, { leaseMs = 120_0
             WHERE scope = $1
               AND environment = $2::control_plane.environment_scope
               AND variable_name = ANY($3::text[])`,
-          [payload.scope, payload.target.environment, [...new Set([
-            ...applied.map((item) => item.variableName),
-            ...((payload.variables ?? []).map((item) => item.variableName)),
-          ])], reconciliationRequired],
+          [
+            payload.scope,
+            payload.target.environment,
+            [
+              ...new Set([
+                ...applied.map((item) => item.variableName),
+                ...(payload.variables ?? []).map((item) => item.variableName),
+              ]),
+            ],
+            reconciliationRequired,
+          ],
         );
         await client.query("COMMIT");
         open = false;
