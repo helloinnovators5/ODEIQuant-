@@ -2745,7 +2745,8 @@ export function createAdminServer({
           {
             error: {
               code: "CONFIGURATION_REFERENCE_INVALID",
-              message: "Every selected reference must resolve to one variable in the requested environment and scope.",
+              message:
+                "Every selected reference must resolve to one variable in the requested environment and scope.",
             },
           },
           requestId,
