@@ -339,16 +339,21 @@ export function createPostgresVercelEnvironmentSyncStore(pool, { leaseMs = 120_0
         open = true;
         const updated = await client.query(
           `UPDATE control_plane.vercel_environment_sync_executions
-              SET state = CASE WHEN $5::boolean THEN 'partial' ELSE 'failed' END,
+              SET state = CASE
+                    WHEN reconciliation_required OR $5::boolean THEN 'partial'
+                    ELSE 'failed'
+                  END,
                   applied_results = applied_results || $3::jsonb,
-                  error_code = $4, reconciliation_required = $5,
+                  error_code = $4,
+                  reconciliation_required = reconciliation_required OR $5::boolean,
                   lease_expires_at = NULL, completed_at = to_timestamp($6 / 1000.0),
                   updated_at = clock_timestamp()
             WHERE request_id = $1 AND execution_id = $2 AND state = 'running'
-            RETURNING request_id`,
+            RETURNING reconciliation_required`,
           [id, execution, JSON.stringify(applied), errorCode, reconciliationRequired, failedAtMs],
         );
         if (!updated.rows[0]) throw new Error("Sync execution lease is no longer owned.");
+        const needsReconciliation = updated.rows[0].reconciliation_required === true;
         const request = await client.query(
           `UPDATE control_plane.change_requests
               SET state = 'failed', updated_at = clock_timestamp()
@@ -374,7 +379,7 @@ export function createPostgresVercelEnvironmentSyncStore(pool, { leaseMs = 120_0
                 ...(payload.variables ?? []).map((item) => item.variableName),
               ]),
             ],
-            reconciliationRequired,
+            needsReconciliation,
           ],
         );
         await client.query("COMMIT");
