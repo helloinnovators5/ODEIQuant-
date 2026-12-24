@@ -779,13 +779,15 @@ describe("administrative HTTP foundation", () => {
       sessionSecurity: { verifyMutationCsrf },
       changeRequestService: { createRequest },
       configurationRegistry: {
-        getVariables: async () => [{
-          name: "MARKET_DATA_KEY",
-          classification: "secret",
-          scope: "odei-preview",
-          environment: "preview",
-          secretReference: "secret://odei/preview/api-key",
-        }],
+        getVariables: async () => [
+          {
+            name: "MARKET_DATA_KEY",
+            classification: "secret",
+            scope: "odei-preview",
+            environment: "preview",
+            secretReference: "secret://odei/preview/api-key",
+          },
+        ],
       },
       allowedVercelTargets: ["prj_odeiquant_preview"],
     });
@@ -826,11 +828,13 @@ describe("administrative HTTP foundation", () => {
             projectId: "prj_odeiquant_preview",
             environment: "preview",
           },
-          variables: [{
-            variableName: "MARKET_DATA_KEY",
-            classification: "secret",
-            secretReference: "secret://odei/preview/api-key",
-          }],
+          variables: [
+            {
+              variableName: "MARKET_DATA_KEY",
+              classification: "secret",
+              secretReference: "secret://odei/preview/api-key",
+            },
+          ],
         },
       }),
     );
