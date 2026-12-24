@@ -7,6 +7,7 @@ import { createOidcBearerAuthenticator } from "./adapters/oidc-authentication.mj
 import { createPostgresConfigurationRegistry } from "./adapters/postgres-configuration.mjs";
 import { createPostgresDemoDataRegistry } from "./adapters/postgres-demo-data.mjs";
 import { createPostgresChangeRequestService } from "./adapters/postgres-change-requests.mjs";
+import { createPostgresVercelEnvironmentSyncStore } from "./adapters/postgres-vercel-environment-sync.mjs";
 import { createPostgresAdminSessionService } from "./adapters/postgres-admin-sessions.mjs";
 import { createPostgresAdminSessionWorkspaceService } from "./adapters/postgres-admin-session-workspaces.mjs";
 import { createAdminSessionBootstrap } from "./adapters/admin-session-bootstrap.mjs";
@@ -126,6 +127,7 @@ export function createServerRuntime({
   const configurationRegistry = pool ? createPostgresConfigurationRegistry(pool) : undefined;
   const demoDataRegistry = pool ? createPostgresDemoDataRegistry(pool) : undefined;
   const changeRequestService = pool ? createPostgresChangeRequestService(pool) : undefined;
+  const vercelEnvironmentSyncStore = pool ? createPostgresVercelEnvironmentSyncStore(pool) : undefined;
   const sessionService = pool ? createPostgresAdminSessionService(pool) : undefined;
   const workspaceSelectionService = pool ? createPostgresAdminSessionWorkspaceService(pool) : undefined;
   const tenantWorkspaceResolver = pool ? createPostgresTenantWorkspaceResolver(pool) : undefined;
@@ -324,6 +326,7 @@ export function createServerRuntime({
     sessionBootstrap,
     sessionSecurity,
     oidcLogin: resolvedOidcLogin,
+    vercelEnvironmentSyncStore,
     workspaceSelectionService,
     tenantWorkspaceResolver,
     mongoRuntime: mongoRuntimePromise,

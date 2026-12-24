@@ -237,8 +237,8 @@ describe("PostgreSQL change request service", () => {
             {
               id: requestId,
               requester_id: requesterId,
-              operation: baseInput.operation,
-              target_reference: baseInput.targetReference,
+              operation: "admin.settings.review",
+              target_reference: "admin:settings:review",
               request_fingerprint: fingerprint,
               state: "awaiting-approval",
             },
@@ -271,6 +271,105 @@ describe("PostgreSQL change request service", () => {
     expect(fake.calls.some((call) => call.sql.includes("INSERT INTO control_plane.audit_events"))).toBe(true);
     expect(fake.calls.at(-1).sql).toBe("COMMIT");
     expect(fake.wasReleased()).toBe(true);
+  });
+
+  it("stores a short-lived, scoped approval for a validated Vercel sync request", async () => {
+    const payload = {
+      scope: "odei-preview",
+      target: { projectId: "prj_odei_preview", environment: "preview" },
+      variables: [
+        {
+          variableName: "MARKET_DATA_KEY",
+          classification: "secret",
+          secretReference: "vault://odei/preview/MARKET_DATA_KEY",
+        },
+      ],
+    };
+    const fake = fakePool((sql, values) => {
+      if (sql.includes("FROM control_plane.change_requests") && sql.includes("FOR UPDATE")) {
+        return {
+          rows: [
+            {
+              id: requestId,
+              requester_id: requesterId,
+              operation: "environment_variable.sync",
+              target_reference: "vercel:project:preview:prj_odei_preview",
+              request_fingerprint: fingerprint,
+              state: "awaiting-approval",
+              payload,
+            },
+          ],
+        };
+      }
+      if (sql.includes("INSERT INTO control_plane.approvals")) {
+        expect(sql).toContain("scope, expires_at");
+        expect(values[6]).toBe("admin:configuration:sync");
+        expect(values[7]).toBeInstanceOf(Date);
+        expect(values[7].getTime()).toBeGreaterThan(Date.now());
+        return { rows: [{ decided_at: new Date() }] };
+      }
+      if (sql.startsWith("SELECT state FROM control_plane.change_requests")) {
+        return { rows: [{ state: "approved" }] };
+      }
+      if (sql.includes("INSERT INTO control_plane.audit_events")) {
+        return { rows: [{ id: values[0], occurred_at: new Date() }] };
+      }
+      return { rows: [{ id: approverId }] };
+    });
+    const service = createPostgresChangeRequestService(fake.pool);
+    const result = await service.decideRequest({
+      changeRequestId: requestId,
+      approverId,
+      decision: "approved",
+      reason: "Approved the scoped preview environment sync.",
+    });
+    expect(result.state).toBe("approved");
+    const insert = fake.calls.find((call) => call.sql.includes("INSERT INTO control_plane.approvals"));
+    expect(insert.values[6]).toBe("admin:configuration:sync");
+    expect(insert.values[7]).toBeInstanceOf(Date);
+  });
+
+  it("rejects production or malformed Vercel sync requests before recording approval", async () => {
+    const payload = {
+      scope: "odei-production",
+      target: { projectId: "prj_odei_production", environment: "production" },
+      variables: [
+        {
+          variableName: "MARKET_DATA_KEY",
+          classification: "secret",
+          secretReference: "vault://odei/production/MARKET_DATA_KEY",
+        },
+      ],
+    };
+    const fake = fakePool((sql) => {
+      if (sql.includes("FROM control_plane.change_requests") && sql.includes("FOR UPDATE")) {
+        return {
+          rows: [
+            {
+              id: requestId,
+              requester_id: requesterId,
+              operation: "environment_variable.sync",
+              target_reference: "vercel:project:production:prj_odei_production",
+              request_fingerprint: fingerprint,
+              state: "awaiting-approval",
+              payload,
+            },
+          ],
+        };
+      }
+      return { rows: [{ id: approverId }] };
+    });
+    const service = createPostgresChangeRequestService(fake.pool);
+    await expect(
+      service.decideRequest({
+        changeRequestId: requestId,
+        approverId,
+        decision: "approved",
+        reason: "Attempted to approve a production sync request.",
+      }),
+    ).rejects.toThrow("decision failed");
+    expect(fake.calls.some((call) => call.sql.includes("INSERT INTO control_plane.approvals"))).toBe(false);
+    expect(fake.calls.at(-1).sql).toBe("ROLLBACK");
   });
 
   it("applies an approved environment-variable metadata change in the same transaction", async () => {

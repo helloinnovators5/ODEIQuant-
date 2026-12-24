@@ -2646,7 +2646,7 @@ export function createAdminServer({
         !["development", "preview"].includes(body.environment) ||
         !Array.isArray(body.variableReferences) ||
         body.variableReferences.length < 1 ||
-        body.variableReferences.length > 100 ||
+        body.variableReferences.length > 25 ||
         !body.variableReferences.every(
           (reference) => typeof reference === "string" && referencePattern.test(reference),
         ) ||
@@ -2686,6 +2686,74 @@ export function createAdminServer({
         return;
       }
 
+      if (typeof configurationRegistry?.getVariables !== "function") {
+        sendJson(
+          response,
+          503,
+          {
+            error: {
+              code: "CONFIGURATION_UNAVAILABLE",
+              message: "Authoritative environment metadata is unavailable.",
+            },
+          },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+      let selectedVariables;
+      try {
+        const configuredVariables = await configurationRegistry.getVariables();
+        if (!Array.isArray(configuredVariables)) throw new Error("Invalid configuration inventory.");
+        selectedVariables = body.variableReferences.map((reference) => {
+          const matches = configuredVariables.filter(
+            (variable) =>
+              variable?.secretReference === reference && variable.environment === body.environment,
+          );
+          return matches.length === 1 ? matches[0] : null;
+        });
+      } catch {
+        sendJson(
+          response,
+          503,
+          {
+            error: {
+              code: "CONFIGURATION_UNAVAILABLE",
+              message: "Authoritative environment metadata could not be verified.",
+            },
+          },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+      const selectedScope = selectedVariables[0]?.scope;
+      if (
+        selectedVariables.some(
+          (variable) =>
+            !variable ||
+            typeof variable.name !== "string" ||
+            typeof variable.classification !== "string" ||
+            typeof variable.secretReference !== "string" ||
+            variable.scope !== selectedScope,
+        )
+      ) {
+        sendJson(
+          response,
+          400,
+          {
+            error: {
+              code: "CONFIGURATION_REFERENCE_INVALID",
+              message:
+                "Every selected reference must resolve to one variable in the requested environment and scope.",
+            },
+          },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+
       const idempotencyKey = request.headers["idempotency-key"];
       if (typeof idempotencyKey !== "string") {
         sendJson(
@@ -2702,12 +2770,19 @@ export function createAdminServer({
           requesterId: principal.adminUserId,
           idempotencyKey,
           operation: "environment_variable.sync",
-          targetReference: `vercel:project:${body.targetId}:${body.environment}`,
+          targetReference: `vercel:project:${body.environment}:${body.targetId}`,
           changeReason: body.changeReason,
           payload: {
-            targetId: body.targetId,
-            environment: body.environment,
-            variableReferences: body.variableReferences,
+            scope: selectedScope,
+            target: {
+              projectId: body.targetId,
+              environment: body.environment,
+            },
+            variables: selectedVariables.map((variable) => ({
+              variableName: variable.name,
+              classification: variable.classification,
+              secretReference: variable.secretReference,
+            })),
           },
           requestId,
         });

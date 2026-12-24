@@ -361,11 +361,65 @@ export function createPostgresChangeRequestService(pool) {
         }
         await requireActiveAdmin(client, approverId, "Approver");
 
+        let approvalScope = null;
+        let approvalExpiresAt = null;
+        if (input.decision === "approved" && request.operation === "environment_variable.sync") {
+          const payload =
+            request.payload && typeof request.payload === "object" && !Array.isArray(request.payload)
+              ? request.payload
+              : null;
+          const target = payload?.target;
+          const variables = payload?.variables;
+          const variableNames = new Set();
+          if (
+            !payload ||
+            Object.keys(payload).sort().join(",") !== "scope,target,variables" ||
+            typeof payload.scope !== "string" ||
+            payload.scope.trim().length < 1 ||
+            payload.scope.length > 200 ||
+            !target ||
+            typeof target !== "object" ||
+            Array.isArray(target) ||
+            Object.keys(target).sort().join(",") !== "environment,projectId" ||
+            typeof target.projectId !== "string" ||
+            !/^[A-Za-z0-9_-]{1,160}$/.test(target.projectId) ||
+            !["development", "preview"].includes(target.environment) ||
+            request.target_reference !==
+              ["vercel", "project", target.environment, target.projectId].join(":") ||
+            !Array.isArray(variables) ||
+            variables.length < 1 ||
+            variables.length > 50 ||
+            variables.some((variable) => {
+              if (!variable || typeof variable !== "object" || Array.isArray(variable)) return true;
+              if (Object.keys(variable).sort().join(",") !== "classification,secretReference,variableName") {
+                return true;
+              }
+              if (
+                typeof variable.variableName !== "string" ||
+                !/^[A-Z][A-Z0-9_]{1,127}$/.test(variable.variableName) ||
+                variableNames.has(variable.variableName) ||
+                !["public", "internal", "confidential", "secret"].includes(variable.classification) ||
+                ((variable.classification === "secret" || variable.classification === "confidential") &&
+                  variable.variableName.startsWith("VITE_")) ||
+                typeof variable.secretReference !== "string" ||
+                !/^(secret|kms|vault):\/\/[A-Za-z0-9][A-Za-z0-9._:/-]{0,449}$/.test(variable.secretReference)
+              )
+                return true;
+              variableNames.add(variable.variableName);
+              return false;
+            })
+          ) {
+            throw new Error("Approved Vercel sync payload is invalid.");
+          }
+          approvalScope = "admin:configuration:sync";
+          approvalExpiresAt = new Date(Date.now() + 15 * 60 * 1000);
+        }
+
         const approvalId = randomUUID();
         const approvalResult = await client.query(
           `INSERT INTO control_plane.approvals
-             (id, change_request_id, approver_id, request_fingerprint, decision, reason)
-           VALUES ($1, $2, $3, $4, $5, $6)
+             (id, change_request_id, approver_id, request_fingerprint, decision, reason, scope, expires_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
            RETURNING decided_at`,
           [
             approvalId,
@@ -374,6 +428,8 @@ export function createPostgresChangeRequestService(pool) {
             request.request_fingerprint,
             input.decision,
             input.reason.trim(),
+            approvalScope,
+            approvalExpiresAt,
           ],
         );
 
