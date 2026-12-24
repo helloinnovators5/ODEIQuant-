@@ -183,6 +183,7 @@ export function createVercelEnvironmentSyncWorker({
       }
 
       let normalized;
+      const appliedResults = [];
       try {
         normalized = validateClaim(claim, { allowedProjectIds: allowlist, nowMs });
         await audit({
@@ -207,7 +208,6 @@ export function createVercelEnvironmentSyncWorker({
           resolvedVariables.push({ variable, value });
         }
 
-        const results = [];
         for (const { variable, value } of resolvedVariables) {
           const result = await vercelClient.upsertEnvironmentVariable({
             projectId: normalized.projectId,
@@ -223,7 +223,7 @@ export function createVercelEnvironmentSyncWorker({
           if (typeof result.id !== "string" || result.id.trim() === "") {
             throw new Error("Vercel did not confirm the environment-variable mutation.");
           }
-          results.push(
+          appliedResults.push(
             Object.freeze({
               variableName: variable.variableName,
               vercelVariableId: result.id,
@@ -236,7 +236,7 @@ export function createVercelEnvironmentSyncWorker({
           requestId: normalized.requestId,
           executionId: normalized.executionId,
           completedAtMs: clock(),
-          results,
+          results: appliedResults,
         });
         await audit({
           action: "admin.vercel_environment_sync.completed",
@@ -244,8 +244,8 @@ export function createVercelEnvironmentSyncWorker({
           executionId: normalized.executionId,
           projectId: normalized.projectId,
           environment: normalized.environment,
-          variableCount: results.length,
-          variableNames: results.map((item) => item.variableName),
+          variableCount: appliedResults.length,
+          variableNames: appliedResults.map((item) => item.variableName),
         });
         return Object.freeze({
           status: "completed",
@@ -253,7 +253,7 @@ export function createVercelEnvironmentSyncWorker({
           executionId: normalized.executionId,
           projectId: normalized.projectId,
           environment: normalized.environment,
-          results: Object.freeze(results),
+          results: Object.freeze([...appliedResults]),
         });
       } catch {
         const requestIdForFailure = normalized?.requestId ?? id;
@@ -264,6 +264,8 @@ export function createVercelEnvironmentSyncWorker({
             executionId: executionIdForFailure,
             failedAtMs: clock(),
             errorCode: "vercel_environment_sync_failed",
+            appliedResults: Object.freeze([...appliedResults]),
+            reconciliationRequired: appliedResults.length > 0,
           });
         } catch {
           throw new Error("Vercel sync failed and durable failure state could not be recorded.");
@@ -274,15 +276,19 @@ export function createVercelEnvironmentSyncWorker({
             requestId: requestIdForFailure,
             executionId: executionIdForFailure,
             errorCode: "vercel_environment_sync_failed",
+            appliedVariableNames: appliedResults.map((item) => item.variableName),
+            reconciliationRequired: appliedResults.length > 0,
           });
         } catch {
           // The durable request failure state remains authoritative.
         }
         return Object.freeze({
-          status: "failed",
+          status: appliedResults.length > 0 ? "partial" : "failed",
           requestId: requestIdForFailure,
           executionId: executionIdForFailure,
           errorCode: "vercel_environment_sync_failed",
+          appliedVariableNames: Object.freeze(appliedResults.map((item) => item.variableName)),
+          reconciliationRequired: appliedResults.length > 0,
         });
       }
     },
