@@ -778,6 +778,15 @@ describe("administrative HTTP foundation", () => {
       authorize,
       sessionSecurity: { verifyMutationCsrf },
       changeRequestService: { createRequest },
+      configurationRegistry: {
+        getVariables: async () => [{
+          name: "MARKET_DATA_KEY",
+          classification: "secret",
+          scope: "odei-preview",
+          environment: "preview",
+          secretReference: "secret://odei/preview/api-key",
+        }],
+      },
       allowedVercelTargets: ["prj_odeiquant_preview"],
     });
     const response = await fetch(`${baseUrl}/v1/admin/configuration/sync-requests`, {
@@ -810,11 +819,18 @@ describe("administrative HTTP foundation", () => {
       expect.objectContaining({
         requesterId: "00000000-0000-4000-8000-000000000072",
         operation: "environment_variable.sync",
-        targetReference: "vercel:project:prj_odeiquant_preview:preview",
+        targetReference: "vercel:project:preview:prj_odeiquant_preview",
         payload: {
-          targetId: "prj_odeiquant_preview",
-          environment: "preview",
-          variableReferences: ["secret://odei/preview/api-key"],
+          scope: "odei-preview",
+          target: {
+            projectId: "prj_odeiquant_preview",
+            environment: "preview",
+          },
+          variables: [{
+            variableName: "MARKET_DATA_KEY",
+            classification: "secret",
+            secretReference: "secret://odei/preview/api-key",
+          }],
         },
       }),
     );
