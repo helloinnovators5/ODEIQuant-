@@ -413,7 +413,7 @@ describe("server runtime wiring", () => {
     expect(await runtime.ledger).toBe(mongo.ledger);
     expect(await runtime.settlements).toBe(mongo.settlements);
     expect(runtime.postSettledSettlementToLedger).toEqual(expect.any(Function));
-    expect(collections.has("execution_idempotency")).toBe(true);
+    expect(collections.has("execution_idempotency_v2")).toBe(true);
     expect(collections.has("research_experiments")).toBe(true);
     expect(collections.has("webhook_replay")).toBe(true);
     expect(collections.has("simulated_orders")).toBe(true);
