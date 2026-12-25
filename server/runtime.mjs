@@ -17,7 +17,10 @@ import { attachCoreRequestContext } from "./modules/core-context.mjs";
 import { createMongoRuntime } from "./adapters/mongodb-runtime.mjs";
 import { createWebhookIngress } from "./modules/webhook-ingress.mjs";
 import { executePaperWorkflow } from "./modules/execution-workflow.mjs";
-import { postSettledSettlementToLedger } from "./modules/settlement-ledger-posting.mjs";
+import {
+  postSettledSettlementToLedger,
+  reconcileSettledLedgerPostings,
+} from "./modules/settlement-ledger-posting.mjs";
 
 export function parseAllowedVercelTargets(value = "") {
   if (typeof value !== "string") {
@@ -351,6 +354,16 @@ export function createServerRuntime({
       ? async (input) => {
           const mongo = await mongoRuntimePromise;
           return postSettledSettlementToLedger(input, {
+            settlementStore: mongo.settlements,
+            ledgerStore: mongo.ledger,
+          });
+        }
+      : null,
+    reconcileSettledLedgerPostings: mongoRuntimePromise
+      ? async (input) => {
+          const mongo = await mongoRuntimePromise;
+          return reconcileSettledLedgerPostings({
+            ...input,
             settlementStore: mongo.settlements,
             ledgerStore: mongo.ledger,
           });
