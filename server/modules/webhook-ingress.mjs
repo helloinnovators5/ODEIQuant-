@@ -8,13 +8,7 @@ const EVENT_ID = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,199}$/;
  * Durable inbox mode acknowledges only after the verified event is persisted;
  * workers dispatch it later with a stable downstream idempotency key.
  */
-export function createWebhookIngress({
-  providerId,
-  verifyRequest,
-  replayGuard,
-  inbox,
-  dispatch,
-} = {}) {
+export function createWebhookIngress({ providerId, verifyRequest, replayGuard, inbox, dispatch } = {}) {
   if (typeof providerId !== "string" || !PROVIDER_ID.test(providerId)) {
     throw new TypeError("A valid normalized providerId is required.");
   }
@@ -88,11 +82,13 @@ export function createWebhookIngress({
       }
 
       try {
-        await dispatch(Object.freeze({
-          providerId,
-          eventId: verification.eventId,
-          payload: verification.payload,
-        }));
+        await dispatch(
+          Object.freeze({
+            providerId,
+            eventId: verification.eventId,
+            payload: verification.payload,
+          }),
+        );
       } catch {
         // Legacy mode remains fail-closed; durable inbox mode is preferred.
         return Object.freeze({ accepted: false, status: 503, reason: "dispatch_failed" });
