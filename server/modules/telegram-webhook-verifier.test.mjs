@@ -1,0 +1,72 @@
+import { describe, expect, it } from "vitest";
+import { createTelegramWebhookVerifier } from "./telegram-webhook-verifier.mjs";
+
+const SECRET = "a_valid_telegram_webhook_secret_123";
+
+function request(update = { update_id: 42, message: { text: "/start" } }, token = SECRET) {
+  return {
+    headers: { "x-telegram-bot-api-secret-token": token },
+    rawBody: Buffer.from(JSON.stringify(update)),
+  };
+}
+
+describe("Telegram Bot API webhook verifier", () => {
+  it("validates the secret header and derives a stable update identity", async () => {
+    const verifier = createTelegramWebhookVerifier({ secretToken: SECRET });
+    await expect(verifier.verifyRequest(request())).resolves.toEqual({
+      verified: true,
+      eventId: "update:42",
+      payload: { update_id: 42, message: { text: "/start" } },
+    });
+  });
+
+  it("rejects missing, malformed and incorrect secret headers", async () => {
+    const verifier = createTelegramWebhookVerifier({ secretToken: SECRET });
+    await expect(verifier.verifyRequest({ headers: {}, rawBody: "{}" })).resolves.toEqual({
+      verified: false,
+    });
+    await expect(verifier.verifyRequest(request(undefined, "wrong_secret"))).resolves.toEqual({
+      verified: false,
+    });
+    await expect(
+      verifier.verifyRequest({
+        headers: { "x-telegram-bot-api-secret-token": ["not-a-token"] },
+        rawBody: "{}",
+      }),
+    ).resolves.toEqual({ verified: false });
+  });
+
+  it("rejects invalid UTF-8, invalid JSON and updates without a safe update_id", async () => {
+    const verifier = createTelegramWebhookVerifier({ secretToken: SECRET });
+    const headers = { "x-telegram-bot-api-secret-token": SECRET };
+    await expect(verifier.verifyRequest({ headers, rawBody: Buffer.from([0xff]) })).resolves.toEqual({
+      verified: false,
+    });
+    await expect(verifier.verifyRequest({ headers, rawBody: "not-json" })).resolves.toEqual({
+      verified: false,
+    });
+    await expect(verifier.verifyRequest({ headers, rawBody: JSON.stringify({ message: {} }) })).resolves.toEqual({
+      verified: false,
+    });
+    await expect(
+      verifier.verifyRequest({ headers, rawBody: JSON.stringify({ update_id: Number.MAX_SAFE_INTEGER + 1 }) }),
+    ).resolves.toEqual({ verified: false });
+  });
+
+  it("rejects empty and oversized bodies before parsing", async () => {
+    const verifier = createTelegramWebhookVerifier({ secretToken: SECRET, maximumBytes: 16 });
+    const headers = { "x-telegram-bot-api-secret-token": SECRET };
+    await expect(verifier.verifyRequest({ headers, rawBody: "" })).resolves.toEqual({ verified: false });
+    await expect(verifier.verifyRequest({ headers, rawBody: "x".repeat(17) })).resolves.toEqual({
+      verified: false,
+    });
+  });
+
+  it("validates configuration and caps body size", () => {
+    expect(() => createTelegramWebhookVerifier()).toThrow(/secret token/);
+    expect(() => createTelegramWebhookVerifier({ secretToken: "bad token" })).toThrow(/secret token/);
+    expect(() =>
+      createTelegramWebhookVerifier({ secretToken: SECRET, maximumBytes: 1_048_577 }),
+    ).toThrow(/maximumBytes/);
+  });
+});
