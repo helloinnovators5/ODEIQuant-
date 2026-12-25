@@ -207,6 +207,45 @@ export async function executePaperWorkflow({
   }
   if (reservation.status === "replay") {
     const existingOrder = orderStore ? await orderStore.get({ tenantId, workspaceId, orderId }) : null;
+    // A durable idempotency reservation can survive a process crash before the
+    // order write. Never report a successful replay when its order is missing.
+    if (orderStore && !existingOrder) {
+      return Object.freeze({
+        outcome: "recovery_required",
+        intent: intentResult.intent,
+        risk: initialRisk,
+        order: null,
+        portfolio,
+        fill: null,
+        liveExecutionAllowed: false,
+        recoveryReason: "durable_order_missing_after_idempotency_reservation",
+        reasons: Object.freeze(["durable_order_missing"]),
+      });
+    }
+    // An in-flight durable order needs reconciliation before another attempt.
+    // A filled order also needs its portfolio projection reconciled because the
+    // virtual portfolio is not persisted by this workflow's order store.
+    if (
+      orderStore &&
+      existingOrder &&
+      (existingOrder.status === "filled" ||
+        !["rejected", "cancelled", "expired", "failed"].includes(existingOrder.status))
+    ) {
+      return Object.freeze({
+        outcome: "recovery_required",
+        intent: intentResult.intent,
+        risk: initialRisk,
+        order: existingOrder,
+        portfolio,
+        fill: null,
+        liveExecutionAllowed: false,
+        recoveryReason:
+          existingOrder.status === "filled"
+            ? "filled_order_requires_portfolio_reconciliation"
+            : "durable_order_requires_lifecycle_reconciliation",
+        reasons: Object.freeze(["reconciliation_required"]),
+      });
+    }
     return Object.freeze({
       outcome: "idempotent_replay",
       intent: intentResult.intent,
