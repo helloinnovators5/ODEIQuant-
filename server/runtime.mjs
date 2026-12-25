@@ -16,6 +16,7 @@ import { createPostgresTenantWorkspaceResolver } from "./adapters/postgres-tenan
 import { attachCoreRequestContext } from "./modules/core-context.mjs";
 import { createMongoRuntime } from "./adapters/mongodb-runtime.mjs";
 import { createWebhookIngress } from "./modules/webhook-ingress.mjs";
+import { createWebhookInboxWorker } from "./modules/webhook-inbox-worker.mjs";
 import { executePaperWorkflow } from "./modules/execution-workflow.mjs";
 import {
   postSettledSettlementToLedger,
@@ -299,8 +300,7 @@ export function createServerRuntime({
           const ingress = createWebhookIngress({
             providerId,
             verifyRequest,
-            replayGuard: mongo.webhookReplay,
-            dispatch,
+            inbox: mongo.webhookInbox,
           });
           return ingress.receive({ headers, rawBody });
         },
@@ -337,6 +337,17 @@ export function createServerRuntime({
       ? mongoRuntimePromise.then((mongo) => mongo.coreDomainEvents)
       : null,
     webhookReplay: mongoRuntimePromise ? mongoRuntimePromise.then((mongo) => mongo.webhookReplay) : null,
+    webhookInbox: mongoRuntimePromise ? mongoRuntimePromise.then((mongo) => mongo.webhookInbox) : null,
+    processWebhookInboxOnce: mongoRuntimePromise
+      ? async ({ workerId, leaseId, nowMs } = {}) => {
+          const mongo = await mongoRuntimePromise;
+          const worker = createWebhookInboxWorker({
+            inbox: mongo.webhookInbox,
+            dispatchers: Object.fromEntries(webhookProviders.map(({ providerId, dispatch }) => [providerId, dispatch])),
+          });
+          return worker.processOnce({ workerId, leaseId, ...(nowMs === undefined ? {} : { nowMs }) });
+        }
+      : null,
     executionIdempotency: mongoRuntimePromise
       ? mongoRuntimePromise.then((mongo) => mongo.executionIdempotency)
       : null,
