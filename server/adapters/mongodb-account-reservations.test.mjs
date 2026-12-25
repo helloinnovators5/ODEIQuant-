@@ -219,6 +219,21 @@ describe("MongoDB account-wide OQ-15/OQ-18 entry reservations", () => {
     });
   });
 
+  it("releases capacity even after the account is disabled", async () => {
+    const h = makeHarness();
+    await h.store.reserveEntry(input);
+    h.account.status = "disabled";
+    const result = await h.store.release({
+      ...scope,
+      reservationId: input.reservationId,
+      expectedAccountVersion: 8,
+      now,
+    });
+    expect(result.status).toBe("released");
+    expect(h.account.reservedCashMinor).toBe(0);
+    expect(h.account.reservedExposureMinor).toBe(0);
+  });
+
   it("does not commit an expired reservation or accept an expired deadline", async () => {
     const h = makeHarness();
     await h.store.reserveEntry(input);
