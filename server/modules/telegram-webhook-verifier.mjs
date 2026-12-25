@@ -27,10 +27,7 @@ export function createTelegramWebhookVerifier({ secretToken, maximumBytes = MAX_
       const suppliedToken = headers["x-telegram-bot-api-secret-token"];
       if (typeof suppliedToken !== "string") return Object.freeze({ verified: false });
       const suppliedBytes = Buffer.from(suppliedToken, "utf8");
-      if (
-        suppliedBytes.length !== expectedToken.length ||
-        !timingSafeEqual(suppliedBytes, expectedToken)
-      ) {
+      if (suppliedBytes.length !== expectedToken.length || !timingSafeEqual(suppliedBytes, expectedToken)) {
         return Object.freeze({ verified: false });
       }
 
