@@ -56,7 +56,12 @@ export async function executePaperWorkflow({
   requireObject(riskPolicy, "A complete OQ-18 risk policy");
   requireObject(portfolio, "An OQ-14 virtual portfolio");
   requireAdapter(idempotencyStore, "reserve", "The idempotency store");
-  if (typeof accountId !== "string" || accountId.length < 1 || accountId.length > 64 || accountId.trim() !== accountId) {
+  if (
+    typeof accountId !== "string" ||
+    accountId.length < 1 ||
+    accountId.length > 64 ||
+    accountId.trim() !== accountId
+  ) {
     throw new TypeError("A bounded accountId is required for account-scoped execution idempotency.");
   }
   if (orderStore !== undefined) {
