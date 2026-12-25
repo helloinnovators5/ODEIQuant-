@@ -907,3 +907,15 @@ This section supersedes earlier notes in this file that describe PR #322 as open
 - **PQC/Solana (#313):** cryptographic inventory and transaction-v2 compatibility testing remain outstanding.
 - **Governance (#318):** required branch protection/status checks remain an open repository-level control.
 
+
+
+## OQ-19/OQ-20 settlement-to-ledger recovery work — 25 December 2026
+
+- Added a durable `ledgerPosting` marker to the MongoDB settlement aggregate. A settled record can now be marked with its deterministic SHA-256 journal entry ID, with idempotent replay and conflicting-entry detection.
+- Added a bounded `listSettledUnposted` query scoped by tenant and workspace so a worker can discover settled records whose ledger marker is not yet present.
+- Updated the settlement-to-ledger posting boundary to persist the marker after either a new ledger entry or an identical ledger replay. If the ledger write succeeds but marker persistence fails, the operation returns a retry-required error; the next reconciliation pass replays the deterministic ledger identity and then marks the settlement.
+- Added `reconcileSettledLedgerPostings` and exposed it through the MongoDB-backed server runtime. Account mapping remains an explicit injected resolver; no debit/credit mapping is guessed.
+- Added adapter, posting and runtime tests for pending-settlement discovery, marker idempotency, conflict handling, replay recovery and MongoDB-disabled fail-closed behavior.
+- This is a durable polling/recovery pattern, not a multi-document atomic outbox transaction. A scheduled worker, replica-set/crash integration tests, provider-statement reconciliation, fills/fees/funding mappings and operational exception handling remain outstanding.
+- Work is on branch `feat/oq19-oq20-settlement-ledger-reconciliation`; exact-head CI must pass before merge. It does not establish custody, payment-rail operation or regulatory authorization.
+

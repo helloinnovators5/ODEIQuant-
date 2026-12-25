@@ -99,6 +99,7 @@ describe("server runtime wiring", () => {
     expect(runtime.sessionBootstrap).toBeDefined();
     expect(runtime.vercelEnvironmentSyncStore).toBeDefined();
     expect(runtime.postSettledSettlementToLedger).toBeNull();
+    expect(runtime.reconcileSettledLedgerPostings).toBeNull();
     // Cookie sessions require an explicit trusted-origin policy. The database
     // adapter may be present without enabling browser-cookie authentication.
     expect(runtime.sessionSecurity).toBeUndefined();

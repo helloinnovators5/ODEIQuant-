@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-import { postSettledSettlementToLedger } from "./settlement-ledger-posting.mjs";
+import {
+  postSettledSettlementToLedger,
+  reconcileSettledLedgerPostings,
+} from "./settlement-ledger-posting.mjs";
 
 const scope = {
   tenantId: "00000000-0000-4000-8000-000000000201",
@@ -28,7 +31,11 @@ const settled = {
 function stores(settlement = settled, status = "created") {
   const entry = { entryId: "e".repeat(64) };
   return {
-    settlementStore: { get: vi.fn(async () => settlement) },
+    settlementStore: {
+      get: vi.fn(async () => settlement),
+      markLedgerPosted: vi.fn(async () => ({ status: "marked" })),
+      listSettledUnposted: vi.fn(async () => (settlement ? [settlement] : [])),
+    },
     ledgerStore: { create: vi.fn(async () => ({ status, entry })) },
   };
 }
@@ -39,6 +46,10 @@ describe("OQ-20 settlement to OQ-19 ledger posting", () => {
     const result = await postSettledSettlementToLedger(request, dependencies);
     expect(result.status).toBe("posted");
     expect(dependencies.settlementStore.get).toHaveBeenCalledWith(scope);
+    expect(dependencies.settlementStore.markLedgerPosted).toHaveBeenCalledWith({
+      ...scope,
+      entryId: expect.stringMatching(/^[a-f0-9]{64}$/),
+    });
     expect(dependencies.ledgerStore.create).toHaveBeenCalledWith({
       tenantId: scope.tenantId,
       workspaceId: scope.workspaceId,
@@ -137,5 +148,30 @@ describe("OQ-20 settlement to OQ-19 ledger posting", () => {
     await expect(postSettledSettlementToLedger(request, stores(settled, "conflict"))).rejects.toThrow(
       /conflicts/,
     );
+  });
+
+  it("requires durable settlement reconciliation marking after ledger persistence", async () => {
+    const dependencies = stores();
+    dependencies.settlementStore.markLedgerPosted.mockResolvedValue({ status: "retry" });
+    await expect(postSettledSettlementToLedger(request, dependencies)).rejects.toThrow(/requires retry/);
+    expect(dependencies.ledgerStore.create).toHaveBeenCalledTimes(1);
+  });
+
+  it("recovers settled records with an idempotent ledger retry", async () => {
+    const dependencies = stores(settled, "replay");
+    const results = await reconcileSettledLedgerPostings({
+      tenantId: scope.tenantId,
+      workspaceId: scope.workspaceId,
+      ...dependencies,
+      resolveAccounts: async () => request.accounts,
+    });
+    expect(results).toHaveLength(1);
+    expect(results[0].status).toBe("already_posted");
+    expect(dependencies.settlementStore.listSettledUnposted).toHaveBeenCalledWith({
+      tenantId: scope.tenantId,
+      workspaceId: scope.workspaceId,
+      limit: 100,
+    });
+    expect(dependencies.settlementStore.markLedgerPosted).toHaveBeenCalledTimes(1);
   });
 });
