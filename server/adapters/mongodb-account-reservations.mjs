@@ -37,7 +37,7 @@ function digestIntent({ side, instrument, quantity, notionalMinor, feeMinor, ope
     .digest("hex");
 }
 
-function validateAccount(account) {
+function validateAccount(account, { requireRiskClear = true } = {}) {
   if (!account || account.status !== "active") {
     throw new Error("Authoritative account state is missing or inactive; execution is blocked.");
   }
@@ -66,13 +66,15 @@ function validateAccount(account) {
     throw new Error("Authoritative account risk state is incomplete; execution is blocked.");
   }
   if (
-    account.emergencyStopLatched ||
-    account.dailyLossFraction < 0 ||
-    account.dailyLossFraction >= MAX_DAILY_LOSS ||
-    account.drawdown < 0 ||
-    account.drawdown >= MAX_DRAWDOWN ||
     account.maxOpenPositions < 1 ||
-    account.maxOpenPositions > MAX_OPEN_POSITIONS
+    account.maxOpenPositions > MAX_OPEN_POSITIONS ||
+    (requireRiskClear && (
+      account.emergencyStopLatched ||
+      account.dailyLossFraction < 0 ||
+      account.dailyLossFraction >= MAX_DAILY_LOSS ||
+      account.drawdown < 0 ||
+      account.drawdown >= MAX_DRAWDOWN
+    ))
   ) {
     throw new Error("Authoritative account risk limits block new entry reservations.");
   }
@@ -173,7 +175,8 @@ export function createMongoAccountReservationStore({
     const cashMinor = notionalMinor + feeMinor;
     const intentHash = digestIntent({ side, instrument, quantity, notionalMinor, feeMinor, opensPosition });
 
-    return transact(async (session) => {
+    try {
+      return await transact(async (session) => {
       const reservationScope = { ...scope, idempotencyKey };
       const existing = await reservationsCollection.findOne(reservationScope, { session });
       if (existing) {
@@ -184,7 +187,7 @@ export function createMongoAccountReservationStore({
       }
 
       const account = await accountsCollection.findOne(scope, { session });
-      validateAccount(account);
+      validateAccount(account, { requireRiskClear: nextStatus === "committed" });
       if (account.version !== expectedAccountVersion) {
         return Object.freeze({ status: "account_version_conflict", accountVersion: account.version });
       }
@@ -233,7 +236,18 @@ export function createMongoAccountReservationStore({
       };
       await reservationsCollection.insertOne(reservation, { session });
       return Object.freeze({ status: "created", reservation: Object.freeze(reservation) });
-    });
+      });
+    } catch (error) {
+      if (error?.code !== 11000) throw error;
+      const winner = await reservationsCollection.findOne({ ...scope, idempotencyKey });
+      if (winner) {
+        return Object.freeze({
+          status: winner.intentHash === intentHash ? "replay" : "conflict",
+          reservation: Object.freeze(winner),
+        });
+      }
+      return Object.freeze({ status: "conflict" });
+    }
   }
 
   async function transitionReservation(input, nextStatus) {
