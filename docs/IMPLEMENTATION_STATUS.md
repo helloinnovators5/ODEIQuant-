@@ -970,3 +970,31 @@ The module catalogue remains **24 active workstreams / 24 In Progress / 0 Not st
 9. Repository governance: main remains reported unprotected in the prior repository inspection; required checks and branch rules must be configured and re-read before claiming protection.
 
 No runtime code changes are represented by this audit update. Paper execution remains separate from broker order transmission. No live broker operation, production deployment, regulatory authorization or profitability is claimed.
+
+
+## Source-level continuation audit — 25 December 2026 (webhook and account-reservation boundaries)
+
+This section records a fresh inspection of the current source files. It does not change the module acceptance count.
+
+### OQ-15/OQ-18 — account reservations
+
+- The MongoDB account-reservation adapter now provides transaction-backed, tenant/workspace/account-scoped **buy-side entry** reservations, atomic cash/exposure/open-position capacity checks, account-version checks, replay/conflict handling, and commit/release/expiry transitions. Its adapter tests cover the core lifecycle and capacity conditions.
+- This is a substantive persistence primitive, not end-to-end execution acceptance. `server/runtime.mjs` exposes the adapter, but the `executePaperWorkflow` composition does not inject it. `server/modules/execution-workflow.mjs` still derives proposed exposure from caller-supplied `riskPolicy.currentExposure`, rather than making the reservation service authoritative.
+- Required integration sequence: read a trusted account snapshot; evaluate the versioned risk policy; atomically reserve capacity; persist the order intent; submit to the paper adapter; commit/release the reservation against durable order/fill outcomes; reconcile crashes and partial transitions. Sell/close, partial-fill and reversal semantics require explicit design before broadening this primitive.
+- Do not count adapter unit tests as concurrency-safe end-to-end account risk or live OMS acceptance.
+
+### OQ-22 — webhook dispatch recovery
+
+- `server/modules/webhook-ingress.mjs` verifies the provider request, consumes durable replay identity, then dispatches. If dispatch fails, the event remains consumed and a provider retry is rejected as duplicate.
+- This is intentionally duplicate-safe but leaves a delivery/recovery gap. Do not fix it by moving replay consumption after dispatch: that can repeat downstream side effects when dispatch partially completed.
+- Required architecture: durable inbox record with verified event identity and payload reference; atomic claim/lease; idempotent outbox or downstream effect key; bounded retry/backoff; dead-letter state; operator replay and provider reconciliation. Acceptance must cover crash-before-dispatch, crash-after-partial-dispatch, lease expiry and duplicate deliveries across workers.
+
+### Production runtime boundary
+
+- The current `package.json` still has no official `mongodb` dependency, and `server/index.mjs` calls `createServerRuntime()` without a `MongoClientClass`. MongoDB production startup therefore remains unavailable when `MONGODB_URI` is set; the runtime fails closed as designed.
+- No claim of a live authenticated Vercel deployment or operational automatic MAC environment sync is made by this audit.
+
+### Acceptance register
+
+- 24 modules; 24 In Progress; 0 Not started; 0 Verified built.
+- The reservation adapter and webhook ingress are partial foundations with the integration/recovery gaps above. This audit is evidence reconciliation, not a module completion event.
