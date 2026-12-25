@@ -320,4 +320,116 @@ describe("OQ-11/OQ-14/OQ-15/OQ-16 cross-module paper execution workflow", () => 
       }),
     ).rejects.toThrow(/accountId/);
   });
+  it("reserves and commits a paper entry against authoritative account capacity", async () => {
+    const accountReservations = {
+      getAccount: vi.fn(async () => ({
+        status: "active",
+        version: 7,
+        availableCashMinor: 100_000,
+        reservedCashMinor: 0,
+        exposureMinor: 0,
+        reservedExposureMinor: 0,
+        maxExposureMinor: 100_000,
+        openPositions: 0,
+        reservedOpenPositions: 0,
+        maxOpenPositions: 3,
+        dailyLossFraction: 0,
+        drawdown: 0,
+        emergencyStopLatched: false,
+      })),
+      reserveEntry: vi.fn(async () => ({
+        status: "created",
+        reservation: { reservationId: base.orderId, accountVersion: 8 },
+      })),
+      commitEntry: vi.fn(async () => ({ status: "committed" })),
+      release: vi.fn(async () => ({ status: "released" })),
+    };
+    const result = await executePaperWorkflow({
+      ...base,
+      idempotencyStore: createIdempotencyStore(),
+      accountReservations,
+    });
+    expect(result.outcome).toBe("paper_filled");
+    expect(accountReservations.reserveEntry).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tenantId: base.tenantId,
+        workspaceId: base.workspaceId,
+        accountId: base.accountId,
+        reservationId: base.orderId,
+        expectedAccountVersion: 7,
+        notionalMinor: 10_000,
+      }),
+    );
+    expect(accountReservations.commitEntry).toHaveBeenCalledWith(
+      expect.objectContaining({
+        reservationId: base.orderId,
+        expectedAccountVersion: 8,
+      }),
+    );
+    expect(accountReservations.release).not.toHaveBeenCalled();
+  });
+
+  it("rejects caller-understated exposure using the authoritative account snapshot", async () => {
+    const accountReservations = {
+      getAccount: vi.fn(async () => ({
+        status: "active",
+        version: 7,
+        availableCashMinor: 100_000,
+        reservedCashMinor: 0,
+        exposureMinor: 95_000,
+        reservedExposureMinor: 0,
+        maxExposureMinor: 100_000,
+        openPositions: 1,
+        reservedOpenPositions: 0,
+        maxOpenPositions: 3,
+        dailyLossFraction: 0,
+        drawdown: 0,
+        emergencyStopLatched: false,
+      })),
+      reserveEntry: vi.fn(),
+      commitEntry: vi.fn(),
+      release: vi.fn(),
+    };
+    const result = await executePaperWorkflow({
+      ...base,
+      riskPolicy: { ...base.riskPolicy, currentExposure: 0 },
+      idempotencyStore: createIdempotencyStore(),
+      accountReservations,
+    });
+    expect(result.outcome).toBe("risk_rejected");
+    expect(result.reasons).toContain("max_exposure_exceeded");
+    expect(accountReservations.reserveEntry).not.toHaveBeenCalled();
+  });
+
+  it("fails closed when authoritative account capacity cannot be reserved", async () => {
+    const accountReservations = {
+      getAccount: vi.fn(async () => ({
+        status: "active",
+        version: 7,
+        availableCashMinor: 100_000,
+        reservedCashMinor: 0,
+        exposureMinor: 0,
+        reservedExposureMinor: 0,
+        maxExposureMinor: 100_000,
+        openPositions: 0,
+        reservedOpenPositions: 0,
+        maxOpenPositions: 3,
+        dailyLossFraction: 0,
+        drawdown: 0,
+        emergencyStopLatched: false,
+      })),
+      reserveEntry: vi.fn(async () => ({ status: "insufficient_cash" })),
+      commitEntry: vi.fn(),
+      release: vi.fn(),
+    };
+    await expect(
+      executePaperWorkflow({
+        ...base,
+        idempotencyStore: createIdempotencyStore(),
+        accountReservations,
+      }),
+    ).rejects.toThrow(/account reservation was not granted/);
+    expect(accountReservations.commitEntry).not.toHaveBeenCalled();
+  });
+
 });
