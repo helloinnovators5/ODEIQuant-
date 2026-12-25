@@ -1,0 +1,214 @@
+# ODEI Quant — Whole-Ecosystem Global Research, Implementation Audit and Parallel Engineering Plan
+
+**Audit date:** 25 December 2026  
+**Repository:** https://github.com/helloinnovators5/ODEIQuant-  
+**Audited main commit:** `8082aab263bb95f825de73303dc6358e68ccf473`  
+**Project architecture:** Vite frontend, Node.js server, PostgreSQL control plane and MongoDB adapter/runtime foundations.  
+**Status:** Evidence-based engineering snapshot, not production certification, profitability assurance, regulatory approval or live-trading authorization.
+
+## 1. Executive status
+
+ODEI Quant has substantial application and domain foundations across frontend, identity, administration, deterministic quantitative engines, research, strategy validation, paper trading, risk, ledger, settlement, marketplace, billing and webhook security.
+
+The authoritative module catalogue currently reports **24 active OQ workstreams / 24 In progress / 0 Not started / 0 Verified Built**. "In progress" means engineering work has begun; it is not a completion percentage and does not establish production operation. No OQ module currently satisfies all acceptance evidence categories.
+
+The repository now includes the merged Telegram research blueprint (PR #326) and complete Telegram operating-system research (PR #328). Both PR heads passed Vite CI, Browser E2E and CodeQL before merge. On the resulting main commit in this audit, the post-merge Vite CI, Browser E2E and CodeQL runs were still in progress; this document does not claim those main checks have passed.
+
+## 2. Whole-ecosystem global research map
+
+### 2.1 Quantitative research and market data
+Use licensed, attributable and point-in-time market data. Normalize OHLCV, ticks, order books, venue timestamps, symbol metadata, corporate actions and trading calendars. Enforce freshness, completeness, sequence and outlier checks; maintain provider failover and data-quality observability. Avoid survivorship and look-ahead bias. Separate public market information from licensed redistribution rights.
+
+### 2.2 AI intelligence and multi-agent research
+Use bounded analyst, bull, bear, skeptic, quant and risk roles over a common timestamped evidence packet. Preserve source provenance, disagreement, assumptions, model/version, confidence, abstention and audit history. Benchmark against single-agent and deterministic baselines; measure calibration, drift, latency, cost and net-of-cost usefulness. Protect against prompt injection, data exfiltration and untrusted external content. AI cannot grant permissions, change risk limits or authorize execution.
+
+### 2.3 Strategy discovery and lifecycle
+Use typed strategy definitions/DSL rather than unrestricted AI-generated code in the execution process. Version every strategy immutably. Preserve dataset, code, parameter, model and seed fingerprints. Require static validation, simulation, benchmark comparison, deployment authorization, drift monitoring and safe retirement. Evaluate robustness, parameter sensitivity, turnover, liquidity and regime dependence rather than optimizing a single in-sample metric.
+
+### 2.4 Backtesting and validation
+Use chronological train/validation/untouched holdout splits and walk-forward evaluation. Model spread, commissions, fees, slippage, funding, borrow, market impact, liquidity and venue constraints where relevant. Include buy-and-hold and simple baselines, multiple-testing controls, regime analysis and cost stress tests. Preserve reproducible experiment records. Historical performance is not a guarantee of future results.
+
+### 2.5 Trading, OMS and execution integrity
+Use provider-neutral order/fill/cancel/reject/expiry contracts, stable client order IDs, idempotent commands, durable state transitions and reconciliation. Treat submission timeouts as unknown outcomes until provider state is reconciled. Account-wide cash, exposure and position reservations must be atomic and based on trusted server-owned account state—not caller-supplied snapshots. Partial fills, cancel races, duplicates and process crashes require deterministic recovery.
+
+### 2.6 Broker and exchange connectivity
+Build provider-specific adapters behind a canonical gateway. Verify provider entity, jurisdiction, account eligibility, supported APIs/protocols, instruments, order types, precision, margin, fees, market hours, rate limits, programmatic-trading rights and operational support. Do not infer FIX/REST/MT connectivity or jurisdictional availability from marketing material. Keep live transmission disabled until contractual, technical, legal, security and risk gates pass.
+
+### 2.7 Risk and emergency operations
+Keep risk independent from strategy and AI. Enforce trusted account-wide exposure, concentration, leverage, liquidity, daily loss, drawdown, order size/value/price collars, rate limits, stale-data blocks and protective stops. Persist pause and kill-switch state; enforce it in every execution path. Distinguish pause-new-entries, cancel-open-orders, reduce-only and flatten. Emergency control must not depend on Telegram or the web frontend being online.
+
+### 2.8 Portfolio, ledger, treasury and settlement
+Use immutable double-entry journal entries, explicit currency/precision, deterministic posting IDs, correction/reversal entries and order/fill-to-ledger links. Reconcile against independent broker/provider statements. Compose durable inbox/outbox, leases, retries, exception queues and replay. Do not present a balance as reconciled until independent evidence agrees. Keep broker custody, payment services and the internal Quant Ledger legally and technically distinct.
+
+### 2.9 Identity, security and governance
+Verify OIDC authorization-code + PKCE, issuer/audience, MFA/step-up, session rotation/revocation, trusted origins, secure cookies, CSRF, tenant/workspace isolation and server-side object/function authorization. Use least privilege, immutable audit, secret rotation, secure software supply chain, threat modelling and recovery drills. Frontend role visibility is not an authorization boundary.
+
+### 2.10 Frontend and authenticated user lifecycle
+Trace Vite routes, API client, identity bootstrap, callback, session refresh, tenant/workspace selection, error states, logout, permission revocation and deep links. Test a real deployed preview with an identity provider. Include responsive dashboard, portfolio, strategy, research, approvals, billing, account and security workflows. Mocked identity tests do not prove production authentication.
+
+### 2.11 MAC/MAD, environment and demo-data governance
+MAC owns environment metadata, approved changes, opaque secret references, allowlists, feature flags and Vercel sync requests. A secure sync worker needs a durable queue, leases, approval scope/expiry, server-side secret resolution, redacted audit, retries, drift reconciliation and health reporting. MAD derives counts from the module catalogue and acceptance evidence; show built, remaining, partial, blocked, verified and health states without inflating status. Demo data must be isolated, OFF by default in production, clearly labelled, reversible and unable to contaminate real accounts, broker orders or ledgers.
+
+### 2.12 Infrastructure and deployment
+Maintain reproducible package-lock installs, PostgreSQL migrations, MongoDB replica-set support where transactions are required, durable queues, backups/restores, health/readiness, graceful shutdown, observability and deployment rollback. A database adapter without a provisioned driver, production connection, ownership wiring and integration tests is not an operational persistence service. Protect main with required CI/security checks and prevent unreviewed direct changes.
+
+### 2.13 Telegram operating system
+The Telegram product has three surfaces: private Official Bot, Vite-powered Mini App, and public intelligence/community channels. Validate webhook secret headers, durably accept/deduplicate updates, validate raw Mini App initData server-side, link Telegram IDs with single-use authenticated ODEI challenges, and bind approvals to immutable expiring intents. Telegram remains an interface; ODEI backend owns identity, risk, orders, ledger and audit. Public groups are never for private financial data or trade approvals. Telegram outage must not stop execution safety.
+
+### 2.14 Billing, marketplace and institutional services
+Build server-authoritative entitlements, subscriptions, usage metering, invoice/proration, payment webhook verification/replay defense, strategy licensing, institutional mandates, delegated approvals, team roles and tenant isolation. Payment success is not live-trading authorization. Telegram Stars rules must be applied to digital goods/services sold inside Telegram after classifying each specific offer and journey.
+
+### 2.15 PQC and Solana readiness
+Inventory cryptographic algorithms, keys, certificates and trust boundaries across TLS, OIDC, service identity, signing, backups, CI/CD and providers. Plan crypto agility against NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA) and FIPS 205 (SLH-DSA), with hybrid migration and interoperability tests. Separate application-level wrappers from Solana protocol/validator/wallet support; an app wrapper does not make the network quantum-resistant. Do not claim mainnet PQC support without ecosystem and protocol evidence.
+
+### 2.16 Legal, privacy and jurisdiction readiness
+Classify software provision, investment advice, brokerage, custody, capital-markets activity, payment services and settlement separately. For Uganda, verify the exact activity, counterparty and licensing position with CMA/BoU and qualified local counsel; assess PDPO obligations, controller/processor roles, cross-border data transfers, retention, user rights and incident reporting. Apply jurisdiction-specific requirements rather than assuming one global authorization.
+
+## 3. What is implemented — evidence-based inventory
+
+### 3.1 Module catalogue
+- 24 modules exist in the authoritative catalogue: OQ-01 through OQ-24.
+- All 24 are currently marked In progress.
+- 0 are marked Not started and 0 are marked Verified built.
+- The catalogue contains dependencies and acceptance scopes. It is the source for workstream counts, not proof that every acceptance item is complete.
+
+### 3.2 Implemented foundations
+- **Frontend:** Vite/React/TypeScript application, frontend workbench/dashboard surfaces, API integration foundations and Browser E2E suite. Complete authenticated production lifecycle remains unverified.
+- **Identity/security:** OIDC/session/CSRF and tenant/workspace authorization foundations; production identity-provider and end-to-end deployment evidence remain outstanding.
+- **MAC:** PostgreSQL-backed administrative change/sync request foundations, Vercel server API client, injectable sync worker and secret-reference preflight. Full worker lifecycle, approved KMS/Vault secret resolver, real project binding, scheduler, drift reconciliation and production sync are not operationally verified.
+- **Demo data:** registry/schema and UI/API foundations. Full isolated seed/reset/hide/remove lifecycle and production OFF-by-default enforcement remain incomplete.
+- **OQ-05 to OQ-08:** deterministic market regime, attributed news/calendar normalization, technical indicators, factor diagnostics, forecast-vs-naive comparisons and statistical metrics. Licensed provider ingestion, point-in-time coverage and operational alert delivery remain incomplete.
+- **OQ-09/OQ-10:** four-role advisory research council, citation validation, deterministic strategy templates, experiment-ledger adapter, bounded nightly review selector and strategy intent foundations. Provider API credentials/orchestration, persistent scheduling and production experiment integration remain incomplete.
+- **OQ-11 to OQ-16:** deterministic strategy intents, arbitrage integrity checks, backtest metrics, paper order lifecycle, account-scoped idempotency, live approval foundations and provider-neutral gateway interfaces. Account-wide trusted reservation integration, broker certification and live reconciliation remain incomplete.
+- **OQ-17/OQ-18:** portfolio valuation/concentration diagnostics, risk policy, emergency-stop persistence and paper-workflow latch checks. Trusted account-state ingestion, full account-wide exposure enforcement and broker-side kill/cancel remain incomplete.
+- **OQ-19/OQ-20:** append-only ledger, settlement evidence/state and settlement-to-ledger posting/recovery foundations. Atomic outbox, scheduled worker, provider statement reconciliation and complete fills/fees/funding mappings remain incomplete.
+- **OQ-21 to OQ-24:** marketplace entitlement validation, webhook signature/replay foundations, invoice/proration arithmetic and institutional mandate validation. Complete provider publishing/payment/webhook lifecycle remains incomplete.
+- **PQC/Solana:** research and migration documentation; no production cryptographic migration or native Solana PQC support is claimed.
+- **Telegram:** research blueprint and complete operating-system architecture are merged; runtime Bot, Mini App, credentials, payment integration and trading workflows are not verified as implemented.
+
+### 3.3 Critical verified gaps
+1. **MongoDB production runtime:** package manifest does not declare official `mongodb` driver. `server/runtime.mjs` requires injected `MongoClientClass` when `MONGODB_URI` is set; `server/index.mjs` does not inject it. Production MongoDB startup is not provisioned.
+2. **Account-wide reservations:** MongoDB runtime exposes `accountReservations`, but `server/runtime.mjs` does not pass it into `executePaperWorkflow`. Workflow still computes projected exposure from caller-supplied `riskPolicy.currentExposure`. Adapter requires a trusted, reconciled account-state record and transaction-capable MongoDB replica set. Do not wire this as an authoritative gate until account-state ownership and reservation commit/release/expiry/fill lifecycle are designed and tested.
+3. **Settlement:** deterministic settlement/ledger posting and replay recovery exist, but worker leases/scheduling, atomic transactional outbox, provider statement reconciliation and complete fee/funding/fill mappings remain outstanding.
+4. **MAC Vercel sync:** durable request store, Vercel API client and injectable worker exist, but no complete production worker lifecycle, KMS/Vault resolver, real ODEI project binding or automatic sync is verified. Previous Vercel account discovery found zero ODEI Quant projects.
+5. **Frontend deployment:** authenticated production lifecycle and live deployment are not verified; production OIDC factory, trusted provider configuration and required secret-provider dependencies remain.
+6. **Provider connectivity:** licensed market-data, AI model and broker provider integrations are incomplete or not verified.
+7. **Repository governance:** main branch protection/required checks were reported absent in the latest prior audit; Issue #318 tracks remediation. Recheck before changing this status.
+8. **Telegram:** documentation and tracker exist; runtime integration is not yet verified.
+9. **PQC:** inventory and compatibility assessment are not a production migration.
+10. **Live execution:** no funded-account execution or live order activity is claimed. Engineering support for a live path remains distinct from permission to activate it.
+
+## 4. Active parallel engineering lanes
+
+| Tracker | Workstream | Current engineering focus |
+|---|---|---|
+| #307 | MongoDB production composition | Official driver, generated lockfile, server-only injection, lifecycle/readiness and replica-set tests |
+| #308 | MAC Vercel sync | Worker composition, secret provider, project/environment allowlist, scheduler, retries and drift reconciliation |
+| #309 | OQ-15/OQ-18 execution integrity | Trusted account-state writer, atomic reservations, risk checkpoints, order/fill/cancel/expiry lifecycle and crash recovery |
+| #311 | Authenticated frontend | OIDC/PKCE, session security, tenant checks, deployed preview E2E and rollback |
+| #312 | Market data and AI providers | Provider contracts, provenance, licensed source onboarding, ingestion and evaluation |
+| #313 | PQC/Solana | Crypto inventory, algorithm agility, SDK/wallet/transaction compatibility matrix |
+| #314 | Ledger/settlement | Durable outbox/inbox, worker leases, provider statements, fee/funding mapping and exceptions |
+| #318 | Repository governance | Main protection, required CI/security checks, no force push/deletion |
+| #327 | Telegram OS | Bot, Mini App, account link, command/action map, read-only then paper and gated live |
+| #115 | VT Markets | Entity/jurisdiction due diligence, adapter capability, demo qualification and gated production path |
+| #163 | Frontend/backend integration | Workspaces, approvals, MAC sync and demo lifecycle |
+| #329 | Whole ecosystem | Cross-lane dependency coordination, evidence register and parallel execution reporting |
+
+Open PR #298 is a Dependabot development-tooling update and should be assessed independently; do not merge dependency updates without exact-head CI and compatibility evidence.
+
+## 5. Dependency-aware parallel execution order
+
+### Track A — Shared infrastructure and governance
+1. Resolve MongoDB driver provisioning and server entrypoint composition using the package manager; never hand-edit lockfile metadata.
+2. Add replica-set-backed integration tests and ensure clean shutdown/readiness.
+3. Protect main and require Vite CI, Browser E2E, CodeQL and applicable migration checks.
+4. Establish service health, deployment evidence, backup/restore and incident runbooks.
+
+### Track B — Trusted execution and financial correctness
+1. Define authoritative account-state ownership and reconciliation writer.
+2. Integrate atomic account reservations only after trusted state, lifecycle semantics and transaction tests exist.
+3. Replace caller-supplied exposure as authority with server-owned state at every authorization checkpoint.
+4. Complete order/fill/partial-fill/cancel/reject/expiry/recovery and portfolio projection convergence.
+5. Complete settlement outbox, fee/funding/fill postings and external statement reconciliation.
+6. Keep live order transmission disabled until every legal/provider/account/security/risk/operational gate passes.
+
+### Track C — Identity, frontend and administration
+1. Complete deployed OIDC/PKCE/MFA/session and tenant authorization lifecycle.
+2. Compose MAC worker with approved secret provider, Vercel project allowlist, scheduler and reconciliation.
+3. Complete demo-data isolation and production OFF-by-default lifecycle.
+4. Make MAD derive module counts/status from evidence and expose queues, failures and health.
+
+### Track D — Research, data and AI
+1. Establish licensed market data, point-in-time historical coverage and failover.
+2. Connect AI provider adapters server-side with secret management, quotas and evaluation.
+3. Wire experiment ledger and source provenance into research workflows.
+4. Complete walk-forward, holdout, costs, multiple-testing and regime-specific evaluation.
+5. Preserve deterministic baselines and ensure AI proposals cannot execute.
+
+### Track E — Telegram product
+1. Secure webhook ingress, deduplication and private account linking.
+2. Read-only commands and Mini App authentication.
+3. Portfolio/research/strategy/backtest surfaces.
+4. Paper trading, persistent controls and immutable approvals.
+5. Institutional/billing/MAC/MAD extensions.
+6. Live trading only after independent release gates.
+
+### Track F — PQC, broker and institutional readiness
+1. Complete crypto inventory and Solana compatibility research.
+2. Verify VT Markets entity, Uganda eligibility, programmatic rights, platform connectivity and trading conditions in writing.
+3. Complete institutional roles, mandates, billing entitlements and payment-provider webhook security.
+4. Perform market-by-market legal and data-protection reviews.
+
+## 6. Acceptance and status policy
+
+Use distinct status labels:
+- **Not started:** no implementation evidence.
+- **In progress:** engineering work exists, but operational acceptance is incomplete.
+- **Partially operational:** an explicitly bounded capability works in its declared environment; limitations are documented.
+- **Operational:** deployed, integrated, monitored and passing the relevant operational acceptance tests.
+- **Verified:** all required implementation, unit, integration, security, acceptance and runtime-health evidence is recorded.
+- **Blocked:** an external dependency, authorization, credential, provider or legal prerequisite prevents safe progress.
+
+Never convert a unit-test pass into a production claim. Never treat a documentation PR as runtime implementation. Report module status separately from feature-level status.
+
+## 7. Repository changes in this audit
+
+- PR #326 merged: Telegram Bot/Mini App research blueprint. Its exact PR head passed Vite CI, Browser E2E and CodeQL.
+- PR #328 merged: global Telegram operating-system research and architecture. Its exact PR head passed Vite CI, Browser E2E and CodeQL.
+- Issue #329 created as the whole-ecosystem audit and parallel autonomous engineering tracker.
+- Main head after those merges: `8082aab263bb95f825de73303dc6358e68ccf473`.
+- At audit time, main's post-merge Vite CI, Browser E2E and CodeQL were still running. Recheck before treating main as green.
+- This document records findings and work priorities; it does not claim the outstanding code changes have been implemented.
+
+## 8. Research reference baseline
+
+### Quant and execution
+- Freqtrade: https://github.com/freqtrade/freqtrade
+- Hummingbot: https://github.com/hummingbot/hummingbot
+- The Probability of Backtest Overfitting: https://papers.ssrn.com/sol3/papers.cfm?abstract_id=2326253
+- FINRA algorithmic trading overview: https://www.finra.org/rules-guidance/key-topics/algorithmic-trading
+
+### Security and identity
+- OWASP API Security: https://owasp.org/API-Security/
+- OWASP ASVS: https://owasp.org/www-project-application-security-verification-standard/
+- NIST Digital Identity Guidelines: https://pages.nist.gov/800-63-4/
+
+### Post-quantum cryptography
+- NIST FIPS 203 ML-KEM: https://csrc.nist.gov/pubs/fips/203/final
+- NIST FIPS 204 ML-DSA: https://csrc.nist.gov/pubs/fips/204/final
+- NIST FIPS 205 SLH-DSA: https://csrc.nist.gov/pubs/fips/205/final
+
+### Telegram
+- Bot API: https://core.telegram.org/bots/api
+- Mini Apps: https://core.telegram.org/bots/webapps
+- Bot payments and Stars: https://core.telegram.org/bots/payments-stars
+- Bot developer terms: https://telegram.org/tos/bots
+
+### Uganda and international regulation
+- Uganda CMA licensed firms: https://cmauganda.co.ug/cma-licensed-firms/
+- Uganda CMA FAQs: https://cmauganda.co.ug/frequently-asked-questions/
+- Uganda PDPO: https://pdpo.go.ug/
+- ESMA MiFID II Article 17: https://www.esma.europa.eu/publications-and-data/interactive-single-rulebook/mifid-ii/article-17-algorithmic-trading
+
+Research references are a starting point for due diligence, not legal advice or a substitute for current primary-source verification.
