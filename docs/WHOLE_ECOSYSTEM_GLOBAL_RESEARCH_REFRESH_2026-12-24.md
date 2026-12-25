@@ -482,3 +482,11 @@ The current handoff is not an atomic transactional outbox. Production readiness 
 
 Successful CI proves the checked source revision passed those suites. It does not prove production credentials, licensed providers, a deployed Vercel project, real broker connectivity, payment rails, regulatory authorization or profitability. Keep module acceptance at 24 In Progress / 0 Verified Built until the corresponding operational evidence is independently recorded.
 
+
+
+## Additional OQ-19/OQ-20 implementation checkpoint — 25 December 2026
+
+PR #323 merged durable settlement-to-ledger recovery (merge commit `e89bc54711443944cb7b9e3e9eb95a2be660a772`). Settled MongoDB records can be discovered when their ledger marker is absent; the posting boundary writes a deterministic journal identity, then marks the settlement after a new insert or an identical replay. A retry can therefore recover the crash window between journal insertion and marker persistence. Exact-head Vite CI, Browser E2E, PostgreSQL migration tests and CodeQL passed.
+
+This is a polling/recovery mechanism, not an atomic transactional outbox. The deployment still needs a scheduled worker, replica-set crash/retry tests, provider-statement reconciliation, mappings for fills/fees/funding, exception queues and independent financial acceptance. It does not establish payment/custody licensing or operational rails.
+
