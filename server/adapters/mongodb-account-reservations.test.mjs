@@ -79,12 +79,15 @@ function makeHarness(overrides = {}) {
       Object.assign(record, update.$set);
       return { matchedCount: 1, modifiedCount: 1 };
     }),
-    find: vi.fn(() => ({
+    find: vi.fn((filter) => ({
       sort: () => ({
         limit: () => ({
           toArray: async () =>
             [...reservations.values()]
-              .filter((record) => record.status === "reserved" && record.expiresAt <= now)
+              .filter(
+                (record) =>
+                  record.status === "reserved" && record.expiresAt <= filter.expiresAt.$lte,
+              )
               .slice(0, 100),
         }),
       }),
@@ -242,6 +245,21 @@ describe("MongoDB account-wide OQ-15/OQ-18 entry reservations", () => {
     expect(result.status).toBe("released");
     expect(h.account.reservedCashMinor).toBe(0);
     expect(h.account.reservedExposureMinor).toBe(0);
+  });
+
+  it("expires swept reservations and releases their account capacity", async () => {
+    const h = makeHarness();
+    await h.store.reserveEntry(input);
+    const result = await h.store.expireDue({ now: new Date("2026-12-25T10:06:00.000Z") });
+    expect(result).toHaveLength(1);
+    expect(result[0].status).toBe("expired");
+    expect(h.account).toMatchObject({
+      reservedCashMinor: 0,
+      reservedExposureMinor: 0,
+      reservedOpenPositions: 0,
+      version: 9,
+    });
+    expect([...h.reservations.values()][0].status).toBe("expired");
   });
 
   it("does not commit an expired reservation or accept an expired deadline", async () => {
