@@ -38,7 +38,6 @@ function makeHarness(overrides = {}) {
   };
   const reservations = new Map();
   const key = (value) => [value.tenantId, value.workspaceId, value.accountId, value.idempotencyKey].join("|");
-  const reservationKey = (value) => [value.tenantId, value.workspaceId, value.accountId, value.reservationId].join("|");
   const accountsCollection = {
     createIndex: vi.fn(async () => "index"),
     findOne: vi.fn(async () => structuredClone(account)),
