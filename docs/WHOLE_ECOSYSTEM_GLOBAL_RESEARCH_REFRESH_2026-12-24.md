@@ -431,3 +431,25 @@ Sources:
 - Backtest selection bias and trial accounting: OQ-08, OQ-10, OQ-13.
 - Data-use entitlements and non-display licensing: OQ-05, OQ-06, OQ-21.
 - Uganda market-entry and licensing boundaries: OQ-04, OQ-16, OQ-19, OQ-20, OQ-23, OQ-24.
+
+
+## Research addendum — Vercel secret semantics and Uganda market-entry boundary — 25 December 2026
+
+### MAC-to-Vercel environment synchronization
+
+Vercel documents that environment variables are encrypted at rest, and that values created as Secrets are write-only after saving. Environment variables are scoped to project/team and deployment environments (Local, Preview, Production and custom environments where available). Changes do not alter already-created deployments; a redeployment is required for new values to take effect. Therefore MAC must not depend on reading existing secret plaintext back from Vercel to prove synchronization. Use a MAC-owned encrypted secret source or approved KMS/Vault reference, write-only provisioning/rotation, and reconcile non-secret metadata (project, key name, environment scope, type, version/fingerprint, last write result and redeploy status). Never put secret values in browser bundles, logs, Git history or API responses. The MAC-to-Vercel worker must bind to an explicitly allowlisted project and environment, use least-privilege credentials, and record each operation without recording values. Sources: [Vercel environment variables](https://vercel.com/docs/environment-variables), [Managing environment variables](https://vercel.com/docs/environment-variables/managing-environment-variables), [Vercel environments](https://vercel.com/docs/deployments/environments).
+
+### Deployment authentication and frontend release model
+
+Vercel Deployment Protection can require authentication for preview and production deployment URLs. ODEI's frontend acceptance must test the intended access model end-to-end, including authenticated SPA navigation, API requests, deep links, session expiry, logout, CSRF protections where applicable, and protected preview access. Deployment protection is an infrastructure boundary; it does not replace ODEI application-level OIDC authorization or role/tenant checks. Source: [Vercel Deployment Protection](https://vercel.com/docs/deployment-protection).
+
+### Uganda regulated-activity classification
+
+Uganda's Capital Markets Authority Act identifies regulated capacities including stock broker, dealer, investment adviser, fund manager, custodian and market adviser, and provides that a person must be approved to act in those capacities. ODEI must classify its actual business model, contracting entity, instruments, customer relationship, custody/payment flows and advisory/discretionary functions before enabling services in Uganda. This legal source is a screening reference, not a legal opinion or conclusion that a particular ODEI activity is licensed or exempt. Obtain current regulator confirmation and qualified local counsel review before customer-facing regulated activity or live execution. Source: [Uganda Capital Markets Authority Act, section 50](https://ulii.org/en/akn/ug/act/statute/1996/1/eng%402023-12-31).
+
+### Engineering acceptance consequences
+
+- MAC secret sync should be write-only with metadata reconciliation, explicit target/environment allowlists and controlled redeployment; do not promise secret-value readback from Vercel.
+- MAD should distinguish a successful variable write from a successful deployment that has consumed the new version.
+- Frontend production readiness requires both Vercel deployment protection and application OIDC/session/authorization tests.
+- Broker integration readiness requires documented contracting entity, jurisdiction, permissions and instrument/account constraints before any live-order release gate can pass.
