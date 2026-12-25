@@ -237,20 +237,80 @@ export async function executePaperWorkflow({
     });
   }
 
-  const reservation = await idempotencyStore.reserve({
-    tenantId,
-    workspaceId,
-    accountId,
-    idempotencyKey,
-    intent: intentResult.intent,
-  });
+  let accountReservation = null;
+  let accountReservationCreated = false;
+  if (accountReservations) {
+    const reservationResult = await accountReservations.reserveEntry({
+      tenantId,
+      workspaceId,
+      accountId,
+      reservationId: orderId,
+      idempotencyKey,
+      instrument,
+      side,
+      quantity,
+      notionalMinor,
+      feeMinor,
+      opensPosition: true,
+      expectedAccountVersion: accountSnapshot.version,
+      now: new Date(nowMs),
+      expiresAt: new Date(nowMs + 60_000),
+    });
+    if (!reservationResult || !["created", "replay"].includes(reservationResult.status)) {
+      throw new Error(
+        `Authoritative account reservation was not granted (${reservationResult?.status ?? "invalid_result"}); execution is blocked.`,
+      );
+    }
+    accountReservation = reservationResult.reservation;
+    accountReservationCreated = reservationResult.status === "created";
+    if (!accountReservation || !Number.isSafeInteger(accountReservation.accountVersion)) {
+      throw new Error("Authoritative account reservation returned an invalid version; execution is blocked.");
+    }
+  }
+
+  const releaseAccountReservation = async () => {
+    if (!accountReservationCreated || !accountReservation) return;
+    const currentAccount = await accountReservations.getAccount({ tenantId, workspaceId, accountId });
+    if (!currentAccount) {
+      throw new Error("Account snapshot unavailable while releasing an unused paper reservation.");
+    }
+    const released = await accountReservations.release({
+      tenantId,
+      workspaceId,
+      accountId,
+      reservationId: orderId,
+      expectedAccountVersion: currentAccount.version,
+      now: new Date(nowMs),
+    });
+    if (!released || !["released", "replay"].includes(released.status)) {
+      throw new Error("Unused paper order reservation could not be released; recovery is required.");
+    }
+    accountReservationCreated = false;
+  };
+
+  let reservation;
+  try {
+    reservation = await idempotencyStore.reserve({
+      tenantId,
+      workspaceId,
+      accountId,
+      idempotencyKey,
+      intent: intentResult.intent,
+    });
+  } catch (error) {
+    await releaseAccountReservation();
+    throw error;
+  }
   if (!reservation || !["created", "replay", "conflict"].includes(reservation.status)) {
+    await releaseAccountReservation();
     throw new Error("The idempotency store returned an invalid reservation result.");
   }
   if (reservation.status === "conflict") {
+    await releaseAccountReservation();
     throw new Error("Idempotency conflict: the key is already bound to a different execution intent.");
   }
   if (reservation.status === "replay") {
+    await releaseAccountReservation();
     const existingOrder = orderStore ? await orderStore.get({ tenantId, workspaceId, orderId }) : null;
     // A durable idempotency reservation can survive a process crash before the
     // order write. Never report a successful replay when its order is missing.
@@ -303,34 +363,7 @@ export async function executePaperWorkflow({
     });
   }
 
-  let accountReservation = null;
-  if (accountReservations) {
-    const reservationResult = await accountReservations.reserveEntry({
-      tenantId,
-      workspaceId,
-      accountId,
-      reservationId: orderId,
-      idempotencyKey,
-      instrument,
-      side,
-      quantity,
-      notionalMinor,
-      feeMinor,
-      opensPosition: true,
-      expectedAccountVersion: accountSnapshot.version,
-      now: new Date(nowMs),
-      expiresAt: new Date(nowMs + 60_000),
-    });
-    if (!reservationResult || !["created", "replay"].includes(reservationResult.status)) {
-      throw new Error(
-        `Authoritative account reservation was not granted (${reservationResult?.status ?? "invalid_result"}); execution is blocked.`,
-      );
-    }
-    accountReservation = reservationResult.reservation;
-    if (!accountReservation || !Number.isSafeInteger(accountReservation.accountVersion)) {
-      throw new Error("Authoritative account reservation returned an invalid version; execution is blocked.");
-    }
-  }
+
 
   await persistCreatedOrder(order);
   const authorizeRisk = evaluateRisk;
@@ -345,25 +378,6 @@ export async function executePaperWorkflow({
     nextStatus: "submitted",
     authorizeRisk,
   });
-
-  const releaseAccountReservation = async () => {
-    if (!accountReservation) return;
-    const currentAccount = await accountReservations.getAccount({ tenantId, workspaceId, accountId });
-    if (!currentAccount) {
-      throw new Error("Account snapshot unavailable while releasing a paper reservation.");
-    }
-    const released = await accountReservations.release({
-      tenantId,
-      workspaceId,
-      accountId,
-      reservationId: orderId,
-      expectedAccountVersion: currentAccount.version,
-      now: new Date(nowMs),
-    });
-    if (!released || !["released", "replay"].includes(released.status)) {
-      throw new Error("Paper order reservation could not be released; recovery is required.");
-    }
-  };
 
   const fillRisk = await authorizeRisk();
   if (!fillRisk.allowed) {
