@@ -1,0 +1,202 @@
+import { describe, expect, it, vi } from "vitest";
+import { createMongoAccountReservationStore } from "./mongodb-account-reservations.mjs";
+
+const scope = { tenantId: "tenant-a", workspaceId: "workspace-a", accountId: "account-a" };
+const now = new Date("2026-12-25T10:00:00.000Z");
+const input = {
+  ...scope,
+  reservationId: "reservation-001",
+  idempotencyKey: "intent-001",
+  instrument: "AAPL",
+  side: "buy",
+  quantity: 2,
+  notionalMinor: 20_000,
+  feeMinor: 100,
+  opensPosition: true,
+  expectedAccountVersion: 7,
+  now,
+  expiresAt: new Date("2026-12-25T10:05:00.000Z"),
+};
+
+function makeHarness(overrides = {}) {
+  const account = {
+    ...scope,
+    status: "active",
+    version: 7,
+    availableCashMinor: 100_000,
+    reservedCashMinor: 0,
+    exposureMinor: 0,
+    reservedExposureMinor: 0,
+    openPositions: 0,
+    reservedOpenPositions: 0,
+    maxExposureMinor: 80_000,
+    maxOpenPositions: 3,
+    emergencyStopLatched: false,
+    dailyLossFraction: 0,
+    drawdown: 0,
+    ...overrides,
+  };
+  const reservations = new Map();
+  const key = (value) => [value.tenantId, value.workspaceId, value.accountId, value.idempotencyKey].join("|");
+  const reservationKey = (value) => [value.tenantId, value.workspaceId, value.accountId, value.reservationId].join("|");
+  const accountsCollection = {
+    createIndex: vi.fn(async () => "index"),
+    findOne: vi.fn(async () => structuredClone(account)),
+    updateOne: vi.fn(async (filter, update) => {
+      if (filter.version !== account.version) return { matchedCount: 0 };
+      if (filter.status && filter.status !== account.status) return { matchedCount: 0 };
+      if (filter.emergencyStopLatched === false && account.emergencyStopLatched) return { matchedCount: 0 };
+      for (const [field, delta] of Object.entries(update.$inc ?? {})) account[field] += delta;
+      Object.assign(account, update.$set ?? {});
+      return { matchedCount: 1, modifiedCount: 1 };
+    }),
+  };
+  const reservationsCollection = {
+    createIndex: vi.fn(async () => "index"),
+    findOne: vi.fn(async (filter) => {
+      if (filter.idempotencyKey) return structuredClone(reservations.get(key(filter)) ?? null);
+      return structuredClone(reservations.get(reservationKey(filter)) ?? null);
+    }),
+    insertOne: vi.fn(async (record) => {
+      reservations.set(key(record), structuredClone(record));
+      return { acknowledged: true };
+    }),
+    updateOne: vi.fn(async (filter, update) => {
+      const record = reservations.get(reservationKey(filter));
+      if (!record || record.status !== filter.status) return { matchedCount: 0 };
+      Object.assign(record, update.$set);
+      return { matchedCount: 1, modifiedCount: 1 };
+    }),
+    find: vi.fn(() => ({
+      sort: () => ({
+        limit: () => ({
+          toArray: async () => [...reservations.values()]
+            .filter((record) => record.status === "reserved" && record.expiresAt <= now)
+            .slice(0, 100),
+        }),
+      }),
+    })),
+  };
+  const session = { withTransaction: vi.fn(async (work) => work()), endSession: vi.fn(async () => {}) };
+  const client = { startSession: vi.fn(() => session) };
+  const store = createMongoAccountReservationStore({ client, accountsCollection, reservationsCollection });
+  return { store, account, reservations, accountsCollection, reservationsCollection, client, session };
+}
+
+describe("MongoDB account-wide OQ-15/OQ-18 entry reservations", () => {
+  it("creates the account and reservation indexes", async () => {
+    const h = makeHarness();
+    await h.store.ensureIndexes();
+    expect(h.accountsCollection.createIndex).toHaveBeenCalledWith(
+      { tenantId: 1, workspaceId: 1, accountId: 1 },
+      { unique: true, name: "uq_execution_account_state_scope" },
+    );
+    expect(h.reservationsCollection.createIndex).toHaveBeenCalledTimes(3);
+  });
+
+  it("reserves cash, exposure and position capacity in one transaction", async () => {
+    const h = makeHarness();
+    const result = await h.store.reserveEntry(input);
+    expect(result.status).toBe("created");
+    expect(h.account).toMatchObject({
+      reservedCashMinor: 20_100,
+      reservedExposureMinor: 20_000,
+      reservedOpenPositions: 1,
+      version: 8,
+    });
+    expect(h.session.withTransaction).toHaveBeenCalledOnce();
+    expect(h.session.endSession).toHaveBeenCalledOnce();
+  });
+
+  it("returns replay for the same intent and conflict for changed intent", async () => {
+    const h = makeHarness();
+    const first = await h.store.reserveEntry(input);
+    const replay = await h.store.reserveEntry({ ...input, expectedAccountVersion: 8 });
+    const conflict = await h.store.reserveEntry({
+      ...input,
+      expectedAccountVersion: 8,
+      quantity: 3,
+      notionalMinor: 30_000,
+    });
+    expect(first.status).toBe("created");
+    expect(replay.status).toBe("replay");
+    expect(conflict.status).toBe("conflict");
+    expect(h.account.reservedCashMinor).toBe(20_100);
+  });
+
+  it("fails closed on stale account versions, insufficient cash and position limits", async () => {
+    const stale = makeHarness();
+    expect((await stale.store.reserveEntry({ ...input, expectedAccountVersion: 6 })).status)
+      .toBe("account_version_conflict");
+
+    const cash = makeHarness({ availableCashMinor: 10_000 });
+    expect((await cash.store.reserveEntry(input)).status).toBe("insufficient_cash");
+
+    const positions = makeHarness({ openPositions: 3 });
+    expect((await positions.store.reserveEntry(input)).status).toBe("open_position_limit");
+  });
+
+  it("blocks new reservations when account emergency stop or daily loss is breached", async () => {
+    const stopped = makeHarness({ emergencyStopLatched: true });
+    await expect(stopped.store.reserveEntry(input)).rejects.toThrow(/risk limits block/);
+    const loss = makeHarness({ dailyLossFraction: 0.03 });
+    await expect(loss.store.reserveEntry(input)).rejects.toThrow(/risk limits block/);
+  });
+
+  it("commits a reservation against account cash and exposure using a version check", async () => {
+    const h = makeHarness();
+    await h.store.reserveEntry(input);
+    const result = await h.store.commitEntry({
+      ...scope,
+      reservationId: input.reservationId,
+      expectedAccountVersion: 8,
+      now,
+    });
+    expect(result.status).toBe("committed");
+    expect(h.account).toMatchObject({
+      availableCashMinor: 79_900,
+      reservedCashMinor: 0,
+      exposureMinor: 20_000,
+      reservedExposureMinor: 0,
+      openPositions: 1,
+      reservedOpenPositions: 0,
+      version: 9,
+    });
+  });
+
+  it("allows release while the emergency stop is latched", async () => {
+    const h = makeHarness();
+    await h.store.reserveEntry(input);
+    h.account.emergencyStopLatched = true;
+    const result = await h.store.release({
+      ...scope,
+      reservationId: input.reservationId,
+      expectedAccountVersion: 8,
+      now,
+    });
+    expect(result.status).toBe("released");
+    expect(h.account).toMatchObject({
+      reservedCashMinor: 0,
+      reservedExposureMinor: 0,
+      reservedOpenPositions: 0,
+      version: 9,
+    });
+  });
+
+  it("does not commit an expired reservation or accept an expired deadline", async () => {
+    const h = makeHarness();
+    await h.store.reserveEntry(input);
+    expect((await h.store.commitEntry({
+      ...scope,
+      reservationId: input.reservationId,
+      expectedAccountVersion: 8,
+      now: new Date("2026-12-25T10:06:00.000Z"),
+    })).status).toBe("expired");
+    await expect(h.store.reserveEntry({
+      ...input,
+      idempotencyKey: "intent-expired",
+      reservationId: "reservation-expired",
+      expiresAt: now,
+    })).rejects.toThrow(/future/);
+  });
+});
