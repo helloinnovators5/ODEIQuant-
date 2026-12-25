@@ -733,7 +733,7 @@ No credentials, production environment mutations or live trading were enabled by
 1. package.json still does not declare the official mongodb Node driver.
 2. server/index.mjs still calls createServerRuntime() without injecting a MongoDB driver class. The existing runtime/adapters are not a provisioned production MongoDB service.
 3. MAC has a durable request store, server-side Vercel API client and injectable worker boundary, but worker composition, KMS/Vault resolver, server-only credentials, ODEI project binding, scheduler, retries and drift reconciliation are not all evidenced as operational. The previous Vercel account check found zero ODEI Quant projects.
-4. PR #310 research refresh is open. On the latest inspected head 401b7b81b96a28305d4e3016295d0f2e2debb550, Vite CI passed while Browser E2E and CodeQL were still running. Do not merge until all required checks complete successfully and the head is refreshed.
+4. PR #310 research refresh is open. On latest head c6f8a20ade270f0e9cc397552fe25753bdb46528, Vite CI and Browser E2E are in progress and CodeQL is queued (runs 51742118880, 51742118887 and 51742119012). Do not merge until all required checks complete successfully on this exact head.
 5. OQ-15 replay recovery was merged in PR #305, but account-wide reservations, durable portfolio projection and broker reconciliation remain outstanding. OQ-18 must be independently enforced using authoritative account state, not only caller-supplied snapshots.
 
 ### Parallel remediation register
