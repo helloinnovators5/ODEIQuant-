@@ -683,3 +683,35 @@ The OQ-22 webhook path is **partially operational as a generic server ingress fo
 ## OQ-19 durable ledger continuation — 21 December 2026
 
 PR #275 is open: [append-only tenant/workspace-scoped MongoDB ledger store](https://github.com/helloinnovators5/ODEIQuant-/pull/275). It adds balanced-entry validation before persistence, unique scoped journal identity, chronological listing, idempotent retry/conflict detection, exact-original reversal validation, bounded reads and a create/get/list-only API. The ledger collection is composed into MongoDB and server runtime. Adapter/runtime tests cover indexes, isolation, reversals and persistence errors. CI was queued at this checkpoint; the PR is not merged. This does not yet automatically post OMS fills, coordinate journal/portfolio/treasury transactions, run financial reconciliation or enforce database-level immutability through production roles.
+
+
+## 25 December 2026 — post-merge ecosystem checkpoint
+
+Repository baseline: main `f454c8a928dafb0889ece40bc8e841ed3e8563cd` (OQ-15 recovery fix merged).
+
+### Verified delivery in this continuation
+
+- PR #305 merged after all four required checks passed: Vite CI, PostgreSQL control-plane migration tests, CodeQL and Browser E2E. It hardens OQ-15 durable idempotency replay: missing durable orders, non-terminal orders and filled orders awaiting portfolio reconciliation return `recovery_required`; replay cannot silently claim success or create duplicate orders/fills.
+- This is an OQ-15 safety improvement, not full OMS acceptance. Account-wide reservations, lifecycle reconciliation, broker-side order/fill reconciliation and durable portfolio projection remain open.
+
+### Cross-ecosystem blockers confirmed from source
+
+- **MongoDB:** adapters and runtime abstraction exist, but `package.json` does not declare the official `mongodb` driver and `server/index.mjs` does not inject `MongoClientClass`. With `MONGODB_URI` configured, the current entrypoint fails closed. Add the driver using the package manager, wire shutdown/readiness, then test against a supported replica-set deployment before claiming production readiness.
+- **MAC / Vercel:** PostgreSQL durable execution state, a Vercel API client and an injectable worker boundary exist. Worker lifecycle composition, approved KMS/Vault secret resolution, server-only credentials, actual ODEI project binding, scheduling/recovery and drift/deployment-health reconciliation remain incomplete. Automatic Vercel environment synchronization is not yet operational.
+- **Authenticated production lifecycle:** OIDC/session foundations exist, but a real issuer/client configuration, trusted origins, production secret provisioning, live deployment smoke tests and end-to-end browser-session verification remain to be demonstrated.
+- **Execution and risk:** OQ-15 replay recovery is improved; account-wide reservations, independent account metrics, persistent portfolio reconciliation, broker reconciliation and independently enforced live kill/cancel controls remain open. No live-money readiness claim is made.
+- **Provider connectivity:** licensed market-data, AI model providers and certified broker/venue connections require actual credentials, entitlement and integration tests; provider-neutral interfaces are not evidence of live connectivity.
+
+### Acceptance ledger
+
+The module catalogue currently reports 24 active workstreams, 24 In Progress, 0 Not started and 0 Verified built. In Progress denotes active engineering foundations, not end-to-end operational completion. Module acceptance still requires traceable evidence across implementation, tests, integration, security, deployment and operational monitoring.
+
+### Parallel engineering critical path
+
+1. Provision the official MongoDB driver and compose it in the server entrypoint; add replica-set integration coverage.
+2. Complete MAC Vercel worker composition with a real secret-provider abstraction, scoped project binding, safe scheduling, retries and reconciliation; keep production mutation gated.
+3. Finish OQ-15/OQ-18 account-scoped reservations, risk checkpoints, durable portfolio projection and broker reconciliation.
+4. Validate the authenticated Vite + API production lifecycle with configured OIDC, trusted origins, session bootstrap, CSRF protections and deployment smoke tests.
+5. Continue provider/data/AI adapters, compliance controls, ledger/settlement outbox and PQC migration work in parallel, each with explicit acceptance evidence.
+
+No credentials, production environment mutations or live trading were enabled by this documentation update.
