@@ -715,3 +715,40 @@ The module catalogue currently reports 24 active workstreams, 24 In Progress, 0 
 5. Continue provider/data/AI adapters, compliance controls, ledger/settlement outbox and PQC migration work in parallel, each with explicit acceptance evidence.
 
 No credentials, production environment mutations or live trading were enabled by this documentation update.
+
+
+## 26 December 2026 — autonomous continuation checkpoint
+
+**Repository evidence reviewed:** module catalogue, package manifest, production server entrypoint, global research register, requirements traceability, PQC/Solana programme and VT Markets execution programme. This is a continuation note on the research branch; it does not promote any module's acceptance state.
+
+### Current implementation classification
+
+- **Module catalogue:** 24 active workstreams; 24 In Progress; 0 Not started; 0 Verified built. The catalog's In Progress state means work has started, not that each module is fully implemented. The acceptance standard still requires implementation, automated tests, security review where applicable, integration evidence and runtime/operational proof.
+- **Implemented foundations:** Vite/React/TypeScript frontend; Node.js API foundation; PostgreSQL control-plane persistence and migration tests; OIDC/session building blocks; MAC approval and environment governance; deterministic technical-analysis and strategy evaluators; backtest metrics and validation; paper-order lifecycle foundations; risk gates and emergency-stop persistence; portfolio and append-only ledger primitives; settlement evidence checks; webhook ingress/replay controls; marketplace entitlement and institutional mandate validation; PQC and Solana research documentation.
+- **Partially operational / not yet end-to-end:** OQ-09 advisory research council and experiment-ledger adapters; OQ-11/OQ-14/OQ-15 paper workflow; OQ-18 risk/emergency stop; OQ-19/OQ-20 ledger and settlement; MAC Vercel sync worker boundary; MongoDB runtime/adapters; OIDC production identity composition. Each still lacks one or more provider, persistence, deployment, reconciliation or independent acceptance links.
+- **Not integrated / blocked by external prerequisites:** production MongoDB driver and entrypoint composition; real licensed market-data feeds; actual AI model-provider calls; broker certification/credentials/API entitlements; live authenticated production deployment; KMS/Vault-backed MAC secret resolution and scheduled Vercel worker; production settlement/payment provider reconciliation; five-year point-in-time dataset and 30-day healthy paper evidence; Solana PQC protocol/wallet readiness.
+
+### Directly re-verified blockers
+
+1. package.json still does not declare the official mongodb Node driver.
+2. server/index.mjs still calls createServerRuntime() without injecting a MongoDB driver class. The existing runtime/adapters are not a provisioned production MongoDB service.
+3. MAC has a durable request store, server-side Vercel API client and injectable worker boundary, but worker composition, KMS/Vault resolver, server-only credentials, ODEI project binding, scheduler, retries and drift reconciliation are not all evidenced as operational. The previous Vercel account check found zero ODEI Quant projects.
+4. PR #310 research refresh is open. On the latest inspected head 401b7b81b96a28305d4e3016295d0f2e2debb550, Vite CI passed while Browser E2E and CodeQL were still running. Do not merge until all required checks complete successfully and the head is refreshed.
+5. OQ-15 replay recovery was merged in PR #305, but account-wide reservations, durable portfolio projection and broker reconciliation remain outstanding. OQ-18 must be independently enforced using authoritative account state, not only caller-supplied snapshots.
+
+### Parallel remediation register
+
+- #307 MongoDB driver/runtime composition: https://github.com/helloinnovators5/ODEIQuant-/issues/307
+- #308 MAC durable Vercel worker lifecycle: https://github.com/helloinnovators5/ODEIQuant-/issues/308
+- #309 OQ-15/OQ-18 account reservations and reconciliation: https://github.com/helloinnovators5/ODEIQuant-/issues/309
+- #311 authenticated production frontend lifecycle: https://github.com/helloinnovators5/ODEIQuant-/issues/311
+- #312 licensed market-data and AI provider ingestion: https://github.com/helloinnovators5/ODEIQuant-/issues/312
+- #313 cryptographic inventory and Solana PQC readiness: https://github.com/helloinnovators5/ODEIQuant-/issues/313
+- #314 ledger, settlement and treasury reconciliation: https://github.com/helloinnovators5/ODEIQuant-/issues/314
+
+### Acceptance guardrails
+
+- Keep the 24-module catalog as the only source of module totals; never infer completion from issue count, commits or code volume.
+- Report fully operational, partially operational, not integrated, blocked and not implemented separately.
+- No live-money order transmission, production secret mutation, custody/payment operation or regulated service activation without the required legal, security, provider, account and operational release gates.
+- No profitability, production readiness, regulatory compliance or PQC protection claim without independently reviewable evidence.
