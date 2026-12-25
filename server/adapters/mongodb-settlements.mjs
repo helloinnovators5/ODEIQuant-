@@ -364,5 +364,87 @@ export function createMongoSettlementStore({ collection } = {}) {
     });
   }
 
-  return Object.freeze({ ensureIndexes, create, get, transition });
+  async function listSettledUnposted({ tenantId, workspaceId, limit = 100 } = {}) {
+    const scope = {
+      tenantId: uuid(tenantId, "tenantId"),
+      workspaceId: uuid(workspaceId, "workspaceId"),
+    };
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 500) {
+      throw new RangeError("Settlement reconciliation limit must be between 1 and 500.");
+    }
+    if (typeof collection.find !== "function") {
+      throw new TypeError("Settlement collection must support find for reconciliation.");
+    }
+    const records = await collection
+      .find({
+        ...scope,
+        state: "settled",
+        "ledgerPosting.status": { $ne: "posted" },
+      })
+      .sort({ updatedAt: 1, settlementId: 1 })
+      .limit(limit)
+      .toArray();
+    return Object.freeze(
+      records.map((record) =>
+        validateStoredSettlement(record, {
+          ...scope,
+          accountId: uuid(record.accountId, "stored accountId"),
+          settlementId: uuid(record.settlementId, "stored settlementId"),
+        }),
+      ),
+    );
+  }
+
+  async function markLedgerPosted({
+    tenantId,
+    workspaceId,
+    accountId,
+    settlementId,
+    entryId,
+  } = {}) {
+    const scope = {
+      tenantId: uuid(tenantId, "tenantId"),
+      workspaceId: uuid(workspaceId, "workspaceId"),
+      accountId: uuid(accountId, "accountId"),
+      settlementId: uuid(settlementId, "settlementId"),
+    };
+    if (typeof entryId !== "string" || !/^[a-f0-9]{64}$/.test(entryId)) {
+      throw new TypeError("A deterministic SHA-256 ledger entryId is required.");
+    }
+    const current = await collection.findOne(scope);
+    if (!current) return Object.freeze({ status: "not_found" });
+    validateStoredSettlement(current, scope);
+    if (current.state !== "settled") return Object.freeze({ status: "not_settled" });
+    if (current.ledgerPosting?.status === "posted") {
+      return Object.freeze({
+        status: current.ledgerPosting.entryId === entryId ? "already_marked" : "conflict",
+      });
+    }
+    const now = new Date();
+    const result = await collection.updateOne(
+      { ...scope, state: "settled", version: current.version, "ledgerPosting.status": { $ne: "posted" } },
+      {
+        $set: {
+          ledgerPosting: {
+            status: "posted",
+            entryId,
+            postedAt: now,
+          },
+          updatedAt: now,
+        },
+      },
+    );
+    if (result?.matchedCount === 1) return Object.freeze({ status: "marked" });
+    const winner = await collection.findOne(scope);
+    if (!winner) return Object.freeze({ status: "not_found" });
+    validateStoredSettlement(winner, scope);
+    if (winner.ledgerPosting?.status === "posted") {
+      return Object.freeze({
+        status: winner.ledgerPosting.entryId === entryId ? "already_marked" : "conflict",
+      });
+    }
+    return Object.freeze({ status: "retry" });
+  }
+
+  return Object.freeze({ ensureIndexes, create, get, transition, listSettledUnposted, markLedgerPosted });
 }
