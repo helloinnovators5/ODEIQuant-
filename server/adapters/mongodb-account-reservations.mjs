@@ -279,6 +279,13 @@ export function createMongoAccountReservationStore({
       if (account.version !== expectedAccountVersion) {
         return Object.freeze({ status: "account_version_conflict", accountVersion: account.version });
       }
+      if (
+        account.reservedCashMinor < reservation.cashMinor ||
+        account.reservedExposureMinor < reservation.exposureMinor ||
+        (reservation.opensPosition && account.reservedOpenPositions < 1)
+      ) {
+        throw new Error("Account reservation totals are inconsistent; lifecycle transition is blocked.");
+      }
       if (nextStatus === "committed") {
         if (account.availableCashMinor < reservation.cashMinor) {
           return Object.freeze({ status: "insufficient_cash_at_commit" });
