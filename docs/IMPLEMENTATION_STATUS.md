@@ -1,3 +1,5 @@
+> **Latest continuation checkpoint (25 December 2026):** See [ENGINEERING_CONTINUATION_2026-12-25.md](./ENGINEERING_CONTINUATION_2026-12-25.md) for the current main baseline, merged PR #316/#323 evidence, newly verified account-reservation/MongoDB/governance gaps, global research domains and parallel priorities. The checkpoint is proposed in [PR #324](https://github.com/helloinnovators5/ODEIQuant-/pull/324); do not treat it as merged until CI and review are complete.
+
 # Engineering continuation — 25 December 2026
 
 > Baseline reviewed: main `8618517ffa9091ddc5e08d785f4c71a176fa15ef`. This update records newly verified code-level gaps and PR #305; it does not change module acceptance totals.
