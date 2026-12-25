@@ -280,6 +280,74 @@ describe("MongoDB durable settlement lifecycle", () => {
     ).rejects.toThrow(/accessors/);
   });
 
+  it("lists only settled records awaiting durable ledger reconciliation", async () => {
+    const collection = fakeCollection();
+    const store = createMongoSettlementStore({ collection });
+    await store.create(instructed);
+    await store.transition({
+      ...ids,
+      expectedVersion: 1,
+      eventId: ids.eventId,
+      nextState: "confirmed",
+      evidence: confirmation,
+    });
+    await store.transition({
+      ...ids,
+      expectedVersion: 2,
+      eventId: "00000000-0000-4000-8000-000000000207",
+      nextState: "settled",
+      evidence: settledEvidence,
+      approval,
+      nowMs: Date.parse("2026-12-21T11:00:00.000Z"),
+    });
+    const pending = await store.listSettledUnposted({
+      tenantId: ids.tenantId,
+      workspaceId: ids.workspaceId,
+    });
+    expect(pending).toHaveLength(1);
+    expect(pending[0].settlementId).toBe(ids.settlementId);
+    await store.markLedgerPosted({ ...ids, entryId: "a".repeat(64) });
+    expect(
+      await store.listSettledUnposted({
+        tenantId: ids.tenantId,
+        workspaceId: ids.workspaceId,
+      }),
+    ).toHaveLength(0);
+  });
+
+  it("marks a deterministic ledger identity idempotently and rejects conflicting identities", async () => {
+    const store = createMongoSettlementStore({ collection: fakeCollection() });
+    await store.create(instructed);
+    await store.transition({
+      ...ids,
+      expectedVersion: 1,
+      eventId: ids.eventId,
+      nextState: "confirmed",
+      evidence: confirmation,
+    });
+    await store.transition({
+      ...ids,
+      expectedVersion: 2,
+      eventId: "00000000-0000-4000-8000-000000000207",
+      nextState: "settled",
+      evidence: settledEvidence,
+      approval,
+      nowMs: Date.parse("2026-12-21T11:00:00.000Z"),
+    });
+    const first = await store.markLedgerPosted({ ...ids, entryId: "b".repeat(64) });
+    const replay = await store.markLedgerPosted({ ...ids, entryId: "b".repeat(64) });
+    const conflict = await store.markLedgerPosted({ ...ids, entryId: "c".repeat(64) });
+    expect(first.status).toBe("marked");
+    expect(replay.status).toBe("already_marked");
+    expect(conflict.status).toBe("conflict");
+  });
+
+  it("rejects invalid reconciliation scope, limits and ledger entry identities", async () => {
+    const store = createMongoSettlementStore({ collection: fakeCollection() });
+    await expect(store.listSettledUnposted({ ...ids, limit: 501 })).rejects.toThrow(/between 1 and 500/);
+    await expect(store.markLedgerPosted({ ...ids, entryId: "not-a-hash" })).rejects.toThrow(/SHA-256/);
+  });
+
   it("rejects unsafe initial records and sanitizes persistence failures", async () => {
     const collection = fakeCollection();
     const store = createMongoSettlementStore({ collection });
