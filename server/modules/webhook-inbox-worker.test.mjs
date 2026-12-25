@@ -22,8 +22,9 @@ function setup() {
 describe("OQ-22 durable webhook inbox worker", () => {
   it("dispatches a claimed event with a stable downstream idempotency key", async () => {
     const { inbox, dispatch, worker } = setup();
-    await expect(worker.processOnce({ workerId: "worker-a", leaseId: "lease-a" }))
-      .resolves.toEqual({ status: "delivered" });
+    await expect(worker.processOnce({ workerId: "worker-a", leaseId: "lease-a" })).resolves.toEqual({
+      status: "delivered",
+    });
     expect(inbox.claim).toHaveBeenCalledWith({ workerId: "worker-a", leaseId: "lease-a" });
     expect(dispatch).toHaveBeenCalledWith({
       providerId: "provider-a",
@@ -47,8 +48,9 @@ describe("OQ-22 durable webhook inbox worker", () => {
       }),
     };
     const failingWorker = createWebhookInboxWorker({ inbox, dispatchers });
-    await expect(failingWorker.processOnce({ workerId: "worker-a", leaseId: "lease-a" }))
-      .resolves.toEqual({ status: "retry_scheduled" });
+    await expect(failingWorker.processOnce({ workerId: "worker-a", leaseId: "lease-a" })).resolves.toEqual({
+      status: "retry_scheduled",
+    });
     expect(inbox.retry).toHaveBeenCalledWith({
       providerId: "provider-a",
       eventId: "evt-123",
@@ -64,8 +66,9 @@ describe("OQ-22 durable webhook inbox worker", () => {
     const { inbox } = setup();
     inbox.retry.mockResolvedValue({ status: "dead_letter" });
     const worker = createWebhookInboxWorker({ inbox, dispatchers: {} });
-    await expect(worker.processOnce({ workerId: "worker-a", leaseId: "lease-a" }))
-      .resolves.toEqual({ status: "dead_letter" });
+    await expect(worker.processOnce({ workerId: "worker-a", leaseId: "lease-a" })).resolves.toEqual({
+      status: "dead_letter",
+    });
     expect(inbox.retry).toHaveBeenCalledWith({
       providerId: "provider-a",
       eventId: "evt-123",
@@ -79,23 +82,27 @@ describe("OQ-22 durable webhook inbox worker", () => {
     const { inbox } = setup();
     inbox.claim.mockResolvedValue(null);
     const worker = createWebhookInboxWorker({ inbox, dispatchers: {} });
-    await expect(worker.processOnce({ workerId: "worker-a", leaseId: "lease-a" }))
-      .resolves.toEqual({ status: "idle" });
+    await expect(worker.processOnce({ workerId: "worker-a", leaseId: "lease-a" })).resolves.toEqual({
+      status: "idle",
+    });
     expect(inbox.acknowledge).not.toHaveBeenCalled();
   });
 
   it("does not report success if the lease is lost before acknowledgement", async () => {
     const { inbox, worker } = setup();
     inbox.acknowledge.mockResolvedValue({ status: "lease_lost" });
-    await expect(worker.processOnce({ workerId: "worker-a", leaseId: "lease-a" }))
-      .resolves.toEqual({ status: "lease_lost" });
+    await expect(worker.processOnce({ workerId: "worker-a", leaseId: "lease-a" })).resolves.toEqual({
+      status: "lease_lost",
+    });
   });
 
   it("validates worker identity and dispatcher dependencies", async () => {
     const { inbox, worker } = setup();
-    await expect(worker.processOnce({ workerId: "bad worker", leaseId: "lease-a" }))
-      .rejects.toThrow(/workerId/);
-    expect(() => createWebhookInboxWorker({ inbox, dispatchers: { "Bad Provider": vi.fn() } }))
-      .toThrow(/provider dispatcher/);
+    await expect(worker.processOnce({ workerId: "bad worker", leaseId: "lease-a" })).rejects.toThrow(
+      /workerId/,
+    );
+    expect(() => createWebhookInboxWorker({ inbox, dispatchers: { "Bad Provider": vi.fn() } })).toThrow(
+      /provider dispatcher/,
+    );
   });
 });
