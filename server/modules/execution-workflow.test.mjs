@@ -422,13 +422,68 @@ describe("OQ-11/OQ-14/OQ-15/OQ-16 cross-module paper execution workflow", () => 
       commitEntry: vi.fn(),
       release: vi.fn(),
     };
+    const idempotencyStore = createIdempotencyStore();
     await expect(
       executePaperWorkflow({
         ...base,
-        idempotencyStore: createIdempotencyStore(),
+        idempotencyStore,
         accountReservations,
       }),
     ).rejects.toThrow(/account reservation was not granted/);
+    expect(idempotencyStore.reserve).not.toHaveBeenCalled();
     expect(accountReservations.commitEntry).not.toHaveBeenCalled();
   });
+  it("releases a newly-created account reservation when execution idempotency conflicts", async () => {
+    const getAccount = vi.fn()
+      .mockResolvedValueOnce({
+        status: "active",
+        version: 7,
+        availableCashMinor: 100_000,
+        reservedCashMinor: 0,
+        exposureMinor: 0,
+        reservedExposureMinor: 0,
+        maxExposureMinor: 100_000,
+        openPositions: 0,
+        reservedOpenPositions: 0,
+        maxOpenPositions: 3,
+        dailyLossFraction: 0,
+        drawdown: 0,
+        emergencyStopLatched: false,
+      })
+      .mockResolvedValueOnce({
+        status: "active",
+        version: 8,
+        availableCashMinor: 100_000,
+        reservedCashMinor: 10_005,
+        exposureMinor: 0,
+        reservedExposureMinor: 10_000,
+        maxExposureMinor: 100_000,
+        openPositions: 0,
+        reservedOpenPositions: 1,
+        maxOpenPositions: 3,
+        dailyLossFraction: 0,
+        drawdown: 0,
+        emergencyStopLatched: false,
+      });
+    const accountReservations = {
+      getAccount,
+      reserveEntry: vi.fn(async () => ({
+        status: "created",
+        reservation: { reservationId: base.orderId, accountVersion: 8 },
+      })),
+      commitEntry: vi.fn(),
+      release: vi.fn(async () => ({ status: "released" })),
+    };
+    const idempotencyStore = { reserve: vi.fn(async () => ({ status: "conflict" })) };
+    await expect(
+      executePaperWorkflow({ ...base, idempotencyStore, accountReservations }),
+    ).rejects.toThrow(/Idempotency conflict/);
+    expect(accountReservations.release).toHaveBeenCalledWith(
+      expect.objectContaining({
+        reservationId: base.orderId,
+        expectedAccountVersion: 8,
+      }),
+    );
+  });
+
 });
