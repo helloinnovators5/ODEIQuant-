@@ -60,7 +60,9 @@ export function createMongoWebhookInbox({
     typeof collection.updateOne !== "function" ||
     typeof collection.find !== "function"
   ) {
-    throw new TypeError("A MongoDB collection with inbox persistence and atomic update operations is required.");
+    throw new TypeError(
+      "A MongoDB collection with inbox persistence and atomic update operations is required.",
+    );
   }
   if (!Number.isSafeInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 100) {
     throw new RangeError("maxAttempts must be between 1 and 100.");
