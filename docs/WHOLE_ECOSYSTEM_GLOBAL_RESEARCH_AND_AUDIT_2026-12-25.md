@@ -309,7 +309,7 @@ These are feature-level foundations, not blanket claims that the corresponding m
 
 ### Current main CI after PR #334
 
-At the latest recheck, main commit `66e6927b721675b3b8c21259ccd5575b3b5bfbb686306f2779162d2ff` had Chromium, validation and TypeScript/JavaScript analysis completed successfully. (Use the exact GitHub main SHA `66e6927b721675b3b8c21259ccd5575b3b5bfbb686306f2779162d2ff` only if confirmed; otherwise use the canonical ref check results.)
+At the latest recheck, main commit `66e6927b721675b3b8c21259ccd5575feac93018` had Chromium, validation and TypeScript/JavaScript analysis completed successfully.
 
 ### PR #335 documentation refresh
 
