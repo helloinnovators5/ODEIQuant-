@@ -752,3 +752,20 @@ No credentials, production environment mutations or live trading were enabled by
 - Report fully operational, partially operational, not integrated, blocked and not implemented separately.
 - No live-money order transmission, production secret mutation, custody/payment operation or regulated service activation without the required legal, security, provider, account and operational release gates.
 - No profitability, production readiness, regulatory compliance or PQC protection claim without independently reviewable evidence.
+
+## 26 December 2026 — post-merge verification and execution findings
+
+- Global research refresh PR #310 was merged into main as `e04f7c1d25422ddb27eeb34fd6ad90b5e7f7ba73`.
+- On PR #310 head `cc8c36e7e3ff78cd8f7b58c344a0d3a9f42a5ce7`, Vite CI, Browser E2E and CodeQL all completed successfully (runs 51742170010, 51742169975 and 51742169972). These are PR-head checks; do not interpret them as a deployed production verification.
+- A direct code review of `server/adapters/mongodb-execution-idempotency.mjs` found the current unique idempotency scope is tenant + workspace + idempotency key, without account ID. `server/modules/execution-workflow.mjs` derives exposure from caller-provided risk-policy data. Issue #309 has been updated with this concrete gap and the required account-scoped, concurrency-safe reservation design.
+- `package.json` and `package-lock.json` still do not declare the official `mongodb` driver, and `server/index.mjs` still does not inject a driver into `createServerRuntime`. Issue #307 remains open. Do not edit the manifest without regenerating and testing the lockfile with the package manager.
+- PR #310's earlier pending-check note is historical; the checks later passed and the PR was merged. The main branch now includes the updated global research and implementation status documents.
+
+### Next code-first execution sequence
+
+1. Provision MongoDB driver and lockfile using the package manager, then wire conditional driver composition and replica-set integration tests.
+2. Implement account-scoped idempotency and atomic exposure reservations with concurrency tests before broadening the execution workflow.
+3. Complete MAC's secret-provider and durable worker composition with project/environment allowlists and reconciliation.
+4. Integrate authenticated frontend/API lifecycle, licensed data/model providers, and financial outbox/reconciliation in parallel where dependencies allow.
+
+Status classifications remain evidence-based: module count and workstream progress do not equal completed or production-ready modules.
