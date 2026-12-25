@@ -426,7 +426,8 @@ describe("server runtime wiring", () => {
     expect(collections.has("research_experiments")).toBe(true);
     expect(collections.has("webhook_replay")).toBe(true);
     expect(collections.has("simulated_orders")).toBe(true);
-    expect(collections.has("account_execution_reservations")).toBe(true);
+    expect(collections.has("execution_account_state")).toBe(true);
+    expect(collections.has("account_reservations")).toBe(true);
     expect(collections.has("ledger_entries")).toBe(true);
     const ready = await fetch(`${baseUrl}/v1/ready`);
     expect(ready.status).toBe(200);
