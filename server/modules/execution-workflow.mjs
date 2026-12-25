@@ -363,8 +363,6 @@ export async function executePaperWorkflow({
     });
   }
 
-
-
   await persistCreatedOrder(order);
   const authorizeRisk = evaluateRisk;
   const pending = await advanceOrder({ order, nextStatus: "pending_risk" });
