@@ -86,12 +86,16 @@ export async function executePaperWorkflow({
     throw new RangeError("Execution notional exceeds the safe integer range.");
   }
 
-  if (typeof riskPolicy.currentExposure !== "number" || !Number.isFinite(riskPolicy.currentExposure)) {
+  if (
+    accountReservations === undefined &&
+    (typeof riskPolicy.currentExposure !== "number" || !Number.isFinite(riskPolicy.currentExposure))
+  ) {
     throw new TypeError("riskPolicy.currentExposure must be a finite number.");
   }
   const signedNotional = side === "sell" ? -notionalMinor : notionalMinor;
-  const proposedExposure = riskPolicy.currentExposure + signedNotional;
-  if (!Number.isFinite(proposedExposure)) {
+  const proposedExposure =
+    accountReservations === undefined ? riskPolicy.currentExposure + signedNotional : null;
+  if (proposedExposure !== null && !Number.isFinite(proposedExposure)) {
     throw new RangeError("Projected exposure exceeds the finite numeric range.");
   }
   if (emergencyStopStore !== undefined) {
@@ -129,7 +133,7 @@ export async function executePaperWorkflow({
     };
   }
   const authoritativeNotional = effectiveRiskPolicy.currentExposure + notionalMinor;
-  if (!Number.isFinite(authoritativeNotional)) {
+  if (!Number.isSafeInteger(authoritativeNotional)) {
     throw new RangeError("Authoritative projected exposure exceeds the finite numeric range.");
   }
   const riskInput = {
@@ -137,14 +141,14 @@ export async function executePaperWorkflow({
     proposedExposure: accountReservations ? authoritativeNotional : proposedExposure,
   };
   const evaluateRisk = async () => {
-    let emergencyStopLatched = riskPolicy.emergencyStopLatched;
+    let emergencyStopLatched = effectiveRiskPolicy.emergencyStopLatched;
     if (emergencyStopStore) {
       const persisted = await emergencyStopStore.observe({
         tenantId,
         workspaceId,
         accountId,
-        drawdown: riskPolicy.drawdown,
-        dailyLossFraction: riskPolicy.dailyLossFraction,
+        drawdown: effectiveRiskPolicy.drawdown,
+        dailyLossFraction: effectiveRiskPolicy.dailyLossFraction,
         maxDrawdown: riskPolicy.policy?.maxDrawdown ?? riskPolicy.maxDrawdown ?? 0.15,
         maxDailyLossFraction: riskPolicy.policy?.maxDailyLossFraction ?? 0.03,
       });
@@ -340,8 +344,28 @@ export async function executePaperWorkflow({
     authorizeRisk,
   });
 
+  const releaseAccountReservation = async () => {
+    if (!accountReservation) return;
+    const currentAccount = await accountReservations.getAccount({ tenantId, workspaceId, accountId });
+    if (!currentAccount) {
+      throw new Error("Account snapshot unavailable while releasing a paper reservation.");
+    }
+    const released = await accountReservations.release({
+      tenantId,
+      workspaceId,
+      accountId,
+      reservationId: orderId,
+      expectedAccountVersion: currentAccount.version,
+      now: new Date(nowMs),
+    });
+    if (!released || !["released", "replay"].includes(released.status)) {
+      throw new Error("Paper order reservation could not be released; recovery is required.");
+    }
+  };
+
   const fillRisk = await authorizeRisk();
   if (!fillRisk.allowed) {
+    await releaseAccountReservation();
     const rejected = await advanceOrder({ order: submitted, nextStatus: "rejected" });
     return Object.freeze({
       outcome: "risk_rejected_at_fill",
@@ -366,23 +390,7 @@ export async function executePaperWorkflow({
     },
   });
   if (fillResult.rejected) {
-    if (accountReservation) {
-      const currentAccount = await accountReservations.getAccount({ tenantId, workspaceId, accountId });
-      if (!currentAccount) {
-        throw new Error("Account snapshot unavailable while releasing a rejected paper reservation.");
-      }
-      const released = await accountReservations.release({
-        tenantId,
-        workspaceId,
-        accountId,
-        reservationId: orderId,
-        expectedAccountVersion: currentAccount.version,
-        now: new Date(nowMs),
-      });
-      if (!released || !["released", "replay"].includes(released.status)) {
-        throw new Error("Rejected paper order reservation could not be released; recovery is required.");
-      }
-    }
+    await releaseAccountReservation();
     const rejected = await advanceOrder({ order: submitted, nextStatus: "rejected" });
     return Object.freeze({
       outcome: "paper_fill_rejected",
