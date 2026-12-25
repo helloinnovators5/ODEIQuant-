@@ -115,7 +115,9 @@ export async function executePaperWorkflow({
     requireAdapter(accountReservations, "commitEntry", "The authoritative account reservation store");
     requireAdapter(accountReservations, "release", "The authoritative account reservation store");
     if (side !== "buy") {
-      throw new Error("Authoritative account reservations currently support buy-side paper entries only; sell execution is blocked.");
+      throw new Error(
+        "Authoritative account reservations currently support buy-side paper entries only; sell execution is blocked.",
+      );
     }
     accountSnapshot = await accountReservations.getAccount({ tenantId, workspaceId, accountId });
     if (!accountSnapshot || accountSnapshot.status !== "active") {
