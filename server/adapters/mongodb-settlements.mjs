@@ -115,6 +115,22 @@ function validateStoredSettlement(record, scope) {
   ) {
     throw new Error("Stored settlement transition history is invalid.");
   }
+  const actions = record.transitionEventActions ?? [];
+  if (
+    !Array.isArray(actions) ||
+    actions.length > 1_000 ||
+    new Set(actions.map((action) => action?.eventId)).size !== actions.length ||
+    actions.some(
+      (action) =>
+        !action ||
+        typeof action !== "object" ||
+        !UUID.test(action.eventId ?? "") ||
+        !listSettlementStates().includes(action.nextState) ||
+        !record.transitionEventIds.includes(action.eventId),
+    )
+  ) {
+    throw new Error("Stored settlement transition action history is invalid.");
+  }
   return Object.freeze(settlement);
 }
 
@@ -187,6 +203,7 @@ export function createMongoSettlementStore({ collection } = {}) {
       version: settlement.version,
       settlement,
       transitionEventIds: [],
+      transitionEventActions: [],
       transitionEvents: [],
       schemaVersion: 1,
       createdAt: new Date(),
@@ -252,15 +269,23 @@ export function createMongoSettlementStore({ collection } = {}) {
     const current = await collection.findOne(scope);
     if (!current) return Object.freeze({ status: "not_found" });
     const storedSettlement = validateStoredSettlement(current, scope);
+    if ((current.transitionEventIds ?? []).includes(transitionEventId)) {
+      const priorAction = (current.transitionEventActions ?? []).find(
+        (action) => action.eventId === transitionEventId,
+      );
+      if (priorAction && priorAction.nextState !== nextState) {
+        return Object.freeze({
+          status: "event_conflict",
+          settlement: storedSettlement,
+        });
+      }
+      return Object.freeze({ status: "replay", settlement: storedSettlement });
+    }
     if (current.version !== expectedVersion) {
-      const replayed = (current.transitionEventIds ?? []).includes(transitionEventId);
       return Object.freeze({
-        status: replayed ? "replay" : "version_conflict",
+        status: "version_conflict",
         settlement: storedSettlement,
       });
-    }
-    if ((current.transitionEventIds ?? []).includes(transitionEventId)) {
-      return Object.freeze({ status: "replay", settlement: Object.freeze(current.settlement) });
     }
     if ((current.transitionEventIds ?? []).length >= 1_000) {
       throw new RangeError("Settlement transition history reached its safety limit.");
@@ -349,7 +374,10 @@ export function createMongoSettlementStore({ collection } = {}) {
       {
         $set: { settlement: next, state: nextState, version: next.version, updatedAt: new Date(nowMs) },
         $addToSet: { transitionEventIds: transitionEventId },
-        $push: { transitionEvents: { $each: [event], $slice: -200 } },
+        $push: {
+          transitionEventActions: { eventId: transitionEventId, nextState },
+          transitionEvents: { $each: [event], $slice: -200 },
+        },
       },
     );
     if (result?.matchedCount === 1) {
