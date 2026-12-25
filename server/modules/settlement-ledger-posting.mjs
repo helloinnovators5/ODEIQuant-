@@ -73,8 +73,12 @@ export async function postSettledSettlementToLedger(input, { settlementStore, le
   ) {
     throw new TypeError("Settlement ledger mapping must contain exactly debitAccount and creditAccount.");
   }
-  if (!settlementStore || typeof settlementStore.get !== "function") {
-    throw new TypeError("A durable settlement store is required.");
+  if (
+    !settlementStore ||
+    typeof settlementStore.get !== "function" ||
+    typeof settlementStore.markLedgerPosted !== "function"
+  ) {
+    throw new TypeError("A durable settlement store with ledger reconciliation support is required.");
   }
   if (!ledgerStore || typeof ledgerStore.create !== "function") {
     throw new TypeError("An append-only ledger store is required.");
@@ -132,14 +136,78 @@ export async function postSettledSettlementToLedger(input, { settlementStore, le
     ],
   });
   const result = await ledgerStore.create({ tenantId, workspaceId, entry });
-  if (result?.status === "created") {
-    return Object.freeze({ status: "posted", settlementId, entry });
-  }
-  if (result?.status === "replay") {
-    return Object.freeze({ status: "already_posted", settlementId, entry: result.entry });
+  if (result?.status === "created" || result?.status === "replay") {
+    const marker = await settlementStore.markLedgerPosted({
+      tenantId,
+      workspaceId,
+      accountId,
+      settlementId,
+      entryId: entry.entryId,
+    });
+    if (marker?.status === "conflict") {
+      throw new Error("Settlement ledger reconciliation conflicts with a different journal entry.");
+    }
+    if (marker?.status !== "marked" && marker?.status !== "already_marked") {
+      throw new Error("Settlement ledger posting succeeded but durable reconciliation marking requires retry.");
+    }
+    return Object.freeze({
+      status: result.status === "created" ? "posted" : "already_posted",
+      settlementId,
+      entry: result.status === "created" ? entry : result.entry,
+    });
   }
   if (result?.status === "conflict") {
     throw new Error("Settlement ledger identity conflicts with an existing journal entry.");
   }
   throw new Error("Settlement ledger store returned an unsupported posting result.");
+}
+
+
+/**
+ * Recover settled records whose ledger write succeeded but whose durable
+ * settlement marker was not recorded, or whose first posting never ran.
+ * The ledger's deterministic entry ID makes a retry safe after a crash.
+ */
+export async function reconcileSettledLedgerPostings({
+  tenantId,
+  workspaceId,
+  settlementStore,
+  ledgerStore,
+  resolveAccounts,
+  limit = 100,
+} = {}) {
+  const scope = {
+    tenantId: uuid(tenantId, "tenantId"),
+    workspaceId: uuid(workspaceId, "workspaceId"),
+  };
+  if (
+    !settlementStore ||
+    typeof settlementStore.listSettledUnposted !== "function" ||
+    typeof settlementStore.markLedgerPosted !== "function" ||
+    !ledgerStore ||
+    typeof ledgerStore.create !== "function" ||
+    typeof resolveAccounts !== "function"
+  ) {
+    throw new TypeError("Durable settlement, ledger and account-mapping dependencies are required.");
+  }
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 500) {
+    throw new RangeError("Settlement reconciliation limit must be between 1 and 500.");
+  }
+  const pending = await settlementStore.listSettledUnposted({ ...scope, limit });
+  const results = [];
+  for (const settlement of pending) {
+    const accounts = await resolveAccounts(settlement);
+    results.push(
+      await postSettledSettlementToLedger(
+        {
+          ...scope,
+          accountId: settlement.accountId,
+          settlementId: settlement.settlementId,
+          accounts,
+        },
+        { settlementStore, ledgerStore },
+      ),
+    );
+  }
+  return Object.freeze(results);
 }
