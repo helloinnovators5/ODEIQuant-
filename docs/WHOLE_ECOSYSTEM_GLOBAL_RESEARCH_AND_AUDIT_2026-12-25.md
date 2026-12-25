@@ -258,3 +258,33 @@ The new account read is a prerequisite, not end-to-end account-wide execution. C
 - #329 whole-ecosystem cross-lane coordination.
 
 This refresh records repository evidence and explicit limits. It does not convert partial foundations or unit tests into production-operational claims.
+
+
+## 10. Verification refresh — post-merge follow-up, 2026-12-25
+
+This section supersedes the PR #334-era snapshots in section 9 where they differ.
+
+### Confirmed merges
+
+- PR #334 merged successfully as the ecosystem audit refresh. Merge commit: `66e6927b721675b3b5bfbb686306f2779162d2ff`.
+- PR #316 merged successfully: [account-scoped execution idempotency](https://github.com/helloinnovators5/ODEIQuant-/pull/316). Its exact head `bcf383f64cd0f90ea3c23b84e42d41d505770e62` passed CodeQL, TypeScript/JavaScript analysis, Chromium, validation and migration.
+- PR #316 requires `accountId` at the paper execution boundary and scopes the v2 idempotency key by tenant, workspace, account and idempotency key. Legacy account-less records remain in the legacy collection and are not silently reassigned.
+- PR #333 remains the merged authoritative account snapshot read foundation.
+
+### What PR #316 does not complete
+
+Account-scoped idempotency is not an atomic exposure reservation. The execution workflow still calculates projected exposure from caller-supplied `riskPolicy.currentExposure`, and the runtime wrapper does not pass the MongoDB `accountReservations` adapter into `executePaperWorkflow`. The complete reservation lifecycle still needs trusted account-state ownership, atomic concurrency-safe exposure/open-position checks, immutable intent binding, and durable fill/partial-fill/cancel/release/expiry/portfolio reconciliation. Live execution must remain disabled.
+
+### Latest main CI snapshot
+
+The PR #334 merge advanced `main` to `66e6927b721675b3b5bfbb686306f2779162d2ff`. A new main-branch workflow had Chromium, validation and TypeScript/JavaScript analysis in progress at the time of this follow-up. Check the exact latest main commit's Actions results before declaring main green.
+
+### Current engineering order
+
+1. Complete OQ-15/OQ-18 trusted account state and atomic reservation lifecycle.
+2. Add the official MongoDB driver through npm-generated package-lock updates and inject it in the production server entrypoint; retain dependency injection for tests.
+3. Replace replay-before-dispatch webhook handling with durable inbox/outbox processing, worker leases, retry/backoff and dead-letter recovery.
+4. Continue MAC/Vercel lifecycle, authenticated frontend, ledger/treasury, market/AI ingestion, PQC/Solana and broker work in independent lanes.
+5. Keep the 24-module catalogue evidence-driven. Documentation, mocks and unit tests do not by themselves establish production operation.
+
+This update records the merged implementation and outstanding integration gaps. It does not assert that any production broker, Telegram bot, Vercel environment sync, or authenticated production deployment is live.
