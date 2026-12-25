@@ -867,3 +867,11 @@ No live broker order transmission or funded-account action is enabled by these c
 - The feature branch now releases reserved cash, exposure and open-position capacity in the same MongoDB transaction when a commit attempt discovers that the reservation has expired. The reservation transitions to `expired`; a new unit assertion verifies the account counters and reservation state.
 - This closes the previously identified stranded-capacity path for an expired commit. The change is on the feature branch and is not yet merged or production-verified.
 - The in-memory test harness does not prove replica-set rollback, transaction retry semantics or multi-process serialization. Those remain mandatory integration tests before acceptance.
+
+
+### Expiry-worker correctness follow-up — 25 December 2026
+
+- Exact-head CI on the preceding reservation branch revision found one remaining Biome formatting failure in `server/adapters/mongodb-account-reservations.mjs`; the failure was formatter-only, while Browser E2E, CodeQL and PostgreSQL migration tests passed on that prior revision.
+- The expiry scanner previously routed due reservations through the ordinary release transition, which freed capacity but recorded the lifecycle state as `released`. The latest branch revision now routes due reservations through an explicit `expired` transition and atomically decrements reserved cash, exposure and open-position capacity.
+- Added a regression test for the expiry sweep and its account-capacity release. The adapter and test formatting findings from the exact CI log have also been corrected.
+- The follow-up commit is `cdaed7001e86b95616efa084b11615b9d84dac6b`. No CI run is yet visible for this exact commit; do not merge or count it as verified until fresh exact-head checks pass.
