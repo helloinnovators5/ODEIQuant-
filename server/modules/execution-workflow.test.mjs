@@ -314,6 +314,7 @@ describe("OQ-11/OQ-14/OQ-15/OQ-16 cross-module paper execution workflow", () => 
     await expect(
       executePaperWorkflow({
         ...base,
+        accountId: undefined,
         emergencyStopStore: { observe: vi.fn() },
         idempotencyStore: createIdempotencyStore(),
       }),
