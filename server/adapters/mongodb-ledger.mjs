@@ -180,9 +180,7 @@ export function createMongoLedgerStore({ collection } = {}) {
       ...scope,
       entryId: entry.entryId,
       postedAt: entry.postedAt,
-      ...(entry.reversal === true
-        ? { reversal: true, reversesEntryId: entry.reversesEntryId }
-        : {}),
+      ...(entry.reversal === true ? { reversal: true, reversesEntryId: entry.reversesEntryId } : {}),
       entry,
       schemaVersion: 1,
       createdAt: new Date(),
