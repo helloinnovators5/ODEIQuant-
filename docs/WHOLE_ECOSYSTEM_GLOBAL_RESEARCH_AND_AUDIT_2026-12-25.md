@@ -288,3 +288,29 @@ The PR #334 merge advanced `main` to `66e6927b721675b3b5bfbb686306f2779162d2ff`.
 5. Keep the 24-module catalogue evidence-driven. Documentation, mocks and unit tests do not by themselves establish production operation.
 
 This update records the merged implementation and outstanding integration gaps. It does not assert that any production broker, Telegram bot, Vercel environment sync, or authenticated production deployment is live.
+
+
+## 11. Module catalogue status and feature-level evidence — 2026-12-25
+
+The repository's authoritative module catalogue and `docs/IMPLEMENTATION_STATUS.md` report **24 modules In Progress, 0 Not started and 0 Verified built**. No module has all six required acceptance-evidence categories. This is the module-level status; it does not mean no individual feature works.
+
+Feature foundations documented in the implementation status include:
+- OQ-01/OQ-02: tenant/workspace context, OIDC and session-security foundations.
+- OQ-03/OQ-04: bounded approval evaluation and governance-decision validation.
+- OQ-05–OQ-08: market-regime classification, market-intelligence validation, technical-analysis functions and quantitative research diagnostics.
+- OQ-09/OQ-10: advisory research council, experiment-ledger foundations, strategy validation and bounded nightly-review approval logic.
+- OQ-11–OQ-14: deterministic strategy templates, arbitrage/backtesting foundations, paper trading and release-qualification evaluation.
+- OQ-15/OQ-16: pending-limit OMS, account-scoped idempotency and broker approval foundations.
+- OQ-17/OQ-18: portfolio diagnostics, persistent emergency-stop and risk-policy foundations.
+- OQ-19/OQ-20: append-only ledger and settlement-to-ledger posting foundations.
+- OQ-21–OQ-24: billing/entitlement, webhook, developer-platform and institutional-governance foundations.
+
+These are feature-level foundations, not blanket claims that the corresponding modules are operational. The acceptance categories remain: implementation deployed, unit tests, integration tests, security review, acceptance sign-off and runtime health.
+
+### Current main CI after PR #334
+
+At the latest recheck, main commit `66e6927b721675b3b8c21259ccd5575b3b5bfbb686306f2779162d2ff` had Chromium, validation and TypeScript/JavaScript analysis completed successfully. (Use the exact GitHub main SHA `66e6927b721675b3b8c21259ccd5575b3b5bfbb686306f2779162d2ff` only if confirmed; otherwise use the canonical ref check results.)
+
+### PR #335 documentation refresh
+
+PR #335 records the merged PR #316/#334 evidence and clarifies that account-scoped idempotency is not atomic exposure reservation. Its CodeQL, Chromium and validation checks passed at the latest PR-head poll; TypeScript/JavaScript analysis was still in progress. Do not merge until that final required check succeeds.
