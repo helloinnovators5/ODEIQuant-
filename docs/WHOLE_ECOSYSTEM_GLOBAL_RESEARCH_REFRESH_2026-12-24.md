@@ -462,3 +462,23 @@ Uganda's National Payment Systems Act, 2020 assigns the Bank of Uganda regulator
 Uganda's Data Protection and Privacy Act applies to processing within Uganda and, in relevant cases, processing personal data relating to Ugandan citizens outside Uganda. Its principles include lawful/fair processing, purpose limitation, data minimization, retention discipline, transparency and security safeguards. It also addresses data-protection officers, security measures, processor obligations, breach notification and automated decision-taking. ODEI's identity, onboarding, AI, telemetry and broker workflows should therefore include data inventory, lawful-purpose/consent records where required, data-subject rights, retention/deletion rules, processor agreements, cross-border transfer review and documented security controls. Source: [Uganda Data Protection and Privacy Act, 2019](https://ulii.org/en/akn/ug/act/2019/9/eng%402023-12-31).
 
 These statutes are engineering and legal-screening references, not legal advice or a determination that ODEI is licensed, exempt, or required to hold a particular licence. Confirm current amendments, regulations, regulator guidance and the exact ODEI operating model with qualified Ugandan counsel and the relevant authority before launch.
+
+
+## Engineering follow-up — 25 December 2026
+
+### Transactional account reservations and execution controls
+
+PR #322 merged transaction-backed account-entry reservations on 25 December 2026 (merge commit `786e4fa43718c395917094402041a0743b76dbef`). The design reserves cash, exposure and open-position capacity under tenant/workspace/account scope, checks an optimistic account version, and releases capacity on expiry within a MongoDB transaction. Exact-head Vite CI, Browser E2E, PostgreSQL migration tests and CodeQL passed before merge.
+
+This closes an implementation foundation, not the full trading-control loop. The reservation store is not yet integrated into the paper execution workflow, and its account state still needs an authoritative server-side writer and reconciliation process. Replica-set rollback, multi-process concurrency, partial-fill, sell/close allocation and durable fill-to-position projection remain acceptance requirements.
+
+### Ledger and settlement interoperability
+
+ODEI currently has an append-only double-entry ledger adapter with deterministic entry identity and duplicate replay/conflict detection, plus a durable settlement aggregate that separates provider confirmation, independent approval and reconciliation. A settlement-to-ledger posting boundary uses currency-qualified account mappings and deterministic journal IDs, making retry possible after an interrupted cross-store handoff.
+
+The current handoff is not an atomic transactional outbox. Production readiness still requires durable outbox/worker lifecycle, retry scheduling, settlement-to-journal reconciliation, crash recovery, idempotent duplicate delivery and real payment/provider evidence. Ledger balances must not be treated as custody or safeguarded client funds without the relevant legal and operational structure.
+
+### Acceptance interpretation
+
+Successful CI proves the checked source revision passed those suites. It does not prove production credentials, licensed providers, a deployed Vercel project, real broker connectivity, payment rails, regulatory authorization or profitability. Keep module acceptance at 24 In Progress / 0 Verified Built until the corresponding operational evidence is independently recorded.
+
