@@ -124,4 +124,53 @@ describe("OQ-22 provider-neutral webhook ingress", () => {
     expect(verifyRequest).not.toHaveBeenCalled();
     expect(dispatch).not.toHaveBeenCalled();
   });
+  it("persists verified events to the durable inbox before acknowledging", async () => {
+    const enqueue = vi.fn(async () => ({ status: "queued" }));
+    const { verifyRequest, dispatch } = setup();
+    const ingress = createWebhookIngress({
+      providerId: "provider-a",
+      verifyRequest,
+      inbox: { enqueue },
+    });
+    await expect(ingress.receive({ headers: {}, rawBody: "{}" })).resolves.toEqual({
+      accepted: true,
+      status: 202,
+      reason: null,
+    });
+    expect(enqueue).toHaveBeenCalledWith({
+      providerId: "provider-a",
+      eventId: "evt_123",
+      payload: { amount: 10 },
+    });
+    expect(dispatch).not.toHaveBeenCalled();
+  });
+
+  it("rejects inbox duplicates and payload identity conflicts", async () => {
+    const duplicateIngress = createWebhookIngress({
+      providerId: "provider-a",
+      verifyRequest: async () => ({ verified: true, eventId: "evt_123", payload: {} }),
+      inbox: { enqueue: async () => ({ status: "replay" }) },
+    });
+    await expect(duplicateIngress.receive({ headers: {}, rawBody: "{}" }))
+      .resolves.toMatchObject({ accepted: false, status: 409, reason: "duplicate_event" });
+
+    const conflictIngress = createWebhookIngress({
+      providerId: "provider-a",
+      verifyRequest: async () => ({ verified: true, eventId: "evt_123", payload: {} }),
+      inbox: { enqueue: async () => ({ status: "conflict" }) },
+    });
+    await expect(conflictIngress.receive({ headers: {}, rawBody: "{}" }))
+      .resolves.toMatchObject({ accepted: false, status: 409, reason: "event_payload_conflict" });
+  });
+
+  it("fails closed when durable inbox persistence fails", async () => {
+    const ingress = createWebhookIngress({
+      providerId: "provider-a",
+      verifyRequest: async () => ({ verified: true, eventId: "evt_123", payload: {} }),
+      inbox: { enqueue: async () => { throw new Error("private database detail"); } },
+    });
+    await expect(ingress.receive({ headers: {}, rawBody: "{}" }))
+      .resolves.toMatchObject({ accepted: false, status: 503, reason: "inbox_unavailable" });
+  });
+
 });
