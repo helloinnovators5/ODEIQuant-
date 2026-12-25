@@ -279,6 +279,20 @@ export function createMongoAccountReservationStore({
       if (account.version !== expectedAccountVersion) {
         return Object.freeze({ status: "account_version_conflict", accountVersion: account.version });
       }
+      if (nextStatus === "committed") {
+        if (account.availableCashMinor < reservation.cashMinor) {
+          return Object.freeze({ status: "insufficient_cash_at_commit" });
+        }
+        if (account.exposureMinor + account.reservedExposureMinor > account.maxExposureMinor) {
+          return Object.freeze({ status: "exposure_limit_at_commit" });
+        }
+        if (
+          reservation.opensPosition &&
+          account.openPositions + account.reservedOpenPositions > account.maxOpenPositions
+        ) {
+          return Object.freeze({ status: "open_position_limit_at_commit" });
+        }
+      }
       const accountChanges =
         nextStatus === "committed"
           ? {
