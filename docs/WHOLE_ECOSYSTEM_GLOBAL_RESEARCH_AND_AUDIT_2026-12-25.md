@@ -363,3 +363,64 @@ This section supersedes earlier PR #335 pending-check wording: PR #335 was subse
 - **Broker/PQC/institutional:** provider certification and legal gates; key inventory and migration tests; tenant mandates, billing and audit evidence.
 
 No production MongoDB readiness, end-to-end atomic account-wide risk enforcement, Telegram eventual delivery, automated Vercel secret sync, authenticated production deployment, native Solana PQC support or funded-account execution is claimed by this refresh.
+
+
+## 12. Research and source-audit addendum — 25 December 2026
+
+This addendum supplements the ecosystem map above with current primary-source research and a fresh inspection of the execution and webhook source. It does not alter module acceptance totals.
+
+### 12.1 PQC migration baseline — NIST IR 8547 final
+
+NIST published the final **IR 8547, Transition to Post-Quantum Cryptography Standards**, on 27 October 2026. The migration programme must be based on an inventory of vulnerable public-key algorithms, key-establishment use, signatures, certificates, trust boundaries and data confidentiality lifetimes—not simply adding an ML-DSA library. The existing standards baseline is FIPS 203 (ML-KEM), FIPS 204 (ML-DSA) and FIPS 205 (SLH-DSA). Prioritize long-lived confidential data and high-impact signing systems, preserve crypto agility, and validate implementations and provider support. References: [NIST IR 8547 final](https://csrc.nist.gov/pubs/ir/8547/final), [NIST PQC standards](https://csrc.nist.gov/Projects/Post-Quantum-Cryptography), [FIPS 204](https://csrc.nist.gov/pubs/fips/204/final).
+
+### 12.2 Solana typed transaction signers — implementation readiness, not mainnet readiness
+
+Solana Foundation's December 2026 post-quantum transaction-signing update describes SIMD-0759 and transaction v2 with opt-in ML-DSA-44 signers. The Foundation reports edgenet test-cluster support and an expected February 2027 mainnet activation target with Solana 3.0; the target may move, and no production readiness should be inferred. The compatibility impact is material for transaction readers and signers:
+- RPC reads must declare `maxSupportedTransactionVersion: 2` when decoding v2 transactions.
+- Parsers and indexers must stop assuming every signature is 64 bytes.
+- The first signature must not be assumed to be a globally unique transaction identifier for v2.
+- Wallets, SDKs, sponsored transactions, transaction size limits and off-curve signer assumptions require explicit compatibility tests.
+- Existing Ed25519 accounts do not become post-quantum automatically; migration is opt-in and requires wallet/key custody planning.
+
+ODEI action: add version-aware parsing and fixtures in an isolated test-cluster adapter; do not submit mainnet transactions or claim native PQC protection for existing Solana accounts. References: [Solana Foundation — Post-Quantum Transaction Signing](https://solana.com/upgrades/post-quantum-transaction-signing), [SIMD-0759](https://simd.live/simd/0759-typed-transaction-signers).
+
+### 12.3 Backtest correctness — add explicit look-ahead analysis
+
+Freqtrade's maintained documentation highlights that loading full historical dataframes can make future candles available to indicator and signal calculations, producing false profitability. Its lookahead-analysis compares baseline and perturbed backtests to detect changed indicator values and shifted entries/exits. ODEI's acceptance suite should include equivalent leakage probes, recursive/warm-up analysis, frozen point-in-time datasets and untouched holdouts, in addition to fees and slippage. A profitable backtest that fails leakage checks is rejected. References: [Freqtrade lookahead analysis](https://www.freqtrade.io/en/stable/lookahead-analysis/), [Freqtrade backtesting](https://www.freqtrade.io/en/stable/backtesting/).
+
+### 12.4 API security and Uganda operating context
+
+Use OWASP API Security Top 10 as a traceable threat baseline, particularly object/function authorization, authentication, unrestricted resource consumption, sensitive business flows, SSRF, misconfiguration and unsafe API consumption. For Uganda-facing activity, CMA's licensed-firms register is a verification source for regulated capital-markets counterparties; it is not a substitute for determining ODEI's own activity classification or obtaining legal advice. PDPO registration and data-processing duties must be assessed for the actual controller/processor roles and processing purposes. References: [OWASP API Security Top 10](https://owasp.org/www-project-api-security/), [CMA licensed firms](https://cmauganda.co.ug/cma-licensed-firms/), [Uganda PDPO](https://pdpo.go.ug/).
+
+### 12.5 Newly confirmed OQ-15/OQ-18 source boundary
+
+The MongoDB account-reservation adapter contains a meaningful transaction-backed **buy-side entry** reservation lifecycle: tenant/workspace/account scoping, atomic cash/exposure/open-position capacity checks, account-version checks, replay/conflict handling, and commit/release/expiry transitions. Its tests cover core adapter lifecycle cases. However:
+- `server/runtime.mjs` exposes the adapter without composing it into `executePaperWorkflow`.
+- `server/modules/execution-workflow.mjs` still calculates proposed exposure using caller-supplied `riskPolicy.currentExposure`; this is not authoritative account-wide risk state.
+- Sell/close, partial-fill, reversal and crash-reconciliation semantics are not established by the buy-side adapter tests.
+
+Required integration remains trusted account snapshot -> versioned risk evaluation -> atomic reservation -> durable order intent -> paper adapter -> reservation commit/release -> portfolio and ledger reconciliation. Do not count adapter tests as end-to-end OMS acceptance.
+
+### 12.6 Newly confirmed OQ-22 webhook recovery boundary
+
+The current ingress verifies the request, consumes durable replay identity, then dispatches. A dispatch failure leaves the event consumed; simply moving replay consumption after dispatch would risk repeating side effects after a partial dispatch. The correct direction is a durable inbox record and claim/lease, idempotent outbox/downstream effect key, bounded retries, dead-letter state, operator replay and provider reconciliation. Acceptance must include duplicate delivery, worker crash before and after partial dispatch, lease expiry and concurrent workers.
+
+### 12.7 MongoDB production runtime and delivery status
+
+The current package manifest does not declare the official `mongodb` Node.js driver. The server entrypoint calls `createServerRuntime()` without injecting `MongoClientClass`, while the runtime intentionally fails closed if `MONGODB_URI` is configured without that dependency. The production MongoDB startup path is therefore not complete. Add the driver through the package manager and generate the lockfile; do not hand-edit lock metadata.
+
+The authoritative acceptance register remains **24 In Progress / 0 Not started / 0 Verified built**. The source findings above are integration work, not completion events. Documentation PR #338 separately records the reservation, webhook and MongoDB boundaries; it must pass its configured checks before merge.
+
+### 12.8 Parallel delivery sequence
+
+1. Integrate account reservations into paper OMS with authoritative snapshots, fill/cancel/crash recovery and concurrency tests.
+2. Implement OQ-22 durable inbox/outbox and retry/reconciliation semantics.
+3. Provision the official MongoDB driver and production entrypoint lifecycle; verify transaction-capable deployment and shutdown.
+4. Complete MAC worker leases, approved secret resolution, project allowlisting, retries and drift reconciliation.
+5. Complete authenticated Vite deployment and browser security acceptance.
+6. Connect licensed market data and model providers; enforce provenance, look-ahead, calibration, drift and reproducibility checks.
+7. Complete ledger/settlement outbox and independent statement reconciliation.
+8. Add Solana v2 / ML-DSA-44 test-cluster fixtures and cryptographic inventory; no mainnet rollout before provider and protocol readiness.
+9. Complete Telegram, broker due diligence, billing, institutional mandate and repository protection workstreams.
+
+No external trading stack is to be wholesale imported into the trusted execution path. Reuse ideas only after licence, dependency, security and architecture review; ODEI's own risk gate, OMS, audit and accounting remain authoritative.
