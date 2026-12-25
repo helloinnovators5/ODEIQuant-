@@ -27,10 +27,7 @@ function payloadBytes(payload) {
   } catch {
     throw new TypeError("Webhook payload must be JSON serializable.");
   }
-  if (
-    typeof serialized !== "string" ||
-    Buffer.byteLength(serialized, "utf8") > MAX_PAYLOAD_BYTES
-  ) {
+  if (typeof serialized !== "string" || Buffer.byteLength(serialized, "utf8") > MAX_PAYLOAD_BYTES) {
     throw new RangeError("Webhook payload exceeds the 256 KiB limit.");
   }
   return serialized;
