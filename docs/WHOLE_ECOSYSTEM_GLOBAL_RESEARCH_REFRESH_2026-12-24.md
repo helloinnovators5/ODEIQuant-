@@ -453,3 +453,12 @@ Uganda's Capital Markets Authority Act identifies regulated capacities including
 - MAD should distinguish a successful variable write from a successful deployment that has consumed the new version.
 - Frontend production readiness requires both Vercel deployment protection and application OIDC/session/authorization tests.
 - Broker integration readiness requires documented contracting entity, jurisdiction, permissions and instrument/account constraints before any live-order release gate can pass.
+
+
+### Uganda payment-system and personal-data obligations
+
+Uganda's National Payment Systems Act, 2020 assigns the Bank of Uganda regulatory and supervisory functions over payment systems and payment service providers; section 6 prohibits offering a payment service, operating a payment system or issuing a payment instrument without the required licence, subject to the Act's stated exceptions. ODEI must classify any wallet, stored-value, payment initiation, funds transfer, aggregation, settlement or custody-adjacent feature before launch rather than assume it is only software. Source: [Uganda National Payment Systems Act, 2020](https://ulii.org/en/akn/ug/act/2020/15/eng%402023-12-31).
+
+Uganda's Data Protection and Privacy Act applies to processing within Uganda and, in relevant cases, processing personal data relating to Ugandan citizens outside Uganda. Its principles include lawful/fair processing, purpose limitation, data minimization, retention discipline, transparency and security safeguards. It also addresses data-protection officers, security measures, processor obligations, breach notification and automated decision-taking. ODEI's identity, onboarding, AI, telemetry and broker workflows should therefore include data inventory, lawful-purpose/consent records where required, data-subject rights, retention/deletion rules, processor agreements, cross-border transfer review and documented security controls. Source: [Uganda Data Protection and Privacy Act, 2019](https://ulii.org/en/akn/ug/act/2019/9/eng%402023-12-31).
+
+These statutes are engineering and legal-screening references, not legal advice or a determination that ODEI is licensed, exempt, or required to hold a particular licence. Confirm current amendments, regulations, regulator guidance and the exact ODEI operating model with qualified Ugandan counsel and the relevant authority before launch.
