@@ -292,7 +292,7 @@ export function createServerRuntime({
   };
 
   const webhookHandlers = Object.fromEntries(
-    webhookProviders.map(({ providerId, verifyRequest, dispatch }) => [
+    webhookProviders.map(({ providerId, verifyRequest }) => [
       providerId,
       {
         receive: async ({ headers, rawBody }) => {
