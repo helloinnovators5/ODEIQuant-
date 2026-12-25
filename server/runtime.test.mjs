@@ -416,6 +416,8 @@ describe("server runtime wiring", () => {
     expect(await runtime.executionIdempotency).toBe(mongo.executionIdempotency);
     expect(await runtime.emergencyStop).toBe(mongo.emergencyStop);
     expect(await runtime.simulatedOrders).toBe(mongo.simulatedOrders);
+    expect(await runtime.accountReservations).toBe(mongo.accountReservations);
+    expect(runtime.executePaperWorkflow).toEqual(expect.any(Function));
     expect(await runtime.portfolioSnapshots).toBe(mongo.portfolioSnapshots);
     expect(await runtime.ledger).toBe(mongo.ledger);
     expect(await runtime.settlements).toBe(mongo.settlements);
@@ -424,6 +426,7 @@ describe("server runtime wiring", () => {
     expect(collections.has("research_experiments")).toBe(true);
     expect(collections.has("webhook_replay")).toBe(true);
     expect(collections.has("simulated_orders")).toBe(true);
+    expect(collections.has("account_execution_reservations")).toBe(true);
     expect(collections.has("ledger_entries")).toBe(true);
     const ready = await fetch(`${baseUrl}/v1/ready`);
     expect(ready.status).toBe(200);
