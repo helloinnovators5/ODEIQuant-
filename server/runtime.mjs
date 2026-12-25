@@ -343,7 +343,9 @@ export function createServerRuntime({
           const mongo = await mongoRuntimePromise;
           const worker = createWebhookInboxWorker({
             inbox: mongo.webhookInbox,
-            dispatchers: Object.fromEntries(webhookProviders.map(({ providerId, dispatch }) => [providerId, dispatch])),
+            dispatchers: Object.fromEntries(
+              webhookProviders.map(({ providerId, dispatch }) => [providerId, dispatch]),
+            ),
           });
           return worker.processOnce({ workerId, leaseId, ...(nowMs === undefined ? {} : { nowMs }) });
         }
