@@ -919,3 +919,15 @@ This section supersedes earlier notes in this file that describe PR #322 as open
 - This is a durable polling/recovery pattern, not a multi-document atomic outbox transaction. A scheduled worker, replica-set/crash integration tests, provider-statement reconciliation, fills/fees/funding mappings and operational exception handling remain outstanding.
 - Work is on branch `feat/oq19-oq20-settlement-ledger-reconciliation`; exact-head CI must pass before merge. It does not establish custody, payment-rail operation or regulatory authorization.
 
+
+
+## Authoritative checkpoint — 25 December 2026 (PR #323 merged)
+
+- PR #323, `feat(oq19/oq20): add durable settlement ledger reconciliation recovery`, was squash-merged.
+- Merge commit: `e89bc54711443944cb7b9e3e9eb95a2be660a772`.
+- Exact-head `3cca4e3e098985a140415a559768cca9c3f86b2b` passed Vite CI, Browser E2E, PostgreSQL control-plane migration tests and CodeQL.
+- MongoDB settlement records now support bounded tenant/workspace-scoped discovery of settled records without a ledger-posting marker, durable idempotent posting markers and conflicting-journal detection.
+- The settlement-to-ledger recovery function retries deterministic journal identity and records the marker after either a new ledger write or an identical replay. It is exposed through the MongoDB-backed runtime; account mappings remain explicit.
+- This is a durable polling/recovery pattern, **not an atomic transactional outbox**. A scheduled worker, replica-set crash/retry integration, provider-statement reconciliation, fill/fee/funding posting, exception queues and full financial reconciliation remain outstanding.
+- This does not change the module acceptance count: 24 In Progress / 0 Verified Built.
+
