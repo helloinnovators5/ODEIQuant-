@@ -1,0 +1,70 @@
+import { timingSafeEqual } from "node:crypto";
+
+const SECRET_TOKEN = /^[A-Za-z0-9_-]{1,256}$/;
+const MAX_WEBHOOK_BYTES = 1_048_576;
+
+/**
+ * Verify Telegram's configured webhook secret token and parse one Bot API
+ * Update. This adapter intentionally does not dispatch or persist updates:
+ * callers must pass its result through the durable, provider-neutral webhook
+ * ingress and replay guard before any side effect.
+ */
+export function createTelegramWebhookVerifier({ secretToken, maximumBytes = MAX_WEBHOOK_BYTES } = {}) {
+  if (typeof secretToken !== "string" || !SECRET_TOKEN.test(secretToken)) {
+    throw new TypeError("A valid Telegram webhook secret token is required.");
+  }
+  if (!Number.isSafeInteger(maximumBytes) || maximumBytes < 1 || maximumBytes > MAX_WEBHOOK_BYTES) {
+    throw new RangeError("maximumBytes must be between 1 and 1048576.");
+  }
+
+  const expectedToken = Buffer.from(secretToken, "utf8");
+
+  return Object.freeze({
+    async verifyRequest({ headers, rawBody } = {}) {
+      if (!headers || typeof headers !== "object" || Array.isArray(headers)) {
+        return Object.freeze({ verified: false });
+      }
+      const suppliedToken = headers["x-telegram-bot-api-secret-token"];
+      if (typeof suppliedToken !== "string") return Object.freeze({ verified: false });
+      const suppliedBytes = Buffer.from(suppliedToken, "utf8");
+      if (
+        suppliedBytes.length !== expectedToken.length ||
+        !timingSafeEqual(suppliedBytes, expectedToken)
+      ) {
+        return Object.freeze({ verified: false });
+      }
+
+      if (!(typeof rawBody === "string" || rawBody instanceof Uint8Array)) {
+        return Object.freeze({ verified: false });
+      }
+      const body = Buffer.from(rawBody);
+      if (body.length === 0 || body.length > maximumBytes) {
+        return Object.freeze({ verified: false });
+      }
+
+      let update;
+      try {
+        const source = new TextDecoder("utf-8", { fatal: true }).decode(body);
+        update = JSON.parse(source);
+      } catch {
+        return Object.freeze({ verified: false });
+      }
+      if (
+        !update ||
+        typeof update !== "object" ||
+        Array.isArray(update) ||
+        Object.getPrototypeOf(update) !== Object.prototype ||
+        !Number.isSafeInteger(update.update_id) ||
+        update.update_id < 0
+      ) {
+        return Object.freeze({ verified: false });
+      }
+
+      return Object.freeze({
+        verified: true,
+        eventId: `update:${update.update_id}`,
+        payload: update,
+      });
+    },
+  });
+}
