@@ -377,6 +377,7 @@ export function createServerRuntime({
             idempotencyStore: mongo.executionIdempotency,
             emergencyStopStore: mongo.emergencyStop,
             orderStore: mongo.simulatedOrders,
+            accountReservations: mongo.accountReservations,
           });
         }
       : null,
