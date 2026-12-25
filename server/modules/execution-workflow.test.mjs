@@ -110,11 +110,31 @@ describe("OQ-11/OQ-14/OQ-15/OQ-16 cross-module paper execution workflow", () => 
       orderStore,
       portfolio: first.portfolio,
     });
-    expect(replay.outcome).toBe("idempotent_replay");
+    expect(replay.outcome).toBe("recovery_required");
+    expect(replay.recoveryReason).toBe("filled_order_requires_portfolio_reconciliation");
     expect(replay.order).toMatchObject({ orderId: base.orderId, status: "filled", version: 5 });
     expect(orderStore.create).toHaveBeenCalledTimes(1);
     expect(orderStore.transition).toHaveBeenCalledTimes(4);
     expect(replay.portfolio.fillCount).toBe(1);
+  });
+
+  it("requires recovery when an idempotency reservation exists but the durable order write is missing", async () => {
+    const idempotencyStore = createIdempotencyStore();
+    await executePaperWorkflow({ ...base, idempotencyStore });
+
+    const orderStore = createOrderStore();
+    const replay = await executePaperWorkflow({
+      ...base,
+      idempotencyStore,
+      orderStore,
+    });
+
+    expect(replay.outcome).toBe("recovery_required");
+    expect(replay.recoveryReason).toBe("durable_order_missing_after_idempotency_reservation");
+    expect(replay.order).toBeNull();
+    expect(orderStore.create).not.toHaveBeenCalled();
+    expect(orderStore.transition).not.toHaveBeenCalled();
+    expect(replay.liveExecutionAllowed).toBe(false);
   });
 
   it("fails closed when a durable order transition conflicts", async () => {
