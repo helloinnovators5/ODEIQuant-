@@ -319,3 +319,34 @@ Require immutable dataset/version fingerprints, point-in-time universe membershi
 4. Complete OIDC/MFA authenticated frontend lifecycle and test every MAC/MAD/demo-data workflow end-to-end.
 5. Add licensed market-data and AI provider adapters with provenance, freshness, entitlements, rate limits and fail-closed behavior.
 6. Continue ledger/treasury outbox and provider reconciliation; build Solana transaction-v2 compatibility tests against edgenet before any mainnet migration plan.
+
+
+## Research addendum — 25 December 2026
+
+### ESMA algorithmic-trading control baseline
+
+MiFID II Article 17 requires firms conducting algorithmic trading to operate resilient systems with sufficient capacity, suitable trading thresholds and limits, controls against erroneous orders and disorderly markets, business-continuity arrangements, testing, monitoring and records sufficient for supervisory review. ODEI's control architecture should map these obligations into pre-trade validation, order-rate/size limits, independent kill controls, audit events, recovery drills and evidence retention. The legal applicability depends on the actual regulated activity and jurisdiction; this is an engineering control reference, not a conclusion that every ODEI deployment is directly subject to MiFID II. Source: https://www.esma.europa.eu/publications-and-data/interactive-single-rulebook/mifid-ii/article-17-algorithmic-trading
+
+### FIX as an application-layer interoperability contract
+
+FIX defines business messages and workflows for orders, executions, market data and post-trade activities; it is independent of the network transport. ODEI should keep canonical internal order/execution events and implement FIX as a provider/venue adapter rather than allowing FIX-specific fields to leak into strategy and risk logic. Sources: https://fixtrading.org/standards/fix-protocol/ and https://fixtrading.org/guidelines/data-transparency/
+
+### NIST PQC transition
+
+NIST FIPS 203 specifies ML-KEM; FIPS 204 specifies ML-DSA; FIPS 205 specifies SLH-DSA. NIST IR 8547, published October 2026, gives transition guidance from quantum-vulnerable cryptographic algorithms. ODEI's first step should be a cryptographic inventory (TLS, signing, key exchange, JWT/JWS, wallet keys, backups, HSM/KMS and third-party dependencies), followed by crypto-agility and staged migration tests. Sources: https://csrc.nist.gov/pubs/ir/8547/final and https://csrc.nist.gov/Projects/Post-Quantum-Cryptography
+
+### Solana transaction-v2 implementation boundary
+
+Solana Foundation's December 2026 update describes opt-in transaction-v2 typed signers with ML-DSA-44. The feature is available on edgenet, with February 2027 identified as the expected mainnet activation target. Wallets, SDKs, indexers, RPC clients and transaction sponsors need version-2 decoding and must stop assuming all signatures are 64-byte Ed25519 signatures. Legacy transactions remain supported; transaction-v2 support is not equivalent to a completed ecosystem-wide PQC migration. Asset signing and validator-consensus migration are separate tracks. Source: https://solana.com/upgrades/post-quantum-transaction-signing
+
+### Quant validation and execution-quality implications
+
+A strategy's backtest is not a production acceptance test. ODEI should preserve immutable point-in-time datasets, universe membership, code/configuration fingerprints and all parameter trials; enforce chronological walk-forward splits and an untouched holdout; model commissions, spread, slippage, funding, borrow and market impact; and report drawdown, tail risk, capacity, turnover, calibration and regime sensitivity. Compare against simple baselines and buy-and-hold. Paper trading tests operational behavior under observed conditions but cannot establish future profitability.
+
+### Repository evidence update
+
+- PR #316 account-scoped idempotency is merged and its exact-head Vite CI, Browser E2E, PostgreSQL migration and CodeQL checks passed.
+- PR #319 research refresh and PR #320 status reconciliation are merged.
+- Main commit `cd3126cdaeba06719787a2ccc8909a5f85b056be` now has successful Vite CI, Browser E2E and CodeQL checks.
+- PR #298 is still open and must be rebased and tested before merge.
+- The OQ-15/OQ-18 account reservation and portfolio reconciliation problem remains open; account-scoped idempotency is necessary but insufficient.
