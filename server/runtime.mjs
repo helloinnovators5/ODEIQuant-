@@ -344,6 +344,9 @@ export function createServerRuntime({
       : null,
     ledger: mongoRuntimePromise ? mongoRuntimePromise.then((mongo) => mongo.ledger) : null,
     settlements: mongoRuntimePromise ? mongoRuntimePromise.then((mongo) => mongo.settlements) : null,
+    accountReservations: mongoRuntimePromise
+      ? mongoRuntimePromise.then((mongo) => mongo.accountReservations)
+      : null,
     postSettledSettlementToLedger: mongoRuntimePromise
       ? async (input) => {
           const mongo = await mongoRuntimePromise;
