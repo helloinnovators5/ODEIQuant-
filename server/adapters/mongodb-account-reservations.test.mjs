@@ -84,10 +84,7 @@ function makeHarness(overrides = {}) {
         limit: () => ({
           toArray: async () =>
             [...reservations.values()]
-              .filter(
-                (record) =>
-                  record.status === "reserved" && record.expiresAt <= filter.expiresAt.$lte,
-              )
+              .filter((record) => record.status === "reserved" && record.expiresAt <= filter.expiresAt.$lte)
               .slice(0, 100),
         }),
       }),
