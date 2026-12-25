@@ -274,3 +274,48 @@ These supplement issues #307–#309 and broaden the parallel execution backlog a
 ### Production guardrails
 
 Routine code changes, tests, documentation and PR/CI remediation are within the user's standing engineering authorization. Do not infer provider credentials, legal permissions or Vercel project linkage. Do not expose secrets, deposit funds, connect funded accounts, enable live order transmission or place real-money orders as part of engineering tests. Keep live execution disabled until all legal, provider, identity, persistence, risk, resilience and independent acceptance evidence is complete.
+
+
+## 25 December 2026 — standards and integration research update
+
+This addendum records source-checked updates for the current ecosystem design. It does not represent implementation completion.
+
+### Algorithmic trading controls and operational resilience
+
+ESMA's MiFID II Article 17 requires firms engaged in algorithmic trading to maintain resilient systems, appropriate thresholds and limits, controls preventing erroneous orders, business continuity, testing and monitoring. ODEI's engineering translation is an independent pre-trade risk service, bounded order and rate limits, kill-switch propagation, fault-injection tests, observability and tested recovery. The legal applicability of MiFID II depends on the actual regulated entity and activity; these controls are an engineering reference, not a claim that ODEI is subject to EU law. Source: [ESMA Article 17](https://www.esma.europa.eu/publications-and-data/interactive-single-rulebook/mifid-ii/article-17-algorithmic-trading).
+
+### Trading interoperability and market-data semantics
+
+FIX is an application-layer business messaging standard, not a transport protocol. It covers pre-trade market data and entitlements, orders/executions, and post-trade allocation, confirmation and settlement workflows across multiple asset classes. ODEI should maintain canonical internal order/execution/market-data contracts and implement FIX adapters where counterparties support them, while retaining explicit proprietary API adapters and counterparty-specific conformance tests. Source: [FIX Protocol standards](https://fixtrading.org/standards/fix-protocol/) and [FIX data transparency](https://fixtrading.org/guidelines/data-transparency/).
+
+### NIST PQC migration — 2026 final transition report
+
+NIST IR 8547 was finalized in October 2026. ODEI's PQC programme should use it as the migration planning reference alongside FIPS 203 (ML-KEM), FIPS 204 (ML-DSA) and FIPS 205 (SLH-DSA). Prioritize a cryptographic inventory and dependency map before selecting hybrid or replacement mechanisms; include TLS, identity, signing, key wrapping, backups, software supply chain, hardware security modules and external providers. The NIST roadmap includes deprecation/removal milestones extending to 2035, with earlier migration for high-risk systems. Sources: [NIST IR 8547](https://csrc.nist.gov/pubs/ir/8547/final), [NIST PQC standards](https://csrc.nist.gov/Projects/Post-Quantum-Cryptography).
+
+### Solana transaction-v2 readiness — precise status
+
+Solana Foundation's December 2026 transaction-signing update says SIMD-0759 was merged for implementation on December 17. It defines an opt-in v2 transaction format supporting ML-DSA-44 signers. The source says v2 transactions currently run on edgenet, not general mainnet; mainnet activation is targeted for February 2027 and remains subject to feature activation/release readiness. Wallets, SDKs, indexers and sponsors must support variable signature sizes and transaction version 2; clients reading transactions must request support for version 2. Legacy Ed25519 transactions continue to work, so this is not a blanket conversion of existing accounts. Separate consensus PQC work remains distinct from asset-signing support. Sources: [Solana transaction signing](https://solana.com/upgrades/post-quantum-transaction-signing), [Solana PQ roadmap](https://solana.com/news/solana-accelerates-post-quantum-roadmap-to-february-including-consensus).
+
+### MongoDB transactional design
+
+The Node.js driver's transaction API provides ACID multi-document transactions where the deployment supports them. For OQ-15/OQ-18, use transactional boundaries for account reservations, order lifecycle and durable outbox/projection writes where they share a database; otherwise use explicit saga/reconciliation states and idempotent consumers. Do not treat change streams or polling as substitutes for atomic invariants. Source: [MongoDB Node.js transactions](https://www.mongodb.com/docs/drivers/node/current/crud/transactions/).
+
+### Quant research quality gates
+
+Require immutable dataset/version fingerprints, point-in-time universe membership, chronological splits, frozen strategy parameters, walk-forward evaluation, realistic spread/commission/slippage/funding/borrow/market-impact assumptions, and a benchmark set containing simple baselines. Report confidence intervals, drawdown, turnover, capacity, tail risk and regime sensitivity. Treat hyperparameter search as a multiple-testing problem; keep a final untouched evaluation set and record all trials. Paper-trading success is a release gate, not evidence of future returns.
+
+### Repository status at this update
+
+- PR #317 (global research and implementation-status documentation) has merged as commit `ebe5a7ab22544ee5f194eb03144d733a08b2cdbd`.
+- PR #316's first Vite CI run failed on two test expectations after introducing the versioned account-idempotency collection and account-scope requirement. The failing assertions were corrected: runtime tests now expect `execution_idempotency_v2`, and the missing-account test explicitly removes the account fixture. The corrected branch head is `bcf383f64cd0f90ea3c23b84e42d41d505770e62`; latest checks have been queued/pending at the time of this update. Do not merge until they pass.
+- Main branch protection is still disabled; issue #318 tracks enabling PR-only changes and required CI/security checks.
+- The account-scoped idempotency patch does not implement atomic exposure reservations or complete OQ-15/OQ-18 reconciliation. Those remain open in issue #309.
+
+### Next parallel implementation priorities
+
+1. Pass all PR #316 checks, merge only after exact-head verification, then add atomic account-wide exposure/cash/position reservations and portfolio projection reconciliation.
+2. Provision MongoDB via the official package manager, regenerate the lockfile, inject the driver at the production entrypoint and test replica-set behavior.
+3. Compose MAC's durable Vercel sync worker, secret resolver, allowlisted project binding, scheduler, reconciliation and health reporting.
+4. Complete OIDC/MFA authenticated frontend lifecycle and test every MAC/MAD/demo-data workflow end-to-end.
+5. Add licensed market-data and AI provider adapters with provenance, freshness, entitlements, rate limits and fail-closed behavior.
+6. Continue ledger/treasury outbox and provider reconciliation; build Solana transaction-v2 compatibility tests against edgenet before any mainnet migration plan.
