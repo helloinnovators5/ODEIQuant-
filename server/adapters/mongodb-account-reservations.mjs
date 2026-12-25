@@ -181,65 +181,65 @@ export function createMongoAccountReservationStore({
 
     try {
       return await transact(async (session) => {
-      const reservationScope = { ...scope, idempotencyKey };
-      const existing = await reservationsCollection.findOne(reservationScope, { session });
-      if (existing) {
-        return Object.freeze({
-          status: existing.intentHash === intentHash ? "replay" : "conflict",
-          reservation: Object.freeze(existing),
-        });
-      }
+        const reservationScope = { ...scope, idempotencyKey };
+        const existing = await reservationsCollection.findOne(reservationScope, { session });
+        if (existing) {
+          return Object.freeze({
+            status: existing.intentHash === intentHash ? "replay" : "conflict",
+            reservation: Object.freeze(existing),
+          });
+        }
 
-      const account = await accountsCollection.findOne(scope, { session });
-      validateAccount(account);
-      if (account.version !== expectedAccountVersion) {
-        return Object.freeze({ status: "account_version_conflict", accountVersion: account.version });
-      }
-      const remainingCash = account.availableCashMinor - account.reservedCashMinor;
-      const remainingExposure = account.maxExposureMinor - account.exposureMinor - account.reservedExposureMinor;
-      const remainingPositions =
-        account.maxOpenPositions - account.openPositions - account.reservedOpenPositions;
-      if (remainingCash < cashMinor) return Object.freeze({ status: "insufficient_cash" });
-      if (remainingExposure < notionalMinor) return Object.freeze({ status: "exposure_limit" });
-      if (opensPosition && remainingPositions < 1) return Object.freeze({ status: "open_position_limit" });
+        const account = await accountsCollection.findOne(scope, { session });
+        validateAccount(account);
+        if (account.version !== expectedAccountVersion) {
+          return Object.freeze({ status: "account_version_conflict", accountVersion: account.version });
+        }
+        const remainingCash = account.availableCashMinor - account.reservedCashMinor;
+        const remainingExposure = account.maxExposureMinor - account.exposureMinor - account.reservedExposureMinor;
+        const remainingPositions =
+          account.maxOpenPositions - account.openPositions - account.reservedOpenPositions;
+        if (remainingCash < cashMinor) return Object.freeze({ status: "insufficient_cash" });
+        if (remainingExposure < notionalMinor) return Object.freeze({ status: "exposure_limit" });
+        if (opensPosition && remainingPositions < 1) return Object.freeze({ status: "open_position_limit" });
 
-      const accountUpdate = await accountsCollection.updateOne(
-        { ...scope, version: expectedAccountVersion, status: "active", emergencyStopLatched: false },
-        {
-          $inc: {
-            reservedCashMinor: cashMinor,
-            reservedExposureMinor: notionalMinor,
-            reservedOpenPositions: opensPosition ? 1 : 0,
-            version: 1,
+        const accountUpdate = await accountsCollection.updateOne(
+          { ...scope, version: expectedAccountVersion, status: "active", emergencyStopLatched: false },
+          {
+            $inc: {
+              reservedCashMinor: cashMinor,
+              reservedExposureMinor: notionalMinor,
+              reservedOpenPositions: opensPosition ? 1 : 0,
+              version: 1,
+            },
+            $set: { updatedAt: now },
           },
-          $set: { updatedAt: now },
-        },
-        { session },
-      );
-      if (accountUpdate?.matchedCount !== 1) {
-        return Object.freeze({ status: "account_version_conflict" });
-      }
+          { session },
+        );
+        if (accountUpdate?.matchedCount !== 1) {
+          return Object.freeze({ status: "account_version_conflict" });
+        }
 
-      const reservation = {
-        ...scope,
-        reservationId,
-        idempotencyKey,
-        intentHash,
-        side,
-        instrument,
-        quantity,
-        cashMinor,
-        exposureMinor: notionalMinor,
-        opensPosition,
-        status: "reserved",
-        accountVersion: expectedAccountVersion + 1,
-        expiresAt,
-        createdAt: now,
-        updatedAt: now,
-        schemaVersion: 1,
-      };
-      await reservationsCollection.insertOne(reservation, { session });
-      return Object.freeze({ status: "created", reservation: Object.freeze(reservation) });
+        const reservation = {
+          ...scope,
+          reservationId,
+          idempotencyKey,
+          intentHash,
+          side,
+          instrument,
+          quantity,
+          cashMinor,
+          exposureMinor: notionalMinor,
+          opensPosition,
+          status: "reserved",
+          accountVersion: expectedAccountVersion + 1,
+          expiresAt,
+          createdAt: now,
+          updatedAt: now,
+          schemaVersion: 1,
+        };
+        await reservationsCollection.insertOne(reservation, { session });
+        return Object.freeze({ status: "created", reservation: Object.freeze(reservation) });
       });
     } catch (error) {
       if (error?.code !== 11000) throw error;
