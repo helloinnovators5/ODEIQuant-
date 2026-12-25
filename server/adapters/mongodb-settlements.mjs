@@ -375,7 +375,7 @@ export function createMongoSettlementStore({ collection } = {}) {
         $set: { settlement: next, state: nextState, version: next.version, updatedAt: new Date(nowMs) },
         $addToSet: { transitionEventIds: transitionEventId },
         $push: {
-          transitionEventActions: { eventId: transitionEventId, nextState },
+          transitionEventActions: { $each: [{ eventId: transitionEventId, nextState }] },
           transitionEvents: { $each: [event], $slice: -200 },
         },
       },
