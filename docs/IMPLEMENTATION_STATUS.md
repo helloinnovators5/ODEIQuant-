@@ -769,3 +769,15 @@ No credentials, production environment mutations or live trading were enabled by
 4. Integrate authenticated frontend/API lifecycle, licensed data/model providers, and financial outbox/reconciliation in parallel where dependencies allow.
 
 Status classifications remain evidence-based: module count and workstream progress do not equal completed or production-ready modules.
+
+## 24 December 2026 — current-main verification and active remediation
+
+- Current `main`: `d5cb4b2643173cfcfebde17b849cea63a6f95017` (PR #315 merge).
+- Catalog: 24 active workstreams; 24 In Progress; 0 Not started; 0 Verified built. No module should be marked complete from domain functions or unit tests alone.
+- PR #310 global research refresh and PR #315 post-merge evidence update are merged. Earlier OQ-15 replay recovery fix PR #305 remains merged.
+- Direct source audit found that MongoDB idempotency used tenant/workspace/key scope only. PR #316 proposes requiring accountId, adding an account-scoped unique index, updating paper workflow/test fixtures and moving new reservations into `execution_idempotency_v2`. Legacy account-less records are retained; no automatic account assignment is performed. At this checkpoint PR #316 is open and Vite CI, Browser E2E, CodeQL and PostgreSQL migration checks are in progress. Do not count the proposed change as merged or verified until all checks pass.
+- MongoDB production remains blocked: the official `mongodb` driver is absent from package manifests/lockfile and `server/index.mjs` does not inject a driver. Use the package manager to create lockfile changes; never hand-edit lockfile metadata.
+- MAC Vercel synchronization remains an injectable boundary pending worker composition, secret resolver, real server-only credentials, project allowlist and scheduler. The connected Vercel team previously returned no ODEI Quant project.
+- Account-wide risk/exposure reservations, authoritative account snapshots, atomic portfolio projection and broker reconciliation remain outstanding even after the proposed idempotency-scope fix.
+- Production OIDC, live authenticated deployment, licensed market-data/AI providers, broker certification, complete ledger/treasury reconciliation and Solana transaction-v2 production support remain unverified.
+- Current research additions: ESMA Article 17 controls; NIST FIPS 203/204/205 and IR 8547 migration; Solana transaction-v2 ML-DSA-44 roadmap; MongoDB transactions/change streams; point-in-time quant validation; Uganda activity-specific regulatory and data-protection review. See [WHOLE_ECOSYSTEM_GLOBAL_RESEARCH_REFRESH_2026-12-24.md](./WHOLE_ECOSYSTEM_GLOBAL_RESEARCH_REFRESH_2026-12-24.md).
