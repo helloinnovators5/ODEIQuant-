@@ -689,3 +689,10 @@ The OQ-22 webhook path is **partially operational as a generic server ingress fo
 ## OQ-19 durable ledger continuation — 21 December 2026
 
 PR #275 is open: [append-only tenant/workspace-scoped MongoDB ledger store](https://github.com/helloinnovators5/ODEIQuant-/pull/275). It adds balanced-entry validation before persistence, unique scoped journal identity, chronological listing, idempotent retry/conflict detection, exact-original reversal validation, bounded reads and a create/get/list-only API. The ledger collection is composed into MongoDB and server runtime. Adapter/runtime tests cover indexes, isolation, reversals and persistence errors. CI was queued at this checkpoint; the PR is not merged. This does not yet automatically post OMS fills, coordinate journal/portfolio/treasury transactions, run financial reconciliation or enforce database-level immutability through production roles.
+
+
+## 25 December 2026 — post-merge continuation update
+
+- PR #305 (OQ-15 durable replay recovery) is **merged** to main at `f454c8a928dafb0889ece40bc8e841ed3e8563cd`. Vite CI, PostgreSQL control-plane migration tests, CodeQL and Browser E2E all passed on its PR head. The fix returns `recovery_required` for incomplete durable replay states and avoids duplicate orders/fills; it does not complete OQ-15 lifecycle reconciliation or portfolio projection.
+- The repository still has 24 active module workstreams and no verified-complete modules under the six-category acceptance standard. The MongoDB official-driver provisioning/entrypoint injection and complete MAC Vercel worker/secret-provider/trigger/reconciliation lifecycle remain open.
+- PR #304 remains open and its Browser E2E check is still running at this observation. Do not treat the documentation checkpoint as merged until that check completes and the PR is refreshed against the current main head.
