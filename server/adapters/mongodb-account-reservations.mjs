@@ -187,7 +187,7 @@ export function createMongoAccountReservationStore({
       }
 
       const account = await accountsCollection.findOne(scope, { session });
-      validateAccount(account, { requireRiskClear: nextStatus === "committed" });
+      validateAccount(account);
       if (account.version !== expectedAccountVersion) {
         return Object.freeze({ status: "account_version_conflict", accountVersion: account.version });
       }
@@ -275,7 +275,7 @@ export function createMongoAccountReservationStore({
         return Object.freeze({ status: "expired", reservation: Object.freeze(reservation) });
       }
       const account = await accountsCollection.findOne(scope, { session });
-      validateAccount(account);
+      validateAccount(account, { requireRiskClear: nextStatus === "committed" });
       if (account.version !== expectedAccountVersion) {
         return Object.freeze({ status: "account_version_conflict", accountVersion: account.version });
       }
