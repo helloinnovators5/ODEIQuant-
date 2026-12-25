@@ -55,14 +55,25 @@ function makeHarness(overrides = {}) {
     createIndex: vi.fn(async () => "index"),
     findOne: vi.fn(async (filter) => {
       if (filter.idempotencyKey) return structuredClone(reservations.get(key(filter)) ?? null);
-      return structuredClone(reservations.get(reservationKey(filter)) ?? null);
+      const record = [...reservations.values()].find((entry) =>
+        entry.tenantId === filter.tenantId &&
+        entry.workspaceId === filter.workspaceId &&
+        entry.accountId === filter.accountId &&
+        entry.reservationId === filter.reservationId
+      );
+      return structuredClone(record ?? null);
     }),
     insertOne: vi.fn(async (record) => {
       reservations.set(key(record), structuredClone(record));
       return { acknowledged: true };
     }),
     updateOne: vi.fn(async (filter, update) => {
-      const record = reservations.get(reservationKey(filter));
+      const record = [...reservations.values()].find((entry) =>
+        entry.tenantId === filter.tenantId &&
+        entry.workspaceId === filter.workspaceId &&
+        entry.accountId === filter.accountId &&
+        entry.reservationId === filter.reservationId
+      );
       if (!record || record.status !== filter.status) return { matchedCount: 0 };
       Object.assign(record, update.$set);
       return { matchedCount: 1, modifiedCount: 1 };
