@@ -380,6 +380,12 @@ describe("server runtime wiring", () => {
           },
         };
       }
+      startSession() {
+        return {
+          withTransaction: async (work) => work(),
+          endSession: async () => {},
+        };
+      }
       async close() {
         this.closed = true;
       }
