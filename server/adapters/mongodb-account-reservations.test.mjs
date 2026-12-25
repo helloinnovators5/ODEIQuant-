@@ -174,6 +174,32 @@ describe("MongoDB account-wide OQ-15/OQ-18 entry reservations", () => {
     });
   });
 
+  it("refuses to commit when account risk has tripped after reservation", async () => {
+    const h = makeHarness();
+    await h.store.reserveEntry(input);
+    h.account.emergencyStopLatched = true;
+    await expect(h.store.commitEntry({
+      ...scope,
+      reservationId: input.reservationId,
+      expectedAccountVersion: 8,
+      now,
+    })).rejects.toThrow(/risk limits block/);
+    expect(h.account.reservedCashMinor).toBe(20_100);
+  });
+
+  it("refuses a commit when reconciled account cash can no longer cover the reservation", async () => {
+    const h = makeHarness();
+    await h.store.reserveEntry(input);
+    h.account.availableCashMinor = 10_000;
+    expect((await h.store.commitEntry({
+      ...scope,
+      reservationId: input.reservationId,
+      expectedAccountVersion: 8,
+      now,
+    })).status).toBe("insufficient_cash_at_commit");
+    expect(h.account.reservedCashMinor).toBe(20_100);
+  });
+
   it("allows release while the emergency stop is latched", async () => {
     const h = makeHarness();
     await h.store.reserveEntry(input);
