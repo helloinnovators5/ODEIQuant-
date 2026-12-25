@@ -66,15 +66,14 @@ function validateAccount(account, { requireRiskClear = true, requireActive = tru
     throw new Error("Authoritative account risk state is incomplete; execution is blocked.");
   }
   if (
-    account.maxOpenPositions < 1 ||
-    account.maxOpenPositions > MAX_OPEN_POSITIONS ||
-    (requireRiskClear && (
+    requireRiskClear &&
+    (account.maxOpenPositions < 1 ||
+      account.maxOpenPositions > MAX_OPEN_POSITIONS ||
       account.emergencyStopLatched ||
       account.dailyLossFraction < 0 ||
       account.dailyLossFraction >= MAX_DAILY_LOSS ||
       account.drawdown < 0 ||
-      account.drawdown >= MAX_DRAWDOWN
-    ))
+      account.drawdown >= MAX_DRAWDOWN)
   ) {
     throw new Error("Authoritative account risk limits block new entry reservations.");
   }
