@@ -243,6 +243,12 @@ describe("MongoDB durable settlement lifecycle", () => {
     };
     expect((await store.transition(args)).status).toBe("updated");
     expect((await store.transition(args)).status).toBe("replay");
+    const reusedEvent = await store.transition({
+      ...args,
+      nextState: "cancelled",
+    });
+    expect(reusedEvent.status).toBe("event_conflict");
+    expect(reusedEvent.settlement.state).toBe("failed");
     const stale = await store.transition({
       ...args,
       eventId: "00000000-0000-4000-8000-000000000209",
