@@ -196,7 +196,8 @@ export function createMongoAccountReservationStore({
           return Object.freeze({ status: "account_version_conflict", accountVersion: account.version });
         }
         const remainingCash = account.availableCashMinor - account.reservedCashMinor;
-        const remainingExposure = account.maxExposureMinor - account.exposureMinor - account.reservedExposureMinor;
+        const remainingExposure =
+          account.maxExposureMinor - account.exposureMinor - account.reservedExposureMinor;
         const remainingPositions =
           account.maxOpenPositions - account.openPositions - account.reservedOpenPositions;
         if (remainingCash < cashMinor) return Object.freeze({ status: "insufficient_cash" });
@@ -264,10 +265,7 @@ export function createMongoAccountReservationStore({
     const now = validDate(input.now ?? new Date(), "now");
 
     return transact(async (session) => {
-      const reservation = await reservationsCollection.findOne(
-        { ...scope, reservationId },
-        { session },
-      );
+      const reservation = await reservationsCollection.findOne({ ...scope, reservationId }, { session });
       if (!reservation) return Object.freeze({ status: "not_found" });
       if (reservation.status === nextStatus) {
         return Object.freeze({ status: "replay", reservation: Object.freeze(reservation) });
@@ -276,10 +274,11 @@ export function createMongoAccountReservationStore({
         return Object.freeze({ status: "state_conflict", reservation: Object.freeze(reservation) });
       }
       const account = await accountsCollection.findOne(scope, { session });
-      const expiredCommit = nextStatus === "committed" && reservation.expiresAt <= now;
+      const expiredTransition =
+        nextStatus === "expired" || (nextStatus === "committed" && reservation.expiresAt <= now);
       validateAccount(account, {
-        requireRiskClear: nextStatus === "committed" && !expiredCommit,
-        requireActive: nextStatus === "committed" && !expiredCommit,
+        requireRiskClear: nextStatus === "committed" && !expiredTransition,
+        requireActive: nextStatus === "committed" && !expiredTransition,
       });
       if (account.version !== expectedAccountVersion) {
         return Object.freeze({ status: "account_version_conflict", accountVersion: account.version });
@@ -291,7 +290,7 @@ export function createMongoAccountReservationStore({
       ) {
         throw new Error("Account reservation totals are inconsistent; lifecycle transition is blocked.");
       }
-      if (expiredCommit) {
+      if (expiredTransition) {
         const accountUpdate = await accountsCollection.updateOne(
           { ...scope, version: expectedAccountVersion },
           {
@@ -376,7 +375,14 @@ export function createMongoAccountReservationStore({
       }
       const reservationUpdate = await reservationsCollection.updateOne(
         { ...scope, reservationId, status: "reserved" },
-        { $set: { status: nextStatus, updatedAt: now, completedAt: now, accountVersion: expectedAccountVersion + 1 } },
+        {
+          $set: {
+            status: nextStatus,
+            updatedAt: now,
+            completedAt: now,
+            accountVersion: expectedAccountVersion + 1,
+          },
+        },
         { session },
       );
       if (reservationUpdate?.matchedCount !== 1) {
@@ -419,18 +425,23 @@ export function createMongoAccountReservationStore({
         accountId: reservation.accountId,
       });
       if (!account || !Number.isSafeInteger(account.version)) {
-        results.push(Object.freeze({ status: "recovery_required", reservationId: reservation.reservationId }));
+        results.push(
+          Object.freeze({ status: "recovery_required", reservationId: reservation.reservationId }),
+        );
         continue;
       }
       results.push(
-        await release({
-          tenantId: reservation.tenantId,
-          workspaceId: reservation.workspaceId,
-          accountId: reservation.accountId,
-          reservationId: reservation.reservationId,
-          expectedAccountVersion: account.version,
-          now: asOf,
-        }),
+        await transitionReservation(
+          {
+            tenantId: reservation.tenantId,
+            workspaceId: reservation.workspaceId,
+            accountId: reservation.accountId,
+            reservationId: reservation.reservationId,
+            expectedAccountVersion: account.version,
+            now: asOf,
+          },
+          "expired",
+        ),
       );
     }
     return Object.freeze(results);
