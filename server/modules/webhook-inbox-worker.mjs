@@ -50,16 +50,23 @@ export function createWebhookInboxWorker({ inbox, dispatchers } = {}) {
       }
 
       try {
-        await dispatch(Object.freeze({
-          providerId: claim.providerId,
-          eventId: claim.eventId,
-          payload: claim.payload,
-          idempotencyKey: `webhook:${claim.providerId}:${claim.eventId}`,
-        }));
+        await dispatch(
+          Object.freeze({
+            providerId: claim.providerId,
+            eventId: claim.eventId,
+            payload: claim.payload,
+            idempotencyKey: `webhook:${claim.providerId}:${claim.eventId}`,
+          }),
+        );
       } catch {
         const retry = await inbox.retry({ ...identity, errorCode: "dispatch_failed" });
         return Object.freeze({
-          status: retry.status === "dead_letter" ? "dead_letter" : retry.status === "lease_lost" ? "lease_lost" : "retry_scheduled",
+          status:
+            retry.status === "dead_letter"
+              ? "dead_letter"
+              : retry.status === "lease_lost"
+                ? "lease_lost"
+                : "retry_scheduled",
         });
       }
 
