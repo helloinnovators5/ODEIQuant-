@@ -37,7 +37,10 @@ function makeClient({ failPing = false, failIndex = false } = {}) {
     connect: vi.fn(async () => {}),
     db: vi.fn(() => database),
     close: vi.fn(async () => {}),
-    startSession: vi.fn(() => ({ withTransaction: vi.fn(async (work) => work()), endSession: vi.fn(async () => {}) })),
+    startSession: vi.fn(() => ({
+      withTransaction: vi.fn(async (work) => work()),
+      endSession: vi.fn(async () => {}),
+    })),
   };
   class MongoClient {
     constructor(uri, options) {
