@@ -44,7 +44,8 @@ function collection() {
     find: vi.fn((filter) => ({
       sort: () => ({
         limit: (limit) => ({
-          toArray: async () => [...records.values()].filter((item) => item.status === filter.status).slice(0, limit),
+          toArray: async () =>
+            [...records.values()].filter((item) => item.status === filter.status).slice(0, limit),
         }),
       }),
     })),
