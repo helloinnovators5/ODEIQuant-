@@ -50,6 +50,7 @@ export async function executePaperWorkflow({
   idempotencyStore,
   emergencyStopStore,
   orderStore,
+  accountReservations,
   accountId,
   nowMs = Date.now(),
 } = {}) {
@@ -85,12 +86,16 @@ export async function executePaperWorkflow({
     throw new RangeError("Execution notional exceeds the safe integer range.");
   }
 
-  if (typeof riskPolicy.currentExposure !== "number" || !Number.isFinite(riskPolicy.currentExposure)) {
+  if (
+    accountReservations === undefined &&
+    (typeof riskPolicy.currentExposure !== "number" || !Number.isFinite(riskPolicy.currentExposure))
+  ) {
     throw new TypeError("riskPolicy.currentExposure must be a finite number.");
   }
   const signedNotional = side === "sell" ? -notionalMinor : notionalMinor;
-  const proposedExposure = riskPolicy.currentExposure + signedNotional;
-  if (!Number.isFinite(proposedExposure)) {
+  const proposedExposure =
+    accountReservations === undefined ? riskPolicy.currentExposure + signedNotional : null;
+  if (proposedExposure !== null && !Number.isFinite(proposedExposure)) {
     throw new RangeError("Projected exposure exceeds the finite numeric range.");
   }
   if (emergencyStopStore !== undefined) {
@@ -102,19 +107,50 @@ export async function executePaperWorkflow({
     }
   }
 
+  let effectiveRiskPolicy = riskPolicy;
+  let accountSnapshot = null;
+  if (accountReservations !== undefined) {
+    requireAdapter(accountReservations, "getAccount", "The authoritative account reservation store");
+    requireAdapter(accountReservations, "reserveEntry", "The authoritative account reservation store");
+    requireAdapter(accountReservations, "commitEntry", "The authoritative account reservation store");
+    requireAdapter(accountReservations, "release", "The authoritative account reservation store");
+    if (side !== "buy") {
+      throw new Error(
+        "Authoritative account reservations currently support buy-side paper entries only; sell execution is blocked.",
+      );
+    }
+    accountSnapshot = await accountReservations.getAccount({ tenantId, workspaceId, accountId });
+    if (!accountSnapshot || accountSnapshot.status !== "active") {
+      throw new Error("Authoritative account snapshot is missing or inactive; paper execution is blocked.");
+    }
+    effectiveRiskPolicy = {
+      ...riskPolicy,
+      currentExposure: accountSnapshot.exposureMinor + accountSnapshot.reservedExposureMinor,
+      maxAbsoluteExposure: accountSnapshot.maxExposureMinor,
+      openPositions: accountSnapshot.openPositions + accountSnapshot.reservedOpenPositions,
+      maxOpenPositions: accountSnapshot.maxOpenPositions,
+      dailyLossFraction: accountSnapshot.dailyLossFraction,
+      drawdown: accountSnapshot.drawdown,
+      emergencyStopLatched: accountSnapshot.emergencyStopLatched,
+    };
+  }
+  const authoritativeNotional = effectiveRiskPolicy.currentExposure + notionalMinor;
+  if (!Number.isSafeInteger(authoritativeNotional)) {
+    throw new RangeError("Authoritative projected exposure exceeds the finite numeric range.");
+  }
   const riskInput = {
-    ...riskPolicy,
-    proposedExposure,
+    ...effectiveRiskPolicy,
+    proposedExposure: accountReservations ? authoritativeNotional : proposedExposure,
   };
   const evaluateRisk = async () => {
-    let emergencyStopLatched = riskPolicy.emergencyStopLatched;
+    let emergencyStopLatched = effectiveRiskPolicy.emergencyStopLatched;
     if (emergencyStopStore) {
       const persisted = await emergencyStopStore.observe({
         tenantId,
         workspaceId,
         accountId,
-        drawdown: riskPolicy.drawdown,
-        dailyLossFraction: riskPolicy.dailyLossFraction,
+        drawdown: effectiveRiskPolicy.drawdown,
+        dailyLossFraction: effectiveRiskPolicy.dailyLossFraction,
         maxDrawdown: riskPolicy.policy?.maxDrawdown ?? riskPolicy.maxDrawdown ?? 0.15,
         maxDailyLossFraction: riskPolicy.policy?.maxDailyLossFraction ?? 0.03,
       });
@@ -201,20 +237,80 @@ export async function executePaperWorkflow({
     });
   }
 
-  const reservation = await idempotencyStore.reserve({
-    tenantId,
-    workspaceId,
-    accountId,
-    idempotencyKey,
-    intent: intentResult.intent,
-  });
+  let accountReservation = null;
+  let accountReservationCreated = false;
+  if (accountReservations) {
+    const reservationResult = await accountReservations.reserveEntry({
+      tenantId,
+      workspaceId,
+      accountId,
+      reservationId: orderId,
+      idempotencyKey,
+      instrument,
+      side,
+      quantity,
+      notionalMinor,
+      feeMinor,
+      opensPosition: true,
+      expectedAccountVersion: accountSnapshot.version,
+      now: new Date(nowMs),
+      expiresAt: new Date(nowMs + 60_000),
+    });
+    if (!reservationResult || !["created", "replay"].includes(reservationResult.status)) {
+      throw new Error(
+        `Authoritative account reservation was not granted (${reservationResult?.status ?? "invalid_result"}); execution is blocked.`,
+      );
+    }
+    accountReservation = reservationResult.reservation;
+    accountReservationCreated = reservationResult.status === "created";
+    if (!accountReservation || !Number.isSafeInteger(accountReservation.accountVersion)) {
+      throw new Error("Authoritative account reservation returned an invalid version; execution is blocked.");
+    }
+  }
+
+  const releaseAccountReservation = async () => {
+    if (!accountReservationCreated || !accountReservation) return;
+    const currentAccount = await accountReservations.getAccount({ tenantId, workspaceId, accountId });
+    if (!currentAccount) {
+      throw new Error("Account snapshot unavailable while releasing an unused paper reservation.");
+    }
+    const released = await accountReservations.release({
+      tenantId,
+      workspaceId,
+      accountId,
+      reservationId: orderId,
+      expectedAccountVersion: currentAccount.version,
+      now: new Date(nowMs),
+    });
+    if (!released || !["released", "replay"].includes(released.status)) {
+      throw new Error("Unused paper order reservation could not be released; recovery is required.");
+    }
+    accountReservationCreated = false;
+  };
+
+  let reservation;
+  try {
+    reservation = await idempotencyStore.reserve({
+      tenantId,
+      workspaceId,
+      accountId,
+      idempotencyKey,
+      intent: intentResult.intent,
+    });
+  } catch (error) {
+    await releaseAccountReservation();
+    throw error;
+  }
   if (!reservation || !["created", "replay", "conflict"].includes(reservation.status)) {
+    await releaseAccountReservation();
     throw new Error("The idempotency store returned an invalid reservation result.");
   }
   if (reservation.status === "conflict") {
+    await releaseAccountReservation();
     throw new Error("Idempotency conflict: the key is already bound to a different execution intent.");
   }
   if (reservation.status === "replay") {
+    await releaseAccountReservation();
     const existingOrder = orderStore ? await orderStore.get({ tenantId, workspaceId, orderId }) : null;
     // A durable idempotency reservation can survive a process crash before the
     // order write. Never report a successful replay when its order is missing.
@@ -267,6 +363,8 @@ export async function executePaperWorkflow({
     });
   }
 
+
+
   await persistCreatedOrder(order);
   const authorizeRisk = evaluateRisk;
   const pending = await advanceOrder({ order, nextStatus: "pending_risk" });
@@ -283,6 +381,7 @@ export async function executePaperWorkflow({
 
   const fillRisk = await authorizeRisk();
   if (!fillRisk.allowed) {
+    await releaseAccountReservation();
     const rejected = await advanceOrder({ order: submitted, nextStatus: "rejected" });
     return Object.freeze({
       outcome: "risk_rejected_at_fill",
@@ -307,6 +406,7 @@ export async function executePaperWorkflow({
     },
   });
   if (fillResult.rejected) {
+    await releaseAccountReservation();
     const rejected = await advanceOrder({ order: submitted, nextStatus: "rejected" });
     return Object.freeze({
       outcome: "paper_fill_rejected",
@@ -318,6 +418,30 @@ export async function executePaperWorkflow({
       liveExecutionAllowed: false,
       reasons: Object.freeze([fillResult.rejected.reason]),
     });
+  }
+
+  if (accountReservation) {
+    const committed = await accountReservations.commitEntry({
+      tenantId,
+      workspaceId,
+      accountId,
+      reservationId: orderId,
+      expectedAccountVersion: accountReservation.accountVersion,
+      now: new Date(nowMs),
+    });
+    if (!committed || !["committed", "replay"].includes(committed.status)) {
+      return Object.freeze({
+        outcome: "recovery_required",
+        intent: intentResult.intent,
+        risk: fillRisk,
+        order: submitted,
+        portfolio,
+        fill: null,
+        liveExecutionAllowed: false,
+        recoveryReason: "account_reservation_commit_failed",
+        reasons: Object.freeze(["account_reservation_commit_failed"]),
+      });
+    }
   }
 
   const filled = await advanceOrder({
