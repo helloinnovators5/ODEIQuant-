@@ -45,11 +45,16 @@ describe("Telegram Bot API webhook verifier", () => {
     await expect(verifier.verifyRequest({ headers, rawBody: "not-json" })).resolves.toEqual({
       verified: false,
     });
-    await expect(verifier.verifyRequest({ headers, rawBody: JSON.stringify({ message: {} }) })).resolves.toEqual({
+    await expect(
+      verifier.verifyRequest({ headers, rawBody: JSON.stringify({ message: {} }) }),
+    ).resolves.toEqual({
       verified: false,
     });
     await expect(
-      verifier.verifyRequest({ headers, rawBody: JSON.stringify({ update_id: Number.MAX_SAFE_INTEGER + 1 }) }),
+      verifier.verifyRequest({
+        headers,
+        rawBody: JSON.stringify({ update_id: Number.MAX_SAFE_INTEGER + 1 }),
+      }),
     ).resolves.toEqual({ verified: false });
   });
 
@@ -65,8 +70,8 @@ describe("Telegram Bot API webhook verifier", () => {
   it("validates configuration and caps body size", () => {
     expect(() => createTelegramWebhookVerifier()).toThrow(/secret token/);
     expect(() => createTelegramWebhookVerifier({ secretToken: "bad token" })).toThrow(/secret token/);
-    expect(() =>
-      createTelegramWebhookVerifier({ secretToken: SECRET, maximumBytes: 1_048_577 }),
-    ).toThrow(/maximumBytes/);
+    expect(() => createTelegramWebhookVerifier({ secretToken: SECRET, maximumBytes: 1_048_577 })).toThrow(
+      /maximumBytes/,
+    );
   });
 });
