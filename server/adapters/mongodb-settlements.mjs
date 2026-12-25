@@ -395,13 +395,7 @@ export function createMongoSettlementStore({ collection } = {}) {
     );
   }
 
-  async function markLedgerPosted({
-    tenantId,
-    workspaceId,
-    accountId,
-    settlementId,
-    entryId,
-  } = {}) {
+  async function markLedgerPosted({ tenantId, workspaceId, accountId, settlementId, entryId } = {}) {
     const scope = {
       tenantId: uuid(tenantId, "tenantId"),
       workspaceId: uuid(workspaceId, "workspaceId"),
