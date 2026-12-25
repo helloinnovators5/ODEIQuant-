@@ -232,3 +232,45 @@ This refresh records engineering status only. It does not certify regulatory per
 - Financial ledger, settlement and treasury reconciliation: [Issue #314](https://github.com/helloinnovators5/ODEIQuant-/issues/314)
 
 These supplement issues #307–#309 and broaden the parallel execution backlog across infrastructure, administration, execution/risk, frontend, data/AI, PQC and financial integrity. Issue creation records scoped work; it does not claim those implementations have already been completed.
+
+
+## 24 December 2026 — current-main research and implementation continuation
+
+**Repository baseline:** `main` at `d5cb4b2643173cfcfebde17b849cea63a6f95017`. This dated addendum supersedes earlier baseline references above where they conflict. The authoritative module catalog remains `server/modules/catalog.mjs`.
+
+### Current engineering evidence
+
+- The catalog still defines 24 active modules, all 24 In Progress, with 0 Not started and 0 Verified built. The catalog's delivery state is a workstream tracker, not a percentage-complete or production-readiness metric.
+- The codebase now contains deterministic implementations for the six classic strategy templates, market-making quote intents, grid/DCA ladders, momentum rotation, four-state regime classification, a four-role advisory research council, factor/forecast diagnostics, cost-aware backtest metrics, paper-trading qualification gates, durable simulated-order lifecycle foundations, persistent emergency-stop controls, portfolio snapshots, append-only ledger foundations and settlement-to-ledger posting.
+- Those capabilities remain partial where live licensed feeds, model-provider calls, full durable workflow composition, authoritative account state, production credentials, operational schedulers, broker certification or production health evidence are absent.
+- Direct inspection confirms `package.json` and `package-lock.json` still do not declare the official `mongodb` Node.js driver. `server/runtime.mjs` supports injected `MongoClientClass`, while `server/index.mjs` invokes `createServerRuntime()` without injecting it. The MongoDB runtime therefore remains a tested adapter foundation, not a provisioned production connection.
+- Direct inspection of `server/adapters/mongodb-execution-idempotency.mjs` found the existing reservation key was tenant + workspace + idempotency key, not account-scoped. The paper workflow also calculates proposed exposure from supplied policy data; this is not an atomic account-wide exposure reservation.
+- PR #316 now proposes an account-scoped idempotency boundary: require `accountId`, use a unique tenant/workspace/account/idempotency-key index, and isolate the new schema in `execution_idempotency_v2` so legacy account-less reservations and their old unique index are retained rather than silently reinterpreted. PR #316 must pass all current-head CI before merge. This is a first bounded fix, not the complete OQ-15/OQ-18 account reservation, portfolio and broker reconciliation programme.
+- PR #303 (implementation status documentation) remains open in the current PR search. PR #298 is an open dependency-update PR. These are separate from the merged research and code changes.
+
+### Fresh research implications
+
+**Algorithmic trading controls.** MiFID II Article 17 describes resilient trading systems, appropriate thresholds and limits, prevention of erroneous orders, continuity, testing and monitoring. ODEI's independent OQ-18 gate should enforce hard pre-trade controls and auditable failure/recovery behavior; strategy or AI outputs must never override those controls. Reference: [ESMA Article 17](https://www.esma.europa.eu/publications-and-data/interactive-single-rulebook/mifid-ii/article-17-algorithmic-trading).
+
+**PQC migration.** NIST's published standards include FIPS 203 ML-KEM, FIPS 204 ML-DSA and FIPS 205 SLH-DSA. NIST IR 8547 provides transition guidance; ODEI should inventory cryptographic dependencies across TLS, OIDC, signing, backups, secrets, CI/CD and vendors before selecting a staged migration. References: [NIST PQC programme](https://csrc.nist.gov/Projects/Post-Quantum-Cryptography), [NIST IR 8547](https://csrc.nist.gov/pubs/ir/8547/final).
+
+**Solana PQC.** Solana Foundation's December 2026 transaction-signing update describes an opt-in transaction-v2 format for ML-DSA-44, with wallet, SDK and indexer changes required. The published page describes edgenet support and an expected February 2027 mainnet target; this is a roadmap, not a currently completed mainnet migration. ODEI should build compatibility tests against the published v2 format and test cluster without moving funds or claiming network-wide PQC protection. References: [Post-Quantum Transaction Signing](https://solana.com/upgrades/post-quantum-transaction-signing), [Solana PQ roadmap update](https://solana.com/news/solana-accelerates-post-quantum-roadmap-to-february-including-consensus).
+
+**MongoDB reliability.** MongoDB's Node.js driver documents ACID multi-document transactions for atomic multi-document state changes and change streams for observing collection/database/deployment changes. ODEI should use transactions for the execution aggregate where the deployment topology supports them, and use change streams as an observation/reconciliation aid rather than as a substitute for durable transactional invariants. References: [Node driver transactions](https://www.mongodb.com/docs/drivers/node/current/crud/transactions/), [Node driver change streams](https://www.mongodb.com/docs/drivers/node/current/monitoring-and-logging/change-streams/).
+
+**Quant validation.** Preserve point-in-time datasets, chronological splits, frozen experiment fingerprints and untouched out-of-sample evaluation. Include commissions, spread, slippage, liquidity, borrow/funding and market impact; test across regimes and compare complex models with naive baselines. No backtest, model score or paper record guarantees future profitability.
+
+**Uganda market-entry.** Before offering regulated investment, brokerage, custody or payment services, classify the exact activity, contracting entity, customer segment and jurisdiction. Verify licensing and data-protection duties with the relevant Ugandan authorities and qualified counsel. Software controls do not confer legal authorization.
+
+### Immediate parallel priorities
+
+1. Complete PR #316 account-scoped idempotency and then implement atomic account-level exposure/cash/position reservations and portfolio projection reconciliation.
+2. Provision the official MongoDB driver through the package manager, generate the lockfile, inject it from the server-only entrypoint, and test against a replica set before declaring production readiness.
+3. Compose MAC's durable Vercel request worker, secret resolver, project allowlist, scheduler, reconciliation and deployment health checks.
+4. Complete authenticated frontend/OIDC deployment tests and MAC/MAD/demo-data end-to-end workflows.
+5. Connect licensed market-data and AI providers with provenance, entitlements, freshness and failure handling.
+6. Continue ledger/treasury transactional outbox and reconciliation, plus PQC/Solana compatibility tests.
+
+### Production guardrails
+
+Routine code changes, tests, documentation and PR/CI remediation are within the user's standing engineering authorization. Do not infer provider credentials, legal permissions or Vercel project linkage. Do not expose secrets, deposit funds, connect funded accounts, enable live order transmission or place real-money orders as part of engineering tests. Keep live execution disabled until all legal, provider, identity, persistence, risk, resilience and independent acceptance evidence is complete.
