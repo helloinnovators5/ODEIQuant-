@@ -826,3 +826,27 @@ For merge commit `e92d27cefcb311a37aabae6fd6ea28a612e97a29`, the latest observed
 ### Module acceptance remains unchanged
 
 The module catalog remains **24 active workstreams / 24 In Progress / 0 Not started / 0 Verified built**. This is workstream status, not completion. Each module must separately satisfy deployed implementation, unit tests, integration tests, security review, acceptance sign-off and runtime-health evidence before it can be called fully operational.
+
+
+## Verified checkpoint — 25 December 2026, after PR #320
+
+- Current main commit: `cd3126cdaeba06719787a2ccc8909a5f85b056be` (PR #320).
+- **Post-merge main checks have now all completed successfully:** Vite CI, Browser E2E and CodeQL. This supersedes the earlier note above that these checks were still running.
+- PR #316 is merged with account-scoped idempotency. PR #319 is merged with the ecosystem research refresh. PR #320 is merged with this implementation-status reconciliation.
+- The only open pull request observed in the connected repository search is PR #298, a Dependabot development-tooling update (Biome 2.6.11, React types 19.3.4, jsdom 31.3.0, TypeScript 7.1.2 and Vite 8.4.4). Its branch has diverged from current main and is behind; do not merge until Dependabot rebases it and all exact-head checks pass.
+
+### Additional OQ-15/OQ-18 code-review findings
+
+- The MongoDB idempotency adapter now has a unique tenant/workspace/account/idempotency-key index and atomic upsert arbitration. This protects key reuse across accounts.
+- The MongoDB simulated-order aggregate currently has a tenant/workspace/orderId unique key and immutable order terms, but it is not yet a transactionally coordinated account reservation or portfolio projection. It must not be mistaken for atomic cash, exposure or position control.
+- The paper workflow checks caller-supplied risk inputs before reservation and again at the risk-approved transition. It still needs an authoritative account-state provider and a reservation service that serializes competing orders against the same account limits.
+- The current MongoDB runtime prepares stores for idempotency, simulated orders, snapshots, emergency stops, ledger and settlements, but the production entrypoint still does not provision/inject the official driver. The MongoDB service therefore remains unverified in production.
+
+### Current next actions
+
+1. Rebase and validate PR #298; merge only if all required checks pass and the update is compatible with the current toolchain.
+2. Implement account-level reservation as a distinct durable aggregate with transaction/session support, bounded idempotency, expiry/release rules, and concurrency tests; then integrate it into the simulation workflow and reconcile fills to portfolio projections.
+3. Provision the official MongoDB Node.js driver using the package manager and regenerate the lockfile; wire it into the server-only entrypoint and add replica-set integration tests.
+4. Compose MAC's durable Vercel sync worker and authenticated production frontend only after KMS/Vault, PostgreSQL, OIDC and Vercel project linkage are verified.
+
+No live broker order transmission or funded-account action is enabled by these changes.
