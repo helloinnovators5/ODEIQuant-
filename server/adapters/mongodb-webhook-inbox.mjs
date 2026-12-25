@@ -27,7 +27,10 @@ function payloadBytes(payload) {
   } catch {
     throw new TypeError("Webhook payload must be JSON serializable.");
   }
-  if (typeof serialized !== "string" || Buffer.byteLength(serialized, "utf8") > MAX_PAYLOAD_BYTES) {
+  if (
+    typeof serialized !== "string" ||
+    Buffer.byteLength(serialized, "utf8") > MAX_PAYLOAD_BYTES
+  ) {
     throw new RangeError("Webhook payload exceeds the 256 KiB limit.");
   }
   return serialized;
@@ -66,8 +69,10 @@ export function createMongoWebhookInbox({
     throw new RangeError("leaseMs must be between 1000 and 900000.");
   }
   if (
-    !Number.isSafeInteger(baseRetryMs) || baseRetryMs < 100 ||
-    !Number.isSafeInteger(maxRetryMs) || maxRetryMs < baseRetryMs
+    !Number.isSafeInteger(baseRetryMs) ||
+    baseRetryMs < 100 ||
+    !Number.isSafeInteger(maxRetryMs) ||
+    maxRetryMs < baseRetryMs
   ) {
     throw new RangeError("Retry backoff bounds are invalid.");
   }
@@ -152,7 +157,13 @@ export function createMongoWebhookInbox({
     return record ? Object.freeze(record) : null;
   }
 
-  async function acknowledge({ providerId, eventId, workerId, leaseId, nowMs = Date.now() } = {}) {
+  async function acknowledge({
+    providerId,
+    eventId,
+    workerId,
+    leaseId,
+    nowMs = Date.now(),
+  } = {}) {
     identifier(providerId, PROVIDER, "providerId");
     identifier(eventId, EVENT, "eventId");
     identifier(workerId, WORKER, "workerId");
@@ -167,7 +178,14 @@ export function createMongoWebhookInbox({
     return Object.freeze({ status: result.matchedCount === 1 ? "delivered" : "lease_lost" });
   }
 
-  async function retry({ providerId, eventId, workerId, leaseId, errorCode = "dispatch_failed", nowMs = Date.now() } = {}) {
+  async function retry({
+    providerId,
+    eventId,
+    workerId,
+    leaseId,
+    errorCode = "dispatch_failed",
+    nowMs = Date.now(),
+  } = {}) {
     identifier(providerId, PROVIDER, "providerId");
     identifier(eventId, EVENT, "eventId");
     identifier(workerId, WORKER, "workerId");
@@ -176,7 +194,11 @@ export function createMongoWebhookInbox({
       throw new TypeError("errorCode must be a bounded normalized code.");
     }
     const current = await collection.findOne({
-      providerId, eventId, status: "processing", leaseOwner: workerId, leaseId,
+      providerId,
+      eventId,
+      status: "processing",
+      leaseOwner: workerId,
+      leaseId,
     });
     if (!current) return Object.freeze({ status: "lease_lost" });
     const dead = current.attempts >= maxAttempts;
@@ -205,13 +227,23 @@ export function createMongoWebhookInbox({
     if (!Number.isSafeInteger(limit) || limit < 1 || limit > 500) {
       throw new RangeError("Dead-letter limit must be between 1 and 500.");
     }
-    const records = await collection.find({ status: "dead_letter" })
-      .sort({ deadLetteredAt: -1, createdAt: 1 }).limit(limit).toArray();
+    const records = await collection
+      .find({ status: "dead_letter" })
+      .sort({ deadLetteredAt: -1, createdAt: 1 })
+      .limit(limit)
+      .toArray();
     if (!Array.isArray(records) || records.length > limit) {
       throw new Error("Webhook dead-letter query returned an invalid result set.");
     }
     return Object.freeze(records.map((record) => Object.freeze(record)));
   }
 
-  return Object.freeze({ ensureIndexes, enqueue, claim, acknowledge, retry, listDeadLetters });
+  return Object.freeze({
+    ensureIndexes,
+    enqueue,
+    claim,
+    acknowledge,
+    retry,
+    listDeadLetters,
+  });
 }
