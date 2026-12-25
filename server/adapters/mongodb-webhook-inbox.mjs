@@ -1,0 +1,239 @@
+/**
+ * Durable OQ-22 webhook inbox.
+ *
+ * Ingress stores verified events here; workers claim them with an expiring
+ * lease, acknowledge successful idempotent dispatch, or schedule bounded
+ * retries. Exhausted events remain inspectable as dead letters.
+ */
+const PROVIDER = /^[a-z0-9][a-z0-9._-]{0,63}$/;
+const EVENT = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,199}$/;
+const WORKER = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
+const MAX_PAYLOAD_BYTES = 256 * 1024;
+
+function identifier(value, pattern, label) {
+  if (typeof value !== "string" || !pattern.test(value)) {
+    throw new TypeError(`${label} is invalid.`);
+  }
+  return value;
+}
+
+function payloadBytes(payload) {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    throw new TypeError("Webhook payload must be a JSON object.");
+  }
+  let serialized;
+  try {
+    serialized = JSON.stringify(payload);
+  } catch {
+    throw new TypeError("Webhook payload must be JSON serializable.");
+  }
+  if (typeof serialized !== "string" || Buffer.byteLength(serialized, "utf8") > MAX_PAYLOAD_BYTES) {
+    throw new RangeError("Webhook payload exceeds the 256 KiB limit.");
+  }
+  return serialized;
+}
+
+function unwrap(result) {
+  return result && Object.hasOwn(result, "value") ? result.value : result;
+}
+
+function backoffMs(attempt, baseMs, maxMs) {
+  return Math.min(maxMs, baseMs * 2 ** Math.max(0, attempt - 1));
+}
+
+export function createMongoWebhookInbox({
+  collection,
+  maxAttempts = 8,
+  leaseMs = 30_000,
+  baseRetryMs = 1_000,
+  maxRetryMs = 300_000,
+} = {}) {
+  if (
+    !collection ||
+    typeof collection.createIndex !== "function" ||
+    typeof collection.insertOne !== "function" ||
+    typeof collection.findOne !== "function" ||
+    typeof collection.findOneAndUpdate !== "function" ||
+    typeof collection.updateOne !== "function" ||
+    typeof collection.find !== "function"
+  ) {
+    throw new TypeError(
+      "A MongoDB collection with inbox persistence and atomic update operations is required.",
+    );
+  }
+  if (!Number.isSafeInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 100) {
+    throw new RangeError("maxAttempts must be between 1 and 100.");
+  }
+  if (!Number.isSafeInteger(leaseMs) || leaseMs < 1_000 || leaseMs > 900_000) {
+    throw new RangeError("leaseMs must be between 1000 and 900000.");
+  }
+  if (
+    !Number.isSafeInteger(baseRetryMs) ||
+    baseRetryMs < 100 ||
+    !Number.isSafeInteger(maxRetryMs) ||
+    maxRetryMs < baseRetryMs
+  ) {
+    throw new RangeError("Retry backoff bounds are invalid.");
+  }
+
+  async function ensureIndexes() {
+    return Promise.all([
+      collection.createIndex(
+        { providerId: 1, eventId: 1 },
+        { unique: true, name: "uq_webhook_inbox_provider_event" },
+      ),
+      collection.createIndex(
+        { status: 1, availableAt: 1, leaseUntil: 1, createdAt: 1 },
+        { name: "ix_webhook_inbox_claimable" },
+      ),
+      collection.createIndex({ status: 1, updatedAt: -1 }, { name: "ix_webhook_inbox_dead_letters" }),
+    ]);
+  }
+
+  async function enqueue({ providerId, eventId, payload, nowMs = Date.now() } = {}) {
+    identifier(providerId, PROVIDER, "providerId");
+    identifier(eventId, EVENT, "eventId");
+    const serialized = payloadBytes(payload);
+    if (!Number.isSafeInteger(nowMs) || nowMs < 0) throw new RangeError("nowMs is invalid.");
+    const document = {
+      providerId,
+      eventId,
+      payload: JSON.parse(serialized),
+      payloadFingerprint: serialized,
+      status: "pending",
+      attempts: 0,
+      availableAt: new Date(nowMs),
+      leaseId: null,
+      leaseOwner: null,
+      leaseUntil: null,
+      lastErrorCode: null,
+      createdAt: new Date(nowMs),
+      updatedAt: new Date(nowMs),
+      schemaVersion: 1,
+    };
+    try {
+      await collection.insertOne(document);
+      return Object.freeze({ status: "queued" });
+    } catch (error) {
+      if (error?.code !== 11000) throw new Error("Webhook inbox persistence failed.");
+      const existing = await collection.findOne({ providerId, eventId });
+      if (!existing) throw new Error("Webhook inbox duplicate winner could not be read.");
+      return Object.freeze({
+        status: existing.payloadFingerprint === serialized ? "replay" : "conflict",
+      });
+    }
+  }
+
+  async function claim({ workerId, leaseId, nowMs = Date.now() } = {}) {
+    identifier(workerId, WORKER, "workerId");
+    identifier(leaseId, WORKER, "leaseId");
+    if (!Number.isSafeInteger(nowMs) || nowMs < 0) throw new RangeError("nowMs is invalid.");
+    const now = new Date(nowMs);
+    const result = await collection.findOneAndUpdate(
+      {
+        attempts: { $lt: maxAttempts },
+        $or: [
+          { status: "pending", availableAt: { $lte: now } },
+          { status: "processing", leaseUntil: { $lte: now } },
+        ],
+      },
+      {
+        $set: {
+          status: "processing",
+          leaseId,
+          leaseOwner: workerId,
+          leaseUntil: new Date(nowMs + leaseMs),
+          updatedAt: now,
+        },
+        $inc: { attempts: 1 },
+      },
+      { sort: { availableAt: 1, createdAt: 1 }, returnDocument: "after" },
+    );
+    const record = unwrap(result);
+    return record ? Object.freeze(record) : null;
+  }
+
+  async function acknowledge({ providerId, eventId, workerId, leaseId, nowMs = Date.now() } = {}) {
+    identifier(providerId, PROVIDER, "providerId");
+    identifier(eventId, EVENT, "eventId");
+    identifier(workerId, WORKER, "workerId");
+    identifier(leaseId, WORKER, "leaseId");
+    const result = await collection.updateOne(
+      { providerId, eventId, status: "processing", leaseOwner: workerId, leaseId },
+      {
+        $set: { status: "delivered", deliveredAt: new Date(nowMs), updatedAt: new Date(nowMs) },
+        $unset: { leaseId: "", leaseOwner: "", leaseUntil: "" },
+      },
+    );
+    return Object.freeze({ status: result.matchedCount === 1 ? "delivered" : "lease_lost" });
+  }
+
+  async function retry({
+    providerId,
+    eventId,
+    workerId,
+    leaseId,
+    errorCode = "dispatch_failed",
+    nowMs = Date.now(),
+  } = {}) {
+    identifier(providerId, PROVIDER, "providerId");
+    identifier(eventId, EVENT, "eventId");
+    identifier(workerId, WORKER, "workerId");
+    identifier(leaseId, WORKER, "leaseId");
+    if (typeof errorCode !== "string" || !/^[a-z0-9._-]{1,64}$/.test(errorCode)) {
+      throw new TypeError("errorCode must be a bounded normalized code.");
+    }
+    const current = await collection.findOne({
+      providerId,
+      eventId,
+      status: "processing",
+      leaseOwner: workerId,
+      leaseId,
+    });
+    if (!current) return Object.freeze({ status: "lease_lost" });
+    const dead = current.attempts >= maxAttempts;
+    const nextStatus = dead ? "dead_letter" : "pending";
+    const nextAt = new Date(nowMs + backoffMs(current.attempts, baseRetryMs, maxRetryMs));
+    const result = await collection.updateOne(
+      { providerId, eventId, status: "processing", leaseOwner: workerId, leaseId },
+      {
+        $set: {
+          status: nextStatus,
+          availableAt: nextAt,
+          lastErrorCode: errorCode,
+          updatedAt: new Date(nowMs),
+          ...(dead ? { deadLetteredAt: new Date(nowMs) } : {}),
+        },
+        $unset: { leaseId: "", leaseOwner: "", leaseUntil: "" },
+      },
+    );
+    return Object.freeze({
+      status: result.matchedCount === 1 ? nextStatus : "lease_lost",
+      availableAt: nextStatus === "pending" && result.matchedCount === 1 ? nextAt : null,
+    });
+  }
+
+  async function listDeadLetters({ limit = 100 } = {}) {
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 500) {
+      throw new RangeError("Dead-letter limit must be between 1 and 500.");
+    }
+    const records = await collection
+      .find({ status: "dead_letter" })
+      .sort({ deadLetteredAt: -1, createdAt: 1 })
+      .limit(limit)
+      .toArray();
+    if (!Array.isArray(records) || records.length > limit) {
+      throw new Error("Webhook dead-letter query returned an invalid result set.");
+    }
+    return Object.freeze(records.map((record) => Object.freeze(record)));
+  }
+
+  return Object.freeze({
+    ensureIndexes,
+    enqueue,
+    claim,
+    acknowledge,
+    retry,
+    listDeadLetters,
+  });
+}

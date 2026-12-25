@@ -2,6 +2,7 @@ import { createMongoExecutionIdempotencyStore } from "./mongodb-execution-idempo
 import { createMongoResearchExperimentStore } from "./mongodb-research-experiments.mjs";
 import { createMongoCoreDomainEventStore } from "./mongodb-core-domain-events.mjs";
 import { createMongoWebhookReplayGuard } from "./mongodb-webhook-replay.mjs";
+import { createMongoWebhookInbox } from "./mongodb-webhook-inbox.mjs";
 import { createMongoEmergencyStopStore } from "./mongodb-emergency-stop.mjs";
 import { createMongoSimulatedOrderStore } from "./mongodb-simulated-orders.mjs";
 import { createMongoPortfolioSnapshotStore } from "./mongodb-portfolio-snapshots.mjs";
@@ -12,13 +13,10 @@ import { createMongoAccountReservationStore } from "./mongodb-account-reservatio
 const DATABASE_NAME = /^[A-Za-z0-9_-]{1,63}$/;
 
 /**
- * Establishes the MongoDB client lifecycle and prepares the first durable
- * research/execution collections. The MongoDB driver class is injected so
- * this module remains testable without opening a network connection.
- *
- * Control-plane repositories are deliberately not silently redirected here:
- * their PostgreSQL-to-MongoDB migration must preserve the existing
- * authorization, approval and immutable-audit invariants before cutover.
+ * Establishes the MongoDB client lifecycle and prepares durable research,
+ * execution and webhook collections. The driver class is injected for tests.
+ * Control-plane repositories remain on their owning stores until migration
+ * preserves authorization, approval and immutable-audit invariants.
  */
 export async function createMongoRuntime({ uri, databaseName, MongoClientClass } = {}) {
   if (typeof uri !== "string" || !/^mongodb(?:\+srv)?:\/\//.test(uri)) {
@@ -58,6 +56,9 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
     const webhookReplay = createMongoWebhookReplayGuard({
       collection: database.collection("webhook_replay"),
     });
+    const webhookInbox = createMongoWebhookInbox({
+      collection: database.collection("webhook_inbox"),
+    });
     const emergencyStop = createMongoEmergencyStopStore({
       collection: database.collection("emergency_stop_state"),
     });
@@ -83,6 +84,7 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
       researchExperiments.ensureIndexes(),
       coreDomainEvents.ensureIndexes(),
       webhookReplay.ensureIndexes(),
+      webhookInbox.ensureIndexes(),
       emergencyStop.ensureIndexes(),
       simulatedOrders.ensureIndexes(),
       portfolioSnapshots.ensureIndexes(),
@@ -97,6 +99,7 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
       researchExperiments,
       coreDomainEvents,
       webhookReplay,
+      webhookInbox,
       emergencyStop,
       simulatedOrders,
       portfolioSnapshots,

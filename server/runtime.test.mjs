@@ -372,6 +372,7 @@ describe("server runtime wiring", () => {
                 createIndex: async () => "index-created",
                 updateOne: async () => ({}),
                 findOne: async () => null,
+                findOneAndUpdate: async () => ({ value: null }),
                 insertOne: async () => ({}),
                 deleteOne: async () => ({}),
                 find: () => ({ sort: () => ({ limit: () => ({ toArray: async () => [] }) }) }),
@@ -411,6 +412,12 @@ describe("server runtime wiring", () => {
     expect(mongo.researchExperiments).toBeDefined();
     expect(mongo.coreDomainEvents).toBeDefined();
     expect(mongo.webhookReplay).toBeDefined();
+    expect(mongo.webhookInbox).toBeDefined();
+    expect(await runtime.webhookInbox).toBe(mongo.webhookInbox);
+    expect(runtime.processWebhookInboxOnce).toEqual(expect.any(Function));
+    await expect(
+      runtime.processWebhookInboxOnce({ workerId: "runtime-worker", leaseId: "runtime-lease" }),
+    ).resolves.toEqual({ status: "idle" });
     expect(await runtime.coreDomainEvents).toBe(mongo.coreDomainEvents);
     expect(await runtime.webhookReplay).toBe(mongo.webhookReplay);
     expect(await runtime.executionIdempotency).toBe(mongo.executionIdempotency);
@@ -423,6 +430,7 @@ describe("server runtime wiring", () => {
     expect(collections.has("execution_idempotency_v2")).toBe(true);
     expect(collections.has("research_experiments")).toBe(true);
     expect(collections.has("webhook_replay")).toBe(true);
+    expect(collections.has("webhook_inbox")).toBe(true);
     expect(collections.has("simulated_orders")).toBe(true);
     expect(collections.has("ledger_entries")).toBe(true);
     const ready = await fetch(`${baseUrl}/v1/ready`);

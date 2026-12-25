@@ -9,6 +9,7 @@ function makeCollection() {
     insertOne: vi.fn(),
     deleteOne: vi.fn(),
     find: vi.fn(),
+    findOneAndUpdate: vi.fn(),
   };
 }
 
@@ -18,6 +19,7 @@ function makeClient({ failPing = false, failIndex = false } = {}) {
     ["research_experiments", makeCollection()],
     ["core_domain_events", makeCollection()],
     ["webhook_replay", makeCollection()],
+    ["webhook_inbox", makeCollection()],
     ["emergency_stop_state", makeCollection()],
     ["simulated_orders", makeCollection()],
     ["portfolio_snapshots", makeCollection()],
@@ -71,6 +73,7 @@ describe("MongoDB runtime lifecycle", () => {
     expect(fake.collections.get("research_experiments").createIndex).toHaveBeenCalledOnce();
     expect(fake.collections.get("core_domain_events").createIndex).toHaveBeenCalledTimes(2);
     expect(fake.collections.get("webhook_replay").createIndex).toHaveBeenCalledTimes(2);
+    expect(fake.collections.get("webhook_inbox").createIndex).toHaveBeenCalledTimes(3);
     expect(fake.collections.get("emergency_stop_state").createIndex).toHaveBeenCalledOnce();
     expect(fake.collections.get("simulated_orders").createIndex).toHaveBeenCalledOnce();
     expect(fake.collections.get("portfolio_snapshots").createIndex).toHaveBeenCalledTimes(2);
@@ -82,6 +85,7 @@ describe("MongoDB runtime lifecycle", () => {
     expect(runtime.researchExperiments).toBeDefined();
     expect(runtime.coreDomainEvents).toBeDefined();
     expect(runtime.webhookReplay).toBeDefined();
+    expect(runtime.webhookInbox).toBeDefined();
     expect(runtime.emergencyStop).toBeDefined();
     expect(runtime.simulatedOrders).toBeDefined();
     expect(runtime.portfolioSnapshots).toBeDefined();

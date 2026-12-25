@@ -1,0 +1,128 @@
+import { describe, expect, it, vi } from "vitest";
+import { createMongoWebhookInbox } from "./mongodb-webhook-inbox.mjs";
+
+function collection() {
+  const records = new Map();
+  const key = ({ providerId, eventId }) => `${providerId}:${eventId}`;
+  return {
+    records,
+    createIndex: vi.fn(async () => "created"),
+    async insertOne(record) {
+      if (records.has(key(record))) {
+        const error = new Error("duplicate");
+        error.code = 11000;
+        throw error;
+      }
+      records.set(key(record), structuredClone(record));
+    },
+    findOne: vi.fn(async (filter) => records.get(key(filter)) ?? null),
+    async findOneAndUpdate(filter, update) {
+      const record = [...records.values()].find((item) => {
+        const pending = item.status === "pending" && item.availableAt <= filter.$or[0].availableAt.$lte;
+        const expired = item.status === "processing" && item.leaseUntil <= filter.$or[1].leaseUntil.$lte;
+        return item.attempts < filter.attempts.$lt && (pending || expired);
+      });
+      if (!record) return { value: null };
+      Object.assign(record, update.$set);
+      record.attempts += update.$inc.attempts;
+      return { value: structuredClone(record) };
+    },
+    async updateOne(filter, update) {
+      const record = records.get(key(filter));
+      if (
+        !record ||
+        record.status !== filter.status ||
+        record.leaseOwner !== filter.leaseOwner ||
+        record.leaseId !== filter.leaseId
+      ) {
+        return { matchedCount: 0 };
+      }
+      Object.assign(record, update.$set);
+      for (const field of Object.keys(update.$unset ?? {})) delete record[field];
+      return { matchedCount: 1 };
+    },
+    find: vi.fn((filter) => ({
+      sort: () => ({
+        limit: (limit) => ({
+          toArray: async () =>
+            [...records.values()].filter((item) => item.status === filter.status).slice(0, limit),
+        }),
+      }),
+    })),
+  };
+}
+
+const event = { providerId: "telegram", eventId: "update-42", payload: { update_id: 42 } };
+
+describe("MongoDB durable webhook inbox", () => {
+  it("creates unique identity, claim and dead-letter indexes", async () => {
+    const db = collection();
+    await createMongoWebhookInbox({ collection: db }).ensureIndexes();
+    expect(db.createIndex).toHaveBeenCalledTimes(3);
+    expect(db.createIndex).toHaveBeenCalledWith(
+      { providerId: 1, eventId: 1 },
+      { unique: true, name: "uq_webhook_inbox_provider_event" },
+    );
+  });
+
+  it("deduplicates identical events and flags event identity payload conflicts", async () => {
+    const inbox = createMongoWebhookInbox({ collection: collection() });
+    await expect(inbox.enqueue(event)).resolves.toEqual({ status: "queued" });
+    await expect(inbox.enqueue(event)).resolves.toEqual({ status: "replay" });
+    await expect(inbox.enqueue({ ...event, payload: { update_id: 99 } })).resolves.toEqual({
+      status: "conflict",
+    });
+  });
+
+  it("claims once, requires the lease owner to acknowledge, then marks delivered", async () => {
+    const inbox = createMongoWebhookInbox({ collection: collection() });
+    await inbox.enqueue({ ...event, nowMs: 10_000 });
+    const claim = await inbox.claim({ workerId: "worker-a", leaseId: "lease-a", nowMs: 10_001 });
+    expect(claim).toMatchObject({ status: "processing", attempts: 1, leaseOwner: "worker-a" });
+    await expect(inbox.acknowledge({ ...event, workerId: "worker-b", leaseId: "lease-a" })).resolves.toEqual({
+      status: "lease_lost",
+    });
+    await expect(inbox.acknowledge({ ...event, workerId: "worker-a", leaseId: "lease-a" })).resolves.toEqual({
+      status: "delivered",
+    });
+  });
+
+  it("reclaims expired leases and schedules bounded retry", async () => {
+    const inbox = createMongoWebhookInbox({ collection: collection(), leaseMs: 1_000, baseRetryMs: 100 });
+    await inbox.enqueue({ ...event, nowMs: 10_000 });
+    await inbox.claim({ workerId: "worker-a", leaseId: "lease-a", nowMs: 10_001 });
+    const reclaimed = await inbox.claim({ workerId: "worker-b", leaseId: "lease-b", nowMs: 11_002 });
+    expect(reclaimed).toMatchObject({ attempts: 2, leaseOwner: "worker-b" });
+    await expect(
+      inbox.retry({
+        ...event,
+        workerId: "worker-b",
+        leaseId: "lease-b",
+        nowMs: 11_003,
+        errorCode: "provider_timeout",
+      }),
+    ).resolves.toMatchObject({ status: "pending", availableAt: new Date(11_203) });
+  });
+
+  it("moves exhausted deliveries to an inspectable dead-letter state", async () => {
+    const inbox = createMongoWebhookInbox({ collection: collection(), maxAttempts: 1 });
+    await inbox.enqueue({ ...event, nowMs: 20_000 });
+    await inbox.claim({ workerId: "worker-a", leaseId: "lease-a", nowMs: 20_001 });
+    await expect(
+      inbox.retry({
+        ...event,
+        workerId: "worker-a",
+        leaseId: "lease-a",
+        nowMs: 20_002,
+      }),
+    ).resolves.toMatchObject({ status: "dead_letter" });
+    await expect(inbox.listDeadLetters()).resolves.toHaveLength(1);
+  });
+
+  it("validates identifiers, payload bounds and limits", async () => {
+    const inbox = createMongoWebhookInbox({ collection: collection() });
+    await expect(inbox.enqueue({ ...event, providerId: "bad provider" })).rejects.toThrow(/providerId/);
+    await expect(inbox.enqueue({ ...event, payload: [] })).rejects.toThrow(/JSON object/);
+    await expect(inbox.listDeadLetters({ limit: 501 })).rejects.toThrow(/between 1 and 500/);
+  });
+});
