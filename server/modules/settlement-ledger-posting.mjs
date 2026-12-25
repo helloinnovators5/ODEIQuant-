@@ -148,7 +148,9 @@ export async function postSettledSettlementToLedger(input, { settlementStore, le
       throw new Error("Settlement ledger reconciliation conflicts with a different journal entry.");
     }
     if (marker?.status !== "marked" && marker?.status !== "already_marked") {
-      throw new Error("Settlement ledger posting succeeded but durable reconciliation marking requires retry.");
+      throw new Error(
+        "Settlement ledger posting succeeded but durable reconciliation marking requires retry.",
+      );
     }
     return Object.freeze({
       status: result.status === "created" ? "posted" : "already_posted",
