@@ -1,7 +1,7 @@
 # ODEI Quant — ecosystem engineering continuation checkpoint
 
 **Checkpoint:** 25 December 2026  
-**Repository baseline:** `main` at `050af852a9531b44830ac9a548acbc386a856588`  
+**Repository baseline at initial checkpoint:** `main` at `050af852a9531b44830ac9a548acbc386a856588` (historical baseline; see post-merge audit below).  
 **Scope:** Global research, current implementation evidence, newly verified gaps and parallel engineering priorities.  
 **Status:** Engineering checkpoint only. It is not a production-readiness, regulatory, custody, profitability or live-trading certification.
 
@@ -138,3 +138,40 @@ Issue #318 records that GitHub currently reports `main` unprotected and no requi
 - NIST, [AI Risk Management Framework](https://www.nist.gov/itl/ai-risk-management-framework), [PQC standards](https://csrc.nist.gov/Projects/Post-Quantum-Cryptography) and [IR 8547 transition roadmap](https://csrc.nist.gov/pubs/ir/8547/final).
 - OWASP, [Application Security Verification Standard](https://owasp.org/www-project-application-security-verification-standard/).
 - Uganda, [Capital Markets Authority Act](https://ulii.org/en/akn/ug/act/statute/1996/1/eng%402023-12-31), [CMA licensed firms](https://cmauganda.co.ug/cma-licensed-firms/), [National Payment Systems Act](https://media.ulii.org/media/legislation/18297/source_file/d1fd12f2a2195d1e/2020-15.pdf) and [PDPO guidance](https://pdpo.go.ug/media/2022/01/20102021105143-Registration_Classification_and_Guidance_Notes.pdf).
+
+
+## Post-merge audit refresh — 25 December 2026
+
+**Verified main:** `e3048ccce18e7c038912c2586d8b39ce20a44cb3` (PR #324).  
+**Push CI on this exact main commit:** Vite CI, Browser E2E and CodeQL all completed successfully (workflow runs 51790657038, 51790657003 and 51790656909 respectively). These results do not establish a production deployment or live authenticated runtime.
+
+### Reconfirmed OQ-15/OQ-18 integration boundary
+
+A fresh source read of `server/runtime.mjs`, `server/modules/execution-workflow.mjs` and `server/adapters/mongodb-account-reservations.mjs` confirms:
+
+- The MongoDB runtime exposes `accountReservations`, but the runtime's `executePaperWorkflow` composition passes only `executionIdempotency`, `emergencyStop` and `simulatedOrders`. The reservation store is not injected into the workflow.
+- `executePaperWorkflow` still requires and uses caller-provided `riskPolicy.currentExposure` to compute projected exposure. It does not obtain exposure, available cash or open-position counts from an authoritative account snapshot.
+- The reservation adapter has transaction-backed reserve/commit/release/expiry primitives, version checks, tenant/workspace/account scoping and idempotency. Its contract requires a trusted account-state record; no verified production reconciliation writer currently supplies that state.
+- Therefore, account-wide capacity enforcement is **not operational**. Do not wire a caller-supplied account version or risk snapshot as if it were authoritative. The next integration must define trusted account-state ownership and a crash-safe order/reservation/fill/cancel/expiry lifecycle, then test concurrency and transaction rollback on a replica set.
+
+### MongoDB production entrypoint
+
+The current `package.json` does not declare the official `mongodb` Node.js driver. `server/runtime.mjs` requires an injected `MongoClientClass` when `MONGODB_URI` is configured, while `server/index.mjs` calls `createServerRuntime()` without injecting one. MongoDB-backed production startup therefore remains unproven and fails closed when configured. Add the driver through the package manager and regenerate the lockfile; do not hand-edit dependency lock metadata.
+
+### Status and acceptance
+
+The module catalogue remains **24 active workstreams / 24 In Progress / 0 Not started / 0 Verified Built**. This is a work-progress classification, not a completion percentage. The merged PR #322 reservation adapter and PR #323 settlement recovery remain partial foundations; neither closes the integration and production verification gaps listed above.
+
+### Parallel next actions
+
+1. OQ-15/OQ-18: authoritative account-state reconciliation, workflow composition, transactional reservation lifecycle and replica-set concurrency/crash tests.
+2. MongoDB: official driver dependency, server entrypoint injection, supported service provisioning, replica-set integration tests and backup/restore verification.
+3. OQ-19/OQ-20: scheduled settlement recovery, operational leases, provider statement reconciliation, fills/fees/funding mappings and exception handling.
+4. MAC: secret-provider/KMS integration, allowlisted ODEI Vercel project binding, worker scheduler, retry/drift reconciliation and redacted health evidence.
+5. Authenticated frontend: deployed OIDC/PKCE and MFA lifecycle, session refresh/revocation, CSRF, tenant isolation and end-to-end health evidence.
+6. Market data/AI: licensed provider connections, point-in-time ingestion, provenance/freshness/backfill and model baseline/drift evaluation.
+7. Demo data: OFF-by-default isolated seed/test/reset/hide/remove lifecycle with account/ledger/broker separation tests.
+8. PQC/Solana: crypto inventory and test-cluster compatibility prototypes; no production or mainnet cryptographic switch without protocol and security review.
+9. Repository governance: main remains reported unprotected in the prior repository inspection; required checks and branch rules must be configured and re-read before claiming protection.
+
+No runtime code changes are represented by this audit update. Paper execution remains separate from broker order transmission. No live broker operation, production deployment, regulatory authorization or profitability is claimed.
