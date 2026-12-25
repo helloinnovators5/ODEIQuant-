@@ -44,10 +44,7 @@ function collection() {
     find: vi.fn((filter) => ({
       sort: () => ({
         limit: (limit) => ({
-          toArray: async () =>
-            [...records.values()]
-              .filter((item) => item.status === filter.status)
-              .slice(0, limit),
+          toArray: async () => [...records.values()].filter((item) => item.status === filter.status).slice(0, limit),
         }),
       }),
     })),
@@ -81,12 +78,12 @@ describe("MongoDB durable webhook inbox", () => {
     await inbox.enqueue({ ...event, nowMs: 10_000 });
     const claim = await inbox.claim({ workerId: "worker-a", leaseId: "lease-a", nowMs: 10_001 });
     expect(claim).toMatchObject({ status: "processing", attempts: 1, leaseOwner: "worker-a" });
-    await expect(
-      inbox.acknowledge({ ...event, workerId: "worker-b", leaseId: "lease-a" }),
-    ).resolves.toEqual({ status: "lease_lost" });
-    await expect(
-      inbox.acknowledge({ ...event, workerId: "worker-a", leaseId: "lease-a" }),
-    ).resolves.toEqual({ status: "delivered" });
+    await expect(inbox.acknowledge({ ...event, workerId: "worker-b", leaseId: "lease-a" })).resolves.toEqual({
+      status: "lease_lost",
+    });
+    await expect(inbox.acknowledge({ ...event, workerId: "worker-a", leaseId: "lease-a" })).resolves.toEqual({
+      status: "delivered",
+    });
   });
 
   it("reclaims expired leases and schedules bounded retry", async () => {
