@@ -213,3 +213,22 @@ Workstreams should proceed in parallel where dependencies permit. A dependency i
 5. Continue data/AI provider integrations, financial ledger/settlement workflows, commercial integrations and PQC migration in parallel with explicit acceptance evidence.
 
 This refresh records engineering status only. It does not certify regulatory permission, profitability, production live trading, or quantum-resistant deployment.
+
+
+### 25 December 2026 — additional global research and backlog coverage
+
+#### Standards and external ecosystem updates
+
+- **Algorithmic trading controls:** ESMA MiFID II Article 17 explicitly calls for resilient systems, sufficient capacity, thresholds/limits, erroneous-order prevention, continuity, testing, monitoring and records. Treat this as a design benchmark and determine applicability by the actual legal entity, service and jurisdiction: https://www.esma.europa.eu/publications-and-data/interactive-single-rulebook/mifid-ii/article-17-algorithmic-trading
+- **PQC transition:** NIST published NISTIR 8547 in October 2026 to guide transition from vulnerable cryptography to quantum-resistant standards. FIPS 203 (ML-KEM), FIPS 204 (ML-DSA) and FIPS 205 (SLH-DSA) are the primary published standards: https://www.nist.gov/publications/transition-post-quantum-cryptography-standards and https://csrc.nist.gov/Projects/Post-Quantum-Cryptography
+- **Solana:** December 2026 transaction-v2 material describes opt-in ML-DSA-44 signing, a 3734-byte signer footprint and expected February 2027 mainnet activation. It requires wallets, SDKs and indexers to handle v2; it does not migrate existing Ed25519 accounts automatically. Consensus protection is a separate roadmap item: https://solana.com/upgrades/post-quantum-transaction-signing and https://solana.com/news/solana-accelerates-post-quantum-roadmap-to-february-including-consensus
+- **MongoDB:** Official Node.js driver and transaction documentation support the driver-provisioning/integration path, but multi-document transactions require a supported deployment topology: https://www.mongodb.com/docs/drivers/node/current/ and https://www.mongodb.com/docs/drivers/node/current/crud/transactions/
+
+#### Additional parallel remediation issues
+
+- Authenticated production frontend lifecycle: [Issue #311](https://github.com/helloinnovators5/ODEIQuant-/issues/311)
+- Market-data and AI provider ingestion/provenance: [Issue #312](https://github.com/helloinnovators5/ODEIQuant-/issues/312)
+- Cryptographic inventory and Solana transaction-v2 readiness: [Issue #313](https://github.com/helloinnovators5/ODEIQuant-/issues/313)
+- Financial ledger, settlement and treasury reconciliation: [Issue #314](https://github.com/helloinnovators5/ODEIQuant-/issues/314)
+
+These supplement issues #307–#309 and broaden the parallel execution backlog across infrastructure, administration, execution/risk, frontend, data/AI, PQC and financial integrity. Issue creation records scoped work; it does not claim those implementations have already been completed.
