@@ -781,3 +781,48 @@ Status classifications remain evidence-based: module count and workstream progre
 - Account-wide risk/exposure reservations, authoritative account snapshots, atomic portfolio projection and broker reconciliation remain outstanding even after the proposed idempotency-scope fix.
 - Production OIDC, live authenticated deployment, licensed market-data/AI providers, broker certification, complete ledger/treasury reconciliation and Solana transaction-v2 production support remain unverified.
 - Current research additions: ESMA Article 17 controls; NIST FIPS 203/204/205 and IR 8547 migration; Solana transaction-v2 ML-DSA-44 roadmap; MongoDB transactions/change streams; point-in-time quant validation; Uganda activity-specific regulatory and data-protection review. See [WHOLE_ECOSYSTEM_GLOBAL_RESEARCH_REFRESH_2026-12-24.md](./WHOLE_ECOSYSTEM_GLOBAL_RESEARCH_REFRESH_2026-12-24.md).
+
+
+## Current verified continuation — 25 December 2026
+
+This section supersedes earlier pending-state notes above where the same PRs or checks are discussed. It records the latest connected GitHub evidence available during this update.
+
+### Newly merged repository work
+
+- **PR #316 — account-scoped OQ-15 idempotency:** merged as `ab0b671e2d58f224cb5a786585cbab9761ef0be8`. The exact PR head `bcf383f64cd0f90ea3c23b84e42d41d505770e62` passed Vite CI, Browser E2E, PostgreSQL control-plane migration tests and CodeQL. New idempotency reservations require accountId and use tenant/workspace/account/idempotency-key uniqueness in `execution_idempotency_v2`. Legacy account-less records remain in the legacy collection. This does not implement atomic account-wide exposure/cash/position reservations or fill-to-portfolio reconciliation.
+- **PR #319 — whole-ecosystem research refresh:** merged as `e92d27cefcb311a37aabae6fd6ea28a612e97a29`. Vite CI, Browser E2E and CodeQL passed on its exact PR head. It updates ESMA Article 17 controls, FIX interoperability, NIST IR 8547, Solana transaction-v2, MongoDB transaction design, quantitative validation and parallel workstream priorities.
+- **PR #305 — OQ-15 replay recovery:** previously merged; its recovery_required behavior prevents a durable idempotency replay from claiming success if the durable order is missing or still requires lifecycle/portfolio reconciliation.
+
+### Post-merge main checks
+
+For merge commit `e92d27cefcb311a37aabae6fd6ea28a612e97a29`, the latest observed push checks are: Vite CI passed; Browser E2E and CodeQL were still in progress at the time of this snapshot. These main-branch checks must be rechecked before treating the merge as fully validated on main.
+
+### OQ-15/OQ-18 — current partial state
+
+- Account-scoped idempotency is merged and tested.
+- Durable simulated order state and interrupted-replay recovery foundations exist.
+- Remaining: atomic account-wide reservations for cash, exposure and open positions; authoritative server-side account state; immutable intent binding across order identity; independent risk checkpoints at every transition; durable fill-to-position projection; broker/exchange acknowledgement and partial-fill reconciliation; crash/restart convergence tests.
+- Paper workflow remains simulation-only. No live broker transmission is enabled by this work.
+
+### Verified production integration gaps
+
+- **MongoDB:** adapters and runtime composition exist, but `package.json`/lockfile do not provision the official `mongodb` driver and `server/index.mjs` does not inject a driver class. A configured MongoDB URI therefore fails closed at the current production entrypoint. Install through the package manager and generate the lockfile; do not hand-edit lock metadata. Add replica-set integration tests and compose stores into their owning workflows.
+- **MAC/Vercel:** a server-side Vercel API client, durable store and injectable worker foundations exist. Worker lifecycle, approved AEAD KMS/Vault secret resolver, runtime credentials, ODEI project binding, scheduler, retry/reconciliation and health monitoring remain outstanding. No automatic Vercel environment sync is operational until these are composed and tested.
+- **Authenticated production frontend:** Vite SPA/API routing and OIDC/session foundations exist. The connected Vercel team previously reported no linked ODEI Quant project or deployment; GitHub-to-Vercel connection, PostgreSQL, production KMS/secret providers and complete OIDC login factory remain deployment blockers.
+- **External integrations:** licensed market data, AI model providers, broker connectivity/certification, payment/settlement rails and external account reconciliation remain unverified.
+
+### Parallel remediation queue
+
+1. OQ-15/OQ-18 transactional account reservation and portfolio reconciliation (issue #309).
+2. MongoDB driver provisioning, server entrypoint injection and replica-set tests (issue #307).
+3. MAC Vercel durable worker lifecycle, secret resolution and reconciliation (issue #308).
+4. Authenticated production frontend lifecycle and Vercel project linkage (issue #311; related integration issue #163).
+5. Market-data/AI provider ingestion and provenance (issue #312).
+6. PQC cryptographic inventory and Solana v2 test-cluster compatibility (issue #313).
+7. Ledger, settlement and treasury reconciliation (issue #314).
+8. Main branch protection and required CI/security checks (issue #318).
+9. VT Markets production adapter due diligence and implementation, with live-order transmission disabled until legal, broker, account, security, risk and operational gates are evidenced (issue #115).
+
+### Module acceptance remains unchanged
+
+The module catalog remains **24 active workstreams / 24 In Progress / 0 Not started / 0 Verified built**. This is workstream status, not completion. Each module must separately satisfy deployed implementation, unit tests, integration tests, security review, acceptance sign-off and runtime-health evidence before it can be called fully operational.
