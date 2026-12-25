@@ -107,7 +107,9 @@ export function createMongoAccountReservationStore({
     typeof reservationsCollection.updateOne !== "function" ||
     typeof reservationsCollection.find !== "function"
   ) {
-    throw new TypeError("MongoDB client and account/reservation collections with transaction support are required.");
+    throw new TypeError(
+      "MongoDB client and account/reservation collections with transaction support are required.",
+    );
   }
 
   const scopeOf = ({ tenantId, workspaceId, accountId } = {}) => ({
@@ -273,13 +275,11 @@ export function createMongoAccountReservationStore({
       if (reservation.status !== "reserved") {
         return Object.freeze({ status: "state_conflict", reservation: Object.freeze(reservation) });
       }
-      if (nextStatus === "committed" && reservation.expiresAt <= now) {
-        return Object.freeze({ status: "expired", reservation: Object.freeze(reservation) });
-      }
       const account = await accountsCollection.findOne(scope, { session });
+      const expiredCommit = nextStatus === "committed" && reservation.expiresAt <= now;
       validateAccount(account, {
-        requireRiskClear: nextStatus === "committed",
-        requireActive: nextStatus === "committed",
+        requireRiskClear: nextStatus === "committed" && !expiredCommit,
+        requireActive: nextStatus === "committed" && !expiredCommit,
       });
       if (account.version !== expectedAccountVersion) {
         return Object.freeze({ status: "account_version_conflict", accountVersion: account.version });
@@ -290,6 +290,44 @@ export function createMongoAccountReservationStore({
         (reservation.opensPosition && account.reservedOpenPositions < 1)
       ) {
         throw new Error("Account reservation totals are inconsistent; lifecycle transition is blocked.");
+      }
+      if (expiredCommit) {
+        const accountUpdate = await accountsCollection.updateOne(
+          { ...scope, version: expectedAccountVersion },
+          {
+            $inc: {
+              reservedCashMinor: -reservation.cashMinor,
+              reservedExposureMinor: -reservation.exposureMinor,
+              reservedOpenPositions: reservation.opensPosition ? -1 : 0,
+              version: 1,
+            },
+            $set: { updatedAt: now },
+          },
+          { session },
+        );
+        if (accountUpdate?.matchedCount !== 1) {
+          return Object.freeze({ status: "account_version_conflict" });
+        }
+        const reservationUpdate = await reservationsCollection.updateOne(
+          { ...scope, reservationId, status: "reserved" },
+          {
+            $set: {
+              status: "expired",
+              updatedAt: now,
+              completedAt: now,
+              accountVersion: expectedAccountVersion + 1,
+            },
+          },
+          { session },
+        );
+        if (reservationUpdate?.matchedCount !== 1) {
+          throw new Error("Expired reservation changed during account transaction; transaction must abort.");
+        }
+        return Object.freeze({
+          status: "expired",
+          reservation: Object.freeze({ ...reservation, status: "expired", updatedAt: now }),
+          accountVersion: expectedAccountVersion + 1,
+        });
       }
       if (nextStatus === "committed") {
         if (account.availableCashMinor < reservation.cashMinor) {
