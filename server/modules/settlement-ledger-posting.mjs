@@ -164,7 +164,6 @@ export async function postSettledSettlementToLedger(input, { settlementStore, le
   throw new Error("Settlement ledger store returned an unsupported posting result.");
 }
 
-
 /**
  * Recover settled records whose ledger write succeeded but whose durable
  * settlement marker was not recorded, or whose first posting never ran.
