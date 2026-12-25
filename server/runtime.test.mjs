@@ -415,8 +415,9 @@ describe("server runtime wiring", () => {
     expect(mongo.webhookInbox).toBeDefined();
     expect(await runtime.webhookInbox).toBe(mongo.webhookInbox);
     expect(runtime.processWebhookInboxOnce).toEqual(expect.any(Function));
-    await expect(runtime.processWebhookInboxOnce({ workerId: "runtime-worker", leaseId: "runtime-lease" }))
-      .resolves.toEqual({ status: "idle" });
+    await expect(
+      runtime.processWebhookInboxOnce({ workerId: "runtime-worker", leaseId: "runtime-lease" }),
+    ).resolves.toEqual({ status: "idle" });
     expect(await runtime.coreDomainEvents).toBe(mongo.coreDomainEvents);
     expect(await runtime.webhookReplay).toBe(mongo.webhookReplay);
     expect(await runtime.executionIdempotency).toBe(mongo.executionIdempotency);
