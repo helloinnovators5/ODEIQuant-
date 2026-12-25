@@ -310,7 +310,7 @@ describe("OQ-11/OQ-14/OQ-15/OQ-16 cross-module paper execution workflow", () => 
     expect(idempotencyStore.reserve).not.toHaveBeenCalled();
   });
 
-  it("requires an account scope when durable emergency-stop persistence is enabled", async () => {
+  it("rejects missing account scope before observing durable emergency-stop state", async () => {
     await expect(
       executePaperWorkflow({
         ...base,
