@@ -212,3 +212,49 @@ Never convert a unit-test pass into a production claim. Never treat a documentat
 - ESMA MiFID II Article 17: https://www.esma.europa.eu/publications-and-data/interactive-single-rulebook/mifid-ii/article-17-algorithmic-trading
 
 Research references are a starting point for due diligence, not legal advice or a substitute for current primary-source verification.
+
+
+## 9. Verification refresh — 2026-12-25 (repository recheck)
+
+This section supersedes older audit-time commit and CI snapshots above.
+
+### Main branch and merged account-read work
+
+- Current main commit at refresh: `6473910f4a3d3834e8d02649513403037ed351c2`.
+- PR #333 merged at that commit: [validated authoritative account snapshot reads](https://github.com/helloinnovators5/ODEIQuant-/pull/333).
+- PR #333 added `getAccount({ tenantId, workspaceId, accountId })` to the MongoDB account-reservation adapter. The method performs exact scope lookup, validates the complete account snapshot, and returns an immutable snapshot or `null`.
+- PR #333 added tests for valid, missing and incomplete snapshots, and clarified the OQ-18 foundation documentation.
+- The exact PR head passed CodeQL, TypeScript/JavaScript analysis, Chromium, validation and migration checks.
+- Post-merge main checks were rechecked separately: validation and Chromium completed successfully; TypeScript/JavaScript analysis and migration were still in progress at the time of this refresh. Do not report main as fully green until both finish successfully.
+
+### Important integration boundary
+
+The new account read is a prerequisite, not end-to-end account-wide execution. Current runtime composition exposes `accountReservations`, but its `executePaperWorkflow` wrapper injects execution idempotency, emergency-stop and simulated-order stores without injecting or consuming `accountReservations`. The workflow still calculates projected exposure from caller-supplied `riskPolicy.currentExposure`. Therefore:
+
+- Account-wide reservation enforcement is **not operational end-to-end**.
+- The reservation adapter's entry path is buy-side only.
+- Trusted account-state reconciliation/writer is still required.
+- Fill, partial-fill, sell, cancel, release, expiry and portfolio reconciliation need a unified durable lifecycle.
+- Do not enable live order submission by wiring this incomplete adapter into the workflow.
+
+### Additional verified production gaps
+
+- `package.json` still does not declare the official `mongodb` driver.
+- `createServerRuntime` requires an injected MongoDB client class when `MONGODB_URI` is configured; the normal server entrypoint does not supply that class. MongoDB production startup is therefore incomplete.
+- Telegram webhook verification exists, but replay identity is consumed before dispatch. A dispatch failure can leave a verified update consumed without durable retry delivery. Durable inbox/outbox, worker leases, retries and dead-letter/reconciliation remain required.
+- Production OIDC/browser login, a deployed authenticated frontend, Telegram bot/Mini App, live broker execution, and PQC/Solana production compatibility are not established by the repository foundations alone.
+
+### Current open engineering trackers
+
+- #307 MongoDB driver and production runtime composition.
+- #308 MAC/Vercel worker lifecycle and reconciliation.
+- #309 OQ-15/OQ-18 account-wide reservations and execution lifecycle.
+- #311 authenticated production frontend lifecycle.
+- #312 market-data and AI provider ingestion/provenance.
+- #313 PQC/Solana inventory and compatibility readiness.
+- #314 ledger, settlement and treasury reconciliation.
+- #318 main-branch governance and required CI/security checks.
+- #327 Telegram operating system.
+- #329 whole-ecosystem cross-lane coordination.
+
+This refresh records repository evidence and explicit limits. It does not convert partial foundations or unit tests into production-operational claims.
