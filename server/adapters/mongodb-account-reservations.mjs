@@ -37,8 +37,8 @@ function digestIntent({ side, instrument, quantity, notionalMinor, feeMinor, ope
     .digest("hex");
 }
 
-function validateAccount(account, { requireRiskClear = true } = {}) {
-  if (!account || account.status !== "active") {
+function validateAccount(account, { requireRiskClear = true, requireActive = true } = {}) {
+  if (!account || (requireActive && account.status !== "active")) {
     throw new Error("Authoritative account state is missing or inactive; execution is blocked.");
   }
   for (const key of [
@@ -121,9 +121,12 @@ export function createMongoAccountReservationStore({
     const session = client.startSession();
     try {
       let result;
-      await session.withTransaction(async () => {
-        result = await work(session);
-      });
+      await session.withTransaction(
+        async () => {
+          result = await work(session);
+        },
+        { readConcern: { level: "snapshot" }, writeConcern: { w: "majority" }, readPreference: "primary" },
+      );
       return result;
     } finally {
       await session.endSession();
@@ -275,7 +278,10 @@ export function createMongoAccountReservationStore({
         return Object.freeze({ status: "expired", reservation: Object.freeze(reservation) });
       }
       const account = await accountsCollection.findOne(scope, { session });
-      validateAccount(account, { requireRiskClear: nextStatus === "committed" });
+      validateAccount(account, {
+        requireRiskClear: nextStatus === "committed",
+        requireActive: nextStatus === "committed",
+      });
       if (account.version !== expectedAccountVersion) {
         return Object.freeze({ status: "account_version_conflict", accountVersion: account.version });
       }
