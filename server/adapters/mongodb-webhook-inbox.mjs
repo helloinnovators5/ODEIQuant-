@@ -87,10 +87,7 @@ export function createMongoWebhookInbox({
         { status: 1, availableAt: 1, leaseUntil: 1, createdAt: 1 },
         { name: "ix_webhook_inbox_claimable" },
       ),
-      collection.createIndex(
-        { status: 1, updatedAt: -1 },
-        { name: "ix_webhook_inbox_dead_letters" },
-      ),
+      collection.createIndex({ status: 1, updatedAt: -1 }, { name: "ix_webhook_inbox_dead_letters" }),
     ]);
   }
 
@@ -157,13 +154,7 @@ export function createMongoWebhookInbox({
     return record ? Object.freeze(record) : null;
   }
 
-  async function acknowledge({
-    providerId,
-    eventId,
-    workerId,
-    leaseId,
-    nowMs = Date.now(),
-  } = {}) {
+  async function acknowledge({ providerId, eventId, workerId, leaseId, nowMs = Date.now() } = {}) {
     identifier(providerId, PROVIDER, "providerId");
     identifier(eventId, EVENT, "eventId");
     identifier(workerId, WORKER, "workerId");
