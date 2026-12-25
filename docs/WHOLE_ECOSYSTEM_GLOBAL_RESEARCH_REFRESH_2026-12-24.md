@@ -189,3 +189,27 @@ Workstreams should proceed in parallel where dependencies permit. A dependency i
 - [Post-quantum cryptography programme](POST_QUANTUM_CRYPTOGRAPHY_PROGRAMME.md)
 - [Solana post-quantum assessment](SOLANA_POST_QUANTUM_ASSESSMENT.md)
 - [VT Markets production execution programme](VT_MARKETS_PRODUCTION_EXECUTION_PROGRAMME.md)
+
+
+## 25 December 2026 — continuation and remediation refresh
+
+**Latest verified main baseline:** `77380b124cdddde5b8bb82abe394e0457fcc053e` (PR #306 documentation checkpoint merged after Vite CI, Browser E2E and CodeQL passed on its PR head). PR #305 OQ-15 replay recovery was merged earlier at `f454c8a928dafb0889ece40bc8e841ed3e8563cd` after Vite CI, PostgreSQL migration tests, CodeQL and Browser E2E passed.
+
+### Current delivery facts
+
+- The module catalogue remains 24 In Progress / 0 Not started / 0 Verified built. No module is to be promoted to verified-complete without all required acceptance evidence.
+- OQ-15 now fails closed on incomplete durable idempotency/order replay and requires recovery for unreconciled orders or fills. Account-wide reservations, durable portfolio projection and broker reconciliation remain incomplete.
+- The MongoDB driver/entrypoint gap remains: official `mongodb` dependency is not in `package.json`, and `server/index.mjs` does not inject a driver class. Remediation tracked in [Issue #307](https://github.com/helloinnovators5/ODEIQuant-/issues/307).
+- MAC has durable PostgreSQL request persistence, a Vercel client and injectable worker, but not a complete worker/secret-provider/project-binding/scheduler/reconciliation lifecycle. Remediation tracked in [Issue #308](https://github.com/helloinnovators5/ODEIQuant-/issues/308).
+- OQ-15/OQ-18 account-scoped reservations, independent risk enforcement and portfolio/broker reconciliation are tracked in [Issue #309](https://github.com/helloinnovators5/ODEIQuant-/issues/309).
+- PR #306 adds the post-merge engineering checkpoint to `docs/IMPLEMENTATION_STATUS.md`; it is merged. Its merge-triggered main-branch workflows were still running at the latest observation and must be refreshed before treating the merge itself as fully CI-verified.
+
+### Parallel remediation sequence
+
+1. MongoDB driver and server-entrypoint composition with package-manager-generated lockfile and replica-set integration tests.
+2. MAC worker lifecycle, secret resolver, project/environment allowlists, retries and drift reconciliation.
+3. OQ-15/OQ-18 account-level reservations, risk checkpoints, portfolio projection and broker reconciliation.
+4. Authenticated production frontend/API lifecycle and deployment smoke tests.
+5. Continue data/AI provider integrations, financial ledger/settlement workflows, commercial integrations and PQC migration in parallel with explicit acceptance evidence.
+
+This refresh records engineering status only. It does not certify regulatory permission, profitability, production live trading, or quantum-resistant deployment.
