@@ -28,3 +28,10 @@ Until that service and mandatory execution-path integration are implemented and 
 ## Verification added
 
 The PostgreSQL invariant suite checks default fail-closed state, event-driven projection, sequential version enforcement, active-membership enforcement, direct-state mutation rejection, and append-only event history. CI must pass on this branch before this foundation is accepted.
+
+
+## Authoritative account snapshot read
+
+The MongoDB account reservation adapter now exposes `getAccount({ tenantId, workspaceId, accountId })`. It reads only the exact scoped account record, validates the required cash, exposure, position and risk fields, returns a frozen snapshot, and returns `null` when no account record exists. It deliberately permits reading stopped or disabled accounts so operators can inspect their state; reservation creation and commit continue to enforce their own active/risk-clear gates.
+
+This is a read primitive, not proof that the execution workflow consumes the snapshot. The execution workflow still needs an end-to-end integration that reserves, rechecks and releases/commits capacity safely for supported order directions, with portfolio/fill reconciliation. Do not mark account-wide execution operational until those tests and trusted reconciliation writers exist.

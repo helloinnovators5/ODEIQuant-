@@ -155,6 +155,16 @@ export function createMongoAccountReservationStore({
     ]);
   }
 
+  async function getAccount({ tenantId, workspaceId, accountId } = {}) {
+    const scope = scopeOf({ tenantId, workspaceId, accountId });
+    const account = await accountsCollection.findOne(scope);
+    if (!account) return null;
+    // Validate the complete trusted snapshot without requiring the account to be
+    // active or risk-clear; callers need to inspect disabled/stopped accounts too.
+    validateAccount(account, { requireRiskClear: false, requireActive: false });
+    return Object.freeze({ ...account });
+  }
+
   async function reserveEntry(input = {}) {
     const scope = scopeOf(input);
     const reservationId = requiredString(input.reservationId, "reservationId", 128);
@@ -447,5 +457,5 @@ export function createMongoAccountReservationStore({
     return Object.freeze(results);
   }
 
-  return Object.freeze({ ensureIndexes, reserveEntry, commitEntry, release, expireDue });
+  return Object.freeze({ ensureIndexes, getAccount, reserveEntry, commitEntry, release, expireDue });
 }

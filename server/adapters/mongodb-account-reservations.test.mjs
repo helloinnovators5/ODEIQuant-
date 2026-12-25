@@ -107,6 +107,33 @@ describe("MongoDB account-wide OQ-15/OQ-18 entry reservations", () => {
     expect(h.reservationsCollection.createIndex).toHaveBeenCalledTimes(3);
   });
 
+  it("reads the authoritative account snapshot within the requested tenant/workspace/account scope", async () => {
+    const h = makeHarness();
+    const snapshot = await h.store.getAccount(scope);
+    expect(snapshot).toMatchObject({
+      ...scope,
+      status: "active",
+      version: 7,
+      availableCashMinor: 100_000,
+      exposureMinor: 0,
+      emergencyStopLatched: false,
+    });
+    expect(h.accountsCollection.findOne).toHaveBeenCalledWith(scope);
+    expect(Object.isFrozen(snapshot)).toBe(true);
+  });
+
+  it("returns null when the authoritative account snapshot does not exist", async () => {
+    const h = makeHarness();
+    h.accountsCollection.findOne.mockResolvedValueOnce(null);
+    await expect(h.store.getAccount(scope)).resolves.toBeNull();
+  });
+
+  it("rejects incomplete authoritative account snapshots", async () => {
+    const h = makeHarness();
+    h.accountsCollection.findOne.mockResolvedValueOnce({ ...scope, status: "active", version: 1 });
+    await expect(h.store.getAccount(scope)).rejects.toThrow(/invalid availableCashMinor/);
+  });
+
   it("reserves cash, exposure and position capacity in one transaction", async () => {
     const h = makeHarness();
     const result = await h.store.reserveEntry(input);
