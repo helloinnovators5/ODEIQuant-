@@ -380,3 +380,54 @@ Source:
 ### Updated engineering consequence
 
 The new account reservation adapter on the current feature branch is a foundation only. It requires an authoritative account-state reconciliation writer and a transaction-capable MongoDB topology before it can be integrated into paper execution. It does not establish broker execution, settlement, portfolio reconciliation or live-trading readiness.
+
+
+### AI and agentic systems in capital markets
+
+IOSCO's October 2026 Supervisory Toolkit for AI Use in Capital Markets is explicitly non-binding and designed for risk-based supervision across traditional ML, generative AI and agentic AI. It highlights governance/risk management, third-party and outsourcing risk, disclosure, recordkeeping/reporting, data/model quality, explainability, human oversight, concentration, hallucinations and agentic control risks.
+
+**ODEI Quant implication:** the multi-agent research council must be advisory until independently validated. Store model/provider/version, prompts or reproducible request metadata, data lineage, tool calls, output, disagreement, reviewer/approval, and downstream decision. Apply least-privilege tool permissions, bounded budgets, deterministic pre-trade risk checks, kill controls, provider failover and human review for policy-sensitive actions. AI must never bypass the OMS or risk gate.
+
+Source:
+- IOSCO toolkit summary (October 2026), [Supervisory Toolkit for AI Use in Capital Markets](https://boletininternacionalcnmv.es/en/iosco-en/digital-finance-en-iosco-en/iosco-final-report-supervisory-toolkit-for-ai-use-in-capital-markets/)
+
+### Backtest selection bias and multiple testing
+
+Bailey et al.'s Probability of Backtest Overfitting framework uses combinatorially symmetric cross-validation to estimate how often an in-sample-selected strategy fails out of sample. The Deflated Sharpe Ratio addresses selection bias from multiple trials and non-normal return distributions.
+
+**ODEI Quant implication:** OQ-08/OQ-10/OQ-13 must record every candidate and parameter trial, not just the winner. Report trial count, PBO/CSCV where appropriate, Deflated Sharpe Ratio, chronological walk-forward results, untouched holdout, turnover, tail losses, capacity and net-of-cost performance. A simple holdout alone may not adequately correct repeated strategy selection.
+
+Sources:
+- Bailey et al., [The Probability of Backtest Overfitting](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=2326253)
+- Bailey & López de Prado, [The Deflated Sharpe Ratio](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=2460551)
+
+### Market-data licensing, display and non-display use
+
+Exchange data rights are use-case-specific. LME licensing distinguishes internal display, redistribution, non-display use and derived data; London Stock Exchange policies likewise require licensing for redistribution, derived data, service facilitation and non-display use. A personal/self-service API plan may not permit embedding recent data in a customer-facing application or redistributing it.
+
+**ODEI Quant implication:** OQ-05 needs an entitlement registry per provider, instrument/venue, user class, environment, display/non-display purpose, redistribution rights, derived-data rights, retention and audit evidence. Enforce entitlements before exposing data to dashboards, APIs, strategy engines or AI workflows; do not infer commercial rights from successful API authentication.
+
+Sources:
+- London Metal Exchange, [Market Data Licensing Agreement](https://www.lme.com/market-data/market-data-licensing/market-data-licensing-agreement)
+- London Stock Exchange, [Market Data Licensing](https://www.londonstockexchange.com/en/markets-products/market-data/market-data-licensing)
+- London Metal Exchange, [Non-display licence](https://www.lme.com/en/Market-data/market-data-licensing/Non-display)
+
+### Uganda-first regulatory boundary
+
+Uganda's Capital Markets Authority Act lists regulated capacities including stockbroker, dealer, investment adviser, fund manager, custodian and transaction adviser; persons acting in those capacities require approval under the Act. The CMA's published licensed-firms register is dated June 2026. The National Payment Systems Act prohibits offering payment services, operating a payment system or issuing a payment instrument without the relevant Bank of Uganda licence, subject to statutory exceptions. Uganda's Data Protection and Privacy Act governs collection and processing of personal data.
+
+**ODEI Quant implication:** define the legal operating model before enabling custody, pooled capital, investment advice, brokerage, client order routing, fund management, payment handling or settlement. A software platform that routes users to a separately licensed broker is not automatically equivalent to a broker, but actual functions and contractual roles determine the analysis. Keep broker-held client assets, ODEI treasury, internal paper ledgers and third-party payment rails strictly separated. Obtain Uganda-specific legal review and approvals before offering regulated services.
+
+Sources:
+- Uganda CMA, [Licensed Firms](https://cmauganda.co.ug/cma-licensed-firms/)
+- Uganda Capital Markets Authority Act, [ULII text](https://ulii.org/en/akn/ug/act/statute/1996/1/eng%402023-12-31)
+- Bank of Uganda, [Financial Infrastructure and Innovation / NPS licensing](https://bou.or.ug/financial_infrastructure_innovation)
+- Uganda National Payment Systems Act, [ULII text](https://ulii.org/en/akn/ug/act/2020/15/eng%402023-12-31)
+- Uganda Data Protection and Privacy Act, [ULII text](https://ulii.org/en/akn/ug/act/2019/9/eng%402023-12-31)
+
+### Research-to-module traceability additions
+
+- AI governance, agent permissions, model lineage and oversight: OQ-04, OQ-09, OQ-24.
+- Backtest selection bias and trial accounting: OQ-08, OQ-10, OQ-13.
+- Data-use entitlements and non-display licensing: OQ-05, OQ-06, OQ-21.
+- Uganda market-entry and licensing boundaries: OQ-04, OQ-16, OQ-19, OQ-20, OQ-23, OQ-24.
