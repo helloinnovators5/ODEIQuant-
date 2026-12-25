@@ -883,3 +883,27 @@ No live broker order transmission or funded-account action is enabled by these c
 - All 12 focused account-reservation tests passed on that run.
 - Updated the runtime test fake to provide `startSession()`, `withTransaction()` and `endSession()`. Follow-up commit: `778b6afcdc674176264fe7e4572b84dd495db183`.
 - Fresh exact-head Vite CI, Browser E2E, PostgreSQL migration tests and CodeQL have been triggered for the follow-up commit and are queued/in progress. Acceptance remains pending.
+
+
+## Authoritative checkpoint — 25 December 2026 (PR #322 merged)
+
+This section supersedes earlier notes in this file that describe PR #322 as open, pending, cancelled or unmerged.
+
+- PR #322, `feat(oq15/oq18): add transactional account entry reservations`, was squash-merged to `main`.
+- Merge commit: `786e4fa43718c395917094402041a0743b76dbef`.
+- The final pre-merge PR head was `68d50943f61ba2e20d36029d09583e9509001dfb`; exact-head Vite CI, PostgreSQL control-plane migration tests, Browser E2E and CodeQL all completed successfully.
+- The implementation adds transaction-backed account-entry reservations scoped by tenant/workspace/account, optimistic account-version checks, cash/exposure/open-position capacity reservation, expiry transitions, capacity release and regression coverage.
+- This is a merged simulation-side foundation, **not full OQ-15/OQ-18 acceptance**. It is not yet integrated into `executePaperWorkflow`; trusted authoritative account-state writing/reconciliation, replica-set transaction/rollback coverage, multi-process concurrency tests, sell/close allocation, partial fills, durable fill-to-position projection and broker reconciliation remain open.
+- The PR's earlier cancelled workflow run was superseded by the successful exact-head runs above. Do not use the cancelled intermediate run as the current acceptance result.
+- Module catalogue remains 24 In Progress / 0 Verified built until each module's full acceptance evidence is met.
+
+### Parallel blockers still open
+
+- **MongoDB production driver (#307):** `package.json` does not declare the official `mongodb` package; `server/index.mjs` does not inject `MongoClientClass`. Generate lock metadata with the package manager, not by hand.
+- **MAC/Vercel (#308):** durable worker lifecycle, approved KMS/Vault resolver, allowlisted ODEI project binding, trigger/retry/reconciliation and verified deployment consumption remain outstanding. Vercel inventory previously returned no ODEI Quant project/deployment.
+- **Authenticated frontend (#311 / #163):** live OIDC login, session lifecycle, tenant/role isolation, protected deployment and complete frontend-to-backend lifecycle remain unverified.
+- **OQ-19/OQ-20 (#314):** append-only MongoDB ledger and durable settlement stores plus retry-safe settlement-to-ledger posting exist. The cross-store posting remains a retryable handoff, not a transactional outbox; worker retry, settlement/ledger reconciliation and replica-set recovery tests remain outstanding.
+- **Provider ingestion (#312):** real licensed market-data and AI provider credentials, provider adapters, provenance/freshness operations and failure/recovery evidence remain outstanding.
+- **PQC/Solana (#313):** cryptographic inventory and transaction-v2 compatibility testing remain outstanding.
+- **Governance (#318):** required branch protection/status checks remain an open repository-level control.
+
