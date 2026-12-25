@@ -850,3 +850,13 @@ The module catalog remains **24 active workstreams / 24 In Progress / 0 Not star
 4. Compose MAC's durable Vercel sync worker and authenticated production frontend only after KMS/Vault, PostgreSQL, OIDC and Vercel project linkage are verified.
 
 No live broker order transmission or funded-account action is enabled by these changes.
+
+
+## Parallel execution update — 25 December 2026
+
+- The latest main commit `a1aa2b230a631cd5095e3ceb9ea1d61b36ba8c65` has completed Vite CI, Browser E2E and CodeQL successfully.
+- A new feature branch, `feat/oq15-oq18-account-entry-reservations`, adds a transaction-backed MongoDB account entry reservation adapter and unit tests. It atomically reserves account cash, exposure and open-position capacity with a versioned account-state update and reservation insert; includes idempotency, commit/release and expiry-worker primitives; and rechecks risk/capacity at commit.
+- The adapter is composed into the MongoDB runtime and exposed from the server runtime, but **is not yet called by `executePaperWorkflow`**. No account-state reconciliation writer currently populates its authoritative account snapshot. It is therefore a code foundation, not operational OQ-15/OQ-18 completion.
+- The adapter requires MongoDB multi-document transaction support (replica set or sharded cluster). It remains simulation/control-plane infrastructure and does not transmit broker orders.
+- Required before acceptance: package-manager provisioning of the official MongoDB driver, replica-set integration tests, trusted account-state reconciliation, workflow integration, partial-fill/reversal handling, concurrency/crash-recovery tests, and runtime deployment evidence.
+- This feature branch has not yet passed CI and must not be merged until exact-head Vite CI, Browser E2E, CodeQL and relevant tests pass.
