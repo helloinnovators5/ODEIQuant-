@@ -1,0 +1,362 @@
+import { createHash } from "node:crypto";
+
+const MAX_DAILY_LOSS = 0.03;
+const MAX_DRAWDOWN = 0.15;
+const MAX_OPEN_POSITIONS = 3;
+
+function requiredString(value, label, maxLength = 128) {
+  if (typeof value !== "string" || value.length < 1 || value.length > maxLength || value.trim() !== value) {
+    throw new TypeError(`${label} must be a non-empty bounded string.`);
+  }
+  return value;
+}
+
+function positiveMinor(value, label) {
+  if (!Number.isSafeInteger(value) || value <= 0) {
+    throw new RangeError(`${label} must be a positive safe integer in minor currency units.`);
+  }
+  return value;
+}
+
+function nonNegativeMinor(value, label) {
+  if (!Number.isSafeInteger(value) || value < 0) {
+    throw new RangeError(`${label} must be a non-negative safe integer in minor currency units.`);
+  }
+  return value;
+}
+
+function validDate(value, label) {
+  const date = value instanceof Date ? new Date(value.getTime()) : new Date(value);
+  if (!Number.isFinite(date.getTime())) throw new TypeError(`${label} must be a valid date.`);
+  return date;
+}
+
+function digestIntent({ side, instrument, quantity, notionalMinor, feeMinor, opensPosition }) {
+  return createHash("sha256")
+    .update(JSON.stringify({ side, instrument, quantity, notionalMinor, feeMinor, opensPosition }))
+    .digest("hex");
+}
+
+function validateAccount(account) {
+  if (!account || account.status !== "active") {
+    throw new Error("Authoritative account state is missing or inactive; execution is blocked.");
+  }
+  for (const key of [
+    "version",
+    "availableCashMinor",
+    "reservedCashMinor",
+    "exposureMinor",
+    "reservedExposureMinor",
+    "openPositions",
+    "reservedOpenPositions",
+    "maxExposureMinor",
+    "maxOpenPositions",
+  ]) {
+    if (!Number.isSafeInteger(account[key]) || account[key] < 0) {
+      throw new Error(`Authoritative account state has an invalid ${key}; execution is blocked.`);
+    }
+  }
+  if (
+    typeof account.emergencyStopLatched !== "boolean" ||
+    typeof account.dailyLossFraction !== "number" ||
+    !Number.isFinite(account.dailyLossFraction) ||
+    typeof account.drawdown !== "number" ||
+    !Number.isFinite(account.drawdown)
+  ) {
+    throw new Error("Authoritative account risk state is incomplete; execution is blocked.");
+  }
+  if (
+    account.emergencyStopLatched ||
+    account.dailyLossFraction < 0 ||
+    account.dailyLossFraction >= MAX_DAILY_LOSS ||
+    account.drawdown < 0 ||
+    account.drawdown >= MAX_DRAWDOWN ||
+    account.maxOpenPositions < 1 ||
+    account.maxOpenPositions > MAX_OPEN_POSITIONS
+  ) {
+    throw new Error("Authoritative account risk limits block new entry reservations.");
+  }
+}
+
+/**
+ * Transaction-backed OQ-15/OQ-18 entry reservations.
+ *
+ * The account snapshot must be maintained by a trusted reconciliation workflow,
+ * not populated from an order request. A MongoDB replica set or sharded cluster
+ * is required because account capacity and the reservation record are changed in
+ * one multi-document transaction. This adapter is simulation/control-plane
+ * infrastructure; it does not submit broker orders or settle fills.
+ */
+export function createMongoAccountReservationStore({
+  client,
+  accountsCollection,
+  reservationsCollection,
+} = {}) {
+  if (
+    !client ||
+    typeof client.startSession !== "function" ||
+    !accountsCollection ||
+    typeof accountsCollection.createIndex !== "function" ||
+    typeof accountsCollection.findOne !== "function" ||
+    typeof accountsCollection.updateOne !== "function" ||
+    !reservationsCollection ||
+    typeof reservationsCollection.createIndex !== "function" ||
+    typeof reservationsCollection.findOne !== "function" ||
+    typeof reservationsCollection.insertOne !== "function" ||
+    typeof reservationsCollection.updateOne !== "function" ||
+    typeof reservationsCollection.find !== "function"
+  ) {
+    throw new TypeError("MongoDB client and account/reservation collections with transaction support are required.");
+  }
+
+  const scopeOf = ({ tenantId, workspaceId, accountId } = {}) => ({
+    tenantId: requiredString(tenantId, "tenantId", 64),
+    workspaceId: requiredString(workspaceId, "workspaceId", 64),
+    accountId: requiredString(accountId, "accountId", 64),
+  });
+
+  async function transact(work) {
+    const session = client.startSession();
+    try {
+      let result;
+      await session.withTransaction(async () => {
+        result = await work(session);
+      });
+      return result;
+    } finally {
+      await session.endSession();
+    }
+  }
+
+  async function ensureIndexes() {
+    return Promise.all([
+      accountsCollection.createIndex(
+        { tenantId: 1, workspaceId: 1, accountId: 1 },
+        { unique: true, name: "uq_execution_account_state_scope" },
+      ),
+      reservationsCollection.createIndex(
+        { tenantId: 1, workspaceId: 1, accountId: 1, idempotencyKey: 1 },
+        { unique: true, name: "uq_account_reservation_idempotency" },
+      ),
+      reservationsCollection.createIndex(
+        { tenantId: 1, workspaceId: 1, accountId: 1, reservationId: 1 },
+        { unique: true, name: "uq_account_reservation_id" },
+      ),
+      reservationsCollection.createIndex(
+        { status: 1, expiresAt: 1 },
+        { name: "ix_account_reservation_expiry" },
+      ),
+    ]);
+  }
+
+  async function reserveEntry(input = {}) {
+    const scope = scopeOf(input);
+    const reservationId = requiredString(input.reservationId, "reservationId", 128);
+    const idempotencyKey = requiredString(input.idempotencyKey, "idempotencyKey", 200);
+    const instrument = requiredString(input.instrument, "instrument", 64);
+    const side = input.side ?? "buy";
+    if (side !== "buy") throw new TypeError("Entry reservations currently support buy-side exposure only.");
+    const quantity = positiveMinor(input.quantity, "quantity");
+    const notionalMinor = positiveMinor(input.notionalMinor, "notionalMinor");
+    const feeMinor = nonNegativeMinor(input.feeMinor ?? 0, "feeMinor");
+    if (!Number.isSafeInteger(notionalMinor + feeMinor)) {
+      throw new RangeError("Reserved cash exceeds the safe integer range.");
+    }
+    const opensPosition = input.opensPosition !== false;
+    const expectedAccountVersion = input.expectedAccountVersion;
+    if (!Number.isSafeInteger(expectedAccountVersion) || expectedAccountVersion < 0) {
+      throw new TypeError("A current expectedAccountVersion is required.");
+    }
+    const now = validDate(input.now ?? new Date(), "now");
+    const expiresAt = validDate(input.expiresAt, "expiresAt");
+    if (expiresAt <= now) throw new RangeError("Reservation expiry must be in the future.");
+    const cashMinor = notionalMinor + feeMinor;
+    const intentHash = digestIntent({ side, instrument, quantity, notionalMinor, feeMinor, opensPosition });
+
+    return transact(async (session) => {
+      const reservationScope = { ...scope, idempotencyKey };
+      const existing = await reservationsCollection.findOne(reservationScope, { session });
+      if (existing) {
+        return Object.freeze({
+          status: existing.intentHash === intentHash ? "replay" : "conflict",
+          reservation: Object.freeze(existing),
+        });
+      }
+
+      const account = await accountsCollection.findOne(scope, { session });
+      validateAccount(account);
+      if (account.version !== expectedAccountVersion) {
+        return Object.freeze({ status: "account_version_conflict", accountVersion: account.version });
+      }
+      const remainingCash = account.availableCashMinor - account.reservedCashMinor;
+      const remainingExposure = account.maxExposureMinor - account.exposureMinor - account.reservedExposureMinor;
+      const remainingPositions =
+        account.maxOpenPositions - account.openPositions - account.reservedOpenPositions;
+      if (remainingCash < cashMinor) return Object.freeze({ status: "insufficient_cash" });
+      if (remainingExposure < notionalMinor) return Object.freeze({ status: "exposure_limit" });
+      if (opensPosition && remainingPositions < 1) return Object.freeze({ status: "open_position_limit" });
+
+      const accountUpdate = await accountsCollection.updateOne(
+        { ...scope, version: expectedAccountVersion, status: "active", emergencyStopLatched: false },
+        {
+          $inc: {
+            reservedCashMinor: cashMinor,
+            reservedExposureMinor: notionalMinor,
+            reservedOpenPositions: opensPosition ? 1 : 0,
+            version: 1,
+          },
+          $set: { updatedAt: now },
+        },
+        { session },
+      );
+      if (accountUpdate?.matchedCount !== 1) {
+        return Object.freeze({ status: "account_version_conflict" });
+      }
+
+      const reservation = {
+        ...scope,
+        reservationId,
+        idempotencyKey,
+        intentHash,
+        side,
+        instrument,
+        quantity,
+        cashMinor,
+        exposureMinor: notionalMinor,
+        opensPosition,
+        status: "reserved",
+        accountVersion: expectedAccountVersion + 1,
+        expiresAt,
+        createdAt: now,
+        updatedAt: now,
+        schemaVersion: 1,
+      };
+      await reservationsCollection.insertOne(reservation, { session });
+      return Object.freeze({ status: "created", reservation: Object.freeze(reservation) });
+    });
+  }
+
+  async function transitionReservation(input, nextStatus) {
+    const scope = scopeOf(input);
+    const reservationId = requiredString(input.reservationId, "reservationId", 128);
+    const expectedAccountVersion = input.expectedAccountVersion;
+    if (!Number.isSafeInteger(expectedAccountVersion) || expectedAccountVersion < 0) {
+      throw new TypeError("A current expectedAccountVersion is required.");
+    }
+    const now = validDate(input.now ?? new Date(), "now");
+
+    return transact(async (session) => {
+      const reservation = await reservationsCollection.findOne(
+        { ...scope, reservationId },
+        { session },
+      );
+      if (!reservation) return Object.freeze({ status: "not_found" });
+      if (reservation.status === nextStatus) {
+        return Object.freeze({ status: "replay", reservation: Object.freeze(reservation) });
+      }
+      if (reservation.status !== "reserved") {
+        return Object.freeze({ status: "state_conflict", reservation: Object.freeze(reservation) });
+      }
+      if (nextStatus === "committed" && reservation.expiresAt <= now) {
+        return Object.freeze({ status: "expired", reservation: Object.freeze(reservation) });
+      }
+      const account = await accountsCollection.findOne(scope, { session });
+      validateAccount(account);
+      if (account.version !== expectedAccountVersion) {
+        return Object.freeze({ status: "account_version_conflict", accountVersion: account.version });
+      }
+      const accountChanges =
+        nextStatus === "committed"
+          ? {
+              $inc: {
+                reservedCashMinor: -reservation.cashMinor,
+                availableCashMinor: -reservation.cashMinor,
+                reservedExposureMinor: -reservation.exposureMinor,
+                exposureMinor: reservation.exposureMinor,
+                reservedOpenPositions: reservation.opensPosition ? -1 : 0,
+                openPositions: reservation.opensPosition ? 1 : 0,
+                version: 1,
+              },
+              $set: { updatedAt: now },
+            }
+          : {
+              $inc: {
+                reservedCashMinor: -reservation.cashMinor,
+                reservedExposureMinor: -reservation.exposureMinor,
+                reservedOpenPositions: reservation.opensPosition ? -1 : 0,
+                version: 1,
+              },
+              $set: { updatedAt: now },
+            };
+      const accountUpdate = await accountsCollection.updateOne(
+        { ...scope, version: expectedAccountVersion },
+        accountChanges,
+        { session },
+      );
+      if (accountUpdate?.matchedCount !== 1) {
+        return Object.freeze({ status: "account_version_conflict" });
+      }
+      const reservationUpdate = await reservationsCollection.updateOne(
+        { ...scope, reservationId, status: "reserved" },
+        { $set: { status: nextStatus, updatedAt: now, completedAt: now, accountVersion: expectedAccountVersion + 1 } },
+        { session },
+      );
+      if (reservationUpdate?.matchedCount !== 1) {
+        throw new Error("Reservation lifecycle changed during account transaction; transaction must abort.");
+      }
+      return Object.freeze({
+        status: nextStatus,
+        reservation: Object.freeze({ ...reservation, status: nextStatus, updatedAt: now }),
+        accountVersion: expectedAccountVersion + 1,
+      });
+    });
+  }
+
+  async function commitEntry(input = {}) {
+    return transitionReservation(input, "committed");
+  }
+
+  async function release(input = {}) {
+    return transitionReservation(input, "released");
+  }
+
+  async function expireDue({ now = new Date(), limit = 100 } = {}) {
+    const asOf = validDate(now, "now");
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 500) {
+      throw new RangeError("Expiry batch limit must be between 1 and 500.");
+    }
+    const due = await reservationsCollection
+      .find({ status: "reserved", expiresAt: { $lte: asOf } })
+      .sort({ expiresAt: 1 })
+      .limit(limit)
+      .toArray();
+    if (!Array.isArray(due) || due.length > limit) {
+      throw new Error("Reservation expiry query returned an invalid result set.");
+    }
+    const results = [];
+    for (const reservation of due) {
+      const account = await accountsCollection.findOne({
+        tenantId: reservation.tenantId,
+        workspaceId: reservation.workspaceId,
+        accountId: reservation.accountId,
+      });
+      if (!account || !Number.isSafeInteger(account.version)) {
+        results.push(Object.freeze({ status: "recovery_required", reservationId: reservation.reservationId }));
+        continue;
+      }
+      results.push(
+        await release({
+          tenantId: reservation.tenantId,
+          workspaceId: reservation.workspaceId,
+          accountId: reservation.accountId,
+          reservationId: reservation.reservationId,
+          expectedAccountVersion: account.version,
+          now: asOf,
+        }),
+      );
+    }
+    return Object.freeze(results);
+  }
+
+  return Object.freeze({ ensureIndexes, reserveEntry, commitEntry, release, expireDue });
+}
