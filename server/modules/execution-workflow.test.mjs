@@ -397,7 +397,7 @@ describe("OQ-11/OQ-14/OQ-15/OQ-16 cross-module paper execution workflow", () => 
       accountReservations,
     });
     expect(result.outcome).toBe("risk_rejected");
-    expect(result.reasons).toContain("max_exposure_exceeded");
+    expect(result.reasons).toContain("absolute_exposure_limit");
     expect(accountReservations.reserveEntry).not.toHaveBeenCalled();
   });
 
