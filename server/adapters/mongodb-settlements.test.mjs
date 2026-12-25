@@ -56,14 +56,38 @@ function fakeCollection() {
       return { acknowledged: true };
     }),
     findOne: vi.fn(async (scope) => records.get(keyOf(scope)) ?? null),
+    find: vi.fn((filter) => ({
+      sort: () => ({
+        limit: (limit) => ({
+          toArray: async () =>
+            [...records.values()]
+              .filter(
+                (record) =>
+                  record.tenantId === filter.tenantId &&
+                  record.workspaceId === filter.workspaceId &&
+                  record.state === filter.state &&
+                  filter["ledgerPosting.status"]?.$ne !== record.ledgerPosting?.status,
+              )
+              .sort(
+                (left, right) =>
+                  left.updatedAt.getTime() - right.updatedAt.getTime() ||
+                  left.settlementId.localeCompare(right.settlementId),
+              )
+              .slice(0, limit),
+        }),
+      }),
+    })),
     updateOne: vi.fn(async (scope, update) => {
       const key = keyOf(scope);
       const record = records.get(key);
       if (
         !record ||
-        record.version !== scope.version ||
+        (scope.version !== undefined && record.version !== scope.version) ||
+        (scope.state !== undefined && record.state !== scope.state) ||
         (scope.transitionEventIds?.$ne &&
-          (record.transitionEventIds ?? []).includes(scope.transitionEventIds.$ne))
+          (record.transitionEventIds ?? []).includes(scope.transitionEventIds.$ne)) ||
+        (scope["ledgerPosting.status"]?.$ne &&
+          record.ledgerPosting?.status === scope["ledgerPosting.status"].$ne)
       ) {
         return { matchedCount: 0 };
       }
