@@ -875,3 +875,11 @@ No live broker order transmission or funded-account action is enabled by these c
 - The expiry scanner previously routed due reservations through the ordinary release transition, which freed capacity but recorded the lifecycle state as `released`. The latest branch revision now routes due reservations through an explicit `expired` transition and atomically decrements reserved cash, exposure and open-position capacity.
 - Added a regression test for the expiry sweep and its account-capacity release. The adapter and test formatting findings from the exact CI log have also been corrected.
 - The follow-up commit is `cdaed7001e86b95616efa084b11615b9d84dac6b`. No CI run is yet visible for this exact commit; do not merge or count it as verified until fresh exact-head checks pass.
+
+
+### Runtime fixture correction — 25 December 2026
+
+- The exact-head Vite run for `8111177b5e0c485319c3e3b4c783b02fe6647293` passed lint, formatting, blueprint-text verification and type-check, then failed one server runtime wiring test because its fake MongoDB client did not implement the transaction session API required by the newly composed reservation adapter.
+- All 12 focused account-reservation tests passed on that run.
+- Updated the runtime test fake to provide `startSession()`, `withTransaction()` and `endSession()`. Follow-up commit: `778b6afcdc674176264fe7e4572b84dd495db183`.
+- Fresh exact-head Vite CI, Browser E2E, PostgreSQL migration tests and CodeQL have been triggered for the follow-up commit and are queued/in progress. Acceptance remains pending.
