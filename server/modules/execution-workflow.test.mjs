@@ -434,7 +434,8 @@ describe("OQ-11/OQ-14/OQ-15/OQ-16 cross-module paper execution workflow", () => 
     expect(accountReservations.commitEntry).not.toHaveBeenCalled();
   });
   it("releases a newly-created account reservation when execution idempotency conflicts", async () => {
-    const getAccount = vi.fn()
+    const getAccount = vi
+      .fn()
       .mockResolvedValueOnce({
         status: "active",
         version: 7,
@@ -475,9 +476,9 @@ describe("OQ-11/OQ-14/OQ-15/OQ-16 cross-module paper execution workflow", () => 
       release: vi.fn(async () => ({ status: "released" })),
     };
     const idempotencyStore = { reserve: vi.fn(async () => ({ status: "conflict" })) };
-    await expect(
-      executePaperWorkflow({ ...base, idempotencyStore, accountReservations }),
-    ).rejects.toThrow(/Idempotency conflict/);
+    await expect(executePaperWorkflow({ ...base, idempotencyStore, accountReservations })).rejects.toThrow(
+      /Idempotency conflict/,
+    );
     expect(accountReservations.release).toHaveBeenCalledWith(
       expect.objectContaining({
         reservationId: base.orderId,
