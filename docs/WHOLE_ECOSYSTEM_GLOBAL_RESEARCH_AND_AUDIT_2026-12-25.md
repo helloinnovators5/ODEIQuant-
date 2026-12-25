@@ -314,3 +314,52 @@ At the latest recheck, main commit `66e6927b721675b3b8c21259ccd5575feac93018` ha
 ### PR #335 documentation refresh
 
 PR #335 records the merged PR #316/#334 evidence and clarifies that account-scoped idempotency is not atomic exposure reservation. Its CodeQL, Chromium and validation checks passed at the latest PR-head poll; TypeScript/JavaScript analysis was still in progress. Do not merge until that final required check succeeds.
+
+
+## 12. Global research and evidence refresh — 2026-12-25
+
+This section supersedes earlier PR #335 pending-check wording: PR #335 was subsequently merged as `e19a18e895a1d8e77f48be867b974d7b0fa52fc2`; PR #336 was merged as `35766cfc95c8eae42f066ac29cf21af640049acf`. Both were merged only after Vite CI, Browser E2E and CodeQL passed on their exact heads.
+
+### Updated external standards and platform evidence
+
+1. **Post-quantum migration:** NIST's current migration material continues to identify FIPS 203 (ML-KEM), FIPS 204 (ML-DSA) and FIPS 205 (SLH-DSA) as the first finalized PQC standards. NIST published its transition roadmap, NISTIR 8547, on 2026-10-27. ODEI Quant should maintain a cryptographic inventory, classify data by confidentiality lifetime, identify TLS/signature/key-establishment dependencies, plan crypto-agility and test hybrid migration. This does not establish that Solana's protocol, validators or transaction signatures natively support these algorithms; app-level wrapping must not be represented as native network support.
+   - https://csrc.nist.gov/Projects/Post-Quantum-Cryptography
+   - https://www.nist.gov/news-events/news/2026/10/nist-report-provides-guidelines-transition-post-quantum-cryptography
+   - https://pages.nist.gov/nccoe-migration-post-quantum-cryptography/FAQ/
+
+2. **MongoDB transaction and retry design:** MongoDB's Node.js driver documentation describes multi-document transactions as atomic across participating writes; retryable writes have topology and write-concern requirements and do not replace application-level idempotency or workflow recovery. Atomic account reservations therefore need an explicitly supported replica-set/sharded topology, transaction boundaries, unique scoped intent keys, conditional state transitions, and crash/retry tests. Standalone MongoDB must not be assumed to provide equivalent multi-document transaction semantics.
+   - https://www.mongodb.com/docs/drivers/node/current/crud/transactions/
+   - https://www.mongodb.com/docs/manual/core/retryable-writes/
+   - https://www.mongodb.com/docs/drivers/node/current/connect/connection-options/
+
+3. **Telegram ingress and Mini App trust:** Telegram documents HTTPS Bot API requests and the `X-Telegram-Bot-Api-Secret-Token` webhook header. Mini Apps explicitly require server-side validation of raw `initData`; `initDataUnsafe` must not be trusted. ODEI's verified webhook boundary is a useful first layer, but reliable delivery still requires a durable inbox, deduplicated event identity, worker leases, retry/backoff, idempotent dispatch, dead-letter handling and reconciliation after crashes.
+   - https://core.telegram.org/bots/api
+   - https://core.telegram.org/bots/webapps
+
+4. **Algorithmic trading controls:** ESMA MiFID II Article 17 requires effective systems and risk controls, thresholds and limits, resilience, testing, monitoring, continuity and records for firms within its scope. This is a useful control-design benchmark, not a determination that ODEI Quant or its operator is subject to EU MiFID II. Jurisdiction-specific counsel and regulator analysis remain necessary, including for Uganda.
+   - https://www.esma.europa.eu/publications-and-data/interactive-single-rulebook/mifid-ii/article-17-algorithmic-trading
+   - https://cmauganda.co.ug/
+   - https://pdpo.go.ug/
+
+### Updated repository evidence
+
+- PR #335 merged: `e19a18e895a1d8e77f48be867b974d7b0fa52fc2`.
+- PR #336 merged: `35766cfc95c8eae42f066ac29cf21af640049acf`.
+- Both PR exact-head required checks verified successful: Vite CI, Browser E2E and CodeQL.
+- Source review reconfirmed that `package.json` has no official `mongodb` dependency and the normal `server/index.mjs` entrypoint does not inject a MongoClient class. Configuring `MONGODB_URI` alone therefore does not complete production MongoDB composition.
+- Source review reconfirmed that the paper workflow computes projected exposure from caller-provided `riskPolicy.currentExposure`; account-wide authoritative reservation and exposure lifecycle remain incomplete.
+- Source review reconfirmed that webhook replay identity is consumed before dispatch; a failed dispatch needs durable recovery rather than an unsafe replay-order change.
+- The evidence-based module catalogue remains **24 In Progress, 0 Not started, 0 Verified built**. The merged documentation PRs do not change module acceptance.
+
+### Engineering consequences and parallel work lanes
+
+- **OQ-15/OQ-18:** make trusted account state authoritative; atomically reserve exposure and position capacity; bind immutable intent and idempotency identity; commit/release reservations through partial fill, fill, cancel, reject, expiry and reconciliation; fail closed on unknown provider state.
+- **MongoDB runtime:** add the official driver with package-manager-generated lockfile, inject it in production composition, define supported topology and transaction semantics, and run replica-set integration/crash tests.
+- **Telegram:** replace consume-then-dispatch as the sole delivery mechanism with durable inbox/outbox processing, worker leases, retry/backoff, dead-letter and reconciliation; preserve idempotent side effects.
+- **MAC/MAD and Vercel:** add server-side secret-provider resolution, explicit project/environment allowlists, durable sync jobs, drift detection, retries and health evidence. Never expose secret values in browser code or logs.
+- **Frontend/auth:** finish OIDC/PKCE, session lifecycle, MFA/passkeys as applicable, tenant/object authorization, CSRF and deployed authenticated end-to-end tests.
+- **Ledger/treasury:** atomic settlement-to-ledger delivery, balanced double-entry postings, provider statements, fee/funding mappings and exception workflow.
+- **Data/AI/research:** provider licensing, point-in-time provenance, synchronized universes, independent baselines, calibration/drift, walk-forward and overfitting controls.
+- **Broker/PQC/institutional:** provider certification and legal gates; key inventory and migration tests; tenant mandates, billing and audit evidence.
+
+No production MongoDB readiness, end-to-end atomic account-wide risk enforcement, Telegram eventual delivery, automated Vercel secret sync, authenticated production deployment, native Solana PQC support or funded-account execution is claimed by this refresh.
