@@ -23,6 +23,8 @@ function makeClient({ failPing = false, failIndex = false } = {}) {
     ["portfolio_snapshots", makeCollection()],
     ["ledger_entries", makeCollection()],
     ["settlements", makeCollection()],
+    ["execution_account_state", makeCollection()],
+    ["account_reservations", makeCollection()],
   ]);
   const database = {
     collection: (name) => collections.get(name),
@@ -35,6 +37,10 @@ function makeClient({ failPing = false, failIndex = false } = {}) {
     connect: vi.fn(async () => {}),
     db: vi.fn(() => database),
     close: vi.fn(async () => {}),
+    startSession: vi.fn(() => ({
+      withTransaction: vi.fn(async (work) => work()),
+      endSession: vi.fn(async () => {}),
+    })),
   };
   class MongoClient {
     constructor(uri, options) {
@@ -70,6 +76,8 @@ describe("MongoDB runtime lifecycle", () => {
     expect(fake.collections.get("portfolio_snapshots").createIndex).toHaveBeenCalledTimes(2);
     expect(fake.collections.get("ledger_entries").createIndex).toHaveBeenCalledTimes(2);
     expect(fake.collections.get("settlements").createIndex).toHaveBeenCalledTimes(2);
+    expect(fake.collections.get("execution_account_state").createIndex).toHaveBeenCalledOnce();
+    expect(fake.collections.get("account_reservations").createIndex).toHaveBeenCalledTimes(3);
     expect(runtime.executionIdempotency).toBeDefined();
     expect(runtime.researchExperiments).toBeDefined();
     expect(runtime.coreDomainEvents).toBeDefined();
@@ -79,6 +87,7 @@ describe("MongoDB runtime lifecycle", () => {
     expect(runtime.portfolioSnapshots).toBeDefined();
     expect(runtime.ledger).toBeDefined();
     expect(runtime.settlements).toBeDefined();
+    expect(runtime.accountReservations).toBeDefined();
     await runtime.ping();
     await runtime.close();
     expect(fake.client.close).toHaveBeenCalledOnce();

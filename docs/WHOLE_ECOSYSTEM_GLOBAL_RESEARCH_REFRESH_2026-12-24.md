@@ -350,3 +350,115 @@ A strategy's backtest is not a production acceptance test. ODEI should preserve 
 - Main commit `cd3126cdaeba06719787a2ccc8909a5f85b056be` now has successful Vite CI, Browser E2E and CodeQL checks.
 - PR #298 is still open and must be rebased and tested before merge.
 - The OQ-15/OQ-18 account reservation and portfolio reconciliation problem remains open; account-scoped idempotency is necessary but insufficient.
+
+
+## Research addendum — 25 December 2026
+
+### Transactional account reservations and MongoDB deployment topology
+
+MongoDB documents that multi-document transactions provide atomicity across documents and require a supported replica-set or sharded deployment; retryable writes are also not supported by standalone MongoDB deployments. ODEI's account-wide reservation design therefore cannot be validated against a standalone local MongoDB process alone. The integration test environment must use a replica set and exercise transaction retries, write conflicts, duplicate idempotency races and restart recovery.
+
+Sources:
+- MongoDB Node.js driver, [Transactions](https://www.mongodb.com/docs/drivers/node/current/crud/transactions/)
+- MongoDB manual, [Retryable writes](https://www.mongodb.com/docs/manual/core/retryable-writes/)
+
+### Cryptographic inventory as the first PQC migration deliverable
+
+NIST's NCCoE migration guidance describes a cryptographic inventory that records algorithms, protocols, keys, certificates, system owners and dependencies without collecting secret key material. ODEI should inventory TLS, SSH, JWT/JWS, service-to-service authentication, signing, wallet custody, backups, HSM/KMS and third-party dependencies before choosing migration dates or claiming quantum readiness.
+
+Sources:
+- NIST NCCoE, [PQC migration FAQ — cryptographic inventory](https://pages.nist.gov/nccoe-migration-post-quantum-cryptography/FAQ/)
+- NIST, [IR 8547 — Transition to Post-Quantum Cryptography Standards](https://csrc.nist.gov/pubs/ir/8547/final)
+
+### Execution-quality transparency
+
+FIX guidance makes execution venue, broker capacity, liquidity indicators and execution method important structured evidence for transaction-cost analysis and best-execution review. ODEI should retain normalized provider events and timestamps alongside strategy decisions, fees, spread and slippage so that backtest assumptions can be compared with realized execution.
+
+Source:
+- FIX Trading Community, [Data and transparency](https://fixtrading.org/guidelines/data-transparency/)
+
+### Updated engineering consequence
+
+The new account reservation adapter on the current feature branch is a foundation only. It requires an authoritative account-state reconciliation writer and a transaction-capable MongoDB topology before it can be integrated into paper execution. It does not establish broker execution, settlement, portfolio reconciliation or live-trading readiness.
+
+
+### AI and agentic systems in capital markets
+
+IOSCO's October 2026 Supervisory Toolkit for AI Use in Capital Markets is explicitly non-binding and designed for risk-based supervision across traditional ML, generative AI and agentic AI. It highlights governance/risk management, third-party and outsourcing risk, disclosure, recordkeeping/reporting, data/model quality, explainability, human oversight, concentration, hallucinations and agentic control risks.
+
+**ODEI Quant implication:** the multi-agent research council must be advisory until independently validated. Store model/provider/version, prompts or reproducible request metadata, data lineage, tool calls, output, disagreement, reviewer/approval, and downstream decision. Apply least-privilege tool permissions, bounded budgets, deterministic pre-trade risk checks, kill controls, provider failover and human review for policy-sensitive actions. AI must never bypass the OMS or risk gate.
+
+Source:
+- IOSCO toolkit summary (October 2026), [Supervisory Toolkit for AI Use in Capital Markets](https://boletininternacionalcnmv.es/en/iosco-en/digital-finance-en-iosco-en/iosco-final-report-supervisory-toolkit-for-ai-use-in-capital-markets/)
+
+### Backtest selection bias and multiple testing
+
+Bailey et al.'s Probability of Backtest Overfitting framework uses combinatorially symmetric cross-validation to estimate how often an in-sample-selected strategy fails out of sample. The Deflated Sharpe Ratio addresses selection bias from multiple trials and non-normal return distributions.
+
+**ODEI Quant implication:** OQ-08/OQ-10/OQ-13 must record every candidate and parameter trial, not just the winner. Report trial count, PBO/CSCV where appropriate, Deflated Sharpe Ratio, chronological walk-forward results, untouched holdout, turnover, tail losses, capacity and net-of-cost performance. A simple holdout alone may not adequately correct repeated strategy selection.
+
+Sources:
+- Bailey et al., [The Probability of Backtest Overfitting](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=2326253)
+- Bailey & López de Prado, [The Deflated Sharpe Ratio](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=2460551)
+
+### Market-data licensing, display and non-display use
+
+Exchange data rights are use-case-specific. LME licensing distinguishes internal display, redistribution, non-display use and derived data; London Stock Exchange policies likewise require licensing for redistribution, derived data, service facilitation and non-display use. A personal/self-service API plan may not permit embedding recent data in a customer-facing application or redistributing it.
+
+**ODEI Quant implication:** OQ-05 needs an entitlement registry per provider, instrument/venue, user class, environment, display/non-display purpose, redistribution rights, derived-data rights, retention and audit evidence. Enforce entitlements before exposing data to dashboards, APIs, strategy engines or AI workflows; do not infer commercial rights from successful API authentication.
+
+Sources:
+- London Metal Exchange, [Market Data Licensing Agreement](https://www.lme.com/market-data/market-data-licensing/market-data-licensing-agreement)
+- London Stock Exchange, [Market Data Licensing](https://www.londonstockexchange.com/en/markets-products/market-data/market-data-licensing)
+- London Metal Exchange, [Non-display licence](https://www.lme.com/en/Market-data/market-data-licensing/Non-display)
+
+### Uganda-first regulatory boundary
+
+Uganda's Capital Markets Authority Act lists regulated capacities including stockbroker, dealer, investment adviser, fund manager, custodian and transaction adviser; persons acting in those capacities require approval under the Act. The CMA's published licensed-firms register is dated June 2026. The National Payment Systems Act prohibits offering payment services, operating a payment system or issuing a payment instrument without the relevant Bank of Uganda licence, subject to statutory exceptions. Uganda's Data Protection and Privacy Act governs collection and processing of personal data.
+
+**ODEI Quant implication:** define the legal operating model before enabling custody, pooled capital, investment advice, brokerage, client order routing, fund management, payment handling or settlement. A software platform that routes users to a separately licensed broker is not automatically equivalent to a broker, but actual functions and contractual roles determine the analysis. Keep broker-held client assets, ODEI treasury, internal paper ledgers and third-party payment rails strictly separated. Obtain Uganda-specific legal review and approvals before offering regulated services.
+
+Sources:
+- Uganda CMA, [Licensed Firms](https://cmauganda.co.ug/cma-licensed-firms/)
+- Uganda Capital Markets Authority Act, [ULII text](https://ulii.org/en/akn/ug/act/statute/1996/1/eng%402023-12-31)
+- Bank of Uganda, [Financial Infrastructure and Innovation / NPS licensing](https://bou.or.ug/financial_infrastructure_innovation)
+- Uganda National Payment Systems Act, [ULII text](https://ulii.org/en/akn/ug/act/2020/15/eng%402023-12-31)
+- Uganda Data Protection and Privacy Act, [ULII text](https://ulii.org/en/akn/ug/act/2019/9/eng%402023-12-31)
+
+### Research-to-module traceability additions
+
+- AI governance, agent permissions, model lineage and oversight: OQ-04, OQ-09, OQ-24.
+- Backtest selection bias and trial accounting: OQ-08, OQ-10, OQ-13.
+- Data-use entitlements and non-display licensing: OQ-05, OQ-06, OQ-21.
+- Uganda market-entry and licensing boundaries: OQ-04, OQ-16, OQ-19, OQ-20, OQ-23, OQ-24.
+
+
+## Research addendum — Vercel secret semantics and Uganda market-entry boundary — 25 December 2026
+
+### MAC-to-Vercel environment synchronization
+
+Vercel documents that environment variables are encrypted at rest, and that values created as Secrets are write-only after saving. Environment variables are scoped to project/team and deployment environments (Local, Preview, Production and custom environments where available). Changes do not alter already-created deployments; a redeployment is required for new values to take effect. Therefore MAC must not depend on reading existing secret plaintext back from Vercel to prove synchronization. Use a MAC-owned encrypted secret source or approved KMS/Vault reference, write-only provisioning/rotation, and reconcile non-secret metadata (project, key name, environment scope, type, version/fingerprint, last write result and redeploy status). Never put secret values in browser bundles, logs, Git history or API responses. The MAC-to-Vercel worker must bind to an explicitly allowlisted project and environment, use least-privilege credentials, and record each operation without recording values. Sources: [Vercel environment variables](https://vercel.com/docs/environment-variables), [Managing environment variables](https://vercel.com/docs/environment-variables/managing-environment-variables), [Vercel environments](https://vercel.com/docs/deployments/environments).
+
+### Deployment authentication and frontend release model
+
+Vercel Deployment Protection can require authentication for preview and production deployment URLs. ODEI's frontend acceptance must test the intended access model end-to-end, including authenticated SPA navigation, API requests, deep links, session expiry, logout, CSRF protections where applicable, and protected preview access. Deployment protection is an infrastructure boundary; it does not replace ODEI application-level OIDC authorization or role/tenant checks. Source: [Vercel Deployment Protection](https://vercel.com/docs/deployment-protection).
+
+### Uganda regulated-activity classification
+
+Uganda's Capital Markets Authority Act identifies regulated capacities including stock broker, dealer, investment adviser, fund manager, custodian and market adviser, and provides that a person must be approved to act in those capacities. ODEI must classify its actual business model, contracting entity, instruments, customer relationship, custody/payment flows and advisory/discretionary functions before enabling services in Uganda. This legal source is a screening reference, not a legal opinion or conclusion that a particular ODEI activity is licensed or exempt. Obtain current regulator confirmation and qualified local counsel review before customer-facing regulated activity or live execution. Source: [Uganda Capital Markets Authority Act, section 50](https://ulii.org/en/akn/ug/act/statute/1996/1/eng%402023-12-31).
+
+### Engineering acceptance consequences
+
+- MAC secret sync should be write-only with metadata reconciliation, explicit target/environment allowlists and controlled redeployment; do not promise secret-value readback from Vercel.
+- MAD should distinguish a successful variable write from a successful deployment that has consumed the new version.
+- Frontend production readiness requires both Vercel deployment protection and application OIDC/session/authorization tests.
+- Broker integration readiness requires documented contracting entity, jurisdiction, permissions and instrument/account constraints before any live-order release gate can pass.
+
+
+### Uganda payment-system and personal-data obligations
+
+Uganda's National Payment Systems Act, 2020 assigns the Bank of Uganda regulatory and supervisory functions over payment systems and payment service providers; section 6 prohibits offering a payment service, operating a payment system or issuing a payment instrument without the required licence, subject to the Act's stated exceptions. ODEI must classify any wallet, stored-value, payment initiation, funds transfer, aggregation, settlement or custody-adjacent feature before launch rather than assume it is only software. Source: [Uganda National Payment Systems Act, 2020](https://ulii.org/en/akn/ug/act/2020/15/eng%402023-12-31).
+
+Uganda's Data Protection and Privacy Act applies to processing within Uganda and, in relevant cases, processing personal data relating to Ugandan citizens outside Uganda. Its principles include lawful/fair processing, purpose limitation, data minimization, retention discipline, transparency and security safeguards. It also addresses data-protection officers, security measures, processor obligations, breach notification and automated decision-taking. ODEI's identity, onboarding, AI, telemetry and broker workflows should therefore include data inventory, lawful-purpose/consent records where required, data-subject rights, retention/deletion rules, processor agreements, cross-border transfer review and documented security controls. Source: [Uganda Data Protection and Privacy Act, 2019](https://ulii.org/en/akn/ug/act/2019/9/eng%402023-12-31).
+
+These statutes are engineering and legal-screening references, not legal advice or a determination that ODEI is licensed, exempt, or required to hold a particular licence. Confirm current amendments, regulations, regulator guidance and the exact ODEI operating model with qualified Ugandan counsel and the relevant authority before launch.

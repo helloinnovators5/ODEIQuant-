@@ -850,3 +850,36 @@ The module catalog remains **24 active workstreams / 24 In Progress / 0 Not star
 4. Compose MAC's durable Vercel sync worker and authenticated production frontend only after KMS/Vault, PostgreSQL, OIDC and Vercel project linkage are verified.
 
 No live broker order transmission or funded-account action is enabled by these changes.
+
+
+## Parallel execution update — 25 December 2026
+
+- The latest main commit `a1aa2b230a631cd5095e3ceb9ea1d61b36ba8c65` has completed Vite CI, Browser E2E and CodeQL successfully.
+- A new feature branch, `feat/oq15-oq18-account-entry-reservations`, adds a transaction-backed MongoDB account entry reservation adapter and unit tests. It atomically reserves account cash, exposure and open-position capacity with a versioned account-state update and reservation insert; includes idempotency, commit/release and expiry-worker primitives; and rechecks risk/capacity at commit.
+- The adapter is composed into the MongoDB runtime and exposed from the server runtime, but **is not yet called by `executePaperWorkflow`**. No account-state reconciliation writer currently populates its authoritative account snapshot. It is therefore a code foundation, not operational OQ-15/OQ-18 completion.
+- The adapter requires MongoDB multi-document transaction support (replica set or sharded cluster). It remains simulation/control-plane infrastructure and does not transmit broker orders.
+- Required before acceptance: package-manager provisioning of the official MongoDB driver, replica-set integration tests, trusted account-state reconciliation, workflow integration, partial-fill/reversal handling, concurrency/crash-recovery tests, and runtime deployment evidence.
+- This feature branch has not yet passed CI and must not be merged until exact-head Vite CI, Browser E2E, CodeQL and relevant tests pass.
+
+
+### Reservation expiry hardening — 25 December 2026
+
+- The feature branch now releases reserved cash, exposure and open-position capacity in the same MongoDB transaction when a commit attempt discovers that the reservation has expired. The reservation transitions to `expired`; a new unit assertion verifies the account counters and reservation state.
+- This closes the previously identified stranded-capacity path for an expired commit. The change is on the feature branch and is not yet merged or production-verified.
+- The in-memory test harness does not prove replica-set rollback, transaction retry semantics or multi-process serialization. Those remain mandatory integration tests before acceptance.
+
+
+### Expiry-worker correctness follow-up — 25 December 2026
+
+- Exact-head CI on the preceding reservation branch revision found one remaining Biome formatting failure in `server/adapters/mongodb-account-reservations.mjs`; the failure was formatter-only, while Browser E2E, CodeQL and PostgreSQL migration tests passed on that prior revision.
+- The expiry scanner previously routed due reservations through the ordinary release transition, which freed capacity but recorded the lifecycle state as `released`. The latest branch revision now routes due reservations through an explicit `expired` transition and atomically decrements reserved cash, exposure and open-position capacity.
+- Added a regression test for the expiry sweep and its account-capacity release. The adapter and test formatting findings from the exact CI log have also been corrected.
+- The follow-up commit is `cdaed7001e86b95616efa084b11615b9d84dac6b`. No CI run is yet visible for this exact commit; do not merge or count it as verified until fresh exact-head checks pass.
+
+
+### Runtime fixture correction — 25 December 2026
+
+- The exact-head Vite run for `8111177b5e0c485319c3e3b4c783b02fe6647293` passed lint, formatting, blueprint-text verification and type-check, then failed one server runtime wiring test because its fake MongoDB client did not implement the transaction session API required by the newly composed reservation adapter.
+- All 12 focused account-reservation tests passed on that run.
+- Updated the runtime test fake to provide `startSession()`, `withTransaction()` and `endSession()`. Follow-up commit: `778b6afcdc674176264fe7e4572b84dd495db183`.
+- Fresh exact-head Vite CI, Browser E2E, PostgreSQL migration tests and CodeQL have been triggered for the follow-up commit and are queued/in progress. Acceptance remains pending.
