@@ -82,9 +82,10 @@ function makeHarness(overrides = {}) {
     find: vi.fn(() => ({
       sort: () => ({
         limit: () => ({
-          toArray: async () => [...reservations.values()]
-            .filter((record) => record.status === "reserved" && record.expiresAt <= now)
-            .slice(0, 100),
+          toArray: async () =>
+            [...reservations.values()]
+              .filter((record) => record.status === "reserved" && record.expiresAt <= now)
+              .slice(0, 100),
         }),
       }),
     })),
@@ -138,8 +139,9 @@ describe("MongoDB account-wide OQ-15/OQ-18 entry reservations", () => {
 
   it("fails closed on stale account versions, insufficient cash and position limits", async () => {
     const stale = makeHarness();
-    expect((await stale.store.reserveEntry({ ...input, expectedAccountVersion: 6 })).status)
-      .toBe("account_version_conflict");
+    expect((await stale.store.reserveEntry({ ...input, expectedAccountVersion: 6 })).status).toBe(
+      "account_version_conflict",
+    );
 
     const cash = makeHarness({ availableCashMinor: 10_000 });
     expect((await cash.store.reserveEntry(input)).status).toBe("insufficient_cash");
@@ -180,12 +182,14 @@ describe("MongoDB account-wide OQ-15/OQ-18 entry reservations", () => {
     const h = makeHarness();
     await h.store.reserveEntry(input);
     h.account.emergencyStopLatched = true;
-    await expect(h.store.commitEntry({
-      ...scope,
-      reservationId: input.reservationId,
-      expectedAccountVersion: 8,
-      now,
-    })).rejects.toThrow(/risk limits block/);
+    await expect(
+      h.store.commitEntry({
+        ...scope,
+        reservationId: input.reservationId,
+        expectedAccountVersion: 8,
+        now,
+      }),
+    ).rejects.toThrow(/risk limits block/);
     expect(h.account.reservedCashMinor).toBe(20_100);
   });
 
@@ -193,12 +197,16 @@ describe("MongoDB account-wide OQ-15/OQ-18 entry reservations", () => {
     const h = makeHarness();
     await h.store.reserveEntry(input);
     h.account.availableCashMinor = 10_000;
-    expect((await h.store.commitEntry({
-      ...scope,
-      reservationId: input.reservationId,
-      expectedAccountVersion: 8,
-      now,
-    })).status).toBe("insufficient_cash_at_commit");
+    expect(
+      (
+        await h.store.commitEntry({
+          ...scope,
+          reservationId: input.reservationId,
+          expectedAccountVersion: 8,
+          now,
+        })
+      ).status,
+    ).toBe("insufficient_cash_at_commit");
     expect(h.account.reservedCashMinor).toBe(20_100);
   });
 
@@ -239,12 +247,16 @@ describe("MongoDB account-wide OQ-15/OQ-18 entry reservations", () => {
   it("does not commit an expired reservation or accept an expired deadline", async () => {
     const h = makeHarness();
     await h.store.reserveEntry(input);
-    expect((await h.store.commitEntry({
-      ...scope,
-      reservationId: input.reservationId,
-      expectedAccountVersion: 8,
-      now: new Date("2026-12-25T10:06:00.000Z"),
-    })).status).toBe("expired");
+    expect(
+      (
+        await h.store.commitEntry({
+          ...scope,
+          reservationId: input.reservationId,
+          expectedAccountVersion: 8,
+          now: new Date("2026-12-25T10:06:00.000Z"),
+        })
+      ).status,
+    ).toBe("expired");
     expect(h.account).toMatchObject({
       reservedCashMinor: 0,
       reservedExposureMinor: 0,
@@ -252,11 +264,13 @@ describe("MongoDB account-wide OQ-15/OQ-18 entry reservations", () => {
       version: 9,
     });
     expect([...h.reservations.values()][0].status).toBe("expired");
-    await expect(h.store.reserveEntry({
-      ...input,
-      idempotencyKey: "intent-expired",
-      reservationId: "reservation-expired",
-      expiresAt: now,
-    })).rejects.toThrow(/future/);
+    await expect(
+      h.store.reserveEntry({
+        ...input,
+        idempotencyKey: "intent-expired",
+        reservationId: "reservation-expired",
+        expiresAt: now,
+      }),
+    ).rejects.toThrow(/future/);
   });
 });
