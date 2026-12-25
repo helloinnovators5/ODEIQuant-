@@ -46,7 +46,7 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
 
     await database.command({ ping: 1 });
     const executionIdempotency = createMongoExecutionIdempotencyStore({
-      collection: database.collection("execution_idempotency"),
+      collection: database.collection("execution_idempotency_v2"),
     });
     const researchExperiments = createMongoResearchExperimentStore({
       collection: database.collection("research_experiments"),

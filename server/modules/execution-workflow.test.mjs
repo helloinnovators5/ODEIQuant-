@@ -5,6 +5,7 @@ import { createVirtualPortfolio } from "./paper-trading.mjs";
 const base = {
   tenantId: "00000000-0000-4000-8000-000000000301",
   workspaceId: "00000000-0000-4000-8000-000000000302",
+  accountId: "00000000-0000-4000-8000-000000000399",
   orderId: "00000000-0000-4000-8000-000000000303",
   strategyVersion: "trend-1.0.0",
   instrument: "AAPL",
@@ -39,8 +40,8 @@ const base = {
 function createIdempotencyStore() {
   const records = new Map();
   return {
-    reserve: vi.fn(async ({ tenantId, workspaceId, idempotencyKey, intent }) => {
-      const key = [tenantId, workspaceId, idempotencyKey].join(":");
+    reserve: vi.fn(async ({ tenantId, workspaceId, accountId, idempotencyKey, intent }) => {
+      const key = [tenantId, workspaceId, accountId, idempotencyKey].join(":");
       const existing = records.get(key);
       if (existing) {
         return {

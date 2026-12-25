@@ -78,20 +78,21 @@ export function createMongoExecutionIdempotencyStore({ collection } = {}) {
       throw new TypeError("The MongoDB collection must implement createIndex().");
     }
     return collection.createIndex(
-      { tenantId: 1, workspaceId: 1, idempotencyKey: 1 },
-      { unique: true, name: "uq_execution_idempotency_scope_key" },
+      { tenantId: 1, workspaceId: 1, accountId: 1, idempotencyKey: 1 },
+      { unique: true, name: "uq_execution_idempotency_account_scope_key" },
     );
   }
 
-  async function reserve({ tenantId, workspaceId, idempotencyKey, intent } = {}) {
+  async function reserve({ tenantId, workspaceId, accountId, idempotencyKey, intent } = {}) {
     tenantId = requiredString(tenantId, "tenantId", 64);
     workspaceId = requiredString(workspaceId, "workspaceId", 64);
+    accountId = requiredString(accountId, "accountId", 64);
     idempotencyKey = requiredString(idempotencyKey, "idempotencyKey", 200);
     if (!intent || typeof intent !== "object" || Array.isArray(intent)) {
       throw new TypeError("A structured execution intent is required.");
     }
 
-    const scope = { tenantId, workspaceId, idempotencyKey };
+    const scope = { tenantId, workspaceId, accountId, idempotencyKey };
     const digest = intentDigest(intent);
     const record = {
       ...scope,

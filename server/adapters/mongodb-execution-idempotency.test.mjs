@@ -3,8 +3,8 @@ import { createMongoExecutionIdempotencyStore } from "./mongodb-execution-idempo
 
 function fakeCollection() {
   const records = new Map();
-  const keyOf = ({ tenantId, workspaceId, idempotencyKey }) =>
-    [tenantId, workspaceId, idempotencyKey].join("|");
+  const keyOf = ({ tenantId, workspaceId, accountId, idempotencyKey }) =>
+    [tenantId, workspaceId, accountId, idempotencyKey].join("|");
   return {
     records,
     createIndex: vi.fn(async (keys, options) => ({ keys, options })),
@@ -21,6 +21,7 @@ function fakeCollection() {
 const scope = {
   tenantId: "tenant-a",
   workspaceId: "workspace-a",
+  accountId: "account-a",
   idempotencyKey: "request-001",
 };
 
@@ -30,8 +31,8 @@ describe("MongoDB execution idempotency store", () => {
     const store = createMongoExecutionIdempotencyStore({ collection });
     await store.ensureIndexes();
     expect(collection.createIndex).toHaveBeenCalledWith(
-      { tenantId: 1, workspaceId: 1, idempotencyKey: 1 },
-      { unique: true, name: "uq_execution_idempotency_scope_key" },
+      { tenantId: 1, workspaceId: 1, accountId: 1, idempotencyKey: 1 },
+      { unique: true, name: "uq_execution_idempotency_account_scope_key" },
     );
   });
 
@@ -92,7 +93,7 @@ describe("MongoDB execution idempotency store", () => {
     await expect(store.reserve({ ...scope, intent: { nested } })).rejects.toThrow(/32 levels/);
   });
 
-  it("isolates keys by tenant and workspace", async () => {
+  it("isolates keys by tenant, workspace and account", async () => {
     const collection = fakeCollection();
     const store = createMongoExecutionIdempotencyStore({ collection });
     await store.reserve({ ...scope, intent: { side: "buy" } });
@@ -102,7 +103,9 @@ describe("MongoDB execution idempotency store", () => {
       intent: { side: "sell" },
     });
     expect(otherTenant.status).toBe("created");
-    expect(collection.records.size).toBe(2);
+    const otherAccount = await store.reserve({ ...scope, accountId: "account-b", intent: { side: "sell" } });
+    expect(otherAccount.status).toBe("created");
+    expect(collection.records.size).toBe(3);
   });
 
   it("does not swallow database errors", async () => {
