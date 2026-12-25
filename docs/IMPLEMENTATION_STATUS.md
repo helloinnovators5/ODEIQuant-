@@ -860,3 +860,10 @@ No live broker order transmission or funded-account action is enabled by these c
 - The adapter requires MongoDB multi-document transaction support (replica set or sharded cluster). It remains simulation/control-plane infrastructure and does not transmit broker orders.
 - Required before acceptance: package-manager provisioning of the official MongoDB driver, replica-set integration tests, trusted account-state reconciliation, workflow integration, partial-fill/reversal handling, concurrency/crash-recovery tests, and runtime deployment evidence.
 - This feature branch has not yet passed CI and must not be merged until exact-head Vite CI, Browser E2E, CodeQL and relevant tests pass.
+
+
+### Reservation expiry hardening — 25 December 2026
+
+- The feature branch now releases reserved cash, exposure and open-position capacity in the same MongoDB transaction when a commit attempt discovers that the reservation has expired. The reservation transitions to `expired`; a new unit assertion verifies the account counters and reservation state.
+- This closes the previously identified stranded-capacity path for an expired commit. The change is on the feature branch and is not yet merged or production-verified.
+- The in-memory test harness does not prove replica-set rollback, transaction retry semantics or multi-process serialization. Those remain mandatory integration tests before acceptance.
