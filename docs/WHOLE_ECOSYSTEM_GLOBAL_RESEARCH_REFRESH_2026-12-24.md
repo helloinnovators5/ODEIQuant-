@@ -350,3 +350,33 @@ A strategy's backtest is not a production acceptance test. ODEI should preserve 
 - Main commit `cd3126cdaeba06719787a2ccc8909a5f85b056be` now has successful Vite CI, Browser E2E and CodeQL checks.
 - PR #298 is still open and must be rebased and tested before merge.
 - The OQ-15/OQ-18 account reservation and portfolio reconciliation problem remains open; account-scoped idempotency is necessary but insufficient.
+
+
+## Research addendum — 25 December 2026
+
+### Transactional account reservations and MongoDB deployment topology
+
+MongoDB documents that multi-document transactions provide atomicity across documents and require a supported replica-set or sharded deployment; retryable writes are also not supported by standalone MongoDB deployments. ODEI's account-wide reservation design therefore cannot be validated against a standalone local MongoDB process alone. The integration test environment must use a replica set and exercise transaction retries, write conflicts, duplicate idempotency races and restart recovery.
+
+Sources:
+- MongoDB Node.js driver, [Transactions](https://www.mongodb.com/docs/drivers/node/current/crud/transactions/)
+- MongoDB manual, [Retryable writes](https://www.mongodb.com/docs/manual/core/retryable-writes/)
+
+### Cryptographic inventory as the first PQC migration deliverable
+
+NIST's NCCoE migration guidance describes a cryptographic inventory that records algorithms, protocols, keys, certificates, system owners and dependencies without collecting secret key material. ODEI should inventory TLS, SSH, JWT/JWS, service-to-service authentication, signing, wallet custody, backups, HSM/KMS and third-party dependencies before choosing migration dates or claiming quantum readiness.
+
+Sources:
+- NIST NCCoE, [PQC migration FAQ — cryptographic inventory](https://pages.nist.gov/nccoe-migration-post-quantum-cryptography/FAQ/)
+- NIST, [IR 8547 — Transition to Post-Quantum Cryptography Standards](https://csrc.nist.gov/pubs/ir/8547/final)
+
+### Execution-quality transparency
+
+FIX guidance makes execution venue, broker capacity, liquidity indicators and execution method important structured evidence for transaction-cost analysis and best-execution review. ODEI should retain normalized provider events and timestamps alongside strategy decisions, fees, spread and slippage so that backtest assumptions can be compared with realized execution.
+
+Source:
+- FIX Trading Community, [Data and transparency](https://fixtrading.org/guidelines/data-transparency/)
+
+### Updated engineering consequence
+
+The new account reservation adapter on the current feature branch is a foundation only. It requires an authoritative account-state reconciliation writer and a transaction-capable MongoDB topology before it can be integrated into paper execution. It does not establish broker execution, settlement, portfolio reconciliation or live-trading readiness.
