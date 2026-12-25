@@ -54,11 +54,12 @@ function makeHarness(overrides = {}) {
     createIndex: vi.fn(async () => "index"),
     findOne: vi.fn(async (filter) => {
       if (filter.idempotencyKey) return structuredClone(reservations.get(key(filter)) ?? null);
-      const record = [...reservations.values()].find((entry) =>
-        entry.tenantId === filter.tenantId &&
-        entry.workspaceId === filter.workspaceId &&
-        entry.accountId === filter.accountId &&
-        entry.reservationId === filter.reservationId
+      const record = [...reservations.values()].find(
+        (entry) =>
+          entry.tenantId === filter.tenantId &&
+          entry.workspaceId === filter.workspaceId &&
+          entry.accountId === filter.accountId &&
+          entry.reservationId === filter.reservationId,
       );
       return structuredClone(record ?? null);
     }),
@@ -67,11 +68,12 @@ function makeHarness(overrides = {}) {
       return { acknowledged: true };
     }),
     updateOne: vi.fn(async (filter, update) => {
-      const record = [...reservations.values()].find((entry) =>
-        entry.tenantId === filter.tenantId &&
-        entry.workspaceId === filter.workspaceId &&
-        entry.accountId === filter.accountId &&
-        entry.reservationId === filter.reservationId
+      const record = [...reservations.values()].find(
+        (entry) =>
+          entry.tenantId === filter.tenantId &&
+          entry.workspaceId === filter.workspaceId &&
+          entry.accountId === filter.accountId &&
+          entry.reservationId === filter.reservationId,
       );
       if (!record || record.status !== filter.status) return { matchedCount: 0 };
       Object.assign(record, update.$set);
@@ -243,6 +245,13 @@ describe("MongoDB account-wide OQ-15/OQ-18 entry reservations", () => {
       expectedAccountVersion: 8,
       now: new Date("2026-12-25T10:06:00.000Z"),
     })).status).toBe("expired");
+    expect(h.account).toMatchObject({
+      reservedCashMinor: 0,
+      reservedExposureMinor: 0,
+      reservedOpenPositions: 0,
+      version: 9,
+    });
+    expect([...h.reservations.values()][0].status).toBe("expired");
     await expect(h.store.reserveEntry({
       ...input,
       idempotencyKey: "intent-expired",
