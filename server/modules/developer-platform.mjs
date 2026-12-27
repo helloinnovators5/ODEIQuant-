@@ -28,14 +28,22 @@ export function authorizeApiKey({ key, requiredScope, requiredTenantId, nowMs = 
   if (!ENVIRONMENTS.has(key.environment))
     throw new RangeError("Key environment must be sandbox or production.");
   if (!Array.isArray(key.scopes)) throw new TypeError("key.scopes must be an array.");
-  if (!Number.isSafeInteger(nowMs) || nowMs < 0) throw new RangeError("nowMs must be a non-negative integer timestamp.");
-  if (requiredTenantId !== undefined && (typeof requiredTenantId !== "string" || requiredTenantId.length === 0 || requiredTenantId.length > 128)) {
+  if (!Number.isSafeInteger(nowMs) || nowMs < 0) {
+    throw new RangeError("nowMs must be a non-negative integer timestamp.");
+  }
+  if (
+    requiredTenantId !== undefined &&
+    (typeof requiredTenantId !== "string" || requiredTenantId.length === 0 || requiredTenantId.length > 128)
+  ) {
     throw new TypeError("requiredTenantId must be a bounded tenant identifier.");
   }
   if (key.expiresAtMs !== undefined && (!Number.isSafeInteger(key.expiresAtMs) || key.expiresAtMs <= 0)) {
     throw new RangeError("key.expiresAtMs must be a positive integer timestamp.");
   }
-  if (key.tenantId !== undefined && (typeof key.tenantId !== "string" || key.tenantId.length === 0 || key.tenantId.length > 128)) {
+  if (
+    key.tenantId !== undefined &&
+    (typeof key.tenantId !== "string" || key.tenantId.length === 0 || key.tenantId.length > 128)
+  ) {
     throw new TypeError("key.tenantId must be a bounded tenant identifier.");
   }
   const reasons = [];
