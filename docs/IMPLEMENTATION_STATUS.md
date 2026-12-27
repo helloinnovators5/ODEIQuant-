@@ -1,3 +1,20 @@
+> **Superseding parallel engineering checkpoint — 27 December 2026 (PRs #443–#449):**
+>
+> - **PR #443 merged** as `d9aec47969fac117da0c543360b53d3fcda21ee6`: durable tenant/workspace/user-scoped Notice Board in-app notifications; manual and scheduled publications enqueue eligible active members transactionally; authenticated inbox API added. All four exact-head workflows passed.
+> - **PR #444 merged** as `dd507293cb3f1192027d8cfed6afe462986ace9d`: fail-closed Developer API `authorizeAndConsume` verifies key and scope, resolves a trusted injected quota policy and consumes the durable shared PostgreSQL counter. All four exact-head workflows passed. Runtime policy wiring and public API middleware remain.
+> - **PR #445 merged** as `bc9384a5f9e2a06416bb5d783772eb021cd9712b`: adds aligned OHLC detection for doji, hammer, inverted hammer, bullish engulfing and bearish engulfing, with safe input validation. All four exact-head workflows passed.
+> - **PR #446 merged** as `f8693d2e4d223219ac8132da63a1fef09e0b2e7e`: refreshes global implementation status documentation.
+> - **PR #447 merged** as `96991ad8b42b3b7a98b2bf1118a86297fcb9d9a3`: classic strategy templates now reject unsafe/inherited/accessor-backed candle and parameter records, sparse arrays and unsupported overrides. All four exact-head workflows passed.
+> - **PR #448 merged** as `0e1ed5328e4dacc8c4a1ed906bb7ed57908c1e6a`: adds idempotent recipient-scoped Notice Board notification read receipts through an authenticated, CSRF-protected endpoint. All four exact-head workflows passed.
+> - **PR #449 open**: adds Wilder ATR and Bollinger Bands with aligned warm-up values, OHLC validation and numerical regression tests. Exact-head Vite CI, Browser E2E and PostgreSQL migration checks passed; CodeQL is still running.
+> - Notice Board now has durable in-app recipient notifications, inbox retrieval and read state. External email/push channels, preferences, moderation, export and supervised delivery operations remain.
+> - Developer Platform has a durable quota counter and service-level trusted-policy authorization, but still needs production runtime entitlement resolution, public API middleware/routes, standard rate-limit headers, usage analytics, SDKs and portal.
+> - **Overall acceptance remains 24 OQ modules In Progress / 0 Verified Built.** The canonical production target is `https://odeiquant.vercel.app`; authenticated production deployment is not verified. Live-money execution remains gated; profitability is not claimed.
+>
+> This checkpoint supersedes earlier status statements below where they conflict. It records repository/CI evidence, not full module acceptance.
+>
+> ---
+>
 > **Superseding parallel engineering checkpoint — 27 December 2026 (PRs #442–#445):**
 >
 > - **PR #442 merged** as `528aff842b0fcd82c2b3f858876d00ffcb54e03c`: records PR #439 durable quota merge and PR #441 Vercel sync adapter hardening.
