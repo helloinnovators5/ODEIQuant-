@@ -2051,7 +2051,7 @@ export function createAdminServer({
       return;
     }
 
-    const expectedAdminMethod = POST_ADMIN_PATHS.has(pathname) ? "POST" : "GET";
+    const expectedAdminMethod = POST_ADMIN_PATHS.has(pathname) || Boolean(noticeMutationMatch) ? "POST" : "GET";
     if (request.method !== expectedAdminMethod) {
       sendJson(
         response,
