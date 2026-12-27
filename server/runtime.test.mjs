@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createServerRuntime, parseAllowedVercelTargets } from "./runtime.mjs";
+import {
+  createServerRuntime,
+  parseAllowedVercelTargets,
+  parseAllowedWooCommerceStoreHosts,
+} from "./runtime.mjs";
 
 let runtime;
 let baseUrl;
@@ -505,6 +509,19 @@ describe("server runtime wiring", () => {
     );
     expect(() => parseAllowedVercelTargets("project_preview_01,,project_dev_02")).toThrow(
       "VERCEL_ALLOWED_PROJECT_IDS contains an invalid project ID.",
+    );
+  });
+
+  it("parses an exact WooCommerce store host allowlist and rejects local or IP hosts", () => {
+    expect(parseAllowedWooCommerceStoreHosts("shop.example.com,store.example.org")).toEqual([
+      "shop.example.com",
+      "store.example.org",
+    ]);
+    expect(parseAllowedWooCommerceStoreHosts("")).toEqual([]);
+    expect(() => parseAllowedWooCommerceStoreHosts("*.example.com")).toThrow(/invalid or duplicate/);
+    expect(() => parseAllowedWooCommerceStoreHosts("127.0.0.1")).toThrow(/invalid or duplicate/);
+    expect(() => parseAllowedWooCommerceStoreHosts("shop.example.com,shop.example.com")).toThrow(
+      /invalid or duplicate/,
     );
   });
 
