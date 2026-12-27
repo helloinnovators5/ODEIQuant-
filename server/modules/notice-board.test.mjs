@@ -266,5 +266,4 @@ describe("notice board domain", () => {
       /string or numeric timestamp/,
     );
   });
-
 });
