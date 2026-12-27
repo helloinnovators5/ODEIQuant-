@@ -256,6 +256,31 @@ describe("MAC approved Vercel environment sync worker", () => {
     expect(dependencies.secretResolver.resolve).not.toHaveBeenCalled();
   });
 
+  it("rejects sparse, accessor-backed and custom-property project allowlists without invoking getters", () => {
+    expect(() => setup({ allowedProjectIds: new Array(1) })).toThrow(/dense array/);
+
+    let getterCalled = false;
+    const accessorAllowlist = [];
+    Object.defineProperty(accessorAllowlist, "0", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return "odei-preview";
+      },
+    });
+    accessorAllowlist.length = 1;
+    expect(() => setup({ allowedProjectIds: accessorAllowlist })).toThrow(/accessors/);
+    expect(getterCalled).toBe(false);
+
+    const customPropertyAllowlist = ["odei-preview"];
+    customPropertyAllowlist.extra = "unexpected";
+    expect(() => setup({ allowedProjectIds: customPropertyAllowlist })).toThrow(/custom properties/);
+  });
+
+  it("rejects duplicate project IDs in the Vercel project allowlist", () => {
+    expect(() => setup({ allowedProjectIds: ["odei-preview", "odei-preview"] })).toThrow(/duplicate/);
+  });
+
   it("rejects unsafe worker identity and malformed request ID before claiming", async () => {
     const dependencies = setup();
     await expect(dependencies.worker.execute({ requestId: "bad", workerId: "worker" })).rejects.toThrow(
