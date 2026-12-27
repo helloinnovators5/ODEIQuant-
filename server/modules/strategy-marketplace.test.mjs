@@ -142,7 +142,8 @@ describe("OQ-21 untrusted record boundaries", () => {
   });
 
   it("rejects sparse, accessor-backed and extended version arrays without reading accessors", () => {
-    const sparse = ["1.0.0", , "1.1.0"];
+    const sparse = ["1.0.0", "unused", "1.1.0"];
+    delete sparse[1];
     expect(() =>
       checkEntitlement({ licence: { ...licence, versions: sparse }, strategyVersion: "1.0.0" }),
     ).toThrow(/dense/);
