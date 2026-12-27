@@ -856,7 +856,7 @@ function App() {
             <span>PLATFORM CONTROL</span>
           </div>
         </div>
-          <section className="social-links" aria-label="Official ODEI Quant communities">
+        <section className="social-links" aria-label="Official ODEI Quant communities">
           <div className="nav-label">FOLLOW ODEI QUANT</div>
           <a href="https://t.me/+Udwu1KmAKqA0YmM0" target="_blank" rel="noopener noreferrer">
             <span aria-hidden="true">✈</span> Telegram channel
