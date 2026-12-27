@@ -1,3 +1,12 @@
+> **Merged OQ-22 hardening update — 27 December 2026:**
+>
+> - PR [#380](https://github.com/helloinnovators5/ODEIQuant-/pull/380) merged as `08cf48a7020f0b8a1ff5278e12d56a89d497c1c1` after all five exact-head checks passed: CodeQL, Chromium, validation, TypeScript/JavaScript analysis and migration.
+> - The Developer Platform webhook verifier now rejects duplicate, unknown, malformed and incomplete signature header fields and enforces a 1 MB body limit during verification. Regression tests cover the malformed-header and size-boundary cases.
+> - This is a security-hardening increment only; Developer Platform portal, full key/service-account lifecycle, usage metering, quotas, SDKs, webhook management and continuous operations remain incomplete.
+> - PR [#381](https://github.com/helloinnovators5/ODEIQuant-/pull/381) remains open for expired final-attempt webhook lease recovery; do not count it as merged until all required exact-head checks pass.
+>
+> ---
+
 > **Parallel engineering checkpoint — 27 December 2026 (OQ-22 follow-up):**
 >
 > - **PR [#380](https://github.com/helloinnovators5/ODEIQuant-/pull/380) — Developer Platform webhook signature hardening** is open at head `4b495a23950007c87c28eccc1df80ec1c7f22a4e`. It rejects duplicate/unknown/malformed signature fields and enforces the 1 MB verification-body ceiling. Exact-head CodeQL, validation and migration checks passed at this checkpoint; Chromium and TypeScript/JavaScript analysis remained in progress. Do not merge until all required checks pass.
