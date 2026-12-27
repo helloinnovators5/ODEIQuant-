@@ -102,3 +102,93 @@ describe("OQ-21 strict licence records", () => {
     ).toThrow(/expiresAtMs/);
   });
 });
+
+describe("OQ-21 untrusted record boundaries", () => {
+  it("rejects accessor-backed entitlement options and licence fields without invoking getters", () => {
+    let getterCalled = false;
+    const unsafeOptions = {};
+    Object.defineProperty(unsafeOptions, "licence", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        throw new Error("untrusted options getter executed");
+      },
+    });
+    expect(() => checkEntitlement(unsafeOptions)).toThrow(/own data properties/);
+
+    const unsafeLicence = { ...licence };
+    Object.defineProperty(unsafeLicence, "status", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        throw new Error("untrusted licence getter executed");
+      },
+    });
+    expect(() => checkEntitlement({ licence: unsafeLicence, strategyVersion: "1.0.0", nowMs: 1_000 })).toThrow(
+      /own data properties/,
+    );
+    expect(getterCalled).toBe(false);
+  });
+
+  it("rejects inherited and unsupported entitlement fields", () => {
+    const inherited = Object.assign(Object.create({ status: "active" }), { versions: ["1.0.0"] });
+    expect(() => checkEntitlement({ licence: inherited, strategyVersion: "1.0.0" })).toThrow(/plain data record/);
+    expect(() =>
+      checkEntitlement({
+        licence: { ...licence, providerOverride: true },
+        strategyVersion: "1.0.0",
+      }),
+    ).toThrow(/unsupported field/);
+  });
+
+  it("rejects sparse, accessor-backed and extended version arrays without reading accessors", () => {
+    const sparse = ["1.0.0", , "1.1.0"];
+    expect(() =>
+      checkEntitlement({ licence: { ...licence, versions: sparse }, strategyVersion: "1.0.0" }),
+    ).toThrow(/dense/);
+
+    let getterCalled = false;
+    const accessorVersions = ["1.0.0"];
+    Object.defineProperty(accessorVersions, "0", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        throw new Error("version getter executed");
+      },
+    });
+    expect(() =>
+      checkEntitlement({ licence: { ...licence, versions: accessorVersions }, strategyVersion: "1.0.0" }),
+    ).toThrow(/data properties/);
+
+    const extended = ["1.0.0"];
+    extended.metadata = "unexpected";
+    expect(() =>
+      checkEntitlement({ licence: { ...licence, versions: extended }, strategyVersion: "1.0.0" }),
+    ).toThrow(/dense/);
+    expect(getterCalled).toBe(false);
+  });
+
+  it("rejects accessor-backed risk and publication records before reading values", () => {
+    let getterCalled = false;
+    const unsafeRisk = { annualisedVolatilityPct: 10, leverage: 1 };
+    Object.defineProperty(unsafeRisk, "maxDrawdownPct", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        throw new Error("risk getter executed");
+      },
+    });
+    expect(() => classifyStrategyRisk(unsafeRisk)).toThrow(/own data properties/);
+
+    const unsafeGates = {};
+    Object.defineProperty(unsafeGates, "riskReviewed", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        throw new Error("gate getter executed");
+      },
+    });
+    expect(() => assertPublishable(unsafeGates)).toThrow(/own data properties/);
+    expect(getterCalled).toBe(false);
+  });
+});
