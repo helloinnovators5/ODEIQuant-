@@ -239,6 +239,45 @@ describe("OQ-22 API quota window evaluation", () => {
     });
   });
 
+  it("rejects accessor-backed and inherited quota options without invoking getters", () => {
+    let getterCalled = false;
+    const accessorOptions = {
+      limit: 10,
+      windowStartMs: 1_000,
+      windowDurationMs: 10_000,
+      nowMs: 1_000,
+    };
+    Object.defineProperty(accessorOptions, "used", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return 0;
+      },
+    });
+    expect(() => evaluateApiQuota(accessorOptions)).toThrow(/data properties/);
+    expect(getterCalled).toBe(false);
+
+    const inheritedOptions = Object.assign(Object.create({ used: 0 }), {
+      limit: 10,
+      windowStartMs: 1_000,
+      windowDurationMs: 10_000,
+      nowMs: 1_000,
+    });
+    expect(() => evaluateApiQuota(inheritedOptions)).toThrow(/plain data record/);
+  });
+
+  it("rejects unsupported quota option properties", () => {
+    expect(() =>
+      evaluateApiQuota({
+        used: 0,
+        limit: 10,
+        windowStartMs: 1_000,
+        windowDurationMs: 10_000,
+        unexpected: true,
+      }),
+    ).toThrow(/supported own data properties/);
+  });
+
   it("rejects unsafe inputs and timestamp overflow", () => {
     const base = {
       used: 0,
