@@ -34,12 +34,16 @@ function validateRecord(record) {
     throw new TypeError("Developer API key scopes are invalid.");
   }
   const createdBy = requireUuid(record.createdBy, "createdBy");
-  const tenantId = typeof record.tenantId === "string" && record.tenantId.trim().length > 0 && record.tenantId.length <= 128
-    ? record.tenantId.trim()
-    : null;
-  const workspaceId = typeof record.workspaceId === "string" && record.workspaceId.trim().length > 0 && record.workspaceId.length <= 128
-    ? record.workspaceId.trim()
-    : null;
+  const tenantId =
+    typeof record.tenantId === "string" && record.tenantId.trim().length > 0 && record.tenantId.length <= 128
+      ? record.tenantId.trim()
+      : null;
+  const workspaceId =
+    typeof record.workspaceId === "string" &&
+    record.workspaceId.trim().length > 0 &&
+    record.workspaceId.length <= 128
+      ? record.workspaceId.trim()
+      : null;
   if (!tenantId || !workspaceId) throw new TypeError("tenantId and workspaceId are required.");
   const createdAt = new Date(record.createdAt);
   const expiresAt = record.expiresAt == null ? null : new Date(record.expiresAt);
