@@ -44,7 +44,6 @@ const WORKSPACES_PATH = "/v1/auth/workspaces";
 const SESSION_PATH = "/v1/auth/session";
 const POST_AUTH_PATHS = new Set([LOGOUT_PATH, WORKSPACE_SELECTION_PATH]);
 const POST_ADMIN_PATHS = new Set([
-  DEVELOPER_API_KEYS_PATH,
   DEMO_DATA_OPERATIONS_PATH,
   CONFIGURATION_SYNC_PATH,
   CONFIGURATION_VARIABLE_REQUESTS_PATH,
@@ -2053,7 +2052,14 @@ export function createAdminServer({
 
     const expectedAdminMethod =
       POST_ADMIN_PATHS.has(pathname) || Boolean(developerKeyMutationMatch) ? "POST" : "GET";
-    if (request.method !== expectedAdminMethod) {
+    const developerKeysCollectionMethodAllowed =
+      pathname === DEVELOPER_API_KEYS_PATH && ["GET", "POST"].includes(request.method);
+    if (
+      pathname === DEVELOPER_API_KEYS_PATH
+        ? !developerKeysCollectionMethodAllowed
+        : request.method !== expectedAdminMethod
+    ) {
+      const allowedMethods = pathname === DEVELOPER_API_KEYS_PATH ? "GET, POST" : expectedAdminMethod;
       sendJson(
         response,
         405,
@@ -2061,13 +2067,15 @@ export function createAdminServer({
           error: {
             code: "METHOD_NOT_ALLOWED",
             message:
-              expectedAdminMethod === "POST"
+              allowedMethods === "POST"
                 ? "This administrative resource accepts POST only."
-                : "This administrative resource accepts GET only.",
+                : allowedMethods === "GET"
+                  ? "This administrative resource accepts GET only."
+                  : "This Developer Platform resource accepts GET and POST only.",
           },
         },
         requestId,
-        { ...corsHeaders, Allow: expectedAdminMethod },
+        { ...corsHeaders, Allow: allowedMethods },
       );
       return;
     }
