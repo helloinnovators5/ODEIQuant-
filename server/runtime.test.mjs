@@ -98,6 +98,7 @@ describe("server runtime wiring", () => {
 
     expect(runtime.sessionBootstrap).toBeDefined();
     expect(runtime.vercelEnvironmentSyncStore).toBeDefined();
+    expect(runtime.processVercelEnvironmentSyncRequest).toBeNull();
     expect(runtime.postSettledSettlementToLedger).toBeNull();
     expect(runtime.reconcileSettledLedgerPostings).toBeNull();
     // Cookie sessions require an explicit trusted-origin policy. The database
@@ -448,6 +449,40 @@ describe("server runtime wiring", () => {
         webhookProviders: [{ providerId: "provider-a", verifyRequest: vi.fn(), dispatch: vi.fn() }],
       }),
     ).toThrow(/durable MongoDB replay-protection runtime/);
+  });
+
+  it("composes the MAC Vercel sync worker only with complete server-side dependencies", async () => {
+    const secretResolver = { resolve: vi.fn(async () => "server-only-value") };
+    const vercelClient = { upsertEnvironmentVariable: vi.fn(async () => ({ id: "vercel-variable-01" })) };
+    const audit = vi.fn(async () => {});
+    runtime = createServerRuntime({
+      env: {
+        DATABASE_URL: "postgres://odei:server-only-secret@127.0.0.1:5432/odei",
+        VERCEL_ALLOWED_PROJECT_IDS: "odei-preview",
+      },
+      PoolClass: FakePool,
+      vercelSecretResolver: secretResolver,
+      vercelClient,
+      vercelSyncAudit: audit,
+    });
+    expect(runtime.vercelEnvironmentSyncStore).toBeDefined();
+    expect(runtime.processVercelEnvironmentSyncRequest).toEqual(expect.any(Function));
+    await expect(
+      runtime.processVercelEnvironmentSyncRequest({ requestId: "invalid", workerId: "odei-worker-01" }),
+    ).rejects.toThrow(/requestId/);
+    expect(secretResolver.resolve).not.toHaveBeenCalled();
+    expect(vercelClient.upsertEnvironmentVariable).not.toHaveBeenCalled();
+    expect(audit).not.toHaveBeenCalled();
+  });
+
+  it("rejects partially configured MAC Vercel sync execution dependencies", () => {
+    expect(() =>
+      createServerRuntime({
+        env: { DATABASE_URL: "postgres://odei:server-only-secret@127.0.0.1:5432/odei" },
+        PoolClass: FakePool,
+        vercelSecretResolver: { resolve: vi.fn() },
+      }),
+    ).toThrow(/requires PostgreSQL, a server-side secret resolver, a Vercel client and an audit writer/);
   });
 
   it("parses the Vercel project allowlist strictly and deduplicates approved IDs", () => {
