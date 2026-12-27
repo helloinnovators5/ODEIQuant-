@@ -1,16 +1,18 @@
-> **Superseding parallel engineering checkpoint — 27 December 2026 (PR #417 merged):**
+> **Superseding parallel engineering checkpoint — 27 December 2026 (PR #425 merged):**
 >
-> - **Notice Board acknowledgement analytics — PR [#417](https://github.com/helloinnovators5/ODEIQuant-/pull/417) merged** as `6df25bc1aff9e867b40f66df4f78f7b74b66eb89`. The endpoint returns tenant/workspace-scoped aggregate acknowledgement counts and first/last timestamps, requires an active admin and `admin:notice:manage`, and records an audit event. It does not expose individual user IDs.
-> - All four exact-head PR workflows passed: Vite CI, Browser E2E, CodeQL and PostgreSQL control-plane migration tests. On the merge commit, Vite CI, Browser E2E and PostgreSQL migration tests passed; post-merge CodeQL was still in progress at the time this checkpoint was written.
-> - **Notice Board remains partially operational.** Audience denominator/readership percentage, export, UI presentation, notification delivery, moderation and supervised production operations remain outstanding. PR #417 is an incremental analytics capability, not module acceptance.
+> - **Notice Board audience acknowledgement coverage — PR [#425](https://github.com/helloinnovators5/ODEIQuant-/pull/425) merged** as `e5daf530d861b4ba2155cecbd97d87e36248b114`. The acknowledgement summary now includes the distinct current active eligible-recipient denominator for the notice audience and a coverage percentage only when acknowledgement is required and the denominator is valid. The response labels the basis `current_active_membership`; it is not a publication-time historical snapshot. No individual recipient identities are returned.
+> - All four exact-head PR checks passed before merge: Vite CI, Browser E2E, PostgreSQL control-plane migration tests and CodeQL. Post-merge push workflows were still running when this checkpoint was recorded; their completion must be verified separately.
+> - **Notice Board remains partially operational.** Acknowledgement aggregation and current-audience coverage are implemented, but UI presentation, export, notification delivery, moderation, supervised production worker operation and end-to-end operational evidence remain outstanding.
+> - **MongoDB production entrypoint correction:** the current mainline already includes the official `mongodb` driver dependency and lockfile, and `server/index.mjs` injects `MongoClient` into `createServerRuntime` (PR [#392](https://github.com/helloinnovators5/ODEIQuant-/pull/392), merge `9c0e04c1ca3bd9dd2bb29e33424419a5eae98f6c`). Issue [#307](https://github.com/helloinnovators5/ODEIQuant-/issues/307) is therefore no longer accurate in describing those entrypoint tasks as outstanding; replica-set integration, transaction/concurrency/restart evidence and production deployment validation remain open.
+> - **Other incremental merges:** PRs [#399](https://github.com/helloinnovators5/ODEIQuant-/pull/399) (reservation expiry batch validation), [#411](https://github.com/helloinnovators5/ODEIQuant-/pull/411) (Developer Platform API-key record validation), [#422](https://github.com/helloinnovators5/ODEIQuant-/pull/422) (fixed-window quota evaluator), [#423](https://github.com/helloinnovators5/ODEIQuant-/pull/423) and [#424](https://github.com/helloinnovators5/ODEIQuant-/pull/424) (WooCommerce secret-reference rotation and regression tests), and [#421](https://github.com/helloinnovators5/ODEIQuant-/pull/421) (Telegram webhook header hardening) are merged. These are narrow capability increments, not full module acceptance.
 > - The global acceptance register remains **24 OQ modules In Progress / 0 Verified built**. This measures end-to-end acceptance, not individual merged increments.
-> - The canonical deployment target remains `https://odeiquant.vercel.app`; no production deployment or authenticated frontend is verified. Vercel Git project linking remains blocked by the missing GitHub Login Connection.
+> - Canonical production target remains `https://odeiquant.vercel.app`; authenticated production deployment is not verified. Vercel Git project linking remains blocked by the missing GitHub Login Connection.
 > - Real-money execution remains gated. No claim of profitable autonomous trading is made without repeatable risk-adjusted net returns after costs on unseen data and realistic forward testing.
 >
-> This checkpoint supersedes earlier Notice Board analytics status where inconsistent. It records repository/CI evidence only and does not certify full module acceptance or production readiness.
+> This checkpoint supersedes earlier statements below where they conflict. It records repository/CI evidence only and does not certify full module acceptance or production readiness.
 >
 > ---
-
+>
 > **Superseding deployment and parallel-engineering checkpoint — 27 December 2026 (PR #394 merged):**
 >
 > - **Canonical Vercel production URL:** `https://odeiquant.vercel.app`. This is the intended URL, not a verified live deployment.
