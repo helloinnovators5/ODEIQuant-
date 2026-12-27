@@ -166,20 +166,27 @@ export function createPostgresTelegramAccountLinkStore(pool) {
       const consumedAtMs = requiredTimestamp(options.consumedAtMs, "consumedAtMs");
       try {
         const result = await pool.query(
-          `UPDATE control_plane.telegram_account_link_challenges AS challenge
+          `WITH active_membership AS (
+             SELECT membership.admin_user_id,
+                    membership.tenant_id::text AS tenant_id,
+                    membership.workspace_id::text AS workspace_id
+               FROM control_plane.tenant_workspace_memberships AS membership
+               JOIN control_plane.admin_users AS member
+                 ON member.id = membership.admin_user_id
+                AND member.active = TRUE
+              WHERE membership.state = 'active'
+              FOR UPDATE OF membership, member
+           )
+           UPDATE control_plane.telegram_account_link_challenges AS challenge
               SET telegram_user_id = $2,
                   telegram_username = $3,
                   consumed_at = to_timestamp($4 / 1000.0),
                   linked_at = to_timestamp($4 / 1000.0)
-             FROM control_plane.tenant_workspace_memberships AS membership
-             JOIN control_plane.admin_users AS member
-               ON member.id = membership.admin_user_id
-              AND member.active = TRUE
+             FROM active_membership
             WHERE challenge.token_digest = $1
-              AND challenge.admin_user_id = membership.admin_user_id
-              AND challenge.tenant_id = membership.tenant_id::text
-              AND challenge.workspace_id = membership.workspace_id::text
-              AND membership.state = 'active'
+              AND challenge.admin_user_id = active_membership.admin_user_id
+              AND challenge.tenant_id = active_membership.tenant_id
+              AND challenge.workspace_id = active_membership.workspace_id
               AND challenge.consumed_at IS NULL
               AND challenge.revoked_at IS NULL
               AND challenge.expires_at > to_timestamp($4 / 1000.0)
