@@ -197,9 +197,15 @@ export function createPostgresDeveloperApiKeyRepository(pool) {
 
     async listForWorkspace({ tenantId, workspaceId, limit = 50 } = {}) {
       if (
-        typeof tenantId !== "string" || tenantId.trim().length < 1 || tenantId.length > 128 ||
-        typeof workspaceId !== "string" || workspaceId.trim().length < 1 || workspaceId.length > 128 ||
-        !Number.isSafeInteger(limit) || limit < 1 || limit > 100
+        typeof tenantId !== "string" ||
+        tenantId.trim().length < 1 ||
+        tenantId.length > 128 ||
+        typeof workspaceId !== "string" ||
+        workspaceId.trim().length < 1 ||
+        workspaceId.length > 128 ||
+        !Number.isSafeInteger(limit) ||
+        limit < 1 ||
+        limit > 100
       ) {
         throw new TypeError("Workspace API-key listing scope is invalid.");
       }
