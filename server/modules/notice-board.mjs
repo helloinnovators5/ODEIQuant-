@@ -1,6 +1,27 @@
 const STATUSES = new Set(["draft", "scheduled", "published", "expired", "archived"]);
 const AUDIENCE_TYPES = new Set(["all", "roles", "users", "workspaces"]);
 
+function readOwnDataRecord(value, label) {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    ![Object.prototype, null].includes(Object.getPrototypeOf(value))
+  ) {
+    throw new TypeError(`${label} must be a plain data record.`);
+  }
+  const descriptors = Object.getOwnPropertyDescriptors(value);
+  for (const key of Reflect.ownKeys(descriptors)) {
+    const descriptor = descriptors[key];
+    if (typeof key !== "string" || !Object.hasOwn(descriptor, "value")) {
+      throw new TypeError(`${label} must contain only own data properties.`);
+    }
+  }
+  return Object.fromEntries(
+    Object.entries(descriptors).map(([key, descriptor]) => [key, descriptor.value]),
+  );
+}
+
 function requiredString(value, name, maxLength) {
   if (typeof value !== "string" || value.trim().length === 0 || value.length > maxLength) {
     throw new TypeError(`${name} must be a non-empty string of at most ${maxLength} characters.`);
@@ -49,13 +70,16 @@ function uniqueStrings(values, name, maxItems = 1000) {
  * Persistence, authorization and delivery are deliberately owned by adapters/workflows.
  */
 export function createNoticeDraft(input = {}) {
+  input = readOwnDataRecord(input, "notice draft");
   const tenantId = requiredString(input.tenantId, "tenantId", 128);
   const workspaceId = requiredString(input.workspaceId, "workspaceId", 128);
   const title = requiredString(input.title, "title", 180);
   const body = requiredString(input.body, "body", 20_000);
-  const audience = input.audience ?? { type: "all" };
+  const audience = input.audience
+    ? readOwnDataRecord(input.audience, "notice audience")
+    : { type: "all" };
 
-  if (!audience || !AUDIENCE_TYPES.has(audience.type)) {
+  if (!AUDIENCE_TYPES.has(audience.type)) {
     throw new TypeError("audience.type is unsupported.");
   }
 
@@ -94,7 +118,8 @@ export function createNoticeDraft(input = {}) {
 
 /** Resolve lifecycle status at a supplied clock instant without mutating stored data. */
 export function resolveNoticeStatus(notice, now = Date.now()) {
-  if (!notice || !STATUSES.has(notice.status)) {
+  notice = readOwnDataRecord(notice, "notice");
+  if (!STATUSES.has(notice.status)) {
     throw new TypeError("A notice with a valid status is required.");
   }
 
@@ -117,9 +142,14 @@ export function resolveNoticeStatus(notice, now = Date.now()) {
 
 /** Audience matching is explicit and fail-closed for missing membership context. */
 export function canViewNotice(notice, viewer, now = Date.now()) {
-  if (!notice || !viewer || resolveNoticeStatus(notice, now) !== "published") {
+  if (!notice || !viewer) return false;
+  try {
+    notice = readOwnDataRecord(notice, "notice");
+    viewer = readOwnDataRecord(viewer, "notice viewer");
+  } catch {
     return false;
   }
+  if (resolveNoticeStatus(notice, now) !== "published") return false;
   if (notice.tenantId !== viewer.tenantId || notice.workspaceId !== viewer.workspaceId) {
     return false;
   }
@@ -146,13 +176,14 @@ export function canViewNotice(notice, viewer, now = Date.now()) {
 }
 
 /** Stable acknowledgement identity allows idempotent read receipts. */
-export function createNoticeAcknowledgement({
-  noticeId,
-  tenantId,
-  workspaceId,
-  userId,
-  acknowledgedAt = new Date().toISOString(),
-} = {}) {
+export function createNoticeAcknowledgement(input = {}) {
+  const {
+    noticeId,
+    tenantId,
+    workspaceId,
+    userId,
+    acknowledgedAt = new Date().toISOString(),
+  } = readOwnDataRecord(input, "notice acknowledgement");
   return Object.freeze({
     noticeId: requiredString(noticeId, "noticeId", 128),
     tenantId: requiredString(tenantId, "tenantId", 128),
