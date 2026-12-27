@@ -286,6 +286,59 @@ describe("MongoDB account-wide OQ-15/OQ-18 entry reservations", () => {
     expect([...h.reservations.values()][0].status).toBe("expired");
   });
 
+  it("validates the complete expiry batch before reading or changing any account", async () => {
+    const h = makeHarness();
+    await h.store.reserveEntry(input);
+    const record = [...h.reservations.values()][0];
+    h.accountsCollection.findOne.mockClear();
+    const unsafe = { ...record };
+    let getterCalled = false;
+    Object.defineProperty(unsafe, "cashMinor", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        throw new Error("cash getter executed");
+      },
+    });
+    h.reservationsCollection.find.mockReturnValue({
+      sort: () => ({ limit: () => ({ toArray: async () => [record, unsafe] }) }),
+    });
+
+    await expect(
+      h.store.expireDue({ now: new Date("2026-12-25T10:06:00.000Z") }),
+    ).rejects.toThrow(/accessors/);
+    expect(getterCalled).toBe(false);
+    expect(h.accountsCollection.findOne).not.toHaveBeenCalled();
+    expect(h.account.reservedCashMinor).toBe(20_100);
+  });
+
+  it("rejects duplicate and sparse expiry batches before processing", async () => {
+    const duplicate = makeHarness();
+    await duplicate.store.reserveEntry(input);
+    const record = [...duplicate.reservations.values()][0];
+    duplicate.accountsCollection.findOne.mockClear();
+    duplicate.reservationsCollection.find.mockReturnValue({
+      sort: () => ({ limit: () => ({ toArray: async () => [record, record] }) }),
+    });
+    await expect(
+      duplicate.store.expireDue({ now: new Date("2026-12-25T10:06:00.000Z") }),
+    ).rejects.toThrow(/duplicate/);
+    expect(duplicate.accountsCollection.findOne).not.toHaveBeenCalled();
+
+    const sparse = makeHarness();
+    await sparse.store.reserveEntry(input);
+    const sparseBatch = new Array(2);
+    sparseBatch[0] = [...sparse.reservations.values()][0];
+    sparse.accountsCollection.findOne.mockClear();
+    sparse.reservationsCollection.find.mockReturnValue({
+      sort: () => ({ limit: () => ({ toArray: async () => sparseBatch }) }),
+    });
+    await expect(
+      sparse.store.expireDue({ now: new Date("2026-12-25T10:06:00.000Z") }),
+    ).rejects.toThrow(/sparse/);
+    expect(sparse.accountsCollection.findOne).not.toHaveBeenCalled();
+  });
+
   it("does not commit an expired reservation or accept an expired deadline", async () => {
     const h = makeHarness();
     await h.store.reserveEntry(input);
