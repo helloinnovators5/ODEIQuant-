@@ -6,6 +6,7 @@ import { createPostgresRegistry } from "./adapters/postgres-registry.mjs";
 import { createOidcBearerAuthenticator } from "./adapters/oidc-authentication.mjs";
 import { createPostgresConfigurationRegistry } from "./adapters/postgres-configuration.mjs";
 import { createPostgresDemoDataRegistry } from "./adapters/postgres-demo-data.mjs";
+import { createPostgresNoticeBoardStore } from "./adapters/postgres-notice-board.mjs";
 import { createPostgresChangeRequestService } from "./adapters/postgres-change-requests.mjs";
 import { createPostgresVercelEnvironmentSyncStore } from "./adapters/postgres-vercel-environment-sync.mjs";
 import { createVercelEnvironmentSyncWorker } from "./modules/vercel-environment-sync.mjs";
@@ -134,6 +135,7 @@ export function createServerRuntime({
   const registry = pool ? createPostgresRegistry(pool) : undefined;
   const configurationRegistry = pool ? createPostgresConfigurationRegistry(pool) : undefined;
   const demoDataRegistry = pool ? createPostgresDemoDataRegistry(pool) : undefined;
+  const noticeBoardStore = pool ? createPostgresNoticeBoardStore(pool) : undefined;
   const changeRequestService = pool ? createPostgresChangeRequestService(pool) : undefined;
   const vercelEnvironmentSyncStore = pool ? createPostgresVercelEnvironmentSyncStore(pool) : undefined;
   const vercelSyncDependencies = [vercelSecretResolver, vercelClient, vercelSyncAudit];
@@ -348,6 +350,7 @@ export function createServerRuntime({
     oidcLogin: resolvedOidcLogin,
     sessionSecurity,
     webhookHandlers,
+    noticeBoardStore,
   });
 
   return {
@@ -356,6 +359,7 @@ export function createServerRuntime({
     sessionSecurity,
     oidcLogin: resolvedOidcLogin,
     vercelEnvironmentSyncStore,
+    noticeBoardStore,
     processVercelEnvironmentSyncRequest: vercelEnvironmentSyncWorker
       ? async ({ requestId, workerId } = {}) => vercelEnvironmentSyncWorker.execute({ requestId, workerId })
       : null,
