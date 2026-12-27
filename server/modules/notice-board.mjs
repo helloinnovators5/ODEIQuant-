@@ -96,7 +96,8 @@ export function createNoticeDraft(input = {}) {
     throw new RangeError("expiresAt must be later than publishAt.");
   }
 
-  const status = publishAt && new Date(publishAt) > new Date(input.now ?? Date.now()) ? "scheduled" : "draft";
+  const now = parseDate(input.now ?? Date.now(), "now");
+  const status = publishAt && new Date(publishAt) > new Date(now) ? "scheduled" : "draft";
 
   return Object.freeze({
     tenantId,
