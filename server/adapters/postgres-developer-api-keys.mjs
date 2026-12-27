@@ -111,7 +111,7 @@ async function insertKey(client, record) {
   return mapRow(result.rows[0]);
 }
 
-function keyAudit({ actorId, action, keyId, environment, scopes, replacementKeyId }) {
+function keyAudit({ actorId, action, keyId, environment, tenantId, workspaceId, scopes, replacementKeyId }) {
   return {
     actorId,
     action,
@@ -119,6 +119,8 @@ function keyAudit({ actorId, action, keyId, environment, scopes, replacementKeyI
     outcome: "success",
     metadata: {
       environment,
+      tenantId,
+      workspaceId,
       scopes,
       ...(replacementKeyId ? { replacementKeyId } : {}),
     },
@@ -157,6 +159,8 @@ export function createPostgresDeveloperApiKeyRepository(pool) {
             action: "developer_api_key.created",
             keyId: saved.id,
             environment: saved.environment,
+            tenantId: saved.tenantId,
+            workspaceId: saved.workspaceId,
             scopes: saved.scopes,
           }),
         );
@@ -223,7 +227,7 @@ export function createPostgresDeveloperApiKeyRepository(pool) {
           `UPDATE control_plane.developer_api_keys
               SET revoked_at = $2
             WHERE id = $1 AND revoked_at IS NULL
-            RETURNING id, environment, scopes`,
+            RETURNING id, environment, tenant_id, workspace_id, scopes`
           [id, timestamp],
         );
         const row = result.rows[0];
@@ -235,6 +239,8 @@ export function createPostgresDeveloperApiKeyRepository(pool) {
               action: "developer_api_key.revoked",
               keyId: id,
               environment: row.environment,
+              tenantId: row.tenant_id,
+              workspaceId: row.workspace_id,
               scopes: row.scopes,
             }),
           );
@@ -292,6 +298,8 @@ export function createPostgresDeveloperApiKeyRepository(pool) {
             action: "developer_api_key.rotated",
             keyId: oldId,
             environment: saved.environment,
+            tenantId: saved.tenantId,
+            workspaceId: saved.workspaceId,
             scopes: saved.scopes,
             replacementKeyId: saved.id,
           }),
