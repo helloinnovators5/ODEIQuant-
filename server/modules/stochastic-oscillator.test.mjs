@@ -20,11 +20,20 @@ describe("OQ-07 stochastic oscillator", () => {
   });
   it("maps a zero-width rolling range to neutral 50", () => {
     const flat = Array.from({ length: 4 }, () => ({ high: 10, low: 10, close: 10 }));
-    expect(stochasticOscillator(flat, { period: 2, smoothK: 1, smoothD: 1 }).rawK).toEqual([\n      null,\n      50,\n      50,\n      50,\n    ]);
+    expect(stochasticOscillator(flat, { period: 2, smoothK: 1, smoothD: 1 }).rawK).toEqual([
+      null,
+      50,
+      50,
+      50,
+    ]);
   });
   it("does not use future candles", () => {
     const prefix = stochasticOscillator(candles.slice(0, 4), { period: 3, smoothK: 1, smoothD: 1 });
-    const extended = stochasticOscillator([...candles.slice(0, 4), { high: 100, low: 1, close: 50 }], {\n      period: 3,\n      smoothK: 1,\n      smoothD: 1,\n    });
+    const extended = stochasticOscillator([...candles.slice(0, 4), { high: 100, low: 1, close: 50 }], {
+      period: 3,
+      smoothK: 1,
+      smoothD: 1,
+    });
     expect(extended.rawK.slice(0, 4)).toEqual(prefix.rawK);
     expect(extended.k.slice(0, 4)).toEqual(prefix.k);
     expect(extended.d.slice(0, 4)).toEqual(prefix.d);
@@ -32,17 +41,31 @@ describe("OQ-07 stochastic oscillator", () => {
   it("rejects accessor-backed candles and options without invoking getters", () => {
     let getterCalled = false;
     const candle = { high: 10, low: 8 };
-    Object.defineProperty(candle, "close", {\n      enumerable: true,\n      get() {\n        getterCalled = true;\n        return 9;\n      },\n    });
+    Object.defineProperty(candle, "close", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return 9;
+      },
+    });
     expect(() => stochasticOscillator([candle], { period: 1, smoothK: 1, smoothD: 1 })).toThrow(/accessor/);
     const options = {};
-    Object.defineProperty(options, "period", {\n      enumerable: true,\n      get() {\n        getterCalled = true;\n        return 1;\n      },\n    });
+    Object.defineProperty(options, "period", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return 1;
+      },
+    });
     expect(() => stochasticOscillator(candles, options)).toThrow(/accessor/);
     expect(getterCalled).toBe(false);
   });
   it("rejects malformed, sparse, inconsistent and insufficient candle series", () => {
     expect(() => stochasticOscillator([], { period: 1 })).toThrow(/non-empty/);
     expect(() => stochasticOscillator(Array(2), { period: 1 })).toThrow(/sparse/);
-    expect(() =>\n      stochasticOscillator([{ high: 8, low: 9, close: 8 }], { period: 1, smoothK: 1, smoothD: 1 }),\n    ).toThrow(/inconsistent/);
+    expect(() =>
+      stochasticOscillator([{ high: 8, low: 9, close: 8 }], { period: 1, smoothK: 1, smoothD: 1 }),
+    ).toThrow(/inconsistent/);
     expect(() => stochasticOscillator(candles, { period: 8 })).toThrow(/cannot exceed/);
     expect(() => stochasticOscillator(candles, { period: 3, smoothK: 3, smoothD: 4 })).toThrow(/smoothD/);
     expect(() => stochasticOscillator(candles, { period: 2, unknown: true })).toThrow(/unsupported/);
