@@ -56,7 +56,7 @@ describe("WooCommerce webhook verifier", () => {
     ).resolves.toEqual({ verified: false });
   });
 
-  it("binds the signed delivery to the configured store source", async () => {
+  it("binds the signed delivery to the configured store source, including subdirectory installs", async () => {
     const verifier = createWooCommerceWebhookVerifier({ secret, expectedSource: source });
     await expect(
       verifier.verifyRequest(request(undefined, { "X-WC-Webhook-Source": "https://attacker.example" })),
@@ -64,6 +64,15 @@ describe("WooCommerce webhook verifier", () => {
     await expect(
       verifier.verifyRequest(request(undefined, { "X-WC-Webhook-Source": "http://shop.example.com" })),
     ).resolves.toEqual({ verified: false });
+    const subdirectoryVerifier = createWooCommerceWebhookVerifier({
+      secret,
+      expectedSource: "https://shop.example.com/wordpress/",
+    });
+    await expect(
+      subdirectoryVerifier.verifyRequest(
+        request(undefined, { "X-WC-Webhook-Source": "https://shop.example.com/wordpress" }),
+      ),
+    ).resolves.toMatchObject({ verified: true });
   });
 
   it("rejects malformed metadata, non-object JSON and oversized payloads", async () => {
