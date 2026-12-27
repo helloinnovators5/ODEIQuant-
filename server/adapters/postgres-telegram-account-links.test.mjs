@@ -145,6 +145,24 @@ describe("PostgreSQL Telegram account-link store", () => {
     expect(mock.calls.some((call) => call.sql.includes("admin_user_id = $3"))).toBe(true);
   });
 
+  it("rejects accessor-backed lookup and unlink scope records before querying", async () => {
+    const mock = mockPool();
+    const store = createPostgresTelegramAccountLinkStore(mock.pool);
+    let getterCalled = false;
+    const unsafe = { workspaceId, adminUserId, nowMs };
+    Object.defineProperty(unsafe, "tenantId", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return tenantId;
+      },
+    });
+    await expect(store.getLinkedAccount(unsafe)).rejects.toThrow(/own data properties/);
+    await expect(store.unlinkAccount(unsafe)).rejects.toThrow(/own data properties/);
+    expect(getterCalled).toBe(false);
+    expect(mock.pool.query).not.toHaveBeenCalled();
+  });
+
   it("rejects malformed or accessor-backed persistence records before database access", async () => {
     const mock = mockPool();
     const store = createPostgresTelegramAccountLinkStore(mock.pool);
