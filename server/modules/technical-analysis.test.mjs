@@ -8,6 +8,23 @@ import {
 } from "./technical-analysis.mjs";
 
 describe("OQ-07 deterministic technical analysis", () => {
+  it("exposes stochastic %K/%D through the shared technical-analysis module", async () => {
+    const { stochasticOscillator } = await import("./technical-analysis.mjs");
+    const result = stochasticOscillator(
+      [
+        { high: 10, low: 8, close: 9 },
+        { high: 12, low: 9, close: 11 },
+        { high: 13, low: 10, close: 12 },
+        { high: 14, low: 11, close: 13 },
+        { high: 15, low: 12, close: 14 },
+      ],
+      { period: 3, smoothK: 2, smoothD: 2 },
+    );
+    expect(result.rawK).toEqual([null, null, 80, 80, 80]);
+    expect(result.k).toEqual([null, null, null, 80, 80]);
+    expect(result.d).toEqual([null, null, null, null, 80]);
+  });
+
   it("calculates aligned SMA values without look-ahead or forward-filled warm-up", () => {
     expect(simpleMovingAverage([1, 2, 3, 4, 5], 3)).toEqual([null, null, 2, 3, 4]);
   });

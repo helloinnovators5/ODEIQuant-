@@ -411,3 +411,5 @@ export function bollingerBands(values, period = 20, standardDeviations = 2) {
     lower: Object.freeze(lower),
   });
 }
+
+export { stochasticOscillator } from "./stochastic-oscillator.mjs";
