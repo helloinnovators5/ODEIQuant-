@@ -33,6 +33,59 @@ describe("OQ-05/OQ-11 confirmed market regime routing", () => {
     expect(result.latest.entryPolicy).toBe("exit_only");
     expect(result.latest.permittedStrategies).toEqual([]);
   });
+  it("rejects accessor-backed candles and options without executing getters", () => {
+    let getterCalled = false;
+    const unsafeCandle = { timestamp: 1, open: 100, high: 101, low: 99 };
+    Object.defineProperty(unsafeCandle, "close", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return 100;
+      },
+    });
+    const candles = series(Array.from({ length: 22 }, (_, i) => 100 + i * 0.1));
+    candles[0] = unsafeCandle;
+    expect(() => classifyMarketRegimes({ candles })).toThrow(/own data properties/);
+
+    const unsafeThresholds = {};
+    Object.defineProperty(unsafeThresholds, "freeFallReturn", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return 0.08;
+      },
+    });
+    expect(() =>
+      classifyMarketRegimes({
+        candles: series(Array.from({ length: 22 }, (_, i) => 100 + i * 0.1)),
+        thresholds: unsafeThresholds,
+      }),
+    ).toThrow(/own data properties/);
+
+    const unsafeOptions = {};
+    Object.defineProperty(unsafeOptions, "candles", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return series(Array.from({ length: 22 }, (_, i) => 100 + i * 0.1));
+      },
+    });
+    expect(() => classifyMarketRegimes(unsafeOptions)).toThrow(/own data properties/);
+    expect(getterCalled).toBe(false);
+  });
+
+  it("rejects sparse candle arrays and unsupported threshold properties", () => {
+    const sparse = series(Array.from({ length: 22 }, (_, i) => 100 + i * 0.1));
+    delete sparse[3];
+    expect(() => classifyMarketRegimes({ candles: sparse })).toThrow(/dense/);
+    expect(() =>
+      classifyMarketRegimes({
+        candles: series(Array.from({ length: 22 }, (_, i) => 100 + i * 0.1)),
+        thresholds: { unknown: 0.1 },
+      }),
+    ).toThrow(/supported own data properties/);
+  });
+
   it("rejects malformed candles and invalid confirmation settings", () => {
     expect(() => classifyMarketRegimes({ candles: series([100, 101]) })).toThrow(/At least 22/);
     expect(() =>
