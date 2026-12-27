@@ -430,6 +430,7 @@
 
 
 /* Official community links: available from the sidebar and the application footer. */
+.sidebar.is-collapsed .social-links{display:none}
 .social-links{display:grid;gap:5px;margin:0 0 15px;padding:0 0 14px;border-bottom:1px solid #1d2a3e}
 .social-links .nav-label{margin:0 0 3px;padding:0 10px 5px}
 .social-links a{display:flex;align-items:center;gap:9px;padding:7px 10px;border-radius:6px;color:#9cabc1;font-size:10px;text-decoration:none;transition:background .15s ease,color .15s ease}
