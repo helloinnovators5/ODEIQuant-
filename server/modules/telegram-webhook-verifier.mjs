@@ -4,6 +4,29 @@ const SECRET_TOKEN = /^[A-Za-z0-9_-]{1,256}$/;
 const MAX_WEBHOOK_BYTES = 1_048_576;
 const SECRET_HEADER = "x-telegram-bot-api-secret-token";
 
+function readOptionsRecord(value, label, allowedFields) {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    ![Object.prototype, null].includes(Object.getPrototypeOf(value))
+  ) {
+    throw new TypeError(`${label} must be a plain data record.`);
+  }
+  const record = Object.create(null);
+  for (const field of Reflect.ownKeys(value)) {
+    if (typeof field !== "string" || !allowedFields.has(field)) {
+      throw new TypeError(`${label} contains an unsupported field.`);
+    }
+    const descriptor = Object.getOwnPropertyDescriptor(value, field);
+    if (!descriptor || !Object.hasOwn(descriptor, "value")) {
+      throw new TypeError(`${label} must contain only own data properties.`);
+    }
+    record[field] = descriptor.value;
+  }
+  return record;
+}
+
 function readOwnDataHeader(headers) {
   try {
     const descriptor = Object.getOwnPropertyDescriptor(headers, SECRET_HEADER);
@@ -19,7 +42,12 @@ function readOwnDataHeader(headers) {
  * callers must pass its result through the durable, provider-neutral webhook
  * ingress and replay guard before any side effect.
  */
-export function createTelegramWebhookVerifier({ secretToken, maximumBytes = MAX_WEBHOOK_BYTES } = {}) {
+export function createTelegramWebhookVerifier(options = {}) {
+  const { secretToken, maximumBytes = MAX_WEBHOOK_BYTES } = readOptionsRecord(
+    options,
+    "Telegram verifier options",
+    new Set(["secretToken", "maximumBytes"]),
+  );
   if (typeof secretToken !== "string" || !SECRET_TOKEN.test(secretToken)) {
     throw new TypeError("A valid Telegram webhook secret token is required.");
   }
@@ -30,7 +58,12 @@ export function createTelegramWebhookVerifier({ secretToken, maximumBytes = MAX_
   const expectedToken = Buffer.from(secretToken, "utf8");
 
   return Object.freeze({
-    async verifyRequest({ headers, rawBody } = {}) {
+    async verifyRequest(options = {}) {
+      const { headers, rawBody } = readOptionsRecord(
+        options,
+        "Telegram webhook request options",
+        new Set(["headers", "rawBody"]),
+      );
       if (!headers || typeof headers !== "object" || Array.isArray(headers)) {
         return Object.freeze({ verified: false });
       }

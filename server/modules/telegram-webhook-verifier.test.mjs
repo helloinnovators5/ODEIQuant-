@@ -60,6 +60,32 @@ describe("Telegram Bot API webhook verifier", () => {
     });
   });
 
+  it("rejects accessor-backed verifier and request options without invoking getters", async () => {
+    let getterCalls = 0;
+    const verifierOptions = {};
+    Object.defineProperty(verifierOptions, "secretToken", {
+      enumerable: true,
+      get() {
+        getterCalls += 1;
+        return SECRET;
+      },
+    });
+    expect(() => createTelegramWebhookVerifier(verifierOptions)).toThrow(/own data properties/);
+
+    const verifier = createTelegramWebhookVerifier({ secretToken: SECRET });
+    const input = request();
+    const requestOptions = { headers: input.headers };
+    Object.defineProperty(requestOptions, "rawBody", {
+      enumerable: true,
+      get() {
+        getterCalls += 1;
+        return input.rawBody;
+      },
+    });
+    await expect(verifier.verifyRequest(requestOptions)).rejects.toThrow(/own data properties/);
+    expect(getterCalls).toBe(0);
+  });
+
   it("rejects invalid UTF-8, invalid JSON and updates without a safe update_id", async () => {
     const verifier = createTelegramWebhookVerifier({ secretToken: SECRET });
     const headers = { "x-telegram-bot-api-secret-token": SECRET };
