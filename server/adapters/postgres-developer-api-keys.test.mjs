@@ -22,10 +22,12 @@ function fakePool({ activeAdmin = true, failAudit = false } = {}) {
           prefix: values[1],
           token_hash: values[2],
           environment: values[3],
-          scopes: values[4],
-          created_by: values[5],
-          created_at: values[6],
-          expires_at: values[7],
+          tenant_id: values[4],
+          workspace_id: values[5],
+          scopes: values[6],
+          created_by: values[7],
+          created_at: values[8],
+          expires_at: values[9],
           revoked_at: null,
         };
         records.set(row.id, row);
@@ -35,7 +37,15 @@ function fakePool({ activeAdmin = true, failAudit = false } = {}) {
         const row = records.get(values[0]);
         if (!row || row.revoked_at) return { rows: [] };
         row.revoked_at = sql.includes("clock_timestamp") ? now : values[1];
-        return { rows: [{ id: row.id, environment: row.environment, scopes: row.scopes }] };
+        return {
+          rows: [{
+            id: row.id,
+            environment: row.environment,
+            tenant_id: row.tenant_id,
+            workspace_id: row.workspace_id,
+            scopes: row.scopes,
+          }],
+        };
       }
       if (sql.includes("INSERT INTO control_plane.audit_events")) {
         if (failAudit) throw new Error("audit unavailable");
@@ -80,6 +90,8 @@ describe("PostgreSQL Developer Platform API-key repository", () => {
     });
     const issued = await service.issue({
       environment: "sandbox",
+      tenantId: "tenant-a",
+      workspaceId: "workspace-a",
       scopes: ["notices:read"],
       actorId: adminId,
     });
@@ -92,6 +104,8 @@ describe("PostgreSQL Developer Platform API-key repository", () => {
       service.authorize({
         token: issued.secret,
         requiredScope: "notices:read",
+        tenantId: "tenant-a",
+        workspaceId: "workspace-a",
         environment: "sandbox",
       }),
     ).resolves.toMatchObject({ allowed: true, keyId: issued.key.id });
@@ -99,6 +113,8 @@ describe("PostgreSQL Developer Platform API-key repository", () => {
       service.authorize({
         token: issued.secret,
         requiredScope: "commerce:orders:read",
+        tenantId: "tenant-a",
+        workspaceId: "workspace-a",
         environment: "sandbox",
       }),
     ).resolves.toEqual({ allowed: false, reason: "scope_missing" });
@@ -115,6 +131,8 @@ describe("PostgreSQL Developer Platform API-key repository", () => {
     });
     const issued = await service.issue({
       environment: "production",
+      tenantId: "tenant-a",
+      workspaceId: "workspace-a",
       scopes: ["notices:read"],
       actorId: adminId,
     });
@@ -122,7 +140,7 @@ describe("PostgreSQL Developer Platform API-key repository", () => {
     await expect(service.revoke({ keyId: issued.key.id, actorId: adminId })).resolves.toEqual({
       revoked: true,
     });
-    await expect(service.authorize({ token: issued.secret, requiredScope: "notices:read" })).resolves.toEqual(
+    await expect(service.authorize({ token: issued.secret, requiredScope: "notices:read", tenantId: "tenant-a", workspaceId: "workspace-a" })).resolves.toEqual(
       { allowed: false, reason: "invalid_credential" },
     );
     expect(mock.calls.some((call) => call.sql.includes("SET revoked_at = $2"))).toBe(true);
@@ -144,10 +162,10 @@ describe("PostgreSQL Developer Platform API-key repository", () => {
 
     expect(rotated.key.id).not.toBe(issued.key.id);
     await expect(
-      service.authorize({ token: issued.secret, requiredScope: "notices:read" }),
+      service.authorize({ token: issued.secret, requiredScope: "notices:read", tenantId: "tenant-a", workspaceId: "workspace-a" }),
     ).resolves.toMatchObject({ allowed: false });
     await expect(
-      service.authorize({ token: rotated.secret, requiredScope: "notices:read" }),
+      service.authorize({ token: rotated.secret, requiredScope: "notices:read", tenantId: "tenant-a", workspaceId: "workspace-a" }),
     ).resolves.toMatchObject({ allowed: true, keyId: rotated.key.id });
     expect(mock.calls.some((call) => call.sql.includes("clock_timestamp"))).toBe(true);
   });
@@ -162,6 +180,8 @@ describe("PostgreSQL Developer Platform API-key repository", () => {
     await expect(
       service.issue({
         environment: "sandbox",
+        tenantId: "tenant-a",
+        workspaceId: "workspace-a",
         scopes: ["notices:read"],
         actorId: adminId,
       }),
@@ -181,6 +201,8 @@ describe("PostgreSQL Developer Platform API-key repository", () => {
     await expect(
       service.issue({
         environment: "sandbox",
+        tenantId: "tenant-a",
+        workspaceId: "workspace-a",
         scopes: ["notices:read"],
         actorId: adminId,
       }),
