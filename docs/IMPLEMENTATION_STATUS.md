@@ -1,3 +1,17 @@
+> **Superseding parallel engineering checkpoint — 27 December 2026 (PRs #427 and #428 merged):**
+>
+> - **MAC Vercel allowlist hardening — PR [#427](https://github.com/helloinnovators5/ODEIQuant-/pull/427) merged** as `96864d53a5a6e1b30224c63cdb7f3d11ace4f5e9`. The worker now rejects sparse, accessor-backed, custom-property and duplicate project ID allowlists without invoking getters. Vite CI, Browser E2E, PostgreSQL migration tests and CodeQL all passed on the exact PR head.
+> - **Developer Platform quota-option hardening — PR [#428](https://github.com/helloinnovators5/ODEIQuant-/pull/428) merged** as `658659c7e60f4e9c3ef54c918e6aee1c0763af6b`. The deterministic fixed-window quota evaluator now requires own data properties and rejects inherited, accessor-backed, symbol and unknown option properties. Regression tests were added; all four exact-head checks passed.
+> - **PR [#426](https://github.com/helloinnovators5/ODEIQuant-/pull/426) merged** as `903ea499cd5c99f274a1346cf1bc6894c449b836`; exact-head Vite CI, Browser E2E and CodeQL passed. Its documentation correction is now on main.
+> - **PR #425 post-merge verification is complete:** Vite CI, Browser E2E, PostgreSQL migration tests and CodeQL all passed after merge.
+> - MAC remains partially operational: approved secret resolution, scheduled worker, actual production Vercel project binding, sync reconciliation and MAD operational health are outstanding. PR #427 only hardens project allowlist input.
+> - Developer Platform remains partially operational: durable shared usage counters, atomic concurrent enforcement, middleware, entitlements, analytics, portal, SDKs and full webhook management remain outstanding. PR #428 only hardens the pure quota evaluator input; durable metering and production enforcement remain outstanding.
+> - Global acceptance remains **24 OQ modules In Progress / 0 Verified built**. The canonical production target is `https://odeiquant.vercel.app`; authenticated production deployment is not verified. Live-money trading remains gated and profitability is not claimed.
+>
+> This checkpoint supersedes earlier status statements below where they conflict. It records repository/CI evidence, not full module acceptance.
+>
+> ---
+>
 > **Superseding parallel engineering checkpoint — 27 December 2026 (PR #425 merged):**
 >
 > - **Notice Board audience acknowledgement coverage — PR [#425](https://github.com/helloinnovators5/ODEIQuant-/pull/425) merged** as `e5daf530d861b4ba2155cecbd97d87e36248b114`. The acknowledgement summary now includes the distinct current active eligible-recipient denominator for the notice audience and a coverage percentage only when acknowledgement is required and the denominator is valid. The response labels the basis `current_active_membership`; it is not a publication-time historical snapshot. No individual recipient identities are returned.
