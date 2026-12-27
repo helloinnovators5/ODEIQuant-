@@ -146,10 +146,10 @@ describe("OQ-17 portfolio concentration", () => {
         throw new Error("untrusted portfolio options getter executed");
       },
     });
-    expect(() => valuePortfolio(unsafe)).toThrow(/own data properties/);
-    expect(() => describeExposure(unsafe)).toThrow(/own data properties/);
-    expect(() => attributePerformance(unsafe)).toThrow(/own data properties/);
-    expect(() => calculatePortfolioConcentration(unsafe)).toThrow(/own data properties/);
+    expect(() => valuePortfolio(unsafe)).toThrow(/symbols or accessors/);
+    expect(() => describeExposure(unsafe)).toThrow(/symbols or accessors/);
+    expect(() => attributePerformance(unsafe)).toThrow(/symbols or accessors/);
+    expect(() => calculatePortfolioConcentration(unsafe)).toThrow(/symbols or accessors/);
     expect(getterCalled).toBe(false);
 
     expect(() => valuePortfolio({ positions, pricesMinor, bypassValuation: true })).toThrow(
