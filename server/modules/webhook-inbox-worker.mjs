@@ -29,9 +29,7 @@ function readOwnDataRecord(value, label, allowedKeys) {
       throw new TypeError(`${label} must contain only supported own data properties.`);
     }
   }
-  return Object.fromEntries(
-    Object.entries(descriptors).map(([key, descriptor]) => [key, descriptor.value]),
-  );
+  return Object.fromEntries(Object.entries(descriptors).map(([key, descriptor]) => [key, descriptor.value]));
 }
 
 function readClaimField(claim, field) {
