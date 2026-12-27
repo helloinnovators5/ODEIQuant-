@@ -371,7 +371,7 @@ export function createPostgresNoticeBoardStore(pool) {
         open = true;
         await requireActiveAdmin(client, actor);
         const selected = await client.query(
-          `SELECT id, requires_acknowledgement FROM control_plane.notices
+          `SELECT id, requires_acknowledgement, audience FROM control_plane.notices
             WHERE id = $1 AND tenant_id = $2 AND workspace_id = $3 FOR SHARE`,
           [id, tenant, workspace],
         );
@@ -393,12 +393,65 @@ export function createPostgresNoticeBoardStore(pool) {
         if (!Number.isSafeInteger(acknowledgedCount) || acknowledgedCount < 0) {
           throw new Error("Notice acknowledgement count is outside the safe integer range.");
         }
+
+        // This denominator is a point-in-time count of currently active eligible
+        // workspace members, not a reconstruction of membership at publication time.
+        const audience = selected.rows[0].audience ?? { type: "all", ids: [] };
+        const audienceTypes = new Set(["all", "roles", "users", "workspaces"]);
+        if (
+          !audience ||
+          typeof audience !== "object" ||
+          Array.isArray(audience) ||
+          !audienceTypes.has(audience.type)
+        ) {
+          throw new Error("Notice audience is invalid for acknowledgement analytics.");
+        }
+        const audienceIds = audience.ids ?? [];
+        if (
+          !Array.isArray(audienceIds) ||
+          audienceIds.length > 1000 ||
+          (audience.type !== "all" &&
+            audienceIds.some(
+              (value) => typeof value !== "string" || value.length === 0 || value.length > 128,
+            ))
+        ) {
+          throw new Error("Notice audience identifiers are invalid for acknowledgement analytics.");
+        }
+        const recipients = await client.query(
+          `SELECT COUNT(DISTINCT membership.admin_user_id)::text AS audience_count
+             FROM control_plane.tenant_workspace_memberships AS membership
+             JOIN control_plane.admin_users AS member ON member.id = membership.admin_user_id
+            WHERE membership.tenant_id::text = $1
+              AND membership.workspace_id::text = $2
+              AND membership.state = 'active'
+              AND member.active = TRUE
+              AND (
+                $3 = 'all'
+                OR ($3 = 'roles' AND membership.role_key = ANY($4::text[]))
+                OR ($3 = 'users' AND membership.admin_user_id::text = ANY($4::text[]))
+                OR ($3 = 'workspaces' AND membership.workspace_id::text = ANY($4::text[]))
+              )`,
+          [tenant, workspace, audience.type, audienceIds],
+        );
+        const audienceCount = Number(recipients.rows[0]?.audience_count ?? "0");
+        if (!Number.isSafeInteger(audienceCount) || audienceCount < 0) {
+          throw new Error("Notice audience count is outside the safe integer range.");
+        }
+        const acknowledgementCoveragePercent =
+          selected.rows[0].requires_acknowledgement === true &&
+          audienceCount > 0 &&
+          acknowledgedCount <= audienceCount
+            ? Math.round((acknowledgedCount / audienceCount) * 10_000) / 100
+            : null;
         await client.query("COMMIT");
         open = false;
         return Object.freeze({
           found: true,
           requiresAcknowledgement: selected.rows[0].requires_acknowledgement === true,
           acknowledgedCount,
+          audienceCount,
+          acknowledgementCoveragePercent,
+          audienceCountBasis: "current_active_membership",
           firstAcknowledgedAt: row.first_acknowledged_at
             ? new Date(row.first_acknowledged_at).toISOString()
             : null,

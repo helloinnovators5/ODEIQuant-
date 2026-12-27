@@ -34,6 +34,7 @@ function mockPool({
   selectedNotice = noticeRow(),
   insertedReceipt = { acknowledged_at: createdAt },
   lifecycleTransitions = [],
+  audienceCount = 5,
 } = {}) {
   const calls = [];
   let released = false;
@@ -76,6 +77,9 @@ function mockPool({
             },
           ],
         };
+      }
+      if (sql.includes("COUNT(DISTINCT membership.admin_user_id)::text AS audience_count")) {
+        return { rows: [{ audience_count: String(audienceCount) }] };
       }
       if (sql.includes("FROM control_plane.notices")) return { rows: selectedNotice ? [selectedNotice] : [] };
       if (sql.includes("INSERT INTO control_plane.notice_acknowledgements")) {
@@ -253,15 +257,40 @@ describe("PostgreSQL Notice Board persistence", () => {
       found: true,
       requiresAcknowledgement: true,
       acknowledgedCount: 3,
+      audienceCount: 5,
+      acknowledgementCoveragePercent: 60,
+      audienceCountBasis: "current_active_membership",
       firstAcknowledgedAt: createdAt.toISOString(),
       lastAcknowledgedAt: new Date(createdAt.getTime() + 60_000).toISOString(),
     });
     const aggregate = mock.calls.find((call) => call.sql.includes("COUNT(*)::text AS acknowledged_count"));
     expect(aggregate.values).toEqual([noticeId, tenantId, workspaceId]);
     expect(aggregate.sql).toContain("notice_id = $1 AND tenant_id = $2 AND workspace_id = $3");
+    const audienceQuery = mock.calls.find((call) =>
+      call.sql.includes("COUNT(DISTINCT membership.admin_user_id)::text AS audience_count"),
+    );
+    expect(audienceQuery.values).toEqual([tenantId, workspaceId, "all", []]);
+    expect(audienceQuery.sql).toContain("membership.state = 'active'");
+    expect(audienceQuery.sql).toContain("member.active = TRUE");
     expect(mock.calls.some((call) => call.sql.includes("FROM control_plane.admin_users"))).toBe(true);
     expect(mock.calls.at(-1).sql).toBe("COMMIT");
     expect(mock.wasReleased()).toBe(true);
+  });
+
+  it("returns no coverage percentage when the current audience denominator is zero or smaller than historical receipts", async () => {
+    for (const audienceCount of [0, 2]) {
+      const mock = mockPool({ audienceCount });
+      const store = createPostgresNoticeBoardStore(mock.pool);
+      const result = await store.getAcknowledgementSummary({
+        noticeId,
+        tenantId,
+        workspaceId,
+        actorId: adminId,
+      });
+      expect(result.audienceCount).toBe(audienceCount);
+      expect(result.acknowledgementCoveragePercent).toBeNull();
+      expect(result.audienceCountBasis).toBe("current_active_membership");
+    }
   });
 
   it("does not query acknowledgement analytics for an inactive administrator", async () => {
