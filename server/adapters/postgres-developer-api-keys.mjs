@@ -199,7 +199,7 @@ export function createPostgresDeveloperApiKeyRepository(pool) {
       const id = requireUuid(keyId, "keyId");
       try {
         const result = await pool.query(
-          `SELECT id, prefix, token_hash, environment, scopes, created_by,
+          `SELECT id, prefix, token_hash, environment, tenant_id, workspace_id, scopes, created_by,
                   created_at, expires_at, revoked_at
              FROM control_plane.developer_api_keys
             WHERE id = $1`,
