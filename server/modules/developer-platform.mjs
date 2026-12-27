@@ -244,11 +244,7 @@ export function evaluateApiQuota(options = {}) {
   const allowedKeys = new Set(["used", "limit", "windowStartMs", "windowDurationMs", "nowMs"]);
   for (const key of Reflect.ownKeys(descriptors)) {
     const descriptor = descriptors[key];
-    if (
-      typeof key !== "string" ||
-      !allowedKeys.has(key) ||
-      !Object.hasOwn(descriptor, "value")
-    ) {
+    if (typeof key !== "string" || !allowedKeys.has(key) || !Object.hasOwn(descriptor, "value")) {
       throw new TypeError("Quota options must contain only supported own data properties.");
     }
   }
