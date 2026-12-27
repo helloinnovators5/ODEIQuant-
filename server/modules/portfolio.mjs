@@ -5,10 +5,49 @@
  */
 const INSTRUMENT = /^[A-Z0-9.:-]{2,32}$/;
 
-function requirePosition(position) {
-  if (!position || typeof position !== "object" || Array.isArray(position)) {
-    throw new TypeError("Every position must be an object.");
+function plainDataObject(value, label) {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    Object.getPrototypeOf(value) !== Object.prototype
+  ) {
+    throw new TypeError(`${label} must be a plain data object.`);
   }
+  for (const key of Reflect.ownKeys(value)) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, key);
+    if (typeof key !== "string" || !descriptor || !Object.hasOwn(descriptor, "value")) {
+      throw new TypeError(`${label} cannot contain symbols or accessors.`);
+    }
+  }
+  return value;
+}
+
+function denseDataArray(value, label, maximum = 500) {
+  if (!Array.isArray(value) || value.length < 1 || value.length > maximum) {
+    throw new RangeError(`${label} must contain between 1 and ${maximum} entries.`);
+  }
+  const keys = Reflect.ownKeys(value);
+  if (
+    keys.length !== value.length + 1 ||
+    keys.some(
+      (key) =>
+        typeof key !== "string" ||
+        (key !== "length" &&
+          (!Number.isSafeInteger(Number(key)) ||
+            Number(key) < 0 ||
+            Number(key) >= value.length ||
+            String(Number(key)) !== key ||
+            !Object.hasOwn(Object.getOwnPropertyDescriptor(value, key) ?? {}, "value"))),
+    )
+  ) {
+    throw new TypeError(`${label} must be a dense data array without accessors or custom properties.`);
+  }
+  return value;
+}
+
+function requirePosition(position) {
+  plainDataObject(position, "Every position");
   if (typeof position.instrument !== "string" || !INSTRUMENT.test(position.instrument)) {
     throw new TypeError("Every position requires an upper-case market symbol.");
   }
@@ -35,7 +74,8 @@ function safeMultiply(left, right, label) {
 }
 
 function priceFor(instrument, pricesMinor) {
-  const price = pricesMinor[instrument];
+  const descriptor = Object.getOwnPropertyDescriptor(pricesMinor, instrument);
+  const price = descriptor && Object.hasOwn(descriptor, "value") ? descriptor.value : undefined;
   if (!Number.isSafeInteger(price) || price <= 0) {
     throw new RangeError(`A positive integer price is required for ${instrument}.`);
   }
@@ -43,11 +83,14 @@ function priceFor(instrument, pricesMinor) {
 }
 
 function requirePositions(positions) {
-  if (!Array.isArray(positions) || positions.length === 0) {
-    throw new TypeError("At least one position is required.");
-  }
+  denseDataArray(positions, "Portfolio positions");
   const seen = new Set();
-  for (const position of positions) {
+  for (let index = 0; index < positions.length; index += 1) {
+    const descriptor = Object.getOwnPropertyDescriptor(positions, String(index));
+    if (!descriptor || !Object.hasOwn(descriptor, "value")) {
+      throw new TypeError("Portfolio positions cannot contain sparse entries or accessors.");
+    }
+    const position = descriptor.value;
     requirePosition(position);
     if (seen.has(position.instrument)) {
       throw new RangeError(`Duplicate position for ${position.instrument}.`);
@@ -60,9 +103,7 @@ function requirePositions(positions) {
 /** Market value, cost basis and unrealised P&L for the whole book. */
 export function valuePortfolio({ positions, pricesMinor, cashMinor = 0 } = {}) {
   requirePositions(positions);
-  if (!pricesMinor || typeof pricesMinor !== "object" || Array.isArray(pricesMinor)) {
-    throw new TypeError("A price table is required.");
-  }
+  plainDataObject(pricesMinor, "A price table");
   if (!Number.isSafeInteger(cashMinor)) throw new RangeError("cashMinor must be an integer.");
 
   let marketValueMinor = 0;
@@ -130,9 +171,7 @@ export function describeExposure({ positions, pricesMinor } = {}) {
 /** Per-instrument contribution to the change in market value, in basis points. */
 export function attributePerformance({ positions, pricesMinor, previousPricesMinor } = {}) {
   requirePositions(positions);
-  if (!previousPricesMinor || typeof previousPricesMinor !== "object") {
-    throw new TypeError("A previous price table is required.");
-  }
+  plainDataObject(previousPricesMinor, "A previous price table");
   const contributions = positions.map((position) => {
     const priceChangeMinor = safeInteger(
       priceFor(position.instrument, pricesMinor) - priceFor(position.instrument, previousPricesMinor),
