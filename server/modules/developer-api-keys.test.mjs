@@ -3,11 +3,14 @@ import { createDeveloperApiKeyService } from "./developer-api-keys.mjs";
 
 function createMemoryRepository() {
   const records = new Map();
+  const auditEvents = [];
   let sequence = 0;
   return {
     records,
-    async create(record) {
+    auditEvents,
+    async create(record, auditEvent) {
       const saved = { ...record, id: `key-${++sequence}` };
+      auditEvents.push(auditEvent);
       records.set(saved.id, saved);
       return saved;
     },
@@ -17,18 +20,20 @@ function createMemoryRepository() {
     async findById(id) {
       return records.get(id) ?? null;
     },
-    async revoke({ keyId, revokedAt }) {
+    async revoke({ keyId, revokedAt, auditEvent }) {
       const record = records.get(keyId);
       if (!record || record.revokedAt) return { revoked: false };
       record.revokedAt = revokedAt;
+      auditEvents.push(auditEvent);
       return { revoked: true };
     },
-    async rotate({ oldKeyId, replacement }) {
+    async rotate({ oldKeyId, replacement, auditEvent }) {
       const current = records.get(oldKeyId);
       if (!current || current.revokedAt) throw new Error("key is not active");
       current.revokedAt = new Date().toISOString();
       const saved = { ...replacement, id: `key-${++sequence}` };
       records.set(saved.id, saved);
+      auditEvents.push(auditEvent);
       return saved;
     },
   };
@@ -84,12 +89,7 @@ describe("developer API key lifecycle", () => {
 
   it("revokes credentials immediately and emits audit events", async () => {
     const repository = createMemoryRepository();
-    const events = [];
-    const service = createDeveloperApiKeyService({
-      repository,
-      allowedScopes,
-      audit: async (event) => events.push(event),
-    });
+    const service = createDeveloperApiKeyService({ repository, allowedScopes });
     const issued = await service.issue({
       environment: "production",
       scopes: ["orders:read"],
@@ -103,7 +103,7 @@ describe("developer API key lifecycle", () => {
       token: issued.secret,
       requiredScope: "orders:read",
     })).allowed).toBe(false);
-    expect(events.map((event) => event.action)).toEqual([
+    expect(repository.auditEvents.map((event) => event.action)).toEqual([
       "developer_api_key.created",
       "developer_api_key.revoked",
     ]);
