@@ -263,5 +263,67 @@ export function createPostgresWooCommerceStoreRegistry(pool, { allowedHosts = []
         client?.release();
       }
     },
+
+    async rotateSecretReferences({
+      storeId,
+      tenantId,
+      workspaceId,
+      actorId,
+      consumerKeyReference,
+      consumerSecretReference,
+      webhookSecretReference,
+    } = {}) {
+      const id = requiredUuid(storeId, "storeId");
+      const tenant = requiredScope(tenantId, "tenantId");
+      const workspace = requiredScope(workspaceId, "workspaceId");
+      const actor = requiredUuid(actorId, "actorId");
+      const keyRef = requiredSecretReference(consumerKeyReference, "consumerKeyReference");
+      const secretRef = requiredSecretReference(consumerSecretReference, "consumerSecretReference");
+      const webhookRef = requiredSecretReference(webhookSecretReference, "webhookSecretReference");
+      let client;
+      let open = false;
+      try {
+        client = await pool.connect();
+        await client.query("BEGIN");
+        open = true;
+        await requireActiveAdmin(client, actor);
+        const updated = await client.query(
+          `UPDATE control_plane.woocommerce_stores
+              SET consumer_key_reference = $4,
+                  consumer_secret_reference = $5,
+                  webhook_secret_reference = $6,
+                  updated_at = clock_timestamp()
+            WHERE id = $1 AND tenant_id = $2 AND workspace_id = $3
+            RETURNING id, tenant_id, workspace_id, store_url, consumer_key_reference,
+                      consumer_secret_reference, webhook_secret_reference, status,
+                      created_by, created_at, updated_at`,
+          [id, tenant, workspace, keyRef, secretRef, webhookRef],
+        );
+        if (!updated.rows[0]) {
+          await client.query("COMMIT");
+          open = false;
+          return null;
+        }
+        await insertPostgresAuditEvent(
+          client,
+          auditEvent({
+            actorId: actor,
+            action: "woocommerce.store.secret_references_rotated",
+            storeId: id,
+            tenantId: tenant,
+            workspaceId: workspace,
+            metadata: { consumerKey: true, consumerSecret: true, webhookSecret: true },
+          }),
+        );
+        await client.query("COMMIT");
+        open = false;
+        return mapRow(updated.rows[0]);
+      } catch {
+        await rollbackQuietly(client, open);
+        throw new Error("WooCommerce store secret references could not be rotated.");
+      } finally {
+        client?.release();
+      }
+    },
   });
 }
