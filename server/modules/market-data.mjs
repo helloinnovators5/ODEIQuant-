@@ -110,7 +110,13 @@ export function normalizeOhlcvBar(input) {
 }
 
 /** Reject stale, future-dated and malformed observations fail-closed. */
-export function assessMarketDataFreshness({ bar, now = new Date(), maxAgeMs } = {}) {
+export function assessMarketDataFreshness(input = {}) {
+  assertPlainDataRecord(input, "Market-data freshness options");
+  const allowedOptions = new Set(["bar", "now", "maxAgeMs"]);
+  if (Reflect.ownKeys(input).some((key) => typeof key !== "string" || !allowedOptions.has(key))) {
+    throw new TypeError("Market-data freshness options contain unsupported fields.");
+  }
+  const { bar, now = new Date(), maxAgeMs } = input;
   assertPlainDataRecord(bar, "Normalized market-data bar");
   assertPlainDataRecord(bar.provenance, "Market-data provenance");
   if (
