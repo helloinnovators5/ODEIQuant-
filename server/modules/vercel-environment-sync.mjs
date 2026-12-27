@@ -84,11 +84,7 @@ function normalizeProjectAllowlist(value) {
   const keys = Reflect.ownKeys(value);
   if (
     keys.length !== value.length + 1 ||
-    keys.some(
-      (key) =>
-        typeof key !== "string" ||
-        (key !== "length" && !/^(0|[1-9][0-9]*)$/.test(key)),
-    )
+    keys.some((key) => typeof key !== "string" || (key !== "length" && !/^(0|[1-9][0-9]*)$/.test(key)))
   ) {
     throw new TypeError("Vercel project allowlist must be a dense array without custom properties.");
   }
