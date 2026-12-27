@@ -132,9 +132,7 @@ describe("OQ-14 paper trading", () => {
         return 20;
       },
     });
-    expect(() => valueVirtualPortfolio({ portfolio: filled, pricesMinor: prices })).toThrow(
-      /price for AAPL/,
-    );
+    expect(() => valueVirtualPortfolio({ portfolio: filled, pricesMinor: prices })).toThrow(/price for AAPL/);
     expect(getterCalled).toBe(false);
   });
 
