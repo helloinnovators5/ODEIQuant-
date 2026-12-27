@@ -194,7 +194,7 @@ export function createDeveloperApiKeyService({ repository, allowedScopes, clock 
         return Object.freeze({ allowed: false, reason: "invalid_environment" });
       }
       const record = await repository.findByPrefix(prefix);
-      if (!record || record.revokedAt) {
+      if (!record || record.revokedAt || !safeDigestEqual(digest(token), record.tokenHash)) {
         return Object.freeze({ allowed: false, reason: "invalid_credential" });
       }
       if (environment !== undefined && record.environment !== environment) {
@@ -214,9 +214,6 @@ export function createDeveloperApiKeyService({ repository, allowedScopes, clock 
       }
       if (typeof requiredScope !== "string" || !record.scopes.includes(requiredScope)) {
         return Object.freeze({ allowed: false, reason: "scope_missing" });
-      }
-      if (!safeDigestEqual(digest(token), record.tokenHash)) {
-        return Object.freeze({ allowed: false, reason: "invalid_credential" });
       }
       return Object.freeze({
         allowed: true,
