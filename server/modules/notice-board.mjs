@@ -2,8 +2,14 @@ const STATUSES = new Set(["draft", "scheduled", "published", "expired", "archive
 const AUDIENCE_TYPES = new Set(["all", "roles", "users", "workspaces"]);
 
 function requiredString(value, name, maxLength) {
-  if (typeof value !== "string" || value.trim().length === 0 || value.length > maxLength) {
-    throw new TypeError(`${name} must be a non-empty string of at most ${maxLength} characters.`);
+  if (
+    typeof value !== "string" ||
+    value.trim().length === 0 ||
+    value.length > maxLength
+  ) {
+    throw new TypeError(
+      `${name} must be a non-empty string of at most ${maxLength} characters.`,
+    );
   }
   return value.trim();
 }
@@ -11,12 +17,18 @@ function requiredString(value, name, maxLength) {
 function parseDate(value, name) {
   if (value == null) return null;
   const date = new Date(value);
-  if (!Number.isFinite(date.getTime())) throw new TypeError(`${name} must be a valid date.`);
+  if (!Number.isFinite(date.getTime())) {
+    throw new TypeError(`${name} must be a valid date.`);
+  }
   return date.toISOString();
 }
 
 function uniqueStrings(values, name, maxItems = 1000) {
-  if (!Array.isArray(values) || values.length > maxItems) throw new TypeError(`${name} must be an array of at most ${maxItems} items.`);
+  if (!Array.isArray(values) || values.length > maxItems) {
+    throw new TypeError(
+      `${name} must be an array of at most ${maxItems} items.`,
+    );
+  }
   const normalized = values.map((value) => requiredString(value, name, 128));
   return Object.freeze([...new Set(normalized)]);
 }
@@ -31,23 +43,47 @@ export function createNoticeDraft(input = {}) {
   const title = requiredString(input.title, "title", 180);
   const body = requiredString(input.body, "body", 20_000);
   const audience = input.audience ?? { type: "all" };
-  if (!audience || !AUDIENCE_TYPES.has(audience.type)) throw new TypeError("audience.type is unsupported.");
-  const ids = audience.type === "roles" || audience.type === "users" || audience.type === "workspaces"
+
+  if (!audience || !AUDIENCE_TYPES.has(audience.type)) {
+    throw new TypeError("audience.type is unsupported.");
+  }
+
+  const isTargetedAudience = ["roles", "users", "workspaces"].includes(
+    audience.type,
+  );
+  const ids = isTargetedAudience
     ? uniqueStrings(audience.ids, "audience.ids")
     : Object.freeze([]);
-  if (audience.type !== "all" && ids.length === 0) throw new TypeError("Targeted audiences require at least one id.");
+
+  if (audience.type !== "all" && ids.length === 0) {
+    throw new TypeError("Targeted audiences require at least one id.");
+  }
+
   const publishAt = parseDate(input.publishAt, "publishAt");
   const expiresAt = parseDate(input.expiresAt, "expiresAt");
+
   if (publishAt && expiresAt && new Date(expiresAt) <= new Date(publishAt)) {
     throw new RangeError("expiresAt must be later than publishAt.");
   }
-  const status = publishAt && new Date(publishAt) > new Date(input.now ?? Date.now()) ? "scheduled" : "draft";
+
+  const status =
+    publishAt && new Date(publishAt) > new Date(input.now ?? Date.now())
+      ? "scheduled"
+      : "draft";
+
   return Object.freeze({
-    tenantId, workspaceId, title, body,
+    tenantId,
+    workspaceId,
+    title,
+    body,
     summary: typeof input.summary === "string" ? input.summary.slice(0, 500) : "",
-    category: typeof input.category === "string" ? input.category.slice(0, 64) : "general",
+    category:
+      typeof input.category === "string"
+        ? input.category.slice(0, 64)
+        : "general",
     audience: Object.freeze({ type: audience.type, ids }),
-    publishAt, expiresAt,
+    publishAt,
+    expiresAt,
     pinned: input.pinned === true,
     requiresAcknowledgement: input.requiresAcknowledgement === true,
     status,
@@ -57,29 +93,64 @@ export function createNoticeDraft(input = {}) {
 
 /** Resolve lifecycle status at a supplied clock instant without mutating stored data. */
 export function resolveNoticeStatus(notice, now = Date.now()) {
-  if (!notice || !STATUSES.has(notice.status)) throw new TypeError("A notice with a valid status is required.");
+  if (!notice || !STATUSES.has(notice.status)) {
+    throw new TypeError("A notice with a valid status is required.");
+  }
+
   const instant = new Date(now).getTime();
-  if (!Number.isFinite(instant)) throw new TypeError("now must be a valid date or timestamp.");
-  if (notice.status === "archived" || notice.status === "draft") return notice.status;
-  if (notice.expiresAt && instant >= new Date(notice.expiresAt).getTime()) return "expired";
-  if (notice.publishAt && instant < new Date(notice.publishAt).getTime()) return "scheduled";
+  if (!Number.isFinite(instant)) {
+    throw new TypeError("now must be a valid date or timestamp.");
+  }
+
+  if (notice.status === "archived" || notice.status === "draft") {
+    return notice.status;
+  }
+  if (notice.expiresAt && instant >= new Date(notice.expiresAt).getTime()) {
+    return "expired";
+  }
+  if (notice.publishAt && instant < new Date(notice.publishAt).getTime()) {
+    return "scheduled";
+  }
   return "published";
 }
 
 /** Audience matching is explicit and fail-closed for missing membership context. */
 export function canViewNotice(notice, viewer, now = Date.now()) {
-  if (!notice || !viewer || resolveNoticeStatus(notice, now) !== "published") return false;
-  if (notice.tenantId !== viewer.tenantId || notice.workspaceId !== viewer.workspaceId) return false;
+  if (!notice || !viewer || resolveNoticeStatus(notice, now) !== "published") {
+    return false;
+  }
+  if (
+    notice.tenantId !== viewer.tenantId ||
+    notice.workspaceId !== viewer.workspaceId
+  ) {
+    return false;
+  }
+
   const audience = notice.audience ?? { type: "all", ids: [] };
   if (audience.type === "all") return true;
-  if (audience.type === "roles") return Array.isArray(viewer.roles) && viewer.roles.some((role) => audience.ids.includes(role));
-  if (audience.type === "users") return audience.ids.includes(viewer.userId);
-  if (audience.type === "workspaces") return audience.ids.includes(viewer.workspaceId);
+  if (audience.type === "roles") {
+    return (
+      Array.isArray(viewer.roles) &&
+      viewer.roles.some((role) => audience.ids.includes(role))
+    );
+  }
+  if (audience.type === "users") {
+    return audience.ids.includes(viewer.userId);
+  }
+  if (audience.type === "workspaces") {
+    return audience.ids.includes(viewer.workspaceId);
+  }
   return false;
 }
 
 /** Stable acknowledgement identity allows idempotent read receipts. */
-export function createNoticeAcknowledgement({ noticeId, tenantId, workspaceId, userId, acknowledgedAt = new Date().toISOString() } = {}) {
+export function createNoticeAcknowledgement({
+  noticeId,
+  tenantId,
+  workspaceId,
+  userId,
+  acknowledgedAt = new Date().toISOString(),
+} = {}) {
   return Object.freeze({
     noticeId: requiredString(noticeId, "noticeId", 128),
     tenantId: requiredString(tenantId, "tenantId", 128),
@@ -91,7 +162,15 @@ export function createNoticeAcknowledgement({ noticeId, tenantId, workspaceId, u
 
 /** Deterministic ordering: pinned first, then newest publication time. */
 export function sortNoticesForFeed(notices = []) {
-  if (!Array.isArray(notices)) throw new TypeError("notices must be an array.");
-  return [...notices].sort((a, b) => Number(b.pinned === true) - Number(a.pinned === true)
-    || new Date(b.publishAt ?? b.createdAt ?? 0).getTime() - new Date(a.publishAt ?? a.createdAt ?? 0).getTime());
+  if (!Array.isArray(notices)) {
+    throw new TypeError("notices must be an array.");
+  }
+
+  return [...notices].sort(
+    (a, b) =>
+      Number(b.pinned === true) -
+        Number(a.pinned === true) +
+      new Date(b.publishAt ?? b.createdAt ?? 0).getTime() -
+        new Date(a.publishAt ?? a.createdAt ?? 0).getTime(),
+  );
 }
