@@ -193,10 +193,7 @@ function priorExtreme(candles, index, lookback, field, direction) {
 function paramsFor(strategyId, supplied) {
   const defaults = DEFAULTS[strategyId];
   const allowedKeys = new Set(Object.keys(defaults));
-  const suppliedParams =
-    supplied === undefined
-      ? {}
-      : readOwnDataRecord(supplied, "params", allowedKeys);
+  const suppliedParams = supplied === undefined ? {} : readOwnDataRecord(supplied, "params", allowedKeys);
   const params = { ...defaults, ...suppliedParams };
   if (strategyId === "sma_crossover") {
     positiveInteger(params.fastPeriod, "fastPeriod");
