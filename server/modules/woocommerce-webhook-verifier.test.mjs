@@ -1,0 +1,104 @@
+import { createHmac, randomUUID } from "node:crypto";
+import { describe, expect, it } from "vitest";
+import { createWooCommerceWebhookVerifier } from "./woocommerce-webhook-verifier.mjs";
+
+const secret = "odei-woocommerce-webhook-test-secret-which-is-long-enough";
+const source = "https://shop.example.com";
+const deliveryId = "f6a5c4d3-1234-4abc-8def-1234567890ab";
+
+function request(body = Buffer.from('{"id":42,"status":"processing"}'), overrides = {}) {
+  const signature = createHmac("sha256", secret).update(body).digest("base64");
+  return {
+    headers: {
+      "X-WC-Webhook-Signature": signature,
+      "X-WC-Webhook-Delivery-ID": deliveryId,
+      "X-WC-Webhook-Topic": "order.updated",
+      "X-WC-Webhook-Resource": "order",
+      "X-WC-Webhook-Event": "updated",
+      "X-WC-Webhook-Source": source,
+      ...overrides,
+    },
+    rawBody: body,
+  };
+}
+
+describe("WooCommerce webhook verifier", () => {
+  it("verifies the exact raw bytes and returns a durable-inbox envelope", async () => {
+    const verifier = createWooCommerceWebhookVerifier({ secret, expectedSource: source });
+    const input = request();
+    await expect(verifier.verifyRequest(input)).resolves.toEqual({
+      verified: true,
+      eventId: deliveryId,
+      payload: {
+        schemaVersion: 1,
+        provider: "woocommerce",
+        deliveryId,
+        topic: "order.updated",
+        resource: "order",
+        event: "updated",
+        source,
+        data: { id: 42, status: "processing" },
+      },
+    });
+  });
+
+  it("rejects modified bodies and malformed signatures", async () => {
+    const verifier = createWooCommerceWebhookVerifier({ secret });
+    const valid = request();
+    await expect(
+      verifier.verifyRequest({ ...valid, rawBody: Buffer.from('{"id":43,"status":"processing"}') }),
+    ).resolves.toEqual({ verified: false });
+    await expect(
+      verifier.verifyRequest({
+        ...valid,
+        headers: { ...valid.headers, "X-WC-Webhook-Signature": "not-base64" },
+      }),
+    ).resolves.toEqual({ verified: false });
+  });
+
+  it("binds the signed delivery to the configured store source", async () => {
+    const verifier = createWooCommerceWebhookVerifier({ secret, expectedSource: source });
+    await expect(
+      verifier.verifyRequest(request(undefined, { "X-WC-Webhook-Source": "https://attacker.example" })),
+    ).resolves.toEqual({ verified: false });
+    await expect(
+      verifier.verifyRequest(request(undefined, { "X-WC-Webhook-Source": "http://shop.example.com" })),
+    ).resolves.toEqual({ verified: false });
+  });
+
+  it("rejects malformed metadata, non-object JSON and oversized payloads", async () => {
+    const verifier = createWooCommerceWebhookVerifier({ secret });
+    const malformed = request(undefined, { "X-WC-Webhook-Delivery-ID": "not-a-uuid" });
+    await expect(verifier.verifyRequest(malformed)).resolves.toEqual({ verified: false });
+
+    const arrayBody = Buffer.from("[]");
+    await expect(verifier.verifyRequest(request(arrayBody))).resolves.toEqual({ verified: false });
+
+    const oversized = Buffer.alloc(256 * 1024 + 1, 0x20);
+    await expect(verifier.verifyRequest(request(oversized))).resolves.toEqual({ verified: false });
+  });
+
+  it("normalizes delivery identity and supports Node's lowercase header names", async () => {
+    const verifier = createWooCommerceWebhookVerifier({ secret });
+    const body = Buffer.from('{"id":7}');
+    const input = request(body, {
+      "X-WC-Webhook-Delivery-ID": randomUUID().toUpperCase(),
+    });
+    const headers = Object.fromEntries(
+      Object.entries(input.headers).map(([key, value]) => [key.toLowerCase(), value]),
+    );
+    const result = await verifier.verifyRequest({ headers, rawBody: body });
+    expect(result.verified).toBe(true);
+    expect(result.eventId).toBe(input.headers["X-WC-Webhook-Delivery-ID"].toLowerCase());
+  });
+
+  it("requires a strong secret and canonical HTTPS source configuration", () => {
+    expect(() => createWooCommerceWebhookVerifier({ secret: "short" })).toThrow(/secret/);
+    expect(() => createWooCommerceWebhookVerifier({ secret, expectedSource: "http://shop.example.com" })).toThrow(
+      /HTTPS/,
+    );
+    expect(() =>
+      createWooCommerceWebhookVerifier({ secret, expectedSource: "https://user:pass@shop.example.com" }),
+    ).toThrow(/HTTPS/);
+  });
+});
