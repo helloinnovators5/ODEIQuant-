@@ -52,10 +52,14 @@ export function authorizeApiKey({ key, requiredScope, requiredTenantId, nowMs = 
   const scopeKeys = Reflect.ownKeys(record.scopes);
   if (
     scopeKeys.length !== record.scopes.length + 1 ||
-    scopeKeys.some((field) => typeof field !== "string" ||
-      (field !== "length" && (!/^(0|[1-9][0-9]*)$/.test(field) ||
-        Number(field) >= record.scopes.length ||
-        !Object.hasOwn(Object.getOwnPropertyDescriptor(record.scopes, field) ?? {}, "value"))))
+    scopeKeys.some(
+      (field) =>
+        typeof field !== "string" ||
+        (field !== "length" &&
+          (!/^(0|[1-9][0-9]*)$/.test(field) ||
+            Number(field) >= record.scopes.length ||
+            !Object.hasOwn(Object.getOwnPropertyDescriptor(record.scopes, field) ?? {}, "value"))),
+    )
   ) {
     throw new TypeError("key.scopes must be dense and contain only data properties.");
   }
@@ -76,7 +80,10 @@ export function authorizeApiKey({ key, requiredScope, requiredTenantId, nowMs = 
   ) {
     throw new TypeError("requiredTenantId must be a bounded tenant identifier.");
   }
-  if (record.expiresAtMs !== undefined && (!Number.isSafeInteger(record.expiresAtMs) || record.expiresAtMs <= 0)) {
+  if (
+    record.expiresAtMs !== undefined &&
+    (!Number.isSafeInteger(record.expiresAtMs) || record.expiresAtMs <= 0)
+  ) {
     throw new RangeError("key.expiresAtMs must be a positive integer timestamp.");
   }
   if (
