@@ -403,7 +403,7 @@ export function createPostgresNoticeBoardStore(pool) {
           typeof audience !== "object" ||
           Array.isArray(audience) ||
           !audienceTypes.has(audience.type)
-        )
+        ) {
           throw new Error("Notice audience is invalid for acknowledgement analytics.");
         }
         const audienceIds = audience.ids ?? [];
