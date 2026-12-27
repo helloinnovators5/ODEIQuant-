@@ -244,6 +244,55 @@ describe("administrative HTTP foundation", () => {
     expect(getNotificationInbox).toHaveBeenCalledOnce();
   });
 
+  it("marks only the authenticated user's Notice Board notification as read with CSRF protection", async () => {
+    const principal = {
+      subject: "oidc|notice-admin",
+      adminUserId: "00000000-0000-4000-8000-000000000061",
+      tenantId: "00000000-0000-4000-8000-000000000062",
+      workspaceId: "00000000-0000-4000-8000-000000000063",
+    };
+    const context = createCoreRequestContext({
+      principal,
+      membership: {
+        membershipId: "00000000-0000-4000-8000-000000000064",
+        adminUserId: principal.adminUserId,
+        tenantId: principal.tenantId,
+        workspaceId: principal.workspaceId,
+        role: "workspace_admin",
+      },
+    });
+    const markNotificationRead = vi.fn(async (scope) => {
+      expect(scope).toEqual({
+        notificationId: "00000000-0000-4000-8000-000000000075",
+        tenantId: principal.tenantId,
+        workspaceId: principal.workspaceId,
+        userId: principal.adminUserId,
+      });
+      return { markedRead: true, readAt: "2026-12-27T00:00:00.000Z" };
+    });
+    const verifyMutationCsrf = vi.fn(async () => true);
+    await start({
+      authenticate: async (request) => {
+        request.coreContext = context;
+        return principal;
+      },
+      authorize: async (_principal, permission) => permission === "admin:notice:read",
+      sessionSecurity: { verifyMutationCsrf },
+      noticeBoardStore: { markNotificationRead },
+    });
+
+    const response = await fetch(
+      `${baseUrl}/v1/admin/notice-notifications/00000000-0000-4000-8000-000000000075/read`,
+      { method: "POST" },
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      item: { markedRead: true, readAt: "2026-12-27T00:00:00.000Z" },
+    });
+    expect(verifyMutationCsrf).toHaveBeenCalledOnce();
+    expect(markNotificationRead).toHaveBeenCalledOnce();
+  });
+
   it("rejects invalid Notice Board notification limits before querying persistence", async () => {
     const principal = {
       subject: "oidc|notice-admin",

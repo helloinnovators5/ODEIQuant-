@@ -307,6 +307,29 @@ export function createPostgresNoticeBoardStore(pool) {
       }
     },
 
+    async markNotificationRead({ notificationId, tenantId, workspaceId, userId } = {}) {
+      const id = requiredUuid(notificationId, "notificationId");
+      const tenant = requiredScope(tenantId, "tenantId");
+      const workspace = requiredScope(workspaceId, "workspaceId");
+      const user = requiredUuid(userId, "userId");
+      const result = await pool.query(
+        `UPDATE control_plane.notice_user_notifications
+            SET read_at = COALESCE(read_at, clock_timestamp())
+          WHERE id = $1
+            AND tenant_id = $2
+            AND workspace_id = $3
+            AND recipient_user_id = $4
+          RETURNING id, read_at`,
+        [id, tenant, workspace, user],
+      );
+      const row = result.rows[0];
+      return Object.freeze({
+        markedRead: Boolean(row),
+        notificationId: row?.id ?? id,
+        readAt: row?.read_at ? new Date(row.read_at).toISOString() : null,
+      });
+    },
+
     async getNotificationInbox({ tenantId, workspaceId, userId, limit = 50 } = {}) {
       const tenant = requiredScope(tenantId, "tenantId");
       const workspace = requiredScope(workspaceId, "workspaceId");

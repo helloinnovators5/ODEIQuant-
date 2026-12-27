@@ -33,6 +33,8 @@ const DEMO_DATA_OPERATIONS_PATH = "/v1/admin/demo-data/operations";
 const CHANGE_REQUESTS_PATH = "/v1/admin/change-requests";
 const NOTICE_BOARD_PATH = "/v1/admin/notices";
 const NOTICE_NOTIFICATIONS_PATH = "/v1/admin/notice-notifications";
+const NOTICE_NOTIFICATION_MUTATION_PATH =
+  /^\/v1\/admin\/notice-notifications\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/read$/i;
 const NOTICE_BOARD_MUTATION_PATH =
   /^\/v1\/admin\/notices(?:\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/(publish|archive|acknowledgement))?$/i;
 const NOTICE_BOARD_ACK_SUMMARY_PATH =
@@ -2062,12 +2064,14 @@ export function createAdminServer({
     const developerKeyMutationMatch = DEVELOPER_API_KEYS_MUTATION_PATH.exec(pathname);
     const noticeMutationMatch = NOTICE_BOARD_MUTATION_PATH.exec(pathname);
     const noticeAcknowledgementSummaryMatch = NOTICE_BOARD_ACK_SUMMARY_PATH.exec(pathname);
+    const noticeNotificationMutationMatch = NOTICE_NOTIFICATION_MUTATION_PATH.exec(pathname);
     const woocommerceStoreMutationMatch = WOOCOMMERCE_STORE_MUTATION_PATH.exec(pathname);
     if (
       !ADMIN_PATHS.has(pathname) &&
       !developerKeyMutationMatch &&
       !noticeMutationMatch &&
       !noticeAcknowledgementSummaryMatch &&
+      !noticeNotificationMutationMatch &&
       !woocommerceStoreMutationMatch
     ) {
       sendJson(
@@ -2084,6 +2088,7 @@ export function createAdminServer({
       POST_ADMIN_PATHS.has(pathname) ||
       Boolean(developerKeyMutationMatch) ||
       Boolean(noticeMutationMatch) ||
+      Boolean(noticeNotificationMutationMatch) ||
       Boolean(woocommerceStoreMutationMatch)
         ? "POST"
         : "GET";
@@ -2232,7 +2237,7 @@ export function createAdminServer({
                   ? "admin:demo-data:manage"
                   : pathname === CHANGE_REQUESTS_PATH
                     ? "admin:change_request:read"
-                    : pathname === NOTICE_NOTIFICATIONS_PATH
+                    : pathname === NOTICE_NOTIFICATIONS_PATH || noticeNotificationMutationMatch
                       ? "admin:notice:read"
                       : pathname === DEVELOPER_API_KEYS_PATH
                         ? request.method === "POST"
@@ -2313,6 +2318,7 @@ export function createAdminServer({
     if (
       pathname === NOTICE_BOARD_PATH ||
       pathname === NOTICE_NOTIFICATIONS_PATH ||
+      noticeNotificationMutationMatch ||
       noticeMutationMatch ||
       noticeAcknowledgementSummaryMatch
     ) {
@@ -2566,7 +2572,7 @@ export function createAdminServer({
             createdBy: context.actorId,
           });
           action = "admin.notice_board.created";
-        } else if (noticeMutationMatch[2] === "publish") {
+        } else if (noticeMutationMatch?.[2] === "publish") {
           result = await noticeBoardStore.publish({
             noticeId: noticeMutationMatch[1],
             tenantId: context.tenantId,
@@ -2574,7 +2580,7 @@ export function createAdminServer({
             actorId: context.actorId,
           });
           action = "admin.notice_board.published";
-        } else if (noticeMutationMatch[2] === "archive") {
+        } else if (noticeMutationMatch?.[2] === "archive") {
           result = await noticeBoardStore.archive({
             noticeId: noticeMutationMatch[1],
             tenantId: context.tenantId,
@@ -2582,7 +2588,15 @@ export function createAdminServer({
             actorId: context.actorId,
           });
           action = "admin.notice_board.archived";
-        } else if (noticeMutationMatch[2] === "acknowledgement") {
+        } else if (noticeNotificationMutationMatch) {
+          result = await noticeBoardStore.markNotificationRead({
+            notificationId: noticeNotificationMutationMatch[1],
+            tenantId: context.tenantId,
+            workspaceId: context.workspaceId,
+            userId: context.actorId,
+          });
+          action = "admin.notice_board.notification.read";
+        } else if (noticeMutationMatch?.[2] === "acknowledgement") {
           result = await noticeBoardStore.acknowledge({
             noticeId: noticeMutationMatch[1],
             tenantId: context.tenantId,
