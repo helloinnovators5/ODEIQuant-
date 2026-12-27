@@ -286,12 +286,7 @@ describe("PostgreSQL Notice Board persistence", () => {
     const update = mock.calls.find((call) =>
       call.sql.includes("UPDATE control_plane.notice_user_notifications"),
     );
-    expect(update.values).toEqual([
-      "00000000-0000-4000-8000-000000000075",
-      tenantId,
-      workspaceId,
-      userId,
-    ]);
+    expect(update.values).toEqual(["00000000-0000-4000-8000-000000000075", tenantId, workspaceId, userId]);
     expect(update.sql).toContain("recipient_user_id = $4");
     expect(update.sql).toContain("COALESCE(read_at, clock_timestamp())");
   });
