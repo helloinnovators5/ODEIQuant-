@@ -30,6 +30,37 @@ describe("OQ-22 developer platform", () => {
     ).toThrow(/environment/);
   });
 
+  it("rejects accessor-backed API-key records and scopes without invoking getters", () => {
+    let getterCalls = 0;
+    const accessorKey = {
+      get environment() {
+        getterCalls += 1;
+        return "sandbox";
+      },
+      scopes: ["orders:read"],
+    };
+    expect(() => authorizeApiKey({ key: accessorKey, requiredScope: "orders:read" })).toThrow(
+      /data properties/,
+    );
+    const accessorScopes = [];
+    Object.defineProperty(accessorScopes, "0", {
+      configurable: true,
+      enumerable: true,
+      get() {
+        getterCalls += 1;
+        return "orders:read";
+      },
+    });
+    accessorScopes.length = 1;
+    expect(() =>
+      authorizeApiKey({
+        key: { environment: "sandbox", scopes: accessorScopes },
+        requiredScope: "orders:read",
+      }),
+    ).toThrow(/data properties/);
+    expect(getterCalls).toBe(0);
+  });
+
   it("enforces key expiry and tenant binding at authorization time", () => {
     const key = {
       id: "key-expiring",
