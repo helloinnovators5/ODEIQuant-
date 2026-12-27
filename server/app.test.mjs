@@ -105,6 +105,39 @@ describe("administrative HTTP foundation", () => {
     expect(getFeed).toHaveBeenCalledOnce();
   });
 
+  it("rejects invalid Notice Board feed limits before querying persistence", async () => {
+    const principal = {
+      subject: "oidc|notice-admin",
+      adminUserId: "00000000-0000-4000-8000-000000000061",
+      tenantId: "00000000-0000-4000-8000-000000000062",
+      workspaceId: "00000000-0000-4000-8000-000000000063",
+    };
+    const context = createCoreRequestContext({
+      principal,
+      membership: {
+        membershipId: "00000000-0000-4000-8000-000000000064",
+        adminUserId: principal.adminUserId,
+        tenantId: principal.tenantId,
+        workspaceId: principal.workspaceId,
+        role: "workspace_admin",
+      },
+    });
+    const getFeed = vi.fn();
+    await start({
+      authenticate: async (request) => {
+        request.coreContext = context;
+        return principal;
+      },
+      authorize: async () => true,
+      noticeBoardStore: { getFeed },
+    });
+
+    const response = await fetch(`${baseUrl}/v1/admin/notices?limit=201`);
+    expect(response.status).toBe(400);
+    expect((await response.json()).error.code).toBe("INVALID_LIMIT");
+    expect(getFeed).not.toHaveBeenCalled();
+  });
+
   it("fails closed for Notice Board requests without a branded workspace context", async () => {
     const getFeed = vi.fn();
     await start({
