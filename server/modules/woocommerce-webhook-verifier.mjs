@@ -1,0 +1,131 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
+
+const DELIVERY_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const TOPIC = /^[a-z][a-z0-9_-]{0,63}\.[a-z][a-z0-9_-]{0,63}$/;
+const RESOURCE = /^[a-z][a-z0-9_-]{0,63}$/;
+const EVENT = /^[a-z][a-z0-9_-]{0,63}$/;
+const MAX_BODY_BYTES = 256 * 1024;
+
+function readHeader(headers, name) {
+  const key = Object.keys(headers).find((candidate) => candidate.toLowerCase() === name);
+  if (!key) return null;
+  const value = headers[key];
+  return typeof value === "string" && value.length <= 2_048 ? value.trim() : null;
+}
+
+function normalizeStoreUrl(value, label) {
+  let parsed;
+  try {
+    parsed = new URL(value);
+  } catch {
+    throw new TypeError(`${label} must be a valid HTTPS store origin.`);
+  }
+  if (
+    parsed.protocol !== "https:" ||
+    parsed.username ||
+    parsed.password ||
+    parsed.pathname !== "/" ||
+    parsed.search ||
+    parsed.hash
+  ) {
+    throw new TypeError(`${label} must be a canonical HTTPS store origin.`);
+  }
+  return parsed.origin;
+}
+
+function decodeSignature(value) {
+  if (typeof value !== "string" || !/^[A-Za-z0-9+/]{43}=$/.test(value)) return null;
+  const decoded = Buffer.from(value, "base64");
+  if (decoded.length !== 32 || decoded.toString("base64") !== value) return null;
+  return decoded;
+}
+
+/**
+ * Verify WooCommerce's X-WC-Webhook-Signature against the exact raw body.
+ *
+ * The returned envelope is designed for the durable webhook inbox. The inbox
+ * owns delivery-ID deduplication; this verifier never acknowledges or dispatches.
+ */
+export function createWooCommerceWebhookVerifier({ secret, expectedSource } = {}) {
+  if (typeof secret !== "string" || secret.length < 32 || secret.length > 512) {
+    throw new TypeError("A WooCommerce webhook secret between 32 and 512 characters is required.");
+  }
+  const sourceConstraint =
+    expectedSource === undefined ? null : normalizeStoreUrl(expectedSource, "expectedSource");
+
+  return Object.freeze({
+    async verifyRequest({ headers, rawBody } = {}) {
+      if (!headers || typeof headers !== "object" || Array.isArray(headers)) {
+        return Object.freeze({ verified: false });
+      }
+      if (!(typeof rawBody === "string" || rawBody instanceof Uint8Array)) {
+        return Object.freeze({ verified: false });
+      }
+      const bytes = Buffer.isBuffer(rawBody) ? rawBody : Buffer.from(rawBody);
+      if (bytes.length < 2 || bytes.length > MAX_BODY_BYTES) {
+        return Object.freeze({ verified: false });
+      }
+
+      const signature = decodeSignature(readHeader(headers, "x-wc-webhook-signature"));
+      if (!signature) return Object.freeze({ verified: false });
+      const expected = createHmac("sha256", secret).update(bytes).digest();
+      if (!timingSafeEqual(signature, expected)) {
+        return Object.freeze({ verified: false });
+      }
+
+      const deliveryId = readHeader(headers, "x-wc-webhook-delivery-id");
+      const topic = readHeader(headers, "x-wc-webhook-topic");
+      const resource = readHeader(headers, "x-wc-webhook-resource");
+      const event = readHeader(headers, "x-wc-webhook-event");
+      const sourceHeader = readHeader(headers, "x-wc-webhook-source");
+      if (
+        !deliveryId ||
+        !DELIVERY_ID.test(deliveryId) ||
+        !topic ||
+        !TOPIC.test(topic) ||
+        !resource ||
+        !RESOURCE.test(resource) ||
+        !event ||
+        !EVENT.test(event) ||
+        !sourceHeader
+      ) {
+        return Object.freeze({ verified: false });
+      }
+
+      let source;
+      try {
+        source = normalizeStoreUrl(sourceHeader, "WooCommerce source");
+      } catch {
+        return Object.freeze({ verified: false });
+      }
+      if (sourceConstraint && source !== sourceConstraint) {
+        return Object.freeze({ verified: false });
+      }
+
+      let data;
+      try {
+        data = JSON.parse(bytes.toString("utf8"));
+      } catch {
+        return Object.freeze({ verified: false });
+      }
+      if (!data || typeof data !== "object" || Array.isArray(data)) {
+        return Object.freeze({ verified: false });
+      }
+
+      return Object.freeze({
+        verified: true,
+        eventId: deliveryId.toLowerCase(),
+        payload: Object.freeze({
+          schemaVersion: 1,
+          provider: "woocommerce",
+          deliveryId: deliveryId.toLowerCase(),
+          topic,
+          resource,
+          event,
+          source,
+          data,
+        }),
+      });
+    },
+  });
+}
