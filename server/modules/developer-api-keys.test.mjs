@@ -241,6 +241,28 @@ describe("developer API key lifecycle", () => {
     });
   });
 
+  it("exposes durable quota consumption through the API-key service", async () => {
+    const repository = createMemoryRepository();
+    repository.consumeQuota = async (input) => ({
+      allowed: true,
+      used: 1,
+      limit: input.limit,
+      remaining: input.limit - 1,
+    });
+    const service = createDeveloperApiKeyService({ repository, allowedScopes });
+    await expect(
+      service.consumeQuota({ keyId: "key-1", limit: 10, windowDurationMs: 60_000 }),
+    ).resolves.toEqual({ allowed: true, used: 1, limit: 10, remaining: 9 });
+  });
+
+  it("fails closed when the repository has no durable quota capability", async () => {
+    const service = createDeveloperApiKeyService({
+      repository: createMemoryRepository(),
+      allowedScopes,
+    });
+    await expect(service.consumeQuota({ keyId: "key-1", limit: 10 })).rejects.toThrow(/unavailable/);
+  });
+
   it("rejects sparse, accessor-backed and malformed scope arrays without invoking getters", async () => {
     const service = createDeveloperApiKeyService({
       repository: createMemoryRepository(),

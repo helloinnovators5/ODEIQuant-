@@ -226,6 +226,13 @@ export function createDeveloperApiKeyService({ repository, allowedScopes, clock 
       return Object.freeze(records.map(publicRecord));
     },
 
+    async consumeQuota(input = {}) {
+      if (typeof repository.consumeQuota !== "function") {
+        throw new Error("Durable Developer API quota metering is unavailable.");
+      }
+      return repository.consumeQuota(input);
+    },
+
     async authorize({ token, requiredScope, environment, tenantId, workspaceId } = {}) {
       if (typeof token !== "string" || token.length > 256) {
         return Object.freeze({ allowed: false, reason: "invalid_credential" });

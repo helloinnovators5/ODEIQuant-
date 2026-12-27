@@ -120,6 +120,26 @@ function validateRecord(input) {
   };
 }
 
+function readQuotaOptions(value) {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    ![Object.prototype, null].includes(Object.getPrototypeOf(value))
+  ) {
+    throw new TypeError("Developer API quota options must be a plain data record.");
+  }
+  const descriptors = Object.getOwnPropertyDescriptors(value);
+  const allowed = new Set(["keyId", "limit", "windowDurationMs", "nowMs"]);
+  for (const key of Reflect.ownKeys(descriptors)) {
+    const descriptor = descriptors[key];
+    if (typeof key !== "string" || !allowed.has(key) || !Object.hasOwn(descriptor, "value")) {
+      throw new TypeError("Developer API quota options must contain only supported own data properties.");
+    }
+  }
+  return Object.fromEntries(Object.entries(descriptors).map(([key, descriptor]) => [key, descriptor.value]));
+}
+
 function mapRow(row) {
   if (!row) return null;
   return Object.freeze({
@@ -303,6 +323,100 @@ export function createPostgresDeveloperApiKeyRepository(pool) {
         return mapRow(result.rows[0]);
       } catch {
         throw new Error("Developer API key lookup failed.");
+      }
+    },
+
+    async consumeQuota(input = {}) {
+      const { keyId, limit, windowDurationMs, nowMs = Date.now() } = readQuotaOptions(input);
+      const id = requireUuid(keyId, "keyId");
+      if (!Number.isSafeInteger(limit) || limit < 1 || limit > 1_000_000_000) {
+        throw new RangeError("limit must be an integer between 1 and 1000000000.");
+      }
+      if (
+        !Number.isSafeInteger(windowDurationMs) ||
+        windowDurationMs < 1_000 ||
+        windowDurationMs > 86_400_000
+      ) {
+        throw new RangeError("windowDurationMs must be between 1000 and 86400000.");
+      }
+      if (!Number.isSafeInteger(nowMs) || nowMs < 0 || nowMs > 8_640_000_000_000_000) {
+        throw new RangeError("nowMs must be a valid non-negative timestamp.");
+      }
+      const windowStartMs = Math.floor(nowMs / windowDurationMs) * windowDurationMs;
+      const resetAtMs = windowStartMs + windowDurationMs;
+      if (!Number.isSafeInteger(resetAtMs)) {
+        throw new RangeError("Quota window arithmetic exceeds the safe timestamp range.");
+      }
+      try {
+        const result = await pool.query(
+          `INSERT INTO control_plane.developer_api_quota_usage AS quota_usage
+             (key_id, window_start_ms, window_duration_ms, quota_limit, used, last_request_allowed, updated_at)
+           SELECT api_key.id, $2, $3, $4, 1, TRUE, $5
+             FROM control_plane.developer_api_keys AS api_key
+            WHERE api_key.id = $1
+              AND api_key.revoked_at IS NULL
+              AND (api_key.expires_at IS NULL OR api_key.expires_at > $5)
+           ON CONFLICT (key_id) DO UPDATE
+             SET window_start_ms = CASE
+                   WHEN EXCLUDED.window_start_ms > quota_usage.window_start_ms THEN EXCLUDED.window_start_ms
+                   ELSE quota_usage.window_start_ms
+                 END,
+                 window_duration_ms = CASE
+                   WHEN EXCLUDED.window_start_ms >= quota_usage.window_start_ms THEN EXCLUDED.window_duration_ms
+                   ELSE quota_usage.window_duration_ms
+                 END,
+                 quota_limit = CASE
+                   WHEN EXCLUDED.window_start_ms >= quota_usage.window_start_ms THEN EXCLUDED.quota_limit
+                   ELSE quota_usage.quota_limit
+                 END,
+                 used = CASE
+                   WHEN EXCLUDED.window_start_ms > quota_usage.window_start_ms THEN 1
+                   WHEN EXCLUDED.window_start_ms = quota_usage.window_start_ms
+                     AND quota_usage.used < EXCLUDED.quota_limit THEN quota_usage.used + 1
+                   ELSE quota_usage.used
+                 END,
+                 last_request_allowed = CASE
+                   WHEN EXCLUDED.window_start_ms > quota_usage.window_start_ms THEN TRUE
+                   WHEN EXCLUDED.window_start_ms = quota_usage.window_start_ms
+                     AND quota_usage.used < EXCLUDED.quota_limit THEN TRUE
+                   ELSE FALSE
+                 END,
+                 updated_at = CASE
+                   WHEN EXCLUDED.window_start_ms >= quota_usage.window_start_ms THEN GREATEST(quota_usage.updated_at, EXCLUDED.updated_at)
+                   ELSE quota_usage.updated_at
+                 END
+           RETURNING used, quota_limit, window_start_ms, window_duration_ms, last_request_allowed`,
+          [id, windowStartMs, windowDurationMs, limit, new Date(nowMs)],
+        );
+        const row = result.rows[0];
+        if (!row) throw new Error("An active, unexpired API key is required for quota metering.");
+        const used = Number(row.used);
+        const effectiveLimit = Number(row.quota_limit);
+        const effectiveWindowStart = Number(row.window_start_ms);
+        const effectiveDuration = Number(row.window_duration_ms);
+        const effectiveResetAt = effectiveWindowStart + effectiveDuration;
+        if (
+          !Number.isSafeInteger(used) ||
+          !Number.isSafeInteger(effectiveLimit) ||
+          !Number.isSafeInteger(effectiveWindowStart) ||
+          !Number.isSafeInteger(effectiveDuration) ||
+          !Number.isSafeInteger(effectiveResetAt)
+        ) {
+          throw new Error("The persisted API quota counter is invalid.");
+        }
+        const allowed = row.last_request_allowed === true;
+        return Object.freeze({
+          allowed,
+          used,
+          limit: effectiveLimit,
+          remaining: Math.max(0, effectiveLimit - used),
+          windowStartMs: effectiveWindowStart,
+          resetAtMs: effectiveResetAt,
+          retryAfterMs: allowed ? 0 : Math.max(0, effectiveResetAt - nowMs),
+          reason: allowed ? null : effectiveWindowStart > windowStartMs ? "stale_window" : "quota_exceeded",
+        });
+      } catch {
+        throw new Error("Developer API quota could not be consumed.");
       }
     },
 
