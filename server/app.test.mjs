@@ -319,7 +319,11 @@ describe("administrative HTTP foundation", () => {
       },
     });
     const listForWorkspace = vi.fn(async (scope) => {
-      expect(scope).toMatchObject({ tenantId: principal.tenantId, workspaceId: principal.workspaceId, limit: 50 });
+      expect(scope).toMatchObject({
+        tenantId: principal.tenantId,
+        workspaceId: principal.workspaceId,
+        limit: 50,
+      });
       return [{ id: "store-1", status: "active" }];
     });
     await start({
