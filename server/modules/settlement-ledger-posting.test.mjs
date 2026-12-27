@@ -157,6 +157,70 @@ describe("OQ-20 settlement to OQ-19 ledger posting", () => {
     expect(dependencies.ledgerStore.create).toHaveBeenCalledTimes(1);
   });
 
+  it("rejects oversized, malformed and duplicate settlement reconciliation batches before resolving mappings", async () => {
+    const dependencies = stores();
+    const resolveAccounts = vi.fn(async () => request.accounts);
+    dependencies.settlementStore.listSettledUnposted.mockResolvedValueOnce(
+      Array.from({ length: 2 }, () => settled),
+    );
+    await expect(
+      reconcileSettledLedgerPostings({
+        tenantId: scope.tenantId,
+        workspaceId: scope.workspaceId,
+        ...dependencies,
+        resolveAccounts,
+        limit: 1,
+      }),
+    ).rejects.toThrow(/invalid or oversized batch/);
+    expect(resolveAccounts).not.toHaveBeenCalled();
+
+    dependencies.settlementStore.listSettledUnposted.mockResolvedValueOnce([settled, settled]);
+    await expect(
+      reconcileSettledLedgerPostings({
+        tenantId: scope.tenantId,
+        workspaceId: scope.workspaceId,
+        ...dependencies,
+        resolveAccounts,
+      }),
+    ).rejects.toThrow(/duplicate settlement identity/);
+    expect(resolveAccounts).not.toHaveBeenCalled();
+  });
+
+  it("rejects accessor-backed or cross-scope pending settlements before invoking account mapping", async () => {
+    const dependencies = stores();
+    const resolveAccounts = vi.fn(async () => request.accounts);
+    const unsafe = { ...settled };
+    Object.defineProperty(unsafe, "accountId", {
+      enumerable: true,
+      get() {
+        throw new Error("pending settlement getter executed");
+      },
+    });
+    dependencies.settlementStore.listSettledUnposted.mockResolvedValueOnce([unsafe]);
+    await expect(
+      reconcileSettledLedgerPostings({
+        tenantId: scope.tenantId,
+        workspaceId: scope.workspaceId,
+        ...dependencies,
+        resolveAccounts,
+      }),
+    ).rejects.toThrow(/accessors/);
+    expect(resolveAccounts).not.toHaveBeenCalled();
+
+    dependencies.settlementStore.listSettledUnposted.mockResolvedValueOnce([
+      { ...settled, workspaceId: "00000000-0000-4000-8000-000000000299" },
+    ]);
+    await expect(
+      reconcileSettledLedgerPostings({
+        tenantId: scope.tenantId,
+        workspaceId: scope.workspaceId,
+        ...dependencies,
+        resolveAccounts,
+      }),
+    ).rejects.toThrow(/scope does not match/);
+    expect(resolveAccounts).not.toHaveBeenCalled();
+  });
+
   it("recovers settled records with an idempotent ledger retry", async () => {
     const dependencies = stores(settled, "replay");
     const results = await reconcileSettledLedgerPostings({
