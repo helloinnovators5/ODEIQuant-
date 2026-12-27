@@ -122,9 +122,9 @@ describe("PostgreSQL Developer Platform API-key repository", () => {
     await expect(service.revoke({ keyId: issued.key.id, actorId: adminId })).resolves.toEqual({
       revoked: true,
     });
-    await expect(
-      service.authorize({ token: issued.secret, requiredScope: "notices:read" }),
-    ).resolves.toEqual({ allowed: false, reason: "invalid_credential" });
+    await expect(service.authorize({ token: issued.secret, requiredScope: "notices:read" })).resolves.toEqual(
+      { allowed: false, reason: "invalid_credential" },
+    );
     expect(mock.calls.some((call) => call.sql.includes("SET revoked_at = $2"))).toBe(true);
   });
 
