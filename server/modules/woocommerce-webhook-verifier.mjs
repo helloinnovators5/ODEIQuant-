@@ -9,7 +9,9 @@ const MAX_BODY_BYTES = 256 * 1024;
 function readHeader(headers, name) {
   const key = Object.keys(headers).find((candidate) => candidate.toLowerCase() === name);
   if (!key) return null;
-  const value = headers[key];
+  const descriptor = Object.getOwnPropertyDescriptor(headers, key);
+  if (!descriptor || !Object.hasOwn(descriptor, "value")) return null;
+  const value = descriptor.value;
   return typeof value === "string" && value.length <= 2_048 ? value.trim() : null;
 }
 
