@@ -47,7 +47,7 @@ describe("Telegram account-linking service", () => {
       },
       clock: () => now,
     });
-    const token = "odqlink_" + "A".repeat(43);
+    const token = `odqlink_${"A".repeat(43)}`;
     await expect(
       service.consumeChallenge({ token, telegramUserId: "123456789", telegramUsername: "odei_user" }),
     ).resolves.toEqual({ linked: true, adminUserId });
@@ -82,7 +82,7 @@ describe("Telegram account-linking service", () => {
       service.consumeChallenge({ token: "bad", telegramUserId: "123" }),
     ).rejects.toThrow(/token/);
     await expect(
-      service.consumeChallenge({ token: "odqlink_" + "A".repeat(43), telegramUserId: "123", telegramUsername: "bad" }),
+      service.consumeChallenge({ token: `odqlink_${"A".repeat(43)}`, telegramUserId: "123", telegramUsername: "bad" }),
     ).rejects.toThrow(/username/);
     expect(getterCalled).toBe(false);
     expect(consumeChallenge).not.toHaveBeenCalled();
