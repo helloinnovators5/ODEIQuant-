@@ -1,3 +1,14 @@
+> **Parallel engineering checkpoint — 27 December 2026 (PRs #464–#465):**
+>
+> - **PR #464 merged** as `f1f86f7b5af14cfdcd311f51855d12bb62763f8a`: OQ-19 core ledger journal hardening validates journal creation, reversal, trial-balance and reconciliation inputs as safe own-data records; requires dense bounded arrays and rejects accessors, inherited/unsupported fields and sparse postings. All four exact-head workflows passed at `c37e98170373a9b526f7508de7768a05a85d14b9` (Vite CI, Browser E2E, PostgreSQL control-plane migration tests, CodeQL).
+> - **PR #465 open**: Notice Board feed sorting now validates dense feed arrays and each notice as a plain own-data record before reading sort fields. Sparse arrays and accessor-backed feed records have regression tests proving getters are not invoked. Exact-head workflows are running; do not merge until all four required checks pass.
+> - These are focused safety increments, not full module acceptance. Notice Board delivery/moderation/attachments/UI and OQ-19 provider settlement evidence, full reconciliation and supervised recovery remain incomplete.
+> - **Global acceptance remains 24 OQ modules In Progress / 0 Verified Built.** Authenticated production deployment at `https://odeiquant.vercel.app` remains unverified. Live-money execution remains gated; profitable autonomous trading is not claimed.
+>
+> This checkpoint records merged code and exact-head CI evidence only; it is not end-to-end module certification.
+>
+> ---
+>
 > **Parallel engineering checkpoint — 27 December 2026 (PRs #452–#462):**
 >
 > - **PR #452 merged** as `97bd715f325dea487fe5bd89d461a2ae01854068`: stochastic oscillator with aligned raw %K, smoothed %K and %D, warm-up handling, no-look-ahead behavior and regression tests. All four exact-head workflows passed.
