@@ -6,6 +6,8 @@ import { createPostgresRegistry } from "./adapters/postgres-registry.mjs";
 import { createOidcBearerAuthenticator } from "./adapters/oidc-authentication.mjs";
 import { createPostgresConfigurationRegistry } from "./adapters/postgres-configuration.mjs";
 import { createPostgresDemoDataRegistry } from "./adapters/postgres-demo-data.mjs";
+import { createPostgresDeveloperApiKeyRepository } from "./adapters/postgres-developer-api-keys.mjs";
+import { createDeveloperApiKeyService } from "./modules/developer-api-keys.mjs";
 import { createPostgresChangeRequestService } from "./adapters/postgres-change-requests.mjs";
 import { createPostgresVercelEnvironmentSyncStore } from "./adapters/postgres-vercel-environment-sync.mjs";
 import { createVercelEnvironmentSyncWorker } from "./modules/vercel-environment-sync.mjs";
@@ -23,6 +25,22 @@ import {
   postSettledSettlementToLedger,
   reconcileSettledLedgerPostings,
 } from "./modules/settlement-ledger-posting.mjs";
+
+export function parseAllowedDeveloperApiScopes(value = "") {
+  if (typeof value !== "string") {
+    throw new Error("DEVELOPER_API_ALLOWED_SCOPES must be a comma-separated scope list.");
+  }
+  if (value.trim() === "") return [];
+  const scopes = value.split(",").map((scope) => scope.trim());
+  if (
+    scopes.length > 64 ||
+    scopes.some((scope) => !/^[a-z][a-z0-9:._-]{1,95}$/.test(scope)) ||
+    new Set(scopes).size !== scopes.length
+  ) {
+    throw new Error("DEVELOPER_API_ALLOWED_SCOPES contains invalid or duplicate scopes.");
+  }
+  return scopes;
+}
 
 export function parseAllowedVercelTargets(value = "") {
   if (typeof value !== "string") {
@@ -93,6 +111,9 @@ export function createServerRuntime({
 } = {}) {
   const allowedOrigins = parseAllowedOrigins(env.ADMIN_ALLOWED_ORIGINS ?? "");
   const allowedVercelTargets = parseAllowedVercelTargets(env.VERCEL_ALLOWED_PROJECT_IDS ?? "");
+  const allowedDeveloperApiScopes = parseAllowedDeveloperApiScopes(
+    env.DEVELOPER_API_ALLOWED_SCOPES ?? "",
+  );
   const pool = env.DATABASE_URL ? createPostgresPool({ env, PoolClass }) : null;
   const mongoConfigured = typeof env.MONGODB_URI === "string" && env.MONGODB_URI.trim().length > 0;
   if (mongoConfigured && typeof MongoClientClass !== "function") {
@@ -134,6 +155,13 @@ export function createServerRuntime({
   const registry = pool ? createPostgresRegistry(pool) : undefined;
   const configurationRegistry = pool ? createPostgresConfigurationRegistry(pool) : undefined;
   const demoDataRegistry = pool ? createPostgresDemoDataRegistry(pool) : undefined;
+  const developerApiKeyRepository = pool ? createPostgresDeveloperApiKeyRepository(pool) : undefined;
+  const developerApiKeyService = pool
+    ? createDeveloperApiKeyService({
+        repository: developerApiKeyRepository,
+        allowedScopes: allowedDeveloperApiScopes,
+      })
+    : undefined;
   const changeRequestService = pool ? createPostgresChangeRequestService(pool) : undefined;
   const vercelEnvironmentSyncStore = pool ? createPostgresVercelEnvironmentSyncStore(pool) : undefined;
   const vercelSyncDependencies = [vercelSecretResolver, vercelClient, vercelSyncAudit];
@@ -348,6 +376,7 @@ export function createServerRuntime({
     oidcLogin: resolvedOidcLogin,
     sessionSecurity,
     webhookHandlers,
+    developerApiKeyService,
   });
 
   return {
@@ -356,6 +385,9 @@ export function createServerRuntime({
     sessionSecurity,
     oidcLogin: resolvedOidcLogin,
     vercelEnvironmentSyncStore,
+    developerApiKeyRepository,
+    developerApiKeyService,
+    allowedDeveloperApiScopes: Object.freeze([...allowedDeveloperApiScopes]),
     processVercelEnvironmentSyncRequest: vercelEnvironmentSyncWorker
       ? async ({ requestId, workerId } = {}) => vercelEnvironmentSyncWorker.execute({ requestId, workerId })
       : null,
