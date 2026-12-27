@@ -671,8 +671,13 @@ export function createAdminServer({
         );
         return;
       }
-      const expectedMethod = POST_AUTH_PATHS.has(pathname) || POST_ADMIN_PATHS.has(pathname) ? "POST" : "GET";
-      if (requestedMethod !== expectedMethod) {
+      const allowedMethods =
+        pathname === WOOCOMMERCE_STORES_PATH
+          ? ["GET", "POST"]
+          : POST_AUTH_PATHS.has(pathname) || POST_ADMIN_PATHS.has(pathname)
+            ? ["POST"]
+            : ["GET"];
+      if (!allowedMethods.includes(requestedMethod)) {
         sendJson(
           response,
           405,
@@ -717,8 +722,7 @@ export function createAdminServer({
         "X-Content-Type-Options": "nosniff",
         "Referrer-Policy": "no-referrer",
         "X-Request-Id": requestId,
-        "Access-Control-Allow-Methods":
-          POST_AUTH_PATHS.has(pathname) || POST_ADMIN_PATHS.has(pathname) ? "POST, OPTIONS" : "GET, OPTIONS",
+        "Access-Control-Allow-Methods": `${allowedMethods.join(", ")}, OPTIONS`,
         "Access-Control-Allow-Headers":
           "Authorization, Accept, Content-Type, X-ODEI-CSRF-Token, X-CSRF-Token, Idempotency-Key",
         "Access-Control-Max-Age": "600",
