@@ -18,15 +18,35 @@ function validateEnvironment(environment) {
   return environment;
 }
 
+function readDenseStringArray(value, name, maxEntries, allowEmpty = false) {
+  if (!Array.isArray(value) || value.length > maxEntries || (!allowEmpty && value.length === 0)) {
+    throw new TypeError(`${name} must be a bounded array of strings.`);
+  }
+  const keys = Reflect.ownKeys(value);
+  if (keys.length !== value.length + 1 || keys.some((key) =>
+    typeof key !== "string" || (key !== "length" &&
+      (!Number.isSafeInteger(Number(key)) || Number(key) < 0 ||
+       Number(key) >= value.length || String(Number(key)) !== key ||
+       !Object.hasOwn(Object.getOwnPropertyDescriptor(value, key) ?? {}, "value"))))) {
+    throw new TypeError(`${name} must be dense and contain only data properties.`);
+  }
+  const entries = [];
+  for (let index = 0; index < value.length; index += 1) {
+    const entry = Object.getOwnPropertyDescriptor(value, String(index))?.value;
+    const normalized = requiredString(entry, name === "scopes" ? "scope" : "allowed scope", 96);
+    if (!/^[a-zA-Z0-9][a-zA-Z0-9:_-]{0,95}$/.test(normalized)) {
+      throw new TypeError(`${name} contains an invalid scope identifier.`);
+    }
+    entries.push(normalized);
+  }
+  return entries;
+}
+
 function normalizeScopes(scopes, allowedScopes) {
-  if (!Array.isArray(scopes) || scopes.length === 0 || scopes.length > MAX_SCOPES) {
-    throw new TypeError(`scopes must contain between 1 and ${MAX_SCOPES} entries.`);
-  }
-  if (!Array.isArray(allowedScopes)) {
-    throw new TypeError("An explicit allowedScopes policy is required.");
-  }
-  const normalized = [...new Set(scopes.map((scope) => requiredString(scope, "scope", 96)))];
-  if (normalized.some((scope) => !allowedScopes.includes(scope))) {
+  const requested = readDenseStringArray(scopes, "scopes", MAX_SCOPES);
+  const allowed = readDenseStringArray(allowedScopes, "allowedScopes", 256, true);
+  const normalized = [...new Set(requested)];
+  if (normalized.some((scope) => !allowed.includes(scope))) {
     throw new RangeError("One or more requested scopes are not permitted.");
   }
   return Object.freeze(normalized.sort());
@@ -85,6 +105,7 @@ export function createDeveloperApiKeyService({ repository, allowedScopes, clock 
   if (!Array.isArray(allowedScopes)) {
     throw new TypeError("allowedScopes policy is required.");
   }
+  readDenseStringArray(allowedScopes, "allowedScopes", 256, true);
   if (typeof clock !== "function") {
     throw new TypeError("clock must be a function.");
   }
