@@ -36,3 +36,35 @@ A future model council may use independently configured providers for analyst, a
 ## Not yet implemented by this change
 
 No production scheduler, daily 02:00 review worker, persistent experiment store, autonomous code mutation, model-provider integration, Telegram connector, durable kill switch, portfolio-wide reservation service or live signer is added. Proposed improvements require reproducible before/after backtests, human review and explicit merge/deployment approval. A chat phrase alone cannot deploy strategy code or enable live execution.
+
+## Two independent acceptance gates: autonomous execution and demonstrated profitability
+
+ODEI Quant must not collapse these into one claim.
+
+### Gate A — autonomous trading capability
+
+The system must be able to perform the complete operating loop without constant manual intervention:
+
+1. Research markets using traceable, sufficiently fresh data.
+2. Generate strategy signals and preserve their inputs and provenance.
+3. Evaluate independent portfolio, account and order-level risk constraints.
+4. Place orders through an explicitly authorized execution adapter.
+5. Monitor open orders, fills, positions, protective stops and account state.
+6. Reconcile provider events, internal order state, positions, cash, fees and ledger entries, including retries, partial fills, cancels and recovery after crashes.
+
+A scheduled job or signal generator alone does not pass this gate. Paper-only operation may demonstrate portions of the loop but is not proof of broker-connected autonomous execution.
+
+### Gate B — demonstrated profitability
+
+Profitability is a separate empirical gate. It requires positive, repeatable, risk-adjusted net performance after fees, spreads, slippage, funding/borrow costs and realized losses, demonstrated on genuinely unseen data and through live or sufficiently realistic forward testing.
+
+Required evidence includes reproducible point-in-time datasets, pre-registered walk-forward and holdout methodology, realistic execution-cost assumptions, benchmark comparisons on identical dates/universes, risk and tail metrics, and forward paper/live evidence. The final holdout must not be used for tuning. Results must be independently reproducible and include failed strategies and drawdowns, not only selected winners.
+
+### Release rule
+
+- Gate A passing does not imply Gate B passing.
+- Gate B backtest results do not imply Gate A is operational.
+- No simulated return, in-sample backtest, model forecast, paper result or marketing claim is proof of profitable live autonomous trading.
+- ODEI Quant may be described as profitably autonomous only after both gates pass with documented evidence and all legal, provider, security and operational controls are satisfied.
+- Live-money activation remains separately gated; documentation of these criteria does not authorize live orders.
+
