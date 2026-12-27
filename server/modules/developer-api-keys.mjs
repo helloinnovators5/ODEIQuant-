@@ -23,11 +23,19 @@ function readDenseStringArray(value, name, maxEntries, allowEmpty = false) {
     throw new TypeError(`${name} must be a bounded array of strings.`);
   }
   const keys = Reflect.ownKeys(value);
-  if (keys.length !== value.length + 1 || keys.some((key) =>
-    typeof key !== "string" || (key !== "length" &&
-      (!Number.isSafeInteger(Number(key)) || Number(key) < 0 ||
-       Number(key) >= value.length || String(Number(key)) !== key ||
-       !Object.hasOwn(Object.getOwnPropertyDescriptor(value, key) ?? {}, "value"))))) {
+  if (
+    keys.length !== value.length + 1 ||
+    keys.some(
+      (key) =>
+        typeof key !== "string" ||
+        (key !== "length" &&
+          (!Number.isSafeInteger(Number(key)) ||
+            Number(key) < 0 ||
+            Number(key) >= value.length ||
+            String(Number(key)) !== key ||
+            !Object.hasOwn(Object.getOwnPropertyDescriptor(value, key) ?? {}, "value"))),
+    )
+  ) {
     throw new TypeError(`${name} must be dense and contain only data properties.`);
   }
   const entries = [];
