@@ -48,12 +48,8 @@ export function createNoticeDraft(input = {}) {
     throw new TypeError("audience.type is unsupported.");
   }
 
-  const isTargetedAudience = ["roles", "users", "workspaces"].includes(
-    audience.type,
-  );
-  const ids = isTargetedAudience
-    ? uniqueStrings(audience.ids, "audience.ids")
-    : Object.freeze([]);
+  const isTargetedAudience = ["roles", "users", "workspaces"].includes(audience.type);
+  const ids = isTargetedAudience ? uniqueStrings(audience.ids, "audience.ids") : Object.freeze([]);
 
   if (audience.type !== "all" && ids.length === 0) {
     throw new TypeError("Targeted audiences require at least one id.");
