@@ -25,6 +25,7 @@
   },
   "dependencies": {
     "jose": "^6.3.1",
+    "mongodb": "^8.0.0",
     "oidc-client-ts": "^3.5.0",
     "pg": "^8.16.3",
     "react": "^19.1.0",
