@@ -24,13 +24,13 @@ function storeRow(overrides = {}) {
   };
 }
 
-function mockPool({ rows = [storeRow()] } = {}) {
+function mockPool({ rows = [storeRow()], adminRows = [{ id: actorId }], failAudit = false } = {}) {
   const calls = [];
   const client = {
     async query(sql, values = []) {
       calls.push({ sql, values });
       if (["BEGIN", "COMMIT", "ROLLBACK"].includes(sql)) return { rows: [] };
-      if (sql.includes("FROM control_plane.admin_users")) return { rows: [{ id: actorId }] };
+      if (sql.includes("FROM control_plane.admin_users")) return { rows: adminRows };
       if (sql.includes("INSERT INTO control_plane.woocommerce_stores")) {
         return {
           rows: [
