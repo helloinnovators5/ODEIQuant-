@@ -64,6 +64,6 @@ The runtime also exposes a bounded `expireDueAccountReservations({ now, limit })
 - Durable fill-to-portfolio projection and reconciliation of orders, fills, positions, cash, exposure and ledger postings after crashes.
 - Scheduled expiry/recovery processing with leases, bounded retries, monitoring and alerting.
 - MongoDB replica-set integration tests for multi-worker concurrency, crash/restart, expiry and recovery.
-- A production MongoDB driver supplied by the deployed server entrypoint. The official-driver entrypoint change currently exists only in a local desktop clone (commit `7bec5c9`) and is not part of remote `main`.
+- The official MongoDB driver is now a production dependency and is injected by `server/index.mjs` into `createServerRuntime` on `main` (merged PR #392, commit `9c0e04c`). This establishes production entrypoint composition only; it does not prove that the deployed environment has server-only `MONGODB_URI` and `MONGODB_DATABASE` values, a reachable replica set, or successful transaction-backed integration tests. Replica-set concurrency, crash/restart, expiry and recovery tests remain outstanding.
 
 These gaps keep OQ-15/OQ-18 partially operational. They do not authorize broker submission. This workflow remains simulation-only, and profitable autonomous trading is not established by these tests or adapter primitives.
