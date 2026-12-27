@@ -124,11 +124,38 @@ export function createMongoWebhookInbox({
     }
   }
 
+  async function deadLetterExpiredExhausted(now) {
+    // A worker can crash during its final permitted attempt. Once that lease
+    // expires, no retry call exists to move the record to dead-letter. Reap
+    // those records atomically before looking for another delivery.
+    while (true) {
+      const result = await collection.findOneAndUpdate(
+        {
+          status: "processing",
+          attempts: { $gte: maxAttempts },
+          leaseUntil: { $lte: now },
+        },
+        {
+          $set: {
+            status: "dead_letter",
+            deadLetteredAt: now,
+            lastErrorCode: "worker_lease_expired",
+            updatedAt: now,
+          },
+          $unset: { leaseId: "", leaseOwner: "", leaseUntil: "" },
+        },
+        { sort: { leaseUntil: 1, createdAt: 1 }, returnDocument: "after" },
+      );
+      if (!unwrap(result)) return;
+    }
+  }
+
   async function claim({ workerId, leaseId, nowMs = Date.now() } = {}) {
     identifier(workerId, WORKER, "workerId");
     identifier(leaseId, WORKER, "leaseId");
     if (!Number.isSafeInteger(nowMs) || nowMs < 0) throw new RangeError("nowMs is invalid.");
     const now = new Date(nowMs);
+    await deadLetterExpiredExhausted(now);
     const result = await collection.findOneAndUpdate(
       {
         attempts: { $lt: maxAttempts },
