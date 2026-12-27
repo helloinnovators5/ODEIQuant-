@@ -258,8 +258,18 @@ export function createDeveloperApiKeyService({ repository, allowedScopes, clock 
       if (record.workspaceId !== workspaceId) {
         return Object.freeze({ allowed: false, reason: "workspace_mismatch" });
       }
-      if (record.expiresAt && new Date(record.expiresAt) <= clock()) {
-        return Object.freeze({ allowed: false, reason: "credential_expired" });
+      if (record.expiresAt) {
+        const expiresAt = new Date(record.expiresAt);
+        if (!Number.isFinite(expiresAt.getTime())) {
+          return Object.freeze({ allowed: false, reason: "credential_expiry_invalid" });
+        }
+        const now = clock();
+        if (!(now instanceof Date) || !Number.isFinite(now.getTime())) {
+          return Object.freeze({ allowed: false, reason: "authorization_clock_unavailable" });
+        }
+        if (expiresAt <= now) {
+          return Object.freeze({ allowed: false, reason: "credential_expired" });
+        }
       }
       if (typeof requiredScope !== "string" || !record.scopes.includes(requiredScope)) {
         return Object.freeze({ allowed: false, reason: "scope_missing" });

@@ -204,6 +204,43 @@ describe("developer API key lifecycle", () => {
     ).resolves.toEqual({ allowed: false, reason: "workspace_mismatch" });
   });
 
+  it("fails closed when the authorization clock or persisted expiry is invalid", async () => {
+    const repository = createMemoryRepository();
+    let currentTime = new Date("2026-12-27T00:00:00.000Z");
+    const service = createDeveloperApiKeyService({
+      repository,
+      allowedScopes,
+      clock: () => currentTime,
+    });
+    const issued = await service.issue({
+      environment: "sandbox",
+      tenantId: "tenant-a",
+      workspaceId: "workspace-a",
+      scopes: ["orders:read"],
+      actorId: "admin-1",
+      expiresAt: "2026-12-27T01:00:00.000Z",
+    });
+    const context = {
+      token: issued.secret,
+      requiredScope: "orders:read",
+      tenantId: "tenant-a",
+      workspaceId: "workspace-a",
+    };
+
+    currentTime = new Date(Number.NaN);
+    await expect(service.authorize(context)).resolves.toEqual({
+      allowed: false,
+      reason: "authorization_clock_unavailable",
+    });
+
+    currentTime = new Date("2026-12-27T00:30:00.000Z");
+    repository.records.get(issued.key.id).expiresAt = "not-a-date";
+    await expect(service.authorize(context)).resolves.toEqual({
+      allowed: false,
+      reason: "credential_expiry_invalid",
+    });
+  });
+
   it("rejects sparse, accessor-backed and malformed scope arrays without invoking getters", async () => {
     const service = createDeveloperApiKeyService({
       repository: createMemoryRepository(),
