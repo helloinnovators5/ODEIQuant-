@@ -94,9 +94,9 @@ describe("WooCommerce webhook verifier", () => {
 
   it("requires a strong secret and canonical HTTPS source configuration", () => {
     expect(() => createWooCommerceWebhookVerifier({ secret: "short" })).toThrow(/secret/);
-    expect(() => createWooCommerceWebhookVerifier({ secret, expectedSource: "http://shop.example.com" })).toThrow(
-      /HTTPS/,
-    );
+    expect(() =>
+      createWooCommerceWebhookVerifier({ secret, expectedSource: "http://shop.example.com" }),
+    ).toThrow(/HTTPS/);
     expect(() =>
       createWooCommerceWebhookVerifier({ secret, expectedSource: "https://user:pass@shop.example.com" }),
     ).toThrow(/HTTPS/);
