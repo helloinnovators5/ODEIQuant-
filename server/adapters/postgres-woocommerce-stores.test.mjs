@@ -45,6 +45,17 @@ function mockPool({ rows = [storeRow()] } = {}) {
         };
       }
       if (sql.includes("UPDATE control_plane.woocommerce_stores")) {
+        if (sql.includes("consumer_key_reference =")) {
+          return {
+            rows: [
+              storeRow({
+                consumer_key_reference: values[3],
+                consumer_secret_reference: values[4],
+                webhook_secret_reference: values[5],
+              }),
+            ],
+          };
+        }
         return { rows: [storeRow({ status: values[3] })] };
       }
       if (sql.includes("INSERT INTO control_plane.audit_events")) {
@@ -147,6 +158,29 @@ describe("PostgreSQL WooCommerce store registry", () => {
     expect(listed).toHaveLength(1);
     expect(mock.calls[0].values).toEqual([tenantId, workspaceId, 20]);
     await expect(registry.listForWorkspace({ tenantId, workspaceId, limit: 101 })).rejects.toThrow(/limit/);
+  });
+
+  it("rotates opaque secret references transactionally without auditing secret values", async () => {
+    const mock = mockPool();
+    const registry = createPostgresWooCommerceStoreRegistry(mock.pool, {
+      allowedHosts: ["shop.example.com"],
+    });
+    const updated = await registry.rotateSecretReferences({
+      storeId,
+      tenantId,
+      workspaceId,
+      actorId,
+      consumerKeyReference: "vault://odei/shop/key-v2",
+      consumerSecretReference: "vault://odei/shop/secret-v2",
+      webhookSecretReference: "vault://odei/shop/webhook-v2",
+    });
+    expect(updated.consumerKeyReference).toBe("vault://odei/shop/key-v2");
+    expect(updated.consumerSecretReference).toBe("vault://odei/shop/secret-v2");
+    expect(updated.webhookSecretReference).toBe("vault://odei/shop/webhook-v2");
+    const audit = mock.calls.find((call) => call.sql.includes("INSERT INTO control_plane.audit_events"));
+    expect(audit.values.join(" ")).toContain("woocommerce.store.secret_references_rotated");
+    expect(audit.values.join(" ")).not.toContain("vault://odei/shop/secret-v2");
+    expect(mock.calls.at(-1).sql).toBe("COMMIT");
   });
 
   it("changes store status transactionally and audits the operation", async () => {
