@@ -1,3 +1,13 @@
+> **Autonomous trading acceptance update — 27 December 2026:**
+>
+> - **PR [#382](https://github.com/helloinnovators5/ODEIQuant-/pull/382) merged** as `7a9e22192a68947833227cad88f574123c8edf67`. The MongoDB webhook inbox now atomically dead-letters an exhausted processing record when its final-attempt lease expires, preventing a worker crash from stranding it indefinitely. All five exact-head checks passed: CodeQL, validation, TypeScript/JavaScript analysis, Chromium and migration.
+> - **PR [#383](https://github.com/helloinnovators5/ODEIQuant-/pull/383) opened** to tighten profitability qualification. It adds explicit calm/ranging/nervous/free-fall walk-forward benchmark evidence and at least 30 days of unseen, realistic, reconciled forward paper/live evidence with all costs included. CI has not yet reported results; do not merge or count as accepted until exact-head checks pass.
+> - The profitability evaluator validates declared evidence structure and flags. It does not itself retrieve, authenticate or independently reproduce evidence; a trusted immutable evidence store, data pipeline, backtest runner and forward-test operations remain necessary.
+> - **Execution status correction:** runtime source already composes MongoDB account reservations into `executePaperWorkflow`; this is implemented in the server runtime. It remains a buy-entry-only paper reservation path. Sell/close reservations, partial fills, durable fill/portfolio projection and reconciliation remain incomplete. The MongoDB production entrypoint still does not inject the official driver.
+> - Autonomous execution and profitability remain separate gates. Neither the paper workflow nor qualification evaluator establishes production broker-connected autonomy or demonstrated profitable live trading.
+>
+> ---
+
 > **Webhook inbox recovery PR refresh — 27 December 2026:**
 >
 > - The first lease-recovery branch, PR #381, passed all five checks but was behind the updated main branch. It was closed as superseded to avoid merging from a stale base.
