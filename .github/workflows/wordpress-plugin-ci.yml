@@ -1,0 +1,36 @@
+name: WordPress Plugin CI
+
+on:
+  pull_request:
+    paths:
+      - "integrations/wordpress/**"
+      - ".github/workflows/wordpress-plugin-ci.yml"
+  push:
+    branches: [main]
+    paths:
+      - "integrations/wordpress/**"
+      - ".github/workflows/wordpress-plugin-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  php-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.2"
+          coverage: none
+      - name: Lint plugin PHP files
+        run: |
+          find integrations/wordpress/odei-quant -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: Verify plugin package metadata
+        run: |
+          test -s integrations/wordpress/odei-quant/odei-quant.php
+          test -s integrations/wordpress/odei-quant/readme.txt
+          grep -q 'Plugin Name: ODEI Quant Connect' integrations/wordpress/odei-quant/odei-quant.php
+          grep -q '^Stable tag: 0.1.0$' integrations/wordpress/odei-quant/readme.txt
