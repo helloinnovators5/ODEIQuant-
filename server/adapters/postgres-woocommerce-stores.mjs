@@ -104,7 +104,7 @@ export function createPostgresWooCommerceStoreRegistry(pool, { allowedHosts = []
   }
   const hostAllowlist = new Set(
     allowedHosts.map((host) => {
-      if (typeof host !== "string" || host !== host.toLowerCase() || !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$/.test(host)) {
+      if (typeof host !== "string" || host !== host.toLowerCase() || !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(host)) {
         throw new TypeError("allowedHosts contains an invalid hostname.");
       }
       return host;
