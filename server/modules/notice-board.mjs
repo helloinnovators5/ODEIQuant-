@@ -29,10 +29,18 @@ function requiredString(value, name, maxLength) {
 
 function parseDate(value, name) {
   if (value == null) return null;
-  if (typeof value !== "string" && typeof value !== "number") {
-    throw new TypeError(`${name} must be a string or numeric timestamp.`);
+  let date;
+  if (typeof value === "string" || typeof value === "number") {
+    date = new Date(value);
+  } else {
+    let timestamp;
+    try {
+      timestamp = Date.prototype.getTime.call(value);
+    } catch {
+      throw new TypeError(`${name} must be a string, numeric timestamp or Date instance.`);
+    }
+    date = new Date(timestamp);
   }
-  const date = new Date(value);
   if (!Number.isFinite(date.getTime())) {
     throw new TypeError(`${name} must be a valid date.`);
   }
