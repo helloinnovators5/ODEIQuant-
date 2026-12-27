@@ -183,9 +183,9 @@ describe("developer API key lifecycle", () => {
       actorId: "admin-1",
     });
 
-    await expect(
-      service.authorize({ token: issued.secret, requiredScope: "notices:read" }),
-    ).resolves.toEqual({ allowed: false, reason: "scope_context_required" });
+    await expect(service.authorize({ token: issued.secret, requiredScope: "notices:read" })).resolves.toEqual(
+      { allowed: false, reason: "scope_context_required" },
+    );
     await expect(
       service.authorize({
         token: issued.secret,
