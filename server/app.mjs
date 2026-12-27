@@ -2054,7 +2054,9 @@ export function createAdminServer({
       POST_ADMIN_PATHS.has(pathname) || Boolean(noticeMutationMatch) ? "POST" : "GET";
     const noticeCollectionMethodAllowed =
       pathname === NOTICE_BOARD_PATH && ["GET", "POST"].includes(request.method);
-    if (pathname === NOTICE_BOARD_PATH ? !noticeCollectionMethodAllowed : request.method !== expectedAdminMethod) {
+    if (
+      pathname === NOTICE_BOARD_PATH ? !noticeCollectionMethodAllowed : request.method !== expectedAdminMethod
+    ) {
       const allowedMethods = pathname === NOTICE_BOARD_PATH ? "GET, POST" : expectedAdminMethod;
       sendJson(
         response,
