@@ -2572,7 +2572,7 @@ export function createAdminServer({
             createdBy: context.actorId,
           });
           action = "admin.notice_board.created";
-        } else if (noticeMutationMatch[2] === "publish") {
+        } else if (noticeMutationMatch?.[2] === "publish") {
           result = await noticeBoardStore.publish({
             noticeId: noticeMutationMatch[1],
             tenantId: context.tenantId,
@@ -2580,7 +2580,7 @@ export function createAdminServer({
             actorId: context.actorId,
           });
           action = "admin.notice_board.published";
-        } else if (noticeMutationMatch[2] === "archive") {
+        } else if (noticeMutationMatch?.[2] === "archive") {
           result = await noticeBoardStore.archive({
             noticeId: noticeMutationMatch[1],
             tenantId: context.tenantId,
@@ -2596,7 +2596,7 @@ export function createAdminServer({
             userId: context.actorId,
           });
           action = "admin.notice_board.notification.read";
-        } else if (noticeMutationMatch[2] === "acknowledgement") {
+        } else if (noticeMutationMatch?.[2] === "acknowledgement") {
           result = await noticeBoardStore.acknowledge({
             noticeId: noticeMutationMatch[1],
             tenantId: context.tenantId,
