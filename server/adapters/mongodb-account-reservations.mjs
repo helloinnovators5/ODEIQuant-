@@ -43,17 +43,11 @@ function readOwnDataRecord(value, label, allowedKeys) {
   const descriptors = Object.getOwnPropertyDescriptors(value);
   for (const key of Reflect.ownKeys(descriptors)) {
     const descriptor = descriptors[key];
-    if (
-      typeof key !== "string" ||
-      !allowedKeys.has(key) ||
-      !Object.hasOwn(descriptor, "value")
-    ) {
+    if (typeof key !== "string" || !allowedKeys.has(key) || !Object.hasOwn(descriptor, "value")) {
       throw new TypeError(`${label} must contain only supported own data properties.`);
     }
   }
-  return Object.fromEntries(
-    Object.entries(descriptors).map(([key, descriptor]) => [key, descriptor.value]),
-  );
+  return Object.fromEntries(Object.entries(descriptors).map(([key, descriptor]) => [key, descriptor.value]));
 }
 
 function validateDueReservationBatch(due, { asOf, limit }) {
@@ -389,14 +383,7 @@ export function createMongoAccountReservationStore({
     input = readOwnDataRecord(
       input,
       "Reservation transition options",
-      new Set([
-        "tenantId",
-        "workspaceId",
-        "accountId",
-        "reservationId",
-        "expectedAccountVersion",
-        "now",
-      ]),
+      new Set(["tenantId", "workspaceId", "accountId", "reservationId", "expectedAccountVersion", "now"]),
     );
     const scope = scopeOf(input);
     const reservationId = requiredString(input.reservationId, "reservationId", 128);
