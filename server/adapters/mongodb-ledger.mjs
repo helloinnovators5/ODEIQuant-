@@ -116,17 +116,14 @@ export function createMongoLedgerStore({ collection } = {}) {
     // Backfill the index fields from the immutable journal payload before
     // enabling the unique partial index. This makes the invariant cover
     // reversals written by earlier schema versions as well as new records.
-    await collection.updateMany(
-      { "entry.reversal": true, reversal: { $ne: true } },
-      [
-        {
-          $set: {
-            reversal: true,
-            reversesEntryId: "$entry.reversesEntryId",
-          },
+    await collection.updateMany({ "entry.reversal": true, reversal: { $ne: true } }, [
+      {
+        $set: {
+          reversal: true,
+          reversesEntryId: "$entry.reversesEntryId",
         },
-      ],
-    );
+      },
+    ]);
     return Promise.all([
       collection.createIndex(
         { tenantId: 1, workspaceId: 1, entryId: 1 },
