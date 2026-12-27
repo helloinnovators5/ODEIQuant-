@@ -111,9 +111,7 @@ export function createServerRuntime({
 } = {}) {
   const allowedOrigins = parseAllowedOrigins(env.ADMIN_ALLOWED_ORIGINS ?? "");
   const allowedVercelTargets = parseAllowedVercelTargets(env.VERCEL_ALLOWED_PROJECT_IDS ?? "");
-  const allowedDeveloperApiScopes = parseAllowedDeveloperApiScopes(
-    env.DEVELOPER_API_ALLOWED_SCOPES ?? "",
-  );
+  const allowedDeveloperApiScopes = parseAllowedDeveloperApiScopes(env.DEVELOPER_API_ALLOWED_SCOPES ?? "");
   const pool = env.DATABASE_URL ? createPostgresPool({ env, PoolClass }) : null;
   const mongoConfigured = typeof env.MONGODB_URI === "string" && env.MONGODB_URI.trim().length > 0;
   if (mongoConfigured && typeof MongoClientClass !== "function") {
