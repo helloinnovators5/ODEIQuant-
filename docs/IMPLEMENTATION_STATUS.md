@@ -1031,3 +1031,14 @@ This section records a fresh inspection of the current source files. It does not
 
 - 24 modules; 24 In Progress; 0 Not started; 0 Verified built.
 - The reservation adapter and webhook ingress are partial foundations with the integration/recovery gaps above. This audit is evidence reconciliation, not a module completion event.
+
+
+## Authoritative parallel engineering checkpoint — 26 December 2026
+
+- PR #376, `feat(woocommerce): add authenticated workspace store management APIs`, was squash-merged to `main` after all five exact-head checks passed (CodeQL, TypeScript/JavaScript analysis, Chromium, migration and validate).
+- Merge commit: `a766feb735130f8e5c5c66d8e74db00259994676`.
+- The authenticated WooCommerce store-management API now exposes workspace-scoped list/register/status operations. It enforces dedicated read/manage permissions, session-bound CSRF on mutations, server-derived tenant/workspace/actor identity, and opaque secret references only.
+- This is an API/control-plane milestone, not full WooCommerce integration. Credential resolution/rotation, product/customer/order synchronization, webhook delivery/retry, idempotent mapping, reconciliation and operational UI remain outstanding.
+- PR #378 (Dependabot development tooling) had one exact-head validation failure: Biome 2.6.12 formatting differences in `src/data/roles.ts` and `src/lib/adminApi.ts`. The two formatter-only corrections have been committed to its branch; fresh exact-head CI is queued. It is not merged.
+- PR #347 is an older documentation reconciliation branch and is not treated as current evidence; newer status reconciliation is already on main.
+- No change to module acceptance: 24 active workstreams remain in progress until their individual end-to-end acceptance evidence is satisfied. No live broker execution, profitable-live-trading claim, or production authenticated deployment is certified by this checkpoint.
