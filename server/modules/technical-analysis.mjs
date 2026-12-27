@@ -312,8 +312,6 @@ export function detectCandlestickPatterns(candles, options = {}) {
     }),
   );
 }
-
-
 function validateOhlcSeries(candles) {
   assertDenseDataArray(candles, "OHLC candle series");
   if (candles.length === 0) throw new TypeError("OHLC candle series must be non-empty.");
@@ -344,7 +342,10 @@ function validateOhlcSeries(candles) {
         throw new RangeError(`candles[${index}] has inconsistent OHLC values.`);
       }
     }
-    if (input.volume !== undefined && (typeof input.volume !== "number" || !Number.isFinite(input.volume) || input.volume < 0)) {
+    if (
+      input.volume !== undefined &&
+      (typeof input.volume !== "number" || !Number.isFinite(input.volume) || input.volume < 0)
+    ) {
       throw new RangeError(`candles[${index}].volume must be finite and non-negative.`);
     }
     return candle;
