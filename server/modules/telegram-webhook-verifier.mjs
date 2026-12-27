@@ -2,6 +2,16 @@ import { timingSafeEqual } from "node:crypto";
 
 const SECRET_TOKEN = /^[A-Za-z0-9_-]{1,256}$/;
 const MAX_WEBHOOK_BYTES = 1_048_576;
+const SECRET_HEADER = "x-telegram-bot-api-secret-token";
+
+function readOwnDataHeader(headers) {
+  try {
+    const descriptor = Object.getOwnPropertyDescriptor(headers, SECRET_HEADER);
+    return descriptor && Object.hasOwn(descriptor, "value") ? descriptor.value : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 /**
  * Verify Telegram's configured webhook secret token and parse one Bot API
@@ -24,7 +34,7 @@ export function createTelegramWebhookVerifier({ secretToken, maximumBytes = MAX_
       if (!headers || typeof headers !== "object" || Array.isArray(headers)) {
         return Object.freeze({ verified: false });
       }
-      const suppliedToken = headers["x-telegram-bot-api-secret-token"];
+      const suppliedToken = readOwnDataHeader(headers);
       if (typeof suppliedToken !== "string") return Object.freeze({ verified: false });
       const suppliedBytes = Buffer.from(suppliedToken, "utf8");
       if (suppliedBytes.length !== expectedToken.length || !timingSafeEqual(suppliedBytes, expectedToken)) {
