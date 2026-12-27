@@ -23,23 +23,33 @@
 
 Every progress report must distinguish:
 
-- **Implemented foundation:** code or documentation exists and the described scope is directly supported by the repository.
+- **Fully operational (verified):** relevant acceptance tests and current runtime evidence are recorded.
 - **Partially operational:** a bounded part works, while named integrations, deployment dependencies or acceptance checks remain outstanding.
+- **Implemented foundation:** code or documentation exists and the described scope is directly supported by the repository, but end-to-end operation is not established.
 - **Not yet verified / blocked:** no acceptance evidence supports an operational claim, or required dependencies are absent.
-- **Verified operational:** use only when the relevant acceptance tests and runtime evidence are current and recorded.
 
 Never imply that a local UI, deterministic engine, simulation, adapter contract or paper workflow proves production integration or live trading. Never promise profits, guaranteed returns or investment outcomes. Do not publish secrets, credentials, personal data, private deployment URLs or sensitive security details.
 
-## Weekly publishing rhythm
+## Seven-day editorial calendar
 
-- **Monday — Build log:** merged engineering work and verified test evidence.
-- **Tuesday — Quant research:** explain a method, benchmark or research question; label illustrative data.
-- **Wednesday — Ecosystem walkthrough:** one module or workflow, with current limitations.
-- **Thursday — AI, risk and security:** architecture, governance and safeguards without exposing sensitive implementation details.
-- **Friday — Weekly status:** implemented / partially operational / not yet verified, plus next milestones.
-- **Weekend — Community and learning:** answer questions, collect feedback, or publish a short educational video.
+The official day-by-day schedule, production workflow, evidence controls, status labels and daily content brief are maintained in [SEVEN_DAY_EDITORIAL_CALENDAR.md](marketing/SEVEN_DAY_EDITORIAL_CALENDAR.md).
 
-A sustainable minimum is one weekly Telegram status post, one short-form cross-post, and one YouTube video or short every one to two weeks. Do not manufacture updates when there is no meaningful verified change.
+- **Monday — Development progress:** merged engineering work and verified test evidence.
+- **Tuesday — Quantitative research:** methods, benchmarks, and research questions with data limitations disclosed.
+- **Wednesday — Feature or architecture explanation:** one module or workflow, with current limitations.
+- **Thursday — AI and technology insights:** AI, data, risk, security and engineering insights without exposing sensitive implementation details.
+- **Friday — Weekly development report:** fully operational, partially operational, implemented foundations, not yet verified / blocked, and next milestones.
+- **Saturday — Community engagement:** questions, feedback, Q&A and contributor discussion.
+- **Sunday — Roadmap and upcoming milestones:** next week's priorities, dependencies, risks and planned demonstrations.
+
+The editorial calendar is a content plan, not evidence that posts have been scheduled. Mark content **Scheduled** only after Metricool confirms a planner record; mark it **Published** only after the destination confirms publication. Do not manufacture updates when there is no meaningful verified change.
+
+## Sustainable channel cadence
+
+- Telegram announcements: prioritize the Friday weekly report and verified release notices; share other daily items when useful.
+- Telegram community: Saturday is the primary engagement slot, with practical replies throughout the week.
+- YouTube: one substantial episode every one to two weeks, supported by short explainers when suitable.
+- GitHub: keep README, changelog, module tracker and acceptance evidence aligned with public claims.
 
 ## YouTube development series
 
@@ -57,11 +67,14 @@ A sustainable minimum is one weekly Telegram status post, one short-form cross-p
 
 **ODEI Quant Development Update — [date]**
 
-**Implemented**
-- [Specific change with repository link and test evidence.]
+**Fully operational (verified)**
+- [Capability with acceptance evidence.]
 
 **Partially operational**
 - [Working boundary, what remains, and the dependency or acceptance gap.]
+
+**Implemented foundations**
+- [Code/documentation present but not yet verified end-to-end.]
 
 **Not yet verified / blocked**
 - [Capability and exact missing proof or prerequisite.]
@@ -77,6 +90,6 @@ A sustainable minimum is one weekly Telegram status post, one short-form cross-p
 
 ## Website and brand implementation note
 
-The current Vite application is an administrative product interface, not a separate public marketing website. Official social links are therefore exposed in its navigation and footer without changing the authentication boundary or turning the admin dashboard into a public promotional landing page. A dedicated public landing page should be a separate, explicitly public route or site surface.
+The current Vite application is an administrative product interface, not a separate public marketing website. Official social links are exposed in its navigation and footer without changing the authentication boundary or turning the admin dashboard into a public promotional landing page. A dedicated public landing page should be a separate, explicitly public route or site surface.
 
 The brand system uses midnight navy (#0B1B3B), electric blue (#0066FF), cyan (#00E0FF), metallic gold (#D4AF37) and white (#FFFFFF), paired with the friendly white-and-chrome ODEI Quant robot mascot. Primary tagline: **Quantitative Intelligence. Engineered.** Supporting campaign line: **Building the Future of Quantitative Finance.** Use the same wordmark, mascot treatment, spacing, palette and typography across Telegram, YouTube, GitHub and future social accounts. Keep text readable at mobile avatar and banner sizes.
