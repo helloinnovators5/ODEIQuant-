@@ -398,7 +398,12 @@ export function createPostgresNoticeBoardStore(pool) {
         // workspace members, not a reconstruction of membership at publication time.
         const audience = selected.rows[0].audience ?? { type: "all", ids: [] };
         const audienceTypes = new Set(["all", "roles", "users", "workspaces"]);
-        if (!audience || typeof audience !== "object" || Array.isArray(audience) || !audienceTypes.has(audience.type)) {
+        if (
+          !audience ||
+          typeof audience !== "object" ||
+          Array.isArray(audience) ||
+          !audienceTypes.has(audience.type)
+        )
           throw new Error("Notice audience is invalid for acknowledgement analytics.");
         }
         const audienceIds = audience.ids ?? [];
@@ -406,7 +411,9 @@ export function createPostgresNoticeBoardStore(pool) {
           !Array.isArray(audienceIds) ||
           audienceIds.length > 1000 ||
           (audience.type !== "all" &&
-            audienceIds.some((value) => typeof value !== "string" || value.length === 0 || value.length > 128))
+            audienceIds.some(
+              (value) => typeof value !== "string" || value.length === 0 || value.length > 128,
+            ))
         ) {
           throw new Error("Notice audience identifiers are invalid for acknowledgement analytics.");
         }
