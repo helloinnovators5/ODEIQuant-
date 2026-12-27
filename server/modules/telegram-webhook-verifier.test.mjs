@@ -47,17 +47,17 @@ describe("Telegram Bot API webhook verifier", () => {
         return SECRET;
       },
     });
-    await expect(
-      verifier.verifyRequest({ headers: accessorHeaders, rawBody: "{}" }),
-    ).resolves.toEqual({ verified: false });
+    await expect(verifier.verifyRequest({ headers: accessorHeaders, rawBody: "{}" })).resolves.toEqual({
+      verified: false,
+    });
     expect(getterCalls).toBe(0);
 
     const inheritedHeaders = Object.create({
       "x-telegram-bot-api-secret-token": SECRET,
     });
-    await expect(
-      verifier.verifyRequest({ headers: inheritedHeaders, rawBody: "{}" }),
-    ).resolves.toEqual({ verified: false });
+    await expect(verifier.verifyRequest({ headers: inheritedHeaders, rawBody: "{}" })).resolves.toEqual({
+      verified: false,
+    });
   });
 
   it("rejects invalid UTF-8, invalid JSON and updates without a safe update_id", async () => {
