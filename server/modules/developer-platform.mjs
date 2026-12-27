@@ -20,7 +20,7 @@ function signPayload({ secret, timestampMs, body }) {
 }
 
 /** Authorize a key against one required scope; revoked keys deny immediately. */
-export function authorizeApiKey({ key, requiredScope } = {}) {
+export function authorizeApiKey({ key, requiredScope, requiredTenantId, nowMs = Date.now() } = {}) {
   if (!key || typeof key !== "object") throw new TypeError("An API key record is required.");
   if (typeof requiredScope !== "string" || requiredScope.length === 0) {
     throw new TypeError("A required scope is required.");
@@ -28,8 +28,20 @@ export function authorizeApiKey({ key, requiredScope } = {}) {
   if (!ENVIRONMENTS.has(key.environment))
     throw new RangeError("Key environment must be sandbox or production.");
   if (!Array.isArray(key.scopes)) throw new TypeError("key.scopes must be an array.");
+  if (!Number.isSafeInteger(nowMs) || nowMs < 0) throw new RangeError("nowMs must be a non-negative integer timestamp.");
+  if (requiredTenantId !== undefined && (typeof requiredTenantId !== "string" || requiredTenantId.length === 0 || requiredTenantId.length > 128)) {
+    throw new TypeError("requiredTenantId must be a bounded tenant identifier.");
+  }
+  if (key.expiresAtMs !== undefined && (!Number.isSafeInteger(key.expiresAtMs) || key.expiresAtMs <= 0)) {
+    throw new RangeError("key.expiresAtMs must be a positive integer timestamp.");
+  }
+  if (key.tenantId !== undefined && (typeof key.tenantId !== "string" || key.tenantId.length === 0 || key.tenantId.length > 128)) {
+    throw new TypeError("key.tenantId must be a bounded tenant identifier.");
+  }
   const reasons = [];
   if (key.revoked === true) reasons.push("key_revoked");
+  if (key.expiresAtMs !== undefined && nowMs >= key.expiresAtMs) reasons.push("key_expired");
+  if (requiredTenantId !== undefined && key.tenantId !== requiredTenantId) reasons.push("tenant_mismatch");
   if (!key.scopes.includes(requiredScope)) reasons.push("scope_missing");
   return Object.freeze({
     allowed: reasons.length === 0,
