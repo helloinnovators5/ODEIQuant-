@@ -674,7 +674,9 @@ export function createAdminServer({
       const allowedMethods =
         pathname === WOOCOMMERCE_STORES_PATH
           ? ["GET", "POST"]
-          : POST_AUTH_PATHS.has(pathname) || POST_ADMIN_PATHS.has(pathname)
+          : WOOCOMMERCE_STORE_MUTATION_PATH.test(pathname) ||
+              POST_AUTH_PATHS.has(pathname) ||
+              POST_ADMIN_PATHS.has(pathname)
             ? ["POST"]
             : ["GET"];
       if (!allowedMethods.includes(requestedMethod)) {
@@ -2517,6 +2519,218 @@ export function createAdminServer({
             error: {
               code: "NOTICE_OPERATION_REJECTED",
               message: "Notice Board operation could not be completed.",
+            },
+          },
+          requestId,
+          corsHeaders,
+        );
+      }
+      return;
+    }
+
+    if (pathname === WOOCOMMERCE_STORES_PATH || woocommerceStoreMutationMatch) {
+      if (!woocommerceStoreRegistry) {
+        sendJson(
+          response,
+          503,
+          {
+            error: {
+              code: "WOOCOMMERCE_UNAVAILABLE",
+              message: "WooCommerce store management is unavailable.",
+            },
+          },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+      let context;
+      try {
+        context = requireCoreRequestContext(request);
+      } catch {
+        sendJson(
+          response,
+          403,
+          {
+            error: {
+              code: "WORKSPACE_CONTEXT_REQUIRED",
+              message: "A verified active workspace session is required.",
+            },
+          },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+
+      if (request.method === "GET" && pathname === WOOCOMMERCE_STORES_PATH) {
+        const values = searchParams.getAll("limit");
+        const limit = values.length === 0 ? 50 : Number(values[0]);
+        if (values.length > 1 || !Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
+          sendJson(
+            response,
+            400,
+            { error: { code: "INVALID_LIMIT", message: "Store listing limit must be between 1 and 100." } },
+            requestId,
+            corsHeaders,
+          );
+          return;
+        }
+        try {
+          const items = await woocommerceStoreRegistry.listForWorkspace({
+            tenantId: context.tenantId,
+            workspaceId: context.workspaceId,
+            limit,
+          });
+          const recorded = await recordAdminAttempt(
+            auditWriter,
+            principal,
+            pathname,
+            requestId,
+            "admin.woocommerce.stores.read",
+            "success",
+            { returnedCount: items.length, tenantId: context.tenantId, workspaceId: context.workspaceId },
+          );
+          if (!recorded) {
+            auditUnavailable(response, requestId, corsHeaders);
+            return;
+          }
+          sendJson(response, 200, { items }, requestId, corsHeaders);
+        } catch {
+          sendJson(
+            response,
+            503,
+            { error: { code: "WOOCOMMERCE_STORES_UNAVAILABLE", message: "Stores could not be listed." } },
+            requestId,
+            corsHeaders,
+          );
+        }
+        return;
+      }
+
+      if (request.method !== "POST") {
+        sendJson(
+          response,
+          405,
+          { error: { code: "METHOD_NOT_ALLOWED", message: "WooCommerce store mutations accept POST only." } },
+          requestId,
+          { ...corsHeaders, Allow: "POST" },
+        );
+        return;
+      }
+      if (typeof sessionSecurity?.verifyMutationCsrf !== "function") {
+        sendJson(
+          response,
+          503,
+          { error: { code: "CSRF_UNAVAILABLE", message: "Store mutations require browser-session protection." } },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+      let csrfValid = false;
+      try {
+        csrfValid = (await sessionSecurity.verifyMutationCsrf(request, principal)) === true;
+      } catch {
+        sendJson(
+          response,
+          503,
+          { error: { code: "CSRF_UNAVAILABLE", message: "Store request protection is unavailable." } },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+      if (!csrfValid) {
+        sendJson(
+          response,
+          403,
+          { error: { code: "CSRF_INVALID", message: "Administrative session protection failed." } },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+
+      try {
+        const body = await readCanonicalJsonObject(request, 8_192);
+        let item;
+        let action;
+        if (pathname === WOOCOMMERCE_STORES_PATH) {
+          item = await woocommerceStoreRegistry.register({
+            storeUrl: body.storeUrl,
+            consumerKeyReference: body.consumerKeyReference,
+            consumerSecretReference: body.consumerSecretReference,
+            webhookSecretReference: body.webhookSecretReference,
+            tenantId: context.tenantId,
+            workspaceId: context.workspaceId,
+            actorId: context.actorId,
+          });
+          action = "admin.woocommerce.store.registered";
+        } else if (woocommerceStoreMutationMatch) {
+          item = await woocommerceStoreRegistry.setStatus({
+            storeId: woocommerceStoreMutationMatch[1],
+            tenantId: context.tenantId,
+            workspaceId: context.workspaceId,
+            actorId: context.actorId,
+            status: body.status,
+          });
+          if (!item) {
+            sendJson(
+              response,
+              404,
+              { error: { code: "STORE_NOT_FOUND", message: "Store was not found in this workspace." } },
+              requestId,
+              corsHeaders,
+            );
+            return;
+          }
+          action = "admin.woocommerce.store.status_changed";
+        } else {
+          sendJson(
+            response,
+            404,
+            { error: { code: "NOT_FOUND", message: "WooCommerce store operation was not found." } },
+            requestId,
+            corsHeaders,
+          );
+          return;
+        }
+        const recorded = await recordAdminAttempt(
+          auditWriter,
+          principal,
+          pathname,
+          requestId,
+          action,
+          "success",
+          { tenantId: context.tenantId, workspaceId: context.workspaceId },
+        );
+        if (!recorded) {
+          auditUnavailable(response, requestId, corsHeaders);
+          return;
+        }
+        sendJson(response, pathname === WOOCOMMERCE_STORES_PATH ? 201 : 200, { item }, requestId, corsHeaders);
+      } catch {
+        const recorded = await recordAdminAttempt(
+          auditWriter,
+          principal,
+          pathname,
+          requestId,
+          "admin.woocommerce.store.mutation.failed",
+          "failure",
+          { tenantId: context.tenantId, workspaceId: context.workspaceId },
+        );
+        if (!recorded) {
+          auditUnavailable(response, requestId, corsHeaders);
+          return;
+        }
+        sendJson(
+          response,
+          400,
+          {
+            error: {
+              code: "WOOCOMMERCE_STORE_OPERATION_REJECTED",
+              message: "WooCommerce store operation could not be completed.",
             },
           },
           requestId,
