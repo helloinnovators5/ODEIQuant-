@@ -1,0 +1,183 @@
+import { describe, expect, it } from "vitest";
+import { createDeveloperApiKeyService } from "./developer-api-keys.mjs";
+
+function createMemoryRepository() {
+  const records = new Map();
+  const auditEvents = [];
+  let sequence = 0;
+  return {
+    records,
+    auditEvents,
+    async create(record, auditEvent) {
+      const saved = { ...record, id: `key-${++sequence}` };
+      auditEvents.push(auditEvent);
+      records.set(saved.id, saved);
+      return saved;
+    },
+    async findByPrefix(prefix) {
+      return [...records.values()].find((record) => record.prefix === prefix) ?? null;
+    },
+    async findById(id) {
+      return records.get(id) ?? null;
+    },
+    async revoke({ keyId, revokedAt, auditEvent }) {
+      const record = records.get(keyId);
+      if (!record || record.revokedAt) return { revoked: false };
+      record.revokedAt = revokedAt;
+      auditEvents.push(auditEvent);
+      return { revoked: true };
+    },
+    async rotate({ oldKeyId, replacement, auditEvent }) {
+      const current = records.get(oldKeyId);
+      if (!current || current.revokedAt) throw new Error("key is not active");
+      current.revokedAt = new Date().toISOString();
+      const saved = { ...replacement, id: `key-${++sequence}` };
+      records.set(saved.id, saved);
+      auditEvents.push(auditEvent);
+      return saved;
+    },
+  };
+}
+
+const allowedScopes = ["orders:read", "orders:write", "notices:read"];
+
+describe("developer API key lifecycle", () => {
+  it("issues a one-time secret and stores only its digest", async () => {
+    const repository = createMemoryRepository();
+    const service = createDeveloperApiKeyService({ repository, allowedScopes });
+    const result = await service.issue({
+      environment: "sandbox",
+      scopes: ["orders:read"],
+      actorId: "admin-1",
+    });
+
+    expect(result.secret).toMatch(/^odq_sandbox_[a-f0-9]{12}\.[A-Za-z0-9_-]+$/);
+    expect(result.key.id).toBe("key-1");
+    expect(repository.records.get("key-1").tokenHash).toBeInstanceOf(Buffer);
+    expect(repository.records.get("key-1").secret).toBeUndefined();
+    expect(repository.records.get("key-1").token).toBeUndefined();
+  });
+
+  it("authorizes exact scope and environment and rejects altered credentials", async () => {
+    const repository = createMemoryRepository();
+    const service = createDeveloperApiKeyService({ repository, allowedScopes });
+    const issued = await service.issue({
+      environment: "sandbox",
+      scopes: ["orders:read", "orders:write"],
+      actorId: "admin-1",
+    });
+
+    expect(
+      (
+        await service.authorize({
+          token: issued.secret,
+          requiredScope: "orders:read",
+          environment: "sandbox",
+        })
+      ).allowed,
+    ).toBe(true);
+    expect(
+      await service.authorize({
+        token: issued.secret,
+        requiredScope: "orders:read",
+        environment: "production",
+      }),
+    ).toEqual({ allowed: false, reason: "environment_mismatch" });
+    expect(
+      await service.authorize({
+        token: issued.secret,
+        requiredScope: "notices:read",
+      }),
+    ).toEqual({ allowed: false, reason: "scope_missing" });
+    expect(
+      await service.authorize({
+        token: `${issued.secret}tampered`,
+        requiredScope: "orders:read",
+      }),
+    ).toEqual({ allowed: false, reason: "invalid_credential" });
+  });
+
+  it("revokes credentials immediately and emits audit events", async () => {
+    const repository = createMemoryRepository();
+    const service = createDeveloperApiKeyService({ repository, allowedScopes });
+    const issued = await service.issue({
+      environment: "production",
+      scopes: ["orders:read"],
+      actorId: "admin-1",
+    });
+
+    expect(await service.revoke({ keyId: issued.key.id, actorId: "admin-2" })).toEqual({
+      revoked: true,
+    });
+    expect(
+      (
+        await service.authorize({
+          token: issued.secret,
+          requiredScope: "orders:read",
+        })
+      ).allowed,
+    ).toBe(false);
+    expect(repository.auditEvents.map((event) => event.action)).toEqual([
+      "developer_api_key.created",
+      "developer_api_key.revoked",
+    ]);
+  });
+
+  it("rotates a key atomically through the repository contract", async () => {
+    const repository = createMemoryRepository();
+    const service = createDeveloperApiKeyService({ repository, allowedScopes });
+    const issued = await service.issue({
+      environment: "sandbox",
+      scopes: ["orders:read"],
+      actorId: "admin-1",
+    });
+    const rotated = await service.rotate({ keyId: issued.key.id, actorId: "admin-2" });
+
+    expect(rotated.key.id).not.toBe(issued.key.id);
+    expect(
+      (
+        await service.authorize({
+          token: issued.secret,
+          requiredScope: "orders:read",
+        })
+      ).allowed,
+    ).toBe(false);
+    expect(
+      (
+        await service.authorize({
+          token: rotated.secret,
+          requiredScope: "orders:read",
+        })
+      ).allowed,
+    ).toBe(true);
+  });
+
+  it("rejects unsupported scopes, empty scope sets and invalid expiry", async () => {
+    const service = createDeveloperApiKeyService({
+      repository: createMemoryRepository(),
+      allowedScopes,
+    });
+    await expect(
+      service.issue({
+        environment: "sandbox",
+        scopes: ["admin:root"],
+        actorId: "admin-1",
+      }),
+    ).rejects.toThrow(/not permitted/);
+    await expect(
+      service.issue({
+        environment: "sandbox",
+        scopes: [],
+        actorId: "admin-1",
+      }),
+    ).rejects.toThrow(/scopes/);
+    await expect(
+      service.issue({
+        environment: "sandbox",
+        scopes: ["orders:read"],
+        actorId: "admin-1",
+        expiresAt: "2000-01-01T00:00:00Z",
+      }),
+    ).rejects.toThrow(/future/);
+  });
+});
