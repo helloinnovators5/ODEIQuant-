@@ -204,6 +204,45 @@ describe("developer API key lifecycle", () => {
     ).resolves.toEqual({ allowed: false, reason: "workspace_mismatch" });
   });
 
+  it("rejects sparse, accessor-backed and malformed scope arrays without invoking getters", async () => {
+    const service = createDeveloperApiKeyService({
+      repository: createMemoryRepository(),
+      allowedScopes,
+    });
+    const sparse = [];
+    sparse.length = 1;
+    let getterCalled = false;
+    const accessor = [];
+    Object.defineProperty(accessor, "0", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return "orders:read";
+      },
+    });
+    accessor.length = 1;
+    for (const scopes of [sparse, accessor, ["orders read"]]) {
+      await expect(service.issue({
+        environment: "sandbox",
+        tenantId: "tenant-a",
+        workspaceId: "workspace-a",
+        scopes,
+        actorId: "admin-1",
+      })).rejects.toThrow(/scopes|scope/);
+    }
+    expect(getterCalled).toBe(false);
+  });
+
+  it("rejects unsafe allowed-scope policy arrays during service construction", () => {
+    const accessor = [];
+    Object.defineProperty(accessor, "0", { get: () => "orders:read", enumerable: true });
+    accessor.length = 1;
+    expect(() => createDeveloperApiKeyService({
+      repository: createMemoryRepository(),
+      allowedScopes: accessor,
+    })).toThrow(/allowedScopes/);
+  });
+
   it("rejects unsupported scopes, empty scope sets and invalid expiry", async () => {
     const service = createDeveloperApiKeyService({
       repository: createMemoryRepository(),
