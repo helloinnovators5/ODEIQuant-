@@ -237,3 +237,28 @@ No phase is complete without evidence. Production trading execution is not a Wor
 ## 12. Completion definition
 
 The plugin is fully fledged only when it is installable, configurable, secure, accessible, documented, compatible across the supported matrix, connected to production ODEI APIs, supports approved Notice Board/Developer/WooCommerce functions, has complete tests and operational monitoring, and has passed a real pilot. A plugin header, settings screen, shortcode or successful API ping alone does not qualify.
+
+## 13. Market and adjacent-plugin investigation
+
+The plugin should not attempt to recreate general-purpose WordPress automation products. The market already has mature automation/webhook offerings:
+
+- **WP Webhooks** advertises triggers/actions, incoming/outgoing webhooks, workflow automation and many integrations: https://wordpress.org/plugins/wp-webhooks/.
+- **Uncanny Automator** combines WordPress/plugin integrations, deterministic recipes, webhooks and AI/MCP-related controls: https://wordpress.org/plugins/uncanny-automator/.
+- **AutomatorWP** provides open-source workflow automation across WordPress plugins and apps: https://wordpress.org/plugins/automatorwp/.
+- **Zapier for WooCommerce** connects WooCommerce events and actions to a broad external app ecosystem: https://woocommerce.com/document/woocommerce-zapier-integration/.
+- TradingView-oriented WordPress add-ons generally focus on chart/widget embedding rather than authenticated ODEI identity, account permissions, developer APIs, audited notices or risk-governed execution: https://tradepips.com/wp-tradingview-wordpress-plugin/.
+
+### Product differentiation
+
+ODEI Quant should be an ecosystem-native integration plugin, not another generic automation builder or chart embed. Its differentiation should be:
+
+1. One governed connection to ODEI identity, tenants/workspaces and approved scopes.
+2. Native access to ODEI Notice Board, Developer Platform, status and approved member experiences.
+3. First-party WooCommerce connector handoff with durable event processing and commerce/trading separation.
+4. Account-specific information protected by ODEI authorization and cache isolation.
+5. Audit correlation from WordPress action through ODEI API, queue and service.
+6. Secure, documented blocks/shortcodes and developer hooks that expose only explicit capabilities.
+
+Avoid competing on hundreds of generic app connectors, arbitrary workflow execution, or replacing WordPress membership/e-commerce plugins. Integrate with those products where useful, while keeping ODEI as the authority for ODEI resources.
+
+Sources: WP Webhooks feature description (https://wordpress.org/plugins/wp-webhooks/); Uncanny Automator feature description (https://wordpress.org/plugins/uncanny-automator/); AutomatorWP directory page (https://wordpress.org/plugins/automatorwp/); WooCommerce Zapier integration documentation (https://woocommerce.com/document/woocommerce-zapier-integration/).
