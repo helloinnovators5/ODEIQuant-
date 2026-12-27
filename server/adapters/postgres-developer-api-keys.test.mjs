@@ -99,6 +99,18 @@ describe("PostgreSQL Developer Platform API-key repository", () => {
     });
 
     const stored = mock.records.get(issued.key.id);
+    await expect(repository.findById(issued.key.id)).resolves.toMatchObject({
+      tenantId: "tenant-a",
+      workspaceId: "workspace-a",
+    });
+    expect(
+      mock.calls.some(
+        (call) =>
+          call.sql.includes("WHERE id = $1") &&
+          call.sql.includes("tenant_id") &&
+          call.sql.includes("workspace_id"),
+      ),
+    ).toBe(true);
     expect(stored.token_hash).toBeInstanceOf(Buffer);
     expect(stored.token_hash).toHaveLength(32);
     expect(stored.token).toBeUndefined();
