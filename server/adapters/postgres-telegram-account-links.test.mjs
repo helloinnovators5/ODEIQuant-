@@ -143,7 +143,12 @@ describe("PostgreSQL Telegram account-link store", () => {
     const empty = mockPool();
     const store = createPostgresTelegramAccountLinkStore(empty.pool);
     await expect(
-      store.consumeChallenge({ tokenDigest, telegramUserId: "123", telegramUsername: null, consumedAtMs: nowMs }),
+      store.consumeChallenge({
+        tokenDigest,
+        telegramUserId: "123",
+        telegramUsername: null,
+        consumedAtMs: nowMs,
+      }),
     ).resolves.toEqual({ linked: false, reason: "invalid_expired_or_used_token" });
 
     const duplicate = mockPool();
