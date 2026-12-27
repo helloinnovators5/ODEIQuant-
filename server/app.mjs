@@ -2175,7 +2175,13 @@ export function createAdminServer({
                   ? "admin:demo-data:manage"
                   : pathname === CHANGE_REQUESTS_PATH
                     ? "admin:change_request:read"
-                    : "admin:read";
+                    : pathname === NOTICE_BOARD_PATH
+                      ? request.method === "POST"
+                        ? "admin:notice:manage"
+                        : "admin:notice:read"
+                      : noticeMutationMatch
+                        ? "admin:notice:manage"
+                        : "admin:read";
     let permitted = false;
     try {
       permitted = await authorize(principal, requiredPermission);
