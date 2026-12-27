@@ -6,6 +6,7 @@ import { createPostgresRegistry } from "./adapters/postgres-registry.mjs";
 import { createOidcBearerAuthenticator } from "./adapters/oidc-authentication.mjs";
 import { createPostgresConfigurationRegistry } from "./adapters/postgres-configuration.mjs";
 import { createPostgresDemoDataRegistry } from "./adapters/postgres-demo-data.mjs";
+import { createPostgresNoticeBoardStore } from "./adapters/postgres-notice-board.mjs";
 import { createPostgresDeveloperApiKeyRepository } from "./adapters/postgres-developer-api-keys.mjs";
 import { createDeveloperApiKeyService } from "./modules/developer-api-keys.mjs";
 import { createPostgresChangeRequestService } from "./adapters/postgres-change-requests.mjs";
@@ -153,6 +154,7 @@ export function createServerRuntime({
   const registry = pool ? createPostgresRegistry(pool) : undefined;
   const configurationRegistry = pool ? createPostgresConfigurationRegistry(pool) : undefined;
   const demoDataRegistry = pool ? createPostgresDemoDataRegistry(pool) : undefined;
+  const noticeBoardStore = pool ? createPostgresNoticeBoardStore(pool) : undefined;
   const developerApiKeyRepository = pool ? createPostgresDeveloperApiKeyRepository(pool) : undefined;
   const developerApiKeyService = pool
     ? createDeveloperApiKeyService({
@@ -375,6 +377,7 @@ export function createServerRuntime({
     sessionSecurity,
     webhookHandlers,
     developerApiKeyService,
+    noticeBoardStore,
   });
 
   return {
@@ -385,6 +388,7 @@ export function createServerRuntime({
     vercelEnvironmentSyncStore,
     developerApiKeyRepository,
     developerApiKeyService,
+    noticeBoardStore,
     allowedDeveloperApiScopes: Object.freeze([...allowedDeveloperApiScopes]),
     processVercelEnvironmentSyncRequest: vercelEnvironmentSyncWorker
       ? async ({ requestId, workerId } = {}) => vercelEnvironmentSyncWorker.execute({ requestId, workerId })
