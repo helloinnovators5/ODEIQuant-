@@ -201,6 +201,82 @@ describe("administrative HTTP foundation", () => {
     expect(getFeed).toHaveBeenCalledOnce();
   });
 
+  it("serves Notice Board notification inboxes only for the verified active workspace", async () => {
+    const principal = {
+      subject: "oidc|notice-admin",
+      adminUserId: "00000000-0000-4000-8000-000000000061",
+      tenantId: "00000000-0000-4000-8000-000000000062",
+      workspaceId: "00000000-0000-4000-8000-000000000063",
+    };
+    const context = createCoreRequestContext({
+      principal,
+      membership: {
+        membershipId: "00000000-0000-4000-8000-000000000064",
+        adminUserId: principal.adminUserId,
+        tenantId: principal.tenantId,
+        workspaceId: principal.workspaceId,
+        role: "workspace_admin",
+      },
+    });
+    const getNotificationInbox = vi.fn(async (scope) => {
+      expect(scope).toEqual({
+        tenantId: principal.tenantId,
+        workspaceId: principal.workspaceId,
+        userId: principal.adminUserId,
+        limit: 50,
+      });
+      return [{ id: "notification-1", title: "Maintenance" }];
+    });
+    await start({
+      authenticate: async (request) => {
+        request.coreContext = context;
+        return principal;
+      },
+      authorize: async (_principal, permission) => permission === "admin:notice:read",
+      noticeBoardStore: { getNotificationInbox },
+    });
+
+    const response = await fetch(`${baseUrl}/v1/admin/notice-notifications`);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      items: [{ id: "notification-1", title: "Maintenance" }],
+    });
+    expect(getNotificationInbox).toHaveBeenCalledOnce();
+  });
+
+  it("rejects invalid Notice Board notification limits before querying persistence", async () => {
+    const principal = {
+      subject: "oidc|notice-admin",
+      adminUserId: "00000000-0000-4000-8000-000000000061",
+      tenantId: "00000000-0000-4000-8000-000000000062",
+      workspaceId: "00000000-0000-4000-8000-000000000063",
+    };
+    const context = createCoreRequestContext({
+      principal,
+      membership: {
+        membershipId: "00000000-0000-4000-8000-000000000064",
+        adminUserId: principal.adminUserId,
+        tenantId: principal.tenantId,
+        workspaceId: principal.workspaceId,
+        role: "workspace_admin",
+      },
+    });
+    const getNotificationInbox = vi.fn();
+    await start({
+      authenticate: async (request) => {
+        request.coreContext = context;
+        return principal;
+      },
+      authorize: async () => true,
+      noticeBoardStore: { getNotificationInbox },
+    });
+
+    const response = await fetch(`${baseUrl}/v1/admin/notice-notifications?limit=101`);
+    expect(response.status).toBe(400);
+    expect((await response.json()).error.code).toBe("INVALID_LIMIT");
+    expect(getNotificationInbox).not.toHaveBeenCalled();
+  });
+
   it("fails closed for Notice Board requests without a branded workspace context", async () => {
     const getFeed = vi.fn();
     await start({
