@@ -77,9 +77,9 @@ describe("OQ-17 portfolio management", () => {
         throw new Error("price getter executed");
       },
     });
-    expect(() =>
-      valuePortfolio({ positions: [positions[0]], pricesMinor: unsafePrices }),
-    ).toThrow(/accessors/);
+    expect(() => valuePortfolio({ positions: [positions[0]], pricesMinor: unsafePrices })).toThrow(
+      /accessors/,
+    );
     expect(called).toBe(false);
   });
 
