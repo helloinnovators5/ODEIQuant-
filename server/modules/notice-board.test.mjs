@@ -249,6 +249,18 @@ describe("notice board domain", () => {
       /string or numeric timestamp/,
     );
     expect(() => createNoticeDraft({ ...base, now: unsafeDate })).toThrow(/string or numeric timestamp/);
+    const scheduled = createNoticeDraft({
+      ...base,
+      publishAt: new Date("2026-12-28T00:00:00Z"),
+      now: new Date("2026-12-27T00:00:00Z"),
+    });
+    expect(scheduled.status).toBe("scheduled");
+    expect(
+      resolveNoticeStatus(
+        { status: "published", publishAt: "2026-12-26T00:00:00Z" },
+        new Date("2026-12-27T00:00:00Z"),
+      ),
+    ).toBe("published");
     expect(() =>
       resolveNoticeStatus({
         status: "published",
