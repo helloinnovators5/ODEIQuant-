@@ -28,6 +28,31 @@ import {
   reconcileSettledLedgerPostings,
 } from "./modules/settlement-ledger-posting.mjs";
 
+export function parseAllowedWooCommerceStoreHosts(value = "") {
+  if (typeof value !== "string") {
+    throw new Error("WOOCOMMERCE_ALLOWED_STORE_HOSTS must be a comma-separated hostname list.");
+  }
+  if (value.trim() === "") return [];
+  const hosts = value.split(",").map((host) => host.trim().toLowerCase());
+  const hostnamePattern = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
+  if (
+    hosts.length > 500 ||
+    hosts.some(
+      (host) =>
+        !hostnamePattern.test(host) ||
+        /^\d+(?:\.\d+){3}$/.test(host) ||
+        host === "localhost" ||
+        host.endsWith(".localhost") ||
+        host.endsWith(".local") ||
+        host.endsWith(".internal"),
+    ) ||
+    new Set(hosts).size !== hosts.length
+  ) {
+    throw new Error("WOOCOMMERCE_ALLOWED_STORE_HOSTS contains invalid or duplicate hostnames.");
+  }
+  return hosts;
+}
+
 export function parseAllowedDeveloperApiScopes(value = "") {
   if (typeof value !== "string") {
     throw new Error("DEVELOPER_API_ALLOWED_SCOPES must be a comma-separated scope list.");
@@ -114,6 +139,9 @@ export function createServerRuntime({
   const allowedOrigins = parseAllowedOrigins(env.ADMIN_ALLOWED_ORIGINS ?? "");
   const allowedVercelTargets = parseAllowedVercelTargets(env.VERCEL_ALLOWED_PROJECT_IDS ?? "");
   const allowedDeveloperApiScopes = parseAllowedDeveloperApiScopes(env.DEVELOPER_API_ALLOWED_SCOPES ?? "");
+  const allowedWooCommerceStoreHosts = parseAllowedWooCommerceStoreHosts(
+    env.WOOCOMMERCE_ALLOWED_STORE_HOSTS ?? "",
+  );
   const pool = env.DATABASE_URL ? createPostgresPool({ env, PoolClass }) : null;
   const mongoConfigured = typeof env.MONGODB_URI === "string" && env.MONGODB_URI.trim().length > 0;
   if (mongoConfigured && typeof MongoClientClass !== "function") {
@@ -156,7 +184,9 @@ export function createServerRuntime({
   const configurationRegistry = pool ? createPostgresConfigurationRegistry(pool) : undefined;
   const demoDataRegistry = pool ? createPostgresDemoDataRegistry(pool) : undefined;
   const noticeBoardStore = pool ? createPostgresNoticeBoardStore(pool) : undefined;
-  const woocommerceStoreRegistry = pool ? createPostgresWooCommerceStoreRegistry(pool) : undefined;
+  const woocommerceStoreRegistry = pool
+    ? createPostgresWooCommerceStoreRegistry(pool, { allowedHosts: allowedWooCommerceStoreHosts })
+    : undefined;
   const developerApiKeyRepository = pool ? createPostgresDeveloperApiKeyRepository(pool) : undefined;
   const developerApiKeyService = pool
     ? createDeveloperApiKeyService({
