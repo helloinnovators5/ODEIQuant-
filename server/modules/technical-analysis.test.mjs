@@ -263,18 +263,36 @@ describe("OQ-07 deterministic technical analysis", () => {
 
   it("requires complete volume data and rejects unsafe MFI values", async () => {
     const { moneyFlowIndex } = await import("./technical-analysis.mjs");
-    expect(() => moneyFlowIndex([
-      { high: 10, low: 8, close: 9, volume: 1 },
-      { high: 11, low: 9, close: 10 },
-    ], 1)).toThrow(/volume/);
-    expect(() => moneyFlowIndex([
-      { high: 10, low: 8, close: 9, volume: Number.MAX_VALUE },
-      { high: 11, low: 9, close: 10, volume: Number.MAX_VALUE },
-    ], 1)).toThrow(/raw money flow|rolling money flow/);
+    expect(() =>
+      moneyFlowIndex(
+        [
+          { high: 10, low: 8, close: 9, volume: 1 },
+          { high: 11, low: 9, close: 10 },
+        ],
+        1,
+      ),
+    ).toThrow(/volume/);
+    expect(() =>
+      moneyFlowIndex(
+        [
+          { high: 10, low: 8, close: 9, volume: Number.MAX_VALUE },
+          { high: 11, low: 9, close: 10, volume: Number.MAX_VALUE },
+        ],
+        1,
+      ),
+    ).toThrow(/raw money flow|rolling money flow/);
     let getterCalled = false;
     const unsafe = { high: 10, low: 8, close: 9 };
-    Object.defineProperty(unsafe, "volume", { enumerable: true, get() { getterCalled = true; return 1; } });
-    expect(() => moneyFlowIndex([unsafe, { high: 11, low: 9, close: 10, volume: 1 }], 1)).toThrow(/accessors/);
+    Object.defineProperty(unsafe, "volume", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return 1;
+      },
+    });
+    expect(() => moneyFlowIndex([unsafe, { high: 11, low: 9, close: 10, volume: 1 }], 1)).toThrow(
+      /accessors/,
+    );
     expect(getterCalled).toBe(false);
   });
 
