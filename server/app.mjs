@@ -31,6 +31,9 @@ const CONFIGURATION_VARIABLE_REQUESTS_PATH = "/v1/admin/configuration/variable-r
 const DEMO_DATA_PATH = "/v1/admin/demo-data";
 const DEMO_DATA_OPERATIONS_PATH = "/v1/admin/demo-data/operations";
 const CHANGE_REQUESTS_PATH = "/v1/admin/change-requests";
+const NOTICE_BOARD_PATH = "/v1/admin/notices";
+const NOTICE_BOARD_MUTATION_PATH =
+  /^\/v1\/admin\/notices(?:\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/(publish|archive|acknowledgement))?$/i;
 const DEVELOPER_API_KEYS_PATH = "/v1/admin/developer-api-keys";
 const DEVELOPER_API_KEYS_MUTATION_PATH =
   /^\/v1\/admin\/developer-api-keys\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/(rotate|revoke)$/i;
@@ -494,6 +497,7 @@ export function createAdminServer({
   sessionSecurity,
   webhookHandlers = {},
   developerApiKeyService,
+  noticeBoardStore,
 } = {}) {
   if (!webhookHandlers || typeof webhookHandlers !== "object" || Array.isArray(webhookHandlers)) {
     throw new TypeError("Webhook handlers must be a provider-keyed object.");
@@ -2039,7 +2043,8 @@ export function createAdminServer({
     }
 
     const developerKeyMutationMatch = DEVELOPER_API_KEYS_MUTATION_PATH.exec(pathname);
-    if (!ADMIN_PATHS.has(pathname) && !developerKeyMutationMatch) {
+    const noticeMutationMatch = NOTICE_BOARD_MUTATION_PATH.exec(pathname);
+    if (!ADMIN_PATHS.has(pathname) && !developerKeyMutationMatch && !noticeMutationMatch) {
       sendJson(
         response,
         404,
@@ -2051,15 +2056,24 @@ export function createAdminServer({
     }
 
     const expectedAdminMethod =
-      POST_ADMIN_PATHS.has(pathname) || Boolean(developerKeyMutationMatch) ? "POST" : "GET";
+      POST_ADMIN_PATHS.has(pathname) || Boolean(developerKeyMutationMatch) || Boolean(noticeMutationMatch)
+        ? "POST"
+        : "GET";
     const developerKeysCollectionMethodAllowed =
       pathname === DEVELOPER_API_KEYS_PATH && ["GET", "POST"].includes(request.method);
+    const noticeCollectionMethodAllowed =
+      pathname === NOTICE_BOARD_PATH && ["GET", "POST"].includes(request.method);
     if (
       pathname === DEVELOPER_API_KEYS_PATH
         ? !developerKeysCollectionMethodAllowed
-        : request.method !== expectedAdminMethod
+        : pathname === NOTICE_BOARD_PATH
+          ? !noticeCollectionMethodAllowed
+          : request.method !== expectedAdminMethod
     ) {
-      const allowedMethods = pathname === DEVELOPER_API_KEYS_PATH ? "GET, POST" : expectedAdminMethod;
+      const allowedMethods =
+        pathname === DEVELOPER_API_KEYS_PATH || pathname === NOTICE_BOARD_PATH
+          ? "GET, POST"
+          : expectedAdminMethod;
       sendJson(
         response,
         405,
@@ -2190,7 +2204,13 @@ export function createAdminServer({
                         : "admin:developer-api-keys:read"
                       : developerKeyMutationMatch
                         ? "admin:developer-api-keys:manage"
-                        : "admin:read";
+                        : pathname === NOTICE_BOARD_PATH
+                          ? request.method === "POST"
+                            ? "admin:notice:manage"
+                            : "admin:notice:read"
+                          : noticeMutationMatch
+                            ? "admin:notice:manage"
+                            : "admin:read";
     let permitted = false;
     try {
       permitted = await authorize(principal, requiredPermission);
@@ -2243,6 +2263,234 @@ export function createAdminServer({
         requestId,
         corsHeaders,
       );
+      return;
+    }
+
+    if (pathname === NOTICE_BOARD_PATH || noticeMutationMatch) {
+      if (!noticeBoardStore) {
+        sendJson(
+          response,
+          503,
+          {
+            error: {
+              code: "NOTICE_BOARD_UNAVAILABLE",
+              message: "Notice Board storage is unavailable.",
+            },
+          },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+      let context;
+      try {
+        context = requireCoreRequestContext(request);
+      } catch {
+        sendJson(
+          response,
+          403,
+          {
+            error: {
+              code: "WORKSPACE_CONTEXT_REQUIRED",
+              message: "A verified active workspace session is required.",
+            },
+          },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+
+      if (request.method === "GET" && pathname === NOTICE_BOARD_PATH) {
+        const limitValues = searchParams.getAll("limit");
+        const limit = limitValues.length === 0 ? 100 : Number(limitValues[0]);
+        if (limitValues.length > 1 || !Number.isSafeInteger(limit) || limit < 1 || limit > 200) {
+          sendJson(
+            response,
+            400,
+            { error: { code: "INVALID_LIMIT", message: "Notice feed limit must be between 1 and 200." } },
+            requestId,
+            corsHeaders,
+          );
+          return;
+        }
+        try {
+          const items = await noticeBoardStore.getFeed({
+            tenantId: context.tenantId,
+            workspaceId: context.workspaceId,
+            userId: context.actorId,
+            roles: context.role ? [context.role] : [],
+            limit,
+          });
+          const recorded = await recordAdminAttempt(
+            auditWriter,
+            principal,
+            pathname,
+            requestId,
+            "admin.notice_board.feed.read",
+            "success",
+            { returnedCount: items.length, tenantId: context.tenantId, workspaceId: context.workspaceId },
+          );
+          if (!recorded) {
+            auditUnavailable(response, requestId, corsHeaders);
+            return;
+          }
+          sendJson(response, 200, { items }, requestId, corsHeaders);
+        } catch {
+          sendJson(
+            response,
+            503,
+            { error: { code: "NOTICE_FEED_UNAVAILABLE", message: "Notice feed could not be loaded." } },
+            requestId,
+            corsHeaders,
+          );
+        }
+        return;
+      }
+
+      if (request.method !== "POST") {
+        sendJson(
+          response,
+          405,
+          { error: { code: "METHOD_NOT_ALLOWED", message: "Notice Board mutations accept POST only." } },
+          requestId,
+          { ...corsHeaders, Allow: "POST" },
+        );
+        return;
+      }
+      if (typeof sessionSecurity?.verifyMutationCsrf !== "function") {
+        sendJson(
+          response,
+          503,
+          {
+            error: {
+              code: "CSRF_UNAVAILABLE",
+              message: "Notice Board mutations require browser-session protection.",
+            },
+          },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+      let csrfValid = false;
+      try {
+        csrfValid = (await sessionSecurity.verifyMutationCsrf(request, principal)) === true;
+      } catch {
+        sendJson(
+          response,
+          503,
+          { error: { code: "CSRF_UNAVAILABLE", message: "Notice Board request protection is unavailable." } },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+      if (!csrfValid) {
+        sendJson(
+          response,
+          403,
+          { error: { code: "CSRF_INVALID", message: "Administrative session protection failed." } },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+
+      let result;
+      let action;
+      try {
+        if (pathname === NOTICE_BOARD_PATH) {
+          const body = await readCanonicalJsonObject(request, 24_576);
+          result = await noticeBoardStore.create({
+            ...body,
+            tenantId: context.tenantId,
+            workspaceId: context.workspaceId,
+            createdBy: context.actorId,
+          });
+          action = "admin.notice_board.created";
+        } else if (noticeMutationMatch[2] === "publish") {
+          result = await noticeBoardStore.publish({
+            noticeId: noticeMutationMatch[1],
+            tenantId: context.tenantId,
+            workspaceId: context.workspaceId,
+            actorId: context.actorId,
+          });
+          action = "admin.notice_board.published";
+        } else if (noticeMutationMatch[2] === "archive") {
+          result = await noticeBoardStore.archive({
+            noticeId: noticeMutationMatch[1],
+            tenantId: context.tenantId,
+            workspaceId: context.workspaceId,
+            actorId: context.actorId,
+          });
+          action = "admin.notice_board.archived";
+        } else if (noticeMutationMatch[2] === "acknowledgement") {
+          result = await noticeBoardStore.acknowledge({
+            noticeId: noticeMutationMatch[1],
+            tenantId: context.tenantId,
+            workspaceId: context.workspaceId,
+            userId: context.actorId,
+            roles: context.role ? [context.role] : [],
+          });
+          action = "admin.notice_board.acknowledged";
+        } else {
+          sendJson(
+            response,
+            404,
+            { error: { code: "NOT_FOUND", message: "Notice Board operation was not found." } },
+            requestId,
+            corsHeaders,
+          );
+          return;
+        }
+        const recorded = await recordAdminAttempt(
+          auditWriter,
+          principal,
+          pathname,
+          requestId,
+          action,
+          "success",
+          { tenantId: context.tenantId, workspaceId: context.workspaceId },
+        );
+        if (!recorded) {
+          auditUnavailable(response, requestId, corsHeaders);
+          return;
+        }
+        sendJson(
+          response,
+          pathname === NOTICE_BOARD_PATH ? 201 : 200,
+          { item: result },
+          requestId,
+          corsHeaders,
+        );
+      } catch {
+        const recorded = await recordAdminAttempt(
+          auditWriter,
+          principal,
+          pathname,
+          requestId,
+          "admin.notice_board.mutation.failed",
+          "failure",
+          { tenantId: context.tenantId, workspaceId: context.workspaceId },
+        );
+        if (!recorded) {
+          auditUnavailable(response, requestId, corsHeaders);
+          return;
+        }
+        sendJson(
+          response,
+          400,
+          {
+            error: {
+              code: "NOTICE_OPERATION_REJECTED",
+              message: "Notice Board operation could not be completed.",
+            },
+          },
+          requestId,
+          corsHeaders,
+        );
+      }
       return;
     }
 
