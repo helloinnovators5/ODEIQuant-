@@ -159,11 +159,16 @@ describe("OQ-17 portfolio concentration", () => {
       /unsupported fields/,
     );
     expect(() =>
-      attributePerformance({ positions, pricesMinor, previousPricesMinor: pricesMinor, bypassAttribution: true }),
+      attributePerformance({
+        positions,
+        pricesMinor,
+        previousPricesMinor: pricesMinor,
+        bypassAttribution: true,
+      }),
     ).toThrow(/unsupported fields/);
-    expect(() => calculatePortfolioConcentration({ positions, pricesMinor, bypassConcentration: true })).toThrow(
-      /unsupported fields/,
-    );
+    expect(() =>
+      calculatePortfolioConcentration({ positions, pricesMinor, bypassConcentration: true }),
+    ).toThrow(/unsupported fields/);
   });
 
   it("validates the current price table before exposure and attribution reads", () => {
@@ -188,5 +193,4 @@ describe("OQ-17 portfolio concentration", () => {
     ).toThrow(/accessors/);
     expect(getterCalled).toBe(false);
   });
-
 });
