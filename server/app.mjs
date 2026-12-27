@@ -2409,7 +2409,12 @@ export function createAdminServer({
           sendJson(
             response,
             400,
-            { error: { code: "INVALID_LIMIT", message: "Notice notification limit must be between 1 and 100." } },
+            {
+              error: {
+                code: "INVALID_LIMIT",
+                message: "Notice notification limit must be between 1 and 100.",
+              },
+            },
             requestId,
             corsHeaders,
           );
@@ -2440,7 +2445,12 @@ export function createAdminServer({
           sendJson(
             response,
             503,
-            { error: { code: "NOTICE_NOTIFICATIONS_UNAVAILABLE", message: "Notice notifications could not be loaded." } },
+            {
+              error: {
+                code: "NOTICE_NOTIFICATIONS_UNAVAILABLE",
+                message: "Notice notifications could not be loaded.",
+              },
+            },
             requestId,
             corsHeaders,
           );
