@@ -99,6 +99,23 @@ export function createPostgresTelegramAccountLinkStore(pool) {
           open = false;
           return Object.freeze({ created: false, reason: "membership_inactive" });
         }
+        const existingLink = await client.query(
+          `SELECT id
+             FROM control_plane.telegram_account_link_challenges
+            WHERE tenant_id = $1
+              AND workspace_id = $2
+              AND admin_user_id = $3
+              AND telegram_user_id IS NOT NULL
+              AND revoked_at IS NULL
+            LIMIT 1
+            FOR UPDATE`,
+          [tenantId, workspaceId, adminUserId],
+        );
+        if (existingLink.rows.length > 0) {
+          await client.query("ROLLBACK");
+          open = false;
+          return Object.freeze({ created: false, reason: "account_already_linked" });
+        }
         await client.query(
           `UPDATE control_plane.telegram_account_link_challenges
               SET revoked_at = to_timestamp($4 / 1000.0)
