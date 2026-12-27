@@ -9,6 +9,7 @@ const PROVIDER = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 const EVENT = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,199}$/;
 const WORKER = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 const MAX_PAYLOAD_BYTES = 256 * 1024;
+const MAX_DATE_MS = 8_640_000_000_000_000;
 
 function identifier(value, pattern, label) {
   if (typeof value !== "string" || !pattern.test(value)) {
@@ -39,6 +40,13 @@ function unwrap(result) {
 
 function backoffMs(attempt, baseMs, maxMs) {
   return Math.min(maxMs, baseMs * 2 ** Math.max(0, attempt - 1));
+}
+
+function validateNowMs(nowMs, maximum = MAX_DATE_MS) {
+  if (!Number.isSafeInteger(nowMs) || nowMs < 0 || nowMs > maximum) {
+    throw new RangeError("nowMs is outside the supported timestamp range.");
+  }
+  return nowMs;
 }
 
 export function createMongoWebhookInbox({
@@ -94,7 +102,7 @@ export function createMongoWebhookInbox({
     identifier(providerId, PROVIDER, "providerId");
     identifier(eventId, EVENT, "eventId");
     const serialized = payloadBytes(payload);
-    if (!Number.isSafeInteger(nowMs) || nowMs < 0) throw new RangeError("nowMs is invalid.");
+    validateNowMs(nowMs);
     const document = {
       providerId,
       eventId,
@@ -153,7 +161,7 @@ export function createMongoWebhookInbox({
   async function claim({ workerId, leaseId, nowMs = Date.now() } = {}) {
     identifier(workerId, WORKER, "workerId");
     identifier(leaseId, WORKER, "leaseId");
-    if (!Number.isSafeInteger(nowMs) || nowMs < 0) throw new RangeError("nowMs is invalid.");
+    validateNowMs(nowMs, MAX_DATE_MS - leaseMs);
     const now = new Date(nowMs);
     await deadLetterExpiredExhausted(now);
     const result = await collection.findOneAndUpdate(
@@ -185,6 +193,7 @@ export function createMongoWebhookInbox({
     identifier(eventId, EVENT, "eventId");
     identifier(workerId, WORKER, "workerId");
     identifier(leaseId, WORKER, "leaseId");
+    validateNowMs(nowMs);
     const result = await collection.updateOne(
       { providerId, eventId, status: "processing", leaseOwner: workerId, leaseId },
       {
@@ -210,6 +219,7 @@ export function createMongoWebhookInbox({
     if (typeof errorCode !== "string" || !/^[a-z0-9._-]{1,64}$/.test(errorCode)) {
       throw new TypeError("errorCode must be a bounded normalized code.");
     }
+    validateNowMs(nowMs, MAX_DATE_MS - maxRetryMs);
     const current = await collection.findOne({
       providerId,
       eventId,
