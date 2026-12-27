@@ -1336,3 +1336,14 @@ Passing either gate alone is insufficient. No in-sample/backtest-only, simulated
 - Real-money execution remains gated. Do not claim autonomous profitability without repeatable risk-adjusted net returns after costs on unseen data and realistic forward testing.
 
 This checkpoint records verified deltas and explicit non-completion. It does not change module acceptance status or authorize live-money execution.
+
+
+## Parallel engineering checkpoint — 27 December 2026 (PRs #451–#452)
+
+- **PR #451 merged** as `9600a72c64e6311d0e3e600d46a3ac99b6024fa5`: adds a durable Telegram account-linking foundation. Challenges use 256-bit random tokens, persist only SHA-256 digests, expire after ten minutes, are consumed once, and recheck active tenant/workspace membership. Duplicate active account links are rejected; lookup and unlink are tenant/workspace/user scoped. All four exact-head workflows passed (Vite CI, Browser E2E, PostgreSQL migration tests and CodeQL).
+- This is not a complete Telegram integration. An authenticated challenge-creation API, Telegram bot `/start` consumption, command authorization, account-link UI, provider registration and supervised worker/monitoring remain outstanding. Trading actions through Telegram remain disabled until authorization and audit controls are complete.
+- **PR #452 open**: adds a deterministic OQ-07 stochastic oscillator with raw %K, smoothed %K and %D, aligned null warm-up values, no-look-ahead behavior, a neutral 50 convention for zero-width ranges, strict OHLC/options validation and regression tests. Exact-head workflow results were not yet available at this checkpoint; do not merge until all required checks pass and the head SHA remains unchanged.
+- OQ-07 now has additional merged candlestick-pattern, ATR and Bollinger Band primitives, but technical-analysis parity, indicator coverage, strategy integration and out-of-sample validation remain incomplete.
+- **Overall acceptance remains 24 OQ modules In Progress / 0 Verified Built.** The canonical production target remains `https://odeiquant.vercel.app`; authenticated production deployment is not verified. Live-money execution remains gated, and profitable autonomous trading is not demonstrated.
+
+This checkpoint records bounded repository changes and validation evidence, not full module acceptance.
