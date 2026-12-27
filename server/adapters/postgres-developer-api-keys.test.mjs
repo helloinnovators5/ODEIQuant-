@@ -67,7 +67,16 @@ function fakePool({ activeAdmin = true, failAudit = false } = {}) {
         let row;
         if (sql.includes("WHERE prefix = $1")) {
           row = [...records.values()].find((record) => record.prefix === values[0]);
-        } else if (sql.includes("WHERE id = $1")) {
+          return { rows: row ? [row] : [] };
+        }
+        if (sql.includes("WHERE tenant_id = $1 AND workspace_id = $2")) {
+          const rows = [...records.values()]
+            .filter((record) => record.tenant_id === values[0] && record.workspace_id === values[1])
+            .sort((left, right) => right.created_at.localeCompare(left.created_at))
+            .slice(0, values[2]);
+          return { rows };
+        }
+        if (sql.includes("WHERE id = $1")) {
           row = records.get(values[0]);
         }
         return { rows: row ? [row] : [] };
@@ -134,6 +143,38 @@ describe("PostgreSQL Developer Platform API-key repository", () => {
     ).resolves.toEqual({ allowed: false, reason: "scope_missing" });
     expect(mock.calls.some((call) => call.sql.includes("INSERT INTO control_plane.audit_events"))).toBe(true);
     expect(mock.wasReleased()).toBe(true);
+  });
+
+  it("lists only metadata for the selected tenant and workspace", async () => {
+    const mock = fakePool();
+    const service = createDeveloperApiKeyService({
+      repository: createPostgresDeveloperApiKeyRepository(mock.pool),
+      allowedScopes,
+      clock: () => now,
+    });
+    const first = await service.issue({
+      environment: "sandbox",
+      tenantId: "tenant-a",
+      workspaceId: "workspace-a",
+      scopes: ["notices:read"],
+      actorId: adminId,
+    });
+    await service.issue({
+      environment: "production",
+      tenantId: "tenant-a",
+      workspaceId: "workspace-b",
+      scopes: ["notices:read"],
+      actorId: adminId,
+    });
+    const listed = await service.list({ tenantId: "tenant-a", workspaceId: "workspace-a" });
+    expect(listed).toHaveLength(1);
+    expect(listed[0]).toMatchObject({
+      id: first.key.id,
+      tenantId: "tenant-a",
+      workspaceId: "workspace-a",
+    });
+    expect(listed[0]).not.toHaveProperty("tokenHash");
+    expect(listed[0]).not.toHaveProperty("secret");
   });
 
   it("revokes keys immediately and records the lifecycle audit event", async () => {

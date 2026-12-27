@@ -195,6 +195,36 @@ export function createPostgresDeveloperApiKeyRepository(pool) {
       }
     },
 
+    async listForWorkspace({ tenantId, workspaceId, limit = 50 } = {}) {
+      if (
+        typeof tenantId !== "string" ||
+        tenantId.trim().length < 1 ||
+        tenantId.length > 128 ||
+        typeof workspaceId !== "string" ||
+        workspaceId.trim().length < 1 ||
+        workspaceId.length > 128 ||
+        !Number.isSafeInteger(limit) ||
+        limit < 1 ||
+        limit > 100
+      ) {
+        throw new TypeError("Workspace API-key listing scope is invalid.");
+      }
+      try {
+        const result = await pool.query(
+          `SELECT id, prefix, token_hash, environment, tenant_id, workspace_id, scopes, created_by,
+                  created_at, expires_at, revoked_at
+             FROM control_plane.developer_api_keys
+            WHERE tenant_id = $1 AND workspace_id = $2
+            ORDER BY created_at DESC, id DESC
+            LIMIT $3`,
+          [tenantId.trim(), workspaceId.trim(), limit],
+        );
+        return Object.freeze(result.rows.map(mapRow));
+      } catch {
+        throw new Error("Workspace API-key listing failed.");
+      }
+    },
+
     async findById(keyId) {
       const id = requireUuid(keyId, "keyId");
       try {

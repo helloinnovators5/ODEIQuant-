@@ -177,6 +177,26 @@ export function createDeveloperApiKeyService({ repository, allowedScopes, clock 
       return Object.freeze({ revoked: result?.revoked === true });
     },
 
+    async list({ tenantId, workspaceId, limit = 50 } = {}) {
+      const tenant = requiredString(tenantId, "tenantId");
+      const workspace = requiredString(workspaceId, "workspaceId");
+      if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
+        throw new RangeError("limit must be an integer from 1 to 100.");
+      }
+      if (typeof repository.listForWorkspace !== "function") {
+        throw new Error("Workspace API-key listing is unavailable.");
+      }
+      const records = await repository.listForWorkspace({
+        tenantId: tenant,
+        workspaceId: workspace,
+        limit,
+      });
+      if (!Array.isArray(records) || records.length > limit) {
+        throw new Error("Workspace API-key listing returned an invalid result.");
+      }
+      return Object.freeze(records.map(publicRecord));
+    },
+
     async authorize({ token, requiredScope, environment, tenantId, workspaceId } = {}) {
       if (typeof token !== "string" || token.length > 256) {
         return Object.freeze({ allowed: false, reason: "invalid_credential" });
