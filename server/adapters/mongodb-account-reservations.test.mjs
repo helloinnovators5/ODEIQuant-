@@ -304,9 +304,9 @@ describe("MongoDB account-wide OQ-15/OQ-18 entry reservations", () => {
       sort: () => ({ limit: () => ({ toArray: async () => [record, unsafe] }) }),
     });
 
-    await expect(
-      h.store.expireDue({ now: new Date("2026-12-25T10:06:00.000Z") }),
-    ).rejects.toThrow(/accessors/);
+    await expect(h.store.expireDue({ now: new Date("2026-12-25T10:06:00.000Z") })).rejects.toThrow(
+      /accessors/,
+    );
     expect(getterCalled).toBe(false);
     expect(h.accountsCollection.findOne).not.toHaveBeenCalled();
     expect(h.account.reservedCashMinor).toBe(20_100);
@@ -320,9 +320,9 @@ describe("MongoDB account-wide OQ-15/OQ-18 entry reservations", () => {
     duplicate.reservationsCollection.find.mockReturnValue({
       sort: () => ({ limit: () => ({ toArray: async () => [record, record] }) }),
     });
-    await expect(
-      duplicate.store.expireDue({ now: new Date("2026-12-25T10:06:00.000Z") }),
-    ).rejects.toThrow(/duplicate/);
+    await expect(duplicate.store.expireDue({ now: new Date("2026-12-25T10:06:00.000Z") })).rejects.toThrow(
+      /duplicate/,
+    );
     expect(duplicate.accountsCollection.findOne).not.toHaveBeenCalled();
 
     const sparse = makeHarness();
@@ -333,9 +333,9 @@ describe("MongoDB account-wide OQ-15/OQ-18 entry reservations", () => {
     sparse.reservationsCollection.find.mockReturnValue({
       sort: () => ({ limit: () => ({ toArray: async () => sparseBatch }) }),
     });
-    await expect(
-      sparse.store.expireDue({ now: new Date("2026-12-25T10:06:00.000Z") }),
-    ).rejects.toThrow(/sparse/);
+    await expect(sparse.store.expireDue({ now: new Date("2026-12-25T10:06:00.000Z") })).rejects.toThrow(
+      /sparse/,
+    );
     expect(sparse.accountsCollection.findOne).not.toHaveBeenCalled();
   });
 
