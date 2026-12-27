@@ -197,5 +197,4 @@ describe("OQ-18 autonomous emergency risk gate", () => {
       /unsupported fields/,
     );
   });
-
 });
