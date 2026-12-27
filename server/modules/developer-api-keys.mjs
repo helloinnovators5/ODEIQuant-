@@ -78,11 +78,7 @@ function assertRepository(repository) {
  * enforce unique prefixes, and implement rotate() atomically. Secrets are
  * returned once from issue()/rotate() and are never recoverable.
  */
-export function createDeveloperApiKeyService({
-  repository,
-  allowedScopes,
-  clock = () => new Date(),
-} = {}) {
+export function createDeveloperApiKeyService({ repository, allowedScopes, clock = () => new Date() } = {}) {
   assertRepository(repository);
   if (!Array.isArray(allowedScopes)) {
     throw new TypeError("allowedScopes policy is required.");
