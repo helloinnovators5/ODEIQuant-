@@ -1,3 +1,13 @@
+> **Parallel ecosystem engineering checkpoint — 27 December 2026 (PRs #470–#471):**
+>
+> - **PR #470 merged** as `8ff7ef0229eb11e50d5698b41a610cfa58336242` after exact-head Vite CI, Browser E2E and CodeQL all passed. It records the parallel ecosystem checkpoint through PRs #464–#469.
+> - **PR #471 open**: adds the Money Flow Index (MFI) to OQ-07 shared technical analysis. The indicator aligns with candle input, preserves null warm-up values, requires complete finite non-negative OHLCV data, rejects numeric overflow, and defines neutral/positive-only/negative-only flow edge cases. Regression tests cover rising, falling, flat, missing-volume, accessor-backed and overflow inputs. Exact-head workflows have not yet appeared; do not merge until all required checks pass.
+> - PR #468 post-merge Vite CI and PostgreSQL migration tests passed; Browser E2E and CodeQL were cancelled. PR #469 post-merge Vite CI, Browser E2E, PostgreSQL migration tests and CodeQL all passed.
+>
+> **Acceptance remains evidence-based:** all 24 OQ modules remain In Progress / 0 Verified Built. MFI is an incremental indicator capability, not OQ-07 completion. Provider provenance, broader indicator parity, strategy-consumer integration, market-data licensing and out-of-sample evidence remain outstanding. Authenticated production deployment at `https://odeiquant.vercel.app` remains unverified. Live-money execution remains gated, and profitable autonomous trading is not claimed.
+>
+> ---
+>
 > **Parallel ecosystem engineering checkpoint — 27 December 2026 (PRs #464–#469):**
 >
 > - **PR #464 merged** as `f1f86f7b5af14cfdcd311f51855d12bb62763f8a` (OQ-19): hardened journal creation, reversal, trial-balance and reconciliation inputs against sparse arrays, accessors, inherited/unsupported fields and unsafe records. All four exact-head workflows passed; all four post-merge workflows subsequently passed.
