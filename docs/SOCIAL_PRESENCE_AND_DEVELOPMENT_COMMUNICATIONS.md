@@ -1,0 +1,82 @@
+# ODEI Quant — Social Presence and Development Communications
+
+**Status:** Active development communications plan  
+**Official project repository:** https://github.com/helloinnovators5/ODEIQuant-
+
+## Official destinations
+
+- Telegram announcements: https://t.me/+Udwu1KmAKqA0YmM0
+- Telegram community chat: https://t.me/+3uPmaDiI_iEzNjk0
+- YouTube: https://www.youtube.com/@ODEIQuant
+- GitHub: https://github.com/helloinnovators5/ODEIQuant-
+
+## Channel roles
+
+| Channel | Primary purpose | Publishing standard |
+| --- | --- | --- |
+| Telegram channel | Official announcements, weekly progress, release notes | One authoritative project update per week; urgent notices when needed |
+| Telegram chat | Community discussion, questions, feedback and contributor interest | Moderated discussion; link factual claims to repository evidence |
+| YouTube | Demonstrations, explainers, engineering diaries and release walkthroughs | Show real current behavior; label mocks, simulations and local-only functionality |
+| GitHub | Source, issues, implementation evidence and contributor workflow | Keep README, status register, changelog and acceptance evidence aligned |
+
+## Public development status language
+
+Every progress report must distinguish:
+
+- **Implemented foundation:** code or documentation exists and the described scope is directly supported by the repository.
+- **Partially operational:** a bounded part works, while named integrations, deployment dependencies or acceptance checks remain outstanding.
+- **Not yet verified / blocked:** no acceptance evidence supports an operational claim, or required dependencies are absent.
+- **Verified operational:** use only when the relevant acceptance tests and runtime evidence are current and recorded.
+
+Never imply that a local UI, deterministic engine, simulation, adapter contract or paper workflow proves production integration or live trading. Never promise profits, guaranteed returns or investment outcomes. Do not publish secrets, credentials, personal data, private deployment URLs or sensitive security details.
+
+## Weekly publishing rhythm
+
+- **Monday — Build log:** merged engineering work and verified test evidence.
+- **Tuesday — Quant research:** explain a method, benchmark or research question; label illustrative data.
+- **Wednesday — Ecosystem walkthrough:** one module or workflow, with current limitations.
+- **Thursday — AI, risk and security:** architecture, governance and safeguards without exposing sensitive implementation details.
+- **Friday — Weekly status:** implemented / partially operational / not yet verified, plus next milestones.
+- **Weekend — Community and learning:** answer questions, collect feedback, or publish a short educational video.
+
+A sustainable minimum is one weekly Telegram status post, one short-form cross-post, and one YouTube video or short every one to two weeks. Do not manufacture updates when there is no meaningful verified change.
+
+## YouTube development series
+
+1. **Meet ODEI Quant:** mission, ecosystem scope and honest development-stage disclosure.
+2. **The ecosystem map:** how research, strategy development, risk, execution, portfolio and governance are intended to fit together.
+3. **Inside the MAD:** module registry, status evidence and what the numbers mean.
+4. **Inside the MAC:** configuration governance, approvals and demo-data boundaries.
+5. **Quant research workbench:** demonstrate a deterministic engine with clearly labelled sample inputs.
+6. **AI research council:** explain analyst, bull, bear and risk perspectives as research support, not autonomous order authority.
+7. **Backtesting responsibly:** data separation, fees, slippage, out-of-sample evaluation and limitations.
+8. **Security and deployment gates:** explain why authenticated production readiness and broker integrations require separate evidence.
+9. **Monthly engineering review:** show merged work, test results, blockers and next priorities.
+
+## Reusable weekly update template
+
+**ODEI Quant Development Update — [date]**
+
+**Implemented**
+- [Specific change with repository link and test evidence.]
+
+**Partially operational**
+- [Working boundary, what remains, and the dependency or acceptance gap.]
+
+**Not yet verified / blocked**
+- [Capability and exact missing proof or prerequisite.]
+
+**Next**
+- [Concrete engineering milestones.]
+
+**Follow the project**
+- Telegram channel: https://t.me/+Udwu1KmAKqA0YmM0
+- Telegram chat: https://t.me/+3uPmaDiI_iEzNjk0
+- YouTube: https://www.youtube.com/@ODEIQuant
+- GitHub: https://github.com/helloinnovators5/ODEIQuant-
+
+## Website and brand implementation note
+
+The current Vite application is an administrative product interface, not a separate public marketing website. Official social links are therefore exposed in its navigation and footer without changing the authentication boundary or turning the admin dashboard into a public promotional landing page. A dedicated public landing page should be a separate, explicitly public route or site surface.
+
+The current brand direction is midnight navy, electric blue/cyan and restrained gold, with the established friendly white-and-chrome ODEI Quant robot mascot. Use the same wordmark, spacing, palette and typography across Telegram, YouTube, GitHub and future social accounts. Keep text readable at mobile avatar and banner sizes.
