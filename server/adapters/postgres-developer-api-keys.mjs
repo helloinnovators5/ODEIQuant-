@@ -286,7 +286,7 @@ export function createPostgresDeveloperApiKeyRepository(pool) {
       }
       try {
         const result = await pool.query(
-          `INSERT INTO control_plane.developer_api_quota_usage AS usage
+          `INSERT INTO control_plane.developer_api_quota_usage AS quota_usage
              (key_id, window_start_ms, window_duration_ms, quota_limit, used, last_request_allowed, updated_at)
            SELECT api_key.id, $2, $3, $4, 1, TRUE, $5
              FROM control_plane.developer_api_keys AS api_key
@@ -295,32 +295,32 @@ export function createPostgresDeveloperApiKeyRepository(pool) {
               AND (api_key.expires_at IS NULL OR api_key.expires_at > $5)
            ON CONFLICT (key_id) DO UPDATE
              SET window_start_ms = CASE
-                   WHEN EXCLUDED.window_start_ms > usage.window_start_ms THEN EXCLUDED.window_start_ms
-                   ELSE usage.window_start_ms
+                   WHEN EXCLUDED.window_start_ms > quota_usage.window_start_ms THEN EXCLUDED.window_start_ms
+                   ELSE quota_usage.window_start_ms
                  END,
                  window_duration_ms = CASE
-                   WHEN EXCLUDED.window_start_ms >= usage.window_start_ms THEN EXCLUDED.window_duration_ms
-                   ELSE usage.window_duration_ms
+                   WHEN EXCLUDED.window_start_ms >= quota_usage.window_start_ms THEN EXCLUDED.window_duration_ms
+                   ELSE quota_usage.window_duration_ms
                  END,
                  quota_limit = CASE
-                   WHEN EXCLUDED.window_start_ms >= usage.window_start_ms THEN EXCLUDED.quota_limit
-                   ELSE usage.quota_limit
+                   WHEN EXCLUDED.window_start_ms >= quota_usage.window_start_ms THEN EXCLUDED.quota_limit
+                   ELSE quota_usage.quota_limit
                  END,
                  used = CASE
-                   WHEN EXCLUDED.window_start_ms > usage.window_start_ms THEN 1
-                   WHEN EXCLUDED.window_start_ms = usage.window_start_ms
-                     AND usage.used < EXCLUDED.quota_limit THEN usage.used + 1
-                   ELSE usage.used
+                   WHEN EXCLUDED.window_start_ms > quota_usage.window_start_ms THEN 1
+                   WHEN EXCLUDED.window_start_ms = quota_usage.window_start_ms
+                     AND quota_usage.used < EXCLUDED.quota_limit THEN quota_usage.used + 1
+                   ELSE quota_usage.used
                  END,
                  last_request_allowed = CASE
-                   WHEN EXCLUDED.window_start_ms > usage.window_start_ms THEN TRUE
-                   WHEN EXCLUDED.window_start_ms = usage.window_start_ms
-                     AND usage.used < EXCLUDED.quota_limit THEN TRUE
+                   WHEN EXCLUDED.window_start_ms > quota_usage.window_start_ms THEN TRUE
+                   WHEN EXCLUDED.window_start_ms = quota_usage.window_start_ms
+                     AND quota_usage.used < EXCLUDED.quota_limit THEN TRUE
                    ELSE FALSE
                  END,
                  updated_at = CASE
-                   WHEN EXCLUDED.window_start_ms >= usage.window_start_ms THEN EXCLUDED.updated_at
-                   ELSE usage.updated_at
+                   WHEN EXCLUDED.window_start_ms >= quota_usage.window_start_ms THEN GREATEST(quota_usage.updated_at, EXCLUDED.updated_at)
+                   ELSE quota_usage.updated_at
                  END
            RETURNING used, quota_limit, window_start_ms, window_duration_ms, last_request_allowed`,
           [id, windowStartMs, windowDurationMs, limit, new Date(nowMs)],
