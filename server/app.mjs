@@ -2622,7 +2622,12 @@ export function createAdminServer({
         sendJson(
           response,
           503,
-          { error: { code: "CSRF_UNAVAILABLE", message: "Store mutations require browser-session protection." } },
+          {
+            error: {
+              code: "CSRF_UNAVAILABLE",
+              message: "Store mutations require browser-session protection.",
+            },
+          },
           requestId,
           corsHeaders,
         );
@@ -2709,7 +2714,13 @@ export function createAdminServer({
           auditUnavailable(response, requestId, corsHeaders);
           return;
         }
-        sendJson(response, pathname === WOOCOMMERCE_STORES_PATH ? 201 : 200, { item }, requestId, corsHeaders);
+        sendJson(
+          response,
+          pathname === WOOCOMMERCE_STORES_PATH ? 201 : 200,
+          { item },
+          requestId,
+          corsHeaders,
+        );
       } catch {
         const recorded = await recordAdminAttempt(
           auditWriter,
