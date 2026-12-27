@@ -146,9 +146,7 @@ describe("OQ-22 durable webhook inbox worker", () => {
   it("rejects inherited dispatcher maps and invalid run timestamps", async () => {
     const { inbox } = setup();
     const inherited = Object.create({ "provider-a": vi.fn() });
-    expect(() => createWebhookInboxWorker({ inbox, dispatchers: inherited })).toThrow(
-      /dispatcher map/,
-    );
+    expect(() => createWebhookInboxWorker({ inbox, dispatchers: inherited })).toThrow(/dispatcher map/);
     const { worker } = setup();
     await expect(
       worker.processOnce({ workerId: "worker-a", leaseId: "lease-a", nowMs: Number.NaN }),
