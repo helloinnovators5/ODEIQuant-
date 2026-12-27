@@ -1042,3 +1042,10 @@ This section records a fresh inspection of the current source files. It does not
 - PR #378 (Dependabot development tooling) had one exact-head validation failure: Biome 2.6.12 formatting differences in `src/data/roles.ts` and `src/lib/adminApi.ts`. The two formatter-only corrections have been committed to its branch; fresh exact-head CI is queued. It is not merged.
 - PR #347 is an older documentation reconciliation branch and is not treated as current evidence; newer status reconciliation is already on main.
 - No change to module acceptance: 24 active workstreams remain in progress until their individual end-to-end acceptance evidence is satisfied. No live broker execution, profitable-live-trading claim, or production authenticated deployment is certified by this checkpoint.
+
+
+### Dependabot formatting follow-up — 26 December 2026
+
+- The first formatter-only remediation for PR #378 exposed an escaping regression in the secret-reference URL regular expression in `src/lib/adminApi.ts`.
+- Corrected the regex to preserve the original literal-scheme validation and pushed follow-up commit `2377622a760cda23ca1509f60f431b28908c1267` to the Dependabot branch.
+- The prior validation failure is not considered resolved until fresh exact-head validation, TypeScript analysis, Chromium, migration and CodeQL checks complete successfully. PR #378 remains open.
