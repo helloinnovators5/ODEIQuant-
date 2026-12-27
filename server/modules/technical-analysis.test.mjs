@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { averageTrueRange, bollingerBands, detectCandlestickPatterns, onBalanceVolume } from "./technical-analysis.mjs";
+import {
+  averageTrueRange,
+  bollingerBands,
+  detectCandlestickPatterns,
+  onBalanceVolume,
+} from "./technical-analysis.mjs";
 import {
   exponentialMovingAverage,
   movingAverageConvergenceDivergence,
