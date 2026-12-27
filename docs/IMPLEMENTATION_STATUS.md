@@ -1,3 +1,14 @@
+> **Parallel engineering checkpoint — 27 December 2026 (PRs #471–#473):**
+>
+> - **PR #471 merged** as `1148e3d64ebb0c554f359ce85a713231bc3fa466` after exact-head Vite CI, Browser E2E, PostgreSQL control-plane migration tests and CodeQL all passed. OQ-07 now includes the shared Money Flow Index (MFI) capability with aligned warm-up, strict OHLCV validation, overflow rejection and deterministic neutral/one-sided-flow behavior. This is an incremental indicator, not OQ-07 completion.
+> - **MongoDB replica-set test harness added** at `server/adapters/mongodb-account-reservations.integration.mjs`, with `npm run test:mongodb-replica-set`. It exercises concurrent entry reservations, idempotent replay and expiry recovery against a real disposable replica set. The test is opt-in via `MONGODB_REPLICA_SET_TEST_URI`; when unset it is skipped, which is not integration acceptance evidence. It must never target production.
+> - **PR #473 open**: documents the MongoDB replica-set integration harness and adds the dedicated npm script. Exact-head Vite CI, Browser E2E, PostgreSQL migration tests and CodeQL are running; do not merge until all pass and the head remains unchanged.
+> - **Repository workflow correction:** the new integration test file was initially created on the default branch because the file-creation call omitted its optional branch argument. The package script and documentation changes are on PR #473. No credentials, production database changes or broker actions were involved. Future file creation will explicitly target its feature branch; repository protection remains a separately tracked governance gap (#318).
+>
+> **Acceptance remains evidence-based:** all 24 OQ modules remain In Progress / 0 Verified Built. The opt-in MongoDB test harness is not evidence that a replica-set run has passed. Production deployment, live-money execution and profitable autonomous trading remain unverified/gated.
+>
+> ---
+>
 > **Parallel ecosystem engineering checkpoint — 27 December 2026 (PRs #470–#471):**
 >
 > - **PR #470 merged** as `8ff7ef0229eb11e50d5698b41a610cfa58336242` after exact-head Vite CI, Browser E2E and CodeQL all passed. It records the parallel ecosystem checkpoint through PRs #464–#469.
