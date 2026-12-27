@@ -59,8 +59,10 @@ function currencyAccount(value, currency, label) {
  * transaction or a complete transactional outbox. Operators/workers must
  * retry unposted settled records and reconcile settlement IDs to ledger IDs.
  */
-export async function postSettledSettlementToLedger(input, { settlementStore, ledgerStore } = {}) {
+export async function postSettledSettlementToLedger(input, dependencies = {}) {
   plainDataObject(input, "Settlement posting request");
+  plainDataObject(dependencies, "Settlement posting dependencies");
+  const { settlementStore, ledgerStore } = dependencies;
   const tenantId = uuid(input.tenantId, "tenantId");
   const workspaceId = uuid(input.workspaceId, "workspaceId");
   const accountId = uuid(input.accountId, "accountId");
@@ -98,12 +100,16 @@ export async function postSettledSettlementToLedger(input, { settlementStore, le
   if (settlement.state !== "settled") {
     return Object.freeze({ status: "not_settled", settlementId, state: settlement.state });
   }
+  const reconciliation = plainDataObject(
+    settlement.reconciliation,
+    "Stored settlement reconciliation evidence",
+  );
   if (
     typeof settlement.currency !== "string" ||
     !CURRENCY.test(settlement.currency) ||
     !Number.isSafeInteger(settlement.confirmedAmountMinor) ||
     settlement.confirmedAmountMinor <= 0 ||
-    settlement.reconciliation?.reconciled !== true ||
+    reconciliation.reconciled !== true ||
     typeof settlement.providerReference !== "string" ||
     settlement.providerReference.trim().length === 0 ||
     typeof settlement.approvalReference !== "string" ||
@@ -169,14 +175,27 @@ export async function postSettledSettlementToLedger(input, { settlementStore, le
  * settlement marker was not recorded, or whose first posting never ran.
  * The ledger's deterministic entry ID makes a retry safe after a crash.
  */
-export async function reconcileSettledLedgerPostings({
-  tenantId,
-  workspaceId,
-  settlementStore,
-  ledgerStore,
-  resolveAccounts,
-  limit = 100,
-} = {}) {
+export async function reconcileSettledLedgerPostings(input = {}) {
+  plainDataObject(input, "Settlement reconciliation options");
+  const allowedOptions = new Set([
+    "tenantId",
+    "workspaceId",
+    "settlementStore",
+    "ledgerStore",
+    "resolveAccounts",
+    "limit",
+  ]);
+  if (Reflect.ownKeys(input).some((key) => typeof key !== "string" || !allowedOptions.has(key))) {
+    throw new TypeError("Settlement reconciliation options contain unsupported fields.");
+  }
+  const {
+    tenantId,
+    workspaceId,
+    settlementStore,
+    ledgerStore,
+    resolveAccounts,
+    limit = 100,
+  } = input;
   const scope = {
     tenantId: uuid(tenantId, "tenantId"),
     workspaceId: uuid(workspaceId, "workspaceId"),
