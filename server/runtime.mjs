@@ -8,6 +8,7 @@ import { createPostgresConfigurationRegistry } from "./adapters/postgres-configu
 import { createPostgresDemoDataRegistry } from "./adapters/postgres-demo-data.mjs";
 import { createPostgresChangeRequestService } from "./adapters/postgres-change-requests.mjs";
 import { createPostgresVercelEnvironmentSyncStore } from "./adapters/postgres-vercel-environment-sync.mjs";
+import { createVercelEnvironmentSyncWorker } from "./modules/vercel-environment-sync.mjs";
 import { createPostgresAdminSessionService } from "./adapters/postgres-admin-sessions.mjs";
 import { createPostgresAdminSessionWorkspaceService } from "./adapters/postgres-admin-session-workspaces.mjs";
 import { createAdminSessionBootstrap } from "./adapters/admin-session-bootstrap.mjs";
@@ -86,6 +87,9 @@ export function createServerRuntime({
   oidcLogin,
   oidcLoginFactory,
   webhookProviders = [],
+  vercelSecretResolver,
+  vercelClient,
+  vercelSyncAudit,
 } = {}) {
   const allowedOrigins = parseAllowedOrigins(env.ADMIN_ALLOWED_ORIGINS ?? "");
   const allowedVercelTargets = parseAllowedVercelTargets(env.VERCEL_ALLOWED_PROJECT_IDS ?? "");
@@ -132,6 +136,28 @@ export function createServerRuntime({
   const demoDataRegistry = pool ? createPostgresDemoDataRegistry(pool) : undefined;
   const changeRequestService = pool ? createPostgresChangeRequestService(pool) : undefined;
   const vercelEnvironmentSyncStore = pool ? createPostgresVercelEnvironmentSyncStore(pool) : undefined;
+  const vercelSyncDependencies = [vercelSecretResolver, vercelClient, vercelSyncAudit];
+  const hasVercelSyncDependency = vercelSyncDependencies.some((dependency) => dependency !== undefined);
+  if (
+    hasVercelSyncDependency &&
+    (!pool ||
+      typeof vercelSecretResolver?.resolve !== "function" ||
+      typeof vercelClient?.upsertEnvironmentVariable !== "function" ||
+      typeof vercelSyncAudit !== "function")
+  ) {
+    throw new Error(
+      "Vercel sync execution requires PostgreSQL, a server-side secret resolver, a Vercel client and an audit writer.",
+    );
+  }
+  const vercelEnvironmentSyncWorker = hasVercelSyncDependency
+    ? createVercelEnvironmentSyncWorker({
+        requestStore: vercelEnvironmentSyncStore,
+        secretResolver: vercelSecretResolver,
+        vercelClient,
+        allowedProjectIds: allowedVercelTargets,
+        audit: vercelSyncAudit,
+      })
+    : null;
   const sessionService = pool ? createPostgresAdminSessionService(pool) : undefined;
   const workspaceSelectionService = pool ? createPostgresAdminSessionWorkspaceService(pool) : undefined;
   const tenantWorkspaceResolver = pool ? createPostgresTenantWorkspaceResolver(pool) : undefined;
@@ -330,6 +356,10 @@ export function createServerRuntime({
     sessionSecurity,
     oidcLogin: resolvedOidcLogin,
     vercelEnvironmentSyncStore,
+    processVercelEnvironmentSyncRequest: vercelEnvironmentSyncWorker
+      ? async ({ requestId, workerId } = {}) =>
+          vercelEnvironmentSyncWorker.execute({ requestId, workerId })
+      : null,
     workspaceSelectionService,
     tenantWorkspaceResolver,
     mongoRuntime: mongoRuntimePromise,
