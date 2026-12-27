@@ -67,9 +67,9 @@ describe("OQ-13 OHLC candle backtesting", () => {
         throw new Error("untrusted candle getter executed");
       },
     });
-    expect(() =>
-      runCandleBacktest({ candles: [unsafeCandle, candles[1]], targetPositions: [0, 0] }),
-    ).toThrow(/own data properties/);
+    expect(() => runCandleBacktest({ candles: [unsafeCandle, candles[1]], targetPositions: [0, 0] })).toThrow(
+      /own data properties/,
+    );
 
     const unsafePositions = [0, 0, 0];
     Object.defineProperty(unsafePositions, "1", {
@@ -107,5 +107,4 @@ describe("OQ-13 OHLC candle backtesting", () => {
     ).toThrow(/string or numeric timestamp/);
     expect(coercionCalled).toBe(false);
   });
-
 });
