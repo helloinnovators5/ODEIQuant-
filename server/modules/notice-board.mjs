@@ -62,10 +62,7 @@ export function createNoticeDraft(input = {}) {
     throw new RangeError("expiresAt must be later than publishAt.");
   }
 
-  const status =
-    publishAt && new Date(publishAt) > new Date(input.now ?? Date.now())
-      ? "scheduled"
-      : "draft";
+  const status = publishAt && new Date(publishAt) > new Date(input.now ?? Date.now()) ? "scheduled" : "draft";
 
   return Object.freeze({
     tenantId,
@@ -73,10 +70,7 @@ export function createNoticeDraft(input = {}) {
     title,
     body,
     summary: typeof input.summary === "string" ? input.summary.slice(0, 500) : "",
-    category:
-      typeof input.category === "string"
-        ? input.category.slice(0, 64)
-        : "general",
+    category: typeof input.category === "string" ? input.category.slice(0, 64) : "general",
     audience: Object.freeze({ type: audience.type, ids }),
     publishAt,
     expiresAt,
@@ -115,20 +109,14 @@ export function canViewNotice(notice, viewer, now = Date.now()) {
   if (!notice || !viewer || resolveNoticeStatus(notice, now) !== "published") {
     return false;
   }
-  if (
-    notice.tenantId !== viewer.tenantId ||
-    notice.workspaceId !== viewer.workspaceId
-  ) {
+  if (notice.tenantId !== viewer.tenantId || notice.workspaceId !== viewer.workspaceId) {
     return false;
   }
 
   const audience = notice.audience ?? { type: "all", ids: [] };
   if (audience.type === "all") return true;
   if (audience.type === "roles") {
-    return (
-      Array.isArray(viewer.roles) &&
-      viewer.roles.some((role) => audience.ids.includes(role))
-    );
+    return Array.isArray(viewer.roles) && viewer.roles.some((role) => audience.ids.includes(role));
   }
   if (audience.type === "users") {
     return audience.ids.includes(viewer.userId);
