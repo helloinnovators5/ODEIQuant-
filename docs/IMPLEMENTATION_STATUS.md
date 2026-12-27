@@ -1,3 +1,24 @@
+> **Parallel engineering checkpoint — 27 December 2026 (PRs #452–#462):**
+>
+> - **PR #452 merged** as `97bd715f325dea487fe5bd89d461a2ae01854068`: stochastic oscillator with aligned raw %K, smoothed %K and %D, warm-up handling, no-look-ahead behavior and regression tests. All four exact-head workflows passed.
+> - **PR #454 merged** as `2ad8c1bee9f0bae02b5f8a7bb10942355ec05cf5`: shared technical-analysis module exports the stochastic oscillator with integration coverage. All four exact-head workflows passed.
+> - **PR #455 merged** as `ac590a202b8fee64745df9501dc362e9ed998bab`: records stochastic-oscillator progress and remaining OQ-07 acceptance gaps. All applicable docs workflows passed.
+> - **PR #456 merged** as `764b3ffff7077a133e96bcd8cd55c4bd0d666a63`: adds On-Balance Volume (OBV), requires finite non-negative volume, accumulates/subtracts volume by close direction, carries across equal closes and rejects overflow. All four exact-head workflows and all four post-merge workflows passed.
+> - **PR #457 merged** as `5ef60a835acbd7272d999b31a8f9ba9aa3d2555f`: global OQ-07 checkpoint documentation. All three applicable workflows passed.
+> - **PR #458 merged** as `d9cb189ce8468beaf4fec28d8524c34c061b82de`: hardens OQ-05/OQ-11 market-regime classifier options, thresholds and candles against inherited/accessor-backed/sparse input records. All four exact-head PR workflows passed.
+> - **PR #459 merged** as `1861a6982814b2e2bbcdc7e2c83680f1e270d553`: global status checkpoint. All three applicable workflows passed.
+> - **PR #460 merged** as `2d081e0c228ca0d93bb164fdc1e7c0f910669b78`: hardens OQ-22/OQ-23 webhook inbox worker configuration, dispatcher maps, run options and claimed event identity against accessors and inherited dispatcher records. All four exact-head PR workflows passed.
+> - **PR #461 merged** as `c60c73fce7f4febf63d3ca1332344fab221569e5`: hardens OQ-19/OQ-20 settlement-to-ledger posting dependencies, nested reconciliation evidence and reconciliation worker options. All four exact-head PR workflows passed.
+> - **PR #462 merged** as `3ce90d2c80f69703c0ddcfd7ea1801a11aba95c6`: hardens OQ-05 market-data freshness options against accessor-backed, inherited and unsupported fields. All four exact-head PR workflows passed.
+>
+> **Remaining acceptance gaps:** OQ-07 still requires broad indicator parity, consistent warm-up behavior, strategy-consumer integration, provider/data provenance and out-of-sample validation. OQ-05/OQ-11 still require licensed/provider-backed ingestion, calibration and complete risk/strategy integration. Webhook delivery still needs production worker supervision and full provider end-to-end evidence. OQ-19/OQ-20 still require provider-side settlement proof, complete financial reconciliation, transactional outbox/recovery and supervised operations.
+>
+> **Global acceptance remains 24 OQ modules In Progress / 0 Verified Built.** The canonical production target is `https://odeiquant.vercel.app`; authenticated production deployment remains unverified. Live-money execution remains gated. Profitable autonomous trading is not claimed.
+>
+> This checkpoint records merged code and exact-head CI evidence only; it is not end-to-end module certification.
+>
+> ---
+>
 > **Superseding parallel engineering checkpoint — 27 December 2026 (PRs #452–#458):**
 >
 > - **PR #452 merged** as `97bd715f325dea487fe5bd89d461a2ae01854068`: stochastic oscillator with aligned raw %K, smoothed %K and %D, warm-up handling, no-look-ahead behavior and regression tests. All four exact-head workflows passed.
