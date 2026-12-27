@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createAdminServer } from "./app.mjs";
 import { createCoreRequestContext } from "./modules/core-context.mjs";
-import { createCoreRequestContext } from "./modules/core-context.mjs";
 
 let server;
 let baseUrl;
