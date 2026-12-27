@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS control_plane.telegram_account_link_challenges (
   telegram_username text,
   linked_at timestamptz,
   revoked_at timestamptz,
+  CHECK (expires_at > created_at),
   CHECK (
     (telegram_user_id IS NULL AND linked_at IS NULL) OR
     (telegram_user_id IS NOT NULL AND linked_at IS NOT NULL AND consumed_at IS NOT NULL)
