@@ -3,7 +3,8 @@ import type { ModuleStatus } from "../data/modules";
 
 export type ServiceHealth = "unknown" | "healthy" | "degraded" | "unhealthy";
 export type SyncState = "not-synced" | "queued" | "synced" | "drifted" | "failed";
-export type OperationState = "queued" | "awaiting-approval" | "running" | "succeeded" | "failed" | "rejected" | "approved" | "cancelled";
+export type OperationState =
+  "queued" | "awaiting-approval" | "running" | "succeeded" | "failed" | "rejected" | "approved" | "cancelled";
 
 export interface DashboardSnapshot {
   totalModules: number;
