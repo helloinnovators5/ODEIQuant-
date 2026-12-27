@@ -154,7 +154,14 @@ export function canViewNotice(notice, viewer, now = Date.now()) {
     return false;
   }
 
-  const audience = notice.audience ?? { type: "all", ids: [] };
+  let audience;
+  try {
+    audience = notice.audience
+      ? readOwnDataRecord(notice.audience, "notice audience")
+      : { type: "all", ids: [] };
+  } catch {
+    return false;
+  }
   if (audience.type === "all") return true;
   if (!AUDIENCE_TYPES.has(audience.type)) return false;
   let audienceIds;
