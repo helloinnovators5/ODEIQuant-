@@ -2233,28 +2233,28 @@ export function createAdminServer({
                   : pathname === CHANGE_REQUESTS_PATH
                     ? "admin:change_request:read"
                     : pathname === NOTICE_NOTIFICATIONS_PATH
-                        ? "admin:notice:read"
-                        : pathname === DEVELOPER_API_KEYS_PATH
-                      ? request.method === "POST"
-                        ? "admin:developer-api-keys:manage"
-                        : "admin:developer-api-keys:read"
-                      : developerKeyMutationMatch
-                        ? "admin:developer-api-keys:manage"
-                        : pathname === NOTICE_BOARD_PATH
-                          ? request.method === "POST"
-                            ? "admin:notice:manage"
-                            : "admin:notice:read"
-                          : noticeAcknowledgementSummaryMatch
-                            ? "admin:notice:manage"
-                            : noticeMutationMatch
+                      ? "admin:notice:read"
+                      : pathname === DEVELOPER_API_KEYS_PATH
+                        ? request.method === "POST"
+                          ? "admin:developer-api-keys:manage"
+                          : "admin:developer-api-keys:read"
+                        : developerKeyMutationMatch
+                          ? "admin:developer-api-keys:manage"
+                          : pathname === NOTICE_BOARD_PATH
+                            ? request.method === "POST"
                               ? "admin:notice:manage"
-                              : pathname === WOOCOMMERCE_STORES_PATH
-                                ? request.method === "POST"
-                                  ? "admin:woocommerce:manage"
-                                  : "admin:woocommerce:read"
-                                : woocommerceStoreMutationMatch
-                                  ? "admin:woocommerce:manage"
-                                  : "admin:read";
+                              : "admin:notice:read"
+                            : noticeAcknowledgementSummaryMatch
+                              ? "admin:notice:manage"
+                              : noticeMutationMatch
+                                ? "admin:notice:manage"
+                                : pathname === WOOCOMMERCE_STORES_PATH
+                                  ? request.method === "POST"
+                                    ? "admin:woocommerce:manage"
+                                    : "admin:woocommerce:read"
+                                  : woocommerceStoreMutationMatch
+                                    ? "admin:woocommerce:manage"
+                                    : "admin:read";
     let permitted = false;
     try {
       permitted = await authorize(principal, requiredPermission);
