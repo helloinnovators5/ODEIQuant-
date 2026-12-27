@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createAdminServer } from "./app.mjs";
+import { createCoreRequestContext } from "./modules/core-context.mjs";
 
 let server;
 let baseUrl;
@@ -61,6 +62,97 @@ describe("administrative HTTP foundation", () => {
     expect(response.status).toBe(405);
     expect(response.headers.get("allow")).toBe("GET");
     expect((await response.json()).error.code).toBe("METHOD_NOT_ALLOWED");
+  });
+
+  it("serves Notice Board feeds only from verified workspace context", async () => {
+    const principal = {
+      subject: "oidc|notice-admin",
+      adminUserId: "00000000-0000-4000-8000-000000000061",
+      tenantId: "00000000-0000-4000-8000-000000000062",
+      workspaceId: "00000000-0000-4000-8000-000000000063",
+    };
+    const context = createCoreRequestContext({
+      principal,
+      membership: {
+        membershipId: "00000000-0000-4000-8000-000000000064",
+        adminUserId: principal.adminUserId,
+        tenantId: principal.tenantId,
+        workspaceId: principal.workspaceId,
+        role: "workspace_admin",
+      },
+    });
+    const getFeed = vi.fn(async (scope) => {
+      expect(scope).toMatchObject({
+        tenantId: principal.tenantId,
+        workspaceId: principal.workspaceId,
+        userId: principal.adminUserId,
+        roles: ["workspace_admin"],
+      });
+      return [{ id: "notice-1", title: "Maintenance" }];
+    });
+    await start({
+      authenticate: async (request) => {
+        request.coreContext = context;
+        return principal;
+      },
+      authorize: async (_principal, permission) => permission === "admin:notice:read",
+      noticeBoardStore: { getFeed },
+    });
+
+    const response = await fetch(`${baseUrl}/v1/admin/notices`);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ items: [{ id: "notice-1", title: "Maintenance" }] });
+    expect(getFeed).toHaveBeenCalledOnce();
+  });
+
+  it("overrides client-supplied Notice Board scope with verified context and requires CSRF", async () => {
+    const principal = {
+      subject: "oidc|notice-admin",
+      adminUserId: "00000000-0000-4000-8000-000000000061",
+      tenantId: "00000000-0000-4000-8000-000000000062",
+      workspaceId: "00000000-0000-4000-8000-000000000063",
+    };
+    const context = createCoreRequestContext({
+      principal,
+      membership: {
+        membershipId: "00000000-0000-4000-8000-000000000064",
+        adminUserId: principal.adminUserId,
+        tenantId: principal.tenantId,
+        workspaceId: principal.workspaceId,
+        role: "workspace_admin",
+      },
+    });
+    const create = vi.fn(async (input) => input);
+    await start({
+      authenticate: async (request) => {
+        request.coreContext = context;
+        return principal;
+      },
+      authorize: async (_principal, permission) => permission === "admin:notice:manage",
+      sessionSecurity: { verifyMutationCsrf: async () => true },
+      noticeBoardStore: { create },
+    });
+
+    const response = await fetch(`${baseUrl}/v1/admin/notices`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        tenantId: "attacker-tenant",
+        workspaceId: "attacker-workspace",
+        createdBy: "attacker",
+        title: "Scheduled maintenance",
+        body: "The service will be unavailable briefly.",
+      }),
+    });
+    expect(response.status).toBe(201);
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tenantId: principal.tenantId,
+        workspaceId: principal.workspaceId,
+        createdBy: principal.adminUserId,
+        title: "Scheduled maintenance",
+      }),
+    );
   });
 
   it("returns the authenticated administrator's database-assigned permission snapshot", async () => {
