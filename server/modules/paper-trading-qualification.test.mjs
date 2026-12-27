@@ -18,10 +18,50 @@ const walkForward = {
   leakageAuditPassed: true,
   comparableBenchmark: true,
   regimeResults: [
-    { regime: "calm", netReturn: 0.12, benchmarkNetReturn: 0.08, sharpe: 1.3, benchmarkSharpe: 0.8, maxDrawdown: 0.08, observations: 120, evidenceId: "regime-calm-001", independentlyReproduced: true },
-    { regime: "ranging", netReturn: 0.08, benchmarkNetReturn: 0.03, sharpe: 1.1, benchmarkSharpe: 0.6, maxDrawdown: 0.06, observations: 100, evidenceId: "regime-ranging-001", independentlyReproduced: true },
-    { regime: "nervous", netReturn: 0.04, benchmarkNetReturn: -0.02, sharpe: 0.9, benchmarkSharpe: -0.1, maxDrawdown: 0.1, observations: 80, evidenceId: "regime-nervous-001", independentlyReproduced: true },
-    { regime: "free_fall", netReturn: 0.01, benchmarkNetReturn: -0.18, sharpe: 0.4, benchmarkSharpe: -0.9, maxDrawdown: 0.03, observations: 40, evidenceId: "regime-freefall-001", independentlyReproduced: true },
+    {
+      regime: "calm",
+      netReturn: 0.12,
+      benchmarkNetReturn: 0.08,
+      sharpe: 1.3,
+      benchmarkSharpe: 0.8,
+      maxDrawdown: 0.08,
+      observations: 120,
+      evidenceId: "regime-calm-001",
+      independentlyReproduced: true,
+    },
+    {
+      regime: "ranging",
+      netReturn: 0.08,
+      benchmarkNetReturn: 0.03,
+      sharpe: 1.1,
+      benchmarkSharpe: 0.6,
+      maxDrawdown: 0.06,
+      observations: 100,
+      evidenceId: "regime-ranging-001",
+      independentlyReproduced: true,
+    },
+    {
+      regime: "nervous",
+      netReturn: 0.04,
+      benchmarkNetReturn: -0.02,
+      sharpe: 0.9,
+      benchmarkSharpe: -0.1,
+      maxDrawdown: 0.1,
+      observations: 80,
+      evidenceId: "regime-nervous-001",
+      independentlyReproduced: true,
+    },
+    {
+      regime: "free_fall",
+      netReturn: 0.01,
+      benchmarkNetReturn: -0.18,
+      sharpe: 0.4,
+      benchmarkSharpe: -0.9,
+      maxDrawdown: 0.03,
+      observations: 40,
+      evidenceId: "regime-freefall-001",
+      independentlyReproduced: true,
+    },
   ],
   forwardTest: {
     durationDays: 30,
@@ -184,7 +224,10 @@ describe("OQ-13/OQ-14 live-release qualification gate", () => {
     });
     expect(result.paperQualified).toBe(false);
     expect(result.reasons).toEqual(
-      expect.arrayContaining(["forward_test_realisticExecution_missing", "forward_test_fillsReconciled_missing"]),
+      expect.arrayContaining([
+        "forward_test_realisticExecution_missing",
+        "forward_test_fillsReconciled_missing",
+      ]),
     );
   });
 
