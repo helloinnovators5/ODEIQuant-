@@ -224,9 +224,7 @@ describe("OQ-10/OQ-11 native classic strategy templates", () => {
     ).toThrow(/supported own data properties/);
     const sparse = [];
     sparse.length = 2;
-    expect(() => evaluateClassicStrategy({ strategyId: "sma_crossover", candles: sparse })).toThrow(
-      /dense/,
-    );
+    expect(() => evaluateClassicStrategy({ strategyId: "sma_crossover", candles: sparse })).toThrow(/dense/);
   });
 
   it("rejects unsafe parameters and enforces the RSI threshold order", () => {
