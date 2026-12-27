@@ -96,7 +96,6 @@ describe("OQ-22 developer platform", () => {
     ).toThrow(/expiresAtMs/);
   });
 
-
   it("rejects accessor-backed and inherited authorization options without invoking getters", () => {
     let getterCalls = 0;
     const accessorOptions = {
@@ -111,10 +110,9 @@ describe("OQ-22 developer platform", () => {
       },
     });
     expect(() => authorizeApiKey(accessorOptions)).toThrow(/own data properties/);
-    const inheritedOptions = Object.assign(
-      Object.create({ requiredScope: "orders:read" }),
-      { key: { environment: "sandbox", scopes: ["orders:read"] } },
-    );
+    const inheritedOptions = Object.assign(Object.create({ requiredScope: "orders:read" }), {
+      key: { environment: "sandbox", scopes: ["orders:read"] },
+    });
     expect(() => authorizeApiKey(inheritedOptions)).toThrow(/plain data record/);
     expect(getterCalls).toBe(0);
   });
