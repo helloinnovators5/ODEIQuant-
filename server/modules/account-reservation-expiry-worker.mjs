@@ -25,7 +25,7 @@ export function createAccountReservationExpiryWorker({
         const batchDescriptors = Object.getOwnPropertyDescriptors(results);
         for (const key of Reflect.ownKeys(batchDescriptors)) {
           if (key === "length") continue;
-          if (typeof key !== "string" || !/^(0|[1-9]\\d*)$/.test(key) || Number(key) >= results.length) {
+          if (typeof key !== "string" || !/^(0|[1-9]\d*)$/.test(key) || Number(key) >= results.length) {
             throw new Error("Reservation expiry returned an invalid batch shape.");
           }
           if (!Object.hasOwn(batchDescriptors[key], "value")) {
