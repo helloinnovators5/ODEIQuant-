@@ -312,3 +312,90 @@ export function detectCandlestickPatterns(candles, options = {}) {
     }),
   );
 }
+
+
+function validateOhlcSeries(candles) {
+  assertDenseDataArray(candles, "OHLC candle series");
+  if (candles.length === 0) throw new TypeError("OHLC candle series must be non-empty.");
+  return candles.map((input, index) => {
+    assertPlainDataRecord(input, `candles[${index}]`);
+    const allowed = new Set(["timestamp", "open", "high", "low", "close", "volume"]);
+    for (const key of Reflect.ownKeys(input)) {
+      if (typeof key !== "string" || !allowed.has(key)) {
+        throw new TypeError(`candles[${index}] contains an unsupported field.`);
+      }
+    }
+    const candle = {};
+    for (const field of ["high", "low", "close"]) {
+      const value = input[field];
+      if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
+        throw new TypeError(`candles[${index}].${field} must be a finite positive price.`);
+      }
+      candle[field] = value;
+    }
+    if (candle.high < candle.low) {
+      throw new RangeError(`candles[${index}] has inconsistent high/low values.`);
+    }
+    return candle;
+  });
+}
+
+/**
+ * Wilder Average True Range. Output aligns with candles; the first ATR is
+ * available after a full period of true-range observations and earlier values are null.
+ */
+export function averageTrueRange(candles, period = 14) {
+  const normalized = validateOhlcSeries(candles);
+  validatePeriod(period);
+  assertPeriodFits(period, normalized.length);
+  const trueRanges = normalized.map((candle, index) => {
+    if (index === 0) return candle.high - candle.low;
+    const previousClose = normalized[index - 1].close;
+    return Math.max(
+      candle.high - candle.low,
+      Math.abs(candle.high - previousClose),
+      Math.abs(candle.low - previousClose),
+    );
+  });
+  const result = Array(normalized.length).fill(null);
+  let atr = trueRanges.slice(0, period).reduce((sum, value) => sum + value, 0) / period;
+  result[period - 1] = atr;
+  for (let index = period; index < trueRanges.length; index += 1) {
+    atr = (atr * (period - 1) + trueRanges[index]) / period;
+    result[index] = atr;
+  }
+  return result;
+}
+
+/**
+ * Bollinger Bands using a population standard deviation over each completed
+ * rolling window. All three series align with input; warm-up positions are null.
+ */
+export function bollingerBands(values, period = 20, standardDeviations = 2) {
+  validateSeries(values);
+  assertPeriodFits(period, values.length);
+  if (
+    typeof standardDeviations !== "number" ||
+    !Number.isFinite(standardDeviations) ||
+    standardDeviations <= 0 ||
+    standardDeviations > 10
+  ) {
+    throw new RangeError("standardDeviations must be finite and in (0, 10].");
+  }
+  const middle = simpleMovingAverage(values, period);
+  const upper = Array(values.length).fill(null);
+  const lower = Array(values.length).fill(null);
+  for (let index = period - 1; index < values.length; index += 1) {
+    const window = values.slice(index - period + 1, index + 1);
+    const mean = middle[index];
+    const variance = window.reduce((sum, value) => sum + (value - mean) ** 2, 0) / period;
+    const deviation = Math.sqrt(variance) * standardDeviations;
+    upper[index] = mean + deviation;
+    lower[index] = mean - deviation;
+  }
+  return Object.freeze({
+    middle: Object.freeze(middle),
+    upper: Object.freeze(upper),
+    lower: Object.freeze(lower),
+  });
+}
