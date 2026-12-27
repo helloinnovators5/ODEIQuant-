@@ -212,6 +212,11 @@ describe("PostgreSQL Notice Board persistence", () => {
       expiredCount: 1,
     });
     expect(mock.calls.some((call) => call.sql.includes("FOR UPDATE SKIP LOCKED"))).toBe(true);
+    const lifecycleUpdate = mock.calls.find((call) => call.sql.includes("FOR UPDATE SKIP LOCKED"))?.sql ?? "";
+    expect(lifecycleUpdate).toContain("notice.expires_at IS NOT NULL AND notice.expires_at <= $1 THEN 'expired'");
+    expect(lifecycleUpdate.indexOf("notice.expires_at IS NOT NULL")).toBeLessThan(
+      lifecycleUpdate.indexOf("notice.status = 'scheduled'"),
+    );
     expect(
       mock.calls.filter((call) => call.sql.includes("INSERT INTO control_plane.audit_events")),
     ).toHaveLength(2);
