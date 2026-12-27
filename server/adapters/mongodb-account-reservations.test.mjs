@@ -122,6 +122,62 @@ describe("MongoDB account-wide OQ-15/OQ-18 entry reservations", () => {
     expect(Object.isFrozen(snapshot)).toBe(true);
   });
 
+  it("rejects accessor-backed and inherited account lookup options without invoking getters", async () => {
+    const h = makeHarness();
+    let getterCalled = false;
+    const accessorOptions = { workspaceId: scope.workspaceId, accountId: scope.accountId };
+    Object.defineProperty(accessorOptions, "tenantId", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return scope.tenantId;
+      },
+    });
+    await expect(h.store.getAccount(accessorOptions)).rejects.toThrow(/own data properties/);
+    expect(getterCalled).toBe(false);
+    expect(h.accountsCollection.findOne).not.toHaveBeenCalled();
+
+    const inheritedOptions = Object.assign(Object.create({ tenantId: scope.tenantId }), {
+      workspaceId: scope.workspaceId,
+      accountId: scope.accountId,
+    });
+    await expect(h.store.getAccount(inheritedOptions)).rejects.toThrow(/plain data record/);
+    expect(h.accountsCollection.findOne).not.toHaveBeenCalled();
+  });
+
+  it("rejects accessor-backed reservation options before database access", async () => {
+    const h = makeHarness();
+    let getterCalled = false;
+    const unsafe = { ...input };
+    Object.defineProperty(unsafe, "notionalMinor", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return input.notionalMinor;
+      },
+    });
+    await expect(h.store.reserveEntry(unsafe)).rejects.toThrow(/own data properties/);
+    expect(getterCalled).toBe(false);
+    expect(h.accountsCollection.findOne).not.toHaveBeenCalled();
+    expect(h.session.withTransaction).not.toHaveBeenCalled();
+  });
+
+  it("rejects accessor-backed expiry options without invoking getters", async () => {
+    const h = makeHarness();
+    let getterCalled = false;
+    const unsafe = { limit: 10 };
+    Object.defineProperty(unsafe, "now", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return now;
+      },
+    });
+    await expect(h.store.expireDue(unsafe)).rejects.toThrow(/own data properties/);
+    expect(getterCalled).toBe(false);
+    expect(h.reservationsCollection.find).not.toHaveBeenCalled();
+  });
+
   it("returns null when the authoritative account snapshot does not exist", async () => {
     const h = makeHarness();
     h.accountsCollection.findOne.mockResolvedValueOnce(null);

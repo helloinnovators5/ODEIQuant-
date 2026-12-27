@@ -31,6 +31,25 @@ function validDate(value, label) {
   return date;
 }
 
+function readOwnDataRecord(value, label, allowedKeys) {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    ![Object.prototype, null].includes(Object.getPrototypeOf(value))
+  ) {
+    throw new TypeError(`${label} must be a plain data record.`);
+  }
+  const descriptors = Object.getOwnPropertyDescriptors(value);
+  for (const key of Reflect.ownKeys(descriptors)) {
+    const descriptor = descriptors[key];
+    if (typeof key !== "string" || !allowedKeys.has(key) || !Object.hasOwn(descriptor, "value")) {
+      throw new TypeError(`${label} must contain only supported own data properties.`);
+    }
+  }
+  return Object.fromEntries(Object.entries(descriptors).map(([key, descriptor]) => [key, descriptor.value]));
+}
+
 function validateDueReservationBatch(due, { asOf, limit }) {
   if (!Array.isArray(due) || due.length > limit) {
     throw new Error("Reservation expiry query returned an invalid result set.");
@@ -225,8 +244,13 @@ export function createMongoAccountReservationStore({
     ]);
   }
 
-  async function getAccount({ tenantId, workspaceId, accountId } = {}) {
-    const scope = scopeOf({ tenantId, workspaceId, accountId });
+  async function getAccount(input = {}) {
+    const options = readOwnDataRecord(
+      input,
+      "Account lookup options",
+      new Set(["tenantId", "workspaceId", "accountId"]),
+    );
+    const scope = scopeOf(options);
     const account = await accountsCollection.findOne(scope);
     if (!account) return null;
     // Validate the complete trusted snapshot without requiring the account to be
@@ -236,6 +260,26 @@ export function createMongoAccountReservationStore({
   }
 
   async function reserveEntry(input = {}) {
+    input = readOwnDataRecord(
+      input,
+      "Entry reservation options",
+      new Set([
+        "tenantId",
+        "workspaceId",
+        "accountId",
+        "reservationId",
+        "idempotencyKey",
+        "instrument",
+        "side",
+        "quantity",
+        "notionalMinor",
+        "feeMinor",
+        "opensPosition",
+        "expectedAccountVersion",
+        "now",
+        "expiresAt",
+      ]),
+    );
     const scope = scopeOf(input);
     const reservationId = requiredString(input.reservationId, "reservationId", 128);
     const idempotencyKey = requiredString(input.idempotencyKey, "idempotencyKey", 200);
@@ -336,6 +380,11 @@ export function createMongoAccountReservationStore({
   }
 
   async function transitionReservation(input, nextStatus) {
+    input = readOwnDataRecord(
+      input,
+      "Reservation transition options",
+      new Set(["tenantId", "workspaceId", "accountId", "reservationId", "expectedAccountVersion", "now"]),
+    );
     const scope = scopeOf(input);
     const reservationId = requiredString(input.reservationId, "reservationId", 128);
     const expectedAccountVersion = input.expectedAccountVersion;
@@ -484,7 +533,12 @@ export function createMongoAccountReservationStore({
     return transitionReservation(input, "released");
   }
 
-  async function expireDue({ now = new Date(), limit = 100 } = {}) {
+  async function expireDue(options = {}) {
+    const { now = new Date(), limit = 100 } = readOwnDataRecord(
+      options,
+      "Reservation expiry options",
+      new Set(["now", "limit"]),
+    );
     const asOf = validDate(now, "now");
     if (!Number.isSafeInteger(limit) || limit < 1 || limit > 500) {
       throw new RangeError("Expiry batch limit must be between 1 and 500.");
