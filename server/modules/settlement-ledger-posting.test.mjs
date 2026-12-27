@@ -158,9 +158,7 @@ describe("OQ-20 settlement to OQ-19 ledger posting", () => {
         return dependencies.settlementStore;
       },
     });
-    await expect(postSettledSettlementToLedger(request, unsafeDependencies)).rejects.toThrow(
-      /accessors/,
-    );
+    await expect(postSettledSettlementToLedger(request, unsafeDependencies)).rejects.toThrow(/accessors/);
 
     const unsafeOptions = { ...scope, ...dependencies, resolveAccounts: async () => request.accounts };
     Object.defineProperty(unsafeOptions, "limit", {
