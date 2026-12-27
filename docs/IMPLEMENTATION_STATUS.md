@@ -1,3 +1,10 @@
+> **Webhook inbox recovery PR refresh — 27 December 2026:**
+>
+> - The first lease-recovery branch, PR #381, passed all five checks but was behind the updated main branch. It was closed as superseded to avoid merging from a stale base.
+> - The same two-file change is now proposed in [PR #382](https://github.com/helloinnovators5/ODEIQuant-/pull/382), based directly on current main (`0bf303de18ce1f2ae65fac4805bcd39087bd62b3`). The refreshed branch is ahead by two commits and behind by zero. Its own exact-head CI must pass before merge.
+>
+> ---
+
 > **Merged OQ-22 hardening update — 27 December 2026:**
 >
 > - PR [#380](https://github.com/helloinnovators5/ODEIQuant-/pull/380) merged as `08cf48a7020f0b8a1ff5278e12d56a89d497c1c1` after all five exact-head checks passed: CodeQL, Chromium, validation, TypeScript/JavaScript analysis and migration.
