@@ -180,8 +180,6 @@ export function createWebhookReplayGuard({ maxEntries = 10_000, ttlMs = 900_000 
     },
   });
 }
-
-
 /**
  * Evaluate a fixed-window API quota without mutating state. The caller must
  * persist and atomically increment usage in a shared store; this helper only
