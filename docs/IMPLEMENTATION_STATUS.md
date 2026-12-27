@@ -1,3 +1,26 @@
+> **Current parallel engineering checkpoint — 27 December 2026 (PRs #474–#478 merged):**
+>
+> - **PR #474 merged** as `9de03866cf60f5808850f8c97ec99067c5e1b19e`. It adds the opt-in MongoDB replica-set harness for concurrent account reservations, idempotent replay and expiry recovery. All four exact-head workflows passed. A real replica-set run remains unverified because `MONGODB_REPLICA_SET_TEST_URI` is not configured.
+> - **PR #475 merged** as `117e2da7a6c7cfcd4dc505024f3ae08d383c164a` after all four exact-head workflows passed. OQ-21 Strategy Marketplace now has own-data validation for entitlement/licence/risk/publication inputs and dense strategy-version arrays. Persistent licensing, billing, catalogue operations and production entitlement enforcement remain incomplete.
+> - **PR #477 merged** as `626094f9304700ef34160f8159b6485dda9d0d55` after all four exact-head workflows passed. Notice Board lifecycle date parsing safely supports Date instances via the intrinsic timestamp getter, rejects arbitrary object coercion without invoking attacker-controlled getters, and validates stored publication/expiry timestamps.
+> - **PR #478 merged** as `90f8b566c358ff418e1637844092b8befef72764` after all four exact-head workflows passed. OQ-13 candle backtesting validates options, candle records, timestamps and position arrays as own-data inputs, rejecting accessor-backed, sparse, extended and coercible inputs while preserving close-to-next-open execution semantics.
+> - **PR #476 merged** as `78272eda559aa921a5454d818a91eba97913028e` after Vite CI, Browser E2E and CodeQL passed. It refreshed the cross-ecosystem implementation tracker.
+> - **Global acceptance remains 24 OQ modules In Progress / 0 Verified Built** under end-to-end acceptance. These PRs deliver focused capability increments, not full module certifications.
+> - **MongoDB:** integration harness merged; no real replica-set durability/restart/failover run is verified yet.
+> - **MAC/MAD:** durable environment-sync foundations and adapter hardening exist; approved secret resolution, production credentials/project linking, scheduled worker supervision, drift reconciliation and health presentation remain outstanding.
+> - **Notice Board:** durable notice/acknowledgement/inbox foundations and lifecycle date hardening exist; full UI, moderation, notification preferences/delivery/retries, attachments, export and supervised operations remain incomplete.
+> - **Developer Platform:** API-key lifecycle, durable quota counter and service-level authorize-and-consume foundations exist; public middleware/routes, trusted production entitlement policy, portal, SDKs, usage analytics and webhook delivery operations remain incomplete.
+> - **WooCommerce:** store registry, signed webhook ingress, authenticated management and audited secret-reference rotation exist; provider credential resolution/validation, dual-key overlap, full sync, retries/dead letters and reconciliation remain incomplete.
+> - **Telegram:** webhook verification/inbox foundations and one-time account-link challenge storage exist; bot registration, supervised delivery worker, command routing, secure Mini App session exchange and production account-link flow remain incomplete.
+> - **Trading/execution:** buy-entry account reservation foundation exists; sell/close semantics, fill/position projection, partial-fill/cancel-race recovery and complete order/position/cash/exposure/ledger reconciliation remain incomplete. Live-money execution remains gated.
+> - **Market data/AI/backtesting:** deterministic normalization, freshness, regime, indicators and basic backtest foundations exist; licensed provider ingestion, source provenance, model calibration, reproducible multi-agent research, frozen datasets and out-of-sample validation remain incomplete.
+> - **Frontend/deployment:** canonical target is `https://odeiquant.vercel.app`; authenticated production deployment remains unverified because GitHub Login Connection/Vercel project linking is not established.
+> - **PQC/Solana:** research/readiness documentation only; implementation and interoperability remain unverified.
+>
+> Engineering continues in independent, dependency-aware branches. Required exact-head checks must pass before merge; skipped integration tests count as missing evidence. Live execution remains gated and no profitability claim is made.
+>
+> ---
+>
 > **Current parallel engineering checkpoint — 27 December 2026 (PR #474 merged; PR #475 open):**
 >
 > - **PR #474 merged** as `9de03866cf60f5808850f8c97ec99067c5e1b19e`. It consolidates the MongoDB replica-set integration harness, opt-in npm script and production-runtime test documentation. Exact-head Vite CI, Browser E2E, PostgreSQL control-plane migration tests and CodeQL all passed. The harness covers concurrent account-capacity reservations, idempotent replay and expiry recovery using a disposable replica set. **No actual replica-set run is verified yet** because `MONGODB_REPLICA_SET_TEST_URI` is not configured; the test skips without it.
