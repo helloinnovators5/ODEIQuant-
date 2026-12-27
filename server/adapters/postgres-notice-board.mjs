@@ -21,6 +21,37 @@ function requiredScope(value, label) {
   return value.trim();
 }
 
+function validatedViewerRoles(roles) {
+  if (!Array.isArray(roles) || roles.length > 100) {
+    throw new TypeError("roles is invalid.");
+  }
+  const keys = Reflect.ownKeys(roles);
+  if (
+    keys.length !== roles.length + 1 ||
+    keys.some(
+      (key) =>
+        typeof key !== "string" ||
+        (key !== "length" &&
+          (!Number.isSafeInteger(Number(key)) ||
+            Number(key) < 0 ||
+            Number(key) >= roles.length ||
+            String(Number(key)) !== key ||
+            !Object.hasOwn(Object.getOwnPropertyDescriptor(roles, key) ?? {}, "value"))),
+    )
+  ) {
+    throw new TypeError("roles must be a dense data array without accessors or custom properties.");
+  }
+  const validated = [];
+  for (let index = 0; index < roles.length; index += 1) {
+    const role = Object.getOwnPropertyDescriptor(roles, String(index))?.value;
+    if (typeof role !== "string" || !/^[a-zA-Z0-9:_-]{1,64}$/.test(role)) {
+      throw new TypeError("Every viewer role must be a valid role identifier.");
+    }
+    validated.push(role);
+  }
+  return Object.freeze(validated);
+}
+
 function toNotice(row) {
   return Object.freeze({
     id: row.id,
@@ -226,7 +257,7 @@ export function createPostgresNoticeBoardStore(pool) {
       const tenant = requiredScope(tenantId, "tenantId");
       const workspace = requiredScope(workspaceId, "workspaceId");
       const user = requiredUuid(userId, "userId");
-      if (!Array.isArray(roles) || roles.length > 100) throw new TypeError("roles is invalid.");
+      const viewerRoles = validatedViewerRoles(roles);
       if (!Number.isSafeInteger(limit) || limit < 1 || limit > 200)
         throw new RangeError("limit must be 1 to 200.");
       const instant = new Date(now);
@@ -245,7 +276,7 @@ export function createPostgresNoticeBoardStore(pool) {
             LIMIT $4`,
           [tenant, workspace, instant, limit],
         );
-        const viewer = { tenantId: tenant, workspaceId: workspace, userId: user, roles };
+        const viewer = { tenantId: tenant, workspaceId: workspace, userId: user, roles: viewerRoles };
         return Object.freeze(
           sortNoticesForFeed(
             result.rows.map(toNotice).filter((notice) => canViewNotice(notice, viewer, instant)),
@@ -331,7 +362,7 @@ export function createPostgresNoticeBoardStore(pool) {
       const tenant = requiredScope(tenantId, "tenantId");
       const workspace = requiredScope(workspaceId, "workspaceId");
       const user = requiredUuid(userId, "userId");
-      if (!Array.isArray(roles) || roles.length > 100) throw new TypeError("roles is invalid.");
+      const viewerRoles = validatedViewerRoles(roles);
       const instant = new Date(now);
       if (!Number.isFinite(instant.getTime())) throw new TypeError("now must be a valid date.");
       let client;
@@ -351,11 +382,10 @@ export function createPostgresNoticeBoardStore(pool) {
         );
         const notice = selected.rows[0] ? toNotice(selected.rows[0]) : null;
         if (
-          !notice ||
-          !notice.requiresAcknowledgement ||
+          !notice?.requiresAcknowledgement ||
           !canViewNotice(
             { ...notice, status: notice.status },
-            { tenantId: tenant, workspaceId: workspace, userId: user, roles },
+            { tenantId: tenant, workspaceId: workspace, userId: user, roles: viewerRoles },
             instant,
           )
         ) {
