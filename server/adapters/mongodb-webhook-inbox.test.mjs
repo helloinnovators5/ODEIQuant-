@@ -17,6 +17,18 @@ function collection() {
     },
     findOne: vi.fn(async (filter) => records.get(key(filter)) ?? null),
     async findOneAndUpdate(filter, update) {
+      if (filter.status === "processing" && filter.attempts?.$gte !== undefined) {
+        const record = [...records.values()].find(
+          (item) =>
+            item.status === "processing" &&
+            item.attempts >= filter.attempts.$gte &&
+            item.leaseUntil <= filter.leaseUntil.$lte,
+        );
+        if (!record) return { value: null };
+        Object.assign(record, update.$set);
+        for (const field of Object.keys(update.$unset ?? {})) delete record[field];
+        return { value: structuredClone(record) };
+      }
       const record = [...records.values()].find((item) => {
         const pending = item.status === "pending" && item.availableAt <= filter.$or[0].availableAt.$lte;
         const expired = item.status === "processing" && item.leaseUntil <= filter.$or[1].leaseUntil.$lte;
@@ -117,6 +129,25 @@ describe("MongoDB durable webhook inbox", () => {
       }),
     ).resolves.toMatchObject({ status: "dead_letter" });
     await expect(inbox.listDeadLetters()).resolves.toHaveLength(1);
+  });
+
+  it("dead-letters an expired lease after the final attempt instead of stranding it in processing", async () => {
+    const db = collection();
+    const inbox = createMongoWebhookInbox({ collection: db, maxAttempts: 1, leaseMs: 1_000 });
+    await inbox.enqueue({ ...event, nowMs: 30_000 });
+    await inbox.claim({ workerId: "worker-a", leaseId: "lease-a", nowMs: 30_001 });
+
+    // Simulate a process crash: no retry/acknowledge call is made by worker-a.
+    await expect(
+      inbox.claim({ workerId: "worker-b", leaseId: "lease-b", nowMs: 31_002 }),
+    ).resolves.toBeNull();
+    await expect(inbox.listDeadLetters()).resolves.toMatchObject([
+      {
+        status: "dead_letter",
+        attempts: 1,
+        lastErrorCode: "worker_lease_expired",
+      },
+    ]);
   });
 
   it("validates identifiers, payload bounds and limits", async () => {
