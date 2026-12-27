@@ -67,11 +67,15 @@ describe("developer API key lifecycle", () => {
       actorId: "admin-1",
     });
 
-    expect((await service.authorize({
-      token: issued.secret,
-      requiredScope: "orders:read",
-      environment: "sandbox",
-    })).allowed).toBe(true);
+    expect(
+      (
+        await service.authorize({
+          token: issued.secret,
+          requiredScope: "orders:read",
+          environment: "sandbox",
+        })
+      ).allowed,
+    ).toBe(true);
     expect(await service.authorize({
       token: issued.secret,
       requiredScope: "orders:read",
@@ -99,10 +103,14 @@ describe("developer API key lifecycle", () => {
     expect(await service.revoke({ keyId: issued.key.id, actorId: "admin-2" })).toEqual({
       revoked: true,
     });
-    expect((await service.authorize({
-      token: issued.secret,
-      requiredScope: "orders:read",
-    })).allowed).toBe(false);
+    expect(
+      (
+        await service.authorize({
+          token: issued.secret,
+          requiredScope: "orders:read",
+        })
+      ).allowed,
+    ).toBe(false);
     expect(repository.auditEvents.map((event) => event.action)).toEqual([
       "developer_api_key.created",
       "developer_api_key.revoked",
@@ -120,14 +128,22 @@ describe("developer API key lifecycle", () => {
     const rotated = await service.rotate({ keyId: issued.key.id, actorId: "admin-2" });
 
     expect(rotated.key.id).not.toBe(issued.key.id);
-    expect((await service.authorize({
-      token: issued.secret,
-      requiredScope: "orders:read",
-    })).allowed).toBe(false);
-    expect((await service.authorize({
-      token: rotated.secret,
-      requiredScope: "orders:read",
-    })).allowed).toBe(true);
+    expect(
+      (
+        await service.authorize({
+          token: issued.secret,
+          requiredScope: "orders:read",
+        })
+      ).allowed,
+    ).toBe(false);
+    expect(
+      (
+        await service.authorize({
+          token: rotated.secret,
+          requiredScope: "orders:read",
+        })
+      ).allowed,
+    ).toBe(true);
   });
 
   it("rejects unsupported scopes, empty scope sets and invalid expiry", async () => {
@@ -135,21 +151,27 @@ describe("developer API key lifecycle", () => {
       repository: createMemoryRepository(),
       allowedScopes,
     });
-    await expect(service.issue({
-      environment: "sandbox",
-      scopes: ["admin:root"],
-      actorId: "admin-1",
-    })).rejects.toThrow(/not permitted/);
-    await expect(service.issue({
-      environment: "sandbox",
-      scopes: [],
-      actorId: "admin-1",
-    })).rejects.toThrow(/scopes/);
-    await expect(service.issue({
-      environment: "sandbox",
-      scopes: ["orders:read"],
-      actorId: "admin-1",
-      expiresAt: "2000-01-01T00:00:00Z",
-    })).rejects.toThrow(/future/);
+    await expect(
+      service.issue({
+        environment: "sandbox",
+        scopes: ["admin:root"],
+        actorId: "admin-1",
+      }),
+    ).rejects.toThrow(/not permitted/);
+    await expect(
+      service.issue({
+        environment: "sandbox",
+        scopes: [],
+        actorId: "admin-1",
+      }),
+    ).rejects.toThrow(/scopes/);
+    await expect(
+      service.issue({
+        environment: "sandbox",
+        scopes: ["orders:read"],
+        actorId: "admin-1",
+        expiresAt: "2000-01-01T00:00:00Z",
+      }),
+    ).rejects.toThrow(/future/);
   });
 });
