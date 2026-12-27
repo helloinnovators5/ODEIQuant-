@@ -107,7 +107,8 @@ export function evaluatePaperTradingQualification(input = {}) {
     reasons.push("walk_forward_regime_results_missing");
   } else {
     const regimeResults = denseDataArray(walkForward.regimeResults, "walkForward.regimeResults", 4);
-    if (regimeResults.length !== requiredRegimes.length) reasons.push("walk_forward_regime_coverage_incomplete");
+    if (regimeResults.length !== requiredRegimes.length)
+      reasons.push("walk_forward_regime_coverage_incomplete");
     const observedRegimes = new Set();
     for (let index = 0; index < regimeResults.length; index += 1) {
       const result = requireObject(regimeResults[index], `walkForward.regimeResults[${index}]`);
