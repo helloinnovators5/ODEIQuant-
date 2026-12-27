@@ -201,7 +201,7 @@ export async function reconcileSettledLedgerPostings({
   const pendingKeys = Reflect.ownKeys(pending);
   if (
     pendingKeys.length !== pending.length + 1 ||
-    pendingKeys.some((key) => typeof key !== "string" || (key !== "length" && !/^(0|[1-9]\\d*)$/.test(key)))
+    pendingKeys.some((key) => typeof key !== "string" || (key !== "length" && (!Number.isSafeInteger(Number(key)) || Number(key) < 0 || Number(key) >= pending.length || String(Number(key)) !== key)))
   ) {
     throw new TypeError("Settlement reconciliation batch must be a dense array without extra properties.");
   }
