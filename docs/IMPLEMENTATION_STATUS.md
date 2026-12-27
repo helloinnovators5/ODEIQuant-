@@ -1,3 +1,17 @@
+> **Superseding parallel engineering checkpoint — 27 December 2026 (PRs #452–#458):**
+>
+> - **PR #452 merged** as `97bd715f325dea487fe5bd89d461a2ae01854068`: stochastic oscillator with aligned raw %K, smoothed %K and %D, warm-up handling, no-look-ahead behavior and regression tests. All four exact-head workflows passed.
+> - **PR #454 merged** as `2ad8c1bee9f0bae02b5f8a7bb10942355ec05cf5`: shared technical-analysis module exports the stochastic oscillator with an integration regression test. All four exact-head workflows passed.
+> - **PR #455 merged** as `ac590a202b8fee64745df9501dc362e9ed998bab`: records the stochastic oscillator checkpoint and remaining OQ-07 acceptance gaps. All applicable docs workflows passed; the PostgreSQL migration workflow was not triggered for this documentation-only change.
+> - **PR #456 merged** as `764b3ffff7077a133e96bcd8cd55c4bd0d666a63`: adds On-Balance Volume (OBV), requiring finite non-negative volume on every candle; cumulative volume increases/decreases with close direction and carries across unchanged closes. Numeric overflow fails closed. All four exact-head workflows passed.
+> - **PR #458 open**: OQ-05/OQ-11 market-regime classifier now validates options, thresholds and candles as safe own-data records, rejects sparse arrays and unsafe getters, and preserves the existing three-bar confirmation and strategy routing. Exact-head workflows are running; do not merge until all required checks pass.
+> - OQ-07 still requires broader indicator parity, volume-indicator coverage beyond OBV, standardized warm-up semantics, strategy-consumer integration, data provenance and out-of-sample validation. OQ-05/OQ-11 still require provider-backed evidence, regime calibration and full risk/strategy integration.
+> - **Global acceptance remains 24 OQ modules In Progress / 0 Verified Built.** The canonical production target is `https://odeiquant.vercel.app`; authenticated production deployment remains unverified. Live-money execution remains gated, and profitable autonomous trading is not claimed.
+>
+> This checkpoint records repository and CI evidence only; it does not certify end-to-end module completion.
+>
+> ---
+>
 > **Superseding parallel engineering checkpoint — 27 December 2026 (PRs #452–#456):**
 >
 > - **PR #452 merged** as `97bd715f325dea487fe5bd89d461a2ae01854068`: deterministic stochastic oscillator with aligned raw %K, smoothed %K and %D, warm-up handling, no-look-ahead behavior and regression tests. All four exact-head workflows passed.
