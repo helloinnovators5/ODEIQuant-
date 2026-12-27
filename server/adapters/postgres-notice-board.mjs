@@ -311,6 +311,7 @@ export function createPostgresNoticeBoardStore(pool) {
            )
            UPDATE control_plane.notices AS notice
               SET status = CASE
+                    WHEN notice.expires_at IS NOT NULL AND notice.expires_at <= $1 THEN 'expired'
                     WHEN notice.status = 'scheduled' THEN 'published'
                     ELSE 'expired'
                   END,
