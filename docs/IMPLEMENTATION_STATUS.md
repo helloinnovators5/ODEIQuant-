@@ -1,3 +1,16 @@
+> **Superseding parallel engineering checkpoint — 27 December 2026 (PR #417 merged):**
+>
+> - **Notice Board acknowledgement analytics — PR [#417](https://github.com/helloinnovators5/ODEIQuant-/pull/417) merged** as `6df25bc1aff9e867b40f66df4f78f7b74b66eb89`. The endpoint returns tenant/workspace-scoped aggregate acknowledgement counts and first/last timestamps, requires an active admin and `admin:notice:manage`, and records an audit event. It does not expose individual user IDs.
+> - All four exact-head PR workflows passed: Vite CI, Browser E2E, CodeQL and PostgreSQL control-plane migration tests. On the merge commit, Vite CI, Browser E2E and PostgreSQL migration tests passed; post-merge CodeQL was still in progress at the time this checkpoint was written.
+> - **Notice Board remains partially operational.** Audience denominator/readership percentage, export, UI presentation, notification delivery, moderation and supervised production operations remain outstanding. PR #417 is an incremental analytics capability, not module acceptance.
+> - The global acceptance register remains **24 OQ modules In Progress / 0 Verified built**. This measures end-to-end acceptance, not individual merged increments.
+> - The canonical deployment target remains `https://odeiquant.vercel.app`; no production deployment or authenticated frontend is verified. Vercel Git project linking remains blocked by the missing GitHub Login Connection.
+> - Real-money execution remains gated. No claim of profitable autonomous trading is made without repeatable risk-adjusted net returns after costs on unseen data and realistic forward testing.
+>
+> This checkpoint supersedes earlier Notice Board analytics status where inconsistent. It records repository/CI evidence only and does not certify full module acceptance or production readiness.
+>
+> ---
+
 > **Superseding deployment and parallel-engineering checkpoint — 27 December 2026 (PR #394 merged):**
 >
 > - **Canonical Vercel production URL:** `https://odeiquant.vercel.app`. This is the intended URL, not a verified live deployment.
