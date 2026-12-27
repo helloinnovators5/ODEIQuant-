@@ -137,7 +137,7 @@ final class ODEI_Quant_Connect
             && !isset($parts['pass'])
             && !isset($parts['query'])
             && !isset($parts['fragment'])
-            && !isset($parts['port']) || (is_array($parts) && ($parts['port'] ?? 443) === 443);
+            && (!isset($parts['port']) || (int) $parts['port'] === 443);
 
         if (!$valid || !in_array(strtolower((string) ($parts['host'] ?? '')), $allowed_hosts, true)) {
             add_settings_error(
