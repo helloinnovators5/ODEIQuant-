@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { averageTrueRange, bollingerBands, detectCandlestickPatterns } from "./technical-analysis.mjs";
+import {
+  averageTrueRange,
+  bollingerBands,
+  detectCandlestickPatterns,
+  onBalanceVolume,
+} from "./technical-analysis.mjs";
 import {
   exponentialMovingAverage,
   movingAverageConvergenceDivergence,
@@ -191,6 +196,33 @@ describe("OQ-07 deterministic technical analysis", () => {
     expect(() =>
       detectCandlestickPatterns([{ open: 10, high: 11, low: 9, close: 10 }], { unknown: true }),
     ).toThrow(/unsupported property/);
+  });
+
+  it("calculates On-Balance Volume from close direction with equal-close carry-forward", () => {
+    const result = onBalanceVolume([
+      { high: 11, low: 9, close: 10, volume: 5 },
+      { high: 12, low: 10, close: 11, volume: 7 },
+      { high: 12, low: 10, close: 11, volume: 3 },
+      { high: 11, low: 8, close: 9, volume: 4 },
+      { high: 13, low: 9, close: 12, volume: 6 },
+    ]);
+    expect(result).toEqual([0, 7, 7, 3, 9]);
+    expect(Object.isFrozen(result)).toBe(true);
+  });
+
+  it("requires volume on every candle and rejects unsafe volume records", () => {
+    expect(() => onBalanceVolume([{ high: 11, low: 9, close: 10 }])).toThrow(/volume/);
+    let getterCalled = false;
+    const candle = { high: 11, low: 9, close: 10 };
+    Object.defineProperty(candle, "volume", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return 5;
+      },
+    });
+    expect(() => onBalanceVolume([candle])).toThrow(/accessors/);
+    expect(getterCalled).toBe(false);
   });
 
   it("rejects invalid, non-finite, non-positive and insufficient input", () => {

@@ -348,6 +348,7 @@ function validateOhlcSeries(candles) {
     ) {
       throw new RangeError(`candles[${index}].volume must be finite and non-negative.`);
     }
+    if (input.volume !== undefined) candle.volume = input.volume;
     return candle;
   });
 }
@@ -410,6 +411,32 @@ export function bollingerBands(values, period = 20, standardDeviations = 2) {
     upper: Object.freeze(upper),
     lower: Object.freeze(lower),
   });
+}
+
+/**
+ * On-Balance Volume. The first observation anchors cumulative volume at zero;
+ * subsequent bars add volume on a higher close, subtract it on a lower close,
+ * and leave the series unchanged on an equal close.
+ */
+export function onBalanceVolume(candles) {
+  const normalized = validateOhlcSeries(candles);
+  if (normalized.some((candle) => !Object.hasOwn(candle, "volume"))) {
+    throw new TypeError("Every candle must include a finite non-negative volume.");
+  }
+  const result = Array(normalized.length).fill(0);
+  let cumulative = 0;
+  for (let index = 1; index < normalized.length; index += 1) {
+    if (normalized[index].close > normalized[index - 1].close) {
+      cumulative += normalized[index].volume;
+    } else if (normalized[index].close < normalized[index - 1].close) {
+      cumulative -= normalized[index].volume;
+    }
+    if (!Number.isFinite(cumulative)) {
+      throw new RangeError("On-Balance Volume exceeds the finite numeric range.");
+    }
+    result[index] = cumulative;
+  }
+  return Object.freeze(result);
 }
 
 export { stochasticOscillator } from "./stochastic-oscillator.mjs";
