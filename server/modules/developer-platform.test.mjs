@@ -160,7 +160,6 @@ describe("OQ-22 webhook replay guard", () => {
   });
 });
 
-
 describe("OQ-22 API quota window evaluation", () => {
   it("allows requests within the active window and reports remaining capacity", () => {
     expect(
