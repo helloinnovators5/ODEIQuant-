@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { detectCandlestickPatterns } from "./technical-analysis.mjs";
 import {
   exponentialMovingAverage,
   movingAverageConvergenceDivergence,
@@ -95,6 +96,48 @@ describe("OQ-07 deterministic technical analysis", () => {
     });
     expect(() => movingAverageConvergenceDivergence([1, 2, 3], unsafeOptions)).toThrow(/accessors/);
     expect(getterCalled).toBe(false);
+  });
+
+  it("detects doji, hammer, inverted hammer and bullish/bearish engulfing without look-ahead", () => {
+    const candles = [
+      { open: 100, high: 100.2, low: 99.8, close: 100.01 },
+      { open: 100, high: 101, low: 96, close: 100.5 },
+      { open: 100, high: 105, low: 99.5, close: 100.5 },
+      { open: 102, high: 103, low: 98, close: 99 },
+      { open: 98, high: 103, low: 97, close: 103 },
+      { open: 103, high: 104, low: 97, close: 98 },
+    ];
+    const result = detectCandlestickPatterns(candles);
+    expect(result).toHaveLength(candles.length);
+    expect(result[0].patterns).toMatchObject({
+      doji: true,
+      bullishEngulfing: null,
+      bearishEngulfing: null,
+    });
+    expect(result[1].patterns.hammer).toBe(true);
+    expect(result[2].patterns.invertedHammer).toBe(true);
+    expect(result[4].patterns.bullishEngulfing).toBe(true);
+    expect(result[5].patterns.bearishEngulfing).toBe(true);
+  });
+
+  it("preserves candle alignment and rejects unsafe OHLC records and options", () => {
+    const accessorCandle = { open: 10, high: 11, low: 9 };
+    let getterCalled = false;
+    Object.defineProperty(accessorCandle, "close", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return 10;
+      },
+    });
+    expect(() => detectCandlestickPatterns([accessorCandle])).toThrow(/accessors/);
+    expect(getterCalled).toBe(false);
+    expect(() => detectCandlestickPatterns([{ open: 10, high: 9, low: 8, close: 9 }])).toThrow(
+      /inconsistent OHLC/,
+    );
+    expect(() => detectCandlestickPatterns([{ open: 10, high: 11, low: 9, close: 10 }], { unknown: true })).toThrow(
+      /unsupported property/,
+    );
   });
 
   it("rejects invalid, non-finite, non-positive and insufficient input", () => {
