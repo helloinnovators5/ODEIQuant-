@@ -2,14 +2,8 @@ const STATUSES = new Set(["draft", "scheduled", "published", "expired", "archive
 const AUDIENCE_TYPES = new Set(["all", "roles", "users", "workspaces"]);
 
 function requiredString(value, name, maxLength) {
-  if (
-    typeof value !== "string" ||
-    value.trim().length === 0 ||
-    value.length > maxLength
-  ) {
-    throw new TypeError(
-      `${name} must be a non-empty string of at most ${maxLength} characters.`,
-    );
+  if (typeof value !== "string" || value.trim().length === 0 || value.length > maxLength) {
+    throw new TypeError(`${name} must be a non-empty string of at most ${maxLength} characters.`);
   }
   return value.trim();
 }
@@ -25,9 +19,7 @@ function parseDate(value, name) {
 
 function uniqueStrings(values, name, maxItems = 1000) {
   if (!Array.isArray(values) || values.length > maxItems) {
-    throw new TypeError(
-      `${name} must be an array of at most ${maxItems} items.`,
-    );
+    throw new TypeError(`${name} must be an array of at most ${maxItems} items.`);
   }
   const normalized = values.map((value) => requiredString(value, name, 128));
   return Object.freeze([...new Set(normalized)]);
