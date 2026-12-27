@@ -105,6 +105,9 @@ function mockPool({
       connect: async () => client,
       query: async (sql, values = []) => {
         calls.push({ sql, values });
+        if (sql.includes("UPDATE control_plane.notice_user_notifications")) {
+          return { rows: [{ id: values[0], read_at: createdAt }] };
+        }
         if (sql.includes("FROM control_plane.notice_user_notifications")) return { rows: notificationRows };
         if (sql.includes("FROM control_plane.notices"))
           return { rows: selectedNotice ? [selectedNotice] : [] };
