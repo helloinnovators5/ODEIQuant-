@@ -16,10 +16,12 @@ describe("Telegram webhook provider composition", () => {
       inbox: { enqueue },
     });
     const rawBody = JSON.stringify({ update_id: 51, message: { text: "/help" } });
-    await expect(ingress.receive({
-      headers: { "x-telegram-bot-api-secret-token": SECRET },
-      rawBody,
-    })).resolves.toEqual({ accepted: true, status: 202, reason: null });
+    await expect(
+      ingress.receive({
+        headers: { "x-telegram-bot-api-secret-token": SECRET },
+        rawBody,
+      }),
+    ).resolves.toEqual({ accepted: true, status: 202, reason: null });
     expect(enqueue).toHaveBeenCalledWith({
       providerId: "telegram",
       eventId: "update:51",
@@ -54,13 +56,17 @@ describe("Telegram webhook provider composition", () => {
 
   it("fails closed on invalid token, missing dispatcher or forged worker identity", async () => {
     expect(() => createTelegramWebhookProvider({ secretToken: SECRET })).toThrow(/dispatcher/);
-    expect(() => createTelegramWebhookProvider({ secretToken: "invalid token", dispatch: vi.fn() })).toThrow(/secret token/);
+    expect(() => createTelegramWebhookProvider({ secretToken: "invalid token", dispatch: vi.fn() })).toThrow(
+      /secret token/,
+    );
     const provider = createTelegramWebhookProvider({ secretToken: SECRET, dispatch: vi.fn() });
-    await expect(provider.dispatch({
-      providerId: "telegram",
-      eventId: "update:51",
-      payload: {},
-      idempotencyKey: "wrong",
-    })).rejects.toThrow(/idempotency/);
+    await expect(
+      provider.dispatch({
+        providerId: "telegram",
+        eventId: "update:51",
+        payload: {},
+        idempotencyKey: "wrong",
+      }),
+    ).rejects.toThrow(/idempotency/);
   });
 });
