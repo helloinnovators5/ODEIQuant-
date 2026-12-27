@@ -52,6 +52,37 @@ describe("OQ-17 portfolio management", () => {
       valuePortfolio({ positions: [{ instrument: "AAPL", quantity: 0, averageCostMinor: 1 }], pricesMinor }),
     ).toThrow(/non-zero integer/);
   });
+  it("rejects accessor-backed and sparse portfolio inputs without executing getters", () => {
+    let called = false;
+    const unsafePosition = { instrument: "AAPL", quantity: 1, averageCostMinor: 1 };
+    Object.defineProperty(unsafePosition, "quantity", {
+      enumerable: true,
+      get() {
+        called = true;
+        throw new Error("quantity getter executed");
+      },
+    });
+    expect(() => valuePortfolio({ positions: [unsafePosition], pricesMinor })).toThrow(/accessors/);
+    expect(called).toBe(false);
+
+    const sparse = new Array(2);
+    sparse[0] = positions[0];
+    expect(() => valuePortfolio({ positions: sparse, pricesMinor })).toThrow(/dense data array/);
+
+    const unsafePrices = {};
+    Object.defineProperty(unsafePrices, "AAPL", {
+      enumerable: true,
+      get() {
+        called = true;
+        throw new Error("price getter executed");
+      },
+    });
+    expect(() =>
+      valuePortfolio({ positions: [positions[0]], pricesMinor: unsafePrices }),
+    ).toThrow(/accessors/);
+    expect(called).toBe(false);
+  });
+
   it("rejects unsafe integer overflow in valuation, exposure and attribution", () => {
     const oversized = [{ instrument: "AAPL", quantity: Number.MAX_SAFE_INTEGER, averageCostMinor: 1 }];
     expect(() => valuePortfolio({ positions: oversized, pricesMinor: { AAPL: 2 } })).toThrow(
