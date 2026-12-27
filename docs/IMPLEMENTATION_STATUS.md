@@ -1,3 +1,16 @@
+> **Superseding parallel engineering checkpoint — 27 December 2026 (PRs #442–#445):**
+>
+> - **PR #442 merged** as `528aff842b0fcd82c2b3f858876d00ffcb54e03c`: records PR #439 durable quota merge and PR #441 Vercel sync adapter hardening.
+> - **PR #443 merged** as `d9aec47969fac117da0c543360b53d3fcda21ee6`: adds durable tenant/workspace/user-scoped Notice Board in-app notifications. Manual publication and scheduled lifecycle publication enqueue eligible active workspace members in the same transaction. Adds authenticated `GET /v1/admin/notice-notifications`, bounded inbox reads and audit logging. All four exact-head workflows passed. External email/push, preferences, read-state mutation and moderation remain outstanding.
+> - **PR #444 merged** as `dd507293cb3f1192027d8cfed6afe462986ace9d`: adds fail-closed Developer API `authorizeAndConsume`, authenticates credentials and scope before resolving a trusted server-side quota policy and consuming the durable shared counter. All four exact-head workflows passed. Runtime entitlement-policy wiring, public API middleware/routes, rate-limit headers, usage analytics, SDKs and portal remain outstanding.
+> - **PR #445 open**: adds aligned OHLC detection for doji, hammer, inverted hammer, bullish engulfing and bearish engulfing, with safe input validation and regression coverage. Exact-head Vite CI, Browser E2E, PostgreSQL migration tests and CodeQL are running.
+> - Earlier PRs #427–#441 are recorded in the checkpoint immediately below.
+> - **Overall acceptance remains 24 OQ modules In Progress / 0 Verified Built.** The canonical production target is `https://odeiquant.vercel.app`; authenticated production deployment is not verified. Live-money execution remains gated; profitability is not claimed.
+>
+> This checkpoint supersedes earlier status statements below where they conflict. It records repository/CI evidence, not full module acceptance.
+>
+> ---
+>
 > **Superseding parallel engineering checkpoint — 27 December 2026 (PRs #427–#441):**
 >
 > - **PR #427 merged** as `96864d53a5a6e1b30224c63cdb7f3d11ace4f5e9`: MAC Vercel project allowlist rejects sparse, accessor-backed, custom-property and duplicate IDs.
