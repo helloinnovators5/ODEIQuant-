@@ -199,6 +199,23 @@ describe("MAC approved Vercel environment sync worker", () => {
     expect(JSON.stringify(result)).not.toContain("secret resolver unavailable");
   });
 
+  it("keeps a durably completed sync successful when the completion audit sink is unavailable", async () => {
+    const dependencies = setup();
+    dependencies.audit
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error("audit database unavailable"));
+
+    const result = await dependencies.worker.execute({
+      requestId: ids.requestId,
+      workerId: "odei-sync-worker",
+    });
+
+    expect(result).toMatchObject({ status: "completed", requestId: ids.requestId });
+    expect(dependencies.requestStore.completeSyncRequest).toHaveBeenCalledTimes(1);
+    expect(dependencies.requestStore.failSyncRequest).not.toHaveBeenCalled();
+    expect(dependencies.vercelClient.upsertEnvironmentVariable).toHaveBeenCalledTimes(2);
+  });
+
   it("records a failed state after resolver or provider failure without exposing details", async () => {
     const dependencies = setup();
     dependencies.secretResolver.resolve.mockRejectedValue(new Error("secret backend credential leak"));
