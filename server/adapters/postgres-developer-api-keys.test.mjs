@@ -7,6 +7,7 @@ const now = new Date("2026-12-27T00:00:00.000Z");
 
 function fakePool({ activeAdmin = true, failAudit = false } = {}) {
   const records = new Map();
+  const quotaUsage = new Map();
   const calls = [];
   let released = false;
   const client = {
@@ -65,6 +66,54 @@ function fakePool({ activeAdmin = true, failAudit = false } = {}) {
       query: async (sql, values = []) => {
         calls.push({ sql, values });
         let row;
+        if (sql.includes("INSERT INTO control_plane.developer_api_quota_usage")) {
+          const [keyId, windowStartMs, windowDurationMs, quotaLimit, updatedAt] = values;
+          const key = records.get(keyId);
+          if (
+            !key ||
+            key.revoked_at ||
+            (key.expires_at && new Date(key.expires_at) <= new Date(updatedAt))
+          ) {
+            return { rows: [] };
+          }
+          let usage = quotaUsage.get(keyId);
+          let allowed = true;
+          if (!usage) {
+            usage = {
+              key_id: keyId,
+              window_start_ms: windowStartMs,
+              window_duration_ms: windowDurationMs,
+              quota_limit: quotaLimit,
+              used: 1,
+              last_request_allowed: true,
+              updated_at: updatedAt,
+            };
+          } else if (windowStartMs > usage.window_start_ms) {
+            usage = {
+              ...usage,
+              window_start_ms: windowStartMs,
+              window_duration_ms: windowDurationMs,
+              quota_limit: quotaLimit,
+              used: 1,
+              last_request_allowed: true,
+              updated_at: updatedAt,
+            };
+          } else if (windowStartMs === usage.window_start_ms && usage.used < quotaLimit) {
+            usage = {
+              ...usage,
+              window_duration_ms: windowDurationMs,
+              quota_limit: quotaLimit,
+              used: usage.used + 1,
+              last_request_allowed: true,
+              updated_at: updatedAt,
+            };
+          } else {
+            allowed = false;
+            usage = { ...usage, last_request_allowed: false };
+          }
+          quotaUsage.set(keyId, usage);
+          return { rows: [{ ...usage, last_request_allowed: allowed }] };
+        }
         if (sql.includes("WHERE prefix = $1")) {
           row = [...records.values()].find((record) => record.prefix === values[0]);
           return { rows: row ? [row] : [] };
@@ -83,6 +132,7 @@ function fakePool({ activeAdmin = true, failAudit = false } = {}) {
       },
     },
     records,
+    quotaUsage,
     calls,
     wasReleased: () => released,
   };
@@ -340,6 +390,108 @@ describe("PostgreSQL Developer Platform API-key repository", () => {
     await expect(repository.revoke(unsafe)).rejects.toThrow(/own data properties/);
     expect(getterCalled).toBe(false);
     expect(mock.calls).toHaveLength(0);
+  });
+
+  it("atomically enforces a shared quota window and resets at the exact boundary", async () => {
+    const mock = fakePool();
+    const repository = createPostgresDeveloperApiKeyRepository(mock.pool);
+    const service = createDeveloperApiKeyService({
+      repository,
+      allowedScopes,
+      clock: () => now,
+    });
+    const issued = await service.issue({
+      environment: "sandbox",
+      tenantId: "tenant-a",
+      workspaceId: "workspace-a",
+      scopes: ["notices:read"],
+      actorId: adminId,
+    });
+
+    const concurrent = await Promise.all(
+      Array.from({ length: 12 }, () =>
+        repository.consumeQuota({
+          keyId: issued.key.id,
+          limit: 4,
+          windowDurationMs: 60_000,
+          nowMs: now.getTime(),
+        }),
+      ),
+    );
+    expect(concurrent.filter((decision) => decision.allowed)).toHaveLength(4);
+    expect(concurrent.filter((decision) => !decision.allowed)).toHaveLength(8);
+    expect(concurrent.at(-1)).toMatchObject({
+      allowed: false,
+      used: 4,
+      limit: 4,
+      remaining: 0,
+      resetAtMs: now.getTime() - (now.getTime() % 60_000) + 60_000,
+      reason: "quota_exceeded",
+    });
+    expect(
+      mock.calls.filter((call) => call.sql.includes("INSERT INTO control_plane.developer_api_quota_usage")),
+    ).toHaveLength(12);
+
+    const nextWindow = await repository.consumeQuota({
+      keyId: issued.key.id,
+      limit: 4,
+      windowDurationMs: 60_000,
+      nowMs: now.getTime() - (now.getTime() % 60_000) + 60_000,
+    });
+    expect(nextWindow).toMatchObject({ allowed: true, used: 1, remaining: 3 });
+
+    const staleRequest = await repository.consumeQuota({
+      keyId: issued.key.id,
+      limit: 4,
+      windowDurationMs: 60_000,
+      nowMs: now.getTime(),
+    });
+    expect(staleRequest).toMatchObject({ allowed: false, used: 1, reason: "stale_window" });
+  });
+
+  it("rejects unsafe quota options and refuses metering revoked keys", async () => {
+    const mock = fakePool();
+    const repository = createPostgresDeveloperApiKeyRepository(mock.pool);
+    const service = createDeveloperApiKeyService({
+      repository,
+      allowedScopes,
+      clock: () => now,
+    });
+    const issued = await service.issue({
+      environment: "sandbox",
+      tenantId: "tenant-a",
+      workspaceId: "workspace-a",
+      scopes: ["notices:read"],
+      actorId: adminId,
+    });
+
+    let getterCalled = false;
+    const unsafe = {
+      keyId: issued.key.id,
+      limit: 10,
+      windowDurationMs: 60_000,
+      nowMs: now.getTime(),
+    };
+    Object.defineProperty(unsafe, "limit", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return 10;
+      },
+    });
+    await expect(repository.consumeQuota(unsafe)).rejects.toThrow(/own data properties/);
+    expect(getterCalled).toBe(false);
+    expect(mock.calls.some((call) => call.sql.includes("developer_api_quota_usage"))).toBe(false);
+
+    await service.revoke({ keyId: issued.key.id, actorId: adminId });
+    await expect(
+      repository.consumeQuota({
+        keyId: issued.key.id,
+        limit: 10,
+        windowDurationMs: 60_000,
+        nowMs: now.getTime(),
+      }),
+    ).rejects.toThrow(/could not be consumed/);
   });
 
   it("rolls back issuance if its audit event cannot be persisted", async () => {
