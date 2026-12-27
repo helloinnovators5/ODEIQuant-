@@ -49,3 +49,21 @@ The workflow tests exercise the orchestration and injected test adapters. Separa
 The current paper workflow now evaluates the strict autonomous OQ-18 gate before idempotency reservation, re-evaluates it at risk approval and submission, and checks again immediately before and during the fill transition. Missing daily-loss fraction, open-position count, protective-stop state or emergency-latch state fails closed. Defaults cap drawdown at 15%, daily loss at 3% of session-start equity and open positions at three.
 
 This is not yet a production risk service: the workflow receives a caller-supplied risk snapshot, the emergency latch is in-memory, and no MongoDB-backed transaction, fresh portfolio valuation service or independently refreshed market-risk feed is wired. Pending-limit partial fills also need the same mandatory per-fill risk gate before that OMS can be considered production ready.
+
+
+## Runtime audit correction — 27 December 2026
+
+The current mainline runtime injects `mongo.accountReservations` into `executePaperWorkflow`; the adapter is not merely an isolated primitive. When configured, the workflow reads the trusted account snapshot and reserves buy-entry cash, exposure and open-position capacity before the simulated execution. The workflow deliberately rejects non-buy sides while this authoritative reservation adapter is active. Do not remove that guard until close/reduce-position semantics exist.
+
+The runtime also exposes a bounded `expireDueAccountReservations({ now, limit })` operation backed by the adapter's expiry sweep. This operation is callable, but no continuously running scheduler/worker is established by that fact alone.
+
+### Remaining acceptance gaps
+
+- Transaction-safe sell/close/reduce-position reservations against authoritative current positions and reserved quantities.
+- Partial-fill aggregation, reversal and cancel-race handling with deterministic idempotency.
+- Durable fill-to-portfolio projection and reconciliation of orders, fills, positions, cash, exposure and ledger postings after crashes.
+- Scheduled expiry/recovery processing with leases, bounded retries, monitoring and alerting.
+- MongoDB replica-set integration tests for multi-worker concurrency, crash/restart, expiry and recovery.
+- A production MongoDB driver supplied by the deployed server entrypoint. The official-driver entrypoint change currently exists only in a local desktop clone (commit `7bec5c9`) and is not part of remote `main`.
+
+These gaps keep OQ-15/OQ-18 partially operational. They do not authorize broker submission. This workflow remains simulation-only, and profitable autonomous trading is not established by these tests or adapter primitives.
