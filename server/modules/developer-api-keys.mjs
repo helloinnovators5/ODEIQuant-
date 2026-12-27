@@ -325,7 +325,7 @@ export function createDeveloperApiKeyService({
       return Object.freeze({
         ...authorization,
         allowed: quota.allowed,
-        reason: quota.allowed ? null : quota.reason ?? "quota_exceeded",
+        reason: quota.allowed ? null : (quota.reason ?? "quota_exceeded"),
         quota: Object.freeze({
           used: quota.used,
           limit: quota.limit,
