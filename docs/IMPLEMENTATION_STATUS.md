@@ -1,3 +1,22 @@
+> **Current parallel engineering checkpoint — 27 December 2026 (PR #474 merged; PR #475 open):**
+>
+> - **PR #474 merged** as `9de03866cf60f5808850f8c97ec99067c5e1b19e`. It consolidates the MongoDB replica-set integration harness, opt-in npm script and production-runtime test documentation. Exact-head Vite CI, Browser E2E, PostgreSQL control-plane migration tests and CodeQL all passed. The harness covers concurrent account-capacity reservations, idempotent replay and expiry recovery using a disposable replica set. **No actual replica-set run is verified yet** because `MONGODB_REPLICA_SET_TEST_URI` is not configured; the test skips without it.
+> - **PR #475 open**: OQ-21 Strategy Marketplace hardening validates entitlement options, nested licence records, risk-classification inputs and publication gates as plain own-data records before reading fields. It rejects inherited, accessor-backed and unsupported fields and validates dense data-only strategy-version arrays. Regression tests assert unsafe getters are not invoked. Exact-head CI is pending; this change is not yet merged.
+> - **Global acceptance remains 24 OQ modules In Progress / 0 Verified Built** under end-to-end acceptance. Incremental merged capabilities do not certify a complete module.
+> - **MAC/MAD:** durable environment-sync foundations and adapter hardening exist; approved secret resolution, production credentials/project linking, scheduled worker supervision, drift reconciliation and health presentation remain outstanding.
+> - **Notice Board:** durable notice/acknowledgement/inbox foundations and feed safety exist; full UI, moderation, notification preferences/delivery/retries, attachments, export and supervised operations remain incomplete.
+> - **Developer Platform:** API-key lifecycle, durable quota counter and service-level authorize-and-consume foundations exist; public middleware/routes, trusted production entitlement policy, portal, SDKs, usage analytics and webhook delivery operations remain incomplete.
+> - **WooCommerce:** store registry, signed webhook ingress, authenticated management and audited secret-reference rotation exist; provider credential resolution/validation, dual-key overlap, full sync, retries/dead letters and reconciliation remain incomplete.
+> - **Telegram:** webhook verification/inbox foundations and one-time account-link challenge storage exist; bot registration, supervised delivery worker, command routing, secure Mini App session exchange and production account-link flow remain incomplete.
+> - **Trading/execution:** buy-entry account reservation foundation exists; sell/close semantics, fill/position projection, partial-fill/cancel-race recovery and complete order/position/cash/exposure/ledger reconciliation remain incomplete. Live-money execution remains gated.
+> - **Market data/AI/backtesting:** deterministic normalization, freshness, regime and technical-indicator foundations exist; licensed provider ingestion, source provenance, model calibration, reproducible multi-agent research, frozen datasets and out-of-sample validation remain incomplete.
+> - **Frontend/deployment:** canonical target is `https://odeiquant.vercel.app`; authenticated production deployment remains unverified because GitHub Login Connection/Vercel project linking is not established.
+> - **PQC/Solana:** research/readiness documentation only; implementation and interoperability remain unverified.
+>
+> Engineering continues in independent, dependency-aware branches. Required exact-head checks must pass before merge; skipped integration tests count as missing evidence. Live execution remains gated and no profitability claim is made.
+>
+> ---
+>
 > **Parallel engineering checkpoint — 27 December 2026 (PRs #471–#473):**
 >
 > - **PR #471 merged** as `1148e3d64ebb0c554f359ce85a713231bc3fa466` after exact-head Vite CI, Browser E2E, PostgreSQL control-plane migration tests and CodeQL all passed. OQ-07 now includes the shared Money Flow Index (MFI) capability with aligned warm-up, strict OHLCV validation, overflow rejection and deterministic neutral/one-sided-flow behavior. This is an incremental indicator, not OQ-07 completion.
