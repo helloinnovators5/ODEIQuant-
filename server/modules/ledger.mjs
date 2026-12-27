@@ -25,9 +25,7 @@ function readOwnDataRecord(value, label, allowedKeys) {
       throw new TypeError(`${label} cannot contain unsupported fields, symbols or accessors.`);
     }
   }
-  return Object.fromEntries(
-    Object.entries(descriptors).map(([key, descriptor]) => [key, descriptor.value]),
-  );
+  return Object.fromEntries(Object.entries(descriptors).map(([key, descriptor]) => [key, descriptor.value]));
 }
 
 function readDenseArray(value, label, minimum, maximum) {
@@ -56,11 +54,7 @@ function readDenseArray(value, label, minimum, maximum) {
 }
 
 function requirePosting(posting, index) {
-  const record = readOwnDataRecord(
-    posting,
-    `Posting ${index}`,
-    new Set(["account", "amountMinor"]),
-  );
+  const record = readOwnDataRecord(posting, `Posting ${index}`, new Set(["account", "amountMinor"]));
   if (typeof record.account !== "string" || !/^[A-Za-z0-9][A-Za-z0-9.:-]{1,63}$/.test(record.account)) {
     throw new TypeError(`Posting ${index} requires a bounded account code.`);
   }
