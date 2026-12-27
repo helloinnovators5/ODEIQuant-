@@ -9,6 +9,7 @@ const PROVIDER = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 const EVENT = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,199}$/;
 const WORKER = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 const MAX_PAYLOAD_BYTES = 256 * 1024;
+const MAX_DATE_MS = 8_640_000_000_000_000;
 
 function identifier(value, pattern, label) {
   if (typeof value !== "string" || !pattern.test(value)) {
