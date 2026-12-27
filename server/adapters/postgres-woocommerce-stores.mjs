@@ -141,9 +141,16 @@ export function createPostgresWooCommerceStoreRegistry(pool, options = {}) {
 
   return Object.freeze({
     async register(input = {}) {
-      const { tenantId, workspaceId, storeUrl, consumerKeyReference, consumerSecretReference, webhookSecretReference, actorId } =
-        readOwnDataRecord(
-          input,
+      const {
+        tenantId,
+        workspaceId,
+        storeUrl,
+        consumerKeyReference,
+        consumerSecretReference,
+        webhookSecretReference,
+        actorId,
+      } = readOwnDataRecord(
+        input,
           "WooCommerce registration options",
           new Set([
             "tenantId",
@@ -228,7 +235,11 @@ export function createPostgresWooCommerceStoreRegistry(pool, options = {}) {
     },
 
     async listForWorkspace(input = {}) {
-      const { tenantId, workspaceId, limit = 50 } = readOwnDataRecord(
+      const {
+        tenantId,
+        workspaceId,
+        limit = 50,
+      } = readOwnDataRecord(
         input,
         "WooCommerce listing options",
         new Set(["tenantId", "workspaceId", "limit"]),
