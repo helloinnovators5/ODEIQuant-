@@ -34,6 +34,13 @@ function validateRecord(record) {
     throw new TypeError("Developer API key scopes are invalid.");
   }
   const createdBy = requireUuid(record.createdBy, "createdBy");
+  const tenantId = typeof record.tenantId === "string" && record.tenantId.trim().length > 0 && record.tenantId.length <= 128
+    ? record.tenantId.trim()
+    : null;
+  const workspaceId = typeof record.workspaceId === "string" && record.workspaceId.trim().length > 0 && record.workspaceId.length <= 128
+    ? record.workspaceId.trim()
+    : null;
+  if (!tenantId || !workspaceId) throw new TypeError("tenantId and workspaceId are required.");
   const createdAt = new Date(record.createdAt);
   const expiresAt = record.expiresAt == null ? null : new Date(record.expiresAt);
   if (!Number.isFinite(createdAt.getTime())) throw new TypeError("createdAt is invalid.");
@@ -44,6 +51,8 @@ function validateRecord(record) {
     prefix: record.prefix,
     tokenHash: record.tokenHash,
     environment: record.environment,
+    tenantId,
+    workspaceId,
     scopes: [...record.scopes],
     createdBy,
     createdAt,
@@ -58,6 +67,8 @@ function mapRow(row) {
     prefix: row.prefix,
     tokenHash: row.token_hash,
     environment: row.environment,
+    tenantId: row.tenant_id,
+    workspaceId: row.workspace_id,
     scopes: Object.freeze([...row.scopes]),
     createdAt: new Date(row.created_at).toISOString(),
     expiresAt: row.expires_at ? new Date(row.expires_at).toISOString() : null,
@@ -79,15 +90,17 @@ async function insertKey(client, record) {
   const id = randomUUID();
   const result = await client.query(
     `INSERT INTO control_plane.developer_api_keys
-       (id, prefix, token_hash, environment, scopes, created_by, created_at, expires_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-     RETURNING id, prefix, token_hash, environment, scopes, created_by,
-               created_at, expires_at, revoked_at`,
+       (id, prefix, token_hash, environment, tenant_id, workspace_id, scopes, created_by, created_at, expires_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+     RETURNING id, prefix, token_hash, environment, tenant_id, workspace_id, scopes, created_by,
+               created_at, expires_at, revoked_at`
     [
       id,
       record.prefix,
       record.tokenHash,
       record.environment,
+      record.tenantId,
+      record.workspaceId,
       record.scopes,
       record.createdBy,
       record.createdAt,
@@ -162,7 +175,7 @@ export function createPostgresDeveloperApiKeyRepository(pool) {
       if (typeof prefix !== "string" || !PREFIX.test(prefix)) return null;
       try {
         const result = await pool.query(
-          `SELECT id, prefix, token_hash, environment, scopes, created_by,
+          `SELECT id, prefix, token_hash, environment, tenant_id, workspace_id, scopes, created_by,
                   created_at, expires_at, revoked_at
              FROM control_plane.developer_api_keys
             WHERE prefix = $1`,
@@ -201,6 +214,11 @@ export function createPostgresDeveloperApiKeyRepository(pool) {
         client = await pool.connect();
         await client.query("BEGIN");
         open = true;
+        const admin = await client.query(
+          "SELECT id FROM control_plane.admin_users WHERE id = $1 AND active = TRUE FOR SHARE",
+          [actorId],
+        );
+        if (!admin.rows[0]) throw new Error("An active developer administrator is required.");
         const result = await client.query(
           `UPDATE control_plane.developer_api_keys
               SET revoked_at = $2
@@ -244,14 +262,28 @@ export function createPostgresDeveloperApiKeyRepository(pool) {
         client = await pool.connect();
         await client.query("BEGIN");
         open = true;
+        const admin = await client.query(
+          "SELECT id FROM control_plane.admin_users WHERE id = $1 AND active = TRUE FOR SHARE",
+          [actorId],
+        );
+        if (!admin.rows[0]) throw new Error("An active developer administrator is required.");
         const retired = await client.query(
           `UPDATE control_plane.developer_api_keys
               SET revoked_at = clock_timestamp()
             WHERE id = $1 AND revoked_at IS NULL
-            RETURNING id`,
+            RETURNING id, environment, tenant_id, workspace_id, scopes`,
           [oldId],
         );
-        if (!retired.rows[0]) throw new Error("The API key is no longer active.");
+        const previous = retired.rows[0];
+        if (!previous) throw new Error("The API key is no longer active.");
+        if (
+          previous.environment !== record.environment ||
+          previous.tenant_id !== record.tenantId ||
+          previous.workspace_id !== record.workspaceId ||
+          JSON.stringify([...previous.scopes].sort()) !== JSON.stringify([...record.scopes].sort())
+        ) {
+          throw new Error("API key rotation cannot change environment, tenant, workspace or scopes.");
+        }
         const saved = await insertKey(client, record);
         await insertPostgresAuditEvent(
           client,
