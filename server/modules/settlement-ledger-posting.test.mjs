@@ -130,6 +130,50 @@ describe("OQ-20 settlement to OQ-19 ledger posting", () => {
     ).rejects.toThrow(/different/);
   });
 
+  it("rejects accessor-backed nested reconciliation evidence without executing getters", async () => {
+    let getterCalled = false;
+    const reconciliation = {};
+    Object.defineProperty(reconciliation, "reconciled", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return true;
+      },
+    });
+    const unsafeSettlement = { ...settled, reconciliation };
+    await expect(postSettledSettlementToLedger(request, stores(unsafeSettlement))).rejects.toThrow(
+      /accessors/,
+    );
+    expect(getterCalled).toBe(false);
+  });
+
+  it("rejects accessor-backed dependencies and reconciliation options before reading them", async () => {
+    const dependencies = stores();
+    let getterCalled = false;
+    const unsafeDependencies = {};
+    Object.defineProperty(unsafeDependencies, "settlementStore", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return dependencies.settlementStore;
+      },
+    });
+    await expect(postSettledSettlementToLedger(request, unsafeDependencies)).rejects.toThrow(
+      /accessors/,
+    );
+
+    const unsafeOptions = { ...scope, ...dependencies, resolveAccounts: async () => request.accounts };
+    Object.defineProperty(unsafeOptions, "limit", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return 10;
+      },
+    });
+    await expect(reconcileSettledLedgerPostings(unsafeOptions)).rejects.toThrow(/accessors/);
+    expect(getterCalled).toBe(false);
+  });
+
   it("rejects accessor-backed requests without executing getters", async () => {
     let called = false;
     const unsafe = { ...request };
