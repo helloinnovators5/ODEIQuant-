@@ -56,7 +56,7 @@ while (!stopping) {
       );
     }
   } catch {
-    process.stderr.write("Notice Board lifecycle batch failed; will retry on the next poll.\\n");
+    process.stderr.write("Notice Board lifecycle batch failed; will retry on the next poll.\n");
     // A transient database failure is retried on the next polling interval.
   } finally {
     active = false;
