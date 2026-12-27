@@ -105,6 +105,23 @@ describe("administrative HTTP foundation", () => {
     expect(getFeed).toHaveBeenCalledOnce();
   });
 
+  it("fails closed for Notice Board requests without a branded workspace context", async () => {
+    const getFeed = vi.fn();
+    await start({
+      authenticate: async () => ({
+        subject: "oidc|notice-admin",
+        adminUserId: "00000000-0000-4000-8000-000000000061",
+      }),
+      authorize: async () => true,
+      noticeBoardStore: { getFeed },
+    });
+
+    const response = await fetch(`${baseUrl}/v1/admin/notices`);
+    expect(response.status).toBe(403);
+    expect((await response.json()).error.code).toBe("WORKSPACE_CONTEXT_REQUIRED");
+    expect(getFeed).not.toHaveBeenCalled();
+  });
+
   it("overrides client-supplied Notice Board scope with verified context and requires CSRF", async () => {
     const principal = {
       subject: "oidc|notice-admin",
