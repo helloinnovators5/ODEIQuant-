@@ -998,3 +998,51 @@ This section records a fresh inspection of the current source files. It does not
 
 - 24 modules; 24 In Progress; 0 Not started; 0 Verified built.
 - The reservation adapter and webhook ingress are partial foundations with the integration/recovery gaps above. This audit is evidence reconciliation, not a module completion event.
+
+
+## Superseding implementation update — 26 December 2026
+
+This section supersedes earlier source-level statements in this document where they describe OQ-15/OQ-18, OQ-19/OQ-20, OQ-22 or MAC runtime composition as not yet integrated. It records merged repository changes, not a claim that any full module has passed end-to-end production acceptance.
+
+### Verified merged increments
+
+| PR | Commit | Implemented increment | Remaining acceptance gap |
+|---|---|---|---|
+| [#340](https://github.com/helloinnovators5/ODEIQuant-/pull/340) | `c546ada9` | OQ-22 durable webhook inbox, verified ingress persistence, leased worker claim, bounded retry/dead-letter and stable downstream idempotency key | Continuously scheduled worker, downstream idempotency enforcement, replica-set crash/retry tests and provider reconciliation |
+| [#341](https://github.com/helloinnovators5/ODEIQuant-/pull/341) | `6d03e687` | OQ-15/OQ-18 authoritative account snapshot and buy-side capacity reservation integrated into paper execution; reservation commit/release and idempotency rollback | Trusted account-state reconciliation, sell/close, partial fills, reversals, crash recovery and replica-set concurrency evidence |
+| [#342](https://github.com/helloinnovators5/ODEIQuant-/pull/342) | `acdb5930` | OQ-20 settlement transition event IDs bound to requested next state; mismatched reuse returns conflict | Provider statement reconciliation, operational recovery scheduling and end-to-end ledger/settlement acceptance |
+| [#343](https://github.com/helloinnovators5/ODEIQuant-/pull/343) | `dc4d5226` | OQ-19 single reversal per original journal entry, duplicate-reversal conflict handling and legacy metadata backfill before unique index creation | Historical duplicate reconciliation, production replica-set migration evidence and complete ledger/treasury reconciliation |
+| [#345](https://github.com/helloinnovators5/ODEIQuant-/pull/345) | `d0b0f561` | MAC approved Vercel sync worker composed into server runtime with explicit secret resolver, Vercel client, audit writer and project allowlist | Continuous scheduler, KMS/Vault resolver, actual Vercel project binding/credentials, drift reconciliation and production deployment |
+| [#346](https://github.com/helloinnovators5/ODEIQuant-/pull/346) | `caf32cfc` | OQ-15 bounded reservation-expiry sweep exposed through the server runtime | Deployed scheduler, monitoring and recovery handling for inconsistent/missing account snapshots |
+
+PR #345 exact-head checks and its post-merge Vite CI, Browser E2E, migration and CodeQL checks passed. PR #343 and #346 passed all five exact-head checks before merge; their post-merge checks must be read independently and are not implied by PR checks.
+
+### Current production and integration boundaries
+
+- **MongoDB:** the official `mongodb` driver is still absent from `package.json`; `server/index.mjs` still does not inject a MongoClient implementation. Mongo-backed production startup is not complete. Add the driver through the package manager and regenerate the lockfile; do not hand-edit lock metadata.
+- **OQ-15/OQ-18:** runtime now reads authoritative account snapshots and reserves buy-side entry capacity before paper execution. This does not yet provide complete sell/close, partial-fill, reversal, broker reconciliation or production live-order lifecycle.
+- **OQ-19/OQ-20:** journal reversal uniqueness and settlement transition idempotency have improved. This is not a complete independent cash/position/fee/funding reconciliation or treasury close process.
+- **OQ-22:** the durable inbox and callable leased worker exist. A worker process/scheduler and downstream provider idempotency remain operational requirements.
+- **MAC:** approved Vercel sync can be invoked through the runtime only when all server-side dependencies are explicitly supplied. It is not continuously scheduled; no production project binding, credential or KMS/Vault integration is claimed.
+- **Frontend:** no live authenticated production deployment has been verified. The previously observed Vercel project/GitHub login connection blocker remains to be resolved and rechecked.
+- **Market data and AI:** normalizers, provenance/freshness controls, research council and experiment foundations exist; licensed provider ingestion, point-in-time datasets, model evaluation and production monitoring remain outstanding.
+- **PQC/Solana:** research and compatibility foundations exist; no mainnet cryptographic switch or production PQC guarantee is claimed.
+- **Broker:** live execution remains gated on provider authorization, Uganda/jurisdiction eligibility, account permissions, operational controls and direct integration evidence.
+
+### Acceptance register
+
+The evidence-based register remains **24 In Progress / 0 Not started / 0 Verified built**. This is not a statement that no code is implemented. It means none of the 24 modules has yet satisfied its complete operational and end-to-end acceptance criteria.
+
+### Next parallel engineering lanes
+
+1. MongoDB official driver, production entrypoint, replica-set test service and backup/restore evidence.
+2. OQ-15/OQ-18 sell/close, partial fills, authoritative position reconciliation, expiry scheduling and crash-safe lifecycle.
+3. OQ-19/OQ-20 provider statements, fills/fees/funding mappings, settlement recovery worker and independent reconciliation.
+4. OQ-22 continuously operated inbox worker, downstream idempotency contracts, dead-letter replay and provider reconciliation.
+5. MAC KMS/Vault secret resolver, Vercel project binding, scheduled worker, drift reconciliation and redacted health.
+6. Authenticated frontend OIDC/PKCE/MFA, session revocation, CSRF, tenant isolation and verified live deployment.
+7. Licensed market-data and AI provider connections, point-in-time ingestion, calibration/drift and leakage-safe strategy validation.
+8. Demo-data OFF-by-default fixture lifecycle, isolated reset and account/ledger/broker separation.
+9. PQC/Solana transaction-v2 test-cluster compatibility, Telegram ecosystem, VT Markets due diligence, billing/institutional modules and repository protection.
+
+No profitability, production deployment, broker authorization or live-money readiness is inferred from these merged changes.
