@@ -1,3 +1,16 @@
+> **Latest parallel engineering checkpoint — 27 December 2026 (follow-up):**
+>
+> - **Notice Board persistence — PR [#358](https://github.com/helloinnovators5/ODEIQuant-/pull/358) merged** as `62199154a0f0343171f34a847d73545f8050d131`. Added PostgreSQL notice/acknowledgement tables, transactional create/publish/archive and audit, tenant/workspace feed filtering, audience checks and idempotent acknowledgement receipts. Vite CI, migration tests, Browser E2E and CodeQL passed. Authenticated routes/RBAC, notifications, scheduling worker, moderation and full UI remain incomplete.
+> - **Developer Platform durable keys — PR [#359](https://github.com/helloinnovators5/ODEIQuant-/pull/359) open.** Adds a PostgreSQL repository and migration for the API-key service: digest-only storage, sandbox/production separation, expiry, transactional revoke/rotate and audit. Its checks are still running on the latest revision. HTTP routes, permission catalog integration, developer portal, usage metering, quotas, SDKs and webhook management remain incomplete.
+> - **WooCommerce signed webhook verifier — PR [#357](https://github.com/helloinnovators5/ODEIQuant-/pull/357) open.** Adds exact-raw-body HMAC-SHA256 verification, canonical signature parsing, delivery ID and event metadata validation, HTTPS store-source binding and an OQ-22 inbox envelope. Earlier checks exposed lint/format issues; fixes were pushed and CI restarted. Do not count this as passed until the latest commit checks complete. Store credential management, connector registration, commerce sync and reconciliation remain incomplete.
+> - **WordPress Connect** remains an installable PHP plugin foundation only; OAuth site linking and actual ecosystem integrations remain unimplemented.
+> - **Acceptance baseline remains 24 modules / 24 In Progress / 0 Not started / 0 Verified Built.** Merged persistence and security foundations are not full platform acceptance.
+> - **Production blockers remain:** MongoDB official driver provisioning/runtime injection; durable webhook and MAC sync worker lifecycle; KMS/Vault secret resolution and Vercel project binding; authenticated frontend deployment; external provider credentials/certification; and full end-to-end operational/security acceptance.
+>
+> This checkpoint records repository and CI evidence only. It does not certify profitability, regulatory readiness, custody, production trading or live deployment.
+>
+> ---
+>
 > **Latest parallel engineering checkpoint — 27 December 2026:** main was updated with the WordPress Connect runtime foundation in PR [#354](https://github.com/helloinnovators5/ODEIQuant-/pull/354), merged as `98d43a74ff31f4c97e3aa64c71bec8171773f245`. Its WordPress PHP lint, package metadata, Vite CI, CodeQL and Browser E2E checks all passed before merge. This is an installable plugin foundation only; OAuth site linking and actual ODEI service integrations remain unimplemented.
 >
 > - **Notice Board:** PR [#351](https://github.com/helloinnovators5/ODEIQuant-/pull/351) is merged as `7da8833d8a7241e3b3b3862e8a2c8738e40496f1`. Vite CI, migration tests, Browser E2E and CodeQL passed. It adds tenant/workspace-scoped notice lifecycle, audience visibility and acknowledgement domain logic. Durable persistence, authenticated routes, notifications, scheduling worker, moderation and UI remain incomplete.
