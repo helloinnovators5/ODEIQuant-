@@ -152,6 +152,40 @@ describe("PostgreSQL Notice Board persistence", () => {
     expect(feed.map((notice) => notice.id)).toEqual([noticeId]);
   });
 
+  it("rejects sparse, accessor-backed and malformed viewer roles before querying", async () => {
+    const sparse = [];
+    sparse.length = 1;
+    const accessor = [];
+    Object.defineProperty(accessor, "0", { get: () => "admin", enumerable: true });
+    accessor.length = 1;
+    const malformed = ["admin role"];
+    for (const roles of [sparse, accessor, malformed]) {
+      const mock = mockPool();
+      const store = createPostgresNoticeBoardStore(mock.pool);
+      await expect(store.getFeed({ tenantId, workspaceId, userId, roles, now: createdAt })).rejects.toThrow(
+        /roles|role/,
+      );
+      expect(mock.calls).toHaveLength(0);
+    }
+  });
+
+  it("accepts bounded role identifiers for audience filtering", async () => {
+    const visible = noticeRow({
+      audience: { type: "roles", ids: ["workspace_admin"] },
+    });
+    const mock = mockPool({ selectedNotice: visible });
+    mock.pool.query = async () => ({ rows: [visible] });
+    const store = createPostgresNoticeBoardStore(mock.pool);
+    const feed = await store.getFeed({
+      tenantId,
+      workspaceId,
+      userId,
+      roles: ["workspace_admin"],
+      now: createdAt,
+    });
+    expect(feed.map((notice) => notice.id)).toEqual([noticeId]);
+  });
+
   it("publishes due notices and expires notices atomically with audit events", async () => {
     const mock = mockPool({
       lifecycleTransitions: [
