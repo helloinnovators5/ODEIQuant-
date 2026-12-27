@@ -117,7 +117,6 @@ describe("WooCommerce webhook verifier", () => {
     expect(invoked).toBe(false);
   });
 
-
   it("rejects accessor-backed verifier and request options without invoking getters", async () => {
     let getterCalls = 0;
     const verifierOptions = { secret };
