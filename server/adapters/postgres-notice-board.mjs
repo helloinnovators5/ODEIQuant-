@@ -161,7 +161,13 @@ export function createPostgresNoticeBoardStore(pool) {
         }
         await insertPostgresAuditEvent(
           client,
-          auditEvent({ actorId: actor, action: "notice.published", noticeId: id, tenantId: tenant, workspaceId: workspace }),
+          auditEvent({
+            actorId: actor,
+            action: "notice.published",
+            noticeId: id,
+            tenantId: tenant,
+            workspaceId: workspace,
+          }),
         );
         await client.query("COMMIT");
         open = false;
@@ -196,7 +202,13 @@ export function createPostgresNoticeBoardStore(pool) {
         if (result.rows[0]) {
           await insertPostgresAuditEvent(
             client,
-            auditEvent({ actorId: actor, action: "notice.archived", noticeId: id, tenantId: tenant, workspaceId: workspace }),
+            auditEvent({
+              actorId: actor,
+              action: "notice.archived",
+              noticeId: id,
+              tenantId: tenant,
+              workspaceId: workspace,
+            }),
           );
         }
         await client.query("COMMIT");
@@ -215,7 +227,8 @@ export function createPostgresNoticeBoardStore(pool) {
       const workspace = requiredScope(workspaceId, "workspaceId");
       const user = requiredUuid(userId, "userId");
       if (!Array.isArray(roles) || roles.length > 100) throw new TypeError("roles is invalid.");
-      if (!Number.isSafeInteger(limit) || limit < 1 || limit > 200) throw new RangeError("limit must be 1 to 200.");
+      if (!Number.isSafeInteger(limit) || limit < 1 || limit > 200)
+        throw new RangeError("limit must be 1 to 200.");
       const instant = new Date(now);
       if (!Number.isFinite(instant.getTime())) throw new TypeError("now must be a valid date.");
       try {
@@ -234,7 +247,9 @@ export function createPostgresNoticeBoardStore(pool) {
         );
         const viewer = { tenantId: tenant, workspaceId: workspace, userId: user, roles };
         return Object.freeze(
-          sortNoticesForFeed(result.rows.map(toNotice).filter((notice) => canViewNotice(notice, viewer, instant))),
+          sortNoticesForFeed(
+            result.rows.map(toNotice).filter((notice) => canViewNotice(notice, viewer, instant)),
+          ),
         );
       } catch {
         throw new Error("Notice feed could not be loaded.");
@@ -265,11 +280,15 @@ export function createPostgresNoticeBoardStore(pool) {
           [id, tenant, workspace],
         );
         const notice = selected.rows[0] ? toNotice(selected.rows[0]) : null;
-        if (!notice || !notice.requiresAcknowledgement || !canViewNotice(
-          { ...notice, status: notice.status },
-          { tenantId: tenant, workspaceId: workspace, userId: user, roles },
-          instant,
-        )) {
+        if (
+          !notice ||
+          !notice.requiresAcknowledgement ||
+          !canViewNotice(
+            { ...notice, status: notice.status },
+            { tenantId: tenant, workspaceId: workspace, userId: user, roles },
+            instant,
+          )
+        ) {
           await client.query("COMMIT");
           open = false;
           return Object.freeze({ acknowledged: false, reason: "notice_not_acknowledgeable" });
@@ -302,13 +321,15 @@ export function createPostgresNoticeBoardStore(pool) {
             }),
           );
         }
-        const acknowledgedAt = inserted.rows[0]?.acknowledged_at ?? (
-          await client.query(
-            `SELECT acknowledged_at FROM control_plane.notice_acknowledgements
-              WHERE notice_id = $1 AND user_id = $2`,
-            [id, user],
-          )
-        ).rows[0]?.acknowledged_at;
+        const acknowledgedAt =
+          inserted.rows[0]?.acknowledged_at ??
+          (
+            await client.query(
+              `SELECT acknowledged_at FROM control_plane.notice_acknowledgements
+                WHERE notice_id = $1 AND user_id = $2`,
+              [id, user],
+            )
+          ).rows[0]?.acknowledged_at;
         if (!acknowledgedAt) throw new Error("Notice acknowledgement was not persisted.");
         await client.query("COMMIT");
         open = false;
