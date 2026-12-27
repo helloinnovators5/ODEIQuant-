@@ -174,10 +174,7 @@ describe("OQ-20 settlement to OQ-19 ledger posting", () => {
     ).rejects.toThrow(/invalid or oversized batch/);
     expect(resolveAccounts).not.toHaveBeenCalled();
 
-    dependencies.settlementStore.listSettledUnposted.mockResolvedValueOnce([
-      settled,
-      { ...settled, settlementId: "00000000-0000-4000-8000-000000000205" },
-    ]);
+    dependencies.settlementStore.listSettledUnposted.mockResolvedValueOnce([settled, settled]);
     await expect(
       reconcileSettledLedgerPostings({
         tenantId: scope.tenantId,
