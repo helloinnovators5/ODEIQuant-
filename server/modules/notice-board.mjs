@@ -167,8 +167,7 @@ export function sortNoticesForFeed(notices = []) {
   }
 
   return [...notices].sort((a, b) => {
-    const pinOrder =
-      Number(b.pinned === true) - Number(a.pinned === true);
+    const pinOrder = Number(b.pinned === true) - Number(a.pinned === true);
     if (pinOrder !== 0) return pinOrder;
 
     return (
