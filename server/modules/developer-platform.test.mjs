@@ -29,6 +29,41 @@ describe("OQ-22 developer platform", () => {
     ).toThrow(/environment/);
   });
 
+  it("enforces key expiry and tenant binding at authorization time", () => {
+    const key = {
+      id: "key-expiring",
+      environment: "production",
+      scopes: ["orders:read"],
+      revoked: false,
+      tenantId: "tenant-a",
+      expiresAtMs: 2_000,
+    };
+    expect(
+      authorizeApiKey({ key, requiredScope: "orders:read", requiredTenantId: "tenant-a", nowMs: 1_999 })
+        .allowed,
+    ).toBe(true);
+    expect(
+      authorizeApiKey({ key, requiredScope: "orders:read", requiredTenantId: "tenant-a", nowMs: 2_000 })
+        .reasons,
+    ).toEqual(["key_expired"]);
+    expect(
+      authorizeApiKey({ key, requiredScope: "orders:read", requiredTenantId: "tenant-b", nowMs: 1_999 })
+        .reasons,
+    ).toEqual(["tenant_mismatch"]);
+    expect(
+      authorizeApiKey({
+        key: { ...key, tenantId: undefined },
+        requiredScope: "orders:read",
+        requiredTenantId: "tenant-a",
+        nowMs: 1_999,
+      }).reasons,
+    ).toEqual(["tenant_mismatch"]);
+    expect(() => authorizeApiKey({ key, requiredScope: "orders:read", nowMs: -1 })).toThrow(/nowMs/);
+    expect(() =>
+      authorizeApiKey({ key: { ...key, expiresAtMs: Number.NaN }, requiredScope: "orders:read", nowMs: 1 }),
+    ).toThrow(/expiresAtMs/);
+  });
+
   it("round-trips a webhook signature and rejects tampering and replay", () => {
     const timestampMs = 1_000_000;
     const body = JSON.stringify({ event: "order.filled", id: "ord-1" });
