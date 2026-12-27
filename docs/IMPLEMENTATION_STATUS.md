@@ -1,3 +1,11 @@
+> **Parallel engineering checkpoint — 27 December 2026 (OQ-22 follow-up):**
+>
+> - **PR [#380](https://github.com/helloinnovators5/ODEIQuant-/pull/380) — Developer Platform webhook signature hardening** is open at head `4b495a23950007c87c28eccc1df80ec1c7f22a4e`. It rejects duplicate/unknown/malformed signature fields and enforces the 1 MB verification-body ceiling. Exact-head CodeQL, validation and migration checks passed at this checkpoint; Chromium and TypeScript/JavaScript analysis remained in progress. Do not merge until all required checks pass.
+> - **PR [#381](https://github.com/helloinnovators5/ODEIQuant-/pull/381) — durable webhook inbox exhausted-lease recovery** is open at head `418143a4f9643c857185d6eca9cee645579e9393`. It atomically dead-letters records whose final-attempt worker lease expires, avoiding permanently stranded `processing` records. Regression coverage simulates a worker crash before retry/acknowledgement. CI was still running at this checkpoint.
+> - PRs #380 and #381 are independent OQ-22 reliability/security increments; neither is merged or module acceptance evidence yet.
+>
+> ---
+
 > **Superseding repository checkpoint — 27 December 2026 (PR #379):**
 >
 > - **Notice Board lifecycle worker fix — PR [#379](https://github.com/helloinnovators5/ODEIQuant-/pull/379) merged** as `f64a1d1fe60187befef305c46b112a5ff5165e18`. Corrected positive-integer environment parsing and emitted actual newline characters in shutdown, batch and retry logs. All four required exact-head checks passed: CodeQL, Chromium, Vite CI validation and TypeScript/JavaScript analysis.
