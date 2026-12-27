@@ -1,0 +1,216 @@
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+
+const ENVIRONMENTS = new Set(["sandbox", "production"]);
+const KEY_PREFIX = "odq";
+const MAX_SCOPES = 64;
+
+function requiredString(value, name, maxLength = 128) {
+  if (typeof value !== "string" || value.trim().length === 0 || value.length > maxLength) {
+    throw new TypeError(`${name} must be a non-empty string of at most ${maxLength} characters.`);
+  }
+  return value.trim();
+}
+
+function validateEnvironment(environment) {
+  if (!ENVIRONMENTS.has(environment)) {
+    throw new RangeError("environment must be sandbox or production.");
+  }
+  return environment;
+}
+
+function normalizeScopes(scopes, allowedScopes) {
+  if (!Array.isArray(scopes) || scopes.length === 0 || scopes.length > MAX_SCOPES) {
+    throw new TypeError(`scopes must contain between 1 and ${MAX_SCOPES} entries.`);
+  }
+  if (!Array.isArray(allowedScopes)) {
+    throw new TypeError("An explicit allowedScopes policy is required.");
+  }
+  const normalized = [...new Set(scopes.map((scope) => requiredString(scope, "scope", 96)))];
+  if (normalized.some((scope) => !allowedScopes.includes(scope))) {
+    throw new RangeError("One or more requested scopes are not permitted.");
+  }
+  return Object.freeze(normalized.sort());
+}
+
+function digest(token) {
+  return createHash("sha256").update(token, "utf8").digest();
+}
+
+function safeDigestEqual(left, right) {
+  if (!Buffer.isBuffer(left) || !Buffer.isBuffer(right) || left.length !== right.length) {
+    return false;
+  }
+  return timingSafeEqual(left, right);
+}
+
+function createCredential(environment) {
+  const prefix = `${KEY_PREFIX}_${environment}_${randomBytes(6).toString("hex")}`;
+  const secret = randomBytes(32).toString("base64url");
+  const token = `${prefix}.${secret}`;
+  return Object.freeze({ prefix, token, tokenHash: digest(token) });
+}
+
+function publicRecord(record) {
+  return Object.freeze({
+    id: record.id,
+    prefix: record.prefix,
+    environment: record.environment,
+    scopes: Object.freeze([...record.scopes]),
+    createdAt: record.createdAt,
+    expiresAt: record.expiresAt ?? null,
+    revokedAt: record.revokedAt ?? null,
+    createdBy: record.createdBy,
+  });
+}
+
+function assertRepository(repository) {
+  for (const method of ["create", "findByPrefix", "revoke", "rotate"]) {
+    if (typeof repository?.[method] !== "function") {
+      throw new TypeError(`repository.${method} must be implemented by a durable adapter.`);
+    }
+  }
+}
+
+/**
+ * API key lifecycle service.
+ *
+ * Persistence is injected: adapters must store only tokenHash (never token),
+ * enforce unique prefixes, and implement rotate() atomically. Secrets are
+ * returned once from issue()/rotate() and are never recoverable.
+ */
+export function createDeveloperApiKeyService({
+  repository,
+  allowedScopes,
+  clock = () => new Date(),
+  audit = async () => {},
+} = {}) {
+  assertRepository(repository);
+  if (!Array.isArray(allowedScopes)) {
+    throw new TypeError("allowedScopes policy is required.");
+  }
+  if (typeof clock !== "function" || typeof audit !== "function") {
+    throw new TypeError("clock and audit must be functions.");
+  }
+
+  async function buildRecord({ environment, scopes, actorId, expiresAt }) {
+    const safeEnvironment = validateEnvironment(environment);
+    const safeScopes = normalizeScopes(scopes, allowedScopes);
+    const createdBy = requiredString(actorId, "actorId");
+    const now = clock();
+    if (!(now instanceof Date) || !Number.isFinite(now.getTime())) {
+      throw new TypeError("clock must return a valid Date.");
+    }
+    let expiry = null;
+    if (expiresAt != null) {
+      const parsed = new Date(expiresAt);
+      if (!Number.isFinite(parsed.getTime()) || parsed <= now) {
+        throw new RangeError("expiresAt must be a valid future date.");
+      }
+      expiry = parsed.toISOString();
+    }
+    const credential = createCredential(safeEnvironment);
+    return {
+      record: {
+        prefix: credential.prefix,
+        tokenHash: credential.tokenHash,
+        environment: safeEnvironment,
+        scopes: safeScopes,
+        createdAt: now.toISOString(),
+        expiresAt: expiry,
+        revokedAt: null,
+        createdBy,
+      },
+      token: credential.token,
+    };
+  }
+
+  return Object.freeze({
+    async issue(input = {}) {
+      const { record, token } = await buildRecord(input);
+      const saved = await repository.create(record);
+      await audit({
+        action: "developer_api_key.created",
+        actorId: record.createdBy,
+        keyId: saved.id,
+        environment: record.environment,
+        scopes: record.scopes,
+      });
+      return Object.freeze({ key: publicRecord(saved), secret: token });
+    },
+
+    async rotate({ keyId, actorId, expiresAt } = {}) {
+      const id = requiredString(keyId, "keyId");
+      const actor = requiredString(actorId, "actorId");
+      const existing = await repository.findById?.(id);
+      if (!existing || existing.revokedAt) {
+        throw new Error("An active API key is required for rotation.");
+      }
+      const { record, token } = await buildRecord({
+        environment: existing.environment,
+        scopes: existing.scopes,
+        actorId: actor,
+        expiresAt: expiresAt ?? existing.expiresAt,
+      });
+      const saved = await repository.rotate({ oldKeyId: id, replacement: record });
+      await audit({
+        action: "developer_api_key.rotated",
+        actorId: actor,
+        keyId: id,
+        replacementKeyId: saved.id,
+        environment: record.environment,
+        scopes: record.scopes,
+      });
+      return Object.freeze({ key: publicRecord(saved), secret: token });
+    },
+
+    async revoke({ keyId, actorId } = {}) {
+      const id = requiredString(keyId, "keyId");
+      const actor = requiredString(actorId, "actorId");
+      const result = await repository.revoke({ keyId: id, revokedAt: clock().toISOString() });
+      if (result?.revoked) {
+        await audit({ action: "developer_api_key.revoked", actorId: actor, keyId: id });
+      }
+      return Object.freeze({ revoked: result?.revoked === true });
+    },
+
+    async authorize({ token, requiredScope, environment } = {}) {
+      if (typeof token !== "string" || token.length > 256) {
+        return Object.freeze({ allowed: false, reason: "invalid_credential" });
+      }
+      const [prefix, secret, extra] = token.split(".");
+      if (
+        extra !== undefined ||
+        !prefix ||
+        !secret ||
+        !new RegExp(`^${KEY_PREFIX}_(sandbox|production)_[a-f0-9]{12}$`).test(prefix)
+      ) {
+        return Object.freeze({ allowed: false, reason: "invalid_credential" });
+      }
+      if (environment !== undefined && !ENVIRONMENTS.has(environment)) {
+        return Object.freeze({ allowed: false, reason: "invalid_environment" });
+      }
+      const record = await repository.findByPrefix(prefix);
+      if (!record || record.revokedAt) {
+        return Object.freeze({ allowed: false, reason: "invalid_credential" });
+      }
+      if (environment !== undefined && record.environment !== environment) {
+        return Object.freeze({ allowed: false, reason: "environment_mismatch" });
+      }
+      if (record.expiresAt && new Date(record.expiresAt) <= clock()) {
+        return Object.freeze({ allowed: false, reason: "credential_expired" });
+      }
+      if (typeof requiredScope !== "string" || !record.scopes.includes(requiredScope)) {
+        return Object.freeze({ allowed: false, reason: "scope_missing" });
+      }
+      if (!safeDigestEqual(digest(token), record.tokenHash)) {
+        return Object.freeze({ allowed: false, reason: "invalid_credential" });
+      }
+      return Object.freeze({
+        allowed: true,
+        keyId: record.id,
+        environment: record.environment,
+        scopes: Object.freeze([...record.scopes]),
+      });
+    },
+  });
+}
