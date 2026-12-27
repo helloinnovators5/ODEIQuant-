@@ -114,6 +114,18 @@ describe("notice board domain", () => {
     const unsafeIds = [];
     unsafeIds.length = 1;
     expect(canViewNotice({ ...notice, audience: { type: "roles", ids: unsafeIds } }, viewer)).toBe(false);
+
+    let getterCalled = false;
+    const unsafeAudience = {};
+    Object.defineProperty(unsafeAudience, "type", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return "all";
+      },
+    });
+    expect(canViewNotice({ ...notice, audience: unsafeAudience }, viewer)).toBe(false);
+    expect(getterCalled).toBe(false);
   });
 
   it("rejects accessor-backed notice draft and audience records without invoking getters", () => {
