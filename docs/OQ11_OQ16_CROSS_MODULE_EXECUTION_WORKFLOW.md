@@ -55,14 +55,14 @@ This is not yet a production risk service: the workflow receives a caller-suppli
 
 The current mainline runtime injects `mongo.accountReservations` into `executePaperWorkflow`; the adapter is not merely an isolated primitive. When configured, the workflow reads the trusted account snapshot and reserves buy-entry cash, exposure and open-position capacity before the simulated execution. The workflow deliberately rejects non-buy sides while this authoritative reservation adapter is active. Do not remove that guard until close/reduce-position semantics exist.
 
-The runtime also exposes a bounded `expireDueAccountReservations({ now, limit })` operation backed by the adapter's expiry sweep. This operation is callable, but no continuously running scheduler/worker is established by that fact alone.
+The runtime exposes a bounded `expireDueAccountReservations({ now, limit })` operation backed by the adapter's expiry sweep. PR [#394](https://github.com/helloinnovators5/ODEIQuant-/pull/394) adds `npm run worker:account-reservation-expiry`, with configurable polling interval and batch size, in-process overlap prevention, retry on the next poll, status-only batch logging and graceful SIGTERM/SIGINT shutdown. This is a runnable worker executable, not proof of continuous production scheduling: it still needs a process supervisor, production MongoDB replica-set configuration, monitoring and crash/restart validation. The overlap guard is process-local; multi-process concurrency remains an integration-test requirement.
 
 ### Remaining acceptance gaps
 
 - Transaction-safe sell/close/reduce-position reservations against authoritative current positions and reserved quantities.
 - Partial-fill aggregation, reversal and cancel-race handling with deterministic idempotency.
 - Durable fill-to-portfolio projection and reconciliation of orders, fills, positions, cash, exposure and ledger postings after crashes.
-- Scheduled expiry/recovery processing with leases, bounded retries, monitoring and alerting.
+- Production process-supervisor deployment, cross-process concurrency/recovery evidence, monitoring and alerting for the expiry worker.
 - MongoDB replica-set integration tests for multi-worker concurrency, crash/restart, expiry and recovery.
 - The official MongoDB driver is now a production dependency and is injected by `server/index.mjs` into `createServerRuntime` on `main` (merged PR #392, commit `9c0e04c`). This establishes production entrypoint composition only; it does not prove that the deployed environment has server-only `MONGODB_URI` and `MONGODB_DATABASE` values, a reachable replica set, or successful transaction-backed integration tests. Replica-set concurrency, crash/restart, expiry and recovery tests remain outstanding.
 
