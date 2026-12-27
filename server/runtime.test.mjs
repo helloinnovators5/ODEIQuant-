@@ -426,6 +426,13 @@ describe("server runtime wiring", () => {
     expect(await runtime.emergencyStop).toBe(mongo.emergencyStop);
     expect(await runtime.simulatedOrders).toBe(mongo.simulatedOrders);
     expect(await runtime.accountReservations).toBe(mongo.accountReservations);
+    expect(runtime.expireDueAccountReservations).toEqual(expect.any(Function));
+    await expect(
+      runtime.expireDueAccountReservations({
+        now: new Date("2026-12-26T12:00:00.000Z"),
+        limit: 25,
+      }),
+    ).resolves.toEqual([]);
     expect(runtime.executePaperWorkflow).toEqual(expect.any(Function));
     expect(await runtime.portfolioSnapshots).toBe(mongo.portfolioSnapshots);
     expect(await runtime.ledger).toBe(mongo.ledger);
