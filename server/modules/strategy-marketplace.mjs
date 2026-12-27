@@ -63,11 +63,11 @@ function readDenseVersions(value) {
 
 /** Decide whether a licence grants a specific strategy version right now. */
 export function checkEntitlement(options = {}) {
-  const { licence: suppliedLicence, strategyVersion, nowMs = Date.now() } = readOwnDataRecord(
-    options,
-    "entitlement options",
-    new Set(["licence", "strategyVersion", "nowMs"]),
-  );
+  const {
+    licence: suppliedLicence,
+    strategyVersion,
+    nowMs = Date.now(),
+  } = readOwnDataRecord(options, "entitlement options", new Set(["licence", "strategyVersion", "nowMs"]));
   const licence = readOwnDataRecord(
     suppliedLicence,
     "licence",
@@ -77,7 +77,8 @@ export function checkEntitlement(options = {}) {
   if (typeof strategyVersion !== "string" || strategyVersion.length === 0) {
     throw new TypeError("A strategy version is required.");
   }
-  if (!Number.isSafeInteger(nowMs) || nowMs < 0) throw new RangeError("nowMs must be a non-negative integer timestamp.");
+  if (!Number.isSafeInteger(nowMs) || nowMs < 0)
+    throw new RangeError("nowMs must be a non-negative integer timestamp.");
 
   const reasons = [];
   if (licence.status === "suspended") reasons.push("licence_suspended");
@@ -142,6 +143,8 @@ export function assertPublishable(options = {}) {
   for (const gate of ["riskReviewed", "performanceDisclosed", "ownerVerified"]) {
     if (typeof gates[gate] !== "boolean") throw new TypeError(`${gate} must be explicitly boolean.`);
   }
-  const missing = ["riskReviewed", "performanceDisclosed", "ownerVerified"].filter((gate) => gates[gate] !== true);
+  const missing = ["riskReviewed", "performanceDisclosed", "ownerVerified"].filter(
+    (gate) => gates[gate] !== true,
+  );
   return Object.freeze({ publishable: missing.length === 0, missing: Object.freeze(missing) });
 }
