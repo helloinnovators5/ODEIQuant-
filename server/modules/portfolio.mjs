@@ -23,6 +23,15 @@ function plainDataObject(value, label) {
   return value;
 }
 
+function readOptions(value, allowed, label) {
+  plainDataObject(value, label);
+  const unsupported = Reflect.ownKeys(value).filter((key) => !allowed.includes(key));
+  if (unsupported.length > 0) {
+    throw new TypeError(`${label} contains unsupported fields: ${unsupported.join(", ")}.`);
+  }
+  return value;
+}
+
 function denseDataArray(value, label, maximum = 500) {
   if (!Array.isArray(value)) {
     throw new TypeError(`${label} must be an array.`);
@@ -107,7 +116,13 @@ function requirePositions(positions) {
 }
 
 /** Market value, cost basis and unrealised P&L for the whole book. */
-export function valuePortfolio({ positions, pricesMinor, cashMinor = 0 } = {}) {
+export function valuePortfolio(input = {}) {
+  const options = readOptions(
+    input,
+    ["positions", "pricesMinor", "cashMinor"],
+    "Portfolio valuation options",
+  );
+  const { positions, pricesMinor, cashMinor = 0 } = options;
   requirePositions(positions);
   plainDataObject(pricesMinor, "A price table");
   if (!Number.isSafeInteger(cashMinor)) throw new RangeError("cashMinor must be an integer.");
@@ -135,8 +150,11 @@ export function valuePortfolio({ positions, pricesMinor, cashMinor = 0 } = {}) {
 }
 
 /** Long, short, gross and net exposure, separating notional from direction. */
-export function describeExposure({ positions, pricesMinor } = {}) {
+export function describeExposure(input = {}) {
+  const options = readOptions(input, ["positions", "pricesMinor"], "Portfolio exposure options");
+  const { positions, pricesMinor } = options;
   requirePositions(positions);
+  plainDataObject(pricesMinor, "A price table");
   let longMinor = 0;
   let shortMinor = 0;
   for (const position of positions) {
@@ -175,8 +193,15 @@ export function describeExposure({ positions, pricesMinor } = {}) {
 }
 
 /** Per-instrument contribution to the change in market value, in basis points. */
-export function attributePerformance({ positions, pricesMinor, previousPricesMinor } = {}) {
+export function attributePerformance(input = {}) {
+  const options = readOptions(
+    input,
+    ["positions", "pricesMinor", "previousPricesMinor"],
+    "Portfolio attribution options",
+  );
+  const { positions, pricesMinor, previousPricesMinor } = options;
   requirePositions(positions);
+  plainDataObject(pricesMinor, "A price table");
   plainDataObject(previousPricesMinor, "A previous price table");
   const contributions = positions.map((position) => {
     const priceChangeMinor = safeInteger(
@@ -197,7 +222,9 @@ export function attributePerformance({ positions, pricesMinor, previousPricesMin
 }
 
 /** Herfindahl concentration and largest-position share from gross exposure. */
-export function calculatePortfolioConcentration({ positions, pricesMinor } = {}) {
+export function calculatePortfolioConcentration(input = {}) {
+  const options = readOptions(input, ["positions", "pricesMinor"], "Portfolio concentration options");
+  const { positions, pricesMinor } = options;
   const exposure = describeExposure({ positions, pricesMinor });
   const concentration = exposure.weights.reduce((sum, item) => sum + (item.weightBps / 10_000) ** 2, 0);
   return Object.freeze({
