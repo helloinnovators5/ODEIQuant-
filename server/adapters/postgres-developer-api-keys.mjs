@@ -6,15 +6,79 @@ const PREFIX = /^odq_(sandbox|production)_[a-f0-9]{12}$/;
 const SCOPE = /^[a-z][a-z0-9:._-]{1,95}$/;
 const ENVIRONMENTS = new Set(["sandbox", "production"]);
 
+function readOwnDataRecord(value, label, allowedKeys) {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    ![Object.prototype, null].includes(Object.getPrototypeOf(value))
+  ) {
+    throw new TypeError(`${label} must be a plain data record.`);
+  }
+  const descriptors = Object.getOwnPropertyDescriptors(value);
+  for (const key of Reflect.ownKeys(descriptors)) {
+    const descriptor = descriptors[key];
+    if (typeof key !== "string" || !allowedKeys.has(key) || !Object.hasOwn(descriptor, "value")) {
+      throw new TypeError(`${label} must contain only supported own data properties.`);
+    }
+  }
+  return Object.fromEntries(Object.entries(descriptors).map(([key, descriptor]) => [key, descriptor.value]));
+}
+
+function readDenseScopes(value) {
+  if (!Array.isArray(value) || value.length < 1 || value.length > 64) {
+    throw new TypeError("Developer API key scopes are invalid.");
+  }
+  const keys = Reflect.ownKeys(value);
+  if (
+    keys.length !== value.length + 1 ||
+    keys.some(
+      (key) =>
+        typeof key !== "string" ||
+        (key !== "length" &&
+          (!/^(0|[1-9][0-9]*)$/.test(key) ||
+            Number(key) >= value.length ||
+            !Object.hasOwn(Object.getOwnPropertyDescriptor(value, key) ?? {}, "value"))),
+    )
+  ) {
+    throw new TypeError("Developer API key scopes must be dense own data properties.");
+  }
+  const scopes = [];
+  for (let index = 0; index < value.length; index += 1) {
+    const scope = Object.getOwnPropertyDescriptor(value, String(index))?.value;
+    if (typeof scope !== "string" || !SCOPE.test(scope)) {
+      throw new TypeError("Developer API key scopes are invalid.");
+    }
+    scopes.push(scope);
+  }
+  if (new Set(scopes).size !== scopes.length) {
+    throw new TypeError("Developer API key scopes are invalid.");
+  }
+  return scopes;
+}
+
 function requireUuid(value, label) {
   if (typeof value !== "string" || !UUID.test(value)) throw new TypeError(`${label} must be a UUID.`);
   return value.toLowerCase();
 }
 
-function validateRecord(record) {
-  if (!record || typeof record !== "object" || Array.isArray(record)) {
-    throw new TypeError("Developer API key record is invalid.");
-  }
+function validateRecord(input) {
+  const record = readOwnDataRecord(
+    input,
+    "Developer API key record",
+    new Set([
+      "prefix",
+      "tokenHash",
+      "environment",
+      "tenantId",
+      "workspaceId",
+      "scopes",
+      "createdBy",
+      "createdAt",
+      "expiresAt",
+      "revokedAt",
+    ]),
+  );
   if (typeof record.prefix !== "string" || !PREFIX.test(record.prefix)) {
     throw new TypeError("Developer API key prefix is invalid.");
   }
@@ -24,15 +88,7 @@ function validateRecord(record) {
   if (!ENVIRONMENTS.has(record.environment)) {
     throw new TypeError("Developer API key environment is invalid.");
   }
-  if (
-    !Array.isArray(record.scopes) ||
-    record.scopes.length < 1 ||
-    record.scopes.length > 64 ||
-    record.scopes.some((scope) => typeof scope !== "string" || !SCOPE.test(scope)) ||
-    new Set(record.scopes).size !== record.scopes.length
-  ) {
-    throw new TypeError("Developer API key scopes are invalid.");
-  }
+  const scopes = readDenseScopes(record.scopes);
   const createdBy = requireUuid(record.createdBy, "createdBy");
   const tenantId =
     typeof record.tenantId === "string" && record.tenantId.trim().length > 0 && record.tenantId.length <= 128
@@ -57,7 +113,7 @@ function validateRecord(record) {
     environment: record.environment,
     tenantId,
     workspaceId,
-    scopes: [...record.scopes],
+    scopes,
     createdBy,
     createdAt,
     expiresAt,
@@ -195,7 +251,16 @@ export function createPostgresDeveloperApiKeyRepository(pool) {
       }
     },
 
-    async listForWorkspace({ tenantId, workspaceId, limit = 50 } = {}) {
+    async listForWorkspace(input = {}) {
+      const {
+        tenantId,
+        workspaceId,
+        limit = 50,
+      } = readOwnDataRecord(
+        input,
+        "Developer API key listing options",
+        new Set(["tenantId", "workspaceId", "limit"]),
+      );
       if (
         typeof tenantId !== "string" ||
         tenantId.trim().length < 1 ||
@@ -241,7 +306,21 @@ export function createPostgresDeveloperApiKeyRepository(pool) {
       }
     },
 
-    async revoke({ keyId, revokedAt, auditEvent } = {}) {
+    async revoke(input = {}) {
+      const {
+        keyId,
+        revokedAt,
+        auditEvent: auditInput,
+      } = readOwnDataRecord(
+        input,
+        "Developer API key revocation options",
+        new Set(["keyId", "revokedAt", "auditEvent"]),
+      );
+      const auditEvent = readOwnDataRecord(
+        auditInput,
+        "Developer API key revocation audit",
+        new Set(["action", "actorId", "keyId"]),
+      );
       const id = requireUuid(keyId, "keyId");
       const actorId = requireUuid(auditEvent?.actorId, "actorId");
       const timestamp = new Date(revokedAt);
@@ -290,7 +369,21 @@ export function createPostgresDeveloperApiKeyRepository(pool) {
       }
     },
 
-    async rotate({ oldKeyId, replacement, auditEvent } = {}) {
+    async rotate(input = {}) {
+      const {
+        oldKeyId,
+        replacement,
+        auditEvent: auditInput,
+      } = readOwnDataRecord(
+        input,
+        "Developer API key rotation options",
+        new Set(["oldKeyId", "replacement", "auditEvent"]),
+      );
+      const auditEvent = readOwnDataRecord(
+        auditInput,
+        "Developer API key rotation audit",
+        new Set(["action", "actorId", "keyId", "environment", "scopes"]),
+      );
       const oldId = requireUuid(oldKeyId, "oldKeyId");
       const record = validateRecord(replacement);
       const actorId = requireUuid(auditEvent?.actorId, "actorId");
