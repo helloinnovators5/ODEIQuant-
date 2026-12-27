@@ -248,7 +248,9 @@ describe("notice board domain", () => {
     expect(() => createNoticeDraft({ ...base, publishAt: unsafeDate })).toThrow(
       /string, numeric timestamp or Date instance/,
     );
-    expect(() => createNoticeDraft({ ...base, now: unsafeDate })).toThrow(/string, numeric timestamp or Date instance/);
+    expect(() => createNoticeDraft({ ...base, now: unsafeDate })).toThrow(
+      /string, numeric timestamp or Date instance/,
+    );
     const scheduled = createNoticeDraft({
       ...base,
       publishAt: new Date("2026-12-28T00:00:00Z"),
