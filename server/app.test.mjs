@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createAdminServer } from "./app.mjs";
+import { createCoreRequestContext } from "./modules/core-context.mjs";
 
 let server;
 let baseUrl;
@@ -61,6 +62,102 @@ describe("administrative HTTP foundation", () => {
     expect(response.status).toBe(405);
     expect(response.headers.get("allow")).toBe("GET");
     expect((await response.json()).error.code).toBe("METHOD_NOT_ALLOWED");
+  });
+
+  it("lists Developer Platform API keys only inside the verified active workspace", async () => {
+    const principal = {
+      subject: "oidc|developer-admin",
+      adminUserId: "00000000-0000-4000-8000-000000000061",
+      tenantId: "00000000-0000-4000-8000-000000000062",
+      workspaceId: "00000000-0000-4000-8000-000000000063",
+    };
+    const context = createCoreRequestContext({
+      principal,
+      membership: {
+        membershipId: "00000000-0000-4000-8000-000000000064",
+        adminUserId: principal.adminUserId,
+        tenantId: principal.tenantId,
+        workspaceId: principal.workspaceId,
+        role: "workspace_admin",
+      },
+    });
+    const list = vi.fn(async (scope) => {
+      expect(scope).toMatchObject({
+        tenantId: principal.tenantId,
+        workspaceId: principal.workspaceId,
+        limit: 50,
+      });
+      return [{ id: "key-1", prefix: "odq_sandbox_abc123def456", scopes: ["notices:read"] }];
+    });
+    await start({
+      authenticate: async (request) => {
+        request.coreContext = context;
+        return principal;
+      },
+      authorize: async (_principal, permission) => permission === "admin:developer-api-keys:read",
+      developerApiKeyService: { list },
+    });
+
+    const response = await fetch(`${baseUrl}/v1/admin/developer-api-keys`);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      items: [{ id: "key-1", prefix: "odq_sandbox_abc123def456", scopes: ["notices:read"] }],
+    });
+    expect(list).toHaveBeenCalledOnce();
+  });
+
+  it("creates Developer Platform keys using verified scope, never client-supplied tenant data", async () => {
+    const principal = {
+      subject: "oidc|developer-admin",
+      adminUserId: "00000000-0000-4000-8000-000000000061",
+      tenantId: "00000000-0000-4000-8000-000000000062",
+      workspaceId: "00000000-0000-4000-8000-000000000063",
+    };
+    const context = createCoreRequestContext({
+      principal,
+      membership: {
+        membershipId: "00000000-0000-4000-8000-000000000064",
+        adminUserId: principal.adminUserId,
+        tenantId: principal.tenantId,
+        workspaceId: principal.workspaceId,
+        role: "workspace_admin",
+      },
+    });
+    const issue = vi.fn(async (input) => ({
+      key: { id: "key-2", tenantId: input.tenantId, workspaceId: input.workspaceId, scopes: input.scopes },
+      secret: "shown-once-only",
+    }));
+    await start({
+      authenticate: async (request) => {
+        request.coreContext = context;
+        return principal;
+      },
+      authorize: async (_principal, permission) => permission === "admin:developer-api-keys:manage",
+      sessionSecurity: { verifyMutationCsrf: async () => true },
+      developerApiKeyService: { issue },
+    });
+
+    const response = await fetch(`${baseUrl}/v1/admin/developer-api-keys`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        tenantId: "attacker-tenant",
+        workspaceId: "attacker-workspace",
+        actorId: "attacker",
+        environment: "sandbox",
+        scopes: ["notices:read"],
+      }),
+    });
+    expect(response.status).toBe(201);
+    expect(await response.json()).toMatchObject({ item: { secret: "shown-once-only" } });
+    expect(issue).toHaveBeenCalledWith({
+      environment: "sandbox",
+      scopes: ["notices:read"],
+      expiresAt: undefined,
+      tenantId: principal.tenantId,
+      workspaceId: principal.workspaceId,
+      actorId: principal.adminUserId,
+    });
   });
 
   it("returns the authenticated administrator's database-assigned permission snapshot", async () => {
