@@ -2251,7 +2251,12 @@ export function createAdminServer({
         sendJson(
           response,
           503,
-          { error: { code: "DEVELOPER_PLATFORM_UNAVAILABLE", message: "Developer API-key management is unavailable." } },
+          {
+            error: {
+              code: "DEVELOPER_PLATFORM_UNAVAILABLE",
+              message: "Developer API-key management is unavailable.",
+            },
+          },
           requestId,
           corsHeaders,
         );
@@ -2264,7 +2269,12 @@ export function createAdminServer({
         sendJson(
           response,
           403,
-          { error: { code: "WORKSPACE_CONTEXT_REQUIRED", message: "A verified active workspace session is required." } },
+          {
+            error: {
+              code: "WORKSPACE_CONTEXT_REQUIRED",
+              message: "A verified active workspace session is required.",
+            },
+          },
           requestId,
           corsHeaders,
         );
@@ -2330,7 +2340,12 @@ export function createAdminServer({
         sendJson(
           response,
           503,
-          { error: { code: "CSRF_UNAVAILABLE", message: "API-key mutations require browser-session protection." } },
+          {
+            error: {
+              code: "CSRF_UNAVAILABLE",
+              message: "API-key mutations require browser-session protection.",
+            },
+          },
           requestId,
           corsHeaders,
         );
@@ -2414,7 +2429,13 @@ export function createAdminServer({
           auditUnavailable(response, requestId, corsHeaders);
           return;
         }
-        sendJson(response, pathname === DEVELOPER_API_KEYS_PATH || developerKeyMutationMatch?.[2] === "rotate" ? 201 : 200, { item: result }, requestId, corsHeaders);
+        sendJson(
+          response,
+          pathname === DEVELOPER_API_KEYS_PATH || developerKeyMutationMatch?.[2] === "rotate" ? 201 : 200,
+          { item: result },
+          requestId,
+          corsHeaders,
+        );
       } catch {
         const recorded = await recordAdminAttempt(
           auditWriter,
@@ -2432,7 +2453,12 @@ export function createAdminServer({
         sendJson(
           response,
           400,
-          { error: { code: "DEVELOPER_API_KEY_OPERATION_REJECTED", message: "API-key operation could not be completed." } },
+          {
+            error: {
+              code: "DEVELOPER_API_KEY_OPERATION_REJECTED",
+              message: "API-key operation could not be completed.",
+            },
+          },
           requestId,
           corsHeaders,
         );
