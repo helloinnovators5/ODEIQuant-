@@ -301,6 +301,140 @@ describe("administrative HTTP foundation", () => {
     );
   });
 
+  it("lists WooCommerce stores only from the verified workspace context", async () => {
+    const principal = {
+      subject: "oidc|woocommerce-admin",
+      adminUserId: "00000000-0000-4000-8000-000000000061",
+      tenantId: "00000000-0000-4000-8000-000000000062",
+      workspaceId: "00000000-0000-4000-8000-000000000063",
+    };
+    const context = createCoreRequestContext({
+      principal,
+      membership: {
+        membershipId: "00000000-0000-4000-8000-000000000064",
+        adminUserId: principal.adminUserId,
+        tenantId: principal.tenantId,
+        workspaceId: principal.workspaceId,
+        role: "workspace_admin",
+      },
+    });
+    const listForWorkspace = vi.fn(async (scope) => {
+      expect(scope).toMatchObject({
+        tenantId: principal.tenantId,
+        workspaceId: principal.workspaceId,
+        limit: 50,
+      });
+      return [{ id: "store-1", status: "active" }];
+    });
+    await start({
+      authenticate: async (request) => {
+        request.coreContext = context;
+        return principal;
+      },
+      authorize: async (_principal, permission) => permission === "admin:woocommerce:read",
+      woocommerceStoreRegistry: { listForWorkspace },
+    });
+
+    const response = await fetch(`${baseUrl}/v1/admin/woocommerce/stores`);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ items: [{ id: "store-1", status: "active" }] });
+    expect(listForWorkspace).toHaveBeenCalledOnce();
+  });
+
+  it("registers WooCommerce stores with server-derived scope and opaque secret references only", async () => {
+    const principal = {
+      subject: "oidc|woocommerce-admin",
+      adminUserId: "00000000-0000-4000-8000-000000000061",
+      tenantId: "00000000-0000-4000-8000-000000000062",
+      workspaceId: "00000000-0000-4000-8000-000000000063",
+    };
+    const context = createCoreRequestContext({
+      principal,
+      membership: {
+        membershipId: "00000000-0000-4000-8000-000000000064",
+        adminUserId: principal.adminUserId,
+        tenantId: principal.tenantId,
+        workspaceId: principal.workspaceId,
+        role: "workspace_admin",
+      },
+    });
+    const register = vi.fn(async (input) => input);
+    await start({
+      authenticate: async (request) => {
+        request.coreContext = context;
+        return principal;
+      },
+      authorize: async (_principal, permission) => permission === "admin:woocommerce:manage",
+      sessionSecurity: { verifyMutationCsrf: async () => true },
+      woocommerceStoreRegistry: { register },
+    });
+
+    const response = await fetch(`${baseUrl}/v1/admin/woocommerce/stores`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        tenantId: "attacker-tenant",
+        workspaceId: "attacker-workspace",
+        actorId: "attacker",
+        storeUrl: "https://shop.example.com",
+        consumerKeyReference: "vault://woocommerce/shop/key",
+        consumerSecretReference: "vault://woocommerce/shop/secret",
+        webhookSecretReference: "vault://woocommerce/shop/webhook",
+      }),
+    });
+    expect(response.status).toBe(201);
+    expect(register).toHaveBeenCalledWith({
+      storeUrl: "https://shop.example.com",
+      consumerKeyReference: "vault://woocommerce/shop/key",
+      consumerSecretReference: "vault://woocommerce/shop/secret",
+      webhookSecretReference: "vault://woocommerce/shop/webhook",
+      tenantId: principal.tenantId,
+      workspaceId: principal.workspaceId,
+      actorId: principal.adminUserId,
+    });
+  });
+
+  it("requires CSRF before changing a WooCommerce store status", async () => {
+    const principal = {
+      subject: "oidc|woocommerce-admin",
+      adminUserId: "00000000-0000-4000-8000-000000000061",
+      tenantId: "00000000-0000-4000-8000-000000000062",
+      workspaceId: "00000000-0000-4000-8000-000000000063",
+    };
+    const context = createCoreRequestContext({
+      principal,
+      membership: {
+        membershipId: "00000000-0000-4000-8000-000000000064",
+        adminUserId: principal.adminUserId,
+        tenantId: principal.tenantId,
+        workspaceId: principal.workspaceId,
+        role: "workspace_admin",
+      },
+    });
+    const setStatus = vi.fn();
+    await start({
+      authenticate: async (request) => {
+        request.coreContext = context;
+        return principal;
+      },
+      authorize: async (_principal, permission) => permission === "admin:woocommerce:manage",
+      sessionSecurity: { verifyMutationCsrf: async () => false },
+      woocommerceStoreRegistry: { setStatus },
+    });
+
+    const response = await fetch(
+      `${baseUrl}/v1/admin/woocommerce/stores/00000000-0000-4000-8000-000000000065/status`,
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ status: "suspended" }),
+      },
+    );
+    expect(response.status).toBe(403);
+    expect((await response.json()).error.code).toBe("CSRF_INVALID");
+    expect(setStatus).not.toHaveBeenCalled();
+  });
+
   it("returns the authenticated administrator's database-assigned permission snapshot", async () => {
     const principal = { subject: "oidc|verified-admin" };
     const authorize = async (_principal, permission) => permission === "admin:read";

@@ -35,6 +35,9 @@ const NOTICE_BOARD_PATH = "/v1/admin/notices";
 const NOTICE_BOARD_MUTATION_PATH =
   /^\/v1\/admin\/notices(?:\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/(publish|archive|acknowledgement))?$/i;
 const DEVELOPER_API_KEYS_PATH = "/v1/admin/developer-api-keys";
+const WOOCOMMERCE_STORES_PATH = "/v1/admin/woocommerce/stores";
+const WOOCOMMERCE_STORE_MUTATION_PATH =
+  /^\/v1\/admin\/woocommerce\/stores\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/status$/i;
 const DEVELOPER_API_KEYS_MUTATION_PATH =
   /^\/v1\/admin\/developer-api-keys\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/(rotate|revoke)$/i;
 const CHANGE_REQUEST_MUTATION_PATH =
@@ -72,6 +75,7 @@ const ADMIN_PATHS = new Set([
   DEMO_DATA_OPERATIONS_PATH,
   CHANGE_REQUESTS_PATH,
   DEVELOPER_API_KEYS_PATH,
+  WOOCOMMERCE_STORES_PATH,
 ]);
 const CONFIG_CLASSIFICATIONS = new Set(["public", "internal", "confidential", "secret"]);
 const ENVIRONMENTS = new Set(["development", "preview", "production"]);
@@ -498,6 +502,7 @@ export function createAdminServer({
   webhookHandlers = {},
   developerApiKeyService,
   noticeBoardStore,
+  woocommerceStoreRegistry,
 } = {}) {
   if (!webhookHandlers || typeof webhookHandlers !== "object" || Array.isArray(webhookHandlers)) {
     throw new TypeError("Webhook handlers must be a provider-keyed object.");
@@ -602,7 +607,8 @@ export function createAdminServer({
         if (
           ADMIN_PATHS.has(pathname) ||
           AUTH_PATHS.has(pathname) ||
-          CHANGE_REQUEST_MUTATION_PATH.test(pathname)
+          CHANGE_REQUEST_MUTATION_PATH.test(pathname) ||
+          WOOCOMMERCE_STORE_MUTATION_PATH.test(pathname)
         ) {
           const recorded = await recordAdminAttempt(
             auditWriter,
@@ -653,7 +659,8 @@ export function createAdminServer({
       if (
         !allowedPreflightPaths.has(pathname) &&
         !pathname.startsWith(`${JOINED_MODULES_PATH}/`) &&
-        !pathname.startsWith(`${WORKBENCH_PATH}/`)
+        !pathname.startsWith(`${WORKBENCH_PATH}/`) &&
+        !pathname.startsWith(`${WOOCOMMERCE_STORES_PATH}/`)
       ) {
         sendJson(
           response,
@@ -664,8 +671,15 @@ export function createAdminServer({
         );
         return;
       }
-      const expectedMethod = POST_AUTH_PATHS.has(pathname) || POST_ADMIN_PATHS.has(pathname) ? "POST" : "GET";
-      if (requestedMethod !== expectedMethod) {
+      const allowedMethods =
+        pathname === WOOCOMMERCE_STORES_PATH
+          ? ["GET", "POST"]
+          : WOOCOMMERCE_STORE_MUTATION_PATH.test(pathname) ||
+              POST_AUTH_PATHS.has(pathname) ||
+              POST_ADMIN_PATHS.has(pathname)
+            ? ["POST"]
+            : ["GET"];
+      if (!allowedMethods.includes(requestedMethod)) {
         sendJson(
           response,
           405,
@@ -710,8 +724,7 @@ export function createAdminServer({
         "X-Content-Type-Options": "nosniff",
         "Referrer-Policy": "no-referrer",
         "X-Request-Id": requestId,
-        "Access-Control-Allow-Methods":
-          POST_AUTH_PATHS.has(pathname) || POST_ADMIN_PATHS.has(pathname) ? "POST, OPTIONS" : "GET, OPTIONS",
+        "Access-Control-Allow-Methods": `${allowedMethods.join(", ")}, OPTIONS`,
         "Access-Control-Allow-Headers":
           "Authorization, Accept, Content-Type, X-ODEI-CSRF-Token, X-CSRF-Token, Idempotency-Key",
         "Access-Control-Max-Age": "600",
@@ -2044,7 +2057,13 @@ export function createAdminServer({
 
     const developerKeyMutationMatch = DEVELOPER_API_KEYS_MUTATION_PATH.exec(pathname);
     const noticeMutationMatch = NOTICE_BOARD_MUTATION_PATH.exec(pathname);
-    if (!ADMIN_PATHS.has(pathname) && !developerKeyMutationMatch && !noticeMutationMatch) {
+    const woocommerceStoreMutationMatch = WOOCOMMERCE_STORE_MUTATION_PATH.exec(pathname);
+    if (
+      !ADMIN_PATHS.has(pathname) &&
+      !developerKeyMutationMatch &&
+      !noticeMutationMatch &&
+      !woocommerceStoreMutationMatch
+    ) {
       sendJson(
         response,
         404,
@@ -2056,22 +2075,31 @@ export function createAdminServer({
     }
 
     const expectedAdminMethod =
-      POST_ADMIN_PATHS.has(pathname) || Boolean(developerKeyMutationMatch) || Boolean(noticeMutationMatch)
+      POST_ADMIN_PATHS.has(pathname) ||
+      Boolean(developerKeyMutationMatch) ||
+      Boolean(noticeMutationMatch) ||
+      Boolean(woocommerceStoreMutationMatch)
         ? "POST"
         : "GET";
     const developerKeysCollectionMethodAllowed =
       pathname === DEVELOPER_API_KEYS_PATH && ["GET", "POST"].includes(request.method);
     const noticeCollectionMethodAllowed =
       pathname === NOTICE_BOARD_PATH && ["GET", "POST"].includes(request.method);
+    const woocommerceStoresCollectionMethodAllowed =
+      pathname === WOOCOMMERCE_STORES_PATH && ["GET", "POST"].includes(request.method);
     if (
       pathname === DEVELOPER_API_KEYS_PATH
         ? !developerKeysCollectionMethodAllowed
         : pathname === NOTICE_BOARD_PATH
           ? !noticeCollectionMethodAllowed
-          : request.method !== expectedAdminMethod
+          : pathname === WOOCOMMERCE_STORES_PATH
+            ? !woocommerceStoresCollectionMethodAllowed
+            : request.method !== expectedAdminMethod
     ) {
       const allowedMethods =
-        pathname === DEVELOPER_API_KEYS_PATH || pathname === NOTICE_BOARD_PATH
+        pathname === DEVELOPER_API_KEYS_PATH ||
+        pathname === NOTICE_BOARD_PATH ||
+        pathname === WOOCOMMERCE_STORES_PATH
           ? "GET, POST"
           : expectedAdminMethod;
       sendJson(
@@ -2210,7 +2238,13 @@ export function createAdminServer({
                             : "admin:notice:read"
                           : noticeMutationMatch
                             ? "admin:notice:manage"
-                            : "admin:read";
+                            : pathname === WOOCOMMERCE_STORES_PATH
+                              ? request.method === "POST"
+                                ? "admin:woocommerce:manage"
+                                : "admin:woocommerce:read"
+                              : woocommerceStoreMutationMatch
+                                ? "admin:woocommerce:manage"
+                                : "admin:read";
     let permitted = false;
     try {
       permitted = await authorize(principal, requiredPermission);
@@ -2485,6 +2519,229 @@ export function createAdminServer({
             error: {
               code: "NOTICE_OPERATION_REJECTED",
               message: "Notice Board operation could not be completed.",
+            },
+          },
+          requestId,
+          corsHeaders,
+        );
+      }
+      return;
+    }
+
+    if (pathname === WOOCOMMERCE_STORES_PATH || woocommerceStoreMutationMatch) {
+      if (!woocommerceStoreRegistry) {
+        sendJson(
+          response,
+          503,
+          {
+            error: {
+              code: "WOOCOMMERCE_UNAVAILABLE",
+              message: "WooCommerce store management is unavailable.",
+            },
+          },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+      let context;
+      try {
+        context = requireCoreRequestContext(request);
+      } catch {
+        sendJson(
+          response,
+          403,
+          {
+            error: {
+              code: "WORKSPACE_CONTEXT_REQUIRED",
+              message: "A verified active workspace session is required.",
+            },
+          },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+
+      if (request.method === "GET" && pathname === WOOCOMMERCE_STORES_PATH) {
+        const values = searchParams.getAll("limit");
+        const limit = values.length === 0 ? 50 : Number(values[0]);
+        if (values.length > 1 || !Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
+          sendJson(
+            response,
+            400,
+            { error: { code: "INVALID_LIMIT", message: "Store listing limit must be between 1 and 100." } },
+            requestId,
+            corsHeaders,
+          );
+          return;
+        }
+        try {
+          const items = await woocommerceStoreRegistry.listForWorkspace({
+            tenantId: context.tenantId,
+            workspaceId: context.workspaceId,
+            limit,
+          });
+          const recorded = await recordAdminAttempt(
+            auditWriter,
+            principal,
+            pathname,
+            requestId,
+            "admin.woocommerce.stores.read",
+            "success",
+            { returnedCount: items.length, tenantId: context.tenantId, workspaceId: context.workspaceId },
+          );
+          if (!recorded) {
+            auditUnavailable(response, requestId, corsHeaders);
+            return;
+          }
+          sendJson(response, 200, { items }, requestId, corsHeaders);
+        } catch {
+          sendJson(
+            response,
+            503,
+            { error: { code: "WOOCOMMERCE_STORES_UNAVAILABLE", message: "Stores could not be listed." } },
+            requestId,
+            corsHeaders,
+          );
+        }
+        return;
+      }
+
+      if (request.method !== "POST") {
+        sendJson(
+          response,
+          405,
+          { error: { code: "METHOD_NOT_ALLOWED", message: "WooCommerce store mutations accept POST only." } },
+          requestId,
+          { ...corsHeaders, Allow: "POST" },
+        );
+        return;
+      }
+      if (typeof sessionSecurity?.verifyMutationCsrf !== "function") {
+        sendJson(
+          response,
+          503,
+          {
+            error: {
+              code: "CSRF_UNAVAILABLE",
+              message: "Store mutations require browser-session protection.",
+            },
+          },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+      let csrfValid = false;
+      try {
+        csrfValid = (await sessionSecurity.verifyMutationCsrf(request, principal)) === true;
+      } catch {
+        sendJson(
+          response,
+          503,
+          { error: { code: "CSRF_UNAVAILABLE", message: "Store request protection is unavailable." } },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+      if (!csrfValid) {
+        sendJson(
+          response,
+          403,
+          { error: { code: "CSRF_INVALID", message: "Administrative session protection failed." } },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+
+      try {
+        const body = await readCanonicalJsonObject(request, 8_192);
+        let item;
+        let action;
+        if (pathname === WOOCOMMERCE_STORES_PATH) {
+          item = await woocommerceStoreRegistry.register({
+            storeUrl: body.storeUrl,
+            consumerKeyReference: body.consumerKeyReference,
+            consumerSecretReference: body.consumerSecretReference,
+            webhookSecretReference: body.webhookSecretReference,
+            tenantId: context.tenantId,
+            workspaceId: context.workspaceId,
+            actorId: context.actorId,
+          });
+          action = "admin.woocommerce.store.registered";
+        } else if (woocommerceStoreMutationMatch) {
+          item = await woocommerceStoreRegistry.setStatus({
+            storeId: woocommerceStoreMutationMatch[1],
+            tenantId: context.tenantId,
+            workspaceId: context.workspaceId,
+            actorId: context.actorId,
+            status: body.status,
+          });
+          if (!item) {
+            sendJson(
+              response,
+              404,
+              { error: { code: "STORE_NOT_FOUND", message: "Store was not found in this workspace." } },
+              requestId,
+              corsHeaders,
+            );
+            return;
+          }
+          action = "admin.woocommerce.store.status_changed";
+        } else {
+          sendJson(
+            response,
+            404,
+            { error: { code: "NOT_FOUND", message: "WooCommerce store operation was not found." } },
+            requestId,
+            corsHeaders,
+          );
+          return;
+        }
+        const recorded = await recordAdminAttempt(
+          auditWriter,
+          principal,
+          pathname,
+          requestId,
+          action,
+          "success",
+          { tenantId: context.tenantId, workspaceId: context.workspaceId },
+        );
+        if (!recorded) {
+          auditUnavailable(response, requestId, corsHeaders);
+          return;
+        }
+        sendJson(
+          response,
+          pathname === WOOCOMMERCE_STORES_PATH ? 201 : 200,
+          { item },
+          requestId,
+          corsHeaders,
+        );
+      } catch {
+        const recorded = await recordAdminAttempt(
+          auditWriter,
+          principal,
+          pathname,
+          requestId,
+          "admin.woocommerce.store.mutation.failed",
+          "failure",
+          { tenantId: context.tenantId, workspaceId: context.workspaceId },
+        );
+        if (!recorded) {
+          auditUnavailable(response, requestId, corsHeaders);
+          return;
+        }
+        sendJson(
+          response,
+          400,
+          {
+            error: {
+              code: "WOOCOMMERCE_STORE_OPERATION_REJECTED",
+              message: "WooCommerce store operation could not be completed.",
             },
           },
           requestId,

@@ -410,6 +410,7 @@ export function createServerRuntime({
     webhookHandlers,
     developerApiKeyService,
     noticeBoardStore,
+    woocommerceStoreRegistry,
   });
 
   return {
