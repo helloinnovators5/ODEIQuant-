@@ -154,6 +154,33 @@ describe("MongoDB durable webhook inbox", () => {
     const inbox = createMongoWebhookInbox({ collection: collection() });
     await expect(inbox.enqueue({ ...event, providerId: "bad provider" })).rejects.toThrow(/providerId/);
     await expect(inbox.enqueue({ ...event, payload: [] })).rejects.toThrow(/JSON object/);
+    await expect(inbox.enqueue({ ...event, nowMs: Number.NaN })).rejects.toThrow(/timestamp range/);
+    await expect(inbox.claim({ workerId: "worker-a", leaseId: "lease-a", nowMs: Number.NaN })).rejects.toThrow(
+      /timestamp range/,
+    );
+    await expect(
+      inbox.acknowledge({
+        ...event,
+        workerId: "worker-a",
+        leaseId: "lease-a",
+        nowMs: Number.NaN,
+      }),
+    ).rejects.toThrow(/timestamp range/);
+    await expect(
+      inbox.retry({
+        ...event,
+        workerId: "worker-a",
+        leaseId: "lease-a",
+        nowMs: Number.NaN,
+      }),
+    ).rejects.toThrow(/timestamp range/);
+    await expect(
+      inbox.claim({
+        workerId: "worker-a",
+        leaseId: "lease-a",
+        nowMs: 8_640_000_000_000_000,
+      }),
+    ).rejects.toThrow(/timestamp range/);
     await expect(inbox.listDeadLetters({ limit: 501 })).rejects.toThrow(/between 1 and 500/);
   });
 });
