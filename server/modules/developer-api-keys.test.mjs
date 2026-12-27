@@ -47,6 +47,8 @@ describe("developer API key lifecycle", () => {
     const service = createDeveloperApiKeyService({ repository, allowedScopes });
     const result = await service.issue({
       environment: "sandbox",
+      tenantId: "tenant-a",
+      workspaceId: "workspace-a",
       scopes: ["orders:read"],
       actorId: "admin-1",
     });
@@ -63,6 +65,8 @@ describe("developer API key lifecycle", () => {
     const service = createDeveloperApiKeyService({ repository, allowedScopes });
     const issued = await service.issue({
       environment: "sandbox",
+      tenantId: "tenant-a",
+      workspaceId: "workspace-a",
       scopes: ["orders:read", "orders:write"],
       actorId: "admin-1",
     });
@@ -72,6 +76,8 @@ describe("developer API key lifecycle", () => {
         await service.authorize({
           token: issued.secret,
           requiredScope: "orders:read",
+          tenantId: "tenant-a",
+          workspaceId: "workspace-a",
           environment: "sandbox",
         })
       ).allowed,
@@ -80,6 +86,8 @@ describe("developer API key lifecycle", () => {
       await service.authorize({
         token: issued.secret,
         requiredScope: "orders:read",
+        tenantId: "tenant-a",
+        workspaceId: "workspace-a",
         environment: "production",
       }),
     ).toEqual({ allowed: false, reason: "environment_mismatch" });
@@ -87,6 +95,8 @@ describe("developer API key lifecycle", () => {
       await service.authorize({
         token: issued.secret,
         requiredScope: "notices:read",
+        tenantId: "tenant-a",
+        workspaceId: "workspace-a",
       }),
     ).toEqual({ allowed: false, reason: "scope_missing" });
     expect(
@@ -102,6 +112,8 @@ describe("developer API key lifecycle", () => {
     const service = createDeveloperApiKeyService({ repository, allowedScopes });
     const issued = await service.issue({
       environment: "production",
+      tenantId: "tenant-a",
+      workspaceId: "workspace-a",
       scopes: ["orders:read"],
       actorId: "admin-1",
     });
@@ -114,6 +126,8 @@ describe("developer API key lifecycle", () => {
         await service.authorize({
           token: issued.secret,
           requiredScope: "orders:read",
+          tenantId: "tenant-a",
+          workspaceId: "workspace-a",
         })
       ).allowed,
     ).toBe(false);
@@ -128,6 +142,8 @@ describe("developer API key lifecycle", () => {
     const service = createDeveloperApiKeyService({ repository, allowedScopes });
     const issued = await service.issue({
       environment: "sandbox",
+      tenantId: "tenant-a",
+      workspaceId: "workspace-a",
       scopes: ["orders:read"],
       actorId: "admin-1",
     });
@@ -139,6 +155,8 @@ describe("developer API key lifecycle", () => {
         await service.authorize({
           token: issued.secret,
           requiredScope: "orders:read",
+          tenantId: "tenant-a",
+          workspaceId: "workspace-a",
         })
       ).allowed,
     ).toBe(false);
@@ -147,9 +165,43 @@ describe("developer API key lifecycle", () => {
         await service.authorize({
           token: rotated.secret,
           requiredScope: "orders:read",
+          tenantId: "tenant-a",
+          workspaceId: "workspace-a",
         })
       ).allowed,
     ).toBe(true);
+  });
+
+  it("requires the key's exact tenant and workspace context", async () => {
+    const repository = createMemoryRepository();
+    const service = createDeveloperApiKeyService({ repository, allowedScopes });
+    const issued = await service.issue({
+      environment: "sandbox",
+      tenantId: "tenant-a",
+      workspaceId: "workspace-a",
+      scopes: ["notices:read"],
+      actorId: "admin-1",
+    });
+
+    await expect(
+      service.authorize({ token: issued.secret, requiredScope: "notices:read" }),
+    ).resolves.toEqual({ allowed: false, reason: "scope_context_required" });
+    await expect(
+      service.authorize({
+        token: issued.secret,
+        requiredScope: "notices:read",
+        tenantId: "tenant-b",
+        workspaceId: "workspace-a",
+      }),
+    ).resolves.toEqual({ allowed: false, reason: "tenant_mismatch" });
+    await expect(
+      service.authorize({
+        token: issued.secret,
+        requiredScope: "notices:read",
+        tenantId: "tenant-a",
+        workspaceId: "workspace-b",
+      }),
+    ).resolves.toEqual({ allowed: false, reason: "workspace_mismatch" });
   });
 
   it("rejects unsupported scopes, empty scope sets and invalid expiry", async () => {
