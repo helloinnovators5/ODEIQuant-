@@ -66,6 +66,37 @@ describe("OQ-05 normalized market data and provenance", () => {
     ).toThrow(/provenance/);
   });
 
+  it("rejects accessor-backed freshness options without invoking getters", () => {
+    const bar = normalizeOhlcvBar(base);
+    let getterCalled = false;
+    const unsafe = { bar, now: new Date(base.receivedAt), maxAgeMs: 60_000 };
+    Object.defineProperty(unsafe, "maxAgeMs", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return 60_000;
+      },
+    });
+    expect(() => assessMarketDataFreshness(unsafe)).toThrow(/accessors/);
+    expect(getterCalled).toBe(false);
+  });
+
+  it("rejects inherited and unsupported freshness option records", () => {
+    const bar = normalizeOhlcvBar(base);
+    const inherited = Object.create({ maxAgeMs: 60_000 });
+    inherited.bar = bar;
+    inherited.now = new Date(base.receivedAt);
+    expect(() => assessMarketDataFreshness(inherited)).toThrow(/plain data object/);
+    expect(() =>
+      assessMarketDataFreshness({
+        bar,
+        now: new Date(base.receivedAt),
+        maxAgeMs: 60_000,
+        allowStale: true,
+      }),
+    ).toThrow(/unsupported fields/);
+  });
+
   it("classifies fresh, stale and future observations", () => {
     const bar = normalizeOhlcvBar(base);
     expect(
