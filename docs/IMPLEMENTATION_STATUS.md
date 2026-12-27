@@ -1,3 +1,17 @@
+> **Superseding parallel engineering checkpoint — 27 December 2026 (PRs #452–#456):**
+>
+> - **PR #452 merged** as `97bd715f325dea487fe5bd89d461a2ae01854068`: deterministic stochastic oscillator with aligned raw %K, smoothed %K and %D, warm-up handling, no-look-ahead behavior and regression tests. All four exact-head workflows passed.
+> - **PR #454 merged** as `2ad8c1bee9f0bae02b5f8a7bb10942355ec05cf5`: shared technical-analysis module exports the stochastic oscillator and has a consumer-facing integration regression test. All four exact-head workflows passed.
+> - **PR #455 merged** as `ac590a202b8fee64745df9501dc362e9ed998bab`: records the stochastic oscillator checkpoint and remaining OQ-07 acceptance gaps. Vite CI, Browser E2E and CodeQL passed; the PostgreSQL migration workflow was not triggered for this documentation-only change.
+> - **PR #456 open**: adds On-Balance Volume (OBV) to the shared technical-analysis module. It requires finite non-negative volume on every candle, anchors the first value at zero, accumulates/subtracts volume according to close direction, carries values across equal closes, rejects numeric overflow, and includes validation tests. Exact-head workflows have not yet appeared; do not merge until all applicable required checks pass.
+> - OQ-07 still requires broader indicator parity, volume-indicator coverage beyond OBV, standardized warm-up semantics across indicators, strategy-consumer integration, provider/data provenance and out-of-sample validation. These increments do not complete the module.
+> - Other active ecosystem lanes remain tracked in issue #329 and their dedicated issues. Do not interpret focused code merges as module-level operational acceptance.
+> - **Global acceptance remains 24 OQ modules In Progress / 0 Verified Built.** The canonical production target is `https://odeiquant.vercel.app`; authenticated production deployment remains unverified. Live-money execution remains gated, and profitable autonomous trading is not claimed.
+>
+> This checkpoint records verified repository and CI evidence only; it does not certify end-to-end module completion.
+>
+> ---
+>
 > **Superseding parallel engineering checkpoint — 27 December 2026 (PRs #443–#449):**
 >
 > - **PR #443 merged** as `d9aec47969fac117da0c543360b53d3fcda21ee6`: durable tenant/workspace/user-scoped Notice Board in-app notifications; manual and scheduled publications enqueue eligible active members transactionally; authenticated inbox API added. All four exact-head workflows passed.
