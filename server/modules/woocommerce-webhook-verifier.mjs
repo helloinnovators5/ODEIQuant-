@@ -18,20 +18,23 @@ function normalizeStoreUrl(value, label) {
   try {
     parsed = new URL(value);
   } catch {
-    throw new TypeError(`${label} must be a valid HTTPS store origin.`);
+    throw new TypeError(\`${label} must be a valid HTTPS store URL.\`);
   }
+  const path = parsed.pathname;
   if (
     parsed.protocol !== "https:" ||
     parsed.username ||
     parsed.password ||
     parsed.search ||
     parsed.hash ||
-    /[\\\\\u0000-\u001f]/.test(parsed.pathname)
+    path.includes("\\") ||
+    [...path].some((character) => character.charCodeAt(0) < 0x20 || character.charCodeAt(0) === 0x7f)
   ) {
-    throw new TypeError(`${label} must be a canonical HTTPS store origin.`);
+    throw new TypeError(\`${label} must be a canonical HTTPS store URL.\`);
   }
-  const path = parsed.pathname.replace(/\\/+$/, "");
-  return `${parsed.origin}${path}`;
+  let normalizedPath = path;
+  while (normalizedPath.endsWith("/")) normalizedPath = normalizedPath.slice(0, -1);
+  return \`${parsed.origin}${normalizedPath}\`;
 }
 
 function decodeSignature(value) {
