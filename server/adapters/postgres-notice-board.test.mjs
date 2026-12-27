@@ -66,6 +66,10 @@ function mockPool({
       if (sql.includes("UPDATE control_plane.notices")) {
         return { rows: [noticeRow({ status: values[0] === noticeId ? "published" : "archived" })] };
       }
+      if (sql.includes("COUNT(*)::text AS acknowledged_count")) {
+        return { rows: [{ acknowledged_count: "3", first_acknowledged_at: createdAt,
+          last_acknowledged_at: new Date(createdAt.getTime() + 60_000) }] };
+      }
       if (sql.includes("FROM control_plane.notices")) return { rows: selectedNotice ? [selectedNotice] : [] };
       if (sql.includes("INSERT INTO control_plane.notice_acknowledgements")) {
         return { rows: insertedReceipt ? [insertedReceipt] : [] };
@@ -231,6 +235,39 @@ describe("PostgreSQL Notice Board persistence", () => {
     const store = createPostgresNoticeBoardStore(mock.pool);
     await expect(store.processLifecycleBatch({ limit: 0 })).rejects.toThrow(/1 to 500/);
     expect(mock.calls).toHaveLength(0);
+  });
+
+  it("returns tenant/workspace-scoped acknowledgement analytics to active administrators", async () => {
+    const mock = mockPool();
+    const store = createPostgresNoticeBoardStore(mock.pool);
+    await expect(store.getAcknowledgementSummary({ noticeId, tenantId, workspaceId, actorId: adminId }))
+      .resolves.toEqual({ found: true, requiresAcknowledgement: true, acknowledgedCount: 3,
+        firstAcknowledgedAt: createdAt.toISOString(),
+        lastAcknowledgedAt: new Date(createdAt.getTime() + 60_000).toISOString() });
+    const aggregate = mock.calls.find((call) => call.sql.includes("COUNT(*)::text AS acknowledged_count"));
+    expect(aggregate.values).toEqual([noticeId, tenantId, workspaceId]);
+    expect(aggregate.sql).toContain("notice_id = $1 AND tenant_id = $2 AND workspace_id = $3");
+    expect(mock.calls.some((call) => call.sql.includes("FROM control_plane.admin_users"))).toBe(true);
+    expect(mock.calls.at(-1).sql).toBe("COMMIT");
+    expect(mock.wasReleased()).toBe(true);
+  });
+
+  it("does not query acknowledgement analytics for an inactive administrator", async () => {
+    const mock = mockPool();
+    mock.pool.connect = async () => ({
+      query: async (sql, values = []) => {
+        mock.calls.push({ sql, values });
+        if (["BEGIN", "ROLLBACK"].includes(sql)) return { rows: [] };
+        if (sql.includes("FROM control_plane.admin_users")) return { rows: [] };
+        throw new Error("Unexpected query after failed administrator check.");
+      },
+      release: () => {},
+    });
+    const store = createPostgresNoticeBoardStore(mock.pool);
+    await expect(store.getAcknowledgementSummary({ noticeId, tenantId, workspaceId, actorId: adminId }))
+      .rejects.toThrow(/summary could not be retrieved/);
+    expect(mock.calls.some((call) => call.sql.includes("COUNT(*)::text"))).toBe(false);
+    expect(mock.calls.at(-1).sql).toBe("ROLLBACK");
   });
 
   it("persists idempotent acknowledgement receipts and audits the first acknowledgement", async () => {
