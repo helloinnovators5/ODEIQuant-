@@ -1,3 +1,11 @@
+> **Profitability evidence gate CI correction — 27 December 2026:**
+>
+> - PR #383 initially failed the validation job only because Biome formatting was not applied to the new evidence fixtures and validator lines. I inspected the job log, corrected the formatting, and pushed the refreshed head `6148344e3e635dab52dbe483be75de041cabc79a`.
+> - The refreshed exact-head checks have been queued; do not merge until every required check passes.
+> - PR #383 tightens evidence acceptance; it does not generate or independently authenticate trading performance data. The real five-year walk-forward engine, regime labelling pipeline, immutable evidence store and scheduled forward-testing service remain outstanding.
+>
+> ---
+
 > **Autonomous trading acceptance update — 27 December 2026:**
 >
 > - **PR [#382](https://github.com/helloinnovators5/ODEIQuant-/pull/382) merged** as `7a9e22192a68947833227cad88f574123c8edf67`. The MongoDB webhook inbox now atomically dead-letters an exhausted processing record when its final-attempt lease expires, preventing a worker crash from stranding it indefinitely. All five exact-head checks passed: CodeQL, validation, TypeScript/JavaScript analysis, Chromium and migration.
