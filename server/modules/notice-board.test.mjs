@@ -246,6 +246,7 @@ describe("notice board domain", () => {
       },
     };
     expect(() => createNoticeDraft({ ...base, publishAt: unsafeDate })).toThrow(/string or numeric timestamp/);
+    expect(() => createNoticeDraft({ ...base, now: unsafeDate })).toThrow(/string or numeric timestamp/);
     expect(() =>
       resolveNoticeStatus({
         status: "published",
