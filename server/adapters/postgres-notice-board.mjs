@@ -1,0 +1,349 @@
+import { randomUUID } from "node:crypto";
+import {
+  canViewNotice,
+  createNoticeAcknowledgement,
+  createNoticeDraft,
+  sortNoticesForFeed,
+} from "../modules/notice-board.mjs";
+import { insertPostgresAuditEvent } from "./postgres-audit.mjs";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function requiredUuid(value, label) {
+  if (typeof value !== "string" || !UUID.test(value)) throw new TypeError(`${label} must be a UUID.`);
+  return value.toLowerCase();
+}
+
+function requiredScope(value, label) {
+  if (typeof value !== "string" || value.trim().length < 1 || value.length > 128) {
+    throw new TypeError(`${label} is invalid.`);
+  }
+  return value.trim();
+}
+
+function toNotice(row) {
+  return Object.freeze({
+    id: row.id,
+    tenantId: row.tenant_id,
+    workspaceId: row.workspace_id,
+    title: row.title,
+    body: row.body,
+    summary: row.summary,
+    category: row.category,
+    audience: row.audience,
+    publishAt: row.publish_at ? new Date(row.publish_at).toISOString() : null,
+    expiresAt: row.expires_at ? new Date(row.expires_at).toISOString() : null,
+    pinned: row.pinned === true,
+    requiresAcknowledgement: row.requires_acknowledgement === true,
+    status: row.status,
+    createdBy: row.created_by,
+    createdAt: new Date(row.created_at).toISOString(),
+    updatedAt: new Date(row.updated_at).toISOString(),
+  });
+}
+
+async function rollbackQuietly(client, open) {
+  if (!open || !client) return;
+  try {
+    await client.query("ROLLBACK");
+  } catch {
+    // Preserve the original safe error.
+  }
+}
+
+function auditEvent({ actorId, action, noticeId, tenantId, workspaceId, metadata = {} }) {
+  return {
+    actorId,
+    action,
+    targetReference: `notice:${noticeId}`,
+    outcome: "success",
+    metadata: { tenantId, workspaceId, ...metadata },
+  };
+}
+
+async function requireActiveAdmin(client, actorId) {
+  const result = await client.query(
+    "SELECT id FROM control_plane.admin_users WHERE id = $1 AND active = TRUE FOR SHARE",
+    [actorId],
+  );
+  if (!result.rows[0]) throw new Error("An active administrator is required.");
+}
+
+/** PostgreSQL persistence for the tenant/workspace-scoped Notice Board domain. */
+export function createPostgresNoticeBoardStore(pool) {
+  if (!pool || typeof pool.query !== "function" || typeof pool.connect !== "function") {
+    throw new TypeError("A PostgreSQL pool with query() and connect() is required.");
+  }
+
+  return Object.freeze({
+    async create(input = {}) {
+      const draft = createNoticeDraft(input);
+      const actorId = requiredUuid(draft.createdBy, "createdBy");
+      const tenantId = requiredScope(draft.tenantId, "tenantId");
+      const workspaceId = requiredScope(draft.workspaceId, "workspaceId");
+      const id = randomUUID();
+      let client;
+      let open = false;
+      try {
+        client = await pool.connect();
+        await client.query("BEGIN");
+        open = true;
+        await requireActiveAdmin(client, actorId);
+        const inserted = await client.query(
+          `INSERT INTO control_plane.notices
+             (id, tenant_id, workspace_id, title, body, summary, category, audience,
+              publish_at, expires_at, pinned, requires_acknowledgement, status, created_by)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, $11, $12, $13, $14)
+           RETURNING id, tenant_id, workspace_id, title, body, summary, category, audience,
+                     publish_at, expires_at, pinned, requires_acknowledgement, status,
+                     created_by, created_at, updated_at`,
+          [
+            id,
+            tenantId,
+            workspaceId,
+            draft.title,
+            draft.body,
+            draft.summary,
+            draft.category,
+            JSON.stringify(draft.audience),
+            draft.publishAt,
+            draft.expiresAt,
+            draft.pinned,
+            draft.requiresAcknowledgement,
+            draft.status,
+            actorId,
+          ],
+        );
+        const row = inserted.rows[0];
+        if (!row) throw new Error("Notice insert returned no persisted record.");
+        await insertPostgresAuditEvent(
+          client,
+          auditEvent({ actorId, action: "notice.created", noticeId: id, tenantId, workspaceId }),
+        );
+        await client.query("COMMIT");
+        open = false;
+        return toNotice(row);
+      } catch {
+        await rollbackQuietly(client, open);
+        throw new Error("Notice creation could not be persisted.");
+      } finally {
+        client?.release();
+      }
+    },
+
+    async publish({ noticeId, tenantId, workspaceId, actorId } = {}) {
+      const id = requiredUuid(noticeId, "noticeId");
+      const actor = requiredUuid(actorId, "actorId");
+      const tenant = requiredScope(tenantId, "tenantId");
+      const workspace = requiredScope(workspaceId, "workspaceId");
+      let client;
+      let open = false;
+      try {
+        client = await pool.connect();
+        await client.query("BEGIN");
+        open = true;
+        await requireActiveAdmin(client, actor);
+        const result = await client.query(
+          `UPDATE control_plane.notices
+              SET status = 'published', publish_at = clock_timestamp(), updated_at = clock_timestamp()
+            WHERE id = $1 AND tenant_id = $2 AND workspace_id = $3
+              AND status IN ('draft', 'scheduled')
+            RETURNING id, tenant_id, workspace_id, title, body, summary, category, audience,
+                      publish_at, expires_at, pinned, requires_acknowledgement, status,
+                      created_by, created_at, updated_at`,
+          [id, tenant, workspace],
+        );
+        const row = result.rows[0];
+        if (!row) {
+          await client.query("COMMIT");
+          open = false;
+          return Object.freeze({ published: false });
+        }
+        await insertPostgresAuditEvent(
+          client,
+          auditEvent({
+            actorId: actor,
+            action: "notice.published",
+            noticeId: id,
+            tenantId: tenant,
+            workspaceId: workspace,
+          }),
+        );
+        await client.query("COMMIT");
+        open = false;
+        return Object.freeze({ published: true, notice: toNotice(row) });
+      } catch {
+        await rollbackQuietly(client, open);
+        throw new Error("Notice publication could not be persisted.");
+      } finally {
+        client?.release();
+      }
+    },
+
+    async archive({ noticeId, tenantId, workspaceId, actorId } = {}) {
+      const id = requiredUuid(noticeId, "noticeId");
+      const actor = requiredUuid(actorId, "actorId");
+      const tenant = requiredScope(tenantId, "tenantId");
+      const workspace = requiredScope(workspaceId, "workspaceId");
+      let client;
+      let open = false;
+      try {
+        client = await pool.connect();
+        await client.query("BEGIN");
+        open = true;
+        await requireActiveAdmin(client, actor);
+        const result = await client.query(
+          `UPDATE control_plane.notices
+              SET status = 'archived', updated_at = clock_timestamp()
+            WHERE id = $1 AND tenant_id = $2 AND workspace_id = $3 AND status <> 'archived'
+            RETURNING id`,
+          [id, tenant, workspace],
+        );
+        if (result.rows[0]) {
+          await insertPostgresAuditEvent(
+            client,
+            auditEvent({
+              actorId: actor,
+              action: "notice.archived",
+              noticeId: id,
+              tenantId: tenant,
+              workspaceId: workspace,
+            }),
+          );
+        }
+        await client.query("COMMIT");
+        open = false;
+        return Object.freeze({ archived: Boolean(result.rows[0]) });
+      } catch {
+        await rollbackQuietly(client, open);
+        throw new Error("Notice archival could not be persisted.");
+      } finally {
+        client?.release();
+      }
+    },
+
+    async getFeed({ tenantId, workspaceId, userId, roles = [], now = new Date(), limit = 100 } = {}) {
+      const tenant = requiredScope(tenantId, "tenantId");
+      const workspace = requiredScope(workspaceId, "workspaceId");
+      const user = requiredUuid(userId, "userId");
+      if (!Array.isArray(roles) || roles.length > 100) throw new TypeError("roles is invalid.");
+      if (!Number.isSafeInteger(limit) || limit < 1 || limit > 200)
+        throw new RangeError("limit must be 1 to 200.");
+      const instant = new Date(now);
+      if (!Number.isFinite(instant.getTime())) throw new TypeError("now must be a valid date.");
+      try {
+        const result = await pool.query(
+          `SELECT id, tenant_id, workspace_id, title, body, summary, category, audience,
+                  publish_at, expires_at, pinned, requires_acknowledgement, status,
+                  created_by, created_at, updated_at
+             FROM control_plane.notices
+            WHERE tenant_id = $1 AND workspace_id = $2
+              AND status IN ('scheduled', 'published')
+              AND (publish_at IS NULL OR publish_at <= $3)
+              AND (expires_at IS NULL OR expires_at > $3)
+            ORDER BY pinned DESC, COALESCE(publish_at, created_at) DESC, id DESC
+            LIMIT $4`,
+          [tenant, workspace, instant, limit],
+        );
+        const viewer = { tenantId: tenant, workspaceId: workspace, userId: user, roles };
+        return Object.freeze(
+          sortNoticesForFeed(
+            result.rows.map(toNotice).filter((notice) => canViewNotice(notice, viewer, instant)),
+          ),
+        );
+      } catch {
+        throw new Error("Notice feed could not be loaded.");
+      }
+    },
+
+    async acknowledge({ noticeId, tenantId, workspaceId, userId, roles = [], now = new Date() } = {}) {
+      const id = requiredUuid(noticeId, "noticeId");
+      const tenant = requiredScope(tenantId, "tenantId");
+      const workspace = requiredScope(workspaceId, "workspaceId");
+      const user = requiredUuid(userId, "userId");
+      if (!Array.isArray(roles) || roles.length > 100) throw new TypeError("roles is invalid.");
+      const instant = new Date(now);
+      if (!Number.isFinite(instant.getTime())) throw new TypeError("now must be a valid date.");
+      let client;
+      let open = false;
+      try {
+        client = await pool.connect();
+        await client.query("BEGIN");
+        open = true;
+        const selected = await client.query(
+          `SELECT id, tenant_id, workspace_id, title, body, summary, category, audience,
+                  publish_at, expires_at, pinned, requires_acknowledgement, status,
+                  created_by, created_at, updated_at
+             FROM control_plane.notices
+            WHERE id = $1 AND tenant_id = $2 AND workspace_id = $3
+            FOR SHARE`,
+          [id, tenant, workspace],
+        );
+        const notice = selected.rows[0] ? toNotice(selected.rows[0]) : null;
+        if (
+          !notice ||
+          !notice.requiresAcknowledgement ||
+          !canViewNotice(
+            { ...notice, status: notice.status },
+            { tenantId: tenant, workspaceId: workspace, userId: user, roles },
+            instant,
+          )
+        ) {
+          await client.query("COMMIT");
+          open = false;
+          return Object.freeze({ acknowledged: false, reason: "notice_not_acknowledgeable" });
+        }
+        const receipt = createNoticeAcknowledgement({
+          noticeId: id,
+          tenantId: tenant,
+          workspaceId: workspace,
+          userId: user,
+          acknowledgedAt: instant.toISOString(),
+        });
+        const inserted = await client.query(
+          `INSERT INTO control_plane.notice_acknowledgements
+             (notice_id, tenant_id, workspace_id, user_id, acknowledged_at)
+           VALUES ($1, $2, $3, $4, $5)
+           ON CONFLICT (notice_id, user_id) DO NOTHING
+           RETURNING acknowledged_at`,
+          [receipt.noticeId, receipt.tenantId, receipt.workspaceId, receipt.userId, receipt.acknowledgedAt],
+        );
+        if (inserted.rows[0]) {
+          await insertPostgresAuditEvent(
+            client,
+            auditEvent({
+              actorId: null,
+              action: "notice.acknowledged",
+              noticeId: id,
+              tenantId: tenant,
+              workspaceId: workspace,
+              metadata: { userId: user },
+            }),
+          );
+        }
+        const acknowledgedAt =
+          inserted.rows[0]?.acknowledged_at ??
+          (
+            await client.query(
+              `SELECT acknowledged_at FROM control_plane.notice_acknowledgements
+                WHERE notice_id = $1 AND user_id = $2`,
+              [id, user],
+            )
+          ).rows[0]?.acknowledged_at;
+        if (!acknowledgedAt) throw new Error("Notice acknowledgement was not persisted.");
+        await client.query("COMMIT");
+        open = false;
+        return Object.freeze({
+          acknowledged: true,
+          replayed: !inserted.rows[0],
+          acknowledgedAt: new Date(acknowledgedAt).toISOString(),
+        });
+      } catch {
+        await rollbackQuietly(client, open);
+        throw new Error("Notice acknowledgement could not be persisted.");
+      } finally {
+        client?.release();
+      }
+    },
+  });
+}
