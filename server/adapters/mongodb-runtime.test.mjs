@@ -78,7 +78,7 @@ describe("MongoDB runtime lifecycle", () => {
     expect(fake.collections.get("emergency_stop_state").createIndex).toHaveBeenCalledOnce();
     expect(fake.collections.get("simulated_orders").createIndex).toHaveBeenCalledOnce();
     expect(fake.collections.get("portfolio_snapshots").createIndex).toHaveBeenCalledTimes(2);
-    expect(fake.collections.get("ledger_entries").createIndex).toHaveBeenCalledTimes(2);
+    expect(fake.collections.get("ledger_entries").createIndex).toHaveBeenCalledTimes(3);
     expect(fake.collections.get("settlements").createIndex).toHaveBeenCalledTimes(2);
     expect(fake.collections.get("execution_account_state").createIndex).toHaveBeenCalledOnce();
     expect(fake.collections.get("account_reservations").createIndex).toHaveBeenCalledTimes(3);
