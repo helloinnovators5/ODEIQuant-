@@ -439,7 +439,6 @@ export function onBalanceVolume(candles) {
   return Object.freeze(result);
 }
 
-
 /**
  * Money Flow Index (MFI). The first value is available after a complete
  * period of typical-price comparisons; earlier positions remain null.
