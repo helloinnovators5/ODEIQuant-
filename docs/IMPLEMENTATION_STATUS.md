@@ -1049,3 +1049,20 @@ This section records a fresh inspection of the current source files. It does not
 - The first formatter-only remediation for PR #378 exposed an escaping regression in the secret-reference URL regular expression in `src/lib/adminApi.ts`.
 - Corrected the regex to preserve the original literal-scheme validation and pushed follow-up commit `2377622a760cda23ca1509f60f431b28908c1267` to the Dependabot branch.
 - The prior validation failure is not considered resolved until fresh exact-head validation, TypeScript analysis, Chromium, migration and CodeQL checks complete successfully. PR #378 remains open.
+
+
+## Autonomous trading acceptance clarification — 26 December 2026
+
+The trading programme now has two explicitly separate acceptance gates, defined in `docs/OQ_REGIME_AWARE_AUTONOMOUS_TRADING.md`:
+
+- **Autonomous capability:** research markets, generate traceable signals, manage risk, place authorized orders, monitor positions and reconcile executions without constant manual intervention.
+- **Demonstrated profitability:** positive, repeatable, risk-adjusted net performance after fees, spreads, slippage, funding/borrow costs and losses, on genuinely unseen data and in live or sufficiently realistic forward testing.
+
+Passing either gate alone is insufficient. No in-sample/backtest-only, simulated, paper-only or model-generated result proves profitable live autonomous trading. The current repository evidence does not pass both gates; live-money activation remains separately gated by legal, provider, security and operational readiness.
+
+## Current parallel checkpoint — 26 December 2026
+
+- PR #376 remains merged; authenticated workspace-scoped WooCommerce store-management APIs are present on main. Connector synchronization and reconciliation remain incomplete.
+- PR #378 latest inspected exact head: `6c6b80b1eced40cc76e197b491351adfd13432ae`. Validation and migration passed; TypeScript analysis and Chromium were still running at the latest check. It remains open and must not be merged until both finish successfully.
+- MongoDB production startup remains blocked: official driver dependency and lockfile are absent, and normal server entrypoint does not inject a MongoDB client class. Issue #307 records why lockfile generation must use npm and why account-state ownership/reconciliation must precede reservation workflow integration.
+- The 24 OQ modules remain 24 In Progress / 0 Not started / 0 Verified Built. No completion count is changed by documentation or foundation merges.
