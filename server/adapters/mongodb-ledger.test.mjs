@@ -87,17 +87,14 @@ describe("MongoDB append-only quant ledger", () => {
   it("creates scoped uniqueness and chronological listing indexes", async () => {
     const collection = fakeCollection();
     await createMongoLedgerStore({ collection }).ensureIndexes();
-    expect(collection.updateMany).toHaveBeenCalledWith(
-      { "entry.reversal": true, reversal: { $ne: true } },
-      [
-        {
-          $set: {
-            reversal: true,
-            reversesEntryId: "$entry.reversesEntryId",
-          },
+    expect(collection.updateMany).toHaveBeenCalledWith({ "entry.reversal": true, reversal: { $ne: true } }, [
+      {
+        $set: {
+          reversal: true,
+          reversesEntryId: "$entry.reversesEntryId",
         },
-      ],
-    );
+      },
+    ]);
     expect(collection.createIndex).toHaveBeenNthCalledWith(
       1,
       { tenantId: 1, workspaceId: 1, entryId: 1 },
