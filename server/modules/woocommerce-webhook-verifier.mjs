@@ -24,13 +24,14 @@ function normalizeStoreUrl(value, label) {
     parsed.protocol !== "https:" ||
     parsed.username ||
     parsed.password ||
-    parsed.pathname !== "/" ||
     parsed.search ||
-    parsed.hash
+    parsed.hash ||
+    /[\\\\\u0000-\u001f]/.test(parsed.pathname)
   ) {
     throw new TypeError(`${label} must be a canonical HTTPS store origin.`);
   }
-  return parsed.origin;
+  const path = parsed.pathname.replace(/\\/+$/, "");
+  return `${parsed.origin}${path}`;
 }
 
 function decodeSignature(value) {
