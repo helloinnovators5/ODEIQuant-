@@ -2051,7 +2051,8 @@ export function createAdminServer({
       return;
     }
 
-    const expectedAdminMethod = POST_ADMIN_PATHS.has(pathname) || Boolean(noticeMutationMatch) ? "POST" : "GET";
+    const expectedAdminMethod =
+      POST_ADMIN_PATHS.has(pathname) || Boolean(noticeMutationMatch) ? "POST" : "GET";
     if (request.method !== expectedAdminMethod) {
       sendJson(
         response,
@@ -2255,7 +2256,12 @@ export function createAdminServer({
         sendJson(
           response,
           403,
-          { error: { code: "WORKSPACE_CONTEXT_REQUIRED", message: "A verified active workspace session is required." } },
+          {
+            error: {
+              code: "WORKSPACE_CONTEXT_REQUIRED",
+              message: "A verified active workspace session is required.",
+            },
+          },
           requestId,
           corsHeaders,
         );
@@ -2265,12 +2271,7 @@ export function createAdminServer({
       if (request.method === "GET" && pathname === NOTICE_BOARD_PATH) {
         const limitValues = searchParams.getAll("limit");
         const limit = limitValues.length === 0 ? 100 : Number(limitValues[0]);
-        if (
-          limitValues.length > 1 ||
-          !Number.isSafeInteger(limit) ||
-          limit < 1 ||
-          limit > 200
-        ) {
+        if (limitValues.length > 1 || !Number.isSafeInteger(limit) || limit < 1 || limit > 200) {
           sendJson(
             response,
             400,
@@ -2328,7 +2329,12 @@ export function createAdminServer({
         sendJson(
           response,
           503,
-          { error: { code: "CSRF_UNAVAILABLE", message: "Notice Board mutations require browser-session protection." } },
+          {
+            error: {
+              code: "CSRF_UNAVAILABLE",
+              message: "Notice Board mutations require browser-session protection.",
+            },
+          },
           requestId,
           corsHeaders,
         );
@@ -2418,7 +2424,13 @@ export function createAdminServer({
           auditUnavailable(response, requestId, corsHeaders);
           return;
         }
-        sendJson(response, pathname === NOTICE_BOARD_PATH ? 201 : 200, { item: result }, requestId, corsHeaders);
+        sendJson(
+          response,
+          pathname === NOTICE_BOARD_PATH ? 201 : 200,
+          { item: result },
+          requestId,
+          corsHeaders,
+        );
       } catch {
         const recorded = await recordAdminAttempt(
           auditWriter,
@@ -2436,7 +2448,12 @@ export function createAdminServer({
         sendJson(
           response,
           400,
-          { error: { code: "NOTICE_OPERATION_REJECTED", message: "Notice Board operation could not be completed." } },
+          {
+            error: {
+              code: "NOTICE_OPERATION_REJECTED",
+              message: "Notice Board operation could not be completed.",
+            },
+          },
           requestId,
           corsHeaders,
         );
