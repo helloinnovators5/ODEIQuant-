@@ -6,6 +6,29 @@ const RESOURCE = /^[a-z][a-z0-9_-]{0,63}$/;
 const EVENT = /^[a-z][a-z0-9_-]{0,63}$/;
 const MAX_BODY_BYTES = 256 * 1024;
 
+function readOptionsRecord(value, label, allowedFields) {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    ![Object.prototype, null].includes(Object.getPrototypeOf(value))
+  ) {
+    throw new TypeError(`${label} must be a plain data record.`);
+  }
+  const record = Object.create(null);
+  for (const field of Reflect.ownKeys(value)) {
+    if (typeof field !== "string" || !allowedFields.has(field)) {
+      throw new TypeError(`${label} contains an unsupported field.`);
+    }
+    const descriptor = Object.getOwnPropertyDescriptor(value, field);
+    if (!descriptor || !Object.hasOwn(descriptor, "value")) {
+      throw new TypeError(`${label} must contain only own data properties.`);
+    }
+    record[field] = descriptor.value;
+  }
+  return record;
+}
+
 function readHeader(headers, name) {
   const key = Object.keys(headers).find((candidate) => candidate.toLowerCase() === name);
   if (!key) return null;
@@ -51,7 +74,12 @@ function decodeSignature(value) {
  * The returned envelope is designed for the durable webhook inbox. The inbox
  * owns delivery-ID deduplication; this verifier never acknowledges or dispatches.
  */
-export function createWooCommerceWebhookVerifier({ secret, expectedSource } = {}) {
+export function createWooCommerceWebhookVerifier(options = {}) {
+  const { secret, expectedSource } = readOptionsRecord(
+    options,
+    "WooCommerce verifier options",
+    new Set(["secret", "expectedSource"]),
+  );
   if (typeof secret !== "string" || secret.length < 32 || secret.length > 512) {
     throw new TypeError("A WooCommerce webhook secret between 32 and 512 characters is required.");
   }
@@ -59,7 +87,12 @@ export function createWooCommerceWebhookVerifier({ secret, expectedSource } = {}
     expectedSource === undefined ? null : normalizeStoreUrl(expectedSource, "expectedSource");
 
   return Object.freeze({
-    async verifyRequest({ headers, rawBody } = {}) {
+    async verifyRequest(options = {}) {
+      const { headers, rawBody } = readOptionsRecord(
+        options,
+        "WooCommerce webhook request options",
+        new Set(["headers", "rawBody"]),
+      );
       if (!headers || typeof headers !== "object" || Array.isArray(headers)) {
         return Object.freeze({ verified: false });
       }
