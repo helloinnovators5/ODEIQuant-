@@ -30,12 +30,13 @@ function assertDenseDataArray(values, label, maximum = 100_000) {
   const keys = Reflect.ownKeys(values);
   if (
     keys.length !== values.length + 1 ||
-    keys.some((key) =>
-      typeof key !== "string" ||
-      (key !== "length" &&
-        (!/^(0|[1-9][0-9]*)$/.test(key) ||
-          Number(key) >= values.length ||
-          !Object.hasOwn(Object.getOwnPropertyDescriptor(values, key) ?? {}, "value"))),
+    keys.some(
+      (key) =>
+        typeof key !== "string" ||
+        (key !== "length" &&
+          (!/^(0|[1-9][0-9]*)$/.test(key) ||
+            Number(key) >= values.length ||
+            !Object.hasOwn(Object.getOwnPropertyDescriptor(values, key) ?? {}, "value"))),
     )
   ) {
     throw new TypeError(`${label} must be dense and contain only indexed data properties.`);
