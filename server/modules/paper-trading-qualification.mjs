@@ -101,6 +101,101 @@ export function evaluatePaperTradingQualification(input = {}) {
   ]) {
     if (walkForward[field] !== true) reasons.push(`walk_forward_${field}_missing`);
   }
+  const requiredRegimes = ["calm", "ranging", "nervous", "free_fall"];
+  let regimeCount = 0;
+  if (walkForward.regimeResults === undefined) {
+    reasons.push("walk_forward_regime_results_missing");
+  } else {
+    const regimeResults = denseDataArray(walkForward.regimeResults, "walkForward.regimeResults", 4);
+    if (regimeResults.length !== requiredRegimes.length) reasons.push("walk_forward_regime_coverage_incomplete");
+    const observedRegimes = new Set();
+    for (let index = 0; index < regimeResults.length; index += 1) {
+      const result = requireObject(regimeResults[index], `walkForward.regimeResults[${index}]`);
+      const regime = result.regime;
+      if (!requiredRegimes.includes(regime) || observedRegimes.has(regime)) {
+        reasons.push("walk_forward_regime_coverage_invalid");
+        continue;
+      }
+      observedRegimes.add(regime);
+      regimeCount += 1;
+      const netReturn = finite(result.netReturn, `walkForward.regimeResults[${index}].netReturn`);
+      const benchmarkNetReturn = finite(
+        result.benchmarkNetReturn,
+        `walkForward.regimeResults[${index}].benchmarkNetReturn`,
+      );
+      const sharpe = finite(result.sharpe, `walkForward.regimeResults[${index}].sharpe`);
+      const benchmarkRegimeSharpe = finite(
+        result.benchmarkSharpe,
+        `walkForward.regimeResults[${index}].benchmarkSharpe`,
+      );
+      const regimeDrawdown = finite(
+        result.maxDrawdown,
+        `walkForward.regimeResults[${index}].maxDrawdown`,
+      );
+      if (netReturn <= benchmarkNetReturn || sharpe <= benchmarkRegimeSharpe) {
+        reasons.push(`walk_forward_regime_${regime}_benchmark_underperformance`);
+      }
+      if (regimeDrawdown < 0 || regimeDrawdown > 0.15) {
+        reasons.push(`walk_forward_regime_${regime}_drawdown_limit`);
+      }
+      if (
+        !Number.isSafeInteger(result.observations) ||
+        result.observations < 1 ||
+        typeof result.evidenceId !== "string" ||
+        result.evidenceId.trim() === "" ||
+        result.evidenceId.length > 128 ||
+        result.independentlyReproduced !== true
+      ) {
+        reasons.push(`walk_forward_regime_${regime}_evidence_incomplete`);
+      }
+    }
+    if (requiredRegimes.some((regime) => !observedRegimes.has(regime))) {
+      reasons.push("walk_forward_regime_coverage_incomplete");
+    }
+  }
+
+  let forwardTestDays = 0;
+  if (walkForward.forwardTest === undefined) {
+    reasons.push("forward_test_evidence_missing");
+  } else {
+    const forwardTest = requireObject(walkForward.forwardTest, "walkForward.forwardTest");
+    forwardTestDays = forwardTest.durationDays;
+    if (!Number.isSafeInteger(forwardTestDays) || forwardTestDays < 30) {
+      reasons.push("forward_test_duration_insufficient");
+    }
+    const forwardNetReturn = finite(forwardTest.netReturn, "walkForward.forwardTest.netReturn");
+    const forwardSharpe = finite(forwardTest.sharpe, "walkForward.forwardTest.sharpe");
+    const forwardBenchmarkSharpe = finite(
+      forwardTest.benchmarkSharpe,
+      "walkForward.forwardTest.benchmarkSharpe",
+    );
+    const forwardDrawdown = finite(forwardTest.maxDrawdown, "walkForward.forwardTest.maxDrawdown");
+    if (forwardNetReturn <= 0) reasons.push("forward_test_net_return_not_positive");
+    if (forwardSharpe <= forwardBenchmarkSharpe) reasons.push("forward_test_risk_adjusted_benchmark_failed");
+    if (forwardDrawdown < 0 || forwardDrawdown > 0.15) reasons.push("forward_test_drawdown_limit");
+    for (const field of [
+      "feesIncluded",
+      "spreadIncluded",
+      "slippageIncluded",
+      "fundingIncluded",
+      "borrowCostsIncluded",
+      "unseenData",
+      "realisticExecution",
+      "fillsReconciled",
+      "independentlyReproduced",
+    ]) {
+      if (forwardTest[field] !== true) reasons.push(`forward_test_${field}_missing`);
+    }
+    if (
+      !["paper", "live"].includes(forwardTest.mode) ||
+      typeof forwardTest.evidenceId !== "string" ||
+      forwardTest.evidenceId.trim() === "" ||
+      forwardTest.evidenceId.length > 128
+    ) {
+      reasons.push("forward_test_evidence_identity_missing");
+    }
+  }
+
   let previousDate = null;
   let totalTrades = 0;
   let totalAlerts = 0;
@@ -194,6 +289,8 @@ export function evaluatePaperTradingQualification(input = {}) {
       outOfSampleSharpe,
       benchmarkSharpe,
       maxDrawdown,
+      regimeCount,
+      forwardTestDays,
     }),
   });
 }
