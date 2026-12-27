@@ -6,72 +6,166 @@
  * idempotency is still required for crash-after-effect recovery.
  */
 const IDENTIFIER = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
+const PROVIDER = /^[a-z0-9][a-z0-9._-]{0,63}$/;
+const EVENT = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,199}$/;
 
-export function createWebhookInboxWorker({ inbox, dispatchers } = {}) {
+function readOwnDataRecord(value, label, allowedKeys) {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    ![Object.prototype, null].includes(Object.getPrototypeOf(value))
+  ) {
+    throw new TypeError(`${label} must be a plain data record.`);
+  }
+  const descriptors = Object.getOwnPropertyDescriptors(value);
+  for (const key of Reflect.ownKeys(descriptors)) {
+    const descriptor = descriptors[key];
+    if (
+      typeof key !== "string" ||
+      (allowedKeys && !allowedKeys.has(key)) ||
+      !Object.hasOwn(descriptor, "value")
+    ) {
+      throw new TypeError(`${label} must contain only supported own data properties.`);
+    }
+  }
+  return Object.fromEntries(
+    Object.entries(descriptors).map(([key, descriptor]) => [key, descriptor.value]),
+  );
+}
+
+function readClaimField(claim, field) {
+  const descriptor = Object.getOwnPropertyDescriptor(claim, field);
+  if (!descriptor || !Object.hasOwn(descriptor, "value")) {
+    throw new TypeError(`Claim ${field} must be an own data property.`);
+  }
+  return descriptor.value;
+}
+
+function readInboxMethod(inbox, name) {
+  const descriptor = Object.getOwnPropertyDescriptor(inbox, name);
+  if (!descriptor || !Object.hasOwn(descriptor, "value") || typeof descriptor.value !== "function") {
+    throw new TypeError(`inbox.${name} must be an own data method.`);
+  }
+  return descriptor.value.bind(inbox);
+}
+
+export function createWebhookInboxWorker(input = {}) {
+  const options = readOwnDataRecord(input, "webhook worker options", new Set(["inbox", "dispatchers"]));
+  const inbox = options.inbox;
   if (
     !inbox ||
-    typeof inbox.claim !== "function" ||
-    typeof inbox.acknowledge !== "function" ||
-    typeof inbox.retry !== "function"
+    typeof inbox !== "object" ||
+    Array.isArray(inbox) ||
+    ![Object.prototype, null].includes(Object.getPrototypeOf(inbox))
   ) {
     throw new TypeError("A durable webhook inbox is required.");
   }
-  if (!dispatchers || typeof dispatchers !== "object" || Array.isArray(dispatchers)) {
+  const claimEvent = readInboxMethod(inbox, "claim");
+  const acknowledge = readInboxMethod(inbox, "acknowledge");
+  const retry = readInboxMethod(inbox, "retry");
+
+  const suppliedDispatchers = options.dispatchers;
+  if (
+    !suppliedDispatchers ||
+    typeof suppliedDispatchers !== "object" ||
+    Array.isArray(suppliedDispatchers) ||
+    ![Object.prototype, null].includes(Object.getPrototypeOf(suppliedDispatchers))
+  ) {
     throw new TypeError("A provider dispatcher map is required.");
   }
-  for (const [providerId, dispatch] of Object.entries(dispatchers)) {
-    if (!/^[a-z0-9][a-z0-9._-]{0,63}$/.test(providerId) || typeof dispatch !== "function") {
-      throw new TypeError("Every provider dispatcher must have a valid provider ID and function.");
+  const dispatchers = Object.create(null);
+  const dispatcherDescriptors = Object.getOwnPropertyDescriptors(suppliedDispatchers);
+  for (const key of Reflect.ownKeys(dispatcherDescriptors)) {
+    const descriptor = dispatcherDescriptors[key];
+    if (
+      typeof key !== "string" ||
+      !PROVIDER.test(key) ||
+      !Object.hasOwn(descriptor, "value") ||
+      typeof descriptor.value !== "function"
+    ) {
+      throw new TypeError("Every provider dispatcher must be an own data function with a valid provider ID.");
     }
+    dispatchers[key] = descriptor.value;
   }
+  Object.freeze(dispatchers);
 
   return Object.freeze({
-    async processOnce({ workerId, leaseId, nowMs } = {}) {
+    async processOnce(input = {}) {
+      const options = readOwnDataRecord(
+        input,
+        "webhook worker run options",
+        new Set(["workerId", "leaseId", "nowMs"]),
+      );
+      const { workerId, leaseId, nowMs } = options;
       if (typeof workerId !== "string" || !IDENTIFIER.test(workerId)) {
         throw new TypeError("A valid workerId is required.");
       }
       if (typeof leaseId !== "string" || !IDENTIFIER.test(leaseId)) {
         throw new TypeError("A valid leaseId is required.");
       }
-      const claim = await inbox.claim({ workerId, leaseId, ...(nowMs === undefined ? {} : { nowMs }) });
+      if (nowMs !== undefined && (!Number.isSafeInteger(nowMs) || nowMs < 0)) {
+        throw new RangeError("nowMs must be a non-negative safe integer.");
+      }
+      const claim = await claimEvent({ workerId, leaseId, ...(nowMs === undefined ? {} : { nowMs }) });
       if (!claim) return Object.freeze({ status: "idle" });
+      if (
+        typeof claim !== "object" ||
+        Array.isArray(claim) ||
+        ![Object.prototype, null].includes(Object.getPrototypeOf(claim))
+      ) {
+        throw new TypeError("A claimed webhook event must be a plain data record.");
+      }
+
+      const providerId = readClaimField(claim, "providerId");
+      const eventId = readClaimField(claim, "eventId");
+      const payload = readClaimField(claim, "payload");
+      if (typeof providerId !== "string" || !PROVIDER.test(providerId)) {
+        throw new TypeError("Claim providerId is invalid.");
+      }
+      if (typeof eventId !== "string" || !EVENT.test(eventId)) {
+        throw new TypeError("Claim eventId is invalid.");
+      }
+      if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+        throw new TypeError("Claim payload must be a JSON object.");
+      }
 
       const identity = {
-        providerId: claim.providerId,
-        eventId: claim.eventId,
+        providerId,
+        eventId,
         workerId,
         leaseId,
         ...(nowMs === undefined ? {} : { nowMs }),
       };
-      const dispatch = dispatchers[claim.providerId];
+      const dispatch = Object.hasOwn(dispatchers, providerId) ? dispatchers[providerId] : null;
       if (!dispatch) {
-        const retry = await inbox.retry({ ...identity, errorCode: "unknown_provider" });
-        return Object.freeze({ status: retry.status === "dead_letter" ? "dead_letter" : "retry_scheduled" });
+        const result = await retry({ ...identity, errorCode: "unknown_provider" });
+        return Object.freeze({ status: result.status === "dead_letter" ? "dead_letter" : "retry_scheduled" });
       }
 
       try {
         await dispatch(
           Object.freeze({
-            providerId: claim.providerId,
-            eventId: claim.eventId,
-            payload: claim.payload,
-            idempotencyKey: `webhook:${claim.providerId}:${claim.eventId}`,
+            providerId,
+            eventId,
+            payload,
+            idempotencyKey: `webhook:${providerId}:${eventId}`,
           }),
         );
       } catch {
-        const retry = await inbox.retry({ ...identity, errorCode: "dispatch_failed" });
+        const result = await retry({ ...identity, errorCode: "dispatch_failed" });
         return Object.freeze({
           status:
-            retry.status === "dead_letter"
+            result.status === "dead_letter"
               ? "dead_letter"
-              : retry.status === "lease_lost"
+              : result.status === "lease_lost"
                 ? "lease_lost"
                 : "retry_scheduled",
         });
       }
 
-      const acknowledged = await inbox.acknowledge(identity);
-      return Object.freeze({ status: acknowledged.status === "delivered" ? "delivered" : "lease_lost" });
+      const result = await acknowledge(identity);
+      return Object.freeze({ status: result.status === "delivered" ? "delivered" : "lease_lost" });
     },
   });
 }
