@@ -14,30 +14,77 @@ function uuid(value, label) {
   return value.toLowerCase();
 }
 
+function readOwnDataRecord(value, label, allowedKeys) {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    ![Object.prototype, null].includes(Object.getPrototypeOf(value))
+  ) {
+    throw new TypeError(`${label} must be a plain data record.`);
+  }
+  const descriptors = Object.getOwnPropertyDescriptors(value);
+  for (const key of Reflect.ownKeys(descriptors)) {
+    const descriptor = descriptors[key];
+    if (typeof key !== "string" || !allowedKeys.has(key) || !Object.hasOwn(descriptor, "value")) {
+      throw new TypeError(`${label} must contain only supported own data properties.`);
+    }
+  }
+  return Object.fromEntries(Object.entries(descriptors).map(([key, descriptor]) => [key, descriptor.value]));
+}
+
+function readDenseDataArray(value, label, maximum, minimum = 0) {
+  if (!Array.isArray(value) || value.length < minimum || value.length > maximum) {
+    throw new TypeError(`${label} is invalid.`);
+  }
+  const keys = Reflect.ownKeys(value);
+  if (
+    keys.length !== value.length + 1 ||
+    keys.some(
+      (key) =>
+        typeof key !== "string" ||
+        (key !== "length" &&
+          (!/^(0|[1-9][0-9]*)$/.test(key) || Number(key) >= value.length)),
+    )
+  ) {
+    throw new TypeError(`${label} must be a dense array without custom properties.`);
+  }
+  const entries = [];
+  for (let index = 0; index < value.length; index += 1) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+    if (!descriptor || !Object.hasOwn(descriptor, "value")) {
+      throw new TypeError(`${label} cannot contain accessors or sparse entries.`);
+    }
+    entries.push(descriptor.value);
+  }
+  return entries;
+}
+
 function safeResults(value) {
-  if (!Array.isArray(value) || value.length > 50) throw new TypeError("Sync results are invalid.");
+  const entries = readDenseDataArray(value, "Sync results", 50);
   const names = new Set();
-  return value.map((item) => {
+  return entries.map((item) => {
+    const record = readOwnDataRecord(
+      item,
+      "Sync result metadata",
+      new Set(["classification", "variableName", "vercelVariableId"]),
+    );
     if (
-      !item ||
-      typeof item !== "object" ||
-      Array.isArray(item) ||
-      Object.keys(item).sort().join(",") !== "classification,variableName,vercelVariableId" ||
-      typeof item.variableName !== "string" ||
-      !VARIABLE_NAME.test(item.variableName) ||
-      names.has(item.variableName) ||
-      !CLASSIFICATIONS.has(item.classification) ||
-      typeof item.vercelVariableId !== "string" ||
-      item.vercelVariableId.length < 1 ||
-      item.vercelVariableId.length > 200
+      typeof record.variableName !== "string" ||
+      !VARIABLE_NAME.test(record.variableName) ||
+      names.has(record.variableName) ||
+      !CLASSIFICATIONS.has(record.classification) ||
+      typeof record.vercelVariableId !== "string" ||
+      record.vercelVariableId.length < 1 ||
+      record.vercelVariableId.length > 200
     ) {
       throw new TypeError("Sync result metadata is invalid.");
     }
-    names.add(item.variableName);
+    names.add(record.variableName);
     return {
-      variableName: item.variableName,
-      vercelVariableId: item.vercelVariableId,
-      classification: item.classification,
+      variableName: record.variableName,
+      vercelVariableId: record.vercelVariableId,
+      classification: record.classification,
     };
   });
 }
@@ -128,34 +175,44 @@ export function createPostgresVercelEnvironmentSyncStore(pool, { leaseMs = 120_0
           return Object.freeze({ status: "not_claimed" });
         }
 
-        const payload = request.payload;
-        const target = payload?.target;
-        const variables = payload?.variables;
+        let payload;
+        let target;
+        let variables;
+        try {
+          payload = readOwnDataRecord(
+            request.payload,
+            "Approved sync payload",
+            new Set(["scope", "target", "variables"]),
+          );
+          target = readOwnDataRecord(
+            payload.target,
+            "Approved sync target",
+            new Set(["environment", "projectId"]),
+          );
+          variables = readDenseDataArray(payload.variables, "Approved sync variables", 50, 1).map(
+            (variable) =>
+              readOwnDataRecord(
+                variable,
+                "Approved sync variable",
+                new Set(["classification", "secretReference", "variableName"]),
+              ),
+          );
+        } catch {
+          await client.query("COMMIT");
+          open = false;
+          return Object.freeze({ status: "not_claimed" });
+        }
         const names = new Set();
         if (
-          !payload ||
-          typeof payload !== "object" ||
-          Array.isArray(payload) ||
-          Object.keys(payload).sort().join(",") !== "scope,target,variables" ||
           typeof payload.scope !== "string" ||
           payload.scope.length < 1 ||
           payload.scope.length > 200 ||
-          !target ||
-          typeof target !== "object" ||
-          Array.isArray(target) ||
-          Object.keys(target).sort().join(",") !== "environment,projectId" ||
           typeof target.projectId !== "string" ||
           !PROJECT_ID.test(target.projectId) ||
           !ENVIRONMENTS.has(target.environment) ||
           request.target_reference !==
             ["vercel", "project", target.environment, target.projectId].join(":") ||
-          !Array.isArray(variables) ||
-          variables.length < 1 ||
-          variables.length > 50 ||
           variables.some((variable) => {
-            if (!variable || typeof variable !== "object" || Array.isArray(variable)) return true;
-            if (Object.keys(variable).sort().join(",") !== "classification,secretReference,variableName")
-              return true;
             if (
               typeof variable.variableName !== "string" ||
               !VARIABLE_NAME.test(variable.variableName) ||
