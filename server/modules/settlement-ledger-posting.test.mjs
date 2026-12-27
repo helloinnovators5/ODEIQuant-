@@ -160,7 +160,9 @@ describe("OQ-20 settlement to OQ-19 ledger posting", () => {
   it("rejects oversized, malformed and duplicate settlement reconciliation batches before resolving mappings", async () => {
     const dependencies = stores();
     const resolveAccounts = vi.fn(async () => request.accounts);
-    dependencies.settlementStore.listSettledUnposted.mockResolvedValueOnce(Array.from({ length: 2 }, () => settled));
+    dependencies.settlementStore.listSettledUnposted.mockResolvedValueOnce(
+      Array.from({ length: 2 }, () => settled),
+    );
     await expect(
       reconcileSettledLedgerPostings({
         tenantId: scope.tenantId,
