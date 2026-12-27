@@ -1,0 +1,191 @@
+import { describe, expect, it } from "vitest";
+import { createPostgresDeveloperApiKeyRepository } from "./postgres-developer-api-keys.mjs";
+import { createDeveloperApiKeyService } from "../modules/developer-api-keys.mjs";
+
+const adminId = "00000000-0000-4000-8000-000000000071";
+const now = new Date("2026-12-27T00:00:00.000Z");
+
+function fakePool({ activeAdmin = true, failAudit = false } = {}) {
+  const records = new Map();
+  const calls = [];
+  let released = false;
+  const client = {
+    async query(sql, values = []) {
+      calls.push({ sql, values });
+      if (["BEGIN", "COMMIT", "ROLLBACK"].includes(sql)) return { rows: [] };
+      if (sql.includes("FROM control_plane.admin_users")) {
+        return { rows: activeAdmin ? [{ id: adminId }] : [] };
+      }
+      if (sql.includes("INSERT INTO control_plane.developer_api_keys")) {
+        const row = {
+          id: values[0],
+          prefix: values[1],
+          token_hash: values[2],
+          environment: values[3],
+          scopes: values[4],
+          created_by: values[5],
+          created_at: values[6],
+          expires_at: values[7],
+          revoked_at: null,
+        };
+        records.set(row.id, row);
+        return { rows: [row] };
+      }
+      if (sql.includes("UPDATE control_plane.developer_api_keys")) {
+        const row = records.get(values[0]);
+        if (!row || row.revoked_at) return { rows: [] };
+        row.revoked_at = sql.includes("clock_timestamp") ? now : values[1];
+        return { rows: [{ id: row.id, environment: row.environment, scopes: row.scopes }] };
+      }
+      if (sql.includes("INSERT INTO control_plane.audit_events")) {
+        if (failAudit) throw new Error("audit unavailable");
+        return { rows: [{ id: "00000000-0000-4000-8000-000000000074", occurred_at: now }] };
+      }
+      throw new Error("Unexpected SQL in developer API key test.");
+    },
+    release() {
+      released = true;
+    },
+  };
+  return {
+    pool: {
+      connect: async () => client,
+      query: async (sql, values = []) => {
+        calls.push({ sql, values });
+        let row;
+        if (sql.includes("WHERE prefix = $1")) {
+          row = [...records.values()].find((record) => record.prefix === values[0]);
+        } else if (sql.includes("WHERE id = $1")) {
+          row = records.get(values[0]);
+        }
+        return { rows: row ? [row] : [] };
+      },
+    },
+    records,
+    calls,
+    wasReleased: () => released,
+  };
+}
+
+const allowedScopes = ["commerce:orders:read", "notices:read"];
+
+describe("PostgreSQL Developer Platform API-key repository", () => {
+  it("stores only a 32-byte digest and supports scoped credential authorization", async () => {
+    const mock = fakePool();
+    const repository = createPostgresDeveloperApiKeyRepository(mock.pool);
+    const service = createDeveloperApiKeyService({
+      repository,
+      allowedScopes,
+      clock: () => now,
+    });
+    const issued = await service.issue({
+      environment: "sandbox",
+      scopes: ["notices:read"],
+      actorId: adminId,
+    });
+
+    const stored = mock.records.get(issued.key.id);
+    expect(stored.token_hash).toBeInstanceOf(Buffer);
+    expect(stored.token_hash).toHaveLength(32);
+    expect(stored.token).toBeUndefined();
+    await expect(
+      service.authorize({
+        token: issued.secret,
+        requiredScope: "notices:read",
+        environment: "sandbox",
+      }),
+    ).resolves.toMatchObject({ allowed: true, keyId: issued.key.id });
+    await expect(
+      service.authorize({
+        token: issued.secret,
+        requiredScope: "commerce:orders:read",
+        environment: "sandbox",
+      }),
+    ).resolves.toEqual({ allowed: false, reason: "scope_missing" });
+    expect(mock.calls.some((call) => call.sql.includes("INSERT INTO control_plane.audit_events"))).toBe(true);
+    expect(mock.wasReleased()).toBe(true);
+  });
+
+  it("revokes keys immediately and records the lifecycle audit event", async () => {
+    const mock = fakePool();
+    const service = createDeveloperApiKeyService({
+      repository: createPostgresDeveloperApiKeyRepository(mock.pool),
+      allowedScopes,
+      clock: () => now,
+    });
+    const issued = await service.issue({
+      environment: "production",
+      scopes: ["notices:read"],
+      actorId: adminId,
+    });
+
+    await expect(service.revoke({ keyId: issued.key.id, actorId: adminId })).resolves.toEqual({
+      revoked: true,
+    });
+    await expect(
+      service.authorize({ token: issued.secret, requiredScope: "notices:read" }),
+    ).resolves.toEqual({ allowed: false, reason: "invalid_credential" });
+    expect(mock.calls.some((call) => call.sql.includes("SET revoked_at = $2"))).toBe(true);
+  });
+
+  it("rotates atomically, invalidating the old token and authorizing the replacement", async () => {
+    const mock = fakePool();
+    const service = createDeveloperApiKeyService({
+      repository: createPostgresDeveloperApiKeyRepository(mock.pool),
+      allowedScopes,
+      clock: () => now,
+    });
+    const issued = await service.issue({
+      environment: "sandbox",
+      scopes: ["notices:read"],
+      actorId: adminId,
+    });
+    const rotated = await service.rotate({ keyId: issued.key.id, actorId: adminId });
+
+    expect(rotated.key.id).not.toBe(issued.key.id);
+    await expect(
+      service.authorize({ token: issued.secret, requiredScope: "notices:read" }),
+    ).resolves.toMatchObject({ allowed: false });
+    await expect(
+      service.authorize({ token: rotated.secret, requiredScope: "notices:read" }),
+    ).resolves.toMatchObject({ allowed: true, keyId: rotated.key.id });
+    expect(mock.calls.some((call) => call.sql.includes("clock_timestamp"))).toBe(true);
+  });
+
+  it("fails closed when the actor is not an active administrator", async () => {
+    const mock = fakePool({ activeAdmin: false });
+    const service = createDeveloperApiKeyService({
+      repository: createPostgresDeveloperApiKeyRepository(mock.pool),
+      allowedScopes,
+      clock: () => now,
+    });
+    await expect(
+      service.issue({
+        environment: "sandbox",
+        scopes: ["notices:read"],
+        actorId: adminId,
+      }),
+    ).rejects.toThrow(/could not be persisted/);
+    expect(mock.calls.some((call) => call.sql.includes("INSERT INTO control_plane.developer_api_keys"))).toBe(
+      false,
+    );
+  });
+
+  it("rolls back issuance if its audit event cannot be persisted", async () => {
+    const mock = fakePool({ failAudit: true });
+    const service = createDeveloperApiKeyService({
+      repository: createPostgresDeveloperApiKeyRepository(mock.pool),
+      allowedScopes,
+      clock: () => now,
+    });
+    await expect(
+      service.issue({
+        environment: "sandbox",
+        scopes: ["notices:read"],
+        actorId: adminId,
+      }),
+    ).rejects.toThrow(/could not be persisted/);
+    expect(mock.calls.some((call) => call.sql === "ROLLBACK")).toBe(true);
+    expect(mock.calls.some((call) => call.sql === "COMMIT")).toBe(false);
+  });
+});
