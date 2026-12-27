@@ -135,9 +135,9 @@ describe("OQ-07 deterministic technical analysis", () => {
     expect(() => detectCandlestickPatterns([{ open: 10, high: 9, low: 8, close: 9 }])).toThrow(
       /inconsistent OHLC/,
     );
-    expect(() => detectCandlestickPatterns([{ open: 10, high: 11, low: 9, close: 10 }], { unknown: true })).toThrow(
-      /unsupported property/,
-    );
+    expect(() =>
+      detectCandlestickPatterns([{ open: 10, high: 11, low: 9, close: 10 }], { unknown: true }),
+    ).toThrow(/unsupported property/);
   });
 
   it("rejects invalid, non-finite, non-positive and insufficient input", () => {
