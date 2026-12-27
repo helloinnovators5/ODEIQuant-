@@ -236,5 +236,4 @@ describe("notice board domain", () => {
     expect(() => sortNoticesForFeed([unsafeNotice])).toThrow(/own data properties/);
     expect(getterCalled).toBe(false);
   });
-
 });
