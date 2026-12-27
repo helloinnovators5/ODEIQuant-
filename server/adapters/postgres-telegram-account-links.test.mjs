@@ -8,7 +8,7 @@ const challengeId = "00000000-0000-4000-8000-000000000004";
 const tokenDigest = "a".repeat(64);
 const nowMs = Date.parse("2026-12-27T00:00:00.000Z");
 
-function mockPool({ activeMembership = true, consumeRows = [] } = {}) {
+function mockPool({ activeMembership = true, existingLinkRows = [], consumeRows = [] } = {}) {
   const calls = [];
   const client = {
     query: vi.fn(async (sql, values = []) => {
@@ -16,6 +16,9 @@ function mockPool({ activeMembership = true, consumeRows = [] } = {}) {
       if (sql === "BEGIN" || sql === "COMMIT" || sql === "ROLLBACK") return { rows: [] };
       if (sql.includes("SELECT membership.admin_user_id")) {
         return { rows: activeMembership ? [{ admin_user_id: adminUserId }] : [] };
+      }
+      if (sql.includes("SELECT id") && sql.includes("telegram_user_id IS NOT NULL")) {
+        return { rows: existingLinkRows };
       }
       if (sql.includes("UPDATE control_plane.telegram_account_link_challenges") && sql.includes("revoked_at = to_timestamp")) {
         return { rows: [] };
@@ -58,6 +61,26 @@ describe("PostgreSQL Telegram account-link store", () => {
     expect(mock.calls.some((call) => call.sql.includes("member.active = TRUE"))).toBe(true);
     expect(mock.calls.some((call) => call.sql.includes("SET revoked_at = to_timestamp"))).toBe(true);
     expect(mock.client.release).toHaveBeenCalledOnce();
+  });
+
+  it("does not issue a challenge when the ODEI account is already linked", async () => {
+    const mock = mockPool({ existingLinkRows: [{ id: challengeId }] });
+    const store = createPostgresTelegramAccountLinkStore(mock.pool);
+    await expect(
+      store.createChallenge({
+        challengeId,
+        tokenDigest,
+        tenantId,
+        workspaceId,
+        adminUserId,
+        createdAtMs: nowMs,
+        expiresAtMs: nowMs + 600_000,
+      }),
+    ).resolves.toEqual({ created: false, reason: "account_already_linked" });
+    expect(mock.calls.some((call) => call.sql.includes("INSERT INTO control_plane.telegram_account_link_challenges"))).toBe(
+      false,
+    );
+    expect(mock.calls.at(-1).sql).toBe("ROLLBACK");
   });
 
   it("does not create challenges for inactive memberships", async () => {
