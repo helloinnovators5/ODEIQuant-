@@ -64,7 +64,7 @@ function publicRecord(record) {
 }
 
 function assertRepository(repository) {
-  for (const method of ["create", "findByPrefix", "revoke", "rotate"]) {
+  for (const method of ["create", "findByPrefix", "findById", "revoke", "rotate"]) {
     if (typeof repository?.[method] !== "function") {
       throw new TypeError(`repository.${method} must be implemented by a durable adapter.`);
     }
@@ -82,14 +82,13 @@ export function createDeveloperApiKeyService({
   repository,
   allowedScopes,
   clock = () => new Date(),
-  audit = async () => {},
 } = {}) {
   assertRepository(repository);
   if (!Array.isArray(allowedScopes)) {
     throw new TypeError("allowedScopes policy is required.");
   }
-  if (typeof clock !== "function" || typeof audit !== "function") {
-    throw new TypeError("clock and audit must be functions.");
+  if (typeof clock !== "function") {
+    throw new TypeError("clock must be a function.");
   }
 
   async function buildRecord({ environment, scopes, actorId, expiresAt }) {
@@ -127,11 +126,9 @@ export function createDeveloperApiKeyService({
   return Object.freeze({
     async issue(input = {}) {
       const { record, token } = await buildRecord(input);
-      const saved = await repository.create(record);
-      await audit({
+      const saved = await repository.create(record, {
         action: "developer_api_key.created",
         actorId: record.createdBy,
-        keyId: saved.id,
         environment: record.environment,
         scopes: record.scopes,
       });
@@ -151,14 +148,16 @@ export function createDeveloperApiKeyService({
         actorId: actor,
         expiresAt: expiresAt ?? existing.expiresAt,
       });
-      const saved = await repository.rotate({ oldKeyId: id, replacement: record });
-      await audit({
-        action: "developer_api_key.rotated",
-        actorId: actor,
-        keyId: id,
-        replacementKeyId: saved.id,
-        environment: record.environment,
-        scopes: record.scopes,
+      const saved = await repository.rotate({
+        oldKeyId: id,
+        replacement: record,
+        auditEvent: {
+          action: "developer_api_key.rotated",
+          actorId: actor,
+          keyId: id,
+          environment: record.environment,
+          scopes: record.scopes,
+        },
       });
       return Object.freeze({ key: publicRecord(saved), secret: token });
     },
@@ -166,10 +165,11 @@ export function createDeveloperApiKeyService({
     async revoke({ keyId, actorId } = {}) {
       const id = requiredString(keyId, "keyId");
       const actor = requiredString(actorId, "actorId");
-      const result = await repository.revoke({ keyId: id, revokedAt: clock().toISOString() });
-      if (result?.revoked) {
-        await audit({ action: "developer_api_key.revoked", actorId: actor, keyId: id });
-      }
+      const result = await repository.revoke({
+        keyId: id,
+        revokedAt: clock().toISOString(),
+        auditEvent: { action: "developer_api_key.revoked", actorId: actor, keyId: id },
+      });
       return Object.freeze({ revoked: result?.revoked === true });
     },
 
