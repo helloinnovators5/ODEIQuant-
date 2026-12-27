@@ -333,8 +333,19 @@ function validateOhlcSeries(candles) {
       }
       candle[field] = value;
     }
-    if (candle.high < candle.low) {
-      throw new RangeError(`candles[${index}] has inconsistent high/low values.`);
+    if (candle.high < candle.low || candle.close > candle.high || candle.close < candle.low) {
+      throw new RangeError(`candles[${index}] has inconsistent OHLC values.`);
+    }
+    if (input.open !== undefined) {
+      if (typeof input.open !== "number" || !Number.isFinite(input.open) || input.open <= 0) {
+        throw new TypeError(`candles[${index}].open must be a finite positive price.`);
+      }
+      if (input.open > candle.high || input.open < candle.low) {
+        throw new RangeError(`candles[${index}] has inconsistent OHLC values.`);
+      }
+    }
+    if (input.volume !== undefined && (typeof input.volume !== "number" || !Number.isFinite(input.volume) || input.volume < 0)) {
+      throw new RangeError(`candles[${index}].volume must be finite and non-negative.`);
     }
     return candle;
   });
