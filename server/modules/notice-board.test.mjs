@@ -148,9 +148,7 @@ describe("notice board domain", () => {
         return "all";
       },
     });
-    expect(() => createNoticeDraft({ ...base, audience: unsafeAudience })).toThrow(
-      /own data properties/,
-    );
+    expect(() => createNoticeDraft({ ...base, audience: unsafeAudience })).toThrow(/own data properties/);
     expect(getterCalled).toBe(false);
   });
 
@@ -195,9 +193,7 @@ describe("notice board domain", () => {
         return "u-1";
       },
     });
-    expect(() => createNoticeAcknowledgement(unsafeAcknowledgement)).toThrow(
-      /own data properties/,
-    );
+    expect(() => createNoticeAcknowledgement(unsafeAcknowledgement)).toThrow(/own data properties/);
     expect(getterCalled).toBe(false);
   });
 
