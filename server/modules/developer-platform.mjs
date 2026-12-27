@@ -187,13 +187,7 @@ export function createWebhookReplayGuard({ maxEntries = 10_000, ttlMs = 900_000 
  * persist and atomically increment usage in a shared store; this helper only
  * provides deterministic boundary and decision semantics.
  */
-export function evaluateApiQuota({
-  used,
-  limit,
-  windowStartMs,
-  windowDurationMs,
-  nowMs = Date.now(),
-} = {}) {
+export function evaluateApiQuota({ used, limit, windowStartMs, windowDurationMs, nowMs = Date.now() } = {}) {
   if (!Number.isSafeInteger(used) || used < 0) {
     throw new RangeError("used must be a non-negative safe integer.");
   }
