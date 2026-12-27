@@ -114,6 +114,87 @@ describe("notice board domain", () => {
     const unsafeIds = [];
     unsafeIds.length = 1;
     expect(canViewNotice({ ...notice, audience: { type: "roles", ids: unsafeIds } }, viewer)).toBe(false);
+
+    let getterCalled = false;
+    const unsafeAudience = {};
+    Object.defineProperty(unsafeAudience, "type", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return "all";
+      },
+    });
+    expect(canViewNotice({ ...notice, audience: unsafeAudience }, viewer)).toBe(false);
+    expect(getterCalled).toBe(false);
+  });
+
+  it("rejects accessor-backed notice draft and audience records without invoking getters", () => {
+    let getterCalled = false;
+    const unsafeDraft = { ...base };
+    Object.defineProperty(unsafeDraft, "title", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return "Unsafe title";
+      },
+    });
+    expect(() => createNoticeDraft(unsafeDraft)).toThrow(/own data properties/);
+
+    const unsafeAudience = { type: "all" };
+    Object.defineProperty(unsafeAudience, "type", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return "all";
+      },
+    });
+    expect(() => createNoticeDraft({ ...base, audience: unsafeAudience })).toThrow(/own data properties/);
+    expect(getterCalled).toBe(false);
+  });
+
+  it("rejects unsafe lifecycle and acknowledgement records without invoking getters", () => {
+    let getterCalled = false;
+    const unsafeNotice = { publishAt: null, expiresAt: null };
+    Object.defineProperty(unsafeNotice, "status", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return "published";
+      },
+    });
+    expect(() => resolveNoticeStatus(unsafeNotice)).toThrow(/own data properties/);
+
+    const notice = {
+      tenantId: "tenant-a",
+      workspaceId: "workspace-a",
+      status: "published",
+      audience: { type: "all", ids: [] },
+    };
+    const unsafeViewer = { tenantId: "tenant-a", workspaceId: "workspace-a" };
+    Object.defineProperty(unsafeViewer, "userId", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return "u-1";
+      },
+    });
+    expect(canViewNotice(notice, unsafeViewer)).toBe(false);
+
+    const unsafeAcknowledgement = {
+      noticeId: "n-1",
+      tenantId: "tenant-a",
+      workspaceId: "workspace-a",
+      userId: "u-1",
+    };
+    Object.defineProperty(unsafeAcknowledgement, "userId", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return "u-1";
+      },
+    });
+    expect(() => createNoticeAcknowledgement(unsafeAcknowledgement)).toThrow(/own data properties/);
+    expect(getterCalled).toBe(false);
   });
 
   it("creates scoped acknowledgement records and sorts pinned notices first", () => {
