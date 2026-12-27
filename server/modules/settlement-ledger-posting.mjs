@@ -188,14 +188,7 @@ export async function reconcileSettledLedgerPostings(input = {}) {
   if (Reflect.ownKeys(input).some((key) => typeof key !== "string" || !allowedOptions.has(key))) {
     throw new TypeError("Settlement reconciliation options contain unsupported fields.");
   }
-  const {
-    tenantId,
-    workspaceId,
-    settlementStore,
-    ledgerStore,
-    resolveAccounts,
-    limit = 100,
-  } = input;
+  const { tenantId, workspaceId, settlementStore, ledgerStore, resolveAccounts, limit = 100 } = input;
   const scope = {
     tenantId: uuid(tenantId, "tenantId"),
     workspaceId: uuid(workspaceId, "workspaceId"),
