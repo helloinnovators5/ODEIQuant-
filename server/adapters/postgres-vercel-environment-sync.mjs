@@ -43,8 +43,7 @@ function readDenseDataArray(value, label, maximum, minimum = 0) {
     keys.some(
       (key) =>
         typeof key !== "string" ||
-        (key !== "length" &&
-          (!/^(0|[1-9][0-9]*)$/.test(key) || Number(key) >= value.length)),
+        (key !== "length" && (!/^(0|[1-9][0-9]*)$/.test(key) || Number(key) >= value.length)),
     )
   ) {
     throw new TypeError(`${label} must be a dense array without custom properties.`);
