@@ -39,15 +39,15 @@ export function stochasticOscillator(candles, options = {}) {
   const allowed = new Set(["period", "smoothK", "smoothD"]);
   for (const key of Reflect.ownKeys(options)) {
     const d = Object.getOwnPropertyDescriptor(options, key);
-    if (typeof key !== "string" || !allowed.has(key) || !d || !Object.hasOwn(d, "value")) throw new TypeError("Stochastic options contain an unsupported property or accessor.");
+    if (typeof key !== "string" || !allowed.has(key) || !d || !Object.hasOwn(d, "value"))\n      throw new TypeError("Stochastic options contain an unsupported property or accessor.");
   }
   const period = options.period ?? 14;
   const smoothK = options.smoothK ?? 3;
   const smoothD = options.smoothD ?? 3;
-  validatePeriod(period, "period"); validatePeriod(smoothK, "smoothK"); validatePeriod(smoothD, "smoothD");
+  validatePeriod(period, "period");\n  validatePeriod(smoothK, "smoothK");\n  validatePeriod(smoothD, "smoothD");
   const normalized = validateCandles(candles);
   if (period > normalized.length) throw new RangeError("period cannot exceed the candle series length.");
-  if (smoothK > normalized.length - period + 1) throw new RangeError("smoothK exceeds the available raw %K observations.");
+  if (smoothK > normalized.length - period + 1)\n    throw new RangeError("smoothK exceeds the available raw %K observations.");
   const rawK = Array(normalized.length).fill(null);
   for (let i = period - 1; i < normalized.length; i += 1) {
     const window = normalized.slice(i - period + 1, i + 1);
