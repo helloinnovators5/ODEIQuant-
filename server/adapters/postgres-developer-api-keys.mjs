@@ -227,7 +227,7 @@ export function createPostgresDeveloperApiKeyRepository(pool) {
           `UPDATE control_plane.developer_api_keys
               SET revoked_at = $2
             WHERE id = $1 AND revoked_at IS NULL
-            RETURNING id, environment, tenant_id, workspace_id, scopes`
+            RETURNING id, environment, tenant_id, workspace_id, scopes`,
           [id, timestamp],
         );
         const row = result.rows[0];
