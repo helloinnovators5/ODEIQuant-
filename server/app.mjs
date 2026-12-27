@@ -2096,13 +2096,161 @@ export function createAdminServer({
         ? !developerKeysCollectionMethodAllowed
         : pathname === NOTICE_BOARD_PATH
           ? !noticeCollectionMethodAllowed
-                                        : pathname === WOOCOMMERCE_STORES_PATH
-                                ? request.method === "POST"
-                                  ? "admin:woocommerce:manage"
-                                  : "admin:woocommerce:read"
-                                : woocommerceStoreMutationMatch
-                                  ? "admin:woocommerce:manage"
-                                  : "admin:read";
+          : pathname === WOOCOMMERCE_STORES_PATH
+            ? !woocommerceStoresCollectionMethodAllowed
+            : request.method !== expectedAdminMethod
+    ) {
+      const allowedMethods =
+        pathname === DEVELOPER_API_KEYS_PATH ||
+        pathname === NOTICE_BOARD_PATH ||
+        pathname === WOOCOMMERCE_STORES_PATH
+          ? "GET, POST"
+          : expectedAdminMethod;
+      sendJson(
+        response,
+        405,
+        {
+          error: {
+            code: "METHOD_NOT_ALLOWED",
+            message:
+              allowedMethods === "POST"
+                ? "This administrative resource accepts POST only."
+                : allowedMethods === "GET"
+                  ? "This administrative resource accepts GET only."
+                  : "This Developer Platform resource accepts GET and POST only.",
+          },
+        },
+        requestId,
+        { ...corsHeaders, Allow: allowedMethods },
+      );
+      return;
+    }
+
+    if (typeof auditWriter?.write !== "function") {
+      auditUnavailable(response, requestId, corsHeaders);
+      return;
+    }
+
+    if (typeof authenticate !== "function" || typeof authorize !== "function") {
+      const recorded = await recordAdminAttempt(
+        auditWriter,
+        null,
+        pathname,
+        requestId,
+        "admin.authentication.unavailable",
+        "failure",
+        { reason: "adapter_not_configured" },
+      );
+      if (!recorded) {
+        auditUnavailable(response, requestId, corsHeaders);
+        return;
+      }
+      sendJson(
+        response,
+        503,
+        {
+          error: {
+            code: "AUTHENTICATION_UNAVAILABLE",
+            message: "Administrative authentication is not configured.",
+          },
+        },
+        requestId,
+        corsHeaders,
+      );
+      return;
+    }
+
+    let principal;
+    try {
+      principal = await authenticate(request);
+    } catch {
+      const recorded = await recordAdminAttempt(
+        auditWriter,
+        null,
+        pathname,
+        requestId,
+        "admin.authentication.failed",
+        "failure",
+        { reason: "authentication_adapter_failed" },
+      );
+      if (!recorded) {
+        auditUnavailable(response, requestId, corsHeaders);
+        return;
+      }
+      sendJson(
+        response,
+        503,
+        {
+          error: {
+            code: "AUTHENTICATION_UNAVAILABLE",
+            message: "Administrative authentication is unavailable.",
+          },
+        },
+        requestId,
+        corsHeaders,
+      );
+      return;
+    }
+    if (!principal) {
+      const recorded = await recordAdminAttempt(
+        auditWriter,
+        null,
+        pathname,
+        requestId,
+        "admin.read.denied",
+        "denied",
+        { reason: "unauthenticated" },
+      );
+      if (!recorded) {
+        auditUnavailable(response, requestId, corsHeaders);
+        return;
+      }
+      sendJson(
+        response,
+        401,
+        { error: { code: "UNAUTHORIZED", message: "Authentication is required." } },
+        requestId,
+        corsHeaders,
+      );
+      return;
+    }
+
+    const requiredPermission =
+      pathname === PERMISSIONS_PATH
+        ? "admin:read"
+        : pathname === CONFIGURATION_SYNC_PATH
+          ? "admin:configuration:sync"
+          : pathname === CONFIGURATION_VARIABLE_REQUESTS_PATH
+            ? "admin:configuration:manage"
+            : pathname === CONFIGURATION_PATH
+              ? "admin:configuration:read"
+              : pathname === DEMO_DATA_PATH
+                ? "admin:demo-data:read"
+                : pathname === DEMO_DATA_OPERATIONS_PATH
+                  ? "admin:demo-data:manage"
+                  : pathname === CHANGE_REQUESTS_PATH
+                    ? "admin:change_request:read"
+                    : pathname === DEVELOPER_API_KEYS_PATH
+                      ? request.method === "POST"
+                        ? "admin:developer-api-keys:manage"
+                        : "admin:developer-api-keys:read"
+                      : developerKeyMutationMatch
+                        ? "admin:developer-api-keys:manage"
+                        : pathname === NOTICE_BOARD_PATH
+                          ? request.method === "POST"
+                            ? "admin:notice:manage"
+                            : "admin:notice:read"
+                          : noticeAcknowledgementSummaryMatch
+                            ? "admin:notice:manage"
+                            : noticeMutationMatch
+                              ? "admin:notice:manage"
+                            : pathname === WOOCOMMERCE_STORES_PATH
+                              ? request.method === "POST"
+                                ? "admin:woocommerce:manage"
+                                : "admin:woocommerce:read"
+                              : woocommerceStoreMutationMatch
+                                ? "admin:woocommerce:manage"
+                                : "admin:read";
     let permitted = false;
     try {
       permitted = await authorize(principal, requiredPermission);
