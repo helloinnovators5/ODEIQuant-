@@ -204,3 +204,111 @@ export function movingAverageConvergenceDivergence(values, options = {}) {
   );
   return { macd, signal, histogram };
 }
+/**
+ * Detects deterministic single- and two-candle patterns without look-ahead.
+ * Single-candle signals are available immediately; engulfing signals are null
+ * for the first candle because no prior candle exists.
+ */
+export function detectCandlestickPatterns(candles, options = {}) {
+  assertPlainDataRecord(options, "Candlestick options");
+  const allowedOptions = new Set([
+    "dojiBodyToRangeRatio",
+    "shadowToBodyRatio",
+    "maxOppositeShadowToBodyRatio",
+  ]);
+  for (const key of Reflect.ownKeys(options)) {
+    if (typeof key !== "string" || !allowedOptions.has(key)) {
+      throw new TypeError("Candlestick options contain an unsupported property.");
+    }
+  }
+  const dojiBodyToRangeRatio = options.dojiBodyToRangeRatio ?? 0.1;
+  const shadowToBodyRatio = options.shadowToBodyRatio ?? 2;
+  const maxOppositeShadowToBodyRatio = options.maxOppositeShadowToBodyRatio ?? 1;
+  for (const [label, value] of Object.entries({
+    dojiBodyToRangeRatio,
+    shadowToBodyRatio,
+    maxOppositeShadowToBodyRatio,
+  })) {
+    if (typeof value !== "number" || !Number.isFinite(value) || value <= 0 || value > 10) {
+      throw new RangeError(`${label} must be finite and in (0, 10].`);
+    }
+  }
+  assertDenseDataArray(candles, "Candles");
+  if (candles.length === 0) throw new TypeError("Candles must be a non-empty array.");
+  const normalized = candles.map((candle, index) => {
+    assertPlainDataRecord(candle, `candles[${index}]`);
+    const allowedFields = new Set(["timestamp", "open", "high", "low", "close"]);
+    for (const key of Reflect.ownKeys(candle)) {
+      if (typeof key !== "string" || !allowedFields.has(key)) {
+        throw new TypeError(`candles[${index}] contains an unsupported field.`);
+      }
+    }
+    const values = {};
+    for (const field of ["open", "high", "low", "close"]) {
+      const value = candle[field];
+      if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
+        throw new TypeError(`candles[${index}].${field} must be a finite positive price.`);
+      }
+      values[field] = value;
+    }
+    if (
+      values.high < Math.max(values.open, values.close) ||
+      values.low > Math.min(values.open, values.close) ||
+      values.low > values.high
+    ) {
+      throw new RangeError(`candles[${index}] has inconsistent OHLC values.`);
+    }
+    if (
+      candle.timestamp !== undefined &&
+      !(
+        (typeof candle.timestamp === "number" && Number.isFinite(candle.timestamp)) ||
+        (typeof candle.timestamp === "string" && Number.isFinite(Date.parse(candle.timestamp)))
+      )
+    ) {
+      throw new TypeError(`candles[${index}].timestamp must be a finite timestamp.`);
+    }
+    return Object.freeze({ ...values, timestamp: candle.timestamp ?? index });
+  });
+  return Object.freeze(
+    normalized.map((candle, index) => {
+      const body = Math.abs(candle.close - candle.open);
+      const range = candle.high - candle.low;
+      const upperShadow = candle.high - Math.max(candle.open, candle.close);
+      const lowerShadow = Math.min(candle.open, candle.close) - candle.low;
+      const hasBody = body > 0;
+      const previous = normalized[index - 1];
+      const bullishEngulfing =
+        previous === undefined
+          ? null
+          : previous.close < previous.open &&
+            candle.close > candle.open &&
+            candle.open <= previous.close &&
+            candle.close >= previous.open;
+      const bearishEngulfing =
+        previous === undefined
+          ? null
+          : previous.close > previous.open &&
+            candle.close < candle.open &&
+            candle.open >= previous.close &&
+            candle.close <= previous.open;
+      return Object.freeze({
+        timestamp: candle.timestamp,
+        patterns: Object.freeze({
+          doji: range > 0 && body / range <= dojiBodyToRangeRatio,
+          hammer:
+            hasBody &&
+            body / range <= 0.4 &&
+            lowerShadow >= body * shadowToBodyRatio &&
+            upperShadow <= body * maxOppositeShadowToBodyRatio,
+          invertedHammer:
+            hasBody &&
+            body / range <= 0.4 &&
+            upperShadow >= body * shadowToBodyRatio &&
+            lowerShadow <= body * maxOppositeShadowToBodyRatio,
+          bullishEngulfing,
+          bearishEngulfing,
+        }),
+      });
+    }),
+  );
+}
