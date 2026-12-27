@@ -70,7 +70,9 @@ function mockPool({ rows = [storeRow()] } = {}) {
 describe("PostgreSQL WooCommerce store registry", () => {
   it("registers a tenant/workspace-scoped store and persists only secret references", async () => {
     const mock = mockPool();
-    const registry = createPostgresWooCommerceStoreRegistry(mock.pool);
+    const registry = createPostgresWooCommerceStoreRegistry(mock.pool, {
+      allowedHosts: ["shop.example.com"],
+    });
     const result = await registry.register({
       tenantId,
       workspaceId,
@@ -95,9 +97,30 @@ describe("PostgreSQL WooCommerce store registry", () => {
     expect(mock.calls.at(-1).sql).toBe("COMMIT");
   });
 
+  it("rejects stores whose host is not on the explicit allowlist", async () => {
+    const mock = mockPool();
+    const registry = createPostgresWooCommerceStoreRegistry(mock.pool, {
+      allowedHosts: ["shop.example.com"],
+    });
+    await expect(
+      registry.register({
+        tenantId,
+        workspaceId,
+        storeUrl: "https://unapproved.example.com",
+        consumerKeyReference: "vault://odei/shop/consumer-key",
+        consumerSecretReference: "vault://odei/shop/consumer-secret",
+        webhookSecretReference: "vault://odei/shop/webhook-secret",
+        actorId,
+      }),
+    ).rejects.toThrow(/HTTPS/);
+    expect(mock.calls).toHaveLength(0);
+  });
+
   it("rejects non-HTTPS URLs and credential-bearing URLs before database access", async () => {
     const mock = mockPool();
-    const registry = createPostgresWooCommerceStoreRegistry(mock.pool);
+    const registry = createPostgresWooCommerceStoreRegistry(mock.pool, {
+      allowedHosts: ["shop.example.com"],
+    });
     const base = {
       tenantId,
       workspaceId,
@@ -117,7 +140,9 @@ describe("PostgreSQL WooCommerce store registry", () => {
 
   it("filters store listing by exact tenant and workspace with a bounded limit", async () => {
     const mock = mockPool();
-    const registry = createPostgresWooCommerceStoreRegistry(mock.pool);
+    const registry = createPostgresWooCommerceStoreRegistry(mock.pool, {
+      allowedHosts: ["shop.example.com"],
+    });
     const listed = await registry.listForWorkspace({ tenantId, workspaceId, limit: 20 });
     expect(listed).toHaveLength(1);
     expect(mock.calls[0].values).toEqual([tenantId, workspaceId, 20]);
@@ -126,7 +151,9 @@ describe("PostgreSQL WooCommerce store registry", () => {
 
   it("changes store status transactionally and audits the operation", async () => {
     const mock = mockPool();
-    const registry = createPostgresWooCommerceStoreRegistry(mock.pool);
+    const registry = createPostgresWooCommerceStoreRegistry(mock.pool, {
+      allowedHosts: ["shop.example.com"],
+    });
     const updated = await registry.setStatus({
       storeId,
       tenantId,
