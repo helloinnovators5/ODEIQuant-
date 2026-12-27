@@ -1158,3 +1158,29 @@ Passing either gate alone is insufficient. No in-sample/backtest-only, simulated
 - Formatter fixes were applied to `src/data/roles.ts` and `src/lib/adminApi.ts`; the secret-reference URL validation regex was checked after remediation.
 - The merge updates development tooling only. It does not close the MongoDB production-driver blocker or establish any module's end-to-end acceptance.
 - The autonomous execution and profitability gates are now explicitly documented in `docs/OQ_REGIME_AWARE_AUTONOMOUS_TRADING.md`; both remain unpassed on current evidence.
+
+
+## Parallel engineering checkpoint — 27 December 2026 (superseding)
+
+### Verified repository changes
+
+- **PR #409 — WooCommerce webhook header hardening:** merged as `87788b285341d73d839a77442ab813dc2517a3a2`. Sensitive headers are read through own data-property descriptors; accessor-backed values are rejected without invoking getters. The four required PR checks passed, and the four post-merge push workflows passed.
+- **PR #410 — Notice Board expiry precedence:** merged as `3e7f886edf16d36912eece8509f79b0ea6940e92`. Delayed worker processing now expires a notice whose deadline has passed instead of transiently publishing it. Vite CI, Browser E2E, CodeQL and PostgreSQL migration checks passed on the exact PR head.
+- Earlier merged security/correctness increments remain as previously recorded (including API-key tenant/expiry/scope validation, Notice Board audience validation, Telegram provider composition, Paper Trading collection validation, and reservation expiry worker validation).
+
+### Validation evidence and delivery boundary
+
+- The local engineering workspace completed `npm test`: **114 test files and 1,048 tests passed**. `npm run typecheck`, `npm run build` and `git diff --check` also passed. The build emitted a non-fatal Vite configuration warning concerning an extensionless `deploymentEnvironment` import.
+- Additional uncommitted changes were observed locally across Developer Platform API-key validation, Notice Board validation and Paper Trading valuation. They are **not included in this repository checkpoint** and must not be counted as remotely delivered: the attempted contents-API transfer produced an empty draft PR #412, which was closed without merging. These local edits require a working authenticated Git transfer, reviewable diff and CI before they can be accepted.
+
+### Current acceptance status — unchanged
+
+- All 24 OQ modules remain **In Progress**; **0 are Verified built** under the evidence-based acceptance rules.
+- WooCommerce and Notice Board remain partially operational; the merged changes are focused hardening, not completion of their full integrations or production operations.
+- OQ-15/OQ-18 still require sell/close/reduce-position reservation semantics, partial-fill/cancel-race handling, durable fill-to-position projection, end-to-end financial reconciliation, replica-set concurrency/crash tests and supervised production worker operation.
+- MAC/MAD still require approved secret resolution, production project/credential binding, scheduled Vercel sync, drift reconciliation and health visibility.
+- Developer Platform, WordPress, Telegram, PQC/Solana, market-data/AI ingestion, ledger/settlement and the full authenticated frontend retain the gaps described in the module tracker and linked issues.
+- **Production deployment is not verified.** Canonical target remains `https://odeiquant.vercel.app`; Vercel Git project linking remains blocked until the GitHub Login Connection is established. Do not describe the target URL as live or authenticated until a real deployment and smoke test prove it.
+- Real-money execution remains gated. Do not claim autonomous profitability without repeatable risk-adjusted net returns after costs on unseen data and realistic forward testing.
+
+This checkpoint records verified deltas and explicit non-completion. It does not change module acceptance status or authorize live-money execution.
