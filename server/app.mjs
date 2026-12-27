@@ -33,7 +33,7 @@ const DEMO_DATA_OPERATIONS_PATH = "/v1/admin/demo-data/operations";
 const CHANGE_REQUESTS_PATH = "/v1/admin/change-requests";
 const NOTICE_BOARD_PATH = "/v1/admin/notices";
 const NOTICE_BOARD_MUTATION_PATH =
-  /^\\/v1\\/admin\\/notices(?:\\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\\/(publish|archive|acknowledgement))?$/i;
+  /^\/v1\/admin\/notices(?:\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/(publish|archive|acknowledgement))?$/i;
 const CHANGE_REQUEST_MUTATION_PATH =
   /^\/v1\/admin\/change-requests(?:\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/(?:decision|cancel))?$/i;
 const OIDC_START_PATH = "/v1/auth/oidc/start";
