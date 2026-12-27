@@ -1,0 +1,49 @@
+export function createAccountReservationExpiryWorker({
+  expireDue,
+  limit = 100,
+  clock = () => new Date(),
+} = {}) {
+  if (typeof expireDue !== "function") throw new TypeError("expireDue must be a function.");
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 500) {
+    throw new RangeError("Expiry worker limit must be between 1 and 500.");
+  }
+  if (typeof clock !== "function") throw new TypeError("clock must be a function.");
+
+  let active = null;
+  return Object.freeze({
+    async runOnce() {
+      if (active) return Object.freeze({ status: "already_running", processedCount: 0 });
+      const operation = (async () => {
+        const now = clock();
+        if (!(now instanceof Date) || !Number.isFinite(now.getTime())) {
+          throw new TypeError("Expiry worker clock must return a valid Date.");
+        }
+        const results = await expireDue({ now, limit });
+        if (!Array.isArray(results) || results.length > limit) {
+          throw new Error("Reservation expiry returned an invalid batch.");
+        }
+        const counts = Object.create(null);
+        for (const result of results) {
+          if (!result || typeof result.status !== "string") {
+            throw new Error("Reservation expiry returned an invalid result.");
+          }
+          counts[result.status] = (counts[result.status] ?? 0) + 1;
+        }
+        return Object.freeze({
+          status: "completed",
+          processedCount: results.length,
+          counts: Object.freeze({ ...counts }),
+        });
+      })();
+      active = operation;
+      try {
+        return await operation;
+      } finally {
+        if (active === operation) active = null;
+      }
+    },
+    async drain() {
+      if (active) await active;
+    },
+  });
+}
