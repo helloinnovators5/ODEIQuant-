@@ -1,0 +1,125 @@
+import { describe, expect, it } from "vitest";
+import { createPostgresWooCommerceStoreRegistry } from "./postgres-woocommerce-stores.mjs";
+
+const actorId = "00000000-0000-4000-8000-000000000071";
+const tenantId = "00000000-0000-4000-8000-000000000072";
+const workspaceId = "00000000-0000-4000-8000-000000000073";
+const storeId = "00000000-0000-4000-8000-000000000074";
+const now = "2026-12-27T00:00:00.000Z";
+
+function storeRow(overrides = {}) {
+  return {
+    id: storeId,
+    tenant_id: tenantId,
+    workspace_id: workspaceId,
+    store_url: "https://shop.example.com/wp",
+    consumer_key_reference: "vault://odei/shop/consumer-key",
+    consumer_secret_reference: "vault://odei/shop/consumer-secret",
+    webhook_secret_reference: "vault://odei/shop/webhook-secret",
+    status: "active",
+    created_by: actorId,
+    created_at: now,
+    updated_at: now,
+    ...overrides,
+  };
+}
+
+function mockPool({ rows = [storeRow()] } = {}) {
+  const calls = [];
+  const client = {
+    async query(sql, values = []) {
+      calls.push({ sql, values });
+      if (["BEGIN", "COMMIT", "ROLLBACK"].includes(sql)) return { rows: [] };
+      if (sql.includes("FROM control_plane.admin_users")) return { rows: [{ id: actorId }] };
+      if (sql.includes("INSERT INTO control_plane.woocommerce_stores")) {
+        return { rows: [storeRow({ id: values[0], store_url: values[3], consumer_key_reference: values[4], consumer_secret_reference: values[5], webhook_secret_reference: values[6] })] };
+      }
+      if (sql.includes("UPDATE control_plane.woocommerce_stores")) {
+        return { rows: [storeRow({ status: values[3] })] };
+      }
+      if (sql.includes("INSERT INTO control_plane.audit_events")) {
+        return { rows: [{ id: "00000000-0000-4000-8000-000000000075", occurred_at: now }] };
+      }
+      throw new Error("Unexpected SQL in WooCommerce registry test.");
+    },
+    release() {},
+  };
+  return {
+    calls,
+    pool: {
+      connect: async () => client,
+      query: async (sql, values = []) => {
+        calls.push({ sql, values });
+        if (sql.includes("FROM control_plane.woocommerce_stores")) return { rows };
+        throw new Error("Unexpected pool query in WooCommerce registry test.");
+      },
+    },
+  };
+}
+
+describe("PostgreSQL WooCommerce store registry", () => {
+  it("registers a tenant/workspace-scoped store and persists only secret references", async () => {
+    const mock = mockPool();
+    const registry = createPostgresWooCommerceStoreRegistry(mock.pool);
+    const result = await registry.register({
+      tenantId,
+      workspaceId,
+      storeUrl: "https://shop.example.com/wp/",
+      consumerKeyReference: "vault://odei/shop/consumer-key",
+      consumerSecretReference: "vault://odei/shop/consumer-secret",
+      webhookSecretReference: "vault://odei/shop/webhook-secret",
+      actorId,
+    });
+
+    expect(result.storeUrl).toBe("https://shop.example.com/wp");
+    expect(result.status).toBe("active");
+    expect(mock.calls.some((call) => call.sql.includes("INSERT INTO control_plane.woocommerce_stores"))).toBe(true);
+    expect(mock.calls.some((call) => call.sql.includes("INSERT INTO control_plane.audit_events"))).toBe(true);
+    const insert = mock.calls.find((call) => call.sql.includes("INSERT INTO control_plane.woocommerce_stores"));
+    expect(insert.values).toContain("vault://odei/shop/consumer-key");
+    expect(insert.values).not.toContain("ck_live_actual_secret");
+    expect(mock.calls.at(-1).sql).toBe("COMMIT");
+  });
+
+  it("rejects non-HTTPS URLs and credential-bearing URLs before database access", async () => {
+    const mock = mockPool();
+    const registry = createPostgresWooCommerceStoreRegistry(mock.pool);
+    const base = {
+      tenantId,
+      workspaceId,
+      consumerKeyReference: "vault://odei/shop/consumer-key",
+      consumerSecretReference: "vault://odei/shop/consumer-secret",
+      webhookSecretReference: "vault://odei/shop/webhook-secret",
+      actorId,
+    };
+    await expect(registry.register({ ...base, storeUrl: "http://shop.example.com" })).rejects.toThrow(/HTTPS/);
+    await expect(registry.register({ ...base, storeUrl: "https://user:pass@shop.example.com" })).rejects.toThrow(
+      /HTTPS/,
+    );
+    expect(mock.calls).toHaveLength(0);
+  });
+
+  it("filters store listing by exact tenant and workspace with a bounded limit", async () => {
+    const mock = mockPool();
+    const registry = createPostgresWooCommerceStoreRegistry(mock.pool);
+    const listed = await registry.listForWorkspace({ tenantId, workspaceId, limit: 20 });
+    expect(listed).toHaveLength(1);
+    expect(mock.calls[0].values).toEqual([tenantId, workspaceId, 20]);
+    await expect(registry.listForWorkspace({ tenantId, workspaceId, limit: 101 })).rejects.toThrow(/limit/);
+  });
+
+  it("changes store status transactionally and audits the operation", async () => {
+    const mock = mockPool();
+    const registry = createPostgresWooCommerceStoreRegistry(mock.pool);
+    const updated = await registry.setStatus({
+      storeId,
+      tenantId,
+      workspaceId,
+      actorId,
+      status: "suspended",
+    });
+    expect(updated.status).toBe("suspended");
+    expect(mock.calls.some((call) => call.sql.includes("INSERT INTO control_plane.audit_events"))).toBe(true);
+    expect(mock.calls.at(-1).sql).toBe("COMMIT");
+  });
+});
