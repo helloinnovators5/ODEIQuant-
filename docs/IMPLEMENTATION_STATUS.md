@@ -1347,3 +1347,12 @@ This checkpoint records verified deltas and explicit non-completion. It does not
 - **Overall acceptance remains 24 OQ modules In Progress / 0 Verified Built.** The canonical production target remains `https://odeiquant.vercel.app`; authenticated production deployment is not verified. Live-money execution remains gated, and profitable autonomous trading is not demonstrated.
 
 This checkpoint records bounded repository changes and validation evidence, not full module acceptance.
+
+
+## OQ-07 stochastic oscillator checkpoint — 27 December 2026
+
+- **PR #452 merged** as `97bd715f325dea487fe5bd89d461a2ae01854068` after all four exact-head workflows passed (Vite CI, Browser E2E, PostgreSQL control-plane migration tests and CodeQL).
+- Adds the stochastic oscillator primitive with raw %K, smoothed %K and %D, aligned null warm-up values, a neutral 50 convention for zero-width high/low ranges, and strict OHLC/options input validation. Regression tests cover calculation, warm-up, no-look-ahead behavior and unsafe records.
+- **PR #454 open**: integrates the stochastic oscillator through the shared `server/modules/technical-analysis.mjs` entry point and adds an integration test. Its exact-head CI is running; do not merge until all required checks pass and the head SHA remains unchanged.
+- OQ-07 now has SMA, EMA, RSI, MACD, candlestick patterns, ATR, Bollinger Bands and stochastic oscillator foundations. Full indicator parity, volume-based indicators, warm-up consistency across every indicator, strategy-consumer integration, dataset/provider provenance and out-of-sample validation remain incomplete.
+- This is incremental OQ-07 progress only. The global module acceptance remains **24 OQ modules In Progress / 0 Verified Built**; production deployment at `https://odeiquant.vercel.app` and profitable autonomous trading remain unverified.
