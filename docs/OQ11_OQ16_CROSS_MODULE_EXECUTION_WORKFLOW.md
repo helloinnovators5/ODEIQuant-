@@ -6,7 +6,7 @@
 
 1. **OQ-11 — Algorithmic Trading:** validates the strategy version, instrument, side, quantity, price, notional and idempotency key; creates an execution intent.
 2. **OQ-18 — Risk Management:** evaluates explicit account, strategy, kill-switch, exposure, daily-loss, drawdown and market-data-freshness controls. A risk denial creates a rejected simulation order and stops before idempotency reservation or submission.
-3. **OQ-11 — Idempotency boundary:** requires an injected `idempotencyStore.reserve()` contract. The store must atomically scope keys by tenant and workspace and return `created`, `replay` or `conflict`. A replay never creates a second order or fill; a conflicting payload is rejected.
+3. **OQ-11 — Idempotency boundary:** the MongoDB runtime injects the durable idempotency store. Keys are scoped by tenant, workspace and account; the store returns `created`, `replay` or `conflict`. A replay never creates a second order or fill; a conflicting payload is rejected.
 4. **OQ-15 — Order Management:** creates a tenant/workspace-bound synthetic order and advances it through `draft → pending_risk → risk_approved → submitted`. Risk is evaluated again at approval and submission.
 5. **OQ-14 — Paper Trading:** applies the simulated fill to the immutable virtual portfolio using guarded integer minor-unit arithmetic. Insufficient virtual funds or position causes a rejected order and leaves the portfolio unchanged.
 6. **OQ-16 — Broker Gateway boundary:** the paper workflow never calls provider order methods. It explicitly checks that live mode remains denied and reports `liveExecutionAllowed: false`.
@@ -25,9 +25,9 @@ The function returns one of `paper_filled`, `risk_rejected`, `idempotent_replay`
 
 ## Persistence and deployment boundary
 
-The orchestration is now implemented and testable, but the repository does not yet supply the production MongoDB idempotency store or durable paper-portfolio/order repositories. The injected idempotency contract is deliberately explicit: production wiring must provide an atomic, durable, tenant/workspace-scoped implementation before this workflow is exposed to concurrent users or production traffic. The current virtual portfolio remains an immutable caller-provided snapshot.
+The server runtime composes MongoDB-backed account-scoped idempotency, emergency-stop observation, simulated-order persistence and account-wide buy-entry reservations into `executePaperWorkflow`. The account reservation adapter atomically reserves cash, exposure and open-position capacity on a MongoDB replica set. These are durable building blocks, but they do not yet complete the financial lifecycle: the virtual portfolio remains a caller-provided snapshot, the MongoDB portfolio-snapshot adapter is not yet atomically composed with fills, and order/fill/account/ledger reconciliation after crashes remains incomplete.
 
-The function supports integer unit quantities and integer minor-unit prices for this first simulation path. Fractional quantities, multi-currency conversion, exchange-specific precision, partial-fill aggregation and market-impact simulation remain follow-on work.
+The current reservation path supports buy-side entries only. Sell/close reservations, fractional quantities, multi-currency conversion, exchange-specific precision, partial-fill aggregation and market-impact simulation remain follow-on work.
 
 No external provider adapter is called. Live execution remains disabled. The workflow cannot place real orders or settle customer funds.
 
@@ -41,7 +41,7 @@ No external provider adapter is called. Live execution remains disabled. The wor
 - Insufficient virtual cash with unchanged portfolio.
 - Missing idempotency adapter and unsafe notional rejection.
 
-The tests exercise the pure orchestration and an in-memory test adapter; they do not claim durable persistence or live provider integration.
+The workflow tests exercise the orchestration and injected test adapters. Separate MongoDB adapter tests cover durable reservation, idempotency and order persistence contracts. They do not prove a live MongoDB deployment, provider integration, portfolio reconciliation or live execution.
 
 
 ## Autonomous risk gate integration
