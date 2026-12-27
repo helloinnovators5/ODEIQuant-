@@ -236,7 +236,8 @@ export function createPostgresDeveloperApiKeyRepository(pool) {
       const oldId = requireUuid(oldKeyId, "oldKeyId");
       const record = validateRecord(replacement);
       const actorId = requireUuid(auditEvent?.actorId, "actorId");
-      if (record.createdBy !== actorId) throw new TypeError("Replacement creator must match the audit actor.");
+      if (record.createdBy !== actorId)
+        throw new TypeError("Replacement creator must match the audit actor.");
       let client;
       let open = false;
       try {
