@@ -256,6 +256,76 @@ export function createPostgresNoticeBoardStore(pool) {
       }
     },
 
+    async processLifecycleBatch({ now = new Date(), limit = 100 } = {}) {
+      const instant = new Date(now);
+      if (!Number.isFinite(instant.getTime())) throw new TypeError("now must be a valid date.");
+      if (!Number.isSafeInteger(limit) || limit < 1 || limit > 500) {
+        throw new RangeError("limit must be 1 to 500.");
+      }
+      let client;
+      let open = false;
+      try {
+        client = await pool.connect();
+        await client.query("BEGIN");
+        open = true;
+        const result = await client.query(
+          `WITH due AS (
+             SELECT id
+               FROM control_plane.notices
+              WHERE (status = 'scheduled' AND publish_at <= $1)
+                 OR (status = 'published' AND expires_at IS NOT NULL AND expires_at <= $1)
+              ORDER BY COALESCE(publish_at, expires_at), id
+              FOR UPDATE SKIP LOCKED
+              LIMIT $2
+           )
+           UPDATE control_plane.notices AS notice
+              SET status = CASE
+                    WHEN notice.status = 'scheduled' THEN 'published'
+                    ELSE 'expired'
+                  END,
+                  updated_at = $1
+             FROM due
+            WHERE notice.id = due.id
+           RETURNING notice.id, notice.tenant_id, notice.workspace_id, notice.status`,
+          [instant, limit],
+        );
+        const transitions = result.rows.map((row) => ({
+          id: row.id,
+          tenantId: row.tenant_id,
+          workspaceId: row.workspace_id,
+          status: row.status,
+        }));
+        for (const transition of transitions) {
+          await insertPostgresAuditEvent(client, {
+            actorId: null,
+            action: transition.status === "published" ? "notice.scheduled_published" : "notice.expired",
+            targetReference: `notice:${transition.id}`,
+            outcome: "success",
+            metadata: {
+              tenantId: transition.tenantId,
+              workspaceId: transition.workspaceId,
+              source: "lifecycle_worker",
+            },
+          });
+        }
+        await client.query("COMMIT");
+        open = false;
+        const publishedCount = transitions.filter((item) => item.status === "published").length;
+        const expiredCount = transitions.filter((item) => item.status === "expired").length;
+        return Object.freeze({
+          processedCount: transitions.length,
+          publishedCount,
+          expiredCount,
+          transitions: Object.freeze(transitions),
+        });
+      } catch {
+        await rollbackQuietly(client, open);
+        throw new Error("Notice lifecycle batch could not be persisted.");
+      } finally {
+        client?.release();
+      }
+    },
+
     async acknowledge({ noticeId, tenantId, workspaceId, userId, roles = [], now = new Date() } = {}) {
       const id = requiredUuid(noticeId, "noticeId");
       const tenant = requiredScope(tenantId, "tenantId");
