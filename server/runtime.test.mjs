@@ -102,6 +102,8 @@ describe("server runtime wiring", () => {
 
     expect(runtime.sessionBootstrap).toBeDefined();
     expect(runtime.vercelEnvironmentSyncStore).toBeDefined();
+    expect(runtime.noticeBoardStore).toBeDefined();
+    expect(runtime.processNoticeBoardLifecycleOnce).toBeTypeOf("function");
     expect(runtime.processVercelEnvironmentSyncRequest).toBeNull();
     expect(runtime.postSettledSettlementToLedger).toBeNull();
     expect(runtime.reconcileSettledLedgerPostings).toBeNull();

@@ -30,7 +30,11 @@ function noticeRow(overrides = {}) {
   };
 }
 
-function mockPool({ selectedNotice = noticeRow(), insertedReceipt = { acknowledged_at: createdAt } } = {}) {
+function mockPool({
+  selectedNotice = noticeRow(),
+  insertedReceipt = { acknowledged_at: createdAt },
+  lifecycleTransitions = [],
+} = {}) {
   const calls = [];
   let released = false;
   const client = {
@@ -58,6 +62,7 @@ function mockPool({ selectedNotice = noticeRow(), insertedReceipt = { acknowledg
           ],
         };
       }
+      if (sql.includes("WITH due AS")) return { rows: lifecycleTransitions };
       if (sql.includes("UPDATE control_plane.notices")) {
         return { rows: [noticeRow({ status: values[0] === noticeId ? "published" : "archived" })] };
       }
@@ -145,6 +150,46 @@ describe("PostgreSQL Notice Board persistence", () => {
       now: createdAt,
     });
     expect(feed.map((notice) => notice.id)).toEqual([noticeId]);
+  });
+
+  it("publishes due notices and expires notices atomically with audit events", async () => {
+    const mock = mockPool({
+      lifecycleTransitions: [
+        {
+          id: noticeId,
+          tenant_id: tenantId,
+          workspace_id: workspaceId,
+          status: "published",
+        },
+        {
+          id: "00000000-0000-4000-8000-000000000076",
+          tenant_id: tenantId,
+          workspace_id: workspaceId,
+          status: "expired",
+        },
+      ],
+    });
+    const store = createPostgresNoticeBoardStore(mock.pool);
+    const result = await store.processLifecycleBatch({ now: createdAt, limit: 25 });
+
+    expect(result).toMatchObject({
+      processedCount: 2,
+      publishedCount: 1,
+      expiredCount: 1,
+    });
+    expect(mock.calls.some((call) => call.sql.includes("FOR UPDATE SKIP LOCKED"))).toBe(true);
+    expect(
+      mock.calls.filter((call) => call.sql.includes("INSERT INTO control_plane.audit_events")),
+    ).toHaveLength(2);
+    expect(mock.calls.at(-1).sql).toBe("COMMIT");
+    expect(mock.wasReleased()).toBe(true);
+  });
+
+  it("rejects invalid lifecycle worker bounds before opening a transaction", async () => {
+    const mock = mockPool();
+    const store = createPostgresNoticeBoardStore(mock.pool);
+    await expect(store.processLifecycleBatch({ limit: 0 })).rejects.toThrow(/1 to 500/);
+    expect(mock.calls).toHaveLength(0);
   });
 
   it("persists idempotent acknowledgement receipts and audits the first acknowledgement", async () => {

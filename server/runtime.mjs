@@ -434,6 +434,13 @@ export function createServerRuntime({
       : null,
     webhookReplay: mongoRuntimePromise ? mongoRuntimePromise.then((mongo) => mongo.webhookReplay) : null,
     webhookInbox: mongoRuntimePromise ? mongoRuntimePromise.then((mongo) => mongo.webhookInbox) : null,
+    processNoticeBoardLifecycleOnce: noticeBoardStore
+      ? async ({ now, limit } = {}) =>
+          noticeBoardStore.processLifecycleBatch({
+            ...(now === undefined ? {} : { now }),
+            ...(limit === undefined ? {} : { limit }),
+          })
+      : null,
     processWebhookInboxOnce: mongoRuntimePromise
       ? async ({ workerId, leaseId, nowMs } = {}) => {
           const mongo = await mongoRuntimePromise;
