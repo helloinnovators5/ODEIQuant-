@@ -76,6 +76,46 @@ describe("notice board domain", () => {
     expect(canViewNotice({ ...published, status: "draft" }, viewer)).toBe(false);
   });
 
+  it("rejects unsafe audience arrays without invoking accessor properties", () => {
+    const sparse = [];
+    sparse.length = 1;
+    let getterCalled = false;
+    const accessor = [];
+    Object.defineProperty(accessor, "0", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return "admin";
+      },
+    });
+    accessor.length = 1;
+    expect(() => createNoticeDraft({ ...base, audience: { type: "roles", ids: sparse } })).toThrow(/dense/);
+    expect(() => createNoticeDraft({ ...base, audience: { type: "roles", ids: accessor } })).toThrow(/dense/);
+    expect(getterCalled).toBe(false);
+  });
+
+  it("fails closed for unsafe viewer roles and stored audience targets", () => {
+    const notice = {
+      tenantId: "tenant-a",
+      workspaceId: "workspace-a",
+      status: "published",
+      audience: { type: "roles", ids: ["admin"] },
+    };
+    const viewer = {
+      tenantId: "tenant-a",
+      workspaceId: "workspace-a",
+      userId: "u-1",
+      roles: ["admin"],
+    };
+    const unsafeRoles = [];
+    Object.defineProperty(unsafeRoles, "0", { get: () => "admin", enumerable: true });
+    unsafeRoles.length = 1;
+    expect(canViewNotice(notice, { ...viewer, roles: unsafeRoles })).toBe(false);
+    const unsafeIds = [];
+    unsafeIds.length = 1;
+    expect(canViewNotice({ ...notice, audience: { type: "roles", ids: unsafeIds } }, viewer)).toBe(false);
+  });
+
   it("creates scoped acknowledgement records and sorts pinned notices first", () => {
     const receipt = createNoticeAcknowledgement({
       noticeId: "n-1",
