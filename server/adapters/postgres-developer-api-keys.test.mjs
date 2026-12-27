@@ -263,6 +263,77 @@ describe("PostgreSQL Developer Platform API-key repository", () => {
     );
   });
 
+  it("rejects accessor-backed key records and scopes before opening a database connection", async () => {
+    const mock = fakePool();
+    const repository = createPostgresDeveloperApiKeyRepository(mock.pool);
+    let getterCalled = false;
+    const unsafe = {
+      prefix: "odq_sandbox_abc123def456",
+      tokenHash: Buffer.alloc(32),
+      environment: "sandbox",
+      tenantId: "tenant-a",
+      workspaceId: "workspace-a",
+      scopes: ["notices:read"],
+      createdBy: adminId,
+      createdAt: now,
+      expiresAt: null,
+    };
+    Object.defineProperty(unsafe, "createdBy", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return adminId;
+      },
+    });
+    expect(() => repository.create(unsafe)).toThrow(/own data properties/);
+    expect(getterCalled).toBe(false);
+    expect(mock.calls).toHaveLength(0);
+
+    const accessorScopes = [];
+    Object.defineProperty(accessorScopes, "0", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return "notices:read";
+      },
+    });
+    accessorScopes.length = 1;
+    const safeRecord = { ...unsafe };
+    delete safeRecord.createdBy;
+    Object.defineProperty(safeRecord, "createdBy", { value: adminId, enumerable: true });
+    safeRecord.scopes = accessorScopes;
+    expect(() => repository.create(safeRecord)).toThrow(/dense own data properties/);
+    expect(getterCalled).toBe(false);
+    expect(mock.calls).toHaveLength(0);
+  });
+
+  it("rejects inherited listing and accessor-backed lifecycle options before database access", async () => {
+    const mock = fakePool();
+    const repository = createPostgresDeveloperApiKeyRepository(mock.pool);
+    const inherited = Object.assign(Object.create({ tenantId: "tenant-a" }), {
+      workspaceId: "workspace-a",
+    });
+    await expect(repository.listForWorkspace(inherited)).rejects.toThrow(/plain data record/);
+    expect(mock.calls).toHaveLength(0);
+
+    let getterCalled = false;
+    const unsafe = {
+      keyId: "00000000-0000-4000-8000-000000000075",
+      revokedAt: now,
+      auditEvent: { actorId: adminId },
+    };
+    Object.defineProperty(unsafe, "revokedAt", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return now;
+      },
+    });
+    await expect(repository.revoke(unsafe)).rejects.toThrow(/own data properties/);
+    expect(getterCalled).toBe(false);
+    expect(mock.calls).toHaveLength(0);
+  });
+
   it("rolls back issuance if its audit event cannot be persisted", async () => {
     const mock = fakePool({ failAudit: true });
     const service = createDeveloperApiKeyService({
