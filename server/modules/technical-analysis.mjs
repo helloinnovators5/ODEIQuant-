@@ -439,4 +439,78 @@ export function onBalanceVolume(candles) {
   return Object.freeze(result);
 }
 
+/**
+ * Money Flow Index (MFI). The first value is available after a complete
+ * period of typical-price comparisons; earlier positions remain null.
+ * Zero-flow windows are neutral (50), while one-sided windows resolve to
+ * the corresponding extreme (100 for positive, 0 for negative flow).
+ */
+export function moneyFlowIndex(candles, period = 14) {
+  const normalized = validateOhlcSeries(candles);
+  validatePeriod(period);
+  if (period >= normalized.length) {
+    throw new RangeError("MFI period must be smaller than the candle series length.");
+  }
+  if (normalized.some((candle) => !Object.hasOwn(candle, "volume"))) {
+    throw new TypeError("Every candle must include a finite non-negative volume.");
+  }
+
+  const typicalPrices = normalized.map((candle, index) => {
+    const typicalPrice = candle.high / 3 + candle.low / 3 + candle.close / 3;
+    if (!Number.isFinite(typicalPrice) || typicalPrice <= 0) {
+      throw new RangeError(`candles[${index}] typical price exceeds the finite numeric range.`);
+    }
+    const rawMoneyFlow = typicalPrice * candle.volume;
+    if (!Number.isFinite(rawMoneyFlow)) {
+      throw new RangeError(`candles[${index}] raw money flow exceeds the finite numeric range.`);
+    }
+    return Object.freeze({ typicalPrice, rawMoneyFlow });
+  });
+
+  const positiveFlows = Array(normalized.length).fill(0);
+  const negativeFlows = Array(normalized.length).fill(0);
+  for (let index = 1; index < normalized.length; index += 1) {
+    if (typicalPrices[index].typicalPrice > typicalPrices[index - 1].typicalPrice) {
+      positiveFlows[index] = typicalPrices[index].rawMoneyFlow;
+    } else if (typicalPrices[index].typicalPrice < typicalPrices[index - 1].typicalPrice) {
+      negativeFlows[index] = typicalPrices[index].rawMoneyFlow;
+    }
+  }
+
+  const result = Array(normalized.length).fill(null);
+  let positiveWindow = 0;
+  let negativeWindow = 0;
+  for (let index = 1; index <= period; index += 1) {
+    positiveWindow += positiveFlows[index];
+    negativeWindow += negativeFlows[index];
+  }
+  if (!Number.isFinite(positiveWindow) || !Number.isFinite(negativeWindow)) {
+    throw new RangeError("MFI rolling money flow exceeds the finite numeric range.");
+  }
+
+  const calculateMfi = () => {
+    if (positiveWindow === 0 && negativeWindow === 0) return 50;
+    if (negativeWindow === 0) return 100;
+    if (positiveWindow === 0) return 0;
+    const ratio = positiveWindow / negativeWindow;
+    return 100 - 100 / (1 + ratio);
+  };
+
+  result[period] = calculateMfi();
+  for (let index = period + 1; index < normalized.length; index += 1) {
+    positiveWindow += positiveFlows[index] - positiveFlows[index - period];
+    negativeWindow += negativeFlows[index] - negativeFlows[index - period];
+    if (
+      !Number.isFinite(positiveWindow) ||
+      !Number.isFinite(negativeWindow) ||
+      positiveWindow < 0 ||
+      negativeWindow < 0
+    ) {
+      throw new RangeError("MFI rolling money flow exceeds the finite numeric range.");
+    }
+    result[index] = calculateMfi();
+  }
+  return Object.freeze(result);
+}
+
 export { stochasticOscillator } from "./stochastic-oscillator.mjs";
