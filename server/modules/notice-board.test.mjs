@@ -49,18 +49,10 @@ describe("notice board domain", () => {
       publishAt: "2027-01-01T00:00:00Z",
       expiresAt: "2027-02-01T00:00:00Z",
     };
-    expect(resolveNoticeStatus(notice, "2026-12-31T23:59:59Z")).toBe(
-      "scheduled",
-    );
-    expect(resolveNoticeStatus(notice, "2027-01-01T00:00:00Z")).toBe(
-      "published",
-    );
-    expect(resolveNoticeStatus(notice, "2027-02-01T00:00:00Z")).toBe(
-      "expired",
-    );
-    expect(resolveNoticeStatus({ status: "archived" }, Date.now())).toBe(
-      "archived",
-    );
+    expect(resolveNoticeStatus(notice, "2026-12-31T23:59:59Z")).toBe("scheduled");
+    expect(resolveNoticeStatus(notice, "2027-01-01T00:00:00Z")).toBe("published");
+    expect(resolveNoticeStatus(notice, "2027-02-01T00:00:00Z")).toBe("expired");
+    expect(resolveNoticeStatus({ status: "archived" }, Date.now())).toBe("archived");
   });
 
   it("enforces tenant/workspace and audience boundaries", () => {
@@ -81,15 +73,9 @@ describe("notice board domain", () => {
       expiresAt: null,
     };
     expect(canViewNotice(published, viewer)).toBe(true);
-    expect(canViewNotice(published, { ...viewer, roles: ["viewer"] })).toBe(
-      false,
-    );
-    expect(canViewNotice(published, { ...viewer, tenantId: "tenant-b" })).toBe(
-      false,
-    );
-    expect(canViewNotice({ ...published, status: "draft" }, viewer)).toBe(
-      false,
-    );
+    expect(canViewNotice(published, { ...viewer, roles: ["viewer"] })).toBe(false);
+    expect(canViewNotice(published, { ...viewer, tenantId: "tenant-b" })).toBe(false);
+    expect(canViewNotice({ ...published, status: "draft" }, viewer)).toBe(false);
   });
 
   it("creates scoped acknowledgement records and sorts pinned notices first", () => {
