@@ -250,9 +250,9 @@ describe("PostgreSQL Notice Board persistence", () => {
   it("creates recipient inbox notifications atomically when an administrator publishes a notice", async () => {
     const mock = mockPool();
     const store = createPostgresNoticeBoardStore(mock.pool);
-    await expect(
-      store.publish({ noticeId, tenantId, workspaceId, actorId: adminId }),
-    ).resolves.toMatchObject({ published: true });
+    await expect(store.publish({ noticeId, tenantId, workspaceId, actorId: adminId })).resolves.toMatchObject({
+      published: true,
+    });
     const enqueue = mock.calls.find((call) =>
       call.sql.includes("INSERT INTO control_plane.notice_user_notifications"),
     );
@@ -281,9 +281,7 @@ describe("PostgreSQL Notice Board persistence", () => {
       ],
     });
     const store = createPostgresNoticeBoardStore(mock.pool);
-    await expect(
-      store.getNotificationInbox({ tenantId, workspaceId, userId, limit: 20 }),
-    ).resolves.toEqual([
+    await expect(store.getNotificationInbox({ tenantId, workspaceId, userId, limit: 20 })).resolves.toEqual([
       {
         id: "00000000-0000-4000-8000-000000000075",
         noticeId,
@@ -307,9 +305,9 @@ describe("PostgreSQL Notice Board persistence", () => {
   it("rejects invalid inbox limits before querying", async () => {
     const mock = mockPool();
     const store = createPostgresNoticeBoardStore(mock.pool);
-    await expect(
-      store.getNotificationInbox({ tenantId, workspaceId, userId, limit: 101 }),
-    ).rejects.toThrow(/1 to 100/);
+    await expect(store.getNotificationInbox({ tenantId, workspaceId, userId, limit: 101 })).rejects.toThrow(
+      /1 to 100/,
+    );
     expect(mock.calls).toHaveLength(0);
   });
 
