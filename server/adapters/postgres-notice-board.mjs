@@ -399,8 +399,12 @@ export function createPostgresNoticeBoardStore(pool) {
           found: true,
           requiresAcknowledgement: selected.rows[0].requires_acknowledgement === true,
           acknowledgedCount,
-          firstAcknowledgedAt: row.first_acknowledged_at ? new Date(row.first_acknowledged_at).toISOString() : null,
-          lastAcknowledgedAt: row.last_acknowledged_at ? new Date(row.last_acknowledged_at).toISOString() : null,
+          firstAcknowledgedAt: row.first_acknowledged_at
+            ? new Date(row.first_acknowledged_at).toISOString()
+            : null,
+          lastAcknowledgedAt: row.last_acknowledged_at
+            ? new Date(row.last_acknowledged_at).toISOString()
+            : null,
         });
       } catch {
         await rollbackQuietly(client, open);
