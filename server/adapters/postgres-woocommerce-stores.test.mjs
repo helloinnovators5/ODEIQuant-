@@ -32,7 +32,17 @@ function mockPool({ rows = [storeRow()] } = {}) {
       if (["BEGIN", "COMMIT", "ROLLBACK"].includes(sql)) return { rows: [] };
       if (sql.includes("FROM control_plane.admin_users")) return { rows: [{ id: actorId }] };
       if (sql.includes("INSERT INTO control_plane.woocommerce_stores")) {
-        return { rows: [storeRow({ id: values[0], store_url: values[3], consumer_key_reference: values[4], consumer_secret_reference: values[5], webhook_secret_reference: values[6] })] };
+        return {
+          rows: [
+            storeRow({
+              id: values[0],
+              store_url: values[3],
+              consumer_key_reference: values[4],
+              consumer_secret_reference: values[5],
+              webhook_secret_reference: values[6],
+            }),
+          ],
+        };
       }
       if (sql.includes("UPDATE control_plane.woocommerce_stores")) {
         return { rows: [storeRow({ status: values[3] })] };
@@ -73,9 +83,13 @@ describe("PostgreSQL WooCommerce store registry", () => {
 
     expect(result.storeUrl).toBe("https://shop.example.com/wp");
     expect(result.status).toBe("active");
-    expect(mock.calls.some((call) => call.sql.includes("INSERT INTO control_plane.woocommerce_stores"))).toBe(true);
+    expect(mock.calls.some((call) => call.sql.includes("INSERT INTO control_plane.woocommerce_stores"))).toBe(
+      true,
+    );
     expect(mock.calls.some((call) => call.sql.includes("INSERT INTO control_plane.audit_events"))).toBe(true);
-    const insert = mock.calls.find((call) => call.sql.includes("INSERT INTO control_plane.woocommerce_stores"));
+    const insert = mock.calls.find((call) =>
+      call.sql.includes("INSERT INTO control_plane.woocommerce_stores"),
+    );
     expect(insert.values).toContain("vault://odei/shop/consumer-key");
     expect(insert.values).not.toContain("ck_live_actual_secret");
     expect(mock.calls.at(-1).sql).toBe("COMMIT");
@@ -92,10 +106,12 @@ describe("PostgreSQL WooCommerce store registry", () => {
       webhookSecretReference: "vault://odei/shop/webhook-secret",
       actorId,
     };
-    await expect(registry.register({ ...base, storeUrl: "http://shop.example.com" })).rejects.toThrow(/HTTPS/);
-    await expect(registry.register({ ...base, storeUrl: "https://user:pass@shop.example.com" })).rejects.toThrow(
+    await expect(registry.register({ ...base, storeUrl: "http://shop.example.com" })).rejects.toThrow(
       /HTTPS/,
     );
+    await expect(
+      registry.register({ ...base, storeUrl: "https://user:pass@shop.example.com" }),
+    ).rejects.toThrow(/HTTPS/);
     expect(mock.calls).toHaveLength(0);
   });
 
