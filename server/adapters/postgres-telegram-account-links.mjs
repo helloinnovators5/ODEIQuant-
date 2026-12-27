@@ -166,16 +166,25 @@ export function createPostgresTelegramAccountLinkStore(pool) {
       const consumedAtMs = requiredTimestamp(options.consumedAtMs, "consumedAtMs");
       try {
         const result = await pool.query(
-          `UPDATE control_plane.telegram_account_link_challenges
+          `UPDATE control_plane.telegram_account_link_challenges AS challenge
               SET telegram_user_id = $2,
                   telegram_username = $3,
                   consumed_at = to_timestamp($4 / 1000.0),
                   linked_at = to_timestamp($4 / 1000.0)
-            WHERE token_digest = $1
-              AND consumed_at IS NULL
-              AND revoked_at IS NULL
-              AND expires_at > to_timestamp($4 / 1000.0)
-            RETURNING id, tenant_id, workspace_id, admin_user_id, telegram_user_id, telegram_username, linked_at`,
+             FROM control_plane.tenant_workspace_memberships AS membership
+             JOIN control_plane.admin_users AS member
+               ON member.id = membership.admin_user_id
+              AND member.active = TRUE
+            WHERE challenge.token_digest = $1
+              AND challenge.admin_user_id = membership.admin_user_id
+              AND challenge.tenant_id = membership.tenant_id::text
+              AND challenge.workspace_id = membership.workspace_id::text
+              AND membership.state = 'active'
+              AND challenge.consumed_at IS NULL
+              AND challenge.revoked_at IS NULL
+              AND challenge.expires_at > to_timestamp($4 / 1000.0)
+            RETURNING challenge.id, challenge.tenant_id, challenge.workspace_id, challenge.admin_user_id,
+                      challenge.telegram_user_id, challenge.telegram_username, challenge.linked_at`,
           [options.tokenDigest, telegramUserId, telegramUsername, consumedAtMs],
         );
         const row = result.rows[0];
