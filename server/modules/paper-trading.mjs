@@ -203,8 +203,7 @@ export function valueVirtualPortfolio({ portfolio, pricesMinor } = {}) {
     !pricesMinor ||
     typeof pricesMinor !== "object" ||
     Array.isArray(pricesMinor) ||
-    (Object.getPrototypeOf(pricesMinor) !== Object.prototype &&
-      Object.getPrototypeOf(pricesMinor) !== null)
+    (Object.getPrototypeOf(pricesMinor) !== Object.prototype && Object.getPrototypeOf(pricesMinor) !== null)
   ) {
     throw new TypeError("A plain price table is required.");
   }
