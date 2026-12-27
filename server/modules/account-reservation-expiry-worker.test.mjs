@@ -47,6 +47,52 @@ describe("paper account reservation expiry worker", () => {
     await expect(worker.runOnce()).resolves.toEqual({ status: "completed", processedCount: 0, counts: {} });
   });
 
+  it("rejects sparse batches without silently undercounting results", async () => {
+    const sparse = [];
+    sparse.length = 1;
+    const worker = createAccountReservationExpiryWorker({ expireDue: vi.fn().mockResolvedValue(sparse) });
+    await expect(worker.runOnce()).rejects.toThrow(/sparse|accessor-backed/);
+  });
+
+  it("rejects accessor-backed batch entries without invoking getters", async () => {
+    let invoked = false;
+    const item = {};
+    Object.defineProperty(item, "status", {
+      enumerable: true,
+      get() {
+        invoked = true;
+        return "expired";
+      },
+    });
+    const worker = createAccountReservationExpiryWorker({
+      expireDue: vi.fn().mockResolvedValue([item]),
+    });
+    await expect(worker.runOnce()).rejects.toThrow(/status/);
+    expect(invoked).toBe(false);
+  });
+
+  it("rejects custom properties and accessor-backed array indices", async () => {
+    const custom = [{ status: "expired" }];
+    custom.extra = "unexpected";
+    const customWorker = createAccountReservationExpiryWorker({
+      expireDue: vi.fn().mockResolvedValue(custom),
+    });
+    await expect(customWorker.runOnce()).rejects.toThrow(/batch shape/);
+
+    const accessor = [];
+    Object.defineProperty(accessor, "0", {
+      enumerable: true,
+      get() {
+        throw new Error("must not execute");
+      },
+    });
+    accessor.length = 1;
+    const accessorWorker = createAccountReservationExpiryWorker({
+      expireDue: vi.fn().mockResolvedValue(accessor),
+    });
+    await expect(accessorWorker.runOnce()).rejects.toThrow(/accessor-backed/);
+  });
+
   it("validates dependencies, batch bounds and clock output", async () => {
     expect(() => createAccountReservationExpiryWorker()).toThrow(/expireDue/);
     expect(() => createAccountReservationExpiryWorker({ expireDue: vi.fn(), limit: 501 })).toThrow(/limit/);
