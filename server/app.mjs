@@ -3,7 +3,6 @@ import { randomUUID, timingSafeEqual } from "node:crypto";
 import { getModuleReport, listModuleReports, summarizeModuleReports } from "./modules/reports.mjs";
 import { runWorkbench } from "./workbench.mjs";
 import { requireCoreRequestContext } from "./modules/core-context.mjs";
-import { requireCoreRequestContext } from "./modules/core-context.mjs";
 
 const MODULE_STATUSES = new Set(["Not started", "In progress", "Blocked", "In review", "Verified built"]);
 const SERVICE_HEALTH = new Set(["unknown", "healthy", "degraded", "unhealthy"]);
