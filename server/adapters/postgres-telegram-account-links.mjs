@@ -181,10 +181,15 @@ export function createPostgresTelegramAccountLinkStore(pool) {
       }
     },
 
-    async getLinkedAccount({ tenantId, workspaceId, adminUserId } = {}) {
-      const tenant = requiredUuid(tenantId, "tenantId");
-      const workspace = requiredUuid(workspaceId, "workspaceId");
-      const admin = requiredUuid(adminUserId, "adminUserId");
+    async getLinkedAccount(input = {}) {
+      const options = readOwnDataRecord(
+        input,
+        "Telegram linked-account lookup options",
+        new Set(["tenantId", "workspaceId", "adminUserId"]),
+      );
+      const tenant = requiredUuid(options.tenantId, "tenantId");
+      const workspace = requiredUuid(options.workspaceId, "workspaceId");
+      const admin = requiredUuid(options.adminUserId, "adminUserId");
       const result = await pool.query(
         `SELECT id, telegram_user_id, telegram_username, linked_at
            FROM control_plane.telegram_account_link_challenges
@@ -209,11 +214,16 @@ export function createPostgresTelegramAccountLinkStore(pool) {
         : Object.freeze({ linked: false });
     },
 
-    async unlinkAccount({ tenantId, workspaceId, adminUserId, nowMs } = {}) {
-      const tenant = requiredUuid(tenantId, "tenantId");
-      const workspace = requiredUuid(workspaceId, "workspaceId");
-      const admin = requiredUuid(adminUserId, "adminUserId");
-      const now = requiredTimestamp(nowMs, "nowMs");
+    async unlinkAccount(input = {}) {
+      const options = readOwnDataRecord(
+        input,
+        "Telegram account unlink options",
+        new Set(["tenantId", "workspaceId", "adminUserId", "nowMs"]),
+      );
+      const tenant = requiredUuid(options.tenantId, "tenantId");
+      const workspace = requiredUuid(options.workspaceId, "workspaceId");
+      const admin = requiredUuid(options.adminUserId, "adminUserId");
+      const now = requiredTimestamp(options.nowMs, "nowMs");
       const result = await pool.query(
         `UPDATE control_plane.telegram_account_link_challenges
             SET revoked_at = COALESCE(revoked_at, to_timestamp($4 / 1000.0))
