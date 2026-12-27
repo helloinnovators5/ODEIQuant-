@@ -173,4 +173,28 @@ describe("OQ-18 autonomous emergency risk gate", () => {
       /cannot exceed three/,
     );
   });
+
+  it("rejects unknown risk-proposal, autonomous-policy and latch fields", () => {
+    expect(() => evaluateRiskProposal({ ...base, bypassKillSwitch: true })).toThrow(/unsupported fields/);
+    expect(() =>
+      evaluateAutonomousRiskGate({
+        ...autonomous,
+        policy: { maxDrawdown: 0.1, bypassDailyLoss: true },
+      }),
+    ).toThrow(/unsupported fields/);
+    expect(() => evaluateAutonomousRiskGate({ ...autonomous, bypassPositionLimit: true })).toThrow(
+      /unsupported fields/,
+    );
+
+    const latch = createEmergencyStopLatch();
+    expect(() => latch.observe({ drawdown: 0, dailyLossFraction: 0, reset: true })).toThrow(
+      /unsupported fields/,
+    );
+    expect(() =>
+      latch.restart({ manualConfirmation: true, drawdown: 0, dailyLossFraction: 0, force: true }),
+    ).toThrow(/unsupported fields/);
+    expect(() => createEmergencyStopLatch({ maxDrawdown: 0.1, bypassLimits: true })).toThrow(
+      /unsupported fields/,
+    );
+  });
 });

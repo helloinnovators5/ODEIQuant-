@@ -21,6 +21,15 @@ function assertPlainDataRecord(value, label) {
     throw new TypeError(`${label} must be a safe plain data object.`);
   }
 }
+
+function assertOnlyKeys(value, allowed, label) {
+  assertPlainDataRecord(value, label);
+  const unsupported = Reflect.ownKeys(value).filter((key) => !allowed.includes(key));
+  if (unsupported.length > 0) {
+    throw new TypeError(`${label} contains unsupported fields: ${unsupported.join(", ")}.`);
+  }
+}
+
 function finite(value, label) {
   if (typeof value !== "number" || !Number.isFinite(value))
     throw new TypeError(`${label} must be a finite number.`);
@@ -28,7 +37,25 @@ function finite(value, label) {
 }
 /** Evaluate a proposal against independent, explicit risk limits. */
 export function evaluateRiskProposal(input) {
-  assertPlainDataRecord(input, "Risk proposal");
+  assertOnlyKeys(
+    input,
+    [
+      "policyVersion",
+      "accountEnabled",
+      "strategyEnabled",
+      "killSwitchActive",
+      "currentExposure",
+      "proposedExposure",
+      "maxAbsoluteExposure",
+      "dailyLoss",
+      "maxDailyLoss",
+      "drawdown",
+      "maxDrawdown",
+      "marketDataAgeMs",
+      "maxMarketDataAgeMs",
+    ],
+    "Risk proposal",
+  );
   const policyVersion = input.policyVersion;
   if (typeof policyVersion !== "string" || !POLICY_VERSION.test(policyVersion))
     throw new TypeError("A valid risk policy version is required.");
@@ -77,7 +104,31 @@ export function evaluateRiskProposal(input) {
 }
 /** Strict OQ-18 gate: <=15% drawdown, <=3% daily loss, <=3 positions and a stop on entries. */
 export function evaluateAutonomousRiskGate(input) {
-  assertPlainDataRecord(input, "Autonomous risk proposal");
+  assertOnlyKeys(
+    input,
+    [
+      "policyVersion",
+      "accountEnabled",
+      "strategyEnabled",
+      "killSwitchActive",
+      "currentExposure",
+      "proposedExposure",
+      "maxAbsoluteExposure",
+      "dailyLoss",
+      "maxDailyLoss",
+      "drawdown",
+      "maxDrawdown",
+      "marketDataAgeMs",
+      "maxMarketDataAgeMs",
+      "dailyLossFraction",
+      "openPositions",
+      "maxOpenPositions",
+      "stopAttached",
+      "emergencyStopLatched",
+      "policy",
+    ],
+    "Autonomous risk proposal",
+  );
   const dailyLossFraction = finite(input.dailyLossFraction, "dailyLossFraction");
   const openPositions = input.openPositions;
   const maxOpenPositions = input.maxOpenPositions ?? 3;
@@ -96,7 +147,7 @@ export function evaluateAutonomousRiskGate(input) {
   if (dailyLossFraction < 0 || dailyLossFraction > 1)
     throw new RangeError("dailyLossFraction must be between zero and one.");
   const policy = input.policy ?? {};
-  assertPlainDataRecord(policy, "Autonomous risk policy");
+  assertOnlyKeys(policy, ["maxDailyLossFraction", "maxDrawdown"], "Autonomous risk policy");
   const maxDailyLossFraction = policy.maxDailyLossFraction ?? 0.03;
   const maxDrawdown = policy.maxDrawdown ?? 0.15;
   finite(maxDailyLossFraction, "policy.maxDailyLossFraction");
@@ -104,7 +155,21 @@ export function evaluateAutonomousRiskGate(input) {
   if (maxDailyLossFraction <= 0 || maxDailyLossFraction > 0.03 || maxDrawdown <= 0 || maxDrawdown > 0.15) {
     throw new RangeError("Autonomous risk limits may not exceed 3% daily loss or 15% drawdown.");
   }
-  const base = evaluateRiskProposal({ ...input, maxDrawdown });
+  const base = evaluateRiskProposal({
+    policyVersion: input.policyVersion,
+    accountEnabled: input.accountEnabled,
+    strategyEnabled: input.strategyEnabled,
+    killSwitchActive: input.killSwitchActive,
+    currentExposure: input.currentExposure,
+    proposedExposure: input.proposedExposure,
+    maxAbsoluteExposure: input.maxAbsoluteExposure,
+    dailyLoss: input.dailyLoss,
+    maxDailyLoss: input.maxDailyLoss,
+    drawdown: input.drawdown,
+    maxDrawdown,
+    marketDataAgeMs: input.marketDataAgeMs,
+    maxMarketDataAgeMs: input.maxMarketDataAgeMs,
+  });
   const reasons = [...base.reasons];
   if (dailyLossFraction >= maxDailyLossFraction) reasons.push("autonomous_daily_loss_limit");
   if (openPositions >= maxOpenPositions && Math.abs(input.proposedExposure) > Math.abs(input.currentExposure))
@@ -128,7 +193,7 @@ export function evaluateAutonomousRiskGate(input) {
 }
 /** In-memory latch for tests/paper only; production requires durable transactional state. */
 export function createEmergencyStopLatch(options = {}) {
-  assertPlainDataRecord(options, "Emergency-stop options");
+  assertOnlyKeys(options, ["maxDrawdown", "maxDailyLossFraction"], "Emergency-stop options");
   const { maxDrawdown = 0.15, maxDailyLossFraction = 0.03 } = options;
   if (
     !Number.isFinite(maxDrawdown) ||
@@ -144,7 +209,7 @@ export function createEmergencyStopLatch(options = {}) {
   let reason = null;
   return Object.freeze({
     observe(input = {}) {
-      assertPlainDataRecord(input, "Emergency-stop observation");
+      assertOnlyKeys(input, ["drawdown", "dailyLossFraction"], "Emergency-stop observation");
       const { drawdown, dailyLossFraction } = input;
       finite(drawdown, "drawdown");
       finite(dailyLossFraction, "dailyLossFraction");
@@ -161,7 +226,11 @@ export function createEmergencyStopLatch(options = {}) {
       return Object.freeze({ latched, reason });
     },
     restart(input = {}) {
-      assertPlainDataRecord(input, "Emergency-stop restart");
+      assertOnlyKeys(
+        input,
+        ["manualConfirmation", "drawdown", "dailyLossFraction"],
+        "Emergency-stop restart",
+      );
       const { manualConfirmation, drawdown, dailyLossFraction } = input;
       if (manualConfirmation !== true)
         return Object.freeze({ restarted: false, reason: "manual_confirmation_required" });
