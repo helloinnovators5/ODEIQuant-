@@ -135,6 +135,8 @@ describe("PostgreSQL Telegram account-link store", () => {
     ).resolves.toMatchObject({ linked: true, adminUserId, telegramUserId: "123456789" });
     expect(mock.calls[0].sql).toContain("consumed_at IS NULL");
     expect(mock.calls[0].sql).toContain("expires_at > to_timestamp");
+    expect(mock.calls[0].sql).toContain("membership.state = 'active'");
+    expect(mock.calls[0].sql).toContain("member.active = TRUE");
   });
 
   it("returns a generic invalid/expired/used result and handles duplicate links safely", async () => {
