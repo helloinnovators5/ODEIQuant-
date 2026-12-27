@@ -180,3 +180,53 @@ export function createWebhookReplayGuard({ maxEntries = 10_000, ttlMs = 900_000 
     },
   });
 }
+
+
+/**
+ * Evaluate a fixed-window API quota without mutating state. The caller must
+ * persist and atomically increment usage in a shared store; this helper only
+ * provides deterministic boundary and decision semantics.
+ */
+export function evaluateApiQuota({
+  used,
+  limit,
+  windowStartMs,
+  windowDurationMs,
+  nowMs = Date.now(),
+} = {}) {
+  if (!Number.isSafeInteger(used) || used < 0) {
+    throw new RangeError("used must be a non-negative safe integer.");
+  }
+  if (!Number.isSafeInteger(limit) || limit < 1) {
+    throw new RangeError("limit must be a positive safe integer.");
+  }
+  if (!Number.isSafeInteger(windowStartMs) || windowStartMs < 0) {
+    throw new RangeError("windowStartMs must be a non-negative safe integer.");
+  }
+  if (!Number.isSafeInteger(windowDurationMs) || windowDurationMs < 1) {
+    throw new RangeError("windowDurationMs must be a positive safe integer.");
+  }
+  if (!Number.isSafeInteger(nowMs) || nowMs < windowStartMs) {
+    throw new RangeError("nowMs must be a safe integer at or after windowStartMs.");
+  }
+
+  const elapsedWindows = Math.floor((nowMs - windowStartMs) / windowDurationMs);
+  const currentWindowStartMs = windowStartMs + elapsedWindows * windowDurationMs;
+  const resetAtMs = currentWindowStartMs + windowDurationMs;
+  if (!Number.isSafeInteger(currentWindowStartMs) || !Number.isSafeInteger(resetAtMs)) {
+    throw new RangeError("Quota window arithmetic exceeds the safe timestamp range.");
+  }
+  const effectiveUsed = elapsedWindows === 0 ? used : 0;
+  const remaining = Math.max(0, limit - effectiveUsed);
+  const allowed = effectiveUsed < limit;
+
+  return Object.freeze({
+    allowed,
+    used: effectiveUsed,
+    limit,
+    remaining,
+    windowStartMs: currentWindowStartMs,
+    resetAtMs,
+    retryAfterMs: allowed ? 0 : resetAtMs - nowMs,
+  });
+}
