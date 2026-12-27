@@ -371,6 +371,7 @@ describe("server runtime wiring", () => {
             if (!collections.has(collectionName)) {
               collections.set(collectionName, {
                 createIndex: async () => "index-created",
+                updateMany: async () => ({ modifiedCount: 0 }),
                 updateOne: async () => ({}),
                 findOne: async () => null,
                 findOneAndUpdate: async () => ({ value: null }),

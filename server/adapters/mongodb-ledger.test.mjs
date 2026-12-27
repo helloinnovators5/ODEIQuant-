@@ -21,9 +21,20 @@ function fakeCollection() {
   return {
     records,
     createIndex: vi.fn(async (keys, options) => ({ keys, options })),
+    updateMany: vi.fn(async (filter, update) => ({ filter, update, modifiedCount: 0 })),
     insertOne: vi.fn(async (document) => {
       const key = keyOf(document);
-      if (records.has(key)) {
+      if (
+        records.has(key) ||
+        (document.reversal === true &&
+          [...records.values()].some(
+            (record) =>
+              record.tenantId === document.tenantId &&
+              record.workspaceId === document.workspaceId &&
+              record.reversal === true &&
+              record.reversesEntryId === document.reversesEntryId,
+          ))
+      ) {
         const error = new Error("duplicate key");
         error.code = 11000;
         throw error;
@@ -31,7 +42,20 @@ function fakeCollection() {
       records.set(key, structuredClone(document));
       return { acknowledged: true };
     }),
-    findOne: vi.fn(async (scope) => records.get(keyOf(scope)) ?? null),
+    findOne: vi.fn(async (scope) => {
+      if (scope.reversesEntryId !== undefined) {
+        return (
+          [...records.values()].find(
+            (record) =>
+              record.tenantId === scope.tenantId &&
+              record.workspaceId === scope.workspaceId &&
+              record.reversal === true &&
+              record.reversesEntryId === scope.reversesEntryId,
+          ) ?? null
+        );
+      }
+      return records.get(keyOf(scope)) ?? null;
+    }),
     find: vi.fn((scope) => {
       let limit = 250;
       return {
@@ -63,6 +87,14 @@ describe("MongoDB append-only quant ledger", () => {
   it("creates scoped uniqueness and chronological listing indexes", async () => {
     const collection = fakeCollection();
     await createMongoLedgerStore({ collection }).ensureIndexes();
+    expect(collection.updateMany).toHaveBeenCalledWith({ "entry.reversal": true, reversal: { $ne: true } }, [
+      {
+        $set: {
+          reversal: true,
+          reversesEntryId: "$entry.reversesEntryId",
+        },
+      },
+    ]);
     expect(collection.createIndex).toHaveBeenNthCalledWith(
       1,
       { tenantId: 1, workspaceId: 1, entryId: 1 },
@@ -72,6 +104,15 @@ describe("MongoDB append-only quant ledger", () => {
       2,
       { tenantId: 1, workspaceId: 1, postedAt: 1, entryId: 1 },
       { name: "ix_ledger_scope_posted_entry" },
+    );
+    expect(collection.createIndex).toHaveBeenNthCalledWith(
+      3,
+      { tenantId: 1, workspaceId: 1, reversesEntryId: 1 },
+      {
+        unique: true,
+        name: "uq_ledger_single_reversal_per_entry",
+        partialFilterExpression: { reversal: true },
+      },
     );
   });
 
@@ -144,6 +185,12 @@ describe("MongoDB append-only quant ledger", () => {
       ],
     };
     expect((await store.create({ ...ids, entry: reversal })).entry.reversal).toBe(true);
+    expect((await store.create({ ...ids, entry: reversal })).status).toBe("replay");
+    const secondReversal = {
+      ...reversal,
+      entryId: "je-2026-12-21-004",
+    };
+    expect((await store.create({ ...ids, entry: secondReversal })).status).toBe("conflict");
     await expect(
       store.create({
         ...ids,

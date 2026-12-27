@@ -102,16 +102,28 @@ export function createMongoLedgerStore({ collection } = {}) {
   if (
     !collection ||
     typeof collection.createIndex !== "function" ||
+    typeof collection.updateMany !== "function" ||
     typeof collection.insertOne !== "function" ||
     typeof collection.findOne !== "function" ||
     typeof collection.find !== "function"
   ) {
     throw new TypeError(
-      "A MongoDB collection implementing createIndex, insertOne, findOne and find is required.",
+      "A MongoDB collection implementing createIndex, updateMany, insertOne, findOne and find is required.",
     );
   }
 
   async function ensureIndexes() {
+    // Backfill the index fields from the immutable journal payload before
+    // enabling the unique partial index. This makes the invariant cover
+    // reversals written by earlier schema versions as well as new records.
+    await collection.updateMany({ "entry.reversal": true, reversal: { $ne: true } }, [
+      {
+        $set: {
+          reversal: true,
+          reversesEntryId: "$entry.reversesEntryId",
+        },
+      },
+    ]);
     return Promise.all([
       collection.createIndex(
         { tenantId: 1, workspaceId: 1, entryId: 1 },
@@ -120,6 +132,14 @@ export function createMongoLedgerStore({ collection } = {}) {
       collection.createIndex(
         { tenantId: 1, workspaceId: 1, postedAt: 1, entryId: 1 },
         { name: "ix_ledger_scope_posted_entry" },
+      ),
+      collection.createIndex(
+        { tenantId: 1, workspaceId: 1, reversesEntryId: 1 },
+        {
+          unique: true,
+          name: "uq_ledger_single_reversal_per_entry",
+          partialFilterExpression: { reversal: true },
+        },
       ),
     ]);
   }
@@ -156,11 +176,23 @@ export function createMongoLedgerStore({ collection } = {}) {
       const original = await collection.findOne({ ...scope, entryId: entry.reversesEntryId });
       if (!original) throw new Error("The original journal entry must exist before its reversal.");
       validateReversal(entry, normalizeStoredEntry(original.entry));
+      const priorReversal = await collection.findOne({
+        ...scope,
+        reversal: true,
+        reversesEntryId: entry.reversesEntryId,
+      });
+      if (priorReversal) {
+        return Object.freeze({
+          status: JSON.stringify(priorReversal.entry) === JSON.stringify(entry) ? "replay" : "conflict",
+          entry: normalizeStoredEntry(priorReversal.entry),
+        });
+      }
     }
     const document = {
       ...scope,
       entryId: entry.entryId,
       postedAt: entry.postedAt,
+      ...(entry.reversal === true ? { reversal: true, reversesEntryId: entry.reversesEntryId } : {}),
       entry,
       schemaVersion: 1,
       createdAt: new Date(),
@@ -170,10 +202,18 @@ export function createMongoLedgerStore({ collection } = {}) {
       return Object.freeze({ status: "created", entry });
     } catch (error) {
       if (error?.code !== 11000) throw new Error("Ledger entry persistence failed.");
-      const existing = await collection.findOne({
-        ...scope,
-        entryId: entry.entryId,
-      });
+      const existing =
+        (await collection.findOne({
+          ...scope,
+          entryId: entry.entryId,
+        })) ??
+        (entry.reversal === true
+          ? await collection.findOne({
+              ...scope,
+              reversal: true,
+              reversesEntryId: entry.reversesEntryId,
+            })
+          : null);
       if (!existing) throw new Error("Duplicate ledger entry winner could not be read.");
       return Object.freeze({
         status: JSON.stringify(existing.entry) === JSON.stringify(entry) ? "replay" : "conflict",
