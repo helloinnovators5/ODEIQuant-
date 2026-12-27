@@ -55,6 +55,8 @@ function publicRecord(record) {
     id: record.id,
     prefix: record.prefix,
     environment: record.environment,
+    tenantId: record.tenantId,
+    workspaceId: record.workspaceId,
     scopes: Object.freeze([...record.scopes]),
     createdAt: record.createdAt,
     expiresAt: record.expiresAt ?? null,
@@ -87,8 +89,10 @@ export function createDeveloperApiKeyService({ repository, allowedScopes, clock 
     throw new TypeError("clock must be a function.");
   }
 
-  async function buildRecord({ environment, scopes, actorId, expiresAt }) {
+  async function buildRecord({ environment, tenantId, workspaceId, scopes, actorId, expiresAt }) {
     const safeEnvironment = validateEnvironment(environment);
+    const safeTenantId = requiredString(tenantId, "tenantId");
+    const safeWorkspaceId = requiredString(workspaceId, "workspaceId");
     const safeScopes = normalizeScopes(scopes, allowedScopes);
     const createdBy = requiredString(actorId, "actorId");
     const now = clock();
@@ -109,6 +113,8 @@ export function createDeveloperApiKeyService({ repository, allowedScopes, clock 
         prefix: credential.prefix,
         tokenHash: credential.tokenHash,
         environment: safeEnvironment,
+        tenantId: safeTenantId,
+        workspaceId: safeWorkspaceId,
         scopes: safeScopes,
         createdAt: now.toISOString(),
         expiresAt: expiry,
@@ -140,6 +146,8 @@ export function createDeveloperApiKeyService({ repository, allowedScopes, clock 
       }
       const { record, token } = await buildRecord({
         environment: existing.environment,
+        tenantId: existing.tenantId,
+        workspaceId: existing.workspaceId,
         scopes: existing.scopes,
         actorId: actor,
         expiresAt: expiresAt ?? existing.expiresAt,
@@ -169,7 +177,7 @@ export function createDeveloperApiKeyService({ repository, allowedScopes, clock 
       return Object.freeze({ revoked: result?.revoked === true });
     },
 
-    async authorize({ token, requiredScope, environment } = {}) {
+    async authorize({ token, requiredScope, environment, tenantId, workspaceId } = {}) {
       if (typeof token !== "string" || token.length > 256) {
         return Object.freeze({ allowed: false, reason: "invalid_credential" });
       }
@@ -186,11 +194,20 @@ export function createDeveloperApiKeyService({ repository, allowedScopes, clock 
         return Object.freeze({ allowed: false, reason: "invalid_environment" });
       }
       const record = await repository.findByPrefix(prefix);
-      if (!record || record.revokedAt) {
+      if (!record || record.revokedAt || !safeDigestEqual(digest(token), record.tokenHash)) {
         return Object.freeze({ allowed: false, reason: "invalid_credential" });
       }
       if (environment !== undefined && record.environment !== environment) {
         return Object.freeze({ allowed: false, reason: "environment_mismatch" });
+      }
+      if (typeof tenantId !== "string" || typeof workspaceId !== "string") {
+        return Object.freeze({ allowed: false, reason: "scope_context_required" });
+      }
+      if (record.tenantId !== tenantId) {
+        return Object.freeze({ allowed: false, reason: "tenant_mismatch" });
+      }
+      if (record.workspaceId !== workspaceId) {
+        return Object.freeze({ allowed: false, reason: "workspace_mismatch" });
       }
       if (record.expiresAt && new Date(record.expiresAt) <= clock()) {
         return Object.freeze({ allowed: false, reason: "credential_expired" });
@@ -198,13 +215,12 @@ export function createDeveloperApiKeyService({ repository, allowedScopes, clock 
       if (typeof requiredScope !== "string" || !record.scopes.includes(requiredScope)) {
         return Object.freeze({ allowed: false, reason: "scope_missing" });
       }
-      if (!safeDigestEqual(digest(token), record.tokenHash)) {
-        return Object.freeze({ allowed: false, reason: "invalid_credential" });
-      }
       return Object.freeze({
         allowed: true,
         keyId: record.id,
         environment: record.environment,
+        tenantId: record.tenantId,
+        workspaceId: record.workspaceId,
         scopes: Object.freeze([...record.scopes]),
       });
     },
