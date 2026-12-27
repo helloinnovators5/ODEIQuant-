@@ -4,6 +4,25 @@ const ENVIRONMENTS = new Set(["sandbox", "production"]);
 const KEY_PREFIX = "odq";
 const MAX_SCOPES = 64;
 
+function readOwnDataRecord(value, label, allowedKeys) {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    ![Object.prototype, null].includes(Object.getPrototypeOf(value))
+  ) {
+    throw new TypeError(`${label} must be a plain data record.`);
+  }
+  const descriptors = Object.getOwnPropertyDescriptors(value);
+  for (const key of Reflect.ownKeys(descriptors)) {
+    const descriptor = descriptors[key];
+    if (typeof key !== "string" || !allowedKeys.has(key) || !Object.hasOwn(descriptor, "value")) {
+      throw new TypeError(`${label} must contain only supported own data properties.`);
+    }
+  }
+  return Object.fromEntries(Object.entries(descriptors).map(([key, descriptor]) => [key, descriptor.value]));
+}
+
 function requiredString(value, name, maxLength = 128) {
   if (typeof value !== "string" || value.trim().length === 0 || value.length > maxLength) {
     throw new TypeError(`${name} must be a non-empty string of at most ${maxLength} characters.`);
@@ -108,7 +127,12 @@ function assertRepository(repository) {
  * enforce unique prefixes, and implement rotate() atomically. Secrets are
  * returned once from issue()/rotate() and are never recoverable.
  */
-export function createDeveloperApiKeyService({ repository, allowedScopes, clock = () => new Date() } = {}) {
+export function createDeveloperApiKeyService({
+  repository,
+  allowedScopes,
+  clock = () => new Date(),
+  resolveQuota,
+} = {}) {
   assertRepository(repository);
   if (!Array.isArray(allowedScopes)) {
     throw new TypeError("allowedScopes policy is required.");
@@ -116,6 +140,9 @@ export function createDeveloperApiKeyService({ repository, allowedScopes, clock 
   readDenseStringArray(allowedScopes, "allowedScopes", 256, true);
   if (typeof clock !== "function") {
     throw new TypeError("clock must be a function.");
+  }
+  if (resolveQuota !== undefined && typeof resolveQuota !== "function") {
+    throw new TypeError("resolveQuota must be a trusted server-side policy function.");
   }
 
   async function buildRecord({ environment, tenantId, workspaceId, scopes, actorId, expiresAt }) {
@@ -154,7 +181,7 @@ export function createDeveloperApiKeyService({ repository, allowedScopes, clock 
     };
   }
 
-  return Object.freeze({
+  const service = Object.freeze({
     async issue(input = {}) {
       const { record, token } = await buildRecord(input);
       const saved = await repository.create(record, {
@@ -233,6 +260,83 @@ export function createDeveloperApiKeyService({ repository, allowedScopes, clock 
       return repository.consumeQuota(input);
     },
 
+    async authorizeAndConsume(input = {}) {
+      const options = readOwnDataRecord(
+        input,
+        "Developer API quota authorization",
+        new Set(["token", "requiredScope", "environment", "tenantId", "workspaceId", "nowMs"]),
+      );
+      const authorization = await service.authorize(options);
+      if (!authorization.allowed) {
+        return Object.freeze({ ...authorization, quota: null });
+      }
+      if (typeof resolveQuota !== "function" || typeof repository.consumeQuota !== "function") {
+        return Object.freeze({
+          allowed: false,
+          reason: "quota_policy_unavailable",
+          keyId: authorization.keyId,
+          environment: authorization.environment,
+          tenantId: authorization.tenantId,
+          workspaceId: authorization.workspaceId,
+          quota: null,
+        });
+      }
+      const policy = readOwnDataRecord(
+        await resolveQuota({
+          keyId: authorization.keyId,
+          environment: authorization.environment,
+          tenantId: authorization.tenantId,
+          workspaceId: authorization.workspaceId,
+          requiredScope: options.requiredScope,
+        }),
+        "Resolved API quota policy",
+        new Set(["limit", "windowDurationMs"]),
+      );
+      if (!Number.isSafeInteger(policy.limit) || policy.limit < 1 || policy.limit > 1_000_000_000) {
+        throw new RangeError("Resolved quota limit must be between 1 and 1000000000.");
+      }
+      if (
+        !Number.isSafeInteger(policy.windowDurationMs) ||
+        policy.windowDurationMs < 1_000 ||
+        policy.windowDurationMs > 86_400_000
+      ) {
+        throw new RangeError("Resolved quota window must be between 1000 and 86400000 milliseconds.");
+      }
+      let nowMs = options.nowMs;
+      if (nowMs === undefined) {
+        const now = clock();
+        if (!(now instanceof Date) || !Number.isFinite(now.getTime())) {
+          throw new TypeError("clock must return a valid Date for quota authorization.");
+        }
+        nowMs = now.getTime();
+      }
+      if (!Number.isSafeInteger(nowMs) || nowMs < 0 || nowMs > 8_640_000_000_000_000) {
+        throw new RangeError("nowMs must be a valid non-negative timestamp.");
+      }
+      const quota = await repository.consumeQuota({
+        keyId: authorization.keyId,
+        limit: policy.limit,
+        windowDurationMs: policy.windowDurationMs,
+        nowMs,
+      });
+      if (!quota || typeof quota.allowed !== "boolean") {
+        throw new Error("Durable quota repository returned an invalid decision.");
+      }
+      return Object.freeze({
+        ...authorization,
+        allowed: quota.allowed,
+        reason: quota.allowed ? null : quota.reason ?? "quota_exceeded",
+        quota: Object.freeze({
+          used: quota.used,
+          limit: quota.limit,
+          remaining: quota.remaining,
+          windowStartMs: quota.windowStartMs,
+          resetAtMs: quota.resetAtMs,
+          retryAfterMs: quota.retryAfterMs,
+        }),
+      });
+    },
+
     async authorize({ token, requiredScope, environment, tenantId, workspaceId } = {}) {
       if (typeof token !== "string" || token.length > 256) {
         return Object.freeze({ allowed: false, reason: "invalid_credential" });
@@ -291,4 +395,5 @@ export function createDeveloperApiKeyService({ repository, allowedScopes, clock 
       });
     },
   });
+  return service;
 }
