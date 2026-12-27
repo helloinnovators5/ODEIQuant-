@@ -38,13 +38,15 @@ function fakePool({ activeAdmin = true, failAudit = false } = {}) {
         if (!row || row.revoked_at) return { rows: [] };
         row.revoked_at = sql.includes("clock_timestamp") ? now : values[1];
         return {
-          rows: [{
-            id: row.id,
-            environment: row.environment,
-            tenant_id: row.tenant_id,
-            workspace_id: row.workspace_id,
-            scopes: row.scopes,
-          }],
+          rows: [
+            {
+              id: row.id,
+              environment: row.environment,
+              tenant_id: row.tenant_id,
+              workspace_id: row.workspace_id,
+              scopes: row.scopes,
+            },
+          ],
         };
       }
       if (sql.includes("INSERT INTO control_plane.audit_events")) {
@@ -140,9 +142,14 @@ describe("PostgreSQL Developer Platform API-key repository", () => {
     await expect(service.revoke({ keyId: issued.key.id, actorId: adminId })).resolves.toEqual({
       revoked: true,
     });
-    await expect(service.authorize({ token: issued.secret, requiredScope: "notices:read", tenantId: "tenant-a", workspaceId: "workspace-a" })).resolves.toEqual(
-      { allowed: false, reason: "invalid_credential" },
-    );
+    await expect(
+      service.authorize({
+        token: issued.secret,
+        requiredScope: "notices:read",
+        tenantId: "tenant-a",
+        workspaceId: "workspace-a",
+      }),
+    ).resolves.toEqual({ allowed: false, reason: "invalid_credential" });
     expect(mock.calls.some((call) => call.sql.includes("SET revoked_at = $2"))).toBe(true);
   });
 
@@ -164,10 +171,20 @@ describe("PostgreSQL Developer Platform API-key repository", () => {
 
     expect(rotated.key.id).not.toBe(issued.key.id);
     await expect(
-      service.authorize({ token: issued.secret, requiredScope: "notices:read", tenantId: "tenant-a", workspaceId: "workspace-a" }),
+      service.authorize({
+        token: issued.secret,
+        requiredScope: "notices:read",
+        tenantId: "tenant-a",
+        workspaceId: "workspace-a",
+      }),
     ).resolves.toMatchObject({ allowed: false });
     await expect(
-      service.authorize({ token: rotated.secret, requiredScope: "notices:read", tenantId: "tenant-a", workspaceId: "workspace-a" }),
+      service.authorize({
+        token: rotated.secret,
+        requiredScope: "notices:read",
+        tenantId: "tenant-a",
+        workspaceId: "workspace-a",
+      }),
     ).resolves.toMatchObject({ allowed: true, keyId: rotated.key.id });
     expect(mock.calls.some((call) => call.sql.includes("clock_timestamp"))).toBe(true);
   });
