@@ -1,3 +1,4 @@
+import { MongoClient } from "mongodb";
 import { createServerRuntime } from "./runtime.mjs";
 
 function readPort(value) {
@@ -12,7 +13,7 @@ function readPort(value) {
 
 const port = readPort(process.env.PORT);
 const host = process.env.HOST || "127.0.0.1";
-const runtime = createServerRuntime();
+const runtime = createServerRuntime({ MongoClientClass: MongoClient });
 const { server } = runtime;
 
 server.requestTimeout = 10_000;
