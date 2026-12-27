@@ -1,0 +1,124 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { after, test } from "node:test";
+import { MongoClient } from "mongodb";
+import { createMongoAccountReservationStore } from "./mongodb-account-reservations.mjs";
+
+const uri = process.env.MONGODB_REPLICA_SET_TEST_URI;
+const databaseName = `odei_replica_test_${randomUUID().replaceAll("-", "").slice(0, 20)}`;
+let client;
+let database;
+
+after(async () => {
+  if (database) {
+    try {
+      await database.dropDatabase();
+    } catch {
+      // Preserve the test assertion or connection failure.
+    }
+  }
+  if (client) await client.close();
+});
+
+test("replica-set account reservations serialize concurrent capacity claims and recover expired reservations", {
+  skip: !uri,
+}, async () => {
+  client = new MongoClient(uri, {
+    serverSelectionTimeoutMS: 5_000,
+    connectTimeoutMS: 5_000,
+    maxPoolSize: 10,
+    retryWrites: true,
+  });
+  await client.connect();
+  database = client.db(databaseName);
+  await database.command({ ping: 1 });
+
+  const accounts = database.collection("execution_account_state");
+  const reservations = database.collection("account_reservations");
+  const store = createMongoAccountReservationStore({
+    client,
+    accountsCollection: accounts,
+    reservationsCollection: reservations,
+  });
+  await store.ensureIndexes();
+
+  const scope = {
+    tenantId: "integration-tenant",
+    workspaceId: "integration-workspace",
+    accountId: "integration-account",
+  };
+  await accounts.insertOne({
+    ...scope,
+    status: "active",
+    version: 0,
+    availableCashMinor: 10_000,
+    reservedCashMinor: 0,
+    exposureMinor: 0,
+    reservedExposureMinor: 0,
+    openPositions: 0,
+    reservedOpenPositions: 0,
+    maxExposureMinor: 10_000,
+    maxOpenPositions: 1,
+    emergencyStopLatched: false,
+    dailyLossFraction: 0,
+    drawdown: 0,
+    updatedAt: new Date(),
+  });
+
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + 60_000);
+  const reserve = (suffix) =>
+    store.reserveEntry({
+      ...scope,
+      reservationId: `reservation-${suffix}`,
+      idempotencyKey: `intent-${suffix}`,
+      instrument: "TEST",
+      side: "buy",
+      quantity: 1,
+      notionalMinor: 7_000,
+      feeMinor: 0,
+      opensPosition: true,
+      expectedAccountVersion: 0,
+      now,
+      expiresAt,
+    });
+
+  const outcomes = await Promise.all([reserve("a"), reserve("b")]);
+  assert.equal(outcomes.filter((result) => result.status === "created").length, 1);
+  assert.equal(outcomes.filter((result) => result.status === "account_version_conflict").length, 1);
+
+  const accountAfterRace = await store.getAccount(scope);
+  assert.equal(accountAfterRace.version, 1);
+  assert.equal(accountAfterRace.reservedCashMinor, 7_000);
+  assert.equal(accountAfterRace.reservedExposureMinor, 7_000);
+  assert.equal(accountAfterRace.reservedOpenPositions, 1);
+  assert.equal(await reservations.countDocuments({ ...scope, status: "reserved" }), 1);
+
+  const winner = outcomes.find((result) => result.status === "created").reservation;
+  const replay = await store.reserveEntry({
+    ...scope,
+    reservationId: winner.reservationId,
+    idempotencyKey: winner.idempotencyKey,
+    instrument: "TEST",
+    side: "buy",
+    quantity: 1,
+    notionalMinor: 7_000,
+    feeMinor: 0,
+    opensPosition: true,
+    expectedAccountVersion: 1,
+    now,
+    expiresAt,
+  });
+  assert.equal(replay.status, "replay");
+
+  const expiry = new Date(now.getTime() + 120_000);
+  const recovered = await store.expireDue({ now: expiry, limit: 10 });
+  assert.equal(recovered.length, 1);
+  assert.equal(recovered[0].status, "expired");
+  const accountAfterRecovery = await store.getAccount(scope);
+  assert.equal(accountAfterRecovery.reservedCashMinor, 0);
+  assert.equal(accountAfterRecovery.reservedExposureMinor, 0);
+  assert.equal(accountAfterRecovery.reservedOpenPositions, 0);
+  assert.equal(accountAfterRecovery.version, 2);
+  assert.equal(await reservations.countDocuments({ ...scope, status: "expired" }), 1);
+});
