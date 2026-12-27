@@ -50,6 +50,33 @@ describe("OQ-22 developer platform", () => {
       valid: false,
       reason: "malformed_header",
     });
+    expect(
+      verifyWebhook({
+        body,
+        secret: SECRET,
+        header: `t=${timestampMs},t=${timestampMs},v1=${header.split("v1=")[1]}`,
+        nowMs: timestampMs,
+      }),
+    ).toEqual({ valid: false, reason: "malformed_header" });
+    expect(
+      verifyWebhook({
+        body,
+        secret: SECRET,
+        header: `${header},v1=${header.split("v1=")[1]}`,
+        nowMs: timestampMs,
+      }),
+    ).toEqual({ valid: false, reason: "malformed_header" });
+    expect(
+      verifyWebhook({
+        body,
+        secret: SECRET,
+        header: `t=${timestampMs},v1=${header.split("v1=")[1]},x=ignored`,
+        nowMs: timestampMs,
+      }),
+    ).toEqual({ valid: false, reason: "malformed_header" });
+    expect(() =>
+      verifyWebhook({ body: "x".repeat(1_000_001), secret: SECRET, header, nowMs: timestampMs }),
+    ).toThrow(/1 MB/);
   });
 
   it("negotiates API versions and publishes the retry ladder", () => {
