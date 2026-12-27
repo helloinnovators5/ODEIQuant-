@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createDeveloperApiKeyService } from "./developer-api-keys.mjs";
 
 function createMemoryRepository() {
@@ -261,6 +261,129 @@ describe("developer API key lifecycle", () => {
       allowedScopes,
     });
     await expect(service.consumeQuota({ keyId: "key-1", limit: 10 })).rejects.toThrow(/unavailable/);
+  });
+
+  it("authenticates a key and atomically consumes its trusted server-side quota policy", async () => {
+    const repository = createMemoryRepository();
+    const resolveQuota = async (context) => {
+      expect(context).toMatchObject({
+        keyId: "key-1",
+        environment: "sandbox",
+        tenantId: "tenant-a",
+        workspaceId: "workspace-a",
+        requiredScope: "orders:read",
+      });
+      return { limit: 25, windowDurationMs: 60_000 };
+    };
+    repository.consumeQuota = async (input) => {
+      expect(input).toEqual({
+        keyId: "key-1",
+        limit: 25,
+        windowDurationMs: 60_000,
+        nowMs: 120_000,
+      });
+      return {
+        allowed: true,
+        used: 4,
+        limit: 25,
+        remaining: 21,
+        windowStartMs: 120_000,
+        resetAtMs: 180_000,
+        retryAfterMs: 0,
+        reason: null,
+      };
+    };
+    const service = createDeveloperApiKeyService({
+      repository,
+      allowedScopes,
+      clock: () => new Date(120_000),
+      resolveQuota,
+    });
+    const issued = await service.issue({
+      environment: "sandbox",
+      tenantId: "tenant-a",
+      workspaceId: "workspace-a",
+      scopes: ["orders:read"],
+      actorId: "admin-1",
+    });
+    await expect(
+      service.authorizeAndConsume({
+        token: issued.secret,
+        requiredScope: "orders:read",
+        environment: "sandbox",
+        tenantId: "tenant-a",
+        workspaceId: "workspace-a",
+      }),
+    ).resolves.toMatchObject({
+      allowed: true,
+      keyId: "key-1",
+      quota: {
+        used: 4,
+        limit: 25,
+        remaining: 21,
+        windowStartMs: 120_000,
+        resetAtMs: 180_000,
+        retryAfterMs: 0,
+      },
+    });
+  });
+
+  it("fails closed when no trusted quota policy is configured", async () => {
+    const repository = createMemoryRepository();
+    const service = createDeveloperApiKeyService({ repository, allowedScopes });
+    const issued = await service.issue({
+      environment: "sandbox",
+      tenantId: "tenant-a",
+      workspaceId: "workspace-a",
+      scopes: ["orders:read"],
+      actorId: "admin-1",
+    });
+    await expect(
+      service.authorizeAndConsume({
+        token: issued.secret,
+        requiredScope: "orders:read",
+        tenantId: "tenant-a",
+        workspaceId: "workspace-a",
+      }),
+    ).resolves.toMatchObject({ allowed: false, reason: "quota_policy_unavailable", quota: null });
+  });
+
+  it("does not resolve or consume quota for an invalid credential", async () => {
+    const repository = createMemoryRepository();
+    const resolveQuota = vi.fn(async () => ({ limit: 10, windowDurationMs: 60_000 }));
+    repository.consumeQuota = vi.fn();
+    const service = createDeveloperApiKeyService({ repository, allowedScopes, resolveQuota });
+    await expect(
+      service.authorizeAndConsume({
+        token: "odq_sandbox_000000000000.invalid",
+        requiredScope: "orders:read",
+        tenantId: "tenant-a",
+        workspaceId: "workspace-a",
+      }),
+    ).resolves.toMatchObject({ allowed: false, reason: "invalid_credential", quota: null });
+    expect(resolveQuota).not.toHaveBeenCalled();
+    expect(repository.consumeQuota).not.toHaveBeenCalled();
+  });
+
+  it("rejects accessor-backed quota authorization input without invoking getters", async () => {
+    const repository = createMemoryRepository();
+    const service = createDeveloperApiKeyService({ repository, allowedScopes });
+    let getterCalled = false;
+    const input = {
+      token: "odq_sandbox_000000000000.invalid",
+      requiredScope: "orders:read",
+      tenantId: "tenant-a",
+      workspaceId: "workspace-a",
+    };
+    Object.defineProperty(input, "tenantId", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return "tenant-a";
+      },
+    });
+    await expect(service.authorizeAndConsume(input)).rejects.toThrow(/own data properties/);
+    expect(getterCalled).toBe(false);
   });
 
   it("rejects sparse, accessor-backed and malformed scope arrays without invoking getters", async () => {
