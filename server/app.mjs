@@ -2304,12 +2304,7 @@ export function createAdminServer({
       if (request.method === "GET" && pathname === NOTICE_BOARD_PATH) {
         const limitValues = searchParams.getAll("limit");
         const limit = limitValues.length === 0 ? 100 : Number(limitValues[0]);
-        if (
-          limitValues.length > 1 ||
-          !Number.isSafeInteger(limit) ||
-          limit < 1 ||
-          limit > 200
-        ) {
+        if (limitValues.length > 1 || !Number.isSafeInteger(limit) || limit < 1 || limit > 200) {
           sendJson(
             response,
             400,
