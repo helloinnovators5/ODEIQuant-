@@ -28,9 +28,9 @@ describe("notice board domain", () => {
   });
 
   it("validates audience targets and lifecycle dates", () => {
-    expect(() =>
-      createNoticeDraft({ ...base, audience: { type: "roles", ids: [] } }),
-    ).toThrow(/at least one/);
+    expect(() => createNoticeDraft({ ...base, audience: { type: "roles", ids: [] } })).toThrow(
+      /at least one/,
+    );
     expect(() =>
       createNoticeDraft({
         ...base,
@@ -38,9 +38,7 @@ describe("notice board domain", () => {
         expiresAt: "2027-01-01",
       }),
     ).toThrow(/later/);
-    expect(() =>
-      createNoticeDraft({ ...base, audience: { type: "unsupported" } }),
-    ).toThrow(/audience/);
+    expect(() => createNoticeDraft({ ...base, audience: { type: "unsupported" } })).toThrow(/audience/);
   });
 
   it("resolves scheduled, published, expired and archived states", () => {
