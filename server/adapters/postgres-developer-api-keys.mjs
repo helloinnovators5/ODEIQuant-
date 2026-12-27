@@ -93,7 +93,7 @@ async function insertKey(client, record) {
        (id, prefix, token_hash, environment, tenant_id, workspace_id, scopes, created_by, created_at, expires_at)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
      RETURNING id, prefix, token_hash, environment, tenant_id, workspace_id, scopes, created_by,
-               created_at, expires_at, revoked_at`
+               created_at, expires_at, revoked_at`,
     [
       id,
       record.prefix,
