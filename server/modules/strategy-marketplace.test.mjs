@@ -124,15 +124,17 @@ describe("OQ-21 untrusted record boundaries", () => {
         throw new Error("untrusted licence getter executed");
       },
     });
-    expect(() => checkEntitlement({ licence: unsafeLicence, strategyVersion: "1.0.0", nowMs: 1_000 })).toThrow(
-      /own data properties/,
-    );
+    expect(() =>
+      checkEntitlement({ licence: unsafeLicence, strategyVersion: "1.0.0", nowMs: 1_000 }),
+    ).toThrow(/own data properties/);
     expect(getterCalled).toBe(false);
   });
 
   it("rejects inherited and unsupported entitlement fields", () => {
     const inherited = Object.assign(Object.create({ status: "active" }), { versions: ["1.0.0"] });
-    expect(() => checkEntitlement({ licence: inherited, strategyVersion: "1.0.0" })).toThrow(/plain data record/);
+    expect(() => checkEntitlement({ licence: inherited, strategyVersion: "1.0.0" })).toThrow(
+      /plain data record/,
+    );
     expect(() =>
       checkEntitlement({
         licence: { ...licence, providerOverride: true },
