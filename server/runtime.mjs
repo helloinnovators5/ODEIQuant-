@@ -363,6 +363,15 @@ export function createServerRuntime({
     accountReservations: mongoRuntimePromise
       ? mongoRuntimePromise.then((mongo) => mongo.accountReservations)
       : null,
+    expireDueAccountReservations: mongoRuntimePromise
+      ? async ({ now, limit } = {}) => {
+          const mongo = await mongoRuntimePromise;
+          return mongo.accountReservations.expireDue({
+            ...(now === undefined ? {} : { now }),
+            ...(limit === undefined ? {} : { limit }),
+          });
+        }
+      : null,
     postSettledSettlementToLedger: mongoRuntimePromise
       ? async (input) => {
           const mongo = await mongoRuntimePromise;
