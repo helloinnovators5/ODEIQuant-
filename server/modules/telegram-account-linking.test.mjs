@@ -78,11 +78,13 @@ describe("Telegram account-linking service", () => {
     await expect(service.createChallenge({ tenantId: "bad", workspaceId, adminUserId })).rejects.toThrow(
       /UUID/,
     );
+    await expect(service.consumeChallenge({ token: "bad", telegramUserId: "123" })).rejects.toThrow(/token/);
     await expect(
-      service.consumeChallenge({ token: "bad", telegramUserId: "123" }),
-    ).rejects.toThrow(/token/);
-    await expect(
-      service.consumeChallenge({ token: `odqlink_${"A".repeat(43)}`, telegramUserId: "123", telegramUsername: "bad" }),
+      service.consumeChallenge({
+        token: `odqlink_${"A".repeat(43)}`,
+        telegramUserId: "123",
+        telegramUsername: "bad",
+      }),
     ).rejects.toThrow(/username/);
     expect(getterCalled).toBe(false);
     expect(consumeChallenge).not.toHaveBeenCalled();
@@ -93,6 +95,8 @@ describe("Telegram account-linking service", () => {
       store: { createChallenge: vi.fn(), consumeChallenge: vi.fn() },
       clock: () => new Date(Number.NaN),
     });
-    await expect(service.createChallenge({ tenantId, workspaceId, adminUserId })).rejects.toThrow(/valid Date/);
+    await expect(service.createChallenge({ tenantId, workspaceId, adminUserId })).rejects.toThrow(
+      /valid Date/,
+    );
   });
 });
