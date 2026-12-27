@@ -24,8 +24,14 @@ function plainDataObject(value, label) {
 }
 
 function denseDataArray(value, label, maximum = 500) {
-  if (!Array.isArray(value) || value.length < 1 || value.length > maximum) {
-    throw new RangeError(`${label} must contain between 1 and ${maximum} entries.`);
+  if (!Array.isArray(value)) {
+    throw new TypeError(`${label} must be an array.`);
+  }
+  if (value.length === 0) {
+    throw new TypeError("At least one position is required.");
+  }
+  if (value.length > maximum) {
+    throw new RangeError(`${label} cannot exceed ${maximum} entries.`);
   }
   const keys = Reflect.ownKeys(value);
   if (
