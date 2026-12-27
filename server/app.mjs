@@ -37,7 +37,7 @@ const NOTICE_BOARD_MUTATION_PATH =
 const DEVELOPER_API_KEYS_PATH = "/v1/admin/developer-api-keys";
 const WOOCOMMERCE_STORES_PATH = "/v1/admin/woocommerce/stores";
 const WOOCOMMERCE_STORE_MUTATION_PATH =
-  /^\\/v1\\/admin\\/woocommerce\\/stores\\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\\/status$/i;
+  /^\/v1\/admin\/woocommerce\/stores\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/status$/i;
 const DEVELOPER_API_KEYS_MUTATION_PATH =
   /^\/v1\/admin\/developer-api-keys\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/(rotate|revoke)$/i;
 const CHANGE_REQUEST_MUTATION_PATH =
