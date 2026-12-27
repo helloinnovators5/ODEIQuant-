@@ -6,6 +6,7 @@ import { createPostgresRegistry } from "./adapters/postgres-registry.mjs";
 import { createOidcBearerAuthenticator } from "./adapters/oidc-authentication.mjs";
 import { createPostgresConfigurationRegistry } from "./adapters/postgres-configuration.mjs";
 import { createPostgresDemoDataRegistry } from "./adapters/postgres-demo-data.mjs";
+import { createPostgresNoticeBoardStore } from "./adapters/postgres-notice-board.mjs";
 import { createPostgresWooCommerceStoreRegistry } from "./adapters/postgres-woocommerce-stores.mjs";
 import { createPostgresDeveloperApiKeyRepository } from "./adapters/postgres-developer-api-keys.mjs";
 import { createDeveloperApiKeyService } from "./modules/developer-api-keys.mjs";
@@ -154,6 +155,7 @@ export function createServerRuntime({
   const registry = pool ? createPostgresRegistry(pool) : undefined;
   const configurationRegistry = pool ? createPostgresConfigurationRegistry(pool) : undefined;
   const demoDataRegistry = pool ? createPostgresDemoDataRegistry(pool) : undefined;
+  const noticeBoardStore = pool ? createPostgresNoticeBoardStore(pool) : undefined;
   const woocommerceStoreRegistry = pool ? createPostgresWooCommerceStoreRegistry(pool) : undefined;
   const developerApiKeyRepository = pool ? createPostgresDeveloperApiKeyRepository(pool) : undefined;
   const developerApiKeyService = pool
@@ -377,6 +379,7 @@ export function createServerRuntime({
     sessionSecurity,
     webhookHandlers,
     developerApiKeyService,
+    noticeBoardStore,
   });
 
   return {
@@ -386,6 +389,7 @@ export function createServerRuntime({
     oidcLogin: resolvedOidcLogin,
     vercelEnvironmentSyncStore,
     woocommerceStoreRegistry,
+    noticeBoardStore,
     developerApiKeyRepository,
     developerApiKeyService,
     allowedDeveloperApiScopes: Object.freeze([...allowedDeveloperApiScopes]),
