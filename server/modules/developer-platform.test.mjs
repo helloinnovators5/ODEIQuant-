@@ -38,7 +38,9 @@ describe("OQ-22 developer platform", () => {
       },
       scopes: ["orders:read"],
     };
-    expect(() => authorizeApiKey({ key: accessorKey, requiredScope: "orders:read" })).toThrow(/data properties/);
+    expect(() => authorizeApiKey({ key: accessorKey, requiredScope: "orders:read" })).toThrow(
+      /data properties/,
+    );
     const accessorScopes = [];
     Object.defineProperty(accessorScopes, "0", {
       configurable: true,
