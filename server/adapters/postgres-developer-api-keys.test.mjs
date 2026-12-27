@@ -285,7 +285,7 @@ describe("PostgreSQL Developer Platform API-key repository", () => {
         return adminId;
       },
     });
-    expect(() => repository.create(unsafe)).toThrow(/own data properties/);
+    await expect(repository.create(unsafe)).rejects.toThrow(/own data properties/);
     expect(getterCalled).toBe(false);
     expect(mock.calls).toHaveLength(0);
 
@@ -298,11 +298,19 @@ describe("PostgreSQL Developer Platform API-key repository", () => {
       },
     });
     accessorScopes.length = 1;
-    const safeRecord = { ...unsafe };
-    delete safeRecord.createdBy;
-    Object.defineProperty(safeRecord, "createdBy", { value: adminId, enumerable: true });
-    safeRecord.scopes = accessorScopes;
-    expect(() => repository.create(safeRecord)).toThrow(/dense own data properties/);
+    getterCalled = false;
+    const safeRecord = {
+      prefix: "odq_sandbox_abc123def456",
+      tokenHash: Buffer.alloc(32),
+      environment: "sandbox",
+      tenantId: "tenant-a",
+      workspaceId: "workspace-a",
+      scopes: accessorScopes,
+      createdBy: adminId,
+      createdAt: now,
+      expiresAt: null,
+    };
+    await expect(repository.create(safeRecord)).rejects.toThrow(/dense own data properties/);
     expect(getterCalled).toBe(false);
     expect(mock.calls).toHaveLength(0);
   });
