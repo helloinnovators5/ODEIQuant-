@@ -80,7 +80,8 @@ function mockPool({ selectedNotice = noticeRow(), insertedReceipt = { acknowledg
       connect: async () => client,
       query: async (sql, values = []) => {
         calls.push({ sql, values });
-        if (sql.includes("FROM control_plane.notices")) return { rows: selectedNotice ? [selectedNotice] : [] };
+        if (sql.includes("FROM control_plane.notices"))
+          return { rows: selectedNotice ? [selectedNotice] : [] };
         throw new Error("Unexpected pool query in notice board test.");
       },
     },
@@ -176,8 +177,8 @@ describe("PostgreSQL Notice Board persistence", () => {
     await expect(
       store.acknowledge({ noticeId, tenantId, workspaceId, userId, now: createdAt }),
     ).resolves.toEqual({ acknowledged: false, reason: "notice_not_acknowledgeable" });
-    expect(mock.calls.some((call) => call.sql.includes("INSERT INTO control_plane.notice_acknowledgements"))).toBe(
-      false,
-    );
+    expect(
+      mock.calls.some((call) => call.sql.includes("INSERT INTO control_plane.notice_acknowledgements")),
+    ).toBe(false);
   });
 });
