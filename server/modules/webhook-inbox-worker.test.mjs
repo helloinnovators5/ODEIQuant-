@@ -96,6 +96,65 @@ describe("OQ-22 durable webhook inbox worker", () => {
     });
   });
 
+  it("rejects accessor-backed dispatcher maps and worker options without invoking getters", () => {
+    const { inbox } = setup();
+    let getterCalled = false;
+    const unsafeDispatchers = {};
+    Object.defineProperty(unsafeDispatchers, "provider-a", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return vi.fn();
+      },
+    });
+    expect(() => createWebhookInboxWorker({ inbox, dispatchers: unsafeDispatchers })).toThrow(
+      /own data function/,
+    );
+
+    const unsafeOptions = {};
+    Object.defineProperty(unsafeOptions, "inbox", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return inbox;
+      },
+    });
+    expect(() => createWebhookInboxWorker(unsafeOptions)).toThrow(/own data properties/);
+    expect(getterCalled).toBe(false);
+  });
+
+  it("rejects accessor-backed claim identity without invoking getters or dispatching", async () => {
+    const { inbox, dispatch, worker } = setup();
+    let getterCalled = false;
+    const claim = { eventId: "evt-123", payload: { value: 7 } };
+    Object.defineProperty(claim, "providerId", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return "provider-a";
+      },
+    });
+    inbox.claim.mockResolvedValue(claim);
+    await expect(worker.processOnce({ workerId: "worker-a", leaseId: "lease-a" })).rejects.toThrow(
+      /own data property/,
+    );
+    expect(getterCalled).toBe(false);
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(inbox.acknowledge).not.toHaveBeenCalled();
+  });
+
+  it("rejects inherited dispatcher maps and invalid run timestamps", async () => {
+    const { inbox } = setup();
+    const inherited = Object.create({ "provider-a": vi.fn() });
+    expect(() => createWebhookInboxWorker({ inbox, dispatchers: inherited })).toThrow(
+      /dispatcher map/,
+    );
+    const { worker } = setup();
+    await expect(
+      worker.processOnce({ workerId: "worker-a", leaseId: "lease-a", nowMs: Number.NaN }),
+    ).rejects.toThrow(/nowMs/);
+  });
+
   it("validates worker identity and dispatcher dependencies", async () => {
     const { inbox, worker } = setup();
     await expect(worker.processOnce({ workerId: "bad worker", leaseId: "lease-a" })).rejects.toThrow(
