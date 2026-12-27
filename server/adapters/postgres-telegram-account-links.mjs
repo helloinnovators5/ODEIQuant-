@@ -170,11 +170,19 @@ export function createPostgresTelegramAccountLinkStore(pool) {
              SELECT membership.admin_user_id,
                     membership.tenant_id::text AS tenant_id,
                     membership.workspace_id::text AS workspace_id
-               FROM control_plane.tenant_workspace_memberships AS membership
+               FROM control_plane.telegram_account_link_challenges AS pending
+               JOIN control_plane.tenant_workspace_memberships AS membership
+                 ON membership.admin_user_id = pending.admin_user_id
+                AND membership.tenant_id::text = pending.tenant_id
+                AND membership.workspace_id::text = pending.workspace_id
                JOIN control_plane.admin_users AS member
                  ON member.id = membership.admin_user_id
                 AND member.active = TRUE
-              WHERE membership.state = 'active'
+              WHERE pending.token_digest = $1
+                AND pending.consumed_at IS NULL
+                AND pending.revoked_at IS NULL
+                AND pending.expires_at > to_timestamp($4 / 1000.0)
+                AND membership.state = 'active'
               FOR UPDATE OF membership, member
            )
            UPDATE control_plane.telegram_account_link_challenges AS challenge
