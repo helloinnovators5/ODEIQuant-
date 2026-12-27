@@ -155,9 +155,9 @@ describe("MongoDB durable webhook inbox", () => {
     await expect(inbox.enqueue({ ...event, providerId: "bad provider" })).rejects.toThrow(/providerId/);
     await expect(inbox.enqueue({ ...event, payload: [] })).rejects.toThrow(/JSON object/);
     await expect(inbox.enqueue({ ...event, nowMs: Number.NaN })).rejects.toThrow(/timestamp range/);
-    await expect(inbox.claim({ workerId: "worker-a", leaseId: "lease-a", nowMs: Number.NaN })).rejects.toThrow(
-      /timestamp range/,
-    );
+    await expect(
+      inbox.claim({ workerId: "worker-a", leaseId: "lease-a", nowMs: Number.NaN }),
+    ).rejects.toThrow(/timestamp range/);
     await expect(
       inbox.acknowledge({
         ...event,
