@@ -196,13 +196,38 @@ export function createNoticeAcknowledgement(input = {}) {
   });
 }
 
+function readDenseArray(value, label) {
+  if (!Array.isArray(value)) {
+    throw new TypeError(`${label} must be an array.`);
+  }
+  const keys = Reflect.ownKeys(value);
+  if (
+    keys.length !== value.length + 1 ||
+    keys.some(
+      (key) =>
+        typeof key !== "string" ||
+        (key !== "length" &&
+          (!/^(0|[1-9][0-9]*)$/.test(key) ||
+            Number(key) >= value.length ||
+            !Object.hasOwn(Object.getOwnPropertyDescriptor(value, key) ?? {}, "value"))),
+    )
+  ) {
+    throw new TypeError(`${label} must be dense and contain only data properties.`);
+  }
+  const result = [];
+  for (let index = 0; index < value.length; index += 1) {
+    result.push(Object.getOwnPropertyDescriptor(value, String(index)).value);
+  }
+  return result;
+}
+
 /** Deterministic ordering: pinned first, then newest publication time. */
 export function sortNoticesForFeed(notices = []) {
-  if (!Array.isArray(notices)) {
-    throw new TypeError("notices must be an array.");
-  }
+  const safeNotices = readDenseArray(notices, "notices").map((notice, index) =>
+    readOwnDataRecord(notice, `notice feed item ${index}`),
+  );
 
-  return [...notices].sort((a, b) => {
+  return safeNotices.sort((a, b) => {
     const pinOrder = Number(b.pinned === true) - Number(a.pinned === true);
     if (pinOrder !== 0) return pinOrder;
 
