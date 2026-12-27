@@ -47,11 +47,13 @@ function mockPool({ rows = [storeRow()] } = {}) {
       if (sql.includes("UPDATE control_plane.woocommerce_stores")) {
         if (sql.includes("consumer_key_reference =")) {
           return {
-            rows: [storeRow({
-              consumer_key_reference: values[3],
-              consumer_secret_reference: values[4],
-              webhook_secret_reference: values[5],
-            })],
+            rows: [
+              storeRow({
+                consumer_key_reference: values[3],
+                consumer_secret_reference: values[4],
+                webhook_secret_reference: values[5],
+              }),
+            ],
           };
         }
         return { rows: [storeRow({ status: values[3] })] };
