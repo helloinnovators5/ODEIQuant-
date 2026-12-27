@@ -1,3 +1,21 @@
+> **Superseding parallel engineering checkpoint — 27 December 2026 (PRs #427–#435):**
+>
+> - **PR #427 merged** as `96864d53a5a6e1b30224c63cdb7f3d11ace4f5e9`: MAC Vercel project allowlist rejects sparse, accessor-backed, custom-property and duplicate IDs.
+> - **PR #428 merged** as `658659c7e60f4e9c3ef54c918e6aee1c0763af6b`: Developer Platform quota evaluator rejects inherited, accessor-backed, symbol and unknown option properties.
+> - **PR #429 merged** as `da433e10929969aa3c20f52480b4179b932de89d`: global implementation-status checkpoint.
+> - **PR #430 merged** as `efe4bb5b71c875aff3a05e08b4586de886323fbf`: MongoDB account-reservation lookup, reservation, transition and expiry APIs validate own data-property input records before database access.
+> - **PR #431 merged** as `1f890ae976ffed14ab77a1cf0e8aca025eba9b9a`: status checkpoint refresh.
+> - **PR #432 merged** as `c2052f00b9a3fb9f797ce1b829f73bb2067ede86`: Telegram provider configuration and worker-dispatch envelopes reject inherited, accessor-backed, symbol and unsupported fields; all four exact-head workflows passed.
+> - **PR #433 merged** as `bc76b91d32bf785fa0c71fe67b1fa322254e5915`: WooCommerce registry configuration, registration, lookup, listing, status changes and secret-reference rotation validate own data records. All four exact-head PR workflows passed.
+> - **PR #434 merged** as `6d20be99373c9028b6005a491b827df8da4d3bd7`: refreshed this global status checkpoint. Documentation PR Vite CI, Browser E2E and CodeQL passed before merge.
+> - **PR #435 open**: Notice Board domain functions validate draft, audience, lifecycle, viewer and acknowledgement records; unsafe persisted audiences fail closed. Regression tests cover accessor side effects. Exact-head workflows have not yet appeared in the latest poll.
+> - These are bounded security/reliability increments, not full module acceptance. MAC still lacks approved secret resolution, scheduled sync, production Vercel project binding, reconciliation and MAD health. Developer Platform still lacks durable shared usage counters, atomic enforcement, middleware, entitlements, analytics, portal and SDKs. MongoDB execution still lacks replica-set recovery evidence, sell/close lifecycle support and financial reconciliation. Telegram still lacks account linking, command authorization, provider registration and supervised worker operations. WooCommerce still lacks provider credential validation, dual-key overlap, secret resolution, sync and reconciliation. Notice Board still lacks notifications, moderation, export and supervised production delivery.
+> - **Overall acceptance remains 24 OQ modules In Progress / 0 Verified Built.** The canonical production target is `https://odeiquant.vercel.app`; authenticated production deployment is not verified. Live-money execution remains gated; profitability is not claimed.
+>
+> This checkpoint supersedes earlier status statements below where they conflict. It records repository/CI evidence, not full module acceptance.
+>
+> ---
+>
 > **Superseding parallel engineering checkpoint — 27 December 2026 (PRs #427–#432):**
 >
 > - **PR #427 merged** as `96864d53a5a6e1b30224c63cdb7f3d11ace4f5e9`: MAC Vercel project allowlist rejects sparse, accessor-backed, custom-property and duplicate IDs.
