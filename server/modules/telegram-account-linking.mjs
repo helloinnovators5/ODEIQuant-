@@ -97,10 +97,7 @@ export function createTelegramAccountLinkService({ store, clock = () => new Date
       ) {
         throw new TypeError("A valid Telegram account-link token is required.");
       }
-      if (
-        typeof options.telegramUserId !== "string" ||
-        !/^[1-9][0-9]{0,19}$/.test(options.telegramUserId)
-      ) {
+      if (typeof options.telegramUserId !== "string" || !/^[1-9][0-9]{0,19}$/.test(options.telegramUserId)) {
         throw new TypeError("telegramUserId must be a positive decimal identifier.");
       }
       let telegramUsername = null;
