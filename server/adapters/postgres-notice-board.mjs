@@ -92,6 +92,59 @@ function auditEvent({ actorId, action, noticeId, tenantId, workspaceId, metadata
   };
 }
 
+async function enqueueNoticeNotifications(client, noticeId) {
+  await client.query(
+    `INSERT INTO control_plane.notice_user_notifications
+       (id, notice_id, tenant_id, workspace_id, recipient_user_id)
+     SELECT gen_random_uuid(), notice.id, notice.tenant_id, notice.workspace_id, membership.admin_user_id
+       FROM control_plane.notices AS notice
+       JOIN control_plane.tenant_workspace_memberships AS membership
+         ON membership.tenant_id::text = notice.tenant_id
+        AND membership.workspace_id::text = notice.workspace_id
+        AND membership.state = 'active'
+       JOIN control_plane.admin_users AS member
+         ON member.id = membership.admin_user_id
+        AND member.active = TRUE
+      WHERE notice.id = $1
+        AND notice.status = 'published'
+        AND (
+          notice.audience->>'type' = 'all'
+          OR (
+            notice.audience->>'type' = 'roles'
+            AND membership.role_key = ANY(
+              CASE
+                WHEN jsonb_typeof(notice.audience->'ids') = 'array'
+                THEN ARRAY(SELECT jsonb_array_elements_text(notice.audience->'ids'))
+                ELSE ARRAY[]::text[]
+              END
+            )
+          )
+          OR (
+            notice.audience->>'type' = 'users'
+            AND membership.admin_user_id::text = ANY(
+              CASE
+                WHEN jsonb_typeof(notice.audience->'ids') = 'array'
+                THEN ARRAY(SELECT jsonb_array_elements_text(notice.audience->'ids'))
+                ELSE ARRAY[]::text[]
+              END
+            )
+          )
+          OR (
+            notice.audience->>'type' = 'workspaces'
+            AND membership.workspace_id::text = ANY(
+              CASE
+                WHEN jsonb_typeof(notice.audience->'ids') = 'array'
+                THEN ARRAY(SELECT jsonb_array_elements_text(notice.audience->'ids'))
+                ELSE ARRAY[]::text[]
+              END
+            )
+          )
+        )
+     ON CONFLICT (notice_id, recipient_user_id) DO NOTHING`,
+    [noticeId],
+  );
+}
+
 async function requireActiveAdmin(client, actorId) {
   const result = await client.query(
     "SELECT id FROM control_plane.admin_users WHERE id = $1 AND active = TRUE FOR SHARE",
@@ -190,6 +243,7 @@ export function createPostgresNoticeBoardStore(pool) {
           open = false;
           return Object.freeze({ published: false });
         }
+        await enqueueNoticeNotifications(client, id);
         await insertPostgresAuditEvent(
           client,
           auditEvent({
@@ -251,6 +305,55 @@ export function createPostgresNoticeBoardStore(pool) {
       } finally {
         client?.release();
       }
+    },
+
+    async getNotificationInbox({ tenantId, workspaceId, userId, limit = 50 } = {}) {
+      const tenant = requiredScope(tenantId, "tenantId");
+      const workspace = requiredScope(workspaceId, "workspaceId");
+      const user = requiredUuid(userId, "userId");
+      if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
+        throw new RangeError("limit must be 1 to 100.");
+      }
+      const result = await pool.query(
+        `SELECT notification.id AS notification_id,
+                notification.notice_id,
+                notification.created_at AS notification_created_at,
+                notification.read_at,
+                notice.title,
+                notice.summary,
+                notice.category,
+                notice.requires_acknowledgement,
+                notice.pinned,
+                notice.publish_at
+           FROM control_plane.notice_user_notifications AS notification
+           JOIN control_plane.notices AS notice
+             ON notice.id = notification.notice_id
+            AND notice.tenant_id = notification.tenant_id
+            AND notice.workspace_id = notification.workspace_id
+          WHERE notification.tenant_id = $1
+            AND notification.workspace_id = $2
+            AND notification.recipient_user_id = $3
+            AND notice.status = 'published'
+          ORDER BY notification.created_at DESC, notification.id DESC
+          LIMIT $4`,
+        [tenant, workspace, user, limit],
+      );
+      return Object.freeze(
+        result.rows.map((row) =>
+          Object.freeze({
+            id: row.notification_id,
+            noticeId: row.notice_id,
+            title: row.title,
+            summary: row.summary,
+            category: row.category,
+            requiresAcknowledgement: row.requires_acknowledgement === true,
+            pinned: row.pinned === true,
+            publishedAt: row.publish_at ? new Date(row.publish_at).toISOString() : null,
+            createdAt: new Date(row.notification_created_at).toISOString(),
+            readAt: row.read_at ? new Date(row.read_at).toISOString() : null,
+          }),
+        ),
+      );
     },
 
     async getFeed({ tenantId, workspaceId, userId, roles = [], now = new Date(), limit = 100 } = {}) {
@@ -328,6 +431,9 @@ export function createPostgresNoticeBoardStore(pool) {
           status: row.status,
         }));
         for (const transition of transitions) {
+          if (transition.status === "published") {
+            await enqueueNoticeNotifications(client, transition.id);
+          }
           await insertPostgresAuditEvent(client, {
             actorId: null,
             action: transition.status === "published" ? "notice.scheduled_published" : "notice.expired",

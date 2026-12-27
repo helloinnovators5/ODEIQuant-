@@ -32,6 +32,7 @@ const DEMO_DATA_PATH = "/v1/admin/demo-data";
 const DEMO_DATA_OPERATIONS_PATH = "/v1/admin/demo-data/operations";
 const CHANGE_REQUESTS_PATH = "/v1/admin/change-requests";
 const NOTICE_BOARD_PATH = "/v1/admin/notices";
+const NOTICE_NOTIFICATIONS_PATH = "/v1/admin/notice-notifications";
 const NOTICE_BOARD_MUTATION_PATH =
   /^\/v1\/admin\/notices(?:\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/(publish|archive|acknowledgement))?$/i;
 const NOTICE_BOARD_ACK_SUMMARY_PATH =
@@ -76,6 +77,7 @@ const ADMIN_PATHS = new Set([
   DEMO_DATA_PATH,
   DEMO_DATA_OPERATIONS_PATH,
   CHANGE_REQUESTS_PATH,
+  NOTICE_NOTIFICATIONS_PATH,
   DEVELOPER_API_KEYS_PATH,
   WOOCOMMERCE_STORES_PATH,
 ]);
@@ -2230,27 +2232,29 @@ export function createAdminServer({
                   ? "admin:demo-data:manage"
                   : pathname === CHANGE_REQUESTS_PATH
                     ? "admin:change_request:read"
-                    : pathname === DEVELOPER_API_KEYS_PATH
-                      ? request.method === "POST"
-                        ? "admin:developer-api-keys:manage"
-                        : "admin:developer-api-keys:read"
-                      : developerKeyMutationMatch
-                        ? "admin:developer-api-keys:manage"
-                        : pathname === NOTICE_BOARD_PATH
-                          ? request.method === "POST"
-                            ? "admin:notice:manage"
-                            : "admin:notice:read"
-                          : noticeAcknowledgementSummaryMatch
-                            ? "admin:notice:manage"
-                            : noticeMutationMatch
+                    : pathname === NOTICE_NOTIFICATIONS_PATH
+                      ? "admin:notice:read"
+                      : pathname === DEVELOPER_API_KEYS_PATH
+                        ? request.method === "POST"
+                          ? "admin:developer-api-keys:manage"
+                          : "admin:developer-api-keys:read"
+                        : developerKeyMutationMatch
+                          ? "admin:developer-api-keys:manage"
+                          : pathname === NOTICE_BOARD_PATH
+                            ? request.method === "POST"
                               ? "admin:notice:manage"
-                              : pathname === WOOCOMMERCE_STORES_PATH
-                                ? request.method === "POST"
-                                  ? "admin:woocommerce:manage"
-                                  : "admin:woocommerce:read"
-                                : woocommerceStoreMutationMatch
-                                  ? "admin:woocommerce:manage"
-                                  : "admin:read";
+                              : "admin:notice:read"
+                            : noticeAcknowledgementSummaryMatch
+                              ? "admin:notice:manage"
+                              : noticeMutationMatch
+                                ? "admin:notice:manage"
+                                : pathname === WOOCOMMERCE_STORES_PATH
+                                  ? request.method === "POST"
+                                    ? "admin:woocommerce:manage"
+                                    : "admin:woocommerce:read"
+                                  : woocommerceStoreMutationMatch
+                                    ? "admin:woocommerce:manage"
+                                    : "admin:read";
     let permitted = false;
     try {
       permitted = await authorize(principal, requiredPermission);
@@ -2306,7 +2310,12 @@ export function createAdminServer({
       return;
     }
 
-    if (pathname === NOTICE_BOARD_PATH || noticeMutationMatch || noticeAcknowledgementSummaryMatch) {
+    if (
+      pathname === NOTICE_BOARD_PATH ||
+      pathname === NOTICE_NOTIFICATIONS_PATH ||
+      noticeMutationMatch ||
+      noticeAcknowledgementSummaryMatch
+    ) {
       if (!noticeBoardStore) {
         sendJson(
           response,
@@ -2384,6 +2393,62 @@ export function createAdminServer({
               error: {
                 code: "NOTICE_ANALYTICS_UNAVAILABLE",
                 message: "Notice acknowledgement analytics are unavailable.",
+              },
+            },
+            requestId,
+            corsHeaders,
+          );
+        }
+        return;
+      }
+
+      if (request.method === "GET" && pathname === NOTICE_NOTIFICATIONS_PATH) {
+        const limitValues = searchParams.getAll("limit");
+        const limit = limitValues.length === 0 ? 50 : Number(limitValues[0]);
+        if (limitValues.length > 1 || !Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
+          sendJson(
+            response,
+            400,
+            {
+              error: {
+                code: "INVALID_LIMIT",
+                message: "Notice notification limit must be between 1 and 100.",
+              },
+            },
+            requestId,
+            corsHeaders,
+          );
+          return;
+        }
+        try {
+          const items = await noticeBoardStore.getNotificationInbox({
+            tenantId: context.tenantId,
+            workspaceId: context.workspaceId,
+            userId: context.actorId,
+            limit,
+          });
+          const recorded = await recordAdminAttempt(
+            auditWriter,
+            principal,
+            pathname,
+            requestId,
+            "admin.notice_board.notifications.read",
+            "success",
+            { returnedCount: items.length, tenantId: context.tenantId, workspaceId: context.workspaceId },
+          );
+          if (!recorded) {
+            auditUnavailable(response, requestId, corsHeaders);
+            return;
+          }
+          sendJson(response, 200, { items }, requestId, corsHeaders);
+        } catch {
+          sendJson(
+            response,
+            503,
+            {
+              error: {
+                code: "NOTICE_NOTIFICATIONS_UNAVAILABLE",
+                message: "Notice notifications could not be loaded.",
               },
             },
             requestId,
