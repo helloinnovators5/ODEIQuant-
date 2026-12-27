@@ -34,6 +34,8 @@ const CHANGE_REQUESTS_PATH = "/v1/admin/change-requests";
 const NOTICE_BOARD_PATH = "/v1/admin/notices";
 const NOTICE_BOARD_MUTATION_PATH =
   /^\/v1\/admin\/notices(?:\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/(publish|archive|acknowledgement))?$/i;
+const NOTICE_BOARD_ACK_SUMMARY_PATH =
+  /^\/v1\/admin\/notices\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/acknowledgements$/i;
 const DEVELOPER_API_KEYS_PATH = "/v1/admin/developer-api-keys";
 const WOOCOMMERCE_STORES_PATH = "/v1/admin/woocommerce/stores";
 const WOOCOMMERCE_STORE_MUTATION_PATH =
@@ -2057,11 +2059,13 @@ export function createAdminServer({
 
     const developerKeyMutationMatch = DEVELOPER_API_KEYS_MUTATION_PATH.exec(pathname);
     const noticeMutationMatch = NOTICE_BOARD_MUTATION_PATH.exec(pathname);
+    const noticeAcknowledgementSummaryMatch = NOTICE_BOARD_ACK_SUMMARY_PATH.exec(pathname);
     const woocommerceStoreMutationMatch = WOOCOMMERCE_STORE_MUTATION_PATH.exec(pathname);
     if (
       !ADMIN_PATHS.has(pathname) &&
       !developerKeyMutationMatch &&
       !noticeMutationMatch &&
+      !noticeAcknowledgementSummaryMatch &&
       !woocommerceStoreMutationMatch
     ) {
       sendJson(
@@ -2236,15 +2240,17 @@ export function createAdminServer({
                           ? request.method === "POST"
                             ? "admin:notice:manage"
                             : "admin:notice:read"
-                          : noticeMutationMatch
+                          : noticeAcknowledgementSummaryMatch
                             ? "admin:notice:manage"
-                            : pathname === WOOCOMMERCE_STORES_PATH
-                              ? request.method === "POST"
-                                ? "admin:woocommerce:manage"
-                                : "admin:woocommerce:read"
-                              : woocommerceStoreMutationMatch
-                                ? "admin:woocommerce:manage"
-                                : "admin:read";
+                            : noticeMutationMatch
+                              ? "admin:notice:manage"
+                              : pathname === WOOCOMMERCE_STORES_PATH
+                                ? request.method === "POST"
+                                  ? "admin:woocommerce:manage"
+                                  : "admin:woocommerce:read"
+                                : woocommerceStoreMutationMatch
+                                  ? "admin:woocommerce:manage"
+                                  : "admin:read";
     let permitted = false;
     try {
       permitted = await authorize(principal, requiredPermission);
@@ -2300,7 +2306,7 @@ export function createAdminServer({
       return;
     }
 
-    if (pathname === NOTICE_BOARD_PATH || noticeMutationMatch) {
+    if (pathname === NOTICE_BOARD_PATH || noticeMutationMatch || noticeAcknowledgementSummaryMatch) {
       if (!noticeBoardStore) {
         sendJson(
           response,
@@ -2332,6 +2338,58 @@ export function createAdminServer({
           requestId,
           corsHeaders,
         );
+        return;
+      }
+
+      if (request.method === "GET" && noticeAcknowledgementSummaryMatch) {
+        try {
+          const summary = await noticeBoardStore.getAcknowledgementSummary({
+            noticeId: noticeAcknowledgementSummaryMatch[1],
+            tenantId: context.tenantId,
+            workspaceId: context.workspaceId,
+            actorId: context.actorId,
+          });
+          const recorded = await recordAdminAttempt(
+            auditWriter,
+            principal,
+            pathname,
+            requestId,
+            "admin.notice_board.acknowledgements.read",
+            "success",
+            { tenantId: context.tenantId, workspaceId: context.workspaceId },
+          );
+          if (!recorded) {
+            auditUnavailable(response, requestId, corsHeaders);
+            return;
+          }
+          sendJson(
+            response,
+            summary.found ? 200 : 404,
+            summary.found
+              ? summary
+              : {
+                  error: {
+                    code: "NOTICE_NOT_FOUND",
+                    message: "Notice was not found in the active workspace.",
+                  },
+                },
+            requestId,
+            corsHeaders,
+          );
+        } catch {
+          sendJson(
+            response,
+            503,
+            {
+              error: {
+                code: "NOTICE_ANALYTICS_UNAVAILABLE",
+                message: "Notice acknowledgement analytics are unavailable.",
+              },
+            },
+            requestId,
+            corsHeaders,
+          );
+        }
         return;
       }
 

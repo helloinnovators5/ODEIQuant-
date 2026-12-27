@@ -358,6 +358,62 @@ export function createPostgresNoticeBoardStore(pool) {
       }
     },
 
+    async getAcknowledgementSummary({ noticeId, tenantId, workspaceId, actorId } = {}) {
+      const id = requiredUuid(noticeId, "noticeId");
+      const tenant = requiredScope(tenantId, "tenantId");
+      const workspace = requiredScope(workspaceId, "workspaceId");
+      const actor = requiredUuid(actorId, "actorId");
+      let client;
+      let open = false;
+      try {
+        client = await pool.connect();
+        await client.query("BEGIN");
+        open = true;
+        await requireActiveAdmin(client, actor);
+        const selected = await client.query(
+          `SELECT id, requires_acknowledgement FROM control_plane.notices
+            WHERE id = $1 AND tenant_id = $2 AND workspace_id = $3 FOR SHARE`,
+          [id, tenant, workspace],
+        );
+        if (!selected.rows[0]) {
+          await client.query("COMMIT");
+          open = false;
+          return Object.freeze({ found: false });
+        }
+        const aggregate = await client.query(
+          `SELECT COUNT(*)::text AS acknowledged_count,
+                  MIN(acknowledged_at) AS first_acknowledged_at,
+                  MAX(acknowledged_at) AS last_acknowledged_at
+             FROM control_plane.notice_acknowledgements
+            WHERE notice_id = $1 AND tenant_id = $2 AND workspace_id = $3`,
+          [id, tenant, workspace],
+        );
+        const row = aggregate.rows[0] ?? {};
+        const acknowledgedCount = Number(row.acknowledged_count ?? "0");
+        if (!Number.isSafeInteger(acknowledgedCount) || acknowledgedCount < 0) {
+          throw new Error("Notice acknowledgement count is outside the safe integer range.");
+        }
+        await client.query("COMMIT");
+        open = false;
+        return Object.freeze({
+          found: true,
+          requiresAcknowledgement: selected.rows[0].requires_acknowledgement === true,
+          acknowledgedCount,
+          firstAcknowledgedAt: row.first_acknowledged_at
+            ? new Date(row.first_acknowledged_at).toISOString()
+            : null,
+          lastAcknowledgedAt: row.last_acknowledged_at
+            ? new Date(row.last_acknowledged_at).toISOString()
+            : null,
+        });
+      } catch {
+        await rollbackQuietly(client, open);
+        throw new Error("Notice acknowledgement summary could not be retrieved.");
+      } finally {
+        client?.release();
+      }
+    },
+
     async acknowledge({ noticeId, tenantId, workspaceId, userId, roles = [], now = new Date() } = {}) {
       const id = requiredUuid(noticeId, "noticeId");
       const tenant = requiredScope(tenantId, "tenantId");
