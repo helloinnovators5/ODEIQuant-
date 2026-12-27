@@ -6,6 +6,8 @@ CREATE TABLE IF NOT EXISTS control_plane.developer_api_keys (
     CHECK (prefix ~ '^odq_(sandbox|production)_[a-f0-9]{12}$'),
   token_hash bytea NOT NULL CHECK (octet_length(token_hash) = 32),
   environment text NOT NULL CHECK (environment IN ('sandbox', 'production')),
+  tenant_id text NOT NULL CHECK (length(tenant_id) BETWEEN 1 AND 128),
+  workspace_id text NOT NULL CHECK (length(workspace_id) BETWEEN 1 AND 128),
   scopes text[] NOT NULL CHECK (cardinality(scopes) BETWEEN 1 AND 64),
   created_by uuid NOT NULL REFERENCES control_plane.admin_users(id),
   created_at timestamptz NOT NULL,
