@@ -135,4 +135,60 @@ describe("OQ-17 portfolio concentration", () => {
       /price is required/,
     );
   });
+
+  it("rejects accessor-backed and unsupported top-level options before reading them", () => {
+    let getterCalled = false;
+    const unsafe = { pricesMinor, cashMinor: 0 };
+    Object.defineProperty(unsafe, "positions", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        throw new Error("untrusted portfolio options getter executed");
+      },
+    });
+    expect(() => valuePortfolio(unsafe)).toThrow(/own data properties/);
+    expect(() => describeExposure(unsafe)).toThrow(/own data properties/);
+    expect(() => attributePerformance({ ...unsafe, previousPricesMinor: pricesMinor })).toThrow(
+      /own data properties/,
+    );
+    expect(() => calculatePortfolioConcentration(unsafe)).toThrow(/own data properties/);
+    expect(getterCalled).toBe(false);
+
+    expect(() => valuePortfolio({ positions, pricesMinor, bypassValuation: true })).toThrow(
+      /unsupported fields/,
+    );
+    expect(() => describeExposure({ positions, pricesMinor, bypassExposure: true })).toThrow(
+      /unsupported fields/,
+    );
+    expect(() =>
+      attributePerformance({ positions, pricesMinor, previousPricesMinor: pricesMinor, bypassAttribution: true }),
+    ).toThrow(/unsupported fields/);
+    expect(() => calculatePortfolioConcentration({ positions, pricesMinor, bypassConcentration: true })).toThrow(
+      /unsupported fields/,
+    );
+  });
+
+  it("validates the current price table before exposure and attribution reads", () => {
+    let getterCalled = false;
+    const unsafePrices = {};
+    Object.defineProperty(unsafePrices, "AAPL", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        throw new Error("price getter executed");
+      },
+    });
+    expect(() => describeExposure({ positions: [positions[0]], pricesMinor: unsafePrices })).toThrow(
+      /accessors/,
+    );
+    expect(() =>
+      attributePerformance({
+        positions: [positions[0]],
+        pricesMinor: unsafePrices,
+        previousPricesMinor: { AAPL: 1_000 },
+      }),
+    ).toThrow(/accessors/);
+    expect(getterCalled).toBe(false);
+  });
+
 });
