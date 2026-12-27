@@ -137,9 +137,7 @@ function readQuotaOptions(value) {
       throw new TypeError("Developer API quota options must contain only supported own data properties.");
     }
   }
-  return Object.fromEntries(
-    Object.entries(descriptors).map(([key, descriptor]) => [key, descriptor.value]),
-  );
+  return Object.fromEntries(Object.entries(descriptors).map(([key, descriptor]) => [key, descriptor.value]));
 }
 
 function mapRow(row) {
