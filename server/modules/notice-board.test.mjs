@@ -245,7 +245,9 @@ describe("notice board domain", () => {
         throw new Error("untrusted date coercion executed");
       },
     };
-    expect(() => createNoticeDraft({ ...base, publishAt: unsafeDate })).toThrow(/string or numeric timestamp/);
+    expect(() => createNoticeDraft({ ...base, publishAt: unsafeDate })).toThrow(
+      /string or numeric timestamp/,
+    );
     expect(() => createNoticeDraft({ ...base, now: unsafeDate })).toThrow(/string or numeric timestamp/);
     expect(() =>
       resolveNoticeStatus({
@@ -260,9 +262,9 @@ describe("notice board domain", () => {
     expect(() =>
       resolveNoticeStatus({ status: "published", expiresAt: "not-a-date" }, "2026-12-27T00:00:00Z"),
     ).toThrow(/valid date/);
-    expect(() =>
-      resolveNoticeStatus({ status: "published", publishAt: {} }, "2026-12-27T00:00:00Z"),
-    ).toThrow(/string or numeric timestamp/);
+    expect(() => resolveNoticeStatus({ status: "published", publishAt: {} }, "2026-12-27T00:00:00Z")).toThrow(
+      /string or numeric timestamp/,
+    );
   });
 
 });
