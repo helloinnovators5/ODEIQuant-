@@ -88,6 +88,76 @@ describe("OQ-19 quant ledger", () => {
     });
   });
 
+  it("rejects accessor-backed journal options and posting fields without invoking getters", () => {
+    let getterCalled = false;
+    const unsafeOptions = { ...entryInput };
+    Object.defineProperty(unsafeOptions, "entryId", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return entryInput.entryId;
+      },
+    });
+    expect(() => createJournalEntry(unsafeOptions)).toThrow(/accessors/);
+
+    const unsafePosting = { account: "assets:cash" };
+    Object.defineProperty(unsafePosting, "amountMinor", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return 100_000;
+      },
+    });
+    expect(() =>
+      createJournalEntry({
+        ...entryInput,
+        postings: [unsafePosting, { account: "liabilities:client", amountMinor: -100_000 }],
+      }),
+    ).toThrow(/accessors/);
+    expect(getterCalled).toBe(false);
+  });
+
+  it("rejects sparse or accessor-backed posting arrays and unsafe reversal records", () => {
+    const sparse = [...entryInput.postings];
+    delete sparse[1];
+    expect(() => createJournalEntry({ ...entryInput, postings: sparse })).toThrow(/dense/);
+
+    const original = createJournalEntry(entryInput);
+    let getterCalled = false;
+    const unsafeEntry = { ...original };
+    Object.defineProperty(unsafeEntry, "reversal", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return false;
+      },
+    });
+    expect(() =>
+      reverseJournalEntry({
+        entry: unsafeEntry,
+        entryId: "je-2026-12-07-004",
+        postedAt: "2026-12-07T12:00:00.000Z",
+      }),
+    ).toThrow(/accessors/);
+    expect(getterCalled).toBe(false);
+  });
+
+  it("rejects accessor-backed journal reconciliation inputs", () => {
+    const entry = createJournalEntry(entryInput);
+    let getterCalled = false;
+    const unsafeEntry = { ...entry };
+    Object.defineProperty(unsafeEntry, "postings", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return entry.postings;
+      },
+    });
+    expect(() => assertBalancedJournal({ entries: [unsafeEntry] })).toThrow(/accessors/);
+    expect(() => calculateTrialBalance({ entries: [unsafeEntry] })).toThrow(/accessors/);
+    expect(getterCalled).toBe(false);
+  });
+
   it("uses exact integer aggregation and rejects unsafe debit or credit totals", () => {
     expect(() =>
       createJournalEntry({
