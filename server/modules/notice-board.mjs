@@ -166,11 +166,14 @@ export function sortNoticesForFeed(notices = []) {
     throw new TypeError("notices must be an array.");
   }
 
-  return [...notices].sort(
-    (a, b) =>
-      Number(b.pinned === true) -
-        Number(a.pinned === true) +
+  return [...notices].sort((a, b) => {
+    const pinOrder =
+      Number(b.pinned === true) - Number(a.pinned === true);
+    if (pinOrder !== 0) return pinOrder;
+
+    return (
       new Date(b.publishAt ?? b.createdAt ?? 0).getTime() -
-        new Date(a.publishAt ?? a.createdAt ?? 0).getTime(),
-  );
+      new Date(a.publishAt ?? a.createdAt ?? 0).getTime()
+    );
+  });
 }
