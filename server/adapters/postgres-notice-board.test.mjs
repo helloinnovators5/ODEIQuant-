@@ -35,6 +35,7 @@ function mockPool({
   insertedReceipt = { acknowledged_at: createdAt },
   lifecycleTransitions = [],
   audienceCount = 5,
+  notificationRows = [],
 } = {}) {
   const calls = [];
   let released = false;
@@ -63,6 +64,7 @@ function mockPool({
           ],
         };
       }
+      if (sql.includes("INSERT INTO control_plane.notice_user_notifications")) return { rows: [] };
       if (sql.includes("WITH due AS")) return { rows: lifecycleTransitions };
       if (sql.includes("UPDATE control_plane.notices")) {
         return { rows: [noticeRow({ status: values[0] === noticeId ? "published" : "archived" })] };
@@ -100,6 +102,7 @@ function mockPool({
       connect: async () => client,
       query: async (sql, values = []) => {
         calls.push({ sql, values });
+        if (sql.includes("FROM control_plane.notice_user_notifications")) return { rows: notificationRows };
         if (sql.includes("FROM control_plane.notices"))
           return { rows: selectedNotice ? [selectedNotice] : [] };
         throw new Error("Unexpected pool query in notice board test.");
@@ -235,10 +238,79 @@ describe("PostgreSQL Notice Board persistence", () => {
       lifecycleUpdate.indexOf("notice.status = 'scheduled'"),
     );
     expect(
+      mock.calls.filter((call) => call.sql.includes("INSERT INTO control_plane.notice_user_notifications")),
+    ).toHaveLength(1);
+    expect(
       mock.calls.filter((call) => call.sql.includes("INSERT INTO control_plane.audit_events")),
     ).toHaveLength(2);
     expect(mock.calls.at(-1).sql).toBe("COMMIT");
     expect(mock.wasReleased()).toBe(true);
+  });
+
+  it("creates recipient inbox notifications atomically when an administrator publishes a notice", async () => {
+    const mock = mockPool();
+    const store = createPostgresNoticeBoardStore(mock.pool);
+    await expect(
+      store.publish({ noticeId, tenantId, workspaceId, actorId: adminId }),
+    ).resolves.toMatchObject({ published: true });
+    const enqueue = mock.calls.find((call) =>
+      call.sql.includes("INSERT INTO control_plane.notice_user_notifications"),
+    );
+    expect(enqueue.values).toEqual([noticeId]);
+    expect(enqueue.sql).toContain("membership.state = 'active'");
+    expect(enqueue.sql).toContain("member.active = TRUE");
+    expect(enqueue.sql).toContain("ON CONFLICT (notice_id, recipient_user_id) DO NOTHING");
+    expect(mock.calls.at(-1).sql).toBe("COMMIT");
+  });
+
+  it("returns only the current user's tenant/workspace-scoped notification inbox", async () => {
+    const mock = mockPool({
+      notificationRows: [
+        {
+          notification_id: "00000000-0000-4000-8000-000000000075",
+          notice_id: noticeId,
+          notification_created_at: createdAt,
+          read_at: null,
+          title: "Important update",
+          summary: "A platform update is available.",
+          category: "platform",
+          requires_acknowledgement: true,
+          pinned: true,
+          publish_at: createdAt,
+        },
+      ],
+    });
+    const store = createPostgresNoticeBoardStore(mock.pool);
+    await expect(
+      store.getNotificationInbox({ tenantId, workspaceId, userId, limit: 20 }),
+    ).resolves.toEqual([
+      {
+        id: "00000000-0000-4000-8000-000000000075",
+        noticeId,
+        title: "Important update",
+        summary: "A platform update is available.",
+        category: "platform",
+        requiresAcknowledgement: true,
+        pinned: true,
+        publishedAt: createdAt.toISOString(),
+        createdAt: createdAt.toISOString(),
+        readAt: null,
+      },
+    ]);
+    const query = mock.calls.find((call) =>
+      call.sql.includes("FROM control_plane.notice_user_notifications"),
+    );
+    expect(query.values).toEqual([tenantId, workspaceId, userId, 20]);
+    expect(query.sql).toContain("notification.recipient_user_id = $3");
+  });
+
+  it("rejects invalid inbox limits before querying", async () => {
+    const mock = mockPool();
+    const store = createPostgresNoticeBoardStore(mock.pool);
+    await expect(
+      store.getNotificationInbox({ tenantId, workspaceId, userId, limit: 101 }),
+    ).rejects.toThrow(/1 to 100/);
+    expect(mock.calls).toHaveLength(0);
   });
 
   it("rejects invalid lifecycle worker bounds before opening a transaction", async () => {
