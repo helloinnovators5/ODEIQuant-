@@ -20,7 +20,10 @@ function mockPool({ activeMembership = true, existingLinkRows = [], consumeRows 
       if (sql.includes("SELECT id") && sql.includes("telegram_user_id IS NOT NULL")) {
         return { rows: existingLinkRows };
       }
-      if (sql.includes("UPDATE control_plane.telegram_account_link_challenges") && sql.includes("revoked_at = to_timestamp")) {
+      if (
+        sql.includes("UPDATE control_plane.telegram_account_link_challenges") &&
+        sql.includes("revoked_at = to_timestamp")
+      ) {
         return { rows: [] };
       }
       if (sql.includes("INSERT INTO control_plane.telegram_account_link_challenges")) return { rows: [] };
@@ -32,7 +35,10 @@ function mockPool({ activeMembership = true, existingLinkRows = [], consumeRows 
     connect: vi.fn(async () => client),
     query: vi.fn(async (sql, values = []) => {
       calls.push({ sql, values });
-      if (sql.includes("UPDATE control_plane.telegram_account_link_challenges") && sql.includes("telegram_user_id = $2")) {
+      if (
+        sql.includes("UPDATE control_plane.telegram_account_link_challenges") &&
+        sql.includes("telegram_user_id = $2")
+      ) {
         return { rows: consumeRows };
       }
       if (sql.includes("SELECT id, telegram_user_id")) return { rows: consumeRows };
@@ -77,9 +83,11 @@ describe("PostgreSQL Telegram account-link store", () => {
         expiresAtMs: nowMs + 600_000,
       }),
     ).resolves.toEqual({ created: false, reason: "account_already_linked" });
-    expect(mock.calls.some((call) => call.sql.includes("INSERT INTO control_plane.telegram_account_link_challenges"))).toBe(
-      false,
-    );
+    expect(
+      mock.calls.some((call) =>
+        call.sql.includes("INSERT INTO control_plane.telegram_account_link_challenges"),
+      ),
+    ).toBe(false);
     expect(mock.calls.at(-1).sql).toBe("ROLLBACK");
   });
 
