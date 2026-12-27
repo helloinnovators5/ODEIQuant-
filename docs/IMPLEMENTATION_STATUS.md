@@ -1,3 +1,17 @@
+> **Superseding deployment and parallel-engineering checkpoint — 27 December 2026:**
+>
+> - **Canonical Vercel production URL:** `https://odeiquant.vercel.app`. Direct HTTP check returned `404 DEPLOYMENT_NOT_FOUND`; the authenticated Vercel team has zero deployments and no project named `odeiquant`. This is not deployed.
+> - **Vercel linking blocker:** creating a Git-linked project for `helloinnovators5/ODEIQuant-` was attempted and rejected because a GitHub Login Connection must first be added to the Vercel account. The team currently lists no linked projects. Do not claim production domain attachment, deployment or authenticated service availability.
+> - **Local interface:** Vite is responding at `http://127.0.0.1:5173/` in the Vercel desktop. The visible dashboard uses local registry fallback and reports an OIDC identity configuration error; local rendering is not authenticated production acceptance.
+> - **OQ register:** PR [#389](https://github.com/helloinnovators5/ODEIQuant-/pull/389) merged as `e315d1b98d6a8551db3bbfffdf553bc1c6bd55dd` after exact-head Vite CI, CodeQL and Browser E2E passed. The 24 OQ workstreams now show In progress; **0 are Verified built**. This is not a completion claim.
+> - **MongoDB entrypoint:** official driver dependency, lockfile, production entrypoint injection and runtime documentation were implemented and locally tested in the desktop clone as commit `7bec5c9`; push failed because the clone has no GitHub credentials. This is local-only and remains undelivered to remote main.
+> - **OQ-15/OQ-18 correction:** mainline runtime already injects the MongoDB account reservation adapter into paper execution. The current workflow blocks sell-side authoritative reservations. Remaining work includes sell/close/reduce-position semantics, partial fills, authoritative position/exposure reconciliation, expiry recovery and replica-set failure tests. Older text claiming missing adapter injection is stale.
+> - **Repository governance:** GitHub reports main branch protection disabled. Issue [#318](https://github.com/helloinnovators5/ODEIQuant-/issues/318) remains an outstanding governance lane; do not enable restrictive rules until required checks and merge access are verified.
+>
+> This checkpoint supersedes earlier status statements below where they conflict. It does not certify profitable autonomous trading, broker authorization, complete module acceptance or production readiness.
+>
+> ---
+>
 > **Superseding autonomous engineering checkpoint — 27 December 2026 (PR #384 merged):**
 >
 > - **OQ-13/OQ-14 profitability qualification update merged.** PR [#384](https://github.com/helloinnovators5/ODEIQuant-/pull/384) merged into main as `c08d67e5fa97658fb1c50bcaffa30323fa294390` after all five exact-head checks passed: CodeQL, Chromium, TypeScript/JavaScript analysis, validation and migration. It adds four-regime walk-forward evidence and at least 30 days of cost-inclusive, unseen and reconciled forward evidence requirements. PR #383 was closed as superseded after its old branch diverged from main.
