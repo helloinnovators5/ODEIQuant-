@@ -5,18 +5,58 @@ const STRATEGY_ROUTING = Object.freeze({
   nervous: Object.freeze(["stop_loss_trend"]),
   free_fall: Object.freeze([]),
 });
+function readOwnDataRecord(value, label, allowedKeys) {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    ![Object.prototype, null].includes(Object.getPrototypeOf(value))
+  ) {
+    throw new TypeError(`${label} must be a plain data record.`);
+  }
+  const descriptors = Object.getOwnPropertyDescriptors(value);
+  for (const key of Reflect.ownKeys(descriptors)) {
+    const descriptor = descriptors[key];
+    if (typeof key !== "string" || !allowedKeys.has(key) || !Object.hasOwn(descriptor, "value")) {
+      throw new TypeError(`${label} must contain only supported own data properties.`);
+    }
+  }
+  return Object.fromEntries(Object.entries(descriptors).map(([key, descriptor]) => [key, descriptor.value]));
+}
+function assertDenseDataArray(values, label, maximum = 100_000) {
+  if (!Array.isArray(values) || values.length < 1 || values.length > maximum) {
+    throw new TypeError(`${label} must be a non-empty bounded array.`);
+  }
+  const keys = Reflect.ownKeys(values);
+  if (
+    keys.length !== values.length + 1 ||
+    keys.some((key) =>
+      typeof key !== "string" ||
+      (key !== "length" &&
+        (!/^(0|[1-9][0-9]*)$/.test(key) ||
+          Number(key) >= values.length ||
+          !Object.hasOwn(Object.getOwnPropertyDescriptor(values, key) ?? {}, "value"))),
+    )
+  ) {
+    throw new TypeError(`${label} must be dense and contain only indexed data properties.`);
+  }
+}
 function finite(value, label) {
   if (typeof value !== "number" || !Number.isFinite(value)) throw new TypeError(`${label} must be finite.`);
   return value;
 }
 function validateCandles(candles) {
-  if (!Array.isArray(candles) || candles.length < 22 || candles.length > 100_000) {
-    throw new TypeError("At least 22 and at most 100000 completed candles are required.");
+  assertDenseDataArray(candles, "Candles");
+  if (candles.length < 22) {
+    throw new TypeError("At least 22 completed candles are required.");
   }
   let previous = -Infinity;
   for (let i = 0; i < candles.length; i += 1) {
-    const candle = candles[i];
-    if (!candle || typeof candle !== "object") throw new TypeError(`candles[${i}] is invalid.`);
+    const candle = readOwnDataRecord(
+      candles[i],
+      `candles[${i}]`,
+      new Set(["timestamp", "open", "high", "low", "close", "volume"]),
+    );
     const timestamp = typeof candle.timestamp === "number" ? candle.timestamp : Date.parse(candle.timestamp);
     if (!Number.isFinite(timestamp) || timestamp <= previous)
       throw new RangeError("Candle timestamps must be strictly increasing.");
@@ -56,11 +96,25 @@ function classifyWindow(window, thresholds) {
  * configured number of consecutive observations before routing changes.
  * It emits routing advice only; it cannot create orders or bypass OQ-18.
  */
-export function classifyMarketRegimes({
-  candles,
-  confirmationBars = 3,
-  thresholds: suppliedThresholds = {},
-} = {}) {
+export function classifyMarketRegimes(input = {}) {
+  const options = readOwnDataRecord(
+    input,
+    "market regime options",
+    new Set(["candles", "confirmationBars", "thresholds"]),
+  );
+  const candles = options.candles;
+  const confirmationBars = options.confirmationBars ?? 3;
+  const suppliedThresholds = readOwnDataRecord(
+    options.thresholds ?? {},
+    "market regime thresholds",
+    new Set([
+      "freeFallReturn",
+      "freeFallDrawdown",
+      "nervousVolatility",
+      "rangingTrendAbs",
+      "rangingRangePct",
+    ]),
+  );
   validateCandles(candles);
   if (!Number.isSafeInteger(confirmationBars) || confirmationBars < 1 || confirmationBars > 20) {
     throw new RangeError("confirmationBars must be an integer from 1 to 20.");
