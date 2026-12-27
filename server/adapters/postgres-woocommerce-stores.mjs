@@ -151,17 +151,17 @@ export function createPostgresWooCommerceStoreRegistry(pool, options = {}) {
         actorId,
       } = readOwnDataRecord(
         input,
-          "WooCommerce registration options",
-          new Set([
-            "tenantId",
-            "workspaceId",
-            "storeUrl",
-            "consumerKeyReference",
-            "consumerSecretReference",
-            "webhookSecretReference",
-            "actorId",
-          ]),
-        );
+        "WooCommerce registration options",
+        new Set([
+          "tenantId",
+          "workspaceId",
+          "storeUrl",
+          "consumerKeyReference",
+          "consumerSecretReference",
+          "webhookSecretReference",
+          "actorId",
+        ]),
+      );
       const tenant = requiredScope(tenantId, "tenantId");
       const workspace = requiredScope(workspaceId, "workspaceId");
       const url = normalizeStoreUrl(storeUrl, hostAllowlist);
