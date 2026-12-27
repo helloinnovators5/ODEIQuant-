@@ -102,16 +102,31 @@ export function createMongoLedgerStore({ collection } = {}) {
   if (
     !collection ||
     typeof collection.createIndex !== "function" ||
+    typeof collection.updateMany !== "function" ||
     typeof collection.insertOne !== "function" ||
     typeof collection.findOne !== "function" ||
     typeof collection.find !== "function"
   ) {
     throw new TypeError(
-      "A MongoDB collection implementing createIndex, insertOne, findOne and find is required.",
+      "A MongoDB collection implementing createIndex, updateMany, insertOne, findOne and find is required.",
     );
   }
 
   async function ensureIndexes() {
+    // Backfill the index fields from the immutable journal payload before
+    // enabling the unique partial index. This makes the invariant cover
+    // reversals written by earlier schema versions as well as new records.
+    await collection.updateMany(
+      { "entry.reversal": true, reversal: { $ne: true } },
+      [
+        {
+          $set: {
+            reversal: true,
+            reversesEntryId: "$entry.reversesEntryId",
+          },
+        },
+      ],
+    );
     return Promise.all([
       collection.createIndex(
         { tenantId: 1, workspaceId: 1, entryId: 1 },
