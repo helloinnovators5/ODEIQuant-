@@ -17,7 +17,7 @@ function requiredScope(value, label) {
   return value.trim();
 }
 
-function normalizeStoreUrl(value) {
+function normalizeStoreUrl(value, allowedHosts) {
   if (typeof value !== "string" || value.length > 2_048) throw new TypeError("storeUrl is invalid.");
   let parsed;
   try {
@@ -28,6 +28,7 @@ function normalizeStoreUrl(value) {
   if (
     parsed.protocol !== "https:" ||
     !parsed.hostname ||
+    !allowedHosts.has(parsed.hostname.toLowerCase()) ||
     parsed.username ||
     parsed.password ||
     parsed.search ||
@@ -93,10 +94,22 @@ function auditEvent({ actorId, action, storeId, tenantId, workspaceId, metadata 
 }
 
 /** Tenant/workspace-scoped WooCommerce registry. Credentials are references only; secret bytes live in a secret provider. */
-export function createPostgresWooCommerceStoreRegistry(pool) {
+export function createPostgresWooCommerceStoreRegistry(pool, { allowedHosts = [] } = {}) {
   if (!pool || typeof pool.query !== "function" || typeof pool.connect !== "function") {
     throw new TypeError("A PostgreSQL pool with query() and connect() is required.");
   }
+
+  if (!Array.isArray(allowedHosts) || allowedHosts.length > 500) {
+    throw new TypeError("allowedHosts must be an explicit host allowlist.");
+  }
+  const hostAllowlist = new Set(
+    allowedHosts.map((host) => {
+      if (typeof host !== "string" || host !== host.toLowerCase() || !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$/.test(host)) {
+        throw new TypeError("allowedHosts contains an invalid hostname.");
+      }
+      return host;
+    }),
+  );
 
   return Object.freeze({
     async register({
@@ -110,7 +123,7 @@ export function createPostgresWooCommerceStoreRegistry(pool) {
     } = {}) {
       const tenant = requiredScope(tenantId, "tenantId");
       const workspace = requiredScope(workspaceId, "workspaceId");
-      const url = normalizeStoreUrl(storeUrl);
+      const url = normalizeStoreUrl(storeUrl, hostAllowlist);
       const keyRef = requiredSecretReference(consumerKeyReference, "consumerKeyReference");
       const secretRef = requiredSecretReference(consumerSecretReference, "consumerSecretReference");
       const webhookRef = requiredSecretReference(webhookSecretReference, "webhookSecretReference");
