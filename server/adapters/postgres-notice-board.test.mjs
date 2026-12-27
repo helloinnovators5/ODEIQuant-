@@ -250,9 +250,11 @@ describe("PostgreSQL Notice Board persistence", () => {
   it("creates recipient inbox notifications atomically when an administrator publishes a notice", async () => {
     const mock = mockPool();
     const store = createPostgresNoticeBoardStore(mock.pool);
-    await expect(store.publish({ noticeId, tenantId, workspaceId, actorId: adminId })).resolves.toMatchObject({
-      published: true,
-    });
+    await expect(store.publish({ noticeId, tenantId, workspaceId, actorId: adminId })).resolves.toMatchObject(
+      {
+        published: true,
+      },
+    );
     const enqueue = mock.calls.find((call) =>
       call.sql.includes("INSERT INTO control_plane.notice_user_notifications"),
     );
