@@ -10,8 +10,18 @@ function readPositiveInteger(value, fallback, maximum, label) {
   return parsed;
 }
 
-const intervalMs = readPositiveInteger(process.env.NOTICE_BOARD_WORKER_INTERVAL_MS, 15_000, 300_000, "NOTICE_BOARD_WORKER_INTERVAL_MS");
-const batchSize = readPositiveInteger(process.env.NOTICE_BOARD_WORKER_BATCH_SIZE, 100, 500, "NOTICE_BOARD_WORKER_BATCH_SIZE");
+const intervalMs = readPositiveInteger(
+  process.env.NOTICE_BOARD_WORKER_INTERVAL_MS,
+  15_000,
+  300_000,
+  "NOTICE_BOARD_WORKER_INTERVAL_MS",
+);
+const batchSize = readPositiveInteger(
+  process.env.NOTICE_BOARD_WORKER_BATCH_SIZE,
+  100,
+  500,
+  "NOTICE_BOARD_WORKER_BATCH_SIZE",
+);
 const runtime = createServerRuntime();
 if (typeof runtime.processNoticeBoardLifecycleOnce !== "function") {
   await runtime.close();
@@ -47,7 +57,7 @@ while (!stopping) {
     }
   } catch {
     process.stderr.write("Notice Board lifecycle batch failed; will retry on the next poll.\\n");
-    process.exitCode = 1;
+    // A transient database failure is retried on the next polling interval.
   } finally {
     active = false;
   }
