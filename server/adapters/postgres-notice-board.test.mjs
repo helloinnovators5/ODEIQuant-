@@ -178,9 +178,9 @@ describe("PostgreSQL Notice Board persistence", () => {
       expiredCount: 1,
     });
     expect(mock.calls.some((call) => call.sql.includes("FOR UPDATE SKIP LOCKED"))).toBe(true);
-    expect(mock.calls.filter((call) => call.sql.includes("INSERT INTO control_plane.audit_events"))).toHaveLength(
-      2,
-    );
+    expect(
+      mock.calls.filter((call) => call.sql.includes("INSERT INTO control_plane.audit_events")),
+    ).toHaveLength(2);
     expect(mock.calls.at(-1).sql).toBe("COMMIT");
     expect(mock.wasReleased()).toBe(true);
   });
