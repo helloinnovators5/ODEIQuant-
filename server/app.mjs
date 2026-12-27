@@ -2244,13 +2244,13 @@ export function createAdminServer({
                             ? "admin:notice:manage"
                             : noticeMutationMatch
                               ? "admin:notice:manage"
-                            : pathname === WOOCOMMERCE_STORES_PATH
-                              ? request.method === "POST"
-                                ? "admin:woocommerce:manage"
-                                : "admin:woocommerce:read"
-                              : woocommerceStoreMutationMatch
-                                ? "admin:woocommerce:manage"
-                                : "admin:read";
+                              : pathname === WOOCOMMERCE_STORES_PATH
+                                  ? request.method === "POST"
+                                    ? "admin:woocommerce:manage"
+                                    : "admin:woocommerce:read"
+                                  : woocommerceStoreMutationMatch
+                                    ? "admin:woocommerce:manage"
+                                    : "admin:read";
     let permitted = false;
     try {
       permitted = await authorize(principal, requiredPermission);
