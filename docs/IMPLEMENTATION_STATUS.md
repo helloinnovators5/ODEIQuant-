@@ -1066,3 +1066,12 @@ Passing either gate alone is insufficient. No in-sample/backtest-only, simulated
 - PR #378 latest inspected exact head: `6c6b80b1eced40cc76e197b491351adfd13432ae`. Validation and migration passed; TypeScript analysis and Chromium were still running at the latest check. It remains open and must not be merged until both finish successfully.
 - MongoDB production startup remains blocked: official driver dependency and lockfile are absent, and normal server entrypoint does not inject a MongoDB client class. Issue #307 records why lockfile generation must use npm and why account-state ownership/reconciliation must precede reservation workflow integration.
 - The 24 OQ modules remain 24 In Progress / 0 Not started / 0 Verified Built. No completion count is changed by documentation or foundation merges.
+
+
+### Dependency maintenance merge — 26 December 2026
+
+- PR #378, development-tooling dependency group update, merged after exact-head CodeQL, TypeScript/JavaScript analysis, validate, Chromium and migration checks all succeeded.
+- Merge commit: `9ff475e1464fa49179055267e6cd0b3864a4b33e`.
+- Formatter fixes were applied to `src/data/roles.ts` and `src/lib/adminApi.ts`; the secret-reference URL validation regex was checked after remediation.
+- The merge updates development tooling only. It does not close the MongoDB production-driver blocker or establish any module's end-to-end acceptance.
+- The autonomous execution and profitability gates are now explicitly documented in `docs/OQ_REGIME_AWARE_AUTONOMOUS_TRADING.md`; both remain unpassed on current evidence.
