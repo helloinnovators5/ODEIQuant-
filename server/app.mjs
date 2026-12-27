@@ -2086,10 +2086,14 @@ export function createAdminServer({
         ? !developerKeysCollectionMethodAllowed
         : pathname === NOTICE_BOARD_PATH
           ? !noticeCollectionMethodAllowed
-          : request.method !== expectedAdminMethod
+          : pathname === WOOCOMMERCE_STORES_PATH
+            ? !woocommerceStoresCollectionMethodAllowed
+            : request.method !== expectedAdminMethod
     ) {
       const allowedMethods =
-        pathname === DEVELOPER_API_KEYS_PATH || pathname === NOTICE_BOARD_PATH
+        pathname === DEVELOPER_API_KEYS_PATH ||
+        pathname === NOTICE_BOARD_PATH ||
+        pathname === WOOCOMMERCE_STORES_PATH
           ? "GET, POST"
           : expectedAdminMethod;
       sendJson(
@@ -2228,7 +2232,13 @@ export function createAdminServer({
                             : "admin:notice:read"
                           : noticeMutationMatch
                             ? "admin:notice:manage"
-                            : "admin:read";
+                            : pathname === WOOCOMMERCE_STORES_PATH
+                              ? request.method === "POST"
+                                ? "admin:woocommerce:manage"
+                                : "admin:woocommerce:read"
+                              : woocommerceStoreMutationMatch
+                                ? "admin:woocommerce:manage"
+                                : "admin:read";
     let permitted = false;
     try {
       permitted = await authorize(principal, requiredPermission);
