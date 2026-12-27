@@ -1,3 +1,16 @@
+> **Superseding repository checkpoint — 27 December 2026 (PR #379):**
+>
+> - **Notice Board lifecycle worker fix — PR [#379](https://github.com/helloinnovators5/ODEIQuant-/pull/379) merged** as `f64a1d1fe60187befef305c46b112a5ff5165e18`. Corrected positive-integer environment parsing and emitted actual newline characters in shutdown, batch and retry logs. All four required exact-head checks passed: CodeQL, Chromium, Vite CI validation and TypeScript/JavaScript analysis.
+> - **Notice Board lifecycle worker — PR [#375](https://github.com/helloinnovators5/ODEIQuant-/pull/375) merged**. The supervised polling process and transactional lifecycle batch are present; deployment under a process supervisor and end-to-end operational evidence are still required. Notification delivery, moderation and complete admin/member UI remain incomplete.
+> - **WooCommerce authenticated store management — PR [#376](https://github.com/helloinnovators5/ODEIQuant-/pull/376) merged**. Workspace-scoped store listing/registration/status APIs and server-side RBAC/CSRF are present. Secret-provider resolution/rotation, product/customer/order/refund synchronization, webhook dispatch, retries, idempotency, reconciliation and operations UI remain incomplete.
+> - **Development tooling — PR [#378](https://github.com/helloinnovators5/ODEIQuant-/pull/378) merged** as `9ff475e1464fa49179055267e6cd0b3864a4b33e` after all five exact-head checks passed.
+> - **Acceptance remains 24 In Progress / 0 Not started / 0 Verified Built.** This is a full-module acceptance count, not a count of code increments. No Notice Board, Developer Platform, WooCommerce, WordPress or OQ module is certified fully operational from these merges alone.
+> - **Parallel work continues:** MongoDB production driver/entrypoint; OQ-15/OQ-18 sell-close and reconciliation; OQ-19/OQ-20 ledger/settlement reconciliation; OQ-22 continuous worker and provider idempotency; MAC secret-provider and Vercel reconciliation; authenticated frontend deployment; Developer Platform portal/SDK/metering/webhooks; WooCommerce sync; WordPress OAuth/integration; market-data/AI provenance; PQC/Solana test-cluster compatibility; Telegram and remaining OQ work.
+>
+> This checkpoint supersedes older statements below that describe PRs #375, #376 or #378 as open. It records repository/CI evidence only; it does not certify production deployment, profitability, broker authorization or live-money readiness.
+>
+> ---
+
 > **Latest parallel engineering checkpoint — 27 December 2026 (follow-up):**
 >
 > - **Notice Board persistence — PR [#358](https://github.com/helloinnovators5/ODEIQuant-/pull/358) merged** as `62199154a0f0343171f34a847d73545f8050d131`. Added PostgreSQL notice/acknowledgement tables, transactional create/publish/archive and audit, tenant/workspace feed filtering, audience checks and idempotent acknowledgement receipts. Vite CI, migration tests, Browser E2E and CodeQL passed. Authenticated routes/RBAC, notifications, scheduling worker, moderation and full UI remain incomplete.
