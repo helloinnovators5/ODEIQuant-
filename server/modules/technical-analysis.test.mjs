@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { detectCandlestickPatterns } from "./technical-analysis.mjs";
+import {
+  averageTrueRange,
+  bollingerBands,
+  detectCandlestickPatterns,
+} from "./technical-analysis.mjs";
 import {
   exponentialMovingAverage,
   movingAverageConvergenceDivergence,
@@ -95,6 +99,42 @@ describe("OQ-07 deterministic technical analysis", () => {
       },
     });
     expect(() => movingAverageConvergenceDivergence([1, 2, 3], unsafeOptions)).toThrow(/accessors/);
+    expect(getterCalled).toBe(false);
+  });
+
+  it("calculates Wilder ATR with true-range gaps and aligned warm-up", () => {
+    const result = averageTrueRange(
+      [
+        { high: 10, low: 8, close: 9 },
+        { high: 12, low: 9, close: 11 },
+        { high: 13, low: 10, close: 12 },
+      ],
+      2,
+    );
+    expect(result[0]).toBeNull();
+    expect(result[1]).toBeCloseTo(2.5, 12);
+    expect(result[2]).toBeCloseTo(2.75, 12);
+  });
+
+  it("calculates aligned Bollinger Bands using population standard deviation", () => {
+    const result = bollingerBands([1, 2, 3, 4], 2, 1);
+    expect(result.middle).toEqual([null, 1.5, 2.5, 3.5]);
+    expect(result.upper).toEqual([null, 2, 3, 4]);
+    expect(result.lower).toEqual([null, 1, 2, 3]);
+    expect(Object.isFrozen(result)).toBe(true);
+  });
+
+  it("rejects accessor-backed OHLC records without invoking getters", () => {
+    let getterCalled = false;
+    const candle = { high: 10, low: 8 };
+    Object.defineProperty(candle, "close", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return 9;
+      },
+    });
+    expect(() => averageTrueRange([candle], 1)).toThrow(/accessors/);
     expect(getterCalled).toBe(false);
   });
 
