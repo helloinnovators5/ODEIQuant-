@@ -8,6 +8,29 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 const API_VERSIONS = Object.freeze(["2026-01-01", "2026-07-01"]);
 const ENVIRONMENTS = new Set(["sandbox", "production"]);
 
+function readOptionsRecord(value, label, allowedFields) {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    ![Object.prototype, null].includes(Object.getPrototypeOf(value))
+  ) {
+    throw new TypeError(`${label} must be a plain data record.`);
+  }
+  const record = Object.create(null);
+  for (const field of Reflect.ownKeys(value)) {
+    if (typeof field !== "string" || !allowedFields.has(field)) {
+      throw new TypeError(`${label} contains an unsupported field.`);
+    }
+    const descriptor = Object.getOwnPropertyDescriptor(value, field);
+    if (!descriptor || !Object.hasOwn(descriptor, "value")) {
+      throw new TypeError(`${label} must contain only own data properties.`);
+    }
+    record[field] = descriptor.value;
+  }
+  return record;
+}
+
 function requireSecret(secret) {
   if (typeof secret !== "string" || secret.length < 16 || secret.length > 256) {
     throw new TypeError("A webhook secret of 16 to 256 characters is required.");
@@ -20,7 +43,12 @@ function signPayload({ secret, timestampMs, body }) {
 }
 
 /** Authorize a key against one required scope; revoked keys deny immediately. */
-export function authorizeApiKey({ key, requiredScope, requiredTenantId, nowMs = Date.now() } = {}) {
+export function authorizeApiKey(options = {}) {
+  const { key, requiredScope, requiredTenantId, nowMs = Date.now() } = readOptionsRecord(
+    options,
+    "API-key authorization options",
+    new Set(["key", "requiredScope", "requiredTenantId", "nowMs"]),
+  );
   if (!key || typeof key !== "object" || Array.isArray(key)) {
     throw new TypeError("An API key record is required.");
   }
@@ -106,7 +134,12 @@ export function authorizeApiKey({ key, requiredScope, requiredTenantId, nowMs = 
 }
 
 /** Build the `t=<ms>,v1=<hex>` header a signed webhook must carry. */
-export function signWebhook({ body, secret, timestampMs } = {}) {
+export function signWebhook(options = {}) {
+  const { body, secret, timestampMs } = readOptionsRecord(
+    options,
+    "Webhook signing options",
+    new Set(["body", "secret", "timestampMs"]),
+  );
   if (typeof body !== "string" || body.length === 0 || body.length > 1_000_000) {
     throw new TypeError("A non-empty webhook body of at most 1 MB is required.");
   }
@@ -118,7 +151,12 @@ export function signWebhook({ body, secret, timestampMs } = {}) {
 }
 
 /** Verify a signature and reject replays outside the tolerance window. */
-export function verifyWebhook({ body, secret, header, nowMs, toleranceMs = 300_000 } = {}) {
+export function verifyWebhook(options = {}) {
+  const { body, secret, header, nowMs, toleranceMs = 300_000 } = readOptionsRecord(
+    options,
+    "Webhook verification options",
+    new Set(["body", "secret", "header", "nowMs", "toleranceMs"]),
+  );
   if (typeof body !== "string" || body.length === 0 || Buffer.byteLength(body, "utf8") > 1_000_000) {
     throw new TypeError("A webhook body of at most 1 MB is required.");
   }
@@ -159,7 +197,8 @@ export function verifyWebhook({ body, secret, header, nowMs, toleranceMs = 300_0
 }
 
 /** Only a supported version is served; the caller must upgrade otherwise. */
-export function checkApiVersion({ requested } = {}) {
+export function checkApiVersion(options = {}) {
+  const { requested } = readOptionsRecord(options, "API-version options", new Set(["requested"]));
   const version = requested ?? API_VERSIONS[API_VERSIONS.length - 1];
   return Object.freeze({
     supported: API_VERSIONS.includes(version),
@@ -170,7 +209,8 @@ export function checkApiVersion({ requested } = {}) {
 }
 
 /** Bounded webhook retry ladder, expressed in milliseconds. */
-export function webhookRetryDelays({ attempts = 5 } = {}) {
+export function webhookRetryDelays(options = {}) {
+  const { attempts = 5 } = readOptionsRecord(options, "Webhook retry options", new Set(["attempts"]));
   if (!Number.isSafeInteger(attempts) || attempts < 1 || attempts > 10) {
     throw new RangeError("attempts must be an integer between 1 and 10.");
   }
@@ -195,7 +235,12 @@ export function describeDeveloperContract() {
  * Create a bounded in-process webhook replay guard. Production deployments
  * must back the same contract with a shared durable store across instances.
  */
-export function createWebhookReplayGuard({ maxEntries = 10_000, ttlMs = 900_000 } = {}) {
+export function createWebhookReplayGuard(options = {}) {
+  const { maxEntries = 10_000, ttlMs = 900_000 } = readOptionsRecord(
+    options,
+    "Webhook replay guard options",
+    new Set(["maxEntries", "ttlMs"]),
+  );
   if (!Number.isSafeInteger(maxEntries) || maxEntries < 1 || maxEntries > 1_000_000) {
     throw new RangeError("maxEntries must be an integer between 1 and 1000000.");
   }
@@ -204,7 +249,12 @@ export function createWebhookReplayGuard({ maxEntries = 10_000, ttlMs = 900_000 
   }
   const consumed = new Map();
   return Object.freeze({
-    consume({ eventId, nowMs = Date.now() } = {}) {
+    consume(options = {}) {
+      const { eventId, nowMs = Date.now() } = readOptionsRecord(
+        options,
+        "Webhook replay consumption options",
+        new Set(["eventId", "nowMs"]),
+      );
       if (typeof eventId !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(eventId)) {
         throw new TypeError("eventId must be a bounded webhook identifier.");
       }
