@@ -69,11 +69,7 @@ export function verifyWebhook({ body, secret, header, nowMs, toleranceMs = 300_0
     }
     const key = part.slice(0, separator).trim();
     const value = part.slice(separator + 1).trim();
-    if (
-      !["t", "v1"].includes(key) ||
-      !value ||
-      parts.has(key)
-    ) {
+    if (!["t", "v1"].includes(key) || !value || parts.has(key)) {
       return Object.freeze({ valid: false, reason: "malformed_header" });
     }
     parts.set(key, value);
