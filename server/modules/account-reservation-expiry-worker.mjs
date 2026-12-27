@@ -22,12 +22,41 @@ export function createAccountReservationExpiryWorker({
         if (!Array.isArray(results) || results.length > limit) {
           throw new Error("Reservation expiry returned an invalid batch.");
         }
+        const batchDescriptors = Object.getOwnPropertyDescriptors(results);
+        for (const key of Reflect.ownKeys(batchDescriptors)) {
+          if (key === "length") continue;
+          if (typeof key !== "string" || !/^(0|[1-9]\\d*)$/.test(key) || Number(key) >= results.length) {
+            throw new Error("Reservation expiry returned an invalid batch shape.");
+          }
+          if (!Object.hasOwn(batchDescriptors[key], "value")) {
+            throw new Error("Reservation expiry returned an accessor-backed batch.");
+          }
+        }
         const counts = Object.create(null);
-        for (const result of results) {
-          if (!result || typeof result.status !== "string") {
+        for (let index = 0; index < results.length; index += 1) {
+          const itemDescriptor = batchDescriptors[String(index)];
+          if (!itemDescriptor || !Object.hasOwn(itemDescriptor, "value")) {
+            throw new Error("Reservation expiry returned a sparse or accessor-backed batch.");
+          }
+          const result = itemDescriptor.value;
+          if (
+            !result ||
+            typeof result !== "object" ||
+            (Object.getPrototypeOf(result) !== Object.prototype && Object.getPrototypeOf(result) !== null)
+          ) {
             throw new Error("Reservation expiry returned an invalid result.");
           }
-          counts[result.status] = (counts[result.status] ?? 0) + 1;
+          const statusDescriptor = Object.getOwnPropertyDescriptor(result, "status");
+          if (
+            !statusDescriptor ||
+            !Object.hasOwn(statusDescriptor, "value") ||
+            typeof statusDescriptor.value !== "string" ||
+            statusDescriptor.value.length < 1 ||
+            statusDescriptor.value.length > 64
+          ) {
+            throw new Error("Reservation expiry returned an invalid result status.");
+          }
+          counts[statusDescriptor.value] = (counts[statusDescriptor.value] ?? 0) + 1;
         }
         return Object.freeze({
           status: "completed",
