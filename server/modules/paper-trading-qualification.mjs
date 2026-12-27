@@ -128,10 +128,7 @@ export function evaluatePaperTradingQualification(input = {}) {
         result.benchmarkSharpe,
         `walkForward.regimeResults[${index}].benchmarkSharpe`,
       );
-      const regimeDrawdown = finite(
-        result.maxDrawdown,
-        `walkForward.regimeResults[${index}].maxDrawdown`,
-      );
+      const regimeDrawdown = finite(result.maxDrawdown, `walkForward.regimeResults[${index}].maxDrawdown`);
       if (netReturn <= benchmarkNetReturn || sharpe <= benchmarkRegimeSharpe) {
         reasons.push(`walk_forward_regime_${regime}_benchmark_underperformance`);
       }
