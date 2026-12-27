@@ -80,6 +80,52 @@ function mockPool({ rows = [storeRow()], adminRows = [{ id: actorId }], failAudi
 }
 
 describe("PostgreSQL WooCommerce store registry", () => {
+  it("rejects accessor-backed registration fields without invoking getters or connecting", async () => {
+    const mock = mockPool();
+    const registry = createPostgresWooCommerceStoreRegistry(mock.pool, { allowedHosts: ["shop.example.com"] });
+    let getterCalled = false;
+    const unsafe = {
+      tenantId,
+      workspaceId,
+      storeUrl: "https://shop.example.com/wp",
+      consumerKeyReference: "vault://odei/shop/consumer-key",
+      consumerSecretReference: "vault://odei/shop/consumer-secret",
+      webhookSecretReference: "vault://odei/shop/webhook-secret",
+      actorId,
+    };
+    Object.defineProperty(unsafe, "storeUrl", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return "https://shop.example.com/wp";
+      },
+    });
+    await expect(registry.register(unsafe)).rejects.toThrow(/own data properties/);
+    expect(getterCalled).toBe(false);
+    expect(mock.calls).toHaveLength(0);
+  });
+
+  it("rejects inherited lookup options and accessor-backed status options", async () => {
+    const mock = mockPool();
+    const registry = createPostgresWooCommerceStoreRegistry(mock.pool, { allowedHosts: ["shop.example.com"] });
+    const inherited = Object.assign(Object.create({ tenantId }), { storeId, workspaceId });
+    await expect(registry.getById(inherited)).rejects.toThrow(/plain data record/);
+    expect(mock.calls).toHaveLength(0);
+
+    let getterCalled = false;
+    const unsafe = { storeId, tenantId, workspaceId, actorId, status: "suspended" };
+    Object.defineProperty(unsafe, "status", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return "suspended";
+      },
+    });
+    await expect(registry.setStatus(unsafe)).rejects.toThrow(/own data properties/);
+    expect(getterCalled).toBe(false);
+    expect(mock.calls).toHaveLength(0);
+  });
+
   it("registers a tenant/workspace-scoped store and persists only secret references", async () => {
     const mock = mockPool();
     const registry = createPostgresWooCommerceStoreRegistry(mock.pool, {
