@@ -2237,7 +2237,7 @@ export function createAdminServer({
                   ? "admin:demo-data:manage"
                   : pathname === CHANGE_REQUESTS_PATH
                     ? "admin:change_request:read"
-                    : pathname === NOTICE_NOTIFICATIONS_PATH
+                    : pathname === NOTICE_NOTIFICATIONS_PATH || noticeNotificationMutationMatch
                       ? "admin:notice:read"
                       : pathname === DEVELOPER_API_KEYS_PATH
                         ? request.method === "POST"
