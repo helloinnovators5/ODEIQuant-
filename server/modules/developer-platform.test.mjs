@@ -96,6 +96,53 @@ describe("OQ-22 developer platform", () => {
     ).toThrow(/expiresAtMs/);
   });
 
+
+  it("rejects accessor-backed and inherited authorization options without invoking getters", () => {
+    let getterCalls = 0;
+    const accessorOptions = {
+      key: { environment: "sandbox", scopes: ["orders:read"] },
+      requiredScope: "orders:read",
+    };
+    Object.defineProperty(accessorOptions, "nowMs", {
+      enumerable: true,
+      get() {
+        getterCalls += 1;
+        return 1_000;
+      },
+    });
+    expect(() => authorizeApiKey(accessorOptions)).toThrow(/own data properties/);
+    const inheritedOptions = Object.assign(
+      Object.create({ requiredScope: "orders:read" }),
+      { key: { environment: "sandbox", scopes: ["orders:read"] } },
+    );
+    expect(() => authorizeApiKey(inheritedOptions)).toThrow(/plain data record/);
+    expect(getterCalls).toBe(0);
+  });
+
+  it("rejects accessor-backed signing and replay options before reading them", () => {
+    let getterCalls = 0;
+    const signingOptions = { secret: SECRET, timestampMs: 1_000 };
+    Object.defineProperty(signingOptions, "body", {
+      enumerable: true,
+      get() {
+        getterCalls += 1;
+        return "{}";
+      },
+    });
+    expect(() => signWebhook(signingOptions)).toThrow(/own data properties/);
+
+    const replayOptions = {};
+    Object.defineProperty(replayOptions, "maxEntries", {
+      enumerable: true,
+      get() {
+        getterCalls += 1;
+        return 10;
+      },
+    });
+    expect(() => createWebhookReplayGuard(replayOptions)).toThrow(/own data properties/);
+    expect(getterCalls).toBe(0);
+  });
+
   it("round-trips a webhook signature and rejects tampering and replay", () => {
     const timestampMs = 1_000_000;
     const body = JSON.stringify({ event: "order.filled", id: "ord-1" });
