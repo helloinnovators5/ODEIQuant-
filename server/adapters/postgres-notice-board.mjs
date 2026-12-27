@@ -51,14 +51,22 @@ async function rollbackQuietly(client, open) {
   }
 }
 
-function auditEvent({ actorId, action, noticeId, tenantId, workspaceId }) {
+function auditEvent({ actorId, action, noticeId, tenantId, workspaceId, metadata = {} }) {
   return {
     actorId,
     action,
     targetReference: `notice:${noticeId}`,
     outcome: "success",
-    metadata: { tenantId, workspaceId },
+    metadata: { tenantId, workspaceId, ...metadata },
   };
+}
+
+async function requireActiveAdmin(client, actorId) {
+  const result = await client.query(
+    "SELECT id FROM control_plane.admin_users WHERE id = $1 AND active = TRUE FOR SHARE",
+    [actorId],
+  );
+  if (!result.rows[0]) throw new Error("An active administrator is required.");
 }
 
 /** PostgreSQL persistence for the tenant/workspace-scoped Notice Board domain. */
@@ -80,6 +88,7 @@ export function createPostgresNoticeBoardStore(pool) {
         client = await pool.connect();
         await client.query("BEGIN");
         open = true;
+        await requireActiveAdmin(client, actorId);
         const inserted = await client.query(
           `INSERT INTO control_plane.notices
              (id, tenant_id, workspace_id, title, body, summary, category, audience,
@@ -133,6 +142,7 @@ export function createPostgresNoticeBoardStore(pool) {
         client = await pool.connect();
         await client.query("BEGIN");
         open = true;
+        await requireActiveAdmin(client, actor);
         const result = await client.query(
           `UPDATE control_plane.notices
               SET status = 'published', publish_at = clock_timestamp(), updated_at = clock_timestamp()
@@ -175,6 +185,7 @@ export function createPostgresNoticeBoardStore(pool) {
         client = await pool.connect();
         await client.query("BEGIN");
         open = true;
+        await requireActiveAdmin(client, actor);
         const result = await client.query(
           `UPDATE control_plane.notices
               SET status = 'archived', updated_at = clock_timestamp()
@@ -281,7 +292,14 @@ export function createPostgresNoticeBoardStore(pool) {
         if (inserted.rows[0]) {
           await insertPostgresAuditEvent(
             client,
-            auditEvent({ actorId: user, action: "notice.acknowledged", noticeId: id, tenantId: tenant, workspaceId: workspace }),
+            auditEvent({
+              actorId: null,
+              action: "notice.acknowledged",
+              noticeId: id,
+              tenantId: tenant,
+              workspaceId: workspace,
+              metadata: { userId: user },
+            }),
           );
         }
         const acknowledgedAt = inserted.rows[0]?.acknowledged_at ?? (
