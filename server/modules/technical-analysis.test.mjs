@@ -295,5 +295,4 @@ describe("OQ-07 deterministic technical analysis", () => {
     );
     expect(getterCalled).toBe(false);
   });
-
 });
