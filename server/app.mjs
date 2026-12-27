@@ -2,6 +2,7 @@ import { createServer } from "node:http";
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import { getModuleReport, listModuleReports, summarizeModuleReports } from "./modules/reports.mjs";
 import { runWorkbench } from "./workbench.mjs";
+import { requireCoreRequestContext } from "./modules/core-context.mjs";
 
 const MODULE_STATUSES = new Set(["Not started", "In progress", "Blocked", "In review", "Verified built"]);
 const SERVICE_HEALTH = new Set(["unknown", "healthy", "degraded", "unhealthy"]);
@@ -30,6 +31,9 @@ const CONFIGURATION_VARIABLE_REQUESTS_PATH = "/v1/admin/configuration/variable-r
 const DEMO_DATA_PATH = "/v1/admin/demo-data";
 const DEMO_DATA_OPERATIONS_PATH = "/v1/admin/demo-data/operations";
 const CHANGE_REQUESTS_PATH = "/v1/admin/change-requests";
+const DEVELOPER_API_KEYS_PATH = "/v1/admin/developer-api-keys";
+const DEVELOPER_API_KEYS_MUTATION_PATH =
+  /^\/v1\/admin\/developer-api-keys\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/(rotate|revoke)$/i;
 const CHANGE_REQUEST_MUTATION_PATH =
   /^\/v1\/admin\/change-requests(?:\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/(?:decision|cancel))?$/i;
 const OIDC_START_PATH = "/v1/auth/oidc/start";
@@ -64,6 +68,7 @@ const ADMIN_PATHS = new Set([
   DEMO_DATA_PATH,
   DEMO_DATA_OPERATIONS_PATH,
   CHANGE_REQUESTS_PATH,
+  DEVELOPER_API_KEYS_PATH,
 ]);
 const CONFIG_CLASSIFICATIONS = new Set(["public", "internal", "confidential", "secret"]);
 const ENVIRONMENTS = new Set(["development", "preview", "production"]);
@@ -488,6 +493,7 @@ export function createAdminServer({
   oidcLogin,
   sessionSecurity,
   webhookHandlers = {},
+  developerApiKeyService,
 } = {}) {
   if (!webhookHandlers || typeof webhookHandlers !== "object" || Array.isArray(webhookHandlers)) {
     throw new TypeError("Webhook handlers must be a provider-keyed object.");
@@ -2032,7 +2038,8 @@ export function createAdminServer({
       return;
     }
 
-    if (!ADMIN_PATHS.has(pathname)) {
+    const developerKeyMutationMatch = DEVELOPER_API_KEYS_MUTATION_PATH.exec(pathname);
+    if (!ADMIN_PATHS.has(pathname) && !developerKeyMutationMatch) {
       sendJson(
         response,
         404,
@@ -2043,8 +2050,16 @@ export function createAdminServer({
       return;
     }
 
-    const expectedAdminMethod = POST_ADMIN_PATHS.has(pathname) ? "POST" : "GET";
-    if (request.method !== expectedAdminMethod) {
+    const expectedAdminMethod =
+      POST_ADMIN_PATHS.has(pathname) || Boolean(developerKeyMutationMatch) ? "POST" : "GET";
+    const developerKeysCollectionMethodAllowed =
+      pathname === DEVELOPER_API_KEYS_PATH && ["GET", "POST"].includes(request.method);
+    if (
+      pathname === DEVELOPER_API_KEYS_PATH
+        ? !developerKeysCollectionMethodAllowed
+        : request.method !== expectedAdminMethod
+    ) {
+      const allowedMethods = pathname === DEVELOPER_API_KEYS_PATH ? "GET, POST" : expectedAdminMethod;
       sendJson(
         response,
         405,
@@ -2052,13 +2067,15 @@ export function createAdminServer({
           error: {
             code: "METHOD_NOT_ALLOWED",
             message:
-              expectedAdminMethod === "POST"
+              allowedMethods === "POST"
                 ? "This administrative resource accepts POST only."
-                : "This administrative resource accepts GET only.",
+                : allowedMethods === "GET"
+                  ? "This administrative resource accepts GET only."
+                  : "This Developer Platform resource accepts GET and POST only.",
           },
         },
         requestId,
-        { ...corsHeaders, Allow: expectedAdminMethod },
+        { ...corsHeaders, Allow: allowedMethods },
       );
       return;
     }
@@ -2167,7 +2184,13 @@ export function createAdminServer({
                   ? "admin:demo-data:manage"
                   : pathname === CHANGE_REQUESTS_PATH
                     ? "admin:change_request:read"
-                    : "admin:read";
+                    : pathname === DEVELOPER_API_KEYS_PATH
+                      ? request.method === "POST"
+                        ? "admin:developer-api-keys:manage"
+                        : "admin:developer-api-keys:read"
+                      : developerKeyMutationMatch
+                        ? "admin:developer-api-keys:manage"
+                        : "admin:read";
     let permitted = false;
     try {
       permitted = await authorize(principal, requiredPermission);
@@ -2220,6 +2243,226 @@ export function createAdminServer({
         requestId,
         corsHeaders,
       );
+      return;
+    }
+
+    if (pathname === DEVELOPER_API_KEYS_PATH || developerKeyMutationMatch) {
+      if (!developerApiKeyService) {
+        sendJson(
+          response,
+          503,
+          {
+            error: {
+              code: "DEVELOPER_PLATFORM_UNAVAILABLE",
+              message: "Developer API-key management is unavailable.",
+            },
+          },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+      let context;
+      try {
+        context = requireCoreRequestContext(request);
+      } catch {
+        sendJson(
+          response,
+          403,
+          {
+            error: {
+              code: "WORKSPACE_CONTEXT_REQUIRED",
+              message: "A verified active workspace session is required.",
+            },
+          },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+
+      if (request.method === "GET" && pathname === DEVELOPER_API_KEYS_PATH) {
+        const values = searchParams.getAll("limit");
+        const limit = values.length === 0 ? 50 : Number(values[0]);
+        if (values.length > 1 || !Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
+          sendJson(
+            response,
+            400,
+            { error: { code: "INVALID_LIMIT", message: "API-key listing limit must be between 1 and 100." } },
+            requestId,
+            corsHeaders,
+          );
+          return;
+        }
+        try {
+          const items = await developerApiKeyService.list({
+            tenantId: context.tenantId,
+            workspaceId: context.workspaceId,
+            limit,
+          });
+          const recorded = await recordAdminAttempt(
+            auditWriter,
+            principal,
+            pathname,
+            requestId,
+            "admin.developer_api_keys.read",
+            "success",
+            { returnedCount: items.length, tenantId: context.tenantId, workspaceId: context.workspaceId },
+          );
+          if (!recorded) {
+            auditUnavailable(response, requestId, corsHeaders);
+            return;
+          }
+          sendJson(response, 200, { items }, requestId, corsHeaders);
+        } catch {
+          sendJson(
+            response,
+            503,
+            { error: { code: "DEVELOPER_API_KEYS_UNAVAILABLE", message: "API keys could not be listed." } },
+            requestId,
+            corsHeaders,
+          );
+        }
+        return;
+      }
+
+      if (request.method !== "POST") {
+        sendJson(
+          response,
+          405,
+          { error: { code: "METHOD_NOT_ALLOWED", message: "Developer API-key mutations accept POST only." } },
+          requestId,
+          { ...corsHeaders, Allow: "POST" },
+        );
+        return;
+      }
+      if (typeof sessionSecurity?.verifyMutationCsrf !== "function") {
+        sendJson(
+          response,
+          503,
+          {
+            error: {
+              code: "CSRF_UNAVAILABLE",
+              message: "API-key mutations require browser-session protection.",
+            },
+          },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+      let csrfValid = false;
+      try {
+        csrfValid = (await sessionSecurity.verifyMutationCsrf(request, principal)) === true;
+      } catch {
+        sendJson(
+          response,
+          503,
+          { error: { code: "CSRF_UNAVAILABLE", message: "API-key request protection is unavailable." } },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+      if (!csrfValid) {
+        sendJson(
+          response,
+          403,
+          { error: { code: "CSRF_INVALID", message: "Administrative session protection failed." } },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+
+      let result;
+      let action;
+      try {
+        if (pathname === DEVELOPER_API_KEYS_PATH) {
+          const body = await readCanonicalJsonObject(request, 8_192);
+          result = await developerApiKeyService.issue({
+            environment: body.environment,
+            scopes: body.scopes,
+            expiresAt: body.expiresAt,
+            tenantId: context.tenantId,
+            workspaceId: context.workspaceId,
+            actorId: context.actorId,
+          });
+          action = "admin.developer_api_key.created";
+        } else if (developerKeyMutationMatch[2] === "rotate") {
+          result = await developerApiKeyService.rotate({
+            keyId: developerKeyMutationMatch[1],
+            actorId: context.actorId,
+          });
+          action = "admin.developer_api_key.rotated";
+        } else if (developerKeyMutationMatch[2] === "revoke") {
+          result = await developerApiKeyService.revoke({
+            keyId: developerKeyMutationMatch[1],
+            actorId: context.actorId,
+          });
+          action = "admin.developer_api_key.revoked";
+        } else {
+          sendJson(
+            response,
+            404,
+            { error: { code: "NOT_FOUND", message: "Developer API-key operation was not found." } },
+            requestId,
+            corsHeaders,
+          );
+          return;
+        }
+        const recorded = await recordAdminAttempt(
+          auditWriter,
+          principal,
+          pathname,
+          requestId,
+          action,
+          "success",
+          {
+            tenantId: context.tenantId,
+            workspaceId: context.workspaceId,
+            ...(result?.key?.environment ? { environment: result.key.environment } : {}),
+            ...(result?.key?.scopes ? { scopeCount: result.key.scopes.length } : {}),
+          },
+        );
+        if (!recorded) {
+          auditUnavailable(response, requestId, corsHeaders);
+          return;
+        }
+        sendJson(
+          response,
+          pathname === DEVELOPER_API_KEYS_PATH || developerKeyMutationMatch?.[2] === "rotate" ? 201 : 200,
+          { item: result },
+          requestId,
+          corsHeaders,
+        );
+      } catch {
+        const recorded = await recordAdminAttempt(
+          auditWriter,
+          principal,
+          pathname,
+          requestId,
+          "admin.developer_api_key.mutation.failed",
+          "failure",
+          { tenantId: context.tenantId, workspaceId: context.workspaceId },
+        );
+        if (!recorded) {
+          auditUnavailable(response, requestId, corsHeaders);
+          return;
+        }
+        sendJson(
+          response,
+          400,
+          {
+            error: {
+              code: "DEVELOPER_API_KEY_OPERATION_REJECTED",
+              message: "API-key operation could not be completed.",
+            },
+          },
+          requestId,
+          corsHeaders,
+        );
+      }
       return;
     }
 
