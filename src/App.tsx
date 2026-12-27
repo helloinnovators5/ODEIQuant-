@@ -856,6 +856,25 @@ function App() {
             <span>PLATFORM CONTROL</span>
           </div>
         </div>
+          <section className="social-links" aria-label="Official ODEI Quant communities">
+            <div className="nav-label">FOLLOW ODEI QUANT</div>
+            <a href="https://t.me/+Udwu1KmAKqA0YmM0" target="_blank" rel="noopener noreferrer">
+              <span aria-hidden="true">✈</span> Telegram channel
+            </a>
+            <a href="https://t.me/+3uPmaDiI_iEzNjk0" target="_blank" rel="noopener noreferrer">
+              <span aria-hidden="true">◉</span> Community chat
+            </a>
+            <a href="https://www.youtube.com/@ODEIQuant" target="_blank" rel="noopener noreferrer">
+              <span aria-hidden="true">▶</span> YouTube
+            </a>
+            <a
+              href="https://github.com/helloinnovators5/ODEIQuant-"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <span aria-hidden="true">⌘</span> GitHub repository
+            </a>
+          </section>
         <WorkspaceSelector
           authenticated={identityState === "authenticated"}
           onSelected={refreshAdminData}
@@ -885,25 +904,6 @@ function App() {
           ))}
         </nav>
         <div className="sidebar-bottom">
-          <section className="social-links" aria-label="Official ODEI Quant communities">
-            <div className="nav-label">FOLLOW ODEI QUANT</div>
-            <a href="https://t.me/+Udwu1KmAKqA0YmM0" target="_blank" rel="noopener noreferrer">
-              <span aria-hidden="true">✈</span> Telegram channel
-            </a>
-            <a href="https://t.me/+3uPmaDiI_iEzNjk0" target="_blank" rel="noopener noreferrer">
-              <span aria-hidden="true">◉</span> Community chat
-            </a>
-            <a href="https://www.youtube.com/@ODEIQuant" target="_blank" rel="noopener noreferrer">
-              <span aria-hidden="true">▶</span> YouTube
-            </a>
-            <a
-              href="https://github.com/helloinnovators5/ODEIQuant-"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <span aria-hidden="true">⌘</span> GitHub repository
-            </a>
-          </section>
           <div className="secure-note">
             <span className="secure-dot" />
             <div className="secure-copy">
