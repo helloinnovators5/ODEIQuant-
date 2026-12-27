@@ -69,11 +69,7 @@ function fakePool({ activeAdmin = true, failAudit = false } = {}) {
         if (sql.includes("INSERT INTO control_plane.developer_api_quota_usage")) {
           const [keyId, windowStartMs, windowDurationMs, quotaLimit, updatedAt] = values;
           const key = records.get(keyId);
-          if (
-            !key ||
-            key.revoked_at ||
-            (key.expires_at && new Date(key.expires_at) <= new Date(updatedAt))
-          ) {
+          if (!key || key.revoked_at || (key.expires_at && new Date(key.expires_at) <= new Date(updatedAt))) {
             return { rows: [] };
           }
           let usage = quotaUsage.get(keyId);
