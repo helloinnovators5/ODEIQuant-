@@ -17,9 +17,7 @@ function readOwnDataRecord(value, label) {
       throw new TypeError(`${label} must contain only own data properties.`);
     }
   }
-  return Object.fromEntries(
-    Object.entries(descriptors).map(([key, descriptor]) => [key, descriptor.value]),
-  );
+  return Object.fromEntries(Object.entries(descriptors).map(([key, descriptor]) => [key, descriptor.value]));
 }
 
 function requiredString(value, name, maxLength) {
@@ -75,9 +73,7 @@ export function createNoticeDraft(input = {}) {
   const workspaceId = requiredString(input.workspaceId, "workspaceId", 128);
   const title = requiredString(input.title, "title", 180);
   const body = requiredString(input.body, "body", 20_000);
-  const audience = input.audience
-    ? readOwnDataRecord(input.audience, "notice audience")
-    : { type: "all" };
+  const audience = input.audience ? readOwnDataRecord(input.audience, "notice audience") : { type: "all" };
 
   if (!AUDIENCE_TYPES.has(audience.type)) {
     throw new TypeError("audience.type is unsupported.");
