@@ -24,13 +24,13 @@ function storeRow(overrides = {}) {
   };
 }
 
-function mockPool({ rows = [storeRow()] } = {}) {
+function mockPool({ rows = [storeRow()], adminRows = [{ id: actorId }], failAudit = false } = {}) {
   const calls = [];
   const client = {
     async query(sql, values = []) {
       calls.push({ sql, values });
       if (["BEGIN", "COMMIT", "ROLLBACK"].includes(sql)) return { rows: [] };
-      if (sql.includes("FROM control_plane.admin_users")) return { rows: [{ id: actorId }] };
+      if (sql.includes("FROM control_plane.admin_users")) return { rows: adminRows };
       if (sql.includes("INSERT INTO control_plane.woocommerce_stores")) {
         return {
           rows: [
@@ -59,6 +59,7 @@ function mockPool({ rows = [storeRow()] } = {}) {
         return { rows: [storeRow({ status: values[3] })] };
       }
       if (sql.includes("INSERT INTO control_plane.audit_events")) {
+        if (failAudit) throw new Error("audit unavailable");
         return { rows: [{ id: "00000000-0000-4000-8000-000000000075", occurred_at: now }] };
       }
       throw new Error("Unexpected SQL in WooCommerce registry test.");
@@ -181,6 +182,48 @@ describe("PostgreSQL WooCommerce store registry", () => {
     expect(audit.values.join(" ")).toContain("woocommerce.store.secret_references_rotated");
     expect(audit.values.join(" ")).not.toContain("vault://odei/shop/secret-v2");
     expect(mock.calls.at(-1).sql).toBe("COMMIT");
+  });
+
+  it("rolls back secret-reference rotation when the audit write fails", async () => {
+    const mock = mockPool({ failAudit: true });
+    const registry = createPostgresWooCommerceStoreRegistry(mock.pool, {
+      allowedHosts: ["shop.example.com"],
+    });
+    await expect(
+      registry.rotateSecretReferences({
+        storeId,
+        tenantId,
+        workspaceId,
+        actorId,
+        consumerKeyReference: "vault://odei/shop/key-v3",
+        consumerSecretReference: "vault://odei/shop/secret-v3",
+        webhookSecretReference: "vault://odei/shop/webhook-v3",
+      }),
+    ).rejects.toThrow(/could not be rotated/);
+    expect(mock.calls.some((call) => call.sql === "ROLLBACK")).toBe(true);
+    expect(mock.calls.some((call) => call.sql === "COMMIT")).toBe(false);
+  });
+
+  it("denies secret-reference rotation for an inactive administrator", async () => {
+    const mock = mockPool({ adminRows: [] });
+    const registry = createPostgresWooCommerceStoreRegistry(mock.pool, {
+      allowedHosts: ["shop.example.com"],
+    });
+    await expect(
+      registry.rotateSecretReferences({
+        storeId,
+        tenantId,
+        workspaceId,
+        actorId,
+        consumerKeyReference: "vault://odei/shop/key-v3",
+        consumerSecretReference: "vault://odei/shop/secret-v3",
+        webhookSecretReference: "vault://odei/shop/webhook-v3",
+      }),
+    ).rejects.toThrow();
+    expect(mock.calls.some((call) => call.sql.includes("UPDATE control_plane.woocommerce_stores"))).toBe(
+      false,
+    );
+    expect(mock.calls.some((call) => call.sql === "ROLLBACK")).toBe(true);
   });
 
   it("changes store status transactionally and audits the operation", async () => {
