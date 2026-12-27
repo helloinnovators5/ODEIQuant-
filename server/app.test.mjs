@@ -310,22 +310,41 @@ describe("administrative HTTP foundation", () => {
     };
     const context = createCoreRequestContext({
       principal,
-      membership: { membershipId: "00000000-0000-4000-8000-000000000064",
-        adminUserId: principal.adminUserId, tenantId: principal.tenantId,
-        workspaceId: principal.workspaceId, role: "workspace_admin" },
+      membership: {
+        membershipId: "00000000-0000-4000-8000-000000000064",
+        adminUserId: principal.adminUserId,
+        tenantId: principal.tenantId,
+        workspaceId: principal.workspaceId,
+        role: "workspace_admin",
+      },
     });
     const getAcknowledgementSummary = vi.fn(async (scope) => {
-      expect(scope).toEqual({ noticeId: "00000000-0000-4000-8000-000000000073",
-        tenantId: principal.tenantId, workspaceId: principal.workspaceId, actorId: principal.adminUserId });
-      return { found: true, requiresAcknowledgement: true, acknowledgedCount: 2,
-        firstAcknowledgedAt: "2026-12-27T00:00:00.000Z", lastAcknowledgedAt: "2026-12-27T01:00:00.000Z" };
+      expect(scope).toEqual({
+        noticeId: "00000000-0000-4000-8000-000000000073",
+        tenantId: principal.tenantId,
+        workspaceId: principal.workspaceId,
+        actorId: principal.adminUserId,
+      });
+      return {
+        found: true,
+        requiresAcknowledgement: true,
+        acknowledgedCount: 2,
+        firstAcknowledgedAt: "2026-12-27T00:00:00.000Z",
+        lastAcknowledgedAt: "2026-12-27T01:00:00.000Z",
+      };
     });
     const authorize = vi.fn(async (_principal, permission) => permission === "admin:notice:manage");
     await start({
-      authenticate: async (request) => { request.coreContext = context; return principal; },
-      authorize, noticeBoardStore: { getAcknowledgementSummary },
+      authenticate: async (request) => {
+        request.coreContext = context;
+        return principal;
+      },
+      authorize,
+      noticeBoardStore: { getAcknowledgementSummary },
     });
-    const response = await fetch(`${baseUrl}/v1/admin/notices/00000000-0000-4000-8000-000000000073/acknowledgements`);
+    const response = await fetch(
+      `${baseUrl}/v1/admin/notices/00000000-0000-4000-8000-000000000073/acknowledgements`,
+    );
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ acknowledgedCount: 2, requiresAcknowledgement: true });
     expect(authorize).toHaveBeenCalledWith(principal, "admin:notice:manage");
