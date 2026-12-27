@@ -219,4 +219,21 @@ describe("notice board domain", () => {
     ]);
     expect(feed.map((item) => item.id)).toEqual(["pinned", "new"]);
   });
+  it("rejects sparse feed arrays and accessor-backed feed records without invoking getters", () => {
+    const sparse = [];
+    sparse.length = 1;
+    expect(() => sortNoticesForFeed(sparse)).toThrow(/dense/);
+
+    let getterCalled = false;
+    const unsafeNotice = { id: "n-1" };
+    Object.defineProperty(unsafeNotice, "pinned", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return true;
+      },
+    });
+    expect(() => sortNoticesForFeed([unsafeNotice])).toThrow(/own data properties/);
+    expect(getterCalled).toBe(false);
+  });
 });
