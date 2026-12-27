@@ -21,7 +21,28 @@ function uniqueStrings(values, name, maxItems = 1000) {
   if (!Array.isArray(values) || values.length > maxItems) {
     throw new TypeError(`${name} must be an array of at most ${maxItems} items.`);
   }
-  const normalized = values.map((value) => requiredString(value, name, 128));
+  const keys = Reflect.ownKeys(values);
+  if (
+    keys.length !== values.length + 1 ||
+    keys.some(
+      (key) =>
+        typeof key !== "string" ||
+        (key !== "length" &&
+          (!Number.isSafeInteger(Number(key)) ||
+            Number(key) < 0 ||
+            Number(key) >= values.length ||
+            String(Number(key)) !== key ||
+            !Object.hasOwn(Object.getOwnPropertyDescriptor(values, key) ?? {}, "value"))),
+    )
+  ) {
+    throw new TypeError(`${name} must be dense and contain only data properties.`);
+  }
+  const normalized = [];
+  for (let index = 0; index < values.length; index += 1) {
+    normalized.push(
+      requiredString(Object.getOwnPropertyDescriptor(values, String(index))?.value, name, 128),
+    );
+  }
   return Object.freeze([...new Set(normalized)]);
 }
 
@@ -107,15 +128,22 @@ export function canViewNotice(notice, viewer, now = Date.now()) {
 
   const audience = notice.audience ?? { type: "all", ids: [] };
   if (audience.type === "all") return true;
+  if (!AUDIENCE_TYPES.has(audience.type)) return false;
+  let audienceIds;
+  try {
+    audienceIds = uniqueStrings(audience.ids, "audience.ids");
+  } catch {
+    return false;
+  }
   if (audience.type === "roles") {
-    return Array.isArray(viewer.roles) && viewer.roles.some((role) => audience.ids.includes(role));
+    try {
+      return uniqueStrings(viewer.roles, "viewer.roles").some((role) => audienceIds.includes(role));
+    } catch {
+      return false;
+    }
   }
-  if (audience.type === "users") {
-    return audience.ids.includes(viewer.userId);
-  }
-  if (audience.type === "workspaces") {
-    return audience.ids.includes(viewer.workspaceId);
-  }
+  if (audience.type === "users") return audienceIds.includes(viewer.userId);
+  if (audience.type === "workspaces") return audienceIds.includes(viewer.workspaceId);
   return false;
 }
 
