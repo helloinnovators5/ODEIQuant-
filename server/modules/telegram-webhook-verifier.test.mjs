@@ -60,7 +60,6 @@ describe("Telegram Bot API webhook verifier", () => {
     });
   });
 
-
   it("rejects accessor-backed verifier and request options without invoking getters", async () => {
     let getterCalls = 0;
     const verifierOptions = {};
