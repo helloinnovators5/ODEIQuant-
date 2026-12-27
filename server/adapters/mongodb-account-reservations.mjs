@@ -31,6 +31,76 @@ function validDate(value, label) {
   return date;
 }
 
+function validateDueReservationBatch(due, { asOf, limit }) {
+  if (!Array.isArray(due) || due.length > limit) {
+    throw new Error("Reservation expiry query returned an invalid result set.");
+  }
+  const keys = Reflect.ownKeys(due);
+  if (
+    keys.length !== due.length + 1 ||
+    keys.some(
+      (key) =>
+        typeof key !== "string" ||
+        (key !== "length" &&
+          (!Number.isSafeInteger(Number(key)) ||
+            Number(key) < 0 ||
+            Number(key) >= due.length ||
+            String(Number(key)) !== key ||
+            !Object.hasOwn(Object.getOwnPropertyDescriptor(due, key) ?? {}, "value"))),
+    )
+  ) {
+    throw new Error("Reservation expiry query returned a sparse or accessor-backed result set.");
+  }
+
+  const seen = new Set();
+  for (let index = 0; index < due.length; index += 1) {
+    const descriptor = Object.getOwnPropertyDescriptor(due, String(index));
+    const record = descriptor?.value;
+    if (
+      !record ||
+      typeof record !== "object" ||
+      Array.isArray(record) ||
+      Object.getPrototypeOf(record) !== Object.prototype
+    ) {
+      throw new Error("Reservation expiry query returned an invalid reservation record.");
+    }
+    for (const key of Reflect.ownKeys(record)) {
+      const field = Object.getOwnPropertyDescriptor(record, key);
+      if (typeof key !== "string" || !field || !Object.hasOwn(field, "value")) {
+        throw new Error("Reservation expiry records cannot contain symbols or accessors.");
+      }
+    }
+    for (const field of ["tenantId", "workspaceId", "accountId", "reservationId"]) {
+      requiredString(record[field], `reservation ${field}`, 128);
+    }
+    if (
+      record.status !== "reserved" ||
+      !Number.isSafeInteger(record.cashMinor) ||
+      record.cashMinor <= 0 ||
+      !Number.isSafeInteger(record.exposureMinor) ||
+      record.exposureMinor <= 0 ||
+      typeof record.opensPosition !== "boolean"
+    ) {
+      throw new Error("Reservation expiry query returned an invalid reservation lifecycle record.");
+    }
+    const expiry = validDate(record.expiresAt, "reservation expiresAt");
+    if (expiry > asOf) {
+      throw new Error("Reservation expiry query returned a reservation that is not yet due.");
+    }
+    const identity = JSON.stringify([
+      record.tenantId,
+      record.workspaceId,
+      record.accountId,
+      record.reservationId,
+    ]);
+    if (seen.has(identity)) {
+      throw new Error("Reservation expiry query returned duplicate reservation identities.");
+    }
+    seen.add(identity);
+  }
+  return due;
+}
+
 function digestIntent({ side, instrument, quantity, notionalMinor, feeMinor, opensPosition }) {
   return createHash("sha256")
     .update(JSON.stringify({ side, instrument, quantity, notionalMinor, feeMinor, opensPosition }))
@@ -424,9 +494,7 @@ export function createMongoAccountReservationStore({
       .sort({ expiresAt: 1 })
       .limit(limit)
       .toArray();
-    if (!Array.isArray(due) || due.length > limit) {
-      throw new Error("Reservation expiry query returned an invalid result set.");
-    }
+    validateDueReservationBatch(due, { asOf, limit });
     const results = [];
     for (const reservation of due) {
       const account = await accountsCollection.findOne({
