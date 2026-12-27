@@ -856,6 +856,21 @@ function App() {
             <span>PLATFORM CONTROL</span>
           </div>
         </div>
+        <section className="social-links" aria-label="Official ODEI Quant communities">
+          <div className="nav-label">FOLLOW ODEI QUANT</div>
+          <a href="https://t.me/+Udwu1KmAKqA0YmM0" target="_blank" rel="noopener noreferrer">
+            <span aria-hidden="true">✈</span> Telegram channel
+          </a>
+          <a href="https://t.me/+3uPmaDiI_iEzNjk0" target="_blank" rel="noopener noreferrer">
+            <span aria-hidden="true">◉</span> Community chat
+          </a>
+          <a href="https://www.youtube.com/@ODEIQuant" target="_blank" rel="noopener noreferrer">
+            <span aria-hidden="true">▶</span> YouTube
+          </a>
+          <a href="https://github.com/helloinnovators5/ODEIQuant-" target="_blank" rel="noopener noreferrer">
+            <span aria-hidden="true">⌘</span> GitHub repository
+          </a>
+        </section>
         <WorkspaceSelector
           authenticated={identityState === "authenticated"}
           onSelected={refreshAdminData}
@@ -1761,7 +1776,25 @@ function App() {
         )}
         <footer className="footer">
           <span>ODEI QUANT · OIPTECH</span>
-          <span>Vite + React + TypeScript · v0.1.0 · Initial foundation</span>
+          <span className="footer-meta">Vite + React + TypeScript · v0.1.0 · Initial foundation</span>
+          <nav className="footer-social" aria-label="Official social links">
+            <a href="https://t.me/+Udwu1KmAKqA0YmM0" target="_blank" rel="noopener noreferrer">
+              Telegram
+            </a>
+            <a href="https://t.me/+3uPmaDiI_iEzNjk0" target="_blank" rel="noopener noreferrer">
+              Community
+            </a>
+            <a href="https://www.youtube.com/@ODEIQuant" target="_blank" rel="noopener noreferrer">
+              YouTube
+            </a>
+            <a
+              href="https://github.com/helloinnovators5/ODEIQuant-"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              GitHub
+            </a>
+          </nav>
         </footer>
       </main>
       {/*

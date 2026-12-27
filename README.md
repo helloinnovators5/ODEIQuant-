@@ -2,6 +2,26 @@
 
 Vite + React + TypeScript frontend foundation for the ODEI Quant platform. The application includes Master Admin Dashboard (MAD) and Master Admin Console (MAC) interface foundations, plus the OQ-01–OQ-24 module registry. This repository is not yet a complete or production-operational platform.
 
+## Official community and social channels
+
+Follow ODEI Quant's development through the official channels below. The project is actively
+under development; social updates distinguish implemented foundations from partially
+implemented work and capabilities that have not yet been verified.
+
+- **Telegram announcements:** https://t.me/+Udwu1KmAKqA0YmM0
+- **Telegram community chat:** https://t.me/+3uPmaDiI_iEzNjk0
+- **YouTube:** https://www.youtube.com/@ODEIQuant
+- **GitHub repository:** https://github.com/helloinnovators5/ODEIQuant-
+
+Use the announcement channel for official progress reports and release notices. Use the
+community chat for questions and discussion. YouTube is the home for product walkthroughs,
+engineering explainers and recorded development updates.
+
+ODEI Quant does not publish guaranteed-return claims or treat research prototypes, local
+simulations, paper workflows or unverified integrations as live trading performance.
+For current evidence, consult [the implementation status register](docs/IMPLEMENTATION_STATUS.md)
+and [the deployment gates](docs/operations/LIVE_AUTHENTICATED_DEPLOYMENT_GATES.md).
+
 ## Requirements
 
 - Node.js 20.19+ or 22.12+ (also declared in the `engines` field)

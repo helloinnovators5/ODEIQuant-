@@ -922,3 +922,26 @@ describe("Role dashboards and menus", () => {
     expect(screen.getByRole("button", { name: "Resolve mode" })).toBeInTheDocument();
   });
 });
+
+describe("Official social links", () => {
+  it("exposes the official Telegram, community, YouTube and GitHub destinations", () => {
+    render(<App />);
+
+    expect(screen.getAllByRole("link", { name: /Telegram channel/ })[0]).toHaveAttribute(
+      "href",
+      "https://t.me/+Udwu1KmAKqA0YmM0",
+    );
+    expect(screen.getAllByRole("link", { name: /Community chat/ })[0]).toHaveAttribute(
+      "href",
+      "https://t.me/+3uPmaDiI_iEzNjk0",
+    );
+    expect(screen.getAllByRole("link", { name: "YouTube" })[0]).toHaveAttribute(
+      "href",
+      "https://www.youtube.com/@ODEIQuant",
+    );
+    expect(screen.getAllByRole("link", { name: /GitHub repository/ })[0]).toHaveAttribute(
+      "href",
+      "https://github.com/helloinnovators5/ODEIQuant-",
+    );
+  });
+});

@@ -427,3 +427,22 @@
   .sidebar-dialog>.sidebar{pointer-events:auto}
   .sidebar-dialog+.sidebar-scrim{display:block}
 }
+
+
+/* Official community links: available from the sidebar and the application footer. */
+.sidebar.is-collapsed .social-links{display:none}
+.social-links{display:grid;gap:5px;margin:0 0 15px;padding:0 0 14px;border-bottom:1px solid #1d2a3e}
+.social-links .nav-label{margin:0 0 3px;padding:0 10px 5px}
+.social-links a{display:flex;align-items:center;gap:9px;padding:7px 10px;border-radius:6px;color:#9cabc1;font-size:10px;text-decoration:none;transition:background .15s ease,color .15s ease}
+.social-links a span{width:16px;text-align:center;color:#86aeea;font-size:13px}
+.social-links a:hover,.social-links a:focus-visible{background:#17243a;color:#e6edfa;outline:none}
+.social-links a:focus-visible,.footer-social a:focus-visible{outline:2px solid #8db6f4;outline-offset:2px}
+.footer{flex-wrap:wrap;gap:12px}
+.footer-social{display:flex;align-items:center;gap:13px;flex-wrap:wrap}
+.footer-social a{color:#8da8cf;font-size:9px;letter-spacing:.2px;text-decoration:none}
+.footer-social a:hover{color:#d6e5ff;text-decoration:underline;text-underline-offset:3px}
+@media(max-width:680px){
+  .social-links{margin-top:12px}
+  .footer{align-items:flex-start;flex-direction:column;padding:16px 20px}
+  .footer-social{gap:16px}
+}
