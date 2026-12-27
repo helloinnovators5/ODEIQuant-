@@ -65,6 +65,9 @@ function mockPool({
         };
       }
       if (sql.includes("INSERT INTO control_plane.notice_user_notifications")) return { rows: [] };
+      if (sql.includes("UPDATE control_plane.notice_user_notifications")) {
+        return { rows: [{ id: values[0], read_at: createdAt }] };
+      }
       if (sql.includes("WITH due AS")) return { rows: lifecycleTransitions };
       if (sql.includes("UPDATE control_plane.notices")) {
         return { rows: [noticeRow({ status: values[0] === noticeId ? "published" : "archived" })] };
@@ -263,6 +266,34 @@ describe("PostgreSQL Notice Board persistence", () => {
     expect(enqueue.sql).toContain("member.active = TRUE");
     expect(enqueue.sql).toContain("ON CONFLICT (notice_id, recipient_user_id) DO NOTHING");
     expect(mock.calls.at(-1).sql).toBe("COMMIT");
+  });
+
+  it("marks only the recipient's tenant/workspace-scoped notification as read idempotently", async () => {
+    const mock = mockPool();
+    const store = createPostgresNoticeBoardStore(mock.pool);
+    await expect(
+      store.markNotificationRead({
+        notificationId: "00000000-0000-4000-8000-000000000075",
+        tenantId,
+        workspaceId,
+        userId,
+      }),
+    ).resolves.toEqual({
+      markedRead: true,
+      notificationId: "00000000-0000-4000-8000-000000000075",
+      readAt: createdAt.toISOString(),
+    });
+    const update = mock.calls.find((call) =>
+      call.sql.includes("UPDATE control_plane.notice_user_notifications"),
+    );
+    expect(update.values).toEqual([
+      "00000000-0000-4000-8000-000000000075",
+      tenantId,
+      workspaceId,
+      userId,
+    ]);
+    expect(update.sql).toContain("recipient_user_id = $4");
+    expect(update.sql).toContain("COALESCE(read_at, clock_timestamp())");
   });
 
   it("returns only the current user's tenant/workspace-scoped notification inbox", async () => {
