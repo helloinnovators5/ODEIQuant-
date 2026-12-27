@@ -238,15 +238,20 @@ export function createVercelEnvironmentSyncWorker({
           completedAtMs: clock(),
           results: appliedResults,
         });
-        await audit({
-          action: "admin.vercel_environment_sync.completed",
-          requestId: normalized.requestId,
-          executionId: normalized.executionId,
-          projectId: normalized.projectId,
-          environment: normalized.environment,
-          variableCount: appliedResults.length,
-          variableNames: appliedResults.map((item) => item.variableName),
-        });
+        try {
+          await audit({
+            action: "admin.vercel_environment_sync.completed",
+            requestId: normalized.requestId,
+            executionId: normalized.executionId,
+            projectId: normalized.projectId,
+            environment: normalized.environment,
+            variableCount: appliedResults.length,
+            variableNames: appliedResults.map((item) => item.variableName),
+          });
+        } catch {
+          // Provider mutation and durable completion are authoritative. A
+          // secondary completion-audit outage must not reverse a completed sync.
+        }
         return Object.freeze({
           status: "completed",
           requestId: normalized.requestId,
