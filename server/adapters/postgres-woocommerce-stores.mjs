@@ -32,7 +32,7 @@ function normalizeStoreUrl(value) {
     parsed.password ||
     parsed.search ||
     parsed.hash ||
-    parsed.port && parsed.port !== "443"
+    (parsed.port && parsed.port !== "443")
   ) {
     throw new TypeError("storeUrl must be HTTPS without credentials, query, fragment or nonstandard port.");
   }
