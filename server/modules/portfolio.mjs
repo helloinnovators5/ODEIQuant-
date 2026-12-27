@@ -117,7 +117,11 @@ function requirePositions(positions) {
 
 /** Market value, cost basis and unrealised P&L for the whole book. */
 export function valuePortfolio(input = {}) {
-  const options = readOptions(input, ["positions", "pricesMinor", "cashMinor"], "Portfolio valuation options");
+  const options = readOptions(
+    input,
+    ["positions", "pricesMinor", "cashMinor"],
+    "Portfolio valuation options",
+  );
   const { positions, pricesMinor, cashMinor = 0 } = options;
   requirePositions(positions);
   plainDataObject(pricesMinor, "A price table");
