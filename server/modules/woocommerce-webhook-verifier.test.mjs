@@ -101,6 +101,22 @@ describe("WooCommerce webhook verifier", () => {
     expect(result.eventId).toBe(input.headers["X-WC-Webhook-Delivery-ID"].toLowerCase());
   });
 
+  it("rejects accessor-backed webhook headers without invoking getters", async () => {
+    const verifier = createWooCommerceWebhookVerifier({ secret });
+    const input = request();
+    let invoked = false;
+    Object.defineProperty(input.headers, "X-WC-Webhook-Delivery-ID", {
+      enumerable: true,
+      configurable: true,
+      get() {
+        invoked = true;
+        return deliveryId;
+      },
+    });
+    await expect(verifier.verifyRequest(input)).resolves.toEqual({ verified: false });
+    expect(invoked).toBe(false);
+  });
+
   it("requires a strong secret and canonical HTTPS source configuration", () => {
     expect(() => createWooCommerceWebhookVerifier({ secret: "short" })).toThrow(/secret/);
     expect(() =>
