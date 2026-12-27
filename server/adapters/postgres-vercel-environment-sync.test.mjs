@@ -132,6 +132,74 @@ describe("PostgreSQL Vercel environment sync store", () => {
     expect(claim).toEqual({ status: "not_claimed" });
   });
 
+  it("fails closed on accessor-backed approved payloads and variable records without invoking getters", async () => {
+    let getterCalled = false;
+    const unsafePayload = { ...payload };
+    Object.defineProperty(unsafePayload, "scope", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return payload.scope;
+      },
+    });
+    const unsafePayloadPool = fakePool((sql) => ({
+      rows: sql.includes("SELECT request.id") ? [{ ...approvalRow, payload: unsafePayload }] : [],
+    }));
+    const store = createPostgresVercelEnvironmentSyncStore(unsafePayloadPool.pool);
+    await expect(
+      store.claimApprovedSyncRequest({ requestId, workerId: "odei-worker-01", nowMs }),
+    ).resolves.toEqual({ status: "not_claimed" });
+    expect(getterCalled).toBe(false);
+
+    const unsafeVariable = { ...payload.variables[0] };
+    Object.defineProperty(unsafeVariable, "secretReference", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return payload.variables[0].secretReference;
+      },
+    });
+    const unsafeVariablePool = fakePool((sql) => ({
+      rows: sql.includes("SELECT request.id")
+        ? [{ ...approvalRow, payload: { ...payload, variables: [unsafeVariable] } }]
+        : [],
+    }));
+    const variableStore = createPostgresVercelEnvironmentSyncStore(unsafeVariablePool.pool);
+    await expect(
+      variableStore.claimApprovedSyncRequest({ requestId, workerId: "odei-worker-01", nowMs }),
+    ).resolves.toEqual({ status: "not_claimed" });
+    expect(getterCalled).toBe(false);
+  });
+
+  it("rejects accessor-backed sync result metadata before opening a database connection", async () => {
+    let getterCalled = false;
+    const unsafeResult = {
+      classification: "secret",
+      vercelVariableId: "vercel-var-123",
+    };
+    Object.defineProperty(unsafeResult, "variableName", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return "MARKET_DATA_KEY";
+      },
+    });
+    const store = createPostgresVercelEnvironmentSyncStore({
+      connect: async () => {
+        throw new Error("database should not be touched");
+      },
+    });
+    await expect(
+      store.completeSyncRequest({
+        requestId,
+        executionId,
+        completedAtMs: nowMs,
+        results: [unsafeResult],
+      }),
+    ).rejects.toThrow(/own data properties/);
+    expect(getterCalled).toBe(false);
+  });
+
   it("persists completion only while the execution lease is owned", async () => {
     const fake = fakePool((sql) => {
       if (sql.includes("RETURNING request_id")) return { rows: [{ request_id: requestId }] };
