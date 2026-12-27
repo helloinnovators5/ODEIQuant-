@@ -33,13 +33,13 @@ export function parseAllowedWooCommerceStoreHosts(value = "") {
   }
   if (value.trim() === "") return [];
   const hosts = value.split(",").map((host) => host.trim().toLowerCase());
-  const hostnamePattern = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$/;
+  const hostnamePattern = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
   if (
     hosts.length > 500 ||
     hosts.some(
       (host) =>
         !hostnamePattern.test(host) ||
-        /^\\d+(?:\\.\\d+){3}$/.test(host) ||
+        /^\d+(?:\.\d+){3}$/.test(host) ||
         host === "localhost" ||
         host.endsWith(".localhost") ||
         host.endsWith(".local") ||
