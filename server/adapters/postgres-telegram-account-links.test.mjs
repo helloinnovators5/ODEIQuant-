@@ -105,9 +105,11 @@ describe("PostgreSQL Telegram account-link store", () => {
         expiresAtMs: nowMs + 600_000,
       }),
     ).resolves.toEqual({ created: false, reason: "membership_inactive" });
-    expect(mock.calls.some((call) => call.sql.includes("INSERT INTO control_plane.telegram_account_link_challenges"))).toBe(
-      false,
-    );
+    expect(
+      mock.calls.some((call) =>
+        call.sql.includes("INSERT INTO control_plane.telegram_account_link_challenges"),
+      ),
+    ).toBe(false);
     expect(mock.calls.at(-1).sql).toBe("ROLLBACK");
   });
 
