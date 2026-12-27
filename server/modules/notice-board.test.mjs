@@ -89,12 +89,8 @@ describe("notice board domain", () => {
       },
     });
     accessor.length = 1;
-    expect(() =>
-      createNoticeDraft({ ...base, audience: { type: "roles", ids: sparse } }),
-    ).toThrow(/dense/);
-    expect(() =>
-      createNoticeDraft({ ...base, audience: { type: "roles", ids: accessor } }),
-    ).toThrow(/dense/);
+    expect(() => createNoticeDraft({ ...base, audience: { type: "roles", ids: sparse } })).toThrow(/dense/);
+    expect(() => createNoticeDraft({ ...base, audience: { type: "roles", ids: accessor } })).toThrow(/dense/);
     expect(getterCalled).toBe(false);
   });
 
@@ -117,9 +113,7 @@ describe("notice board domain", () => {
     expect(canViewNotice(notice, { ...viewer, roles: unsafeRoles })).toBe(false);
     const unsafeIds = [];
     unsafeIds.length = 1;
-    expect(canViewNotice({ ...notice, audience: { type: "roles", ids: unsafeIds } }, viewer)).toBe(
-      false,
-    );
+    expect(canViewNotice({ ...notice, audience: { type: "roles", ids: unsafeIds } }, viewer)).toBe(false);
   });
 
   it("creates scoped acknowledgement records and sorts pinned notices first", () => {
