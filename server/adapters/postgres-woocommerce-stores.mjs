@@ -5,6 +5,25 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 const STORE_STATES = new Set(["active", "suspended", "disconnected"]);
 const SECRET_REFERENCE = /^[A-Za-z0-9][A-Za-z0-9._:/-]{2,255}$/;
 
+function readOwnDataRecord(value, label, allowedKeys) {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    ![Object.prototype, null].includes(Object.getPrototypeOf(value))
+  ) {
+    throw new TypeError(`${label} must be a plain data record.`);
+  }
+  const descriptors = Object.getOwnPropertyDescriptors(value);
+  for (const key of Reflect.ownKeys(descriptors)) {
+    const descriptor = descriptors[key];
+    if (typeof key !== "string" || !allowedKeys.has(key) || !Object.hasOwn(descriptor, "value")) {
+      throw new TypeError(`${label} must contain only supported own data properties.`);
+    }
+  }
+  return Object.fromEntries(Object.entries(descriptors).map(([key, descriptor]) => [key, descriptor.value]));
+}
+
 function requiredUuid(value, label) {
   if (typeof value !== "string" || !UUID.test(value)) throw new TypeError(`${label} must be a UUID.`);
   return value.toLowerCase();
@@ -94,7 +113,12 @@ function auditEvent({ actorId, action, storeId, tenantId, workspaceId, metadata 
 }
 
 /** Tenant/workspace-scoped WooCommerce registry. Credentials are references only; secret bytes live in a secret provider. */
-export function createPostgresWooCommerceStoreRegistry(pool, { allowedHosts = [] } = {}) {
+export function createPostgresWooCommerceStoreRegistry(pool, options = {}) {
+  const { allowedHosts = [] } = readOwnDataRecord(
+    options,
+    "WooCommerce registry options",
+    new Set(["allowedHosts"]),
+  );
   if (!pool || typeof pool.query !== "function" || typeof pool.connect !== "function") {
     throw new TypeError("A PostgreSQL pool with query() and connect() is required.");
   }
@@ -116,15 +140,28 @@ export function createPostgresWooCommerceStoreRegistry(pool, { allowedHosts = []
   );
 
   return Object.freeze({
-    async register({
-      tenantId,
-      workspaceId,
-      storeUrl,
-      consumerKeyReference,
-      consumerSecretReference,
-      webhookSecretReference,
-      actorId,
-    } = {}) {
+    async register(input = {}) {
+      const {
+        tenantId,
+        workspaceId,
+        storeUrl,
+        consumerKeyReference,
+        consumerSecretReference,
+        webhookSecretReference,
+        actorId,
+      } = readOwnDataRecord(
+        input,
+        "WooCommerce registration options",
+        new Set([
+          "tenantId",
+          "workspaceId",
+          "storeUrl",
+          "consumerKeyReference",
+          "consumerSecretReference",
+          "webhookSecretReference",
+          "actorId",
+        ]),
+      );
       const tenant = requiredScope(tenantId, "tenantId");
       const workspace = requiredScope(workspaceId, "workspaceId");
       const url = normalizeStoreUrl(storeUrl, hostAllowlist);
@@ -173,7 +210,12 @@ export function createPostgresWooCommerceStoreRegistry(pool, { allowedHosts = []
       }
     },
 
-    async getById({ storeId, tenantId, workspaceId } = {}) {
+    async getById(input = {}) {
+      const { storeId, tenantId, workspaceId } = readOwnDataRecord(
+        input,
+        "WooCommerce lookup options",
+        new Set(["storeId", "tenantId", "workspaceId"]),
+      );
       const id = requiredUuid(storeId, "storeId");
       const tenant = requiredScope(tenantId, "tenantId");
       const workspace = requiredScope(workspaceId, "workspaceId");
@@ -192,7 +234,16 @@ export function createPostgresWooCommerceStoreRegistry(pool, { allowedHosts = []
       }
     },
 
-    async listForWorkspace({ tenantId, workspaceId, limit = 50 } = {}) {
+    async listForWorkspace(input = {}) {
+      const {
+        tenantId,
+        workspaceId,
+        limit = 50,
+      } = readOwnDataRecord(
+        input,
+        "WooCommerce listing options",
+        new Set(["tenantId", "workspaceId", "limit"]),
+      );
       const tenant = requiredScope(tenantId, "tenantId");
       const workspace = requiredScope(workspaceId, "workspaceId");
       if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
@@ -215,7 +266,12 @@ export function createPostgresWooCommerceStoreRegistry(pool, { allowedHosts = []
       }
     },
 
-    async setStatus({ storeId, tenantId, workspaceId, actorId, status } = {}) {
+    async setStatus(input = {}) {
+      const { storeId, tenantId, workspaceId, actorId, status } = readOwnDataRecord(
+        input,
+        "WooCommerce status options",
+        new Set(["storeId", "tenantId", "workspaceId", "actorId", "status"]),
+      );
       const id = requiredUuid(storeId, "storeId");
       const tenant = requiredScope(tenantId, "tenantId");
       const workspace = requiredScope(workspaceId, "workspaceId");
@@ -264,15 +320,28 @@ export function createPostgresWooCommerceStoreRegistry(pool, { allowedHosts = []
       }
     },
 
-    async rotateSecretReferences({
-      storeId,
-      tenantId,
-      workspaceId,
-      actorId,
-      consumerKeyReference,
-      consumerSecretReference,
-      webhookSecretReference,
-    } = {}) {
+    async rotateSecretReferences(input = {}) {
+      const {
+        storeId,
+        tenantId,
+        workspaceId,
+        actorId,
+        consumerKeyReference,
+        consumerSecretReference,
+        webhookSecretReference,
+      } = readOwnDataRecord(
+        input,
+        "WooCommerce secret rotation options",
+        new Set([
+          "storeId",
+          "tenantId",
+          "workspaceId",
+          "actorId",
+          "consumerKeyReference",
+          "consumerSecretReference",
+          "webhookSecretReference",
+        ]),
+      );
       const id = requiredUuid(storeId, "storeId");
       const tenant = requiredScope(tenantId, "tenantId");
       const workspace = requiredScope(workspaceId, "workspaceId");
