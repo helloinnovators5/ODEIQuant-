@@ -22,9 +22,7 @@ function readOwnDataRecord(value, label, allowedKeys) {
       throw new TypeError(`${label} must contain only supported own data properties.`);
     }
   }
-  return Object.fromEntries(
-    Object.entries(descriptors).map(([key, descriptor]) => [key, descriptor.value]),
-  );
+  return Object.fromEntries(Object.entries(descriptors).map(([key, descriptor]) => [key, descriptor.value]));
 }
 
 function readDenseScopes(value) {
@@ -254,7 +252,11 @@ export function createPostgresDeveloperApiKeyRepository(pool) {
     },
 
     async listForWorkspace(input = {}) {
-      const { tenantId, workspaceId, limit = 50 } = readOwnDataRecord(
+      const {
+        tenantId,
+        workspaceId,
+        limit = 50,
+      } = readOwnDataRecord(
         input,
         "Developer API key listing options",
         new Set(["tenantId", "workspaceId", "limit"]),
@@ -305,7 +307,11 @@ export function createPostgresDeveloperApiKeyRepository(pool) {
     },
 
     async revoke(input = {}) {
-      const { keyId, revokedAt, auditEvent: auditInput } = readOwnDataRecord(
+      const {
+        keyId,
+        revokedAt,
+        auditEvent: auditInput,
+      } = readOwnDataRecord(
         input,
         "Developer API key revocation options",
         new Set(["keyId", "revokedAt", "auditEvent"]),
@@ -364,7 +370,11 @@ export function createPostgresDeveloperApiKeyRepository(pool) {
     },
 
     async rotate(input = {}) {
-      const { oldKeyId, replacement, auditEvent: auditInput } = readOwnDataRecord(
+      const {
+        oldKeyId,
+        replacement,
+        auditEvent: auditInput,
+      } = readOwnDataRecord(
         input,
         "Developer API key rotation options",
         new Set(["oldKeyId", "replacement", "auditEvent"]),
