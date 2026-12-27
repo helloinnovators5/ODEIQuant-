@@ -39,9 +39,7 @@ function uniqueStrings(values, name, maxItems = 1000) {
   }
   const normalized = [];
   for (let index = 0; index < values.length; index += 1) {
-    normalized.push(
-      requiredString(Object.getOwnPropertyDescriptor(values, String(index))?.value, name, 128),
-    );
+    normalized.push(requiredString(Object.getOwnPropertyDescriptor(values, String(index))?.value, name, 128));
   }
   return Object.freeze([...new Set(normalized)]);
 }
