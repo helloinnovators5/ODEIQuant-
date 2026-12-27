@@ -46,4 +46,65 @@ describe("OQ-13 OHLC candle backtesting", () => {
     expect(() => runCandleBacktest({ candles, targetPositions: [0, 2, 0] })).toThrow(/between -1 and 1/);
     expect(() => runCandleBacktest({ candles, targetPositions: [0, 0, 0], feeBps: 10_001 })).toThrow();
   });
+
+  it("rejects accessor-backed options, candle fields and arrays without invoking getters", () => {
+    let getterCalled = false;
+    const unsafeOptions = { candles, targetPositions: [0, 0, 0] };
+    Object.defineProperty(unsafeOptions, "feeBps", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        throw new Error("untrusted options getter executed");
+      },
+    });
+    expect(() => runCandleBacktest(unsafeOptions)).toThrow(/own data properties/);
+
+    const unsafeCandle = { ...candles[0] };
+    Object.defineProperty(unsafeCandle, "close", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        throw new Error("untrusted candle getter executed");
+      },
+    });
+    expect(() => runCandleBacktest({ candles: [unsafeCandle, candles[1]], targetPositions: [0, 0] })).toThrow(
+      /own data properties/,
+    );
+
+    const unsafePositions = [0, 0, 0];
+    Object.defineProperty(unsafePositions, "1", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        throw new Error("untrusted position getter executed");
+      },
+    });
+    expect(() => runCandleBacktest({ candles, targetPositions: unsafePositions })).toThrow(/data properties/);
+    expect(getterCalled).toBe(false);
+  });
+
+  it("rejects sparse arrays, custom array properties and coercible timestamp objects", () => {
+    const sparse = [...candles];
+    delete sparse[1];
+    expect(() => runCandleBacktest({ candles: sparse, targetPositions: [0, 0, 0] })).toThrow(/dense/);
+
+    const extended = [0, 0, 0];
+    extended.metadata = "unexpected";
+    expect(() => runCandleBacktest({ candles, targetPositions: extended })).toThrow(/dense/);
+
+    let coercionCalled = false;
+    const unsafeTimestamp = {
+      valueOf() {
+        coercionCalled = true;
+        throw new Error("timestamp coercion executed");
+      },
+    };
+    expect(() =>
+      runCandleBacktest({
+        candles: [{ ...candles[0], timestamp: unsafeTimestamp }, candles[1]],
+        targetPositions: [0, 0],
+      }),
+    ).toThrow(/string or numeric timestamp/);
+    expect(coercionCalled).toBe(false);
+  });
 });

@@ -1,22 +1,68 @@
+function readOwnDataRecord(value, label) {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    ![Object.prototype, null].includes(Object.getPrototypeOf(value))
+  ) {
+    throw new TypeError(`${label} must be a plain data record.`);
+  }
+  const record = Object.create(null);
+  for (const key of Reflect.ownKeys(value)) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, key);
+    if (typeof key !== "string" || !descriptor || !Object.hasOwn(descriptor, "value")) {
+      throw new TypeError(`${label} must contain only own data properties.`);
+    }
+    record[key] = descriptor.value;
+  }
+  return record;
+}
+
+function readDenseDataArray(value, label, maximumLength) {
+  if (!Array.isArray(value) || value.length > maximumLength) {
+    throw new TypeError(`${label} must be an array of at most ${maximumLength} entries.`);
+  }
+  const keys = Reflect.ownKeys(value);
+  if (
+    keys.length !== value.length + 1 ||
+    keys.some(
+      (key) =>
+        typeof key !== "string" ||
+        (key !== "length" &&
+          (!/^(0|[1-9][0-9]*)$/.test(key) ||
+            Number(key) >= value.length ||
+            !Object.hasOwn(Object.getOwnPropertyDescriptor(value, key) ?? {}, "value"))),
+    )
+  ) {
+    throw new TypeError(`${label} must be dense and contain only data properties.`);
+  }
+  const entries = [];
+  for (let index = 0; index < value.length; index += 1) {
+    entries.push(Object.getOwnPropertyDescriptor(value, String(index)).value);
+  }
+  return entries;
+}
+
 function finite(value, label) {
   if (typeof value !== "number" || !Number.isFinite(value)) throw new TypeError(`${label} must be finite.`);
 }
+
 function validateCandleSeries(candles, targetPositions) {
-  if (
-    !Array.isArray(candles) ||
-    candles.length < 2 ||
-    candles.length > 100_000 ||
-    !Array.isArray(targetPositions) ||
-    targetPositions.length !== candles.length
-  ) {
+  const safeCandles = readDenseDataArray(candles, "candles", 100_000);
+  const safePositions = readDenseDataArray(targetPositions, "targetPositions", 100_000);
+  if (safeCandles.length < 2 || safePositions.length !== safeCandles.length) {
     throw new TypeError("At least two candles and an equal-length target-position series are required.");
   }
   let previous = -Infinity;
-  candles.forEach((candle, index) => {
-    if (!candle || typeof candle !== "object") throw new TypeError(`candles[${index}] is invalid.`);
+  const normalizedCandles = safeCandles.map((input, index) => {
+    const candle = readOwnDataRecord(input, `candles[${index}]`);
+    if (typeof candle.timestamp !== "string" && typeof candle.timestamp !== "number") {
+      throw new TypeError(`candles[${index}].timestamp must be a string or numeric timestamp.`);
+    }
     const timestamp = typeof candle.timestamp === "number" ? candle.timestamp : Date.parse(candle.timestamp);
-    if (!Number.isFinite(timestamp) || timestamp <= previous)
+    if (!Number.isFinite(timestamp) || timestamp <= previous) {
       throw new RangeError("Candle timestamps must be strictly increasing.");
+    }
     previous = timestamp;
     for (const field of ["open", "high", "low", "close"]) {
       finite(candle[field], `candles[${index}].${field}`);
@@ -29,11 +75,13 @@ function validateCandleSeries(candles, targetPositions) {
     ) {
       throw new RangeError(`candles[${index}] has inconsistent OHLC values.`);
     }
+    return Object.freeze({ ...candle });
   });
-  targetPositions.forEach((position, index) => {
+  safePositions.forEach((position, index) => {
     finite(position, `targetPositions[${index}]`);
     if (position < -1 || position > 1) throw new RangeError("Target exposures must be between -1 and 1.");
   });
+  return { candles: normalizedCandles, targetPositions: safePositions };
 }
 
 /**
@@ -45,22 +93,27 @@ function validateCandleSeries(candles, targetPositions) {
  * charged at the execution open. This is a fractional-exposure model, not an
  * order-book/partial-fill simulator; use OQ-14/OQ-15 for order lifecycle tests.
  */
-export function runCandleBacktest({
-  candles,
-  targetPositions,
-  initialCapital = 100_000,
-  feeBps = 0,
-  spreadBps = 0,
-  slippageBps = 0,
-} = {}) {
-  validateCandleSeries(candles, targetPositions);
+export function runCandleBacktest(input = {}) {
+  const options = readOwnDataRecord(input, "Candle backtest options");
+  const {
+    candles: suppliedCandles,
+    targetPositions: suppliedPositions,
+    initialCapital = 100_000,
+    feeBps = 0,
+    spreadBps = 0,
+    slippageBps = 0,
+  } = options;
+  const validated = validateCandleSeries(suppliedCandles, suppliedPositions);
+  const candles = validated.candles;
+  const targetPositions = validated.targetPositions;
   for (const [value, label] of [
     [initialCapital, "initialCapital"],
     [feeBps, "feeBps"],
     [spreadBps, "spreadBps"],
     [slippageBps, "slippageBps"],
-  ])
+  ]) {
     finite(value, label);
+  }
   if (initialCapital <= 0 || [feeBps, spreadBps, slippageBps].some((value) => value < 0 || value > 10_000)) {
     throw new RangeError(
       "Capital must be positive and each cost basis-point value must be between 0 and 10000.",
