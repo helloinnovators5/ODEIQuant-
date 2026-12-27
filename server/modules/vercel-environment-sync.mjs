@@ -77,6 +77,32 @@ function normalizeVariables(value) {
   );
 }
 
+function normalizeProjectAllowlist(value) {
+  if (!Array.isArray(value) || value.length > 100) {
+    throw new TypeError("A bounded Vercel project allowlist is required.");
+  }
+  const keys = Reflect.ownKeys(value);
+  if (
+    keys.length !== value.length + 1 ||
+    keys.some((key) => typeof key !== "string" || (key !== "length" && !/^(0|[1-9][0-9]*)$/.test(key)))
+  ) {
+    throw new TypeError("Vercel project allowlist must be a dense array without custom properties.");
+  }
+  const projectIds = new Set();
+  for (let index = 0; index < value.length; index += 1) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+    if (!descriptor || !Object.hasOwn(descriptor, "value")) {
+      throw new TypeError("Vercel project allowlist cannot contain sparse entries or accessors.");
+    }
+    const projectId = descriptor.value;
+    if (typeof projectId !== "string" || !PROJECT_ID.test(projectId) || projectIds.has(projectId)) {
+      throw new TypeError("Vercel project allowlist contains an invalid or duplicate project ID.");
+    }
+    projectIds.add(projectId);
+  }
+  return projectIds;
+}
+
 function validateClaim(claim, { allowedProjectIds, nowMs }) {
   plainRecord(claim, "Approved sync claim");
   if (claim.status !== "claimed") throw new Error("Sync request was not atomically claimed.");
@@ -153,17 +179,10 @@ export function createVercelEnvironmentSyncWorker({
   if (!vercelClient || typeof vercelClient.upsertEnvironmentVariable !== "function") {
     throw new TypeError("A Vercel environment-variable client is required.");
   }
-  if (
-    !Array.isArray(allowedProjectIds) ||
-    allowedProjectIds.length > 100 ||
-    allowedProjectIds.some((id) => typeof id !== "string" || !PROJECT_ID.test(id))
-  ) {
-    throw new TypeError("A bounded Vercel project allowlist is required.");
-  }
+  const allowlist = normalizeProjectAllowlist(allowedProjectIds);
   if (typeof audit !== "function" || typeof clock !== "function") {
     throw new TypeError("Audit and clock adapters must be functions.");
   }
-  const allowlist = new Set(allowedProjectIds);
 
   return Object.freeze({
     async execute({ requestId, workerId } = {}) {
