@@ -450,6 +450,40 @@ describe("server runtime wiring", () => {
     ).toThrow(/durable MongoDB replay-protection runtime/);
   });
 
+  it("composes the MAC Vercel sync worker only with complete server-side dependencies", async () => {
+    const secretResolver = { resolve: vi.fn(async () => "server-only-value") };
+    const vercelClient = { upsertEnvironmentVariable: vi.fn(async () => ({ id: "vercel-variable-01" })) };
+    const audit = vi.fn(async () => {});
+    runtime = createServerRuntime({
+      env: {
+        DATABASE_URL: "postgres://odei:server-only-secret@127.0.0.1:5432/odei",
+        VERCEL_ALLOWED_PROJECT_IDS: "odei-preview",
+      },
+      PoolClass: FakePool,
+      vercelSecretResolver: secretResolver,
+      vercelClient,
+      vercelSyncAudit: audit,
+    });
+    expect(runtime.vercelEnvironmentSyncStore).toBeDefined();
+    expect(runtime.processVercelEnvironmentSyncRequest).toEqual(expect.any(Function));
+    await expect(
+      runtime.processVercelEnvironmentSyncRequest({ requestId: "invalid", workerId: "odei-worker-01" }),
+    ).rejects.toThrow(/requestId/);
+    expect(secretResolver.resolve).not.toHaveBeenCalled();
+    expect(vercelClient.upsertEnvironmentVariable).not.toHaveBeenCalled();
+    expect(audit).not.toHaveBeenCalled();
+  });
+
+  it("rejects partially configured MAC Vercel sync execution dependencies", () => {
+    expect(() =>
+      createServerRuntime({
+        env: { DATABASE_URL: "postgres://odei:server-only-secret@127.0.0.1:5432/odei" },
+        PoolClass: FakePool,
+        vercelSecretResolver: { resolve: vi.fn() },
+      }),
+    ).toThrow(/requires PostgreSQL, a server-side secret resolver, a Vercel client and an audit writer/);
+  });
+
   it("parses the Vercel project allowlist strictly and deduplicates approved IDs", () => {
     expect(parseAllowedVercelTargets(" project_preview_01,project_preview_01,project_dev_02 ")).toEqual([
       "project_preview_01",
