@@ -33,7 +33,7 @@ const DEMO_DATA_OPERATIONS_PATH = "/v1/admin/demo-data/operations";
 const CHANGE_REQUESTS_PATH = "/v1/admin/change-requests";
 const DEVELOPER_API_KEYS_PATH = "/v1/admin/developer-api-keys";
 const DEVELOPER_API_KEYS_MUTATION_PATH =
-  /^\\/v1\\/admin\\/developer-api-keys\\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\\/(rotate|revoke)$/i;
+  /^\/v1\/admin\/developer-api-keys\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/(rotate|revoke)$/i;
 const CHANGE_REQUEST_MUTATION_PATH =
   /^\/v1\/admin\/change-requests(?:\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/(?:decision|cancel))?$/i;
 const OIDC_START_PATH = "/v1/auth/oidc/start";
