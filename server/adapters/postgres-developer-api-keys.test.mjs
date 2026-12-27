@@ -155,6 +155,8 @@ describe("PostgreSQL Developer Platform API-key repository", () => {
     });
     const issued = await service.issue({
       environment: "sandbox",
+      tenantId: "tenant-a",
+      workspaceId: "workspace-a",
       scopes: ["notices:read"],
       actorId: adminId,
     });
