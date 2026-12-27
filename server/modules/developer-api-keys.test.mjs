@@ -76,19 +76,25 @@ describe("developer API key lifecycle", () => {
         })
       ).allowed,
     ).toBe(true);
-    expect(await service.authorize({
-      token: issued.secret,
-      requiredScope: "orders:read",
-      environment: "production",
-    })).toEqual({ allowed: false, reason: "environment_mismatch" });
-    expect(await service.authorize({
-      token: issued.secret,
-      requiredScope: "notices:read",
-    })).toEqual({ allowed: false, reason: "scope_missing" });
-    expect(await service.authorize({
-      token: `${issued.secret}tampered`,
-      requiredScope: "orders:read",
-    })).toEqual({ allowed: false, reason: "invalid_credential" });
+    expect(
+      await service.authorize({
+        token: issued.secret,
+        requiredScope: "orders:read",
+        environment: "production",
+      }),
+    ).toEqual({ allowed: false, reason: "environment_mismatch" });
+    expect(
+      await service.authorize({
+        token: issued.secret,
+        requiredScope: "notices:read",
+      }),
+    ).toEqual({ allowed: false, reason: "scope_missing" });
+    expect(
+      await service.authorize({
+        token: `${issued.secret}tampered`,
+        requiredScope: "orders:read",
+      }),
+    ).toEqual({ allowed: false, reason: "invalid_credential" });
   });
 
   it("revokes credentials immediately and emits audit events", async () => {
