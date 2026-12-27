@@ -61,6 +61,51 @@ export const CLASSIC_STRATEGY_TEMPLATES = Object.freeze([
 ]);
 
 const STRATEGY_IDS = new Set(CLASSIC_STRATEGY_TEMPLATES.map((template) => template.id));
+function readOwnDataRecord(value, label, allowedKeys) {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    ![Object.prototype, null].includes(Object.getPrototypeOf(value))
+  ) {
+    throw new TypeError(`${label} must be a plain data record.`);
+  }
+  const descriptors = Object.getOwnPropertyDescriptors(value);
+  for (const key of Reflect.ownKeys(descriptors)) {
+    const descriptor = descriptors[key];
+    if (typeof key !== "string" || !allowedKeys.has(key) || !Object.hasOwn(descriptor, "value")) {
+      throw new TypeError(`${label} must contain only supported own data properties.`);
+    }
+  }
+  return Object.fromEntries(Object.entries(descriptors).map(([key, descriptor]) => [key, descriptor.value]));
+}
+
+function readDenseDataArray(value, label) {
+  if (!Array.isArray(value) || Object.getPrototypeOf(value) !== Array.prototype || value.length > 100_000) {
+    throw new TypeError(`${label} must be a bounded plain array.`);
+  }
+  const keys = Reflect.ownKeys(value);
+  if (
+    keys.length !== value.length + 1 ||
+    keys.some(
+      (key) =>
+        typeof key !== "string" ||
+        (key !== "length" && (!/^(0|[1-9][0-9]*)$/.test(key) || Number(key) >= value.length)),
+    )
+  ) {
+    throw new TypeError(`${label} must be dense and contain no custom properties.`);
+  }
+  const entries = [];
+  for (let index = 0; index < value.length; index += 1) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+    if (!descriptor || !Object.hasOwn(descriptor, "value")) {
+      throw new TypeError(`${label} cannot contain accessors or sparse entries.`);
+    }
+    entries.push(descriptor.value);
+  }
+  return entries;
+}
+
 const finite = (value) => typeof value === "number" && Number.isFinite(value);
 
 function positiveInteger(value, label, maximum = 500) {
@@ -71,13 +116,18 @@ function positiveInteger(value, label, maximum = 500) {
 function fraction(value, label, maximum = 1) {
   if (!finite(value) || value <= 0 || value > maximum) throw new RangeError(`${label} is out of range.`);
 }
-function normalizeCandles(candles) {
-  if (!Array.isArray(candles) || candles.length < 2 || candles.length > 100_000) {
+function normalizeCandles(input) {
+  const candles = readDenseDataArray(input, "candles");
+  if (candles.length < 2) {
     throw new RangeError("candles must contain between 2 and 100000 completed bars.");
   }
   let previousTime = -Infinity;
-  return candles.map((candle, index) => {
-    if (!candle || typeof candle !== "object") throw new TypeError(`candle[${index}] is invalid.`);
+  return candles.map((inputCandle, index) => {
+    const candle = readOwnDataRecord(
+      inputCandle,
+      `candle[${index}]`,
+      new Set(["timestamp", "open", "high", "low", "close", "volume"]),
+    );
     const time = typeof candle.timestamp === "number" ? candle.timestamp : Date.parse(candle.timestamp);
     if (!finite(time) || time <= previousTime)
       throw new RangeError("Candle timestamps must be valid and strictly increasing.");
@@ -142,10 +192,12 @@ function priorExtreme(candles, index, lookback, field, direction) {
 }
 function paramsFor(strategyId, supplied) {
   const defaults = DEFAULTS[strategyId];
-  const params = { ...defaults, ...(supplied ?? {}) };
-  if (!supplied || typeof supplied !== "object" || Array.isArray(supplied)) {
-    if (supplied !== undefined) throw new TypeError("params must be an object.");
-  }
+  const allowedKeys = new Set(Object.keys(defaults));
+  const suppliedParams =
+    supplied === undefined
+      ? {}
+      : readOwnDataRecord(supplied, "params", allowedKeys);
+  const params = { ...defaults, ...suppliedParams };
   if (strategyId === "sma_crossover") {
     positiveInteger(params.fastPeriod, "fastPeriod");
     positiveInteger(params.slowPeriod, "slowPeriod");
