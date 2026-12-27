@@ -923,7 +923,6 @@ describe("Role dashboards and menus", () => {
   });
 });
 
-
 describe("Official social links", () => {
   it("exposes the official Telegram, community, YouTube and GitHub destinations", () => {
     render(<App />);
