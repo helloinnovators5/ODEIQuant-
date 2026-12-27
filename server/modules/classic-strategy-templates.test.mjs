@@ -168,6 +168,65 @@ describe("OQ-10/OQ-11 native classic strategy templates", () => {
       }),
     ).toThrow(/OHLC/);
   });
+  it("rejects accessor-backed candle and strategy parameter records without invoking getters", () => {
+    let getterCalled = false;
+    const unsafeCandle = {
+      timestamp: 1,
+      open: 10,
+      high: 11,
+      low: 9,
+    };
+    Object.defineProperty(unsafeCandle, "close", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return 10;
+      },
+    });
+    expect(() =>
+      evaluateClassicStrategy({ strategyId: "sma_crossover", candles: [unsafeCandle, ...candles([10])] }),
+    ).toThrow(/own data properties/);
+
+    const unsafeParams = {};
+    Object.defineProperty(unsafeParams, "fastPeriod", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return 10;
+      },
+    });
+    expect(() =>
+      evaluateClassicStrategy({
+        strategyId: "sma_crossover",
+        candles: candles([10, 11, 12]),
+        params: unsafeParams,
+      }),
+    ).toThrow(/own data properties/);
+    expect(getterCalled).toBe(false);
+  });
+
+  it("rejects inherited, unsupported and sparse strategy input records", () => {
+    const inherited = Object.create({ fastPeriod: 10 });
+    inherited.slowPeriod = 20;
+    expect(() =>
+      evaluateClassicStrategy({
+        strategyId: "sma_crossover",
+        candles: candles([10, 11, 12]),
+        params: inherited,
+      }),
+    ).toThrow(/plain data record/);
+    expect(() =>
+      evaluateClassicStrategy({
+        strategyId: "sma_crossover",
+        candles: candles([10, 11, 12]),
+        params: { fastPeriod: 10, slowPeriod: 20, surprise: true },
+      }),
+    ).toThrow(/supported own data properties/);
+    const sparse = [];
+    sparse.length = 2;
+    expect(() => evaluateClassicStrategy({ strategyId: "sma_crossover", candles: sparse })).toThrow(/dense/);
+  });
+
   it("rejects unsafe parameters and enforces the RSI threshold order", () => {
     expect(() =>
       evaluateClassicStrategy({
