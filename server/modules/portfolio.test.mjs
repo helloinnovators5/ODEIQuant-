@@ -148,9 +148,7 @@ describe("OQ-17 portfolio concentration", () => {
     });
     expect(() => valuePortfolio(unsafe)).toThrow(/own data properties/);
     expect(() => describeExposure(unsafe)).toThrow(/own data properties/);
-    expect(() => attributePerformance({ ...unsafe, previousPricesMinor: pricesMinor })).toThrow(
-      /own data properties/,
-    );
+    expect(() => attributePerformance(unsafe)).toThrow(/own data properties/);
     expect(() => calculatePortfolioConcentration(unsafe)).toThrow(/own data properties/);
     expect(getterCalled).toBe(false);
 
