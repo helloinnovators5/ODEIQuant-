@@ -17,6 +17,30 @@ const walkForward = {
   survivorshipBiasControlled: true,
   leakageAuditPassed: true,
   comparableBenchmark: true,
+  regimeResults: [
+    { regime: "calm", netReturn: 0.12, benchmarkNetReturn: 0.08, sharpe: 1.3, benchmarkSharpe: 0.8, maxDrawdown: 0.08, observations: 120, evidenceId: "regime-calm-001", independentlyReproduced: true },
+    { regime: "ranging", netReturn: 0.08, benchmarkNetReturn: 0.03, sharpe: 1.1, benchmarkSharpe: 0.6, maxDrawdown: 0.06, observations: 100, evidenceId: "regime-ranging-001", independentlyReproduced: true },
+    { regime: "nervous", netReturn: 0.04, benchmarkNetReturn: -0.02, sharpe: 0.9, benchmarkSharpe: -0.1, maxDrawdown: 0.1, observations: 80, evidenceId: "regime-nervous-001", independentlyReproduced: true },
+    { regime: "free_fall", netReturn: 0.01, benchmarkNetReturn: -0.18, sharpe: 0.4, benchmarkSharpe: -0.9, maxDrawdown: 0.03, observations: 40, evidenceId: "regime-freefall-001", independentlyReproduced: true },
+  ],
+  forwardTest: {
+    durationDays: 30,
+    netReturn: 0.03,
+    sharpe: 1.2,
+    benchmarkSharpe: 0.5,
+    maxDrawdown: 0.06,
+    mode: "paper",
+    feesIncluded: true,
+    spreadIncluded: true,
+    slippageIncluded: true,
+    fundingIncluded: true,
+    borrowCostsIncluded: true,
+    unseenData: true,
+    realisticExecution: true,
+    fillsReconciled: true,
+    independentlyReproduced: true,
+    evidenceId: "forward-paper-001",
+  },
 };
 function sessions(days = 30) {
   const start = Date.parse("2026-11-01T00:00:00Z");
@@ -126,6 +150,44 @@ describe("OQ-13/OQ-14 live-release qualification gate", () => {
     expect(result.liveReviewEligible).toBe(true);
     expect(result.liveExecutionAuthorized).toBe(false);
   });
+  it("requires evidence for calm, ranging, nervous and free-fall regimes", () => {
+    const result = evaluatePaperTradingQualification({
+      walkForward: {
+        ...walkForward,
+        regimeResults: walkForward.regimeResults.filter((item) => item.regime !== "free_fall"),
+      },
+      paperSessions: sessions(),
+    });
+    expect(result.paperQualified).toBe(false);
+    expect(result.reasons).toContain("walk_forward_regime_coverage_incomplete");
+  });
+
+  it("rejects a regime that fails risk-adjusted benchmark comparison", () => {
+    const regimeResults = walkForward.regimeResults.map((item) =>
+      item.regime === "nervous" ? { ...item, sharpe: -0.2 } : item,
+    );
+    const result = evaluatePaperTradingQualification({
+      walkForward: { ...walkForward, regimeResults },
+      paperSessions: sessions(),
+    });
+    expect(result.paperQualified).toBe(false);
+    expect(result.reasons).toContain("walk_forward_regime_nervous_benchmark_underperformance");
+  });
+
+  it("requires realistic, reconciled forward evidence after costs", () => {
+    const result = evaluatePaperTradingQualification({
+      walkForward: {
+        ...walkForward,
+        forwardTest: { ...walkForward.forwardTest, realisticExecution: false, fillsReconciled: false },
+      },
+      paperSessions: sessions(),
+    });
+    expect(result.paperQualified).toBe(false);
+    expect(result.reasons).toEqual(
+      expect.arrayContaining(["forward_test_realisticExecution_missing", "forward_test_fillsReconciled_missing"]),
+    );
+  });
+
   it("refuses strategies that do not beat buy-and-hold after costs or exceed drawdown", () => {
     const result = evaluatePaperTradingQualification({
       walkForward: { ...walkForward, outOfSampleNetReturn: 0.1, maxDrawdown: 0.16 },
