@@ -85,6 +85,57 @@ describe("OQ-14 paper trading", () => {
     expect(() => valueVirtualPortfolio({ portfolio: filled, pricesMinor: {} })).toThrow(/price for AAPL/);
   });
 
+  it("rejects unsafe position collections and position accessors without invoking getters", () => {
+    const opening = createVirtualPortfolio({ portfolioId: "paper-unsafe", startingCashMinor: 1000 });
+    const sparse = [];
+    sparse.length = 1;
+    expect(() =>
+      applyFill({
+        portfolio: { ...opening, positions: sparse },
+        fill: { instrument: "AAPL", side: "buy", quantity: 1, priceMinor: 1 },
+      }),
+    ).toThrow(/dense/);
+    let getterCalled = false;
+    const accessorPosition = {};
+    Object.defineProperties(accessorPosition, {
+      instrument: {
+        enumerable: true,
+        get() {
+          getterCalled = true;
+          return "AAPL";
+        },
+      },
+      quantity: { enumerable: true, value: 1 },
+      averageCostMinor: { enumerable: true, value: 1 },
+    });
+    expect(() =>
+      applyFill({
+        portfolio: { ...opening, positions: [accessorPosition] },
+        fill: { instrument: "AAPL", side: "buy", quantity: 1, priceMinor: 1 },
+      }),
+    ).toThrow(/contain only/);
+    expect(getterCalled).toBe(false);
+  });
+
+  it("rejects accessor-backed valuation prices without invoking getters", () => {
+    const portfolio = createVirtualPortfolio({ portfolioId: "paper-price", startingCashMinor: 1000 });
+    const filled = applyFill({
+      portfolio,
+      fill: { instrument: "AAPL", side: "buy", quantity: 1, priceMinor: 10 },
+    });
+    let getterCalled = false;
+    const prices = {};
+    Object.defineProperty(prices, "AAPL", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return 20;
+      },
+    });
+    expect(() => valueVirtualPortfolio({ portfolio: filled, pricesMinor: prices })).toThrow(/price for AAPL/);
+    expect(getterCalled).toBe(false);
+  });
+
   it("cannot bind a live connector", () => {
     expect(assertLiveIsolation({ connector: { environment: "simulation", connectorId: "sim-1" } })).toEqual({
       isolated: true,
