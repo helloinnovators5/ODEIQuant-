@@ -212,6 +212,8 @@ describe("developer API key lifecycle", () => {
     await expect(
       service.issue({
         environment: "sandbox",
+        tenantId: "tenant-a",
+        workspaceId: "workspace-a",
         scopes: ["admin:root"],
         actorId: "admin-1",
       }),
@@ -219,6 +221,8 @@ describe("developer API key lifecycle", () => {
     await expect(
       service.issue({
         environment: "sandbox",
+        tenantId: "tenant-a",
+        workspaceId: "workspace-a",
         scopes: [],
         actorId: "admin-1",
       }),
@@ -226,6 +230,8 @@ describe("developer API key lifecycle", () => {
     await expect(
       service.issue({
         environment: "sandbox",
+        tenantId: "tenant-a",
+        workspaceId: "workspace-a",
         scopes: ["orders:read"],
         actorId: "admin-1",
         expiresAt: "2000-01-01T00:00:00Z",
