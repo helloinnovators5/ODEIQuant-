@@ -4,6 +4,7 @@ import {
   createWebhookReplayGuard,
   checkApiVersion,
   describeDeveloperContract,
+  evaluateApiQuota,
   signWebhook,
   verifyWebhook,
   webhookRetryDelays,
@@ -156,5 +157,75 @@ describe("OQ-22 webhook replay guard", () => {
     expect(() => createWebhookReplayGuard({ maxEntries: 0 })).toThrow(/maxEntries/);
     const guard = createWebhookReplayGuard();
     expect(() => guard.consume({ eventId: "bad id", nowMs: 1 })).toThrow(/eventId/);
+  });
+});
+
+describe("OQ-22 API quota window evaluation", () => {
+  it("allows requests within the active window and reports remaining capacity", () => {
+    expect(
+      evaluateApiQuota({
+        used: 4,
+        limit: 10,
+        windowStartMs: 1_000,
+        windowDurationMs: 60_000,
+        nowMs: 30_000,
+      }),
+    ).toEqual({
+      allowed: true,
+      used: 4,
+      limit: 10,
+      remaining: 6,
+      windowStartMs: 1_000,
+      resetAtMs: 61_000,
+      retryAfterMs: 0,
+    });
+  });
+
+  it("denies at the limit and resets exactly at the next window boundary", () => {
+    expect(
+      evaluateApiQuota({
+        used: 5,
+        limit: 5,
+        windowStartMs: 1_000,
+        windowDurationMs: 10_000,
+        nowMs: 10_999,
+      }),
+    ).toMatchObject({ allowed: false, remaining: 0, resetAtMs: 11_000, retryAfterMs: 1 });
+    expect(
+      evaluateApiQuota({
+        used: 5,
+        limit: 5,
+        windowStartMs: 1_000,
+        windowDurationMs: 10_000,
+        nowMs: 11_000,
+      }),
+    ).toMatchObject({
+      allowed: true,
+      used: 0,
+      remaining: 5,
+      windowStartMs: 11_000,
+      resetAtMs: 21_000,
+    });
+  });
+
+  it("rejects unsafe inputs and timestamp overflow", () => {
+    const base = {
+      used: 0,
+      limit: 10,
+      windowStartMs: 1_000,
+      windowDurationMs: 10_000,
+      nowMs: 1_000,
+    };
+    expect(() => evaluateApiQuota({ ...base, used: -1 })).toThrow(/used/);
+    expect(() => evaluateApiQuota({ ...base, limit: 0 })).toThrow(/limit/);
+    expect(() => evaluateApiQuota({ ...base, nowMs: 999 })).toThrow(/nowMs/);
+    expect(() =>
+      evaluateApiQuota({
+        ...base,
+        windowStartMs: Number.MAX_SAFE_INTEGER,
+        windowDurationMs: 2,
+        nowMs: Number.MAX_SAFE_INTEGER,
+      }),
+    ).toThrow(/safe timestamp/);
   });
 });
