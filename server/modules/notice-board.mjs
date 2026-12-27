@@ -29,7 +29,18 @@ function requiredString(value, name, maxLength) {
 
 function parseDate(value, name) {
   if (value == null) return null;
-  const date = new Date(value);
+  let date;
+  if (typeof value === "string" || typeof value === "number") {
+    date = new Date(value);
+  } else {
+    let timestamp;
+    try {
+      timestamp = Date.prototype.getTime.call(value);
+    } catch {
+      throw new TypeError(`${name} must be a string, numeric timestamp or Date instance.`);
+    }
+    date = new Date(timestamp);
+  }
   if (!Number.isFinite(date.getTime())) {
     throw new TypeError(`${name} must be a valid date.`);
   }
@@ -93,7 +104,8 @@ export function createNoticeDraft(input = {}) {
     throw new RangeError("expiresAt must be later than publishAt.");
   }
 
-  const status = publishAt && new Date(publishAt) > new Date(input.now ?? Date.now()) ? "scheduled" : "draft";
+  const now = parseDate(input.now ?? Date.now(), "now");
+  const status = publishAt && new Date(publishAt) > new Date(now) ? "scheduled" : "draft";
 
   return Object.freeze({
     tenantId,
@@ -119,18 +131,21 @@ export function resolveNoticeStatus(notice, now = Date.now()) {
     throw new TypeError("A notice with a valid status is required.");
   }
 
-  const instant = new Date(now).getTime();
-  if (!Number.isFinite(instant)) {
+  const normalizedNow = parseDate(now, "now");
+  if (normalizedNow === null) {
     throw new TypeError("now must be a valid date or timestamp.");
   }
+  const instant = new Date(normalizedNow).getTime();
 
   if (notice.status === "archived" || notice.status === "draft") {
     return notice.status;
   }
-  if (notice.expiresAt && instant >= new Date(notice.expiresAt).getTime()) {
+  const expiresAt = parseDate(notice.expiresAt, "notice.expiresAt");
+  const publishAt = parseDate(notice.publishAt, "notice.publishAt");
+  if (expiresAt && instant >= new Date(expiresAt).getTime()) {
     return "expired";
   }
-  if (notice.publishAt && instant < new Date(notice.publishAt).getTime()) {
+  if (publishAt && instant < new Date(publishAt).getTime()) {
     return "scheduled";
   }
   return "published";

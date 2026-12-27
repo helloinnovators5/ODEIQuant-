@@ -236,4 +236,48 @@ describe("notice board domain", () => {
     expect(() => sortNoticesForFeed([unsafeNotice])).toThrow(/own data properties/);
     expect(getterCalled).toBe(false);
   });
+
+  it("rejects object-based date coercion without invoking attacker-controlled valueOf", () => {
+    let coercionCalled = false;
+    const unsafeDate = {
+      valueOf() {
+        coercionCalled = true;
+        throw new Error("untrusted date coercion executed");
+      },
+    };
+    expect(() => createNoticeDraft({ ...base, publishAt: unsafeDate })).toThrow(
+      /string, numeric timestamp or Date instance/,
+    );
+    expect(() => createNoticeDraft({ ...base, now: unsafeDate })).toThrow(
+      /string, numeric timestamp or Date instance/,
+    );
+    const scheduled = createNoticeDraft({
+      ...base,
+      publishAt: new Date("2026-12-28T00:00:00Z"),
+      now: new Date("2026-12-27T00:00:00Z"),
+    });
+    expect(scheduled.status).toBe("scheduled");
+    expect(
+      resolveNoticeStatus(
+        { status: "published", publishAt: "2026-12-26T00:00:00Z" },
+        new Date("2026-12-27T00:00:00Z"),
+      ),
+    ).toBe("published");
+    expect(() =>
+      resolveNoticeStatus({
+        status: "published",
+        expiresAt: unsafeDate,
+      }),
+    ).toThrow(/string, numeric timestamp or Date instance/);
+    expect(coercionCalled).toBe(false);
+  });
+
+  it("rejects invalid stored lifecycle timestamps instead of treating them as live", () => {
+    expect(() =>
+      resolveNoticeStatus({ status: "published", expiresAt: "not-a-date" }, "2026-12-27T00:00:00Z"),
+    ).toThrow(/valid date/);
+    expect(() => resolveNoticeStatus({ status: "published", publishAt: {} }, "2026-12-27T00:00:00Z")).toThrow(
+      /string, numeric timestamp or Date instance/,
+    );
+  });
 });
