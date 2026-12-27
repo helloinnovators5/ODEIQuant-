@@ -35,6 +35,9 @@ const NOTICE_BOARD_PATH = "/v1/admin/notices";
 const NOTICE_BOARD_MUTATION_PATH =
   /^\/v1\/admin\/notices(?:\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/(publish|archive|acknowledgement))?$/i;
 const DEVELOPER_API_KEYS_PATH = "/v1/admin/developer-api-keys";
+const WOOCOMMERCE_STORES_PATH = "/v1/admin/woocommerce/stores";
+const WOOCOMMERCE_STORE_MUTATION_PATH =
+  /^\\/v1\\/admin\\/woocommerce\\/stores\\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\\/status$/i;
 const DEVELOPER_API_KEYS_MUTATION_PATH =
   /^\/v1\/admin\/developer-api-keys\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/(rotate|revoke)$/i;
 const CHANGE_REQUEST_MUTATION_PATH =
@@ -72,6 +75,7 @@ const ADMIN_PATHS = new Set([
   DEMO_DATA_OPERATIONS_PATH,
   CHANGE_REQUESTS_PATH,
   DEVELOPER_API_KEYS_PATH,
+  WOOCOMMERCE_STORES_PATH,
 ]);
 const CONFIG_CLASSIFICATIONS = new Set(["public", "internal", "confidential", "secret"]);
 const ENVIRONMENTS = new Set(["development", "preview", "production"]);
@@ -498,6 +502,7 @@ export function createAdminServer({
   webhookHandlers = {},
   developerApiKeyService,
   noticeBoardStore,
+  woocommerceStoreRegistry,
 } = {}) {
   if (!webhookHandlers || typeof webhookHandlers !== "object" || Array.isArray(webhookHandlers)) {
     throw new TypeError("Webhook handlers must be a provider-keyed object.");
@@ -602,7 +607,8 @@ export function createAdminServer({
         if (
           ADMIN_PATHS.has(pathname) ||
           AUTH_PATHS.has(pathname) ||
-          CHANGE_REQUEST_MUTATION_PATH.test(pathname)
+          CHANGE_REQUEST_MUTATION_PATH.test(pathname) ||
+          WOOCOMMERCE_STORE_MUTATION_PATH.test(pathname)
         ) {
           const recorded = await recordAdminAttempt(
             auditWriter,
@@ -653,7 +659,8 @@ export function createAdminServer({
       if (
         !allowedPreflightPaths.has(pathname) &&
         !pathname.startsWith(`${JOINED_MODULES_PATH}/`) &&
-        !pathname.startsWith(`${WORKBENCH_PATH}/`)
+        !pathname.startsWith(`${WORKBENCH_PATH}/`) &&
+        !pathname.startsWith(`${WOOCOMMERCE_STORES_PATH}/`)
       ) {
         sendJson(
           response,
@@ -2044,7 +2051,13 @@ export function createAdminServer({
 
     const developerKeyMutationMatch = DEVELOPER_API_KEYS_MUTATION_PATH.exec(pathname);
     const noticeMutationMatch = NOTICE_BOARD_MUTATION_PATH.exec(pathname);
-    if (!ADMIN_PATHS.has(pathname) && !developerKeyMutationMatch && !noticeMutationMatch) {
+    const woocommerceStoreMutationMatch = WOOCOMMERCE_STORE_MUTATION_PATH.exec(pathname);
+    if (
+      !ADMIN_PATHS.has(pathname) &&
+      !developerKeyMutationMatch &&
+      !noticeMutationMatch &&
+      !woocommerceStoreMutationMatch
+    ) {
       sendJson(
         response,
         404,
@@ -2056,13 +2069,18 @@ export function createAdminServer({
     }
 
     const expectedAdminMethod =
-      POST_ADMIN_PATHS.has(pathname) || Boolean(developerKeyMutationMatch) || Boolean(noticeMutationMatch)
+      POST_ADMIN_PATHS.has(pathname) ||
+      Boolean(developerKeyMutationMatch) ||
+      Boolean(noticeMutationMatch) ||
+      Boolean(woocommerceStoreMutationMatch)
         ? "POST"
         : "GET";
     const developerKeysCollectionMethodAllowed =
       pathname === DEVELOPER_API_KEYS_PATH && ["GET", "POST"].includes(request.method);
     const noticeCollectionMethodAllowed =
       pathname === NOTICE_BOARD_PATH && ["GET", "POST"].includes(request.method);
+    const woocommerceStoresCollectionMethodAllowed =
+      pathname === WOOCOMMERCE_STORES_PATH && ["GET", "POST"].includes(request.method);
     if (
       pathname === DEVELOPER_API_KEYS_PATH
         ? !developerKeysCollectionMethodAllowed
