@@ -30,7 +30,7 @@ function readOwnDataRecord(value, label, allowedKeys) {
 
 function readDenseArray(value, label, minimum, maximum) {
   if (!Array.isArray(value) || value.length < minimum || value.length > maximum) {
-    throw new TypeError(`${label} must be a dense array with ${minimum} to ${maximum} items.`);
+    throw new TypeError(`${label} must contain between ${minimum} and ${maximum} ${label === "Journal postings" ? "postings" : "items"} and be a dense array.`);
   }
   const keys = Reflect.ownKeys(value);
   if (
