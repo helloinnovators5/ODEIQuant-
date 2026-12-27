@@ -44,7 +44,12 @@ function signPayload({ secret, timestampMs, body }) {
 
 /** Authorize a key against one required scope; revoked keys deny immediately. */
 export function authorizeApiKey(options = {}) {
-  const { key, requiredScope, requiredTenantId, nowMs = Date.now() } = readOptionsRecord(
+  const {
+    key,
+    requiredScope,
+    requiredTenantId,
+    nowMs = Date.now(),
+  } = readOptionsRecord(
     options,
     "API-key authorization options",
     new Set(["key", "requiredScope", "requiredTenantId", "nowMs"]),
@@ -152,7 +157,13 @@ export function signWebhook(options = {}) {
 
 /** Verify a signature and reject replays outside the tolerance window. */
 export function verifyWebhook(options = {}) {
-  const { body, secret, header, nowMs, toleranceMs = 300_000 } = readOptionsRecord(
+  const {
+    body,
+    secret,
+    header,
+    nowMs,
+    toleranceMs = 300_000,
+  } = readOptionsRecord(
     options,
     "Webhook verification options",
     new Set(["body", "secret", "header", "nowMs", "toleranceMs"]),
