@@ -204,8 +204,6 @@ export function movingAverageConvergenceDivergence(values, options = {}) {
   );
   return { macd, signal, histogram };
 }
-
-
 /**
  * Detects deterministic single- and two-candle patterns without look-ahead.
  * Single-candle signals are available immediately; engulfing signals are null
@@ -213,7 +211,11 @@ export function movingAverageConvergenceDivergence(values, options = {}) {
  */
 export function detectCandlestickPatterns(candles, options = {}) {
   assertPlainDataRecord(options, "Candlestick options");
-  const allowedOptions = new Set(["dojiBodyToRangeRatio", "shadowToBodyRatio", "maxOppositeShadowToBodyRatio"]);
+  const allowedOptions = new Set([
+    "dojiBodyToRangeRatio",
+    "shadowToBodyRatio",
+    "maxOppositeShadowToBodyRatio",
+  ]);
   for (const key of Reflect.ownKeys(options)) {
     if (typeof key !== "string" || !allowedOptions.has(key)) {
       throw new TypeError("Candlestick options contain an unsupported property.");
