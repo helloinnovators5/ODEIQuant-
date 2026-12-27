@@ -105,7 +105,6 @@ describe("server runtime wiring", () => {
     expect(runtime.noticeBoardStore).toBeDefined();
     expect(runtime.processNoticeBoardLifecycleOnce).toBeTypeOf("function");
     expect(runtime.processVercelEnvironmentSyncRequest).toBeNull();
-    expect(runtime.processNoticeBoardLifecycleOnce).toBeNull();
     expect(runtime.postSettledSettlementToLedger).toBeNull();
     expect(runtime.reconcileSettledLedgerPostings).toBeNull();
     // Cookie sessions require an explicit trusted-origin policy. The database
