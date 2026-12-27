@@ -195,15 +195,44 @@ export async function reconcileSettledLedgerPostings({
     throw new RangeError("Settlement reconciliation limit must be between 1 and 500.");
   }
   const pending = await settlementStore.listSettledUnposted({ ...scope, limit });
+  if (!Array.isArray(pending) || pending.length > limit) {
+    throw new Error("Settlement reconciliation query returned an invalid or oversized batch.");
+  }
+  const pendingKeys = Reflect.ownKeys(pending);
+  if (
+    pendingKeys.length !== pending.length + 1 ||
+    pendingKeys.some((key) => typeof key !== "string" || (key !== "length" && !/^(0|[1-9]\\d*)$/.test(key)))
+  ) {
+    throw new TypeError("Settlement reconciliation batch must be a dense array without extra properties.");
+  }
+  const seenSettlements = new Set();
+  const normalizedPending = pending.map((value, index) => {
+    const descriptor = Object.getOwnPropertyDescriptor(pending, String(index));
+    if (!descriptor || !Object.hasOwn(descriptor, "value")) {
+      throw new TypeError("Settlement reconciliation batch cannot contain accessors or sparse entries.");
+    }
+    const settlement = plainDataObject(descriptor.value, `Pending settlement ${index}`);
+    const accountId = uuid(settlement.accountId, "pending accountId");
+    const settlementId = uuid(settlement.settlementId, "pending settlementId");
+    if (settlement.tenantId !== scope.tenantId || settlement.workspaceId !== scope.workspaceId) {
+      throw new Error("Pending settlement scope does not match the reconciliation request.");
+    }
+    const identity = `${accountId}:${settlementId}`;
+    if (seenSettlements.has(identity)) {
+      throw new Error("Settlement reconciliation batch contains a duplicate settlement identity.");
+    }
+    seenSettlements.add(identity);
+    return Object.freeze({ accountId, settlementId, source: settlement });
+  });
   const results = [];
-  for (const settlement of pending) {
-    const accounts = await resolveAccounts(settlement);
+  for (const item of normalizedPending) {
+    const accounts = await resolveAccounts(item.source);
     results.push(
       await postSettledSettlementToLedger(
         {
           ...scope,
-          accountId: settlement.accountId,
-          settlementId: settlement.settlementId,
+          accountId: item.accountId,
+          settlementId: item.settlementId,
           accounts,
         },
         { settlementStore, ledgerStore },
