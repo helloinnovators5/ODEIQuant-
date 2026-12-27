@@ -260,9 +260,7 @@ describe("developer API key lifecycle", () => {
       repository: createMemoryRepository(),
       allowedScopes,
     });
-    await expect(service.consumeQuota({ keyId: "key-1", limit: 10 })).rejects.toThrow(
-      /unavailable/,
-    );
+    await expect(service.consumeQuota({ keyId: "key-1", limit: 10 })).rejects.toThrow(/unavailable/);
   });
 
   it("rejects sparse, accessor-backed and malformed scope arrays without invoking getters", async () => {
