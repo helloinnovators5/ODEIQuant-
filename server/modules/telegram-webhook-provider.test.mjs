@@ -54,6 +54,46 @@ describe("Telegram webhook provider composition", () => {
     expect(inbox.acknowledge).toHaveBeenCalledTimes(1);
   });
 
+  it("rejects accessor-backed provider options without invoking getters", () => {
+    let getterCalled = false;
+    const unsafe = { dispatch: vi.fn() };
+    Object.defineProperty(unsafe, "secretToken", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return SECRET;
+      },
+    });
+    expect(() => createTelegramWebhookProvider(unsafe)).toThrow(/own data properties/);
+    expect(getterCalled).toBe(false);
+  });
+
+  it("rejects inherited and accessor-backed dispatch options without invoking getters", async () => {
+    const provider = createTelegramWebhookProvider({ secretToken: SECRET, dispatch: vi.fn() });
+    let getterCalled = false;
+    const inherited = Object.assign(Object.create({ providerId: "telegram" }), {
+      eventId: "update:51",
+      payload: {},
+      idempotencyKey: "webhook:telegram:update:51",
+    });
+    await expect(provider.dispatch(inherited)).rejects.toThrow(/plain data record/);
+
+    const accessor = {
+      providerId: "telegram",
+      payload: {},
+      idempotencyKey: "webhook:telegram:update:51",
+    };
+    Object.defineProperty(accessor, "eventId", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return "update:51";
+      },
+    });
+    await expect(provider.dispatch(accessor)).rejects.toThrow(/own data properties/);
+    expect(getterCalled).toBe(false);
+  });
+
   it("fails closed on invalid token, missing dispatcher or forged worker identity", async () => {
     expect(() => createTelegramWebhookProvider({ secretToken: SECRET })).toThrow(/dispatcher/);
     expect(() => createTelegramWebhookProvider({ secretToken: "invalid token", dispatch: vi.fn() })).toThrow(
