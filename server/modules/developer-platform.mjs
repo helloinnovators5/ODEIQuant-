@@ -21,13 +21,52 @@ function signPayload({ secret, timestampMs, body }) {
 
 /** Authorize a key against one required scope; revoked keys deny immediately. */
 export function authorizeApiKey({ key, requiredScope, requiredTenantId, nowMs = Date.now() } = {}) {
-  if (!key || typeof key !== "object") throw new TypeError("An API key record is required.");
+  if (!key || typeof key !== "object" || Array.isArray(key)) {
+    throw new TypeError("An API key record is required.");
+  }
+  const prototype = Object.getPrototypeOf(key);
+  if (prototype !== Object.prototype && prototype !== null) {
+    throw new TypeError("An API key record must be a plain data object.");
+  }
+  const allowedFields = new Set(["id", "environment", "scopes", "revoked", "tenantId", "expiresAtMs"]);
+  const record = Object.create(null);
+  for (const field of Reflect.ownKeys(key)) {
+    if (typeof field !== "string" || !allowedFields.has(field)) {
+      throw new TypeError("An API key record contains an unsupported field.");
+    }
+    const descriptor = Object.getOwnPropertyDescriptor(key, field);
+    if (!descriptor || !Object.hasOwn(descriptor, "value")) {
+      throw new TypeError("An API key record must contain only own data properties.");
+    }
+    record[field] = descriptor.value;
+  }
   if (typeof requiredScope !== "string" || requiredScope.length === 0) {
     throw new TypeError("A required scope is required.");
   }
-  if (!ENVIRONMENTS.has(key.environment))
+  if (!ENVIRONMENTS.has(record.environment)) {
     throw new RangeError("Key environment must be sandbox or production.");
-  if (!Array.isArray(key.scopes)) throw new TypeError("key.scopes must be an array.");
+  }
+  if (!Array.isArray(record.scopes) || record.scopes.length > 64) {
+    throw new TypeError("key.scopes must be a bounded array.");
+  }
+  const scopeKeys = Reflect.ownKeys(record.scopes);
+  if (
+    scopeKeys.length !== record.scopes.length + 1 ||
+    scopeKeys.some((field) => typeof field !== "string" ||
+      (field !== "length" && (!/^(0|[1-9][0-9]*)$/.test(field) ||
+        Number(field) >= record.scopes.length ||
+        !Object.hasOwn(Object.getOwnPropertyDescriptor(record.scopes, field) ?? {}, "value"))))
+  ) {
+    throw new TypeError("key.scopes must be dense and contain only data properties.");
+  }
+  const scopes = [];
+  for (let index = 0; index < record.scopes.length; index += 1) {
+    const scope = Object.getOwnPropertyDescriptor(record.scopes, String(index))?.value;
+    if (typeof scope !== "string" || scope.length === 0 || scope.length > 96) {
+      throw new TypeError("key.scopes contains an invalid scope.");
+    }
+    scopes.push(scope);
+  }
   if (!Number.isSafeInteger(nowMs) || nowMs < 0) {
     throw new RangeError("nowMs must be a non-negative integer timestamp.");
   }
@@ -37,24 +76,24 @@ export function authorizeApiKey({ key, requiredScope, requiredTenantId, nowMs = 
   ) {
     throw new TypeError("requiredTenantId must be a bounded tenant identifier.");
   }
-  if (key.expiresAtMs !== undefined && (!Number.isSafeInteger(key.expiresAtMs) || key.expiresAtMs <= 0)) {
+  if (record.expiresAtMs !== undefined && (!Number.isSafeInteger(record.expiresAtMs) || record.expiresAtMs <= 0)) {
     throw new RangeError("key.expiresAtMs must be a positive integer timestamp.");
   }
   if (
-    key.tenantId !== undefined &&
-    (typeof key.tenantId !== "string" || key.tenantId.length === 0 || key.tenantId.length > 128)
+    record.tenantId !== undefined &&
+    (typeof record.tenantId !== "string" || record.tenantId.length === 0 || record.tenantId.length > 128)
   ) {
     throw new TypeError("key.tenantId must be a bounded tenant identifier.");
   }
   const reasons = [];
-  if (key.revoked === true) reasons.push("key_revoked");
-  if (key.expiresAtMs !== undefined && nowMs >= key.expiresAtMs) reasons.push("key_expired");
-  if (requiredTenantId !== undefined && key.tenantId !== requiredTenantId) reasons.push("tenant_mismatch");
-  if (!key.scopes.includes(requiredScope)) reasons.push("scope_missing");
+  if (record.revoked === true) reasons.push("key_revoked");
+  if (record.expiresAtMs !== undefined && nowMs >= record.expiresAtMs) reasons.push("key_expired");
+  if (requiredTenantId !== undefined && record.tenantId !== requiredTenantId) reasons.push("tenant_mismatch");
+  if (!scopes.includes(requiredScope)) reasons.push("scope_missing");
   return Object.freeze({
     allowed: reasons.length === 0,
-    keyId: typeof key.id === "string" ? key.id : null,
-    environment: key.environment,
+    keyId: typeof record.id === "string" ? record.id : null,
+    environment: record.environment,
     reasons: Object.freeze(reasons),
   });
 }
