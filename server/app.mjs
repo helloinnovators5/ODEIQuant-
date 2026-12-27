@@ -34,7 +34,7 @@ const CHANGE_REQUESTS_PATH = "/v1/admin/change-requests";
 const NOTICE_BOARD_PATH = "/v1/admin/notices";
 const NOTICE_NOTIFICATIONS_PATH = "/v1/admin/notice-notifications";
 const NOTICE_NOTIFICATION_MUTATION_PATH =
-  /^\\/v1\\/admin\\/notice-notifications\\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\\/read$/i;
+  /^\/v1\/admin\/notice-notifications\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/read$/i;
 const NOTICE_BOARD_MUTATION_PATH =
   /^\/v1\/admin\/notices(?:\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/(publish|archive|acknowledgement))?$/i;
 const NOTICE_BOARD_ACK_SUMMARY_PATH =
