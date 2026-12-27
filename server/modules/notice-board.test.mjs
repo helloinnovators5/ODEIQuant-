@@ -246,9 +246,9 @@ describe("notice board domain", () => {
       },
     };
     expect(() => createNoticeDraft({ ...base, publishAt: unsafeDate })).toThrow(
-      /string or numeric timestamp/,
+      /string, numeric timestamp or Date instance/,
     );
-    expect(() => createNoticeDraft({ ...base, now: unsafeDate })).toThrow(/string or numeric timestamp/);
+    expect(() => createNoticeDraft({ ...base, now: unsafeDate })).toThrow(/string, numeric timestamp or Date instance/);
     const scheduled = createNoticeDraft({
       ...base,
       publishAt: new Date("2026-12-28T00:00:00Z"),
@@ -266,7 +266,7 @@ describe("notice board domain", () => {
         status: "published",
         expiresAt: unsafeDate,
       }),
-    ).toThrow(/string or numeric timestamp/);
+    ).toThrow(/string, numeric timestamp or Date instance/);
     expect(coercionCalled).toBe(false);
   });
 
@@ -275,7 +275,7 @@ describe("notice board domain", () => {
       resolveNoticeStatus({ status: "published", expiresAt: "not-a-date" }, "2026-12-27T00:00:00Z"),
     ).toThrow(/valid date/);
     expect(() => resolveNoticeStatus({ status: "published", publishAt: {} }, "2026-12-27T00:00:00Z")).toThrow(
-      /string or numeric timestamp/,
+      /string, numeric timestamp or Date instance/,
     );
   });
 });
