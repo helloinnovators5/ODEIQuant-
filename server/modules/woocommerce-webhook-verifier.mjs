@@ -18,7 +18,7 @@ function normalizeStoreUrl(value, label) {
   try {
     parsed = new URL(value);
   } catch {
-    throw new TypeError(label + " must be a valid HTTPS store URL.");
+    throw new TypeError(`${label} must be a valid HTTPS store URL.`);
   }
   const path = parsed.pathname;
   if (
@@ -30,7 +30,7 @@ function normalizeStoreUrl(value, label) {
     path.includes("\\") ||
     [...path].some((character) => character.charCodeAt(0) < 0x20 || character.charCodeAt(0) === 0x7f)
   ) {
-    throw new TypeError(label + " must be a canonical HTTPS store URL.");
+    throw new TypeError(`${label} must be a canonical HTTPS store URL.`);
   }
   let normalizedPath = path;
   while (normalizedPath.endsWith("/")) normalizedPath = normalizedPath.slice(0, -1);
