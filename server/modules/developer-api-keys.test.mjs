@@ -222,13 +222,15 @@ describe("developer API key lifecycle", () => {
     });
     accessor.length = 1;
     for (const scopes of [sparse, accessor, ["orders read"]]) {
-      await expect(service.issue({
-        environment: "sandbox",
-        tenantId: "tenant-a",
-        workspaceId: "workspace-a",
-        scopes,
-        actorId: "admin-1",
-      })).rejects.toThrow(/scopes|scope/);
+      await expect(
+        service.issue({
+          environment: "sandbox",
+          tenantId: "tenant-a",
+          workspaceId: "workspace-a",
+          scopes,
+          actorId: "admin-1",
+        }),
+      ).rejects.toThrow(/scopes|scope/);
     }
     expect(getterCalled).toBe(false);
   });
@@ -237,10 +239,12 @@ describe("developer API key lifecycle", () => {
     const accessor = [];
     Object.defineProperty(accessor, "0", { get: () => "orders:read", enumerable: true });
     accessor.length = 1;
-    expect(() => createDeveloperApiKeyService({
-      repository: createMemoryRepository(),
-      allowedScopes: accessor,
-    })).toThrow(/allowedScopes/);
+    expect(() =>
+      createDeveloperApiKeyService({
+        repository: createMemoryRepository(),
+        allowedScopes: accessor,
+      }),
+    ).toThrow(/allowedScopes/);
   });
 
   it("rejects unsupported scopes, empty scope sets and invalid expiry", async () => {
