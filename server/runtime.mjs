@@ -357,8 +357,7 @@ export function createServerRuntime({
     oidcLogin: resolvedOidcLogin,
     vercelEnvironmentSyncStore,
     processVercelEnvironmentSyncRequest: vercelEnvironmentSyncWorker
-      ? async ({ requestId, workerId } = {}) =>
-          vercelEnvironmentSyncWorker.execute({ requestId, workerId })
+      ? async ({ requestId, workerId } = {}) => vercelEnvironmentSyncWorker.execute({ requestId, workerId })
       : null,
     workspaceSelectionService,
     tenantWorkspaceResolver,
