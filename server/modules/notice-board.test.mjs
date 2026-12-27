@@ -236,4 +236,32 @@ describe("notice board domain", () => {
     expect(() => sortNoticesForFeed([unsafeNotice])).toThrow(/own data properties/);
     expect(getterCalled).toBe(false);
   });
+
+  it("rejects object-based date coercion without invoking attacker-controlled valueOf", () => {
+    let coercionCalled = false;
+    const unsafeDate = {
+      valueOf() {
+        coercionCalled = true;
+        throw new Error("untrusted date coercion executed");
+      },
+    };
+    expect(() => createNoticeDraft({ ...base, publishAt: unsafeDate })).toThrow(/string or numeric timestamp/);
+    expect(() =>
+      resolveNoticeStatus({
+        status: "published",
+        expiresAt: unsafeDate,
+      }),
+    ).toThrow(/string or numeric timestamp/);
+    expect(coercionCalled).toBe(false);
+  });
+
+  it("rejects invalid stored lifecycle timestamps instead of treating them as live", () => {
+    expect(() =>
+      resolveNoticeStatus({ status: "published", expiresAt: "not-a-date" }, "2026-12-27T00:00:00Z"),
+    ).toThrow(/valid date/);
+    expect(() =>
+      resolveNoticeStatus({ status: "published", publishAt: {} }, "2026-12-27T00:00:00Z"),
+    ).toThrow(/string or numeric timestamp/);
+  });
+
 });
