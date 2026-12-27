@@ -1,3 +1,16 @@
+> **Superseding parallel engineering checkpoint — 27 December 2026 (PRs #427–#430):**
+>
+> - **PR #427 merged** as `96864d53a5a6e1b30224c63cdb7f3d11ace4f5e9`: MAC Vercel project allowlist rejects sparse, accessor-backed, custom-property and duplicate IDs.
+> - **PR #428 merged** as `658659c7e60f4e9c3ef54c918e6aee1c0763af6b`: Developer Platform quota evaluator rejects inherited, accessor-backed, symbol and unknown option properties.
+> - **PR #429 merged** as `da433e10929969aa3c20f52480b4179b932de89d`: global implementation-status checkpoint.
+> - **PR #430 merged** as `efe4bb5b71c875aff3a05e08b4586de886323fbf`: MongoDB account-reservation lookup, reservation, transition and expiry APIs validate own data-property input records before database access; regression tests prove getters are not invoked and invalid options do not start transactions.
+> - These are bounded security/reliability increments, not full module acceptance. MAC still lacks approved secret resolution, scheduled sync, production Vercel project binding, reconciliation and MAD health. Developer Platform still lacks durable shared usage counters, atomic enforcement, middleware, entitlements, analytics, portal and SDKs. MongoDB execution still lacks replica-set recovery evidence, sell/close lifecycle support and financial reconciliation.
+> - **Overall acceptance remains 24 OQ modules In Progress / 0 Verified Built.** The canonical production target is `https://odeiquant.vercel.app`; authenticated production deployment is not verified. Live-money execution remains gated; profitability is not claimed.
+>
+> This checkpoint supersedes earlier status statements below where they conflict. It records repository/CI evidence, not full module acceptance.
+>
+> ---
+>
 > **Superseding parallel engineering checkpoint — 27 December 2026 (PRs #427 and #428 merged):**
 >
 > - **MAC Vercel allowlist hardening — PR [#427](https://github.com/helloinnovators5/ODEIQuant-/pull/427) merged** as `96864d53a5a6e1b30224c63cdb7f3d11ace4f5e9`. The worker now rejects sparse, accessor-backed, custom-property and duplicate project ID allowlists without invoking getters. Vite CI, Browser E2E, PostgreSQL migration tests and CodeQL all passed on the exact PR head.
