@@ -20,15 +20,7 @@ export type Permission =
 
 export type DestinationId = "dashboard" | "modules" | "approvals" | "configuration" | "demo";
 
-export type KpiKey =
-  | "modules"
-  | "built"
-  | "checks"
-  | "seams"
-  | "exports"
-  | "approvals"
-  | "permissions"
-  | "remaining";
+export type KpiKey = "modules" | "built" | "checks" | "seams" | "exports" | "approvals" | "permissions" | "remaining";
 
 export interface Destination {
   id: DestinationId;
