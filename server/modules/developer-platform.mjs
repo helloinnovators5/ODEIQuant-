@@ -231,7 +231,37 @@ export function createWebhookReplayGuard({ maxEntries = 10_000, ttlMs = 900_000 
  * persist and atomically increment usage in a shared store; this helper only
  * provides deterministic boundary and decision semantics.
  */
-export function evaluateApiQuota({ used, limit, windowStartMs, windowDurationMs, nowMs = Date.now() } = {}) {
+export function evaluateApiQuota(options = {}) {
+  if (
+    !options ||
+    typeof options !== "object" ||
+    Array.isArray(options) ||
+    ![Object.prototype, null].includes(Object.getPrototypeOf(options))
+  ) {
+    throw new TypeError("Quota options must be a plain data record.");
+  }
+  const descriptors = Object.getOwnPropertyDescriptors(options);
+  const allowedKeys = new Set(["used", "limit", "windowStartMs", "windowDurationMs", "nowMs"]);
+  for (const key of Reflect.ownKeys(descriptors)) {
+    const descriptor = descriptors[key];
+    if (
+      typeof key !== "string" ||
+      !allowedKeys.has(key) ||
+      !Object.hasOwn(descriptor, "value")
+    ) {
+      throw new TypeError("Quota options must contain only supported own data properties.");
+    }
+  }
+  for (const key of ["used", "limit", "windowStartMs", "windowDurationMs"]) {
+    if (!Object.hasOwn(descriptors, key)) {
+      throw new TypeError(`Quota option ${key} is required.`);
+    }
+  }
+  const { used, limit, windowStartMs, windowDurationMs } = Object.fromEntries(
+    Object.entries(descriptors).map(([key, descriptor]) => [key, descriptor.value]),
+  );
+  const nowMs = Object.hasOwn(descriptors, "nowMs") ? descriptors.nowMs.value : Date.now();
+
   if (!Number.isSafeInteger(used) || used < 0) {
     throw new RangeError("used must be a non-negative safe integer.");
   }
