@@ -22,4 +22,16 @@ When `MONGODB_URI` is absent, the MongoDB runtime is not initialized. When it is
 - Operational evidence for readiness, backup/restore, failover, monitoring, and shutdown against the selected deployment.
 - Workflow-level reconciliation and tenant-isolation evidence for each MongoDB-backed domain.
 
+## Replica-set integration test
+
+A real replica-set integration test now exercises concurrent account-capacity reservations, idempotent replay, and expiry recovery using the official MongoDB driver. Run it against a disposable test database on a supported replica set:
+
+```sh
+MONGODB_REPLICA_SET_TEST_URI='mongodb://127.0.0.1:27017/?replicaSet=rs0' npm run test:mongodb-replica-set
+```
+
+The test creates a uniquely named database and drops it during teardown. Use a dedicated test cluster/credential with permission to create and drop databases; never point this test at production. If `MONGODB_REPLICA_SET_TEST_URI` is absent, Node's test runner reports the integration case as skipped. A skipped run is not replica-set acceptance evidence. CI can execute the same command once a dedicated replica-set service is provisioned.
+
+The scenario races two distinct entry intents against a one-position account capacity and asserts that only one reservation is committed, verifies same-intent replay, then advances the clock to exercise expiry recovery and release of reserved cash, exposure and position capacity.
+
 This entrypoint composition does not migrate PostgreSQL control-plane data, prove a live MongoDB connection, or certify trading execution or production readiness.
