@@ -1,3 +1,14 @@
+> **Parallel engineering checkpoint — 28 December 2026 (main `5872432e4181d2bcfcdccc93bccad31e21fe6885`):**
+>
+> - **PR #589 merged** as `724d9967db65c13c02d70d30783402e31bfb24e3`: Vercel serverless API entrypoint injects the official MongoDB driver into the runtime. Exact-head Vite CI, Browser E2E and CodeQL passed.
+> - **PR #590 merged** as `5872432e4181d2bcfcdccc93bccad31e21fe6885`: introduces the supervised OQ-20 → OQ-19 settlement ledger reconciliation process. It requires explicit tenant/workspace scope and finance-approved, currency-qualified account mappings; uses the existing retry-safe journal identity; logs aggregate results; and drains on shutdown. All five exact-head workflows passed (Vite CI, Browser E2E, PostgreSQL migration, MongoDB replica-set integration and CodeQL). The worker does not initiate transfers or payouts.
+> - **PR #591 remains open**: OQ-23 subscription/invoice/proration input hardening. The first test run exposed an index-validation defect in multi-line invoice arrays; the regex was corrected in the latest head `bb11992b47eeafb6820cb7e1735eac15048b3520`. Exact-head CI is pending; do not merge until the full suite passes.
+> - **PR #562 remains blocked for changes**: MongoDB 8/BSON 8 require Node.js >=22.24.0, while repository engines permit Node.js >=22.12.0 and Node 20.
+> - **Deployment remains unverified**: Vercel GitHub Login Connection is still required before linking the ODEI Quant project. Intended URL: `https://odeiquant.vercel.app`.
+> - **Global acceptance remains 24 OQ modules In Progress / 0 Verified Built.** These targeted merges do not certify full modules, live provider operations, real-money execution or profitability.
+>
+> ---
+>
 > **Parallel engineering checkpoint — 28 December 2026 (latest main `724d9967db65c13c02d70d30783402e31bfb24e3`):**
 >
 > - **PR #589 merged** as `724d9967db65c13c02d70d30783402e31bfb24e3`: Vercel serverless API entrypoint now injects the official MongoDB `MongoClient` into `createServerRuntime`, matching the normal Node entrypoint. Exact-head Vite CI, Browser E2E and CodeQL passed; post-merge Vite CI and Browser E2E passed.
