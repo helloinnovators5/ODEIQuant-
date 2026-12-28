@@ -24,6 +24,7 @@ function normalizeAddress(value) {
     !url.hostname ||
     url.username ||
     url.password ||
+    url.pathname !== "/" ||
     url.search ||
     url.hash
   ) {
