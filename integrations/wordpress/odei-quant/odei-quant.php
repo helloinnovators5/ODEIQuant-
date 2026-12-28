@@ -158,7 +158,11 @@ final class ODEI_Quant_Connect
             : '';
 
         if ($origin === '') {
-            return ['api_origin' => '', 'connection_state' => 'not_connected'];
+            return [
+                'api_origin' => '',
+                'connection_state' => 'not_connected',
+                'schema_version' => self::SCHEMA_VERSION,
+            ];
         }
 
         $validated_origin = self::validated_api_origin($origin);
