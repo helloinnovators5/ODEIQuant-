@@ -47,7 +47,9 @@ function readOwnDataRecord(value, label, allowedKeys) {
   for (const key of Reflect.ownKeys(descriptors)) {
     const descriptor = descriptors[key];
     if (typeof key !== "string" || !allowedKeys.has(key) || !Object.hasOwn(descriptor, "value")) {
-      throw new TypeError(`${label} must contain only supported own data properties; accessors are forbidden.`);
+      throw new TypeError(
+        `${label} must contain only supported own data properties; accessors are forbidden.`,
+      );
     }
   }
   return Object.fromEntries(Object.entries(descriptors).map(([key, descriptor]) => [key, descriptor.value]));
@@ -161,10 +163,25 @@ function validateDueReservationBatch(due, { asOf, limit }) {
       record,
       "Reservation expiry record",
       new Set([
-        "tenantId", "workspaceId", "accountId", "reservationId", "idempotencyKey",
-        "intentHash", "side", "instrument", "quantity", "cashMinor", "exposureMinor",
-        "opensPosition", "status", "accountVersion", "expiresAt", "createdAt",
-        "updatedAt", "completedAt", "schemaVersion",
+        "tenantId",
+        "workspaceId",
+        "accountId",
+        "reservationId",
+        "idempotencyKey",
+        "intentHash",
+        "side",
+        "instrument",
+        "quantity",
+        "cashMinor",
+        "exposureMinor",
+        "opensPosition",
+        "status",
+        "accountVersion",
+        "expiresAt",
+        "createdAt",
+        "updatedAt",
+        "completedAt",
+        "schemaVersion",
       ]),
     );
     const scope = {
@@ -487,7 +504,10 @@ export function createMongoAccountReservationStore({
     const now = validDate(input.now ?? new Date(), "now");
 
     return transact(async (session) => {
-      const storedReservation = await reservationsCollection.findOne({ ...scope, reservationId }, { session });
+      const storedReservation = await reservationsCollection.findOne(
+        { ...scope, reservationId },
+        { session },
+      );
       if (!storedReservation) return Object.freeze({ status: "not_found" });
       const reservation = validateReservationRecord(storedReservation, scope);
       if (reservation.status === nextStatus) {
