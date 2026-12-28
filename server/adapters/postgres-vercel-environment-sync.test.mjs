@@ -30,6 +30,7 @@ const approvalRow = {
   expires_at: new Date(nowMs + 15 * 60_000),
   execution_state: null,
   lease_expires_at: null,
+  reconciliation_required: false,
 };
 
 function fakePool(handler) {
@@ -65,6 +66,7 @@ describe("PostgreSQL Vercel environment sync store", () => {
     expect(fake.calls[0].values).toEqual(["admin:configuration:sync", nowMs, 10]);
     expect(fake.calls[0].sql).toContain("request.requester_id <> approval.approver_id");
     expect(fake.calls[0].sql).toContain("approval.expires_at >");
+    expect(fake.calls[0].sql).toContain("reconciliation_required");
   });
 
   it("rejects unsafe poll limits before querying", async () => {
@@ -137,6 +139,29 @@ describe("PostgreSQL Vercel environment sync store", () => {
     await expect(
       store.renewSyncRequestLease({ requestId, executionId, nowMs }),
     ).resolves.toEqual({ status: "lease_lost" });
+  });
+
+  it("does not automatically retry a partial execution that requires reconciliation", async () => {
+    const fake = fakePool((sql) => ({
+      rows: sql.includes("SELECT request.id")
+        ? [
+            {
+              ...approvalRow,
+              state: "failed",
+              execution_state: "partial",
+              reconciliation_required: true,
+            },
+          ]
+        : [],
+    }));
+    const store = createPostgresVercelEnvironmentSyncStore(fake.pool);
+    const claim = await store.claimApprovedSyncRequest({
+      requestId,
+      workerId: "odei-worker-01",
+      nowMs,
+    });
+    expect(claim).toEqual({ status: "not_claimed" });
+    expect(fake.calls.some((call) => call.sql.includes("UPDATE control_plane.change_requests"))).toBe(false);
   });
 
   it("does not claim an expired approval", async () => {
