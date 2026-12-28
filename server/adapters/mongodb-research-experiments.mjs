@@ -98,6 +98,82 @@ function readPlainDataRecord(input, allowedKeys, label) {
   return output;
 }
 
+const EXPERIMENT_FIELDS = [
+  "tenantId",
+  "workspaceId",
+  "experimentId",
+  "strategyId",
+  "strategyVersion",
+  "datasetId",
+  "datasetFingerprint",
+  "codeFingerprint",
+  "configurationFingerprint",
+  "datasetFrozen",
+  "seed",
+  "sourceReferences",
+  "metrics",
+  "metadata",
+];
+
+function readStoredExperiment(input, scope) {
+  const stored = readPlainDataRecord(
+    input,
+    [...EXPERIMENT_FIELDS, "recordDigest", "createdAt", "_id"],
+    "Stored research experiment",
+  );
+  const { recordDigest, createdAt, _id, ...payload } = stored;
+  const experimentId = requiredString(stored.experimentId, "stored experimentId");
+  const normalized = validateExperiment(payload);
+  let createdAtMs;
+  try {
+    createdAtMs = Date.prototype.getTime.call(createdAt);
+  } catch {
+    throw new TypeError("Stored research experiment createdAt must be a valid Date.");
+  }
+  if (
+    !Number.isFinite(createdAtMs) ||
+    normalized.tenantId !== scope.tenantId ||
+    normalized.workspaceId !== scope.workspaceId ||
+    experimentId !== (scope.experimentId ?? experimentId) ||
+    typeof recordDigest !== "string" ||
+    !SHA256.test(recordDigest) ||
+    recordDigest !== normalized.recordDigest
+  ) {
+    throw new Error("Stored research experiment scope or digest is invalid.");
+  }
+  return Object.freeze({ ...normalized, createdAt: new Date(createdAtMs) });
+}
+
+function readDenseRows(value, label, maximum) {
+  if (!Array.isArray(value) || value.length > maximum) {
+    throw new Error(`${label} returned an invalid or oversized result set.`);
+  }
+  const descriptors = Object.getOwnPropertyDescriptors(value);
+  const keys = Reflect.ownKeys(descriptors);
+  if (
+    keys.length !== value.length + 1 ||
+    keys.some(
+      (key) =>
+        key !== "length" &&
+        (typeof key !== "string" ||
+          !/^(0|[1-9]\d*)$/.test(key) ||
+          Number(key) >= value.length ||
+          !Object.hasOwn(descriptors[key], "value")),
+    )
+  ) {
+    throw new TypeError(`${label} must be a dense own-data array.`);
+  }
+  const rows = [];
+  for (let index = 0; index < value.length; index += 1) {
+    const descriptor = descriptors[String(index)];
+    if (!descriptor || !Object.hasOwn(descriptor, "value")) {
+      throw new TypeError(`${label} cannot contain sparse entries.`);
+    }
+    rows.push(descriptor.value);
+  }
+  return rows;
+}
+
 function validateExperiment(input) {
   input = readPlainDataRecord(
     input,
@@ -227,8 +303,13 @@ export function createMongoResearchExperimentStore({ collection, now = () => new
         experimentId: record.experimentId,
       });
       if (!existing) throw new Error("Duplicate experiment winner could not be read.");
+      const stored = readStoredExperiment(existing, {
+        tenantId: record.tenantId,
+        workspaceId: record.workspaceId,
+        experimentId: record.experimentId,
+      });
       return Object.freeze({
-        status: existing.recordDigest === record.recordDigest ? "replay" : "conflict",
+        status: stored.recordDigest === record.recordDigest ? "replay" : "conflict",
         experimentId: record.experimentId,
       });
     }
@@ -241,7 +322,7 @@ export function createMongoResearchExperimentStore({ collection, now = () => new
       experimentId: requiredString(experimentId, "experimentId"),
     };
     const record = await collection.findOne(scope);
-    return record ? Object.freeze(record) : null;
+    return record ? readStoredExperiment(record, scope) : null;
   }
 
   async function listExperiments({ tenantId, workspaceId, limit = 50 } = {}) {
@@ -253,7 +334,11 @@ export function createMongoResearchExperimentStore({ collection, now = () => new
       throw new RangeError("Experiment history limit must be between one and 100.");
     }
     const rows = await collection.find(scope).sort({ createdAt: -1, experimentId: 1 }).limit(limit).toArray();
-    return Object.freeze(rows.map((row) => Object.freeze(row)));
+    return Object.freeze(
+      readDenseRows(rows, "Research experiment history", limit).map((row) =>
+        readStoredExperiment(row, scope),
+      ),
+    );
   }
 
   return Object.freeze({ ensureIndexes, recordExperiment, getExperiment, listExperiments });
