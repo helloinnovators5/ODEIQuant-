@@ -53,6 +53,47 @@ describe("MongoDB execution idempotency store", () => {
     expect(result.status).toBe("conflict");
   });
 
+  it("rejects accessor-backed persisted reservations without invoking getters", async () => {
+    const collection = fakeCollection();
+    const store = createMongoExecutionIdempotencyStore({ collection });
+    await store.reserve({ ...scope, intent: { side: "buy", quantity: 3 } });
+    const key = [scope.tenantId, scope.workspaceId, scope.accountId, scope.idempotencyKey].join("|");
+    const stored = collection.records.get(key);
+    let getterCalls = 0;
+    Object.defineProperty(stored, "intentDigest", {
+      enumerable: true,
+      configurable: true,
+      get() {
+        getterCalls += 1;
+        return "a".repeat(64);
+      },
+    });
+    collection.records.set(key, stored);
+    await expect(store.reserve({ ...scope, intent: { side: "buy", quantity: 3 } })).rejects.toThrow(
+      /own data properties/,
+    );
+    expect(getterCalls).toBe(0);
+  });
+
+  it("recomputes persisted intent digests and rejects payload or scope tampering", async () => {
+    const collection = fakeCollection();
+    const store = createMongoExecutionIdempotencyStore({ collection });
+    await store.reserve({ ...scope, intent: { side: "buy", quantity: 3 } });
+    const key = [scope.tenantId, scope.workspaceId, scope.accountId, scope.idempotencyKey].join("|");
+    const stored = collection.records.get(key);
+    stored.intent.quantity = 99;
+    collection.records.set(key, stored);
+    await expect(store.reserve({ ...scope, intent: { side: "buy", quantity: 3 } })).rejects.toThrow(
+      /scope or intent digest/,
+    );
+
+    const mismatched = { ...stored, intent: { side: "buy", quantity: 3 }, intentDigest: "f".repeat(64) };
+    collection.records.set(key, mismatched);
+    await expect(store.reserve({ ...scope, intent: { side: "buy", quantity: 3 } })).rejects.toThrow(
+      /scope or intent digest/,
+    );
+  });
+
   it("rejects values that cannot be represented as canonical JSON", async () => {
     const store = createMongoExecutionIdempotencyStore({ collection: fakeCollection() });
     await expect(store.reserve({ ...scope, intent: { quantity: Number.NaN } })).rejects.toThrow(/finite/);

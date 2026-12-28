@@ -59,6 +59,66 @@ function intentDigest(intent) {
   return createHash("sha256").update(canonicalize(intent)).digest("hex");
 }
 
+function readPlainDataRecord(value, label, allowedKeys) {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    Object.getPrototypeOf(value) !== Object.prototype
+  ) {
+    throw new TypeError(`${label} must be a plain data record.`);
+  }
+  const descriptors = Object.getOwnPropertyDescriptors(value);
+  const keys = Reflect.ownKeys(descriptors);
+  if (
+    keys.some(
+      (key) =>
+        typeof key !== "string" ||
+        !Object.hasOwn(descriptors[key], "value") ||
+        !descriptors[key].enumerable ||
+        (allowedKeys && !allowedKeys.includes(key)),
+    )
+  ) {
+    throw new TypeError(`${label} must contain only supported enumerable own data properties.`);
+  }
+  return Object.fromEntries(keys.map((key) => [key, descriptors[key].value]));
+}
+
+function readStoredReservation(value, scope) {
+  const record = readPlainDataRecord(value, "Stored execution idempotency reservation", [
+    "tenantId",
+    "workspaceId",
+    "accountId",
+    "idempotencyKey",
+    "intentDigest",
+    "intent",
+    "createdAt",
+    "schemaVersion",
+    "_id",
+  ]);
+  let createdAtMs;
+  try {
+    createdAtMs = Date.prototype.getTime.call(record.createdAt);
+  } catch {
+    throw new TypeError("Stored execution idempotency createdAt must be a valid Date.");
+  }
+  const digest = intentDigest(record.intent);
+  if (
+    record.tenantId !== scope.tenantId ||
+    record.workspaceId !== scope.workspaceId ||
+    record.accountId !== scope.accountId ||
+    record.idempotencyKey !== scope.idempotencyKey ||
+    record.schemaVersion !== 1 ||
+    !Number.isFinite(createdAtMs) ||
+    typeof record.intentDigest !== "string" ||
+    !/^[a-f0-9]{64}$/.test(record.intentDigest) ||
+    record.intentDigest !== digest
+  ) {
+    throw new Error("Stored execution idempotency scope or intent digest is invalid.");
+  }
+  return digest;
+}
+
 /**
  * MongoDB-backed OQ-11 idempotency reservation.
  *
@@ -83,11 +143,19 @@ export function createMongoExecutionIdempotencyStore({ collection } = {}) {
     );
   }
 
-  async function reserve({ tenantId, workspaceId, accountId, idempotencyKey, intent } = {}) {
-    tenantId = requiredString(tenantId, "tenantId", 64);
-    workspaceId = requiredString(workspaceId, "workspaceId", 64);
-    accountId = requiredString(accountId, "accountId", 64);
-    idempotencyKey = requiredString(idempotencyKey, "idempotencyKey", 200);
+  async function reserve(input = {}) {
+    const options = readPlainDataRecord(input, "Execution idempotency reservation request", [
+      "tenantId",
+      "workspaceId",
+      "accountId",
+      "idempotencyKey",
+      "intent",
+    ]);
+    const tenantId = requiredString(options.tenantId, "tenantId", 64);
+    const workspaceId = requiredString(options.workspaceId, "workspaceId", 64);
+    const accountId = requiredString(options.accountId, "accountId", 64);
+    const idempotencyKey = requiredString(options.idempotencyKey, "idempotencyKey", 200);
+    const intent = options.intent;
     if (!intent || typeof intent !== "object" || Array.isArray(intent)) {
       throw new TypeError("A structured execution intent is required.");
     }
@@ -109,15 +177,17 @@ export function createMongoExecutionIdempotencyStore({ collection } = {}) {
       }
       const existing = await collection.findOne(scope);
       if (!existing) throw new Error("MongoDB idempotency reservation could not be read after upsert.");
+      const existingDigest = readStoredReservation(existing, scope);
       return Object.freeze({
-        status: existing.intentDigest === digest ? "replay" : "conflict",
+        status: existingDigest === digest ? "replay" : "conflict",
       });
     } catch (error) {
       if (error?.code !== 11000) throw error;
       const existing = await collection.findOne(scope);
       if (!existing) throw new Error("Concurrent idempotency reservation winner could not be read.");
+      const existingDigest = readStoredReservation(existing, scope);
       return Object.freeze({
-        status: existing.intentDigest === digest ? "replay" : "conflict",
+        status: existingDigest === digest ? "replay" : "conflict",
       });
     }
   }
