@@ -5,6 +5,7 @@ import {
   createNoticeDraft,
   resolveNoticeStatus,
   sortNoticesForFeed,
+  validateNoticeLifecycleBatchResult,
 } from "./notice-board.mjs";
 
 const base = {
@@ -14,6 +15,31 @@ const base = {
   body: "The platform will be read-only during maintenance.",
   createdBy: "admin-1",
 };
+
+describe("notice lifecycle batch result validation", () => {
+  it("accepts reconciled committed transition counts", () => {
+    expect(validateNoticeLifecycleBatchResult({
+      processedCount: 2, publishedCount: 1, expiredCount: 1,
+      transitions: [{ status: "published" }, { status: "expired" }],
+    }, { limit: 10 })).toEqual({ processedCount: 2, publishedCount: 1, expiredCount: 1 });
+  });
+
+  it("rejects count mismatches, unsupported states and malformed records", () => {
+    expect(() => validateNoticeLifecycleBatchResult({
+      processedCount: 2, publishedCount: 2, expiredCount: 0,
+      transitions: [{ status: "published" }],
+    })).toThrow(/do not reconcile/);
+    expect(() => validateNoticeLifecycleBatchResult({
+      processedCount: 1, publishedCount: 0, expiredCount: 1,
+      transitions: [{ status: "archived" }],
+    })).toThrow(/do not reconcile/);
+    const unsafe = {};
+    Object.defineProperty(unsafe, "status", { enumerable: true, get: () => "published" });
+    expect(() => validateNoticeLifecycleBatchResult({
+      processedCount: 1, publishedCount: 1, expiredCount: 0, transitions: [unsafe],
+    })).toThrow(/own data properties/);
+  });
+});
 
 describe("notice board domain", () => {
   it("creates a tenant/workspace-scoped draft and identifies future schedules", () => {
