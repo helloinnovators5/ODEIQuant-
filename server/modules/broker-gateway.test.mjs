@@ -148,12 +148,12 @@ describe("OQ-16 exchange and broker gateway", () => {
 
   it("supports class prototype methods without invoking getters", () => {
     class Adapter {
-      describe() {}
-      getBalance() {}
-      getOrder() {}
-      placeOrder() {}
-      cancelOrder() {}
-      reconcile() {}
+      describe() { return undefined; }
+      getBalance() { return undefined; }
+      getOrder() { return undefined; }
+      placeOrder() { return undefined; }
+      cancelOrder() { return undefined; }
+      reconcile() { return undefined; }
     }
     expect(validateAdapterContract(new Adapter()).valid).toBe(true);
   });
