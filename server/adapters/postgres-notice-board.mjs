@@ -34,10 +34,8 @@ function readOwnDataRecord(value, label, expectedKeys) {
   const keys = Reflect.ownKeys(descriptors);
   if (
     keys.some((key) => typeof key !== "string" || !Object.hasOwn(descriptors[key], "value")) ||
-    (expectedKeys && (
-      keys.length !== expectedKeys.length ||
-      expectedKeys.some((key) => !Object.hasOwn(descriptors, key))
-    ))
+    (expectedKeys &&
+      (keys.length !== expectedKeys.length || expectedKeys.some((key) => !Object.hasOwn(descriptors, key))))
   ) {
     throw new TypeError(`${label} must contain only the expected own data properties.`);
   }
