@@ -1,0 +1,363 @@
+import { randomUUID } from "node:crypto";
+import { createNoticeDraft } from "../modules/notice-board.mjs";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function uuid(value, label) {
+  if (typeof value !== "string" || !UUID.test(value)) throw new TypeError(`${label} must be a UUID.`);
+  return value.toLowerCase();
+}
+
+function scope(value, label) {
+  if (typeof value !== "string" || value.trim().length < 1 || value.length > 128) {
+    throw new TypeError(`${label} is invalid.`);
+  }
+  return value.trim();
+}
+
+function plainRecord(value, label) {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    ![Object.prototype, null].includes(Object.getPrototypeOf(value))
+  ) {
+    throw new TypeError(`${label} must be a plain data record.`);
+  }
+  const descriptors = Object.getOwnPropertyDescriptors(value);
+  const keys = Reflect.ownKeys(descriptors);
+  if (keys.some((key) => typeof key !== "string" || !Object.hasOwn(descriptors[key], "value"))) {
+    throw new TypeError(`${label} must contain own data properties only.`);
+  }
+  return Object.fromEntries(keys.map((key) => [key, descriptors[key].value]));
+}
+
+function date(value, label) {
+  let parsed;
+  if (typeof value === "string" || typeof value === "number") parsed = new Date(value);
+  else {
+    let time;
+    try {
+      time = Date.prototype.getTime.call(value);
+    } catch {
+      throw new TypeError(`${label} must be a date, string or numeric timestamp.`);
+    }
+    parsed = new Date(time);
+  }
+  if (!Number.isFinite(parsed.getTime())) throw new TypeError(`${label} is invalid.`);
+  return parsed;
+}
+
+function noticeView(document) {
+  if (!document) return null;
+  return Object.freeze({
+    id: document.noticeId,
+    tenantId: document.tenantId,
+    workspaceId: document.workspaceId,
+    title: document.title,
+    body: document.body,
+    summary: document.summary,
+    category: document.category,
+    audience: document.audience,
+    publishAt: document.publishAt?.toISOString?.() ?? null,
+    expiresAt: document.expiresAt?.toISOString?.() ?? null,
+    pinned: document.pinned === true,
+    requiresAcknowledgement: document.requiresAcknowledgement === true,
+    status: document.status,
+    createdBy: document.createdBy,
+    createdAt: document.createdAt.toISOString(),
+    updatedAt: document.updatedAt.toISOString(),
+  });
+}
+
+function auditEvent({ actorId, action, noticeId, tenantId, workspaceId }) {
+  return {
+    actorId,
+    action,
+    targetReference: `notice:${noticeId}`,
+    outcome: "success",
+    metadata: { tenantId, workspaceId },
+  };
+}
+
+/**
+ * MongoDB-native Notice Board persistence.
+ * The caller supplies active-admin authorization so it can be bound to the
+ * platform's canonical identity/membership collections. Every mutation and
+ * its append-only audit event share one MongoDB transaction.
+ */
+export function createMongoNoticeBoardStore({ client, notices, auditWriter, authorizeAdmin } = {}) {
+  if (
+    !client ||
+    typeof client.startSession !== "function" ||
+    !notices ||
+    typeof notices.createIndex !== "function" ||
+    typeof notices.insertOne !== "function" ||
+    typeof notices.find !== "function" ||
+    typeof notices.findOne !== "function" ||
+    typeof notices.updateOne !== "function" ||
+    typeof auditWriter?.appendInTransaction !== "function" ||
+    typeof authorizeAdmin !== "function"
+  ) {
+    throw new TypeError(
+      "MongoDB Notice Board requires a client, notices collection, transactional audit writer and admin authorizer.",
+    );
+  }
+
+  async function ensureIndexes() {
+    await Promise.all([
+      notices.createIndex(
+        { tenantId: 1, workspaceId: 1, status: 1, updatedAt: -1, noticeId: -1 },
+        { name: "ix_notice_scope_drafts" },
+      ),
+      notices.createIndex(
+        { tenantId: 1, workspaceId: 1, status: 1, publishAt: 1, expiresAt: 1 },
+        { name: "ix_notice_scope_lifecycle" },
+      ),
+      notices.createIndex({ noticeId: 1 }, { unique: true, name: "uq_notice_id" }),
+    ]);
+  }
+
+  async function transaction(work) {
+    const session = client.startSession();
+    try {
+      let result;
+      await session.withTransaction(async () => {
+        result = await work(session);
+      });
+      return result;
+    } catch {
+      throw new Error("MongoDB Notice Board transaction failed.");
+    } finally {
+      await session.endSession();
+    }
+  }
+
+  async function authorize({ actorId, tenantId, workspaceId, session }) {
+    const allowed = await authorizeAdmin({ actorId, tenantId, workspaceId, session });
+    if (allowed !== true) throw new Error("An active administrator is required.");
+  }
+
+  async function appendAudit(event, session) {
+    await auditWriter.appendInTransaction({ event, session });
+  }
+
+  return Object.freeze({
+    ensureIndexes,
+
+    async create(input = {}) {
+      const raw = plainRecord(input, "notice draft");
+      const draft = createNoticeDraft(raw);
+      const actorId = uuid(draft.createdBy, "createdBy");
+      const tenantId = scope(draft.tenantId, "tenantId");
+      const workspaceId = scope(draft.workspaceId, "workspaceId");
+      const noticeId = randomUUID();
+      const now = new Date();
+      const document = {
+        noticeId,
+        tenantId,
+        workspaceId,
+        title: draft.title,
+        body: draft.body,
+        summary: draft.summary,
+        category: draft.category,
+        audience: draft.audience,
+        publishAt: draft.publishAt ? date(draft.publishAt, "publishAt") : null,
+        expiresAt: draft.expiresAt ? date(draft.expiresAt, "expiresAt") : null,
+        pinned: draft.pinned,
+        requiresAcknowledgement: draft.requiresAcknowledgement,
+        status: draft.status,
+        createdBy: actorId,
+        createdAt: now,
+        updatedAt: now,
+        version: 1,
+        schemaVersion: 1,
+      };
+      return transaction(async (session) => {
+        await authorize({ actorId, tenantId, workspaceId, session });
+        await notices.insertOne(document, { session });
+        await appendAudit(
+          auditEvent({
+            actorId,
+            action: "notice.created",
+            noticeId,
+            tenantId,
+            workspaceId,
+          }),
+          session,
+        );
+        return noticeView(document);
+      });
+    },
+
+    async listDrafts({ tenantId, workspaceId, actorId, limit = 50 } = {}) {
+      const actor = uuid(actorId, "actorId");
+      const tenant = scope(tenantId, "tenantId");
+      const workspace = scope(workspaceId, "workspaceId");
+      if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
+        throw new RangeError("limit must be an integer from 1 to 100.");
+      }
+      return transaction(async (session) => {
+        await authorize({ actorId: actor, tenantId: tenant, workspaceId: workspace, session });
+        const rows = await notices
+          .find(
+            {
+              tenantId: tenant,
+              workspaceId: workspace,
+              status: { $in: ["draft", "scheduled"] },
+            },
+            { session },
+          )
+          .sort({ updatedAt: -1, noticeId: -1 })
+          .limit(limit)
+          .toArray();
+        if (!Array.isArray(rows) || rows.length > limit) {
+          throw new TypeError("MongoDB returned an invalid draft list.");
+        }
+        return Object.freeze(rows.map(noticeView));
+      });
+    },
+
+    async updateDraft({ noticeId, tenantId, workspaceId, actorId, expectedUpdatedAt, input } = {}) {
+      const id = uuid(noticeId, "noticeId");
+      const actor = uuid(actorId, "actorId");
+      const tenant = scope(tenantId, "tenantId");
+      const workspace = scope(workspaceId, "workspaceId");
+      const expected = date(expectedUpdatedAt, "expectedUpdatedAt");
+      const raw = plainRecord(input, "notice draft update");
+      const draft = createNoticeDraft({
+        ...raw,
+        tenantId: tenant,
+        workspaceId: workspace,
+        createdBy: actor,
+      });
+      return transaction(async (session) => {
+        await authorize({ actorId: actor, tenantId: tenant, workspaceId: workspace, session });
+        const now = new Date();
+        const result = await notices.updateOne(
+          {
+            noticeId: id,
+            tenantId: tenant,
+            workspaceId: workspace,
+            status: { $in: ["draft", "scheduled"] },
+            updatedAt: expected,
+          },
+          {
+            $set: {
+              title: draft.title,
+              body: draft.body,
+              summary: draft.summary,
+              category: draft.category,
+              audience: draft.audience,
+              publishAt: draft.publishAt ? date(draft.publishAt, "publishAt") : null,
+              expiresAt: draft.expiresAt ? date(draft.expiresAt, "expiresAt") : null,
+              pinned: draft.pinned,
+              requiresAcknowledgement: draft.requiresAcknowledgement,
+              status: draft.status,
+              updatedAt: now,
+            },
+            $inc: { version: 1 },
+          },
+          { session },
+        );
+        if (result?.acknowledged !== true) throw new Error("Notice update was not acknowledged.");
+        if (result.matchedCount !== 1) return Object.freeze({ updated: false });
+        const updated = await notices.findOne(
+          { noticeId: id, tenantId: tenant, workspaceId: workspace },
+          { session },
+        );
+        if (!updated) throw new Error("Updated notice could not be read.");
+        await appendAudit(
+          auditEvent({
+            actorId: actor,
+            action: "notice.draft.updated",
+            noticeId: id,
+            tenantId: tenant,
+            workspaceId: workspace,
+          }),
+          session,
+        );
+        return Object.freeze({ updated: true, notice: noticeView(updated) });
+      });
+    },
+
+    async publish({ noticeId, tenantId, workspaceId, actorId } = {}) {
+      const id = uuid(noticeId, "noticeId");
+      const actor = uuid(actorId, "actorId");
+      const tenant = scope(tenantId, "tenantId");
+      const workspace = scope(workspaceId, "workspaceId");
+      return transaction(async (session) => {
+        await authorize({ actorId: actor, tenantId: tenant, workspaceId: workspace, session });
+        const now = new Date();
+        const result = await notices.updateOne(
+          {
+            noticeId: id,
+            tenantId: tenant,
+            workspaceId: workspace,
+            status: { $in: ["draft", "scheduled"] },
+          },
+          {
+            $set: { status: "published", publishAt: now, updatedAt: now },
+            $inc: { version: 1 },
+          },
+          { session },
+        );
+        if (result?.acknowledged !== true) throw new Error("Notice publication was not acknowledged.");
+        if (result.matchedCount !== 1) return Object.freeze({ published: false });
+        const published = await notices.findOne(
+          { noticeId: id, tenantId: tenant, workspaceId: workspace },
+          { session },
+        );
+        if (!published) throw new Error("Published notice could not be read.");
+        await appendAudit(
+          auditEvent({
+            actorId: actor,
+            action: "notice.published",
+            noticeId: id,
+            tenantId: tenant,
+            workspaceId: workspace,
+          }),
+          session,
+        );
+        return Object.freeze({ published: true, notice: noticeView(published) });
+      });
+    },
+
+    async archive({ noticeId, tenantId, workspaceId, actorId } = {}) {
+      const id = uuid(noticeId, "noticeId");
+      const actor = uuid(actorId, "actorId");
+      const tenant = scope(tenantId, "tenantId");
+      const workspace = scope(workspaceId, "workspaceId");
+      return transaction(async (session) => {
+        await authorize({ actorId: actor, tenantId: tenant, workspaceId: workspace, session });
+        const result = await notices.updateOne(
+          {
+            noticeId: id,
+            tenantId: tenant,
+            workspaceId: workspace,
+            status: { $ne: "archived" },
+          },
+          {
+            $set: { status: "archived", updatedAt: new Date() },
+            $inc: { version: 1 },
+          },
+          { session },
+        );
+        if (result?.acknowledged !== true) throw new Error("Notice archival was not acknowledged.");
+        if (result.matchedCount === 1) {
+          await appendAudit(
+            auditEvent({
+              actorId: actor,
+              action: "notice.archived",
+              noticeId: id,
+              tenantId: tenant,
+              workspaceId: workspace,
+            }),
+            session,
+          );
+        }
+        return Object.freeze({ archived: result.matchedCount === 1 });
+      });
+    },
+  });
+}
