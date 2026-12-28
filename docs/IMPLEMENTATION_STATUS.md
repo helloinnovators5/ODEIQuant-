@@ -1716,9 +1716,9 @@ This is still **partial OQ-15/OQ-18 capability**, not end-to-end account-wide ex
 - **PR #514 merged** as `0416e22a2c465459455e25200e16a24fb073e71e`: Notice Board creation and persisted visibility evaluation now enforce a closed `type`/`ids` audience schema and fail closed on unsupported stored audience properties. All four exact-head workflows passed.
 - **PR #515 merged** as `9aa363d3117c9e14d90dc976a2675765c4d4f3e6`: OQ-18 account-reservation expiry worker accepts only adapter-defined lifecycle outcomes and rejects unknown statuses, accessors and unsupported persisted result fields. All four exact-head workflows passed. This remains paper-reservation lifecycle hardening.
 
-### Active frontend PR — not yet accepted
+### Workspace frontend — merged
 
-- **PR #516** — first-class workspace Notice Board frontend. Latest observed exact head: `89e061dc6fecbc33f5cd7fc7dbc6464d77ee1483`. Adds authenticated workspace published feed, durable inbox, mark-as-read and acknowledgement actions, route permission mapping, responsive UI and component/navigation tests. Fresh exact-head CI is pending. This is the initial read/inbox surface only; authoring/moderation UI, delivery preferences, attachments, export and production worker supervision remain outstanding.
+- **PR #516 merged** as `bc8d360e4b21ddc93dc8889cf968ac8f5aa0f2b8`: first-class authenticated workspace Notice Board frontend with published feed, durable inbox, mark-as-read and acknowledgement actions, route permission mapping, responsive UI and component/navigation tests. This is the initial read/inbox surface only; authoring/moderation UI, delivery preferences, attachments, export and production worker supervision remain outstanding.
 
 ### Remaining operational acceptance
 
@@ -1727,3 +1727,28 @@ This is still **partial OQ-15/OQ-18 capability**, not end-to-end account-wide ex
 - OQ-18 account reservation remains paper-only; production broker execution, sell/close/partial-fill reconciliation and end-to-end account/ledger consistency remain unverified.
 - Global catalogue remains **24 active OQ workstreams / 24 In Progress / 0 Not Started / 0 Verified Built**. These targeted merges do not certify any complete module.
 - Authenticated production deployment at `https://odeiquant.vercel.app` remains unverified pending GitHub Login Connection and Vercel project linking.
+
+
+## Global implementation follow-up — 28 December 2026
+
+### Verified merges since the prior checkpoint
+
+- **PR #520 merged** as `a2e86e099fd59b9b1ee2587391c9ad8c6fa36f32`: OQ-15 paper qualification separates numerical `metricsQualified` screening from `paperQualified` and `liveReviewEligible`; both remain false until independent evidence verification exists. `liveExecutionAuthorized` remains false.
+- **PR #521 merged** as `7b5b8195e56b2de138cdfe242fc2c4d744ad133c`: global implementation-status checkpoint and tracker reconciliation.
+- **PR #522 merged** as `7e93dbb9f5ab91a83cfe58c15a58155aeaac5db0`: simulated-fill notional arithmetic must equal quantity multiplied by price, with safe-integer overflow rejected.
+- **PR #524 merged** as `90d04186f3faddf45cc8123952dca60e6ca16d2d`: Notice Board lifecycle worker validates bounded counts and reconciles published/expired transitions before reporting success.
+- **PR #526 merged** as `8402310243b67c0972a5270ed5f57422a5712138`: persisted WooCommerce store hostnames are revalidated against the current explicit host allowlist across lookup, listing, status and secret-reference rotation paths.
+- **PR #527 merged** as `0b02e4d9779de6049c14cc4f547bd064c1ba5ece`: Developer API quota metering validates persisted counters and rejects malformed non-boolean database decision flags.
+
+### Active Notice Board authoring work
+
+- **PR #531** adds a permission-gated create-and-publish UI, using the existing authenticated server endpoints and their workspace, CSRF, permission and audit checks. It adds client-side content/date validation and tests for publication failure handling. It remains under exact-head CI review and is not merged.
+- Immediate authoring does not yet provide draft listing/editing, a moderation queue, external email/push delivery, preferences or supervised retry operations.
+
+### Remaining acceptance boundaries
+
+- WooCommerce credential resolution/rotation and store synchronization/reconciliation remain incomplete.
+- Developer Platform portal, public SDKs, production entitlement/tier policy, usage analytics and broader API resource coverage remain incomplete.
+- OQ-15 remains simulation/paper evidence only; position projection, partial fills, sell/close paths, broker execution and full account/ledger reconciliation remain unverified.
+- The global catalogue remains **24 active OQ workstreams / 24 In Progress / 0 Not Started / 0 Verified Built**. These targeted changes do not certify any complete module.
+- Authenticated production deployment at `https://odeiquant.vercel.app` remains unverified. Profitable autonomous trading is not demonstrated.
