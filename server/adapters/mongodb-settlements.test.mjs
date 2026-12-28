@@ -295,7 +295,40 @@ describe("MongoDB durable settlement lifecycle", () => {
     const secondRecord = secondCollection.records.get(key);
     secondRecord.transitionEvents[0].to = "settled";
     secondCollection.records.set(key, secondRecord);
-    await expect(secondStore.get(ids)).rejects.toThrow(/transition event history is invalid/);
+    await expect(secondStore.get(ids)).rejects.toThrow(/scope or lifecycle invariants/);
+  });
+
+  it("rejects illegal persisted transitions and event/action mismatches", async () => {
+    const illegalCollection = fakeCollection();
+    const illegalStore = createMongoSettlementStore({ collection: illegalCollection });
+    await illegalStore.create(instructed);
+    await illegalStore.transition({
+      ...ids,
+      expectedVersion: 1,
+      eventId: ids.eventId,
+      nextState: "failed",
+      nowMs: Date.parse("2026-12-21T11:00:00.000Z"),
+    });
+    const key = [ids.tenantId, ids.workspaceId, ids.accountId, ids.settlementId].join("|");
+    const illegalRecord = illegalCollection.records.get(key);
+    illegalRecord.transitionEvents[0].from = "settled";
+    illegalCollection.records.set(key, illegalRecord);
+    await expect(illegalStore.get(ids)).rejects.toThrow(/transition event history is invalid/);
+
+    const mismatchCollection = fakeCollection();
+    const mismatchStore = createMongoSettlementStore({ collection: mismatchCollection });
+    await mismatchStore.create(instructed);
+    await mismatchStore.transition({
+      ...ids,
+      expectedVersion: 1,
+      eventId: ids.eventId,
+      nextState: "failed",
+      nowMs: Date.parse("2026-12-21T11:00:00.000Z"),
+    });
+    const mismatchRecord = mismatchCollection.records.get(key);
+    mismatchRecord.transitionEventActions[0].nextState = "cancelled";
+    mismatchCollection.records.set(key, mismatchRecord);
+    await expect(mismatchStore.get(ids)).rejects.toThrow(/event\/action history is inconsistent/);
   });
 
   it("persists instructed settlements and distinguishes retries from conflicting IDs", async () => {
