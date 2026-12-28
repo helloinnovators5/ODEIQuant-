@@ -455,7 +455,7 @@ export function createPostgresWooCommerceStoreRegistry(pool, options = {}) {
         );
         await client.query("COMMIT");
         open = false;
-        return mapRow(updated.rows[0]);
+        return mapRow(updated.rows[0], hostAllowlist);
       } catch {
         await rollbackQuietly(client, open);
         throw new Error("WooCommerce store secret references could not be rotated.");
