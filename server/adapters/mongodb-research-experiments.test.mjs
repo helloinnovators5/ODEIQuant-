@@ -152,6 +152,49 @@ describe("MongoDB research experiment ledger", () => {
     );
   });
 
+  it("rejects accessor-backed persisted experiment rows without invoking getters", async () => {
+    const collection = fakeCollection();
+    const store = createMongoResearchExperimentStore({ collection });
+    await store.recordExperiment(record());
+    const key = "tenant-a|workspace-a|experiment-001";
+    const stored = collection.rows.get(key);
+    let getterCalls = 0;
+    Object.defineProperty(stored, "recordDigest", {
+      enumerable: true,
+      configurable: true,
+      get() {
+        getterCalls += 1;
+        return "a".repeat(64);
+      },
+    });
+    collection.rows.set(key, stored);
+    await expect(
+      store.getExperiment({
+        tenantId: "tenant-a",
+        workspaceId: "workspace-a",
+        experimentId: "experiment-001",
+      }),
+    ).rejects.toThrow(/data properties only/);
+    expect(getterCalls).toBe(0);
+  });
+
+  it("rejects tampered persisted experiment payloads and digest mismatches", async () => {
+    const collection = fakeCollection();
+    const store = createMongoResearchExperimentStore({ collection });
+    await store.recordExperiment(record());
+    const key = "tenant-a|workspace-a|experiment-001";
+    const stored = collection.rows.get(key);
+    stored.metrics.sharpe = 99;
+    collection.rows.set(key, stored);
+    await expect(
+      store.getExperiment({
+        tenantId: "tenant-a",
+        workspaceId: "workspace-a",
+        experimentId: "experiment-001",
+      }),
+    ).rejects.toThrow(/scope or digest/);
+  });
+
   it("isolates history by tenant/workspace and bounds result count", async () => {
     const collection = fakeCollection();
     const store = createMongoResearchExperimentStore({ collection });
