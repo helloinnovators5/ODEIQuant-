@@ -96,8 +96,7 @@ function readStoredLedgerRecord(record, scope) {
     (scope.entryId !== undefined && document.entryId !== scope.entryId) ||
     (entry.reversal === true &&
       (document.reversal !== true || document.reversesEntryId !== entry.reversesEntryId)) ||
-    (entry.reversal !== true &&
-      (document.reversal === true || document.reversesEntryId !== undefined))
+    (entry.reversal !== true && (document.reversal === true || document.reversesEntryId !== undefined))
   ) {
     throw new Error("Stored ledger document scope or identity is invalid.");
   }
@@ -306,11 +305,14 @@ export function createMongoLedgerStore({ collection } = {}) {
             entryId: entry.reversesEntryId,
           });
           if (!original) throw new Error("The original journal entry is missing for a stored reversal.");
-          validateReversal(entry, readStoredLedgerRecord(original, {
-            tenantId: scope.tenantId,
-            workspaceId: scope.workspaceId,
-            entryId: entry.reversesEntryId,
-          }));
+          validateReversal(
+            entry,
+            readStoredLedgerRecord(original, {
+              tenantId: scope.tenantId,
+              workspaceId: scope.workspaceId,
+              entryId: entry.reversesEntryId,
+            }),
+          );
         }
         return entry;
       }),
