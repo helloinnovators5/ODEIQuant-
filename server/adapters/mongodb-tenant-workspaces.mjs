@@ -60,10 +60,7 @@ export function createMongoTenantWorkspaceResolver({
         { name: "ix_membership_workspace_state" },
       ),
       tenants.createIndex({ id: 1 }, { unique: true, name: "uq_tenant_id" }),
-      workspaces.createIndex(
-        { id: 1, tenantId: 1, state: 1 },
-        { unique: true, name: "uq_workspace_tenant_state" },
-      ),
+      workspaces.createIndex({ id: 1 }, { unique: true, name: "uq_workspace_id" }),
     ]);
   }
 
