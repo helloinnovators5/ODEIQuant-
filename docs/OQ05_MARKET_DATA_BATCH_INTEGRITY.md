@@ -13,7 +13,7 @@
 - Returns immutable normalized bars and a compact integrity summary.
 - Never synthesizes, interpolates, backfills or silently reorders observations.
 
-The gap report is deliberately observational. A multi-interval gap may be a weekend, exchange holiday, trading halt, provider outage or missing data; the engine does not infer which explanation is correct.
+The gap report is deliberately observational. A multi-interval gap may be a weekend, exchange holiday, trading halt, provider outage or missing data; the engine does not infer which explanation is correct. Its interval thresholds use fixed elapsed-time durations, not exchange calendars, so calendar-aware classification remains a provider-specific integration requirement.
 
 ## Acceptance still required
 
