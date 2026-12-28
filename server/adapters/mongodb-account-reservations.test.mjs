@@ -217,9 +217,7 @@ describe("MongoDB account-wide OQ-15/OQ-18 entry reservations", () => {
     await expect(h.store.reserveEntry({ ...input, expiresAt: unsafeDate })).rejects.toThrow(
       /Date, string or numeric timestamp/,
     );
-    await expect(h.store.expireDue({ now: unsafeDate })).rejects.toThrow(
-      /Date, string or numeric timestamp/,
-    );
+    await expect(h.store.expireDue({ now: unsafeDate })).rejects.toThrow(/Date, string or numeric timestamp/);
 
     expect(coercionCalled).toBe(false);
     expect(h.session.withTransaction).not.toHaveBeenCalled();
