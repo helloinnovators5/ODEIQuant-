@@ -56,10 +56,11 @@ function readOwnDataRecord(value, label, allowedKeys) {
 }
 
 function validateReservationRecord(value, scope, { requiredStatus } = {}) {
-  const reservation = readOwnDataRecord(
+  const { _id, ...reservation } = readOwnDataRecord(
     value,
     "Stored account reservation",
     new Set([
+      "_id",
       "tenantId",
       "workspaceId",
       "accountId",
@@ -163,6 +164,7 @@ function validateDueReservationBatch(due, { asOf, limit }) {
       record,
       "Reservation expiry record",
       new Set([
+        "_id",
         "tenantId",
         "workspaceId",
         "accountId",
