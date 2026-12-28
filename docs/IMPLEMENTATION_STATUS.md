@@ -1,3 +1,16 @@
+> **MongoDB-native parallel engineering checkpoint — 28 December 2026 (PR #555 merged):**
+>
+> - **PR #555 merged** as `aac18858e89234e30e7aeea94bd66d7ff94bce4d`: adds a MongoDB-native tenant/workspace resolver. It derives tenant and role from an active administrator, exactly one active membership, and active tenant/workspace records; rejects ambiguous or malformed membership data; and uses bounded lookups and unique/lookup indexes. The adapter is not yet wired into production runtime pending canonical identity, tenant, workspace and membership data migration.
+> - **PR #553 remains merged**: MongoDB-native RBAC authorizer groundwork resolves trusted OIDC subject, active admin, role assignments and permission catalog. It is not yet runtime-wired pending identity/role/permission migration.
+> - **PR #552 remains merged**: MongoDB-native Notice Board persistence slice provides transaction-backed authoring/draft/publish/archive and same-transaction audit. It is not yet runtime-wired.
+> - **PR #551 remains merged**: paper execution persists fills through durable MongoDB simulated-order fill events; portfolio/cash/exposure projection and ledger reconciliation remain separate gaps.
+> - **PR #547 remains merged**: durable MongoDB simulated fill recording supports idempotent partial/exact fills and optimistic version checks.
+> - **Architecture boundary:** MongoDB is the native datastore platform-wide. PostgreSQL control-plane services remain transitional. No dual-write or production cutover is introduced by these adapter foundations; migrate, reconcile and validate canonical data before runtime replacement.
+> - **Remaining acceptance:** canonical identity/admin/session, tenant/workspace/membership, roles/permissions, MAC configuration/approvals, demo-data governance, audit, Notice Board lifecycle, Developer Platform, integrations, schema validators/indexes, restartable migration/reconciliation, replica-set transaction/concurrency/recovery tests, backup/restore and production health/monitoring.
+> - **Global OQ acceptance remains 24 modules In Progress / 0 Verified Built.** Targeted adapter merges do not certify complete modules. Authenticated production deployment at `https://odeiquant.vercel.app` remains unverified. Profitable autonomous trading and production live execution remain unverified/gated.
+>
+> ---
+>
 > **Parallel engineering checkpoint — 28 December 2026 (PRs #534–#538):**
 >
 > - **PR #534 merged** as `d91203917df35151e4abaf46b100d4fcaaa18420`: Developer API durable quota response validation now requires retry timing to agree with the quota reset timestamp and request clock. Vite CI, Browser E2E, PostgreSQL migration tests and CodeQL passed on the exact head.
