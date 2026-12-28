@@ -165,12 +165,8 @@ describe("PostgreSQL WooCommerce store registry", () => {
       allowedHosts: ["shop.example.com"],
     });
 
-    await expect(registry.getById({ storeId, tenantId, workspaceId })).rejects.toThrow(
-      /lookup failed/,
-    );
-    await expect(registry.listForWorkspace({ tenantId, workspaceId })).rejects.toThrow(
-      /listing failed/,
-    );
+    await expect(registry.getById({ storeId, tenantId, workspaceId })).rejects.toThrow(/lookup failed/);
+    await expect(registry.listForWorkspace({ tenantId, workspaceId })).rejects.toThrow(/listing failed/);
   });
 
   it("rejects stores whose host is not on the explicit allowlist", async () => {
