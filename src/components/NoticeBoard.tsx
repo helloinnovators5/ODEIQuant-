@@ -154,29 +154,61 @@ export function NoticeBoard({ canManageNotices = false }: { canManageNotices?: b
           <form onSubmit={(event) => void createAndPublish(event)}>
             <label>
               Title
-              <input value={draftTitle} onChange={(event) => setDraftTitle(event.target.value)} maxLength={180} required />
+              <input
+                value={draftTitle}
+                onChange={(event) => setDraftTitle(event.target.value)}
+                maxLength={180}
+                required
+              />
             </label>
             <label>
               Summary
-              <input value={draftSummary} onChange={(event) => setDraftSummary(event.target.value)} maxLength={500} />
+              <input
+                value={draftSummary}
+                onChange={(event) => setDraftSummary(event.target.value)}
+                maxLength={500}
+              />
             </label>
             <label>
               Category
-              <input value={draftCategory} onChange={(event) => setDraftCategory(event.target.value)} maxLength={64} required />
+              <input
+                value={draftCategory}
+                onChange={(event) => setDraftCategory(event.target.value)}
+                maxLength={64}
+                required
+              />
             </label>
             <label>
               Message
-              <textarea value={draftBody} onChange={(event) => setDraftBody(event.target.value)} maxLength={20000} rows={5} required />
+              <textarea
+                value={draftBody}
+                onChange={(event) => setDraftBody(event.target.value)}
+                maxLength={20000}
+                rows={5}
+                required
+              />
             </label>
             <label>
-              <input type="checkbox" checked={draftPinned} onChange={(event) => setDraftPinned(event.target.checked)} />
+              <input
+                type="checkbox"
+                checked={draftPinned}
+                onChange={(event) => setDraftPinned(event.target.checked)}
+              />
               Pin this notice
             </label>
             <label>
-              <input type="checkbox" checked={draftAcknowledgement} onChange={(event) => setDraftAcknowledgement(event.target.checked)} />
+              <input
+                type="checkbox"
+                checked={draftAcknowledgement}
+                onChange={(event) => setDraftAcknowledgement(event.target.checked)}
+              />
               Require acknowledgement
             </label>
-            {authoringError && <p role="alert" className="notice-error">{authoringError}</p>}
+            {authoringError && (
+              <p role="alert" className="notice-error">
+                {authoringError}
+              </p>
+            )}
             {authoringMessage && <p role="status">{authoringMessage}</p>}
             <button type="submit" disabled={publishing || !draftTitle.trim() || !draftBody.trim()}>
               {publishing ? "Publishing…" : "Create and publish"}
