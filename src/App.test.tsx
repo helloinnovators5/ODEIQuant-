@@ -61,8 +61,20 @@ const { identityClient, adminApiMocks } = vi.hoisted(() => ({
     }),
     getNoticeFeed: vi.fn(async (): Promise<{ items: NoticeFeedItem[] }> => ({ items: [] })),
     getNoticeNotifications: vi.fn(async (): Promise<{ items: NoticeNotificationItem[] }> => ({ items: [] })),
-    markNoticeNotificationRead: vi.fn(async () => ({ item: { markedRead: true, notificationId: "00000000-0000-4000-8000-000000000001", readAt: "2026-12-28T00:00:00.000Z" } })),
-    acknowledgeNotice: vi.fn(async () => ({ item: { acknowledged: true, noticeId: "00000000-0000-4000-8000-000000000002", acknowledgedAt: "2026-12-28T00:00:00.000Z" } })),
+    markNoticeNotificationRead: vi.fn(async () => ({
+      item: {
+        markedRead: true,
+        notificationId: "00000000-0000-4000-8000-000000000001",
+        readAt: "2026-12-28T00:00:00.000Z",
+      },
+    })),
+    acknowledgeNotice: vi.fn(async () => ({
+      item: {
+        acknowledged: true,
+        noticeId: "00000000-0000-4000-8000-000000000002",
+        acknowledgedAt: "2026-12-28T00:00:00.000Z",
+      },
+    })),
   },
 }));
 
