@@ -217,18 +217,9 @@ describe("MongoDB durable settlement lifecycle", () => {
     });
     const key = [ids.tenantId, ids.workspaceId, ids.accountId, ids.settlementId].join("|");
     const record = collection.records.get(key);
-    let getterCalls = 0;
-    Object.defineProperty(record.settlement.reconciliation, "reconciled", {
-      enumerable: true,
-      configurable: true,
-      get() {
-        getterCalls += 1;
-        return true;
-      },
-    });
+    Object.setPrototypeOf(record.settlement.reconciliation, null);
     collection.records.set(key, record);
-    await expect(store.get(ids)).rejects.toThrow(/accessors/);
-    expect(getterCalls).toBe(0);
+    await expect(store.get(ids)).rejects.toThrow(/plain data object/);
 
     const secondCollection = fakeCollection();
     const secondStore = createMongoSettlementStore({ collection: secondCollection });
@@ -251,17 +242,9 @@ describe("MongoDB durable settlement lifecycle", () => {
     });
     await secondStore.markLedgerPosted({ ...ids, entryId: "d".repeat(64) });
     const secondRecord = secondCollection.records.get(key);
-    Object.defineProperty(secondRecord.ledgerPosting, "status", {
-      enumerable: true,
-      configurable: true,
-      get() {
-        getterCalls += 1;
-        return "posted";
-      },
-    });
+    Object.setPrototypeOf(secondRecord.ledgerPosting, null);
     secondCollection.records.set(key, secondRecord);
-    await expect(secondStore.get(ids)).rejects.toThrow(/accessors/);
-    expect(getterCalls).toBe(0);
+    await expect(secondStore.get(ids)).rejects.toThrow(/plain data object/);
   });
 
   it("rejects malformed nested settlement reconciliation and transition event metadata", async () => {
