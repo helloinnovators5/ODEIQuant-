@@ -107,6 +107,7 @@ describe("server runtime wiring", () => {
     expect(runtime.processVercelEnvironmentSyncRequest).toBeNull();
     expect(runtime.postSettledSettlementToLedger).toBeNull();
     expect(runtime.reconcileSettledLedgerPostings).toBeNull();
+    expect(runtime.createSettlementLedgerReconciliationWorker).toBeNull();
     // Cookie sessions require an explicit trusted-origin policy. The database
     // adapter may be present without enabling browser-cookie authentication.
     expect(runtime.sessionSecurity).toBeUndefined();
@@ -444,6 +445,20 @@ describe("server runtime wiring", () => {
     expect(await runtime.ledger).toBe(mongo.ledger);
     expect(await runtime.settlements).toBe(mongo.settlements);
     expect(runtime.postSettledSettlementToLedger).toEqual(expect.any(Function));
+    expect(runtime.createSettlementLedgerReconciliationWorker).toEqual(expect.any(Function));
+    const settlementWorker = runtime.createSettlementLedgerReconciliationWorker({
+      resolveAccounts: async () => ({
+        debitAccount: "ASSET.CLEARING.USD",
+        creditAccount: "ASSET.CASH.USD",
+      }),
+      limit: 20,
+    });
+    await expect(
+      settlementWorker.runOnce({
+        tenantId: "00000000-0000-4000-8000-000000000201",
+        workspaceId: "00000000-0000-4000-8000-000000000202",
+      }),
+    ).resolves.toEqual({ status: "completed", processedCount: 0, counts: {} });
     expect(collections.has("execution_idempotency_v2")).toBe(true);
     expect(collections.has("research_experiments")).toBe(true);
     expect(collections.has("webhook_replay")).toBe(true);
