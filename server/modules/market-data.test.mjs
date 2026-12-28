@@ -123,7 +123,6 @@ describe("OQ-05 normalized market data and provenance", () => {
   });
 });
 
-
 describe("OQ-05 OHLCV batch integrity", () => {
   const at = (timestamp, overrides = {}) => {
     const receivedAt = new Date(Date.parse(timestamp) + 1_000).toISOString();
@@ -132,10 +131,7 @@ describe("OQ-05 OHLCV batch integrity", () => {
 
   it("accepts homogeneous chronological bars and returns a frozen normalized batch", () => {
     const result = assessOhlcvSeriesIntegrity({
-      bars: [
-        at("2026-12-05T12:00:00.000Z"),
-        at("2026-12-05T12:01:00.000Z"),
-      ],
+      bars: [at("2026-12-05T12:00:00.000Z"), at("2026-12-05T12:01:00.000Z")],
     });
     expect(result).toMatchObject({
       providerId: "PROVIDER_A",
@@ -150,10 +146,7 @@ describe("OQ-05 OHLCV batch integrity", () => {
 
   it("reports elapsed-time gaps without fabricating missing observations", () => {
     const result = assessOhlcvSeriesIntegrity({
-      bars: [
-        at("2026-12-05T12:00:00.000Z"),
-        at("2026-12-05T12:04:00.000Z"),
-      ],
+      bars: [at("2026-12-05T12:00:00.000Z"), at("2026-12-05T12:04:00.000Z")],
     });
     expect(result.observationGapCount).toBe(1);
     expect(result.observationGaps[0]).toMatchObject({
@@ -174,15 +167,21 @@ describe("OQ-05 OHLCV batch integrity", () => {
 
   it("rejects mixed provider, instrument and interval batches", () => {
     const first = at("2026-12-05T12:00:00.000Z");
-    expect(() => assessOhlcvSeriesIntegrity({
-      bars: [first, at("2026-12-05T12:01:00.000Z", { providerId: "PROVIDER_B" })],
-    })).toThrow(/one provider/);
-    expect(() => assessOhlcvSeriesIntegrity({
-      bars: [first, at("2026-12-05T12:01:00.000Z", { instrumentId: "BTC-USD" })],
-    })).toThrow(/one provider/);
-    expect(() => assessOhlcvSeriesIntegrity({
-      bars: [first, at("2026-12-05T12:01:00.000Z", { interval: "5m" })],
-    })).toThrow(/one provider/);
+    expect(() =>
+      assessOhlcvSeriesIntegrity({
+        bars: [first, at("2026-12-05T12:01:00.000Z", { providerId: "PROVIDER_B" })],
+      }),
+    ).toThrow(/one provider/);
+    expect(() =>
+      assessOhlcvSeriesIntegrity({
+        bars: [first, at("2026-12-05T12:01:00.000Z", { instrumentId: "BTC-USD" })],
+      }),
+    ).toThrow(/one provider/);
+    expect(() =>
+      assessOhlcvSeriesIntegrity({
+        bars: [first, at("2026-12-05T12:01:00.000Z", { interval: "5m" })],
+      }),
+    ).toThrow(/one provider/);
   });
 
   it("rejects accessor-backed bars without invoking provider getters", () => {
