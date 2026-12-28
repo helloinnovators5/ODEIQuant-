@@ -44,6 +44,12 @@ function readOwnDataRecord(value, label, expectedKeys) {
   return Object.fromEntries(keys.map((key) => [key, descriptors[key].value]));
 }
 
+function requiredTimestamp(value, label) {
+  const timestamp = nullableTimestamp(value, label);
+  if (timestamp === null) throw new TypeError(`${label} is required.`);
+  return timestamp;
+}
+
 function nullableTimestamp(value, label) {
   if (value == null) return null;
   let date;
@@ -461,7 +467,7 @@ export function createPostgresNoticeBoardStore(pool) {
             requiresAcknowledgement: row.requires_acknowledgement,
             pinned: row.pinned,
             publishedAt: nullableTimestamp(row.publish_at, "publish_at"),
-            createdAt: nullableTimestamp(row.notification_created_at, "notification_created_at"),
+            createdAt: requiredTimestamp(row.notification_created_at, "notification_created_at"),
             readAt: nullableTimestamp(row.read_at, "read_at"),
           });
         }),
