@@ -367,6 +367,7 @@ describe("PostgreSQL Notice Board persistence", () => {
 
   it("rejects malformed persisted inbox identifiers, flags and timestamps", async () => {
     const invalidRows = [
+      { notification_created_at: null },
       { notification_id: "not-a-uuid" },
       { notification_created_at: "not-a-date" },
       { requires_acknowledgement: "true" },
