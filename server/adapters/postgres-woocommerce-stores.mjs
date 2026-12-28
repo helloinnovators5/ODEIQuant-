@@ -79,7 +79,7 @@ function requiredTimestamp(value, label) {
   return new Date(milliseconds).toISOString();
 }
 
-function mapRow(value) {
+function mapRow(value, allowedHosts) {
   if (!value) return null;
   const row = readOwnDataRecord(
     value,
@@ -118,6 +118,9 @@ function mapRow(value) {
       (parsed.port && parsed.port !== "443")
     ) {
       throw new TypeError("invalid");
+    }
+    if (allowedHosts && !allowedHosts.has(parsed.hostname.toLowerCase())) {
+      throw new TypeError("Stored WooCommerce host is no longer allowlisted.");
     }
     storeUrl = parsed.toString().replace(/\/$/, "");
   } catch {
@@ -267,7 +270,7 @@ export function createPostgresWooCommerceStoreRegistry(pool, options = {}) {
         );
         await client.query("COMMIT");
         open = false;
-        return mapRow(inserted.rows[0]);
+        return mapRow(inserted.rows[0], hostAllowlist);
       } catch {
         await rollbackQuietly(client, open);
         throw new Error("WooCommerce store registration could not be persisted.");
@@ -294,7 +297,7 @@ export function createPostgresWooCommerceStoreRegistry(pool, options = {}) {
             WHERE id = $1 AND tenant_id = $2 AND workspace_id = $3`,
           [id, tenant, workspace],
         );
-        return mapRow(result.rows[0]);
+        return mapRow(result.rows[0], hostAllowlist);
       } catch {
         throw new Error("WooCommerce store lookup failed.");
       }
@@ -326,7 +329,7 @@ export function createPostgresWooCommerceStoreRegistry(pool, options = {}) {
             LIMIT $3`,
           [tenant, workspace, limit],
         );
-        return Object.freeze(result.rows.map(mapRow));
+        return Object.freeze(result.rows.map((row) => mapRow(row, hostAllowlist)));
       } catch {
         throw new Error("WooCommerce store listing failed.");
       }
@@ -377,7 +380,7 @@ export function createPostgresWooCommerceStoreRegistry(pool, options = {}) {
         );
         await client.query("COMMIT");
         open = false;
-        return mapRow(updated.rows[0]);
+        return mapRow(updated.rows[0], hostAllowlist);
       } catch {
         await rollbackQuietly(client, open);
         throw new Error("WooCommerce store status could not be persisted.");
@@ -452,7 +455,7 @@ export function createPostgresWooCommerceStoreRegistry(pool, options = {}) {
         );
         await client.query("COMMIT");
         open = false;
-        return mapRow(updated.rows[0]);
+        return mapRow(updated.rows[0], hostAllowlist);
       } catch {
         await rollbackQuietly(client, open);
         throw new Error("WooCommerce store secret references could not be rotated.");
