@@ -46,7 +46,12 @@ function readOwnDataRecord(value, label, allowedKeys) {
   const descriptors = Object.getOwnPropertyDescriptors(value);
   for (const key of Reflect.ownKeys(descriptors)) {
     const descriptor = descriptors[key];
-    if (typeof key !== "string" || !allowedKeys.has(key) || !Object.hasOwn(descriptor, "value")) {
+    if (
+      typeof key !== "string" ||
+      !allowedKeys.has(key) ||
+      !descriptor.enumerable ||
+      !Object.hasOwn(descriptor, "value")
+    ) {
       throw new TypeError(
         `${label} must contain only supported own data properties; accessors are forbidden.`,
       );
