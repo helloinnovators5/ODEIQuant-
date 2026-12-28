@@ -229,11 +229,12 @@ export function createMongoLedgerStore({ collection } = {}) {
     if (entry.reversal === true) {
       const original = await collection.findOne({ ...scope, entryId: entry.reversesEntryId });
       if (!original) throw new Error("The original journal entry must exist before its reversal.");
-      validateReversal(entry, readStoredLedgerRecord(original, {
+      const originalEntry = readStoredLedgerRecord(original, {
         tenantId: scope.tenantId,
         workspaceId: scope.workspaceId,
         entryId: entry.reversesEntryId,
-      }));
+      });
+      validateReversal(entry, originalEntry);
       const priorReversal = await collection.findOne({
         ...scope,
         reversal: true,
