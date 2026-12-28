@@ -67,6 +67,55 @@ function denseDataArray(value, label, maximum) {
   return value;
 }
 
+function readStoredSnapshot(record, scope) {
+  plainDataObject(record, "Stored portfolio snapshot document");
+  const snapshot = plainDataObject(record.snapshot, "Stored portfolio snapshot aggregate");
+  if (
+    record.tenantId !== scope.tenantId ||
+    record.workspaceId !== scope.workspaceId ||
+    record.portfolioId !== scope.portfolioId ||
+    record.snapshotId !== scope.snapshotId ||
+    record.asOf !== snapshot.asOf ||
+    snapshot.tenantId !== scope.tenantId ||
+    snapshot.workspaceId !== scope.workspaceId ||
+    snapshot.portfolioId !== scope.portfolioId ||
+    snapshot.snapshotId !== scope.snapshotId
+  ) {
+    throw new Error("Stored portfolio snapshot scope or identity is invalid.");
+  }
+  return normalizeSnapshot(snapshot);
+}
+
+function readDenseRecords(value, label, maximum) {
+  if (!Array.isArray(value) || value.length > maximum) {
+    throw new Error(`${label} returned an invalid or oversized result set.`);
+  }
+  const descriptors = Object.getOwnPropertyDescriptors(value);
+  const keys = Reflect.ownKeys(descriptors);
+  if (
+    keys.length !== value.length + 1 ||
+    keys.some(
+      (key) =>
+        key !== "length" &&
+        (typeof key !== "string" ||
+          !/^(0|[1-9]\\d*)$/.test(key) ||
+          Number(key) >= value.length ||
+          !Object.hasOwn(descriptors[key], "value")),
+    )
+  ) {
+    throw new TypeError(`${label} must be a dense own-data array.`);
+  }
+  const records = [];
+  for (let index = 0; index < value.length; index += 1) {
+    const descriptor = descriptors[String(index)];
+    if (!descriptor || !Object.hasOwn(descriptor, "value")) {
+      throw new TypeError(`${label} cannot contain sparse entries.`);
+    }
+    records.push(descriptor.value);
+  }
+  return records;
+}
+
 function normalizeSnapshot(input) {
   plainDataObject(input, "Portfolio snapshot");
   const tenantId = uuid(input.tenantId, "tenantId");
@@ -183,10 +232,16 @@ export function createMongoPortfolioSnapshotStore({ collection } = {}) {
         snapshotId: snapshot.snapshotId,
       });
       if (!existing) throw new Error("Duplicate portfolio snapshot winner could not be read.");
-      const same = JSON.stringify(existing.snapshot) === JSON.stringify(snapshot);
+      const stored = readStoredSnapshot(existing, {
+        tenantId: snapshot.tenantId,
+        workspaceId: snapshot.workspaceId,
+        portfolioId: snapshot.portfolioId,
+        snapshotId: snapshot.snapshotId,
+      });
+      const same = JSON.stringify(stored) === JSON.stringify(snapshot);
       return Object.freeze({
         status: same ? "replay" : "conflict",
-        snapshot: normalizeSnapshot(existing.snapshot),
+        snapshot: stored,
       });
     }
   }
@@ -199,7 +254,7 @@ export function createMongoPortfolioSnapshotStore({ collection } = {}) {
       snapshotId: uuid(snapshotId, "snapshotId"),
     };
     const record = await collection.findOne(scope);
-    return record ? normalizeSnapshot(record.snapshot) : null;
+    return record ? readStoredSnapshot(record, scope) : null;
   }
 
   async function list({ tenantId, workspaceId, portfolioId, limit = 100 } = {}) {
@@ -212,10 +267,14 @@ export function createMongoPortfolioSnapshotStore({ collection } = {}) {
       throw new RangeError("Portfolio snapshot list limit must be between 1 and 500.");
     }
     const records = await collection.find(scope).sort({ asOf: -1, snapshotId: -1 }).limit(limit).toArray();
-    if (!Array.isArray(records) || records.length > limit) {
-      throw new Error("Portfolio snapshot query returned an invalid result set.");
-    }
-    return Object.freeze(records.map((record) => normalizeSnapshot(record.snapshot)));
+    return Object.freeze(
+      readDenseRecords(records, "Portfolio snapshot query", limit).map((record) =>
+        readStoredSnapshot(record, {
+          ...scope,
+          snapshotId: uuid(record.snapshotId, "stored snapshotId"),
+        }),
+      ),
+    );
   }
 
   async function latest({ tenantId, workspaceId, portfolioId } = {}) {
