@@ -23,7 +23,7 @@ const worker = runtime.createSettlementLedgerReconciliationWorker({
 });
 const leaseStore = mongo.workerLeases;
 const leaseOwnerId = randomUUID();
-const leaseKey = "settlement-ledger:" + config.tenantId + ":" + config.workspaceId;
+const leaseKey = `settlement-ledger:${config.tenantId}:${config.workspaceId}`;
 const leaseMs = 120_000;
 let activeLease;
 let leaseTimer;
@@ -109,7 +109,7 @@ function stop(signal) {
   if (stopping) return shutdownPromise;
   stopping = true;
   wakePoll?.();
-  process.stdout.write("Settlement ledger reconciliation worker received " + signal + "; shutting down.\n");
+  process.stdout.write(`Settlement ledger reconciliation worker received ${signal}; shutting down.\n`);
   shutdownPromise = (async () => {
     while (active) await new Promise((resolve) => setTimeout(resolve, 50));
     await worker.drain();
