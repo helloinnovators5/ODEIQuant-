@@ -1559,7 +1559,7 @@ This checkpoint records bounded repository changes and validation evidence, not 
 
 ### Active parallel pull requests — not yet accepted
 
-- **PR #493** — Notice Board persisted inbox-row validation. Latest observed head: `9f1a837c069ee5c297936b319918baed6201f17a`. Vite CI passed; Browser E2E and CodeQL passed; PostgreSQL control-plane migration tests were still running at the latest observation. The change rejects accessor-backed, inherited, extra-field and malformed notification rows and validates identifiers, flags and timestamps before API projection. Do not merge until the final exact-head PostgreSQL check passes.
+- **PR #493 merged** as `9e27579f867eb5abf1b17aa8e9747abacb78b1b2` from exact head `9f1a837c069ee5c297936b319918baed6201f17a`; Vite CI, Browser E2E, PostgreSQL control-plane migration tests and CodeQL all passed. The change rejects accessor-backed, inherited, extra-field and malformed notification rows and validates identifiers, flags and timestamps before API projection.
 - **PR #494** — OQ-15/OQ-18 authoritative account snapshot own-data validation. Latest observed head: `ae92ea0217ed8dd4b8a5497092bbbfeab4e8d4c1`. Its first Vite run found formatting-only differences; the formatting corrections are committed and fresh exact-head checks must complete. The change rejects inherited, symbol-keyed and accessor-backed MongoDB account snapshots before risk/capacity decisions.
 
 ### Execution integration status correction
