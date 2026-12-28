@@ -1579,3 +1579,35 @@ This is still **partial OQ-15/OQ-18 capability**, not end-to-end account-wide ex
 - MAC/MAD still require approved production secret resolution, production project/credential binding, scheduled Vercel synchronization, drift reconciliation and health visibility.
 - The canonical production target remains `https://odeiquant.vercel.app`; authenticated production deployment is not verified. Do not treat the target URL as live until project linking, deployment and authenticated smoke tests succeed.
 - Profitable autonomous trading is not demonstrated. It requires repeatable risk-adjusted net returns after all costs on unseen data and realistic forward/live testing. No live-money activation is inferred from this engineering authorization.
+
+
+## Parallel engineering checkpoint — 28 December 2026 (latest)
+
+### Verified settlement and risk increments
+
+- **PR #497 merged** as `d980774a77e79f23509561e2160c1760e507958d` from exact head `796d3b13d60ae30dbad155b511a0e2e51cc0be7e`. Vite CI, Browser E2E, PostgreSQL control-plane migration tests and CodeQL all passed. MongoDB settlement documents, nested settlement aggregates and transition histories are validated as own-data records/dense arrays before fields are read.
+- **PR #495 merged** as `68f4130f6bb577f58467075df6fe6a09feaac239`, reconciling prior global status and correcting stale account-reservation runtime-composition notes.
+
+### Active PRs — not yet accepted
+
+- **PR #496 merged** as `16c1d9a8b366ba655b29e4f3f8350a06e1e077b3` from exact head `4807e514acfbf02d6eb16ce84d284541c94ea831`; Vite CI, Browser E2E, PostgreSQL control-plane migration tests and CodeQL all passed. It adds a bounded single-flight settlement-to-ledger reconciliation worker and MongoDB runtime factory. The worker requires explicit tenant/workspace scope and an injected account-mapping resolver, returns aggregate-only counts and supports retry after failure. It is an invocable worker primitive, not a distributed lease, scheduled worker or production supervisor.
+- **PR #498 merged** as `b0ec4b43418274f652fe8b8cdf722cb677e82acc` from exact head `361e6ad8af9b9b4dd50b0f0186c1206cc7199e2a`; Vite CI, Browser E2E, PostgreSQL control-plane migration tests and CodeQL all passed. It rejects accessor-backed/inherited/unsupported persisted latch records, verifies tenant/workspace/account scope and validates operation options before reading them.
+- **PR #500** — OQ-17 MongoDB portfolio snapshot persistence validation. Latest observed exact head: `7ef05bef51d449f5439be2ab3f0f13cfeb2c12e7`; PostgreSQL control-plane migration tests were queued at the latest poll. It validates stored snapshot documents/aggregates, identity/scope and bounded dense list results before projection.
+
+### OQ-18 emergency-stop acceptance
+
+- The MongoDB emergency-stop store is durable and account-scoped, with monotonic latch revision and compare-and-set restart requiring manual confirmation and recovered risk metrics.
+- PR #498 is an additional persistence-boundary hardening increment; until it merges, this new validation is not part of main.
+- Full OQ-18 acceptance still requires demonstrated end-to-end risk-engine integration, durable kill-switch behavior under concurrent processes/restarts, operational alerting and verified production deployment. The existing 15% drawdown and 3% daily-loss ceilings remain unchanged.
+
+### OQ-20 settlement-to-ledger acceptance
+
+- The existing settlement lifecycle requires provider confirmation, reconciliation and independent approval before settlement; deterministic ledger entry identity makes the cross-store posting retry-safe.
+- PR #496 adds a bounded worker wrapper, but no scheduler/distributed lease/production supervision is claimed. Account mapping must be explicitly supplied by a trusted resolver.
+- Provider integration, real MongoDB replica-set execution, durable outbox/worker supervision, settlement-provider reconciliation and end-to-end operational evidence remain outstanding.
+
+### Global acceptance
+
+- The catalogue remains **24 active OQ workstreams / 24 In Progress / 0 Not Started / 0 Verified Built**. Focused security/persistence improvements do not certify full modules.
+- Production authenticated deployment at `https://odeiquant.vercel.app` remains unverified; repository project linking, deployment and authenticated smoke tests are still required.
+- Profitable autonomous trading is not demonstrated; it requires repeatable risk-adjusted net returns after costs on unseen data and realistic forward/live testing. No live-money activation is inferred from routine engineering authorization.
