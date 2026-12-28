@@ -50,23 +50,35 @@ function date(value, label) {
 
 function noticeView(document) {
   if (!document) return null;
+  const record = plainRecord(document, "stored notice");
+  const noticeId = uuid(record.noticeId, "noticeId");
+  const createdBy = uuid(record.createdBy, "createdBy");
+  if (!["draft", "scheduled", "published", "expired", "archived"].includes(record.status)) {
+    throw new TypeError("Stored notice status is invalid.");
+  }
+  if (!Number.isSafeInteger(record.version) || record.version < 1) {
+    throw new TypeError("Stored notice version is invalid.");
+  }
+  const draft = createNoticeDraft({ ...record, now: record.createdAt });
+  const createdAt = date(record.createdAt, "createdAt");
+  const updatedAt = date(record.updatedAt, "updatedAt");
   return Object.freeze({
-    id: document.noticeId,
-    tenantId: document.tenantId,
-    workspaceId: document.workspaceId,
-    title: document.title,
-    body: document.body,
-    summary: document.summary,
-    category: document.category,
-    audience: document.audience,
-    publishAt: document.publishAt?.toISOString?.() ?? null,
-    expiresAt: document.expiresAt?.toISOString?.() ?? null,
-    pinned: document.pinned === true,
-    requiresAcknowledgement: document.requiresAcknowledgement === true,
-    status: document.status,
-    createdBy: document.createdBy,
-    createdAt: document.createdAt.toISOString(),
-    updatedAt: document.updatedAt.toISOString(),
+    id: noticeId,
+    tenantId: draft.tenantId,
+    workspaceId: draft.workspaceId,
+    title: draft.title,
+    body: draft.body,
+    summary: draft.summary,
+    category: draft.category,
+    audience: draft.audience,
+    publishAt: draft.publishAt,
+    expiresAt: draft.expiresAt,
+    pinned: draft.pinned,
+    requiresAcknowledgement: draft.requiresAcknowledgement,
+    status: record.status,
+    createdBy,
+    createdAt: createdAt.toISOString(),
+    updatedAt: updatedAt.toISOString(),
   });
 }
 
