@@ -20,7 +20,6 @@ export const ADAPTER_CREDENTIAL_SCOPES = Object.freeze([
 ]);
 
 const EXECUTION_MODES = Object.freeze(["read-only", "sandbox", "live"]);
-const APPROVAL_FIELDS = new Set(["scope", "approvedBy", "expiresAtMs"]);
 
 function readPlainDataRecord(value) {
   try {
