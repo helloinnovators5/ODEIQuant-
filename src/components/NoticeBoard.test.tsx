@@ -76,6 +76,6 @@ describe("workspace Notice Board", () => {
     api.markNoticeNotificationRead.mockRejectedValueOnce(new Error("denied"));
     render(<NoticeBoard />);
     fireEvent.click(await screen.findByRole("button", { name: "Mark as read" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("No receipt is being claimed.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("receipt was not assumed.");
   });
 });
