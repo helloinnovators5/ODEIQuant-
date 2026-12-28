@@ -35,9 +35,7 @@ function readOwnDataRecord(value, label, allowedKeys) {
       throw new TypeError(`MongoDB ${label} document contains unsupported or accessor-backed properties.`);
     }
   }
-  return Object.fromEntries(
-    Object.entries(descriptors).map(([key, descriptor]) => [key, descriptor.value]),
-  );
+  return Object.fromEntries(Object.entries(descriptors).map(([key, descriptor]) => [key, descriptor.value]));
 }
 
 function readBoundedDataRows(rows, label, maximum, allowedKeys) {
