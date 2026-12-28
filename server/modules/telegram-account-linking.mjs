@@ -155,7 +155,46 @@ export function createTelegramAccountLinkService({ store, clock = () => new Date
       ) {
         throw new TypeError("Telegram challenge consumption returned an invalid reason.");
       }
-      return Object.freeze(result);
+      if (!result.linked) {
+        return Object.freeze({
+          linked: false,
+          ...(result.reason === undefined ? {} : { reason: result.reason }),
+        });
+      }
+      const linkId = requiredUuid(result.linkId, "linkId");
+      const tenantId = requiredUuid(result.tenantId, "linked tenantId");
+      const workspaceId = requiredUuid(result.workspaceId, "linked workspaceId");
+      const adminUserId = requiredUuid(result.adminUserId, "linked adminUserId");
+      if (
+        typeof result.telegramUserId !== "string" ||
+        !/^[1-9][0-9]{0,19}$/.test(result.telegramUserId) ||
+        result.telegramUserId !== options.telegramUserId
+      ) {
+        throw new TypeError("Telegram challenge consumption returned an inconsistent Telegram user.");
+      }
+      if (
+        result.telegramUsername !== telegramUsername &&
+        !(result.telegramUsername === null && telegramUsername === null)
+      ) {
+        throw new TypeError("Telegram challenge consumption returned an inconsistent Telegram username.");
+      }
+      if (
+        typeof result.linkedAt !== "string" ||
+        !Number.isFinite(new Date(result.linkedAt).getTime()) ||
+        new Date(result.linkedAt).toISOString() !== result.linkedAt
+      ) {
+        throw new TypeError("Telegram challenge consumption returned an invalid linkedAt timestamp.");
+      }
+      return Object.freeze({
+        linked: true,
+        linkId,
+        tenantId,
+        workspaceId,
+        adminUserId,
+        telegramUserId: result.telegramUserId,
+        telegramUsername: result.telegramUsername,
+        linkedAt: result.linkedAt,
+      });
     },
   });
 }
