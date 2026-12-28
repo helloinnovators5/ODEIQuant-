@@ -51,7 +51,7 @@ function assertPlainDataRecord(value, label, allowedFields) {
 
 function assertDenseLegArray(legs) {
   if (!Array.isArray(legs) || legs.length < 2 || legs.length > 100) {
-    throw new TypeError("At least two and at most 100 venue legs are required.");
+    throw new TypeError("At least two venue legs are required, and no more than 100 are allowed.");
   }
   const descriptors = Object.getOwnPropertyDescriptors(legs);
   const keys = Reflect.ownKeys(descriptors);
