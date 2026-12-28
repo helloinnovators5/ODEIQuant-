@@ -200,6 +200,43 @@ describe("MongoDB-native Notice Board store", () => {
     expect(h.client.startSession).not.toHaveBeenCalled();
   });
 
+  it("rejects accessor-backed and inherited stored notice fields without invoking getters", async () => {
+    const makeStoredNotice = () => ({
+      noticeId,
+      tenantId,
+      workspaceId,
+      body: "A durable notice.",
+      summary: "",
+      category: "general",
+      audience: { type: "all", ids: [] },
+      publishAt: null,
+      expiresAt: null,
+      pinned: false,
+      requiresAcknowledgement: false,
+      status: "draft",
+      createdBy: actorId,
+      createdAt: new Date("2026-12-28T00:00:00.000Z"),
+      updatedAt: new Date("2026-12-28T00:00:00.000Z"),
+      version: 1,
+    });
+    const getter = vi.fn(() => "Unsafe title");
+    const accessorHarness = harness();
+    const accessorRecord = makeStoredNotice();
+    Object.defineProperty(accessorRecord, "title", { enumerable: true, get: getter });
+    accessorHarness.records.set(noticeId, accessorRecord);
+    await expect(accessorHarness.store.listDrafts({ tenantId, workspaceId, actorId })).rejects.toThrow(
+      /transaction failed/,
+    );
+    expect(getter).not.toHaveBeenCalled();
+
+    const inheritedHarness = harness();
+    const inheritedRecord = Object.assign(Object.create({ title: "Inherited title" }), makeStoredNotice());
+    inheritedHarness.records.set(noticeId, inheritedRecord);
+    await expect(inheritedHarness.store.listDrafts({ tenantId, workspaceId, actorId })).rejects.toThrow(
+      /transaction failed/,
+    );
+  });
+
   it("creates required compound indexes", async () => {
     const h = harness();
     await h.store.ensureIndexes();
