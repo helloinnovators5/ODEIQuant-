@@ -401,6 +401,8 @@ export function createDeveloperApiKeyService({
         quota.resetAtMs <= quota.windowStartMs ||
         !Number.isSafeInteger(quota.retryAfterMs) ||
         quota.retryAfterMs < 0 ||
+        quota.retryAfterMs !==
+          (quota.allowed ? 0 : Math.max(0, quota.resetAtMs - nowMs)) ||
         (quota.reason !== undefined && quota.reason !== null && typeof quota.reason !== "string")
       ) {
         throw new Error("Durable quota repository returned an invalid decision.");
