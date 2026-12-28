@@ -57,20 +57,13 @@ describe("MongoDB-native RBAC authorizer", () => {
 
   it("creates unique indexes for identity, role grants and permission catalog", async () => {
     const h = harness();
-    await h.authorize.listPermissions({ subject });
-    const indexes = [
-      h.adminUsers.createIndex,
-      h.roleAssignments.createIndex,
-      h.rolePermissions.createIndex,
-      h.permissions.createIndex,
-    ];
-    await Promise.all(indexes.map((createIndex) => createIndex.mockClear()));
-    const store = createMongoAuthorizer({
-      adminUsers: h.adminUsers,
-      roleAssignments: h.roleAssignments,
-      rolePermissions: h.rolePermissions,
-      permissions: h.permissions,
-    });
-    await store.ensureIndexes;
+    await h.authorize.ensureIndexes();
+    expect(h.adminUsers.createIndex).toHaveBeenCalledWith(
+      { externalSubject: 1 },
+      { unique: true, name: "uq_admin_external_subject" },
+    );
+    expect(h.roleAssignments.createIndex).toHaveBeenCalledOnce();
+    expect(h.rolePermissions.createIndex).toHaveBeenCalledOnce();
+    expect(h.permissions.createIndex).toHaveBeenCalledOnce();
   });
 });
