@@ -188,8 +188,9 @@ export function createMongoExecutionIdempotencyStore({ collection } = {}) {
       if (error?.code !== 11000) throw error;
       const existing = await collection.findOne(scope);
       if (!existing) throw new Error("Concurrent idempotency reservation winner could not be read.");
+      const existingDigest = readStoredReservation(existing, scope);
       return Object.freeze({
-        status: existing.intentDigest === digest ? "replay" : "conflict",
+        status: existingDigest === digest ? "replay" : "conflict",
       });
     }
   }
