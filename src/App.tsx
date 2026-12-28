@@ -770,15 +770,15 @@ function App() {
       ? "Master Admin Dashboard"
       : page === "notices"
         ? "Notice Board"
-      : page === "approvals"
-        ? "Approval Queue"
-        : page === "configuration"
-          ? "Master Admin Console"
-          : page === "demo"
-            ? "Demo Data Manager"
-            : openModule
-              ? `Module Registry / ${openModule.id}`
-              : "Module Registry";
+        : page === "approvals"
+          ? "Approval Queue"
+          : page === "configuration"
+            ? "Master Admin Console"
+            : page === "demo"
+              ? "Demo Data Manager"
+              : openModule
+                ? `Module Registry / ${openModule.id}`
+                : "Module Registry";
 
   // The sidebar is the menu this role holds. Filtering here is a convenience, not a control: the
   // API enforces the same grants, so a destination a role cannot use is never offered at all.
