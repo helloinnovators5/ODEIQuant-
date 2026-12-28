@@ -1651,7 +1651,9 @@ function App() {
           </section>
         )}
 
-        {page === "notices" && <NoticeBoard />}
+        {page === "notices" && (
+          <NoticeBoard canManageNotices={serverPermissionKeys?.includes("admin:notice:manage") === true} />
+        )}
 
         {page === "demo" && (
           <section className="page-content">
