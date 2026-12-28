@@ -140,20 +140,23 @@ export async function evaluateAndRecordWalkForwardBacktest({
     throw new TypeError("One to 100 immutable source references are required.");
   }
   const sourceReferences = JSON.parse(canonicalJson(source.sourceReferences));
-  if (sourceReferences.some((reference) =>
-    typeof reference !== "string" || reference.length < 1 || reference.length > 2048 ||
-    /[\u0000-\u001f\u007f]/.test(reference)
-  )) {
+  if (
+    sourceReferences.some(
+      (reference) =>
+        typeof reference !== "string" ||
+        reference.length < 1 ||
+        reference.length > 2048 ||
+        /[\u0000-\u001f\u007f]/.test(reference),
+    )
+  ) {
     throw new TypeError("Source references must be bounded non-empty strings.");
   }
-  const metadata = source.metadata === undefined
-    ? {}
-    : JSON.parse(canonicalJson(readDataRecord(source.metadata, "Experiment metadata")));
+  const metadata =
+    source.metadata === undefined
+      ? {}
+      : JSON.parse(canonicalJson(readDataRecord(source.metadata, "Experiment metadata")));
 
-  if (
-    !researchExperimentStore ||
-    typeof researchExperimentStore.recordExperiment !== "function"
-  ) {
+  if (!researchExperimentStore || typeof researchExperimentStore.recordExperiment !== "function") {
     throw new TypeError("A durable research experiment store is required.");
   }
 
