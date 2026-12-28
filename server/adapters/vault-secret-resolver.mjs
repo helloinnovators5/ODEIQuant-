@@ -33,31 +33,15 @@ function normalizeAddress(value) {
 }
 
 function parseReference(reference) {
-  if (
-    typeof reference !== "string" ||
-    reference.length < 1 ||
-    reference.length > 500 ||
-    (!reference.startsWith("vault://") && !reference.startsWith("secret://"))
-  ) {
-    throw new TypeError("Only Vault-backed secret references are supported by this resolver.");
+  if (typeof reference !== "string" || reference.length < 1 || reference.length > 500) {
+    throw new TypeError("Only bounded Vault-backed secret references are supported by this resolver.");
   }
-  let url;
-  try {
-    url = new URL(reference);
-  } catch {
-    throw new TypeError("Vault secret reference is invalid.");
-  }
-  const segments = [url.hostname, ...url.pathname.split("/").filter(Boolean)];
-  if (
-    !["vault:", "secret:"].includes(url.protocol) ||
-    url.username ||
-    url.password ||
-    url.port ||
-    url.search ||
-    url.hash ||
-    segments.length < 2 ||
-    segments.some((segment) => !PATH_SEGMENT.test(segment) || segment === "." || segment === "..")
-  ) {
+  const match = /^(?:vault|secret):\\/\\/([A-Za-z0-9][A-Za-z0-9._-]{0,127})\\/([A-Za-z0-9][A-Za-z0-9._/-]{0,449})$/.exec(
+    reference,
+  );
+  if (!match) throw new TypeError("Vault secret reference path is invalid.");
+  const segments = [match[1], ...match[2].split("/")];
+  if (segments.some((segment) => !PATH_SEGMENT.test(segment) || segment === "." || segment === "..")) {
     throw new TypeError("Vault secret reference path is invalid.");
   }
   return segments.join("/");
