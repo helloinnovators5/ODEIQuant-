@@ -5,7 +5,7 @@ import { createDeveloperApiKeyService } from "../modules/developer-api-keys.mjs"
 const adminId = "00000000-0000-4000-8000-000000000071";
 const now = new Date("2026-12-27T00:00:00.000Z");
 
-function fakePool({ activeAdmin = true, failAudit = false } = {}) {
+function fakePool({ activeAdmin = true, failAudit = false, quotaRowOverride = null } = {}) {
   const records = new Map();
   const quotaUsage = new Map();
   const calls = [];
@@ -108,7 +108,9 @@ function fakePool({ activeAdmin = true, failAudit = false } = {}) {
             usage = { ...usage, last_request_allowed: false };
           }
           quotaUsage.set(keyId, usage);
-          return { rows: [{ ...usage, last_request_allowed: allowed }] };
+          return {
+            rows: [{ ...usage, last_request_allowed: allowed, ...(quotaRowOverride ?? {}) }],
+          };
         }
         if (sql.includes("WHERE prefix = $1")) {
           row = [...records.values()].find((record) => record.prefix === values[0]);
@@ -480,6 +482,32 @@ describe("PostgreSQL Developer Platform API-key repository", () => {
     expect(mock.calls.some((call) => call.sql.includes("developer_api_quota_usage"))).toBe(false);
 
     await service.revoke({ keyId: issued.key.id, actorId: adminId });
+    await expect(
+      repository.consumeQuota({
+        keyId: issued.key.id,
+        limit: 10,
+        windowDurationMs: 60_000,
+        nowMs: now.getTime(),
+      }),
+    ).rejects.toThrow(/could not be consumed/);
+  });
+
+  it("rejects malformed persisted quota decision fields instead of returning a misleading denial", async () => {
+    const mock = fakePool({ quotaRowOverride: { last_request_allowed: "false" } });
+    const repository = createPostgresDeveloperApiKeyRepository(mock.pool);
+    const service = createDeveloperApiKeyService({
+      repository,
+      allowedScopes,
+      clock: () => now,
+    });
+    const issued = await service.issue({
+      environment: "sandbox",
+      tenantId: "tenant-a",
+      workspaceId: "workspace-a",
+      scopes: ["notices:read"],
+      actorId: adminId,
+    });
+
     await expect(
       repository.consumeQuota({
         keyId: issued.key.id,
