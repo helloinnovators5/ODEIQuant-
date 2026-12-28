@@ -1,3 +1,20 @@
+> **Parallel engineering checkpoint — 28 December 2026 (PRs #534–#538):**
+>
+> - **PR #534 merged** as `d91203917df35151e4abaf46b100d4fcaaa18420`: Developer API durable quota response validation now requires retry timing to agree with the quota reset timestamp and request clock. Vite CI, Browser E2E, PostgreSQL migration tests and CodeQL passed on the exact head.
+> - **PR #535 merged** as `47926f9a1b844dc55bda89d749e996e049ef28f2`: implementation-status documentation checkpoint; Vite CI, Browser E2E and CodeQL passed.
+> - **PR #536 merged** as `61bbaa2054635f22eab6b7470e1a01d1138abdb7`: MongoDB account-reservation date inputs now accept only Date instances, strings or numeric timestamps. Hostile object coercion is rejected before database access. Vite CI, Browser E2E, PostgreSQL migration tests and CodeQL passed on the exact head.
+> - **PR #537 merged** as `9c3ebd67d878850766709ba56b9c1ce4245293bc`: WooCommerce webhook verifier deep-freezes the JSON payload tree after signature/source verification, preventing downstream mutation of nested event data. Vite CI, Browser E2E, PostgreSQL migration tests and CodeQL passed on the exact head.
+> - **PR #538 merged** as `3024410ee013346f20e6818530f27d6d4aeab919`: Telegram webhook verifier deep-freezes parsed Bot API update payloads, preventing downstream mutation of nested updates. Vite CI, Browser E2E, PostgreSQL migration tests and CodeQL passed on the exact head.
+> - **Notice Board remains partially operational:** authenticated member feed/inbox, read/acknowledgement flows, lifecycle processing, acknowledgement analytics and permission-gated authoring exist. Draft listing/editing, moderation queues, notification provider delivery/preferences/retries, attachments/export, publication-time audience snapshots and supervised production operations remain outstanding.
+> - **Developer Platform remains partially operational:** API key lifecycle, version negotiation, authenticated read-only Workbench API, durable quota counter foundations and webhook/replay foundations exist. The public portal, SDKs, full usage analytics, trusted production entitlements, broader API catalog and complete webhook delivery operations remain outstanding.
+> - **WooCommerce remains partially operational:** tenant/workspace-scoped store registry, host allowlisting, opaque secret references, signed webhook verification and immutable verified event envelopes exist. Secret-provider resolution/rotation, credential validation, sync lifecycle, reconciliation and complete workflows remain outstanding.
+> - **Telegram remains partially operational:** webhook verification, durable inbox composition and account-link challenge foundations exist. Bot registration, worker supervision, full command routing, operational account-link flows and Mini App authentication remain outstanding. Keep command actions read-only until authorization/audit gates are verified.
+> - **Global OQ end-to-end acceptance remains 24 modules In Progress / 0 Verified Built.** These focused hardening merges do not certify complete modules.
+> - **Deployment remains unverified:** canonical target is `https://odeiquant.vercel.app`; authenticated production deployment and domain attachment remain blocked by GitHub Login Connection/Vercel project linking.
+> - **Trading remains evidence-gated:** no profitable autonomous trading or production live execution is claimed. Sell/close/reduce lifecycle, durable partial-fill and cancel-race recovery, full portfolio/cash/exposure/ledger reconciliation, broker acceptance and independent unseen-data/forward-test evidence remain incomplete.
+>
+> ---
+>
 > **Parallel engineering checkpoint — 28 December 2026 (PRs #532–#534):**
 >
 > - **PR #532 merged** as `a6a0aa64d0a812ba83b008147981467dfe4ea958`: Notice Board create-and-publish frontend workflow. The authoring UI is gated by the server permission snapshot (`admin:notice:manage`), uses the existing authenticated create/publish endpoints, validates inputs, and reports publication success only when the server returns `published: true`. Exact-head Vite CI, Browser E2E and CodeQL passed.
