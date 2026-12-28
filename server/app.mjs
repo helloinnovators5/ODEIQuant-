@@ -2420,22 +2420,22 @@ export function createAdminServer({
                         : developerKeyMutationMatch
                           ? "admin:developer-api-keys:manage"
                           : pathname === NOTICE_BOARD_DRAFTS_PATH
-                        ? "admin:notice:manage"
-                        : pathname === NOTICE_BOARD_PATH
-                          ? request.method === "POST"
                             ? "admin:notice:manage"
-                            : "admin:notice:read"
-                          : noticeAcknowledgementSummaryMatch
-                            ? "admin:notice:manage"
-                            : noticeMutationMatch
-                              ? "admin:notice:manage"
-                              : pathname === WOOCOMMERCE_STORES_PATH
-                                ? request.method === "POST"
-                                  ? "admin:woocommerce:manage"
-                                  : "admin:woocommerce:read"
-                                : woocommerceStoreMutationMatch
-                                  ? "admin:woocommerce:manage"
-                                  : "admin:read";
+                            : pathname === NOTICE_BOARD_PATH
+                              ? request.method === "POST"
+                                ? "admin:notice:manage"
+                                : "admin:notice:read"
+                              : noticeAcknowledgementSummaryMatch
+                                ? "admin:notice:manage"
+                                : noticeMutationMatch
+                                  ? "admin:notice:manage"
+                                  : pathname === WOOCOMMERCE_STORES_PATH
+                                    ? request.method === "POST"
+                                      ? "admin:woocommerce:manage"
+                                      : "admin:woocommerce:read"
+                                    : woocommerceStoreMutationMatch
+                                      ? "admin:woocommerce:manage"
+                                      : "admin:read";
     let permitted = false;
     try {
       permitted = await authorize(principal, requiredPermission);
