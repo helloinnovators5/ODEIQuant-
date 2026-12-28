@@ -394,7 +394,7 @@ export const createNotice = (input: CreateNoticeInput) => {
 
 export const publishNotice = (noticeId: string) => {
   if (!NOTICE_UUID.test(noticeId)) throw new Error("The notice identifier is invalid.");
-  return apiRequest<{ item: { published: boolean; noticeId: string } }>(
+  return apiRequest<{ item: { published: boolean; notice?: NoticeFeedItem } }>(
     `/v1/admin/notices/${noticeId}/publish`,
     { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" },
   );
