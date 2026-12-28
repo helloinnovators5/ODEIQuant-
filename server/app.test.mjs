@@ -93,6 +93,42 @@ describe("administrative HTTP foundation", () => {
     expect(authorizeAndConsume).toHaveBeenCalledTimes(1);
   });
 
+  it("negotiates supported Developer API versions and rejects unsupported versions before quota use", async () => {
+    const authorizeAndConsume = vi.fn(async () => ({
+      allowed: true,
+      tenantId: "tenant-a",
+      workspaceId: "workspace-a",
+      environment: "sandbox",
+      quota: {
+        used: 1,
+        limit: 120,
+        remaining: 119,
+        windowStartMs: 1_800_000_000_000,
+        resetAtMs: 1_800_000_060_000,
+        retryAfterMs: 0,
+      },
+    }));
+    await start({ developerApiKeyService: { authorizeAndConsume } });
+    const supported = await fetch(`${baseUrl}/v1/developer/workbench/OQ-22?requiredScope=read%3Amarket`, {
+      headers: {
+        Authorization: "Bearer odq_sandbox_abc123def456.secret",
+        "X-ODEI-API-Version": "2026-01-01",
+      },
+    });
+    expect(supported.status).toBe(200);
+    expect(supported.headers.get("x-odei-api-version")).toBe("2026-01-01");
+    const unsupported = await fetch(`${baseUrl}/v1/developer/workbench/OQ-22`, {
+      headers: {
+        Authorization: "Bearer odq_sandbox_abc123def456.secret",
+        "X-ODEI-API-Version": "2025-01-01",
+      },
+    });
+    expect(unsupported.status).toBe(400);
+    expect(unsupported.headers.get("x-odei-supported-api-versions")).toBe("2026-01-01, 2026-07-01");
+    expect((await unsupported.json()).error.code).toBe("UNSUPPORTED_API_VERSION");
+    expect(authorizeAndConsume).toHaveBeenCalledTimes(1);
+  });
+
   it("fails closed for missing Developer API keys and returns retry metadata for quota exhaustion", async () => {
     const authorizeAndConsume = vi.fn(async () => ({
       allowed: false,
