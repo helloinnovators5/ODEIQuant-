@@ -44,12 +44,14 @@ function plainDenseArray(value, label, limit = 1_000) {
       (key) =>
         key !== "length" &&
         (typeof key !== "string" ||
-          !/^(0|[1-9]\\d*)$/.test(key) ||
+          !/^(0|[1-9]\d*)$/.test(key) ||
           Number(key) >= value.length ||
           !Object.hasOwn(descriptors[key], "value")),
     )
   ) {
-    throw new TypeError(`${label} must be dense and contain only own data entries.`);
+    throw new TypeError(
+      `${label} must be dense and contain only own data entries; accessor-backed entries are forbidden.`,
+    );
   }
   const items = [];
   for (let index = 0; index < value.length; index += 1) {
