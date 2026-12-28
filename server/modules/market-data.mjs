@@ -148,7 +148,6 @@ export function assessMarketDataFreshness(input = {}) {
   return Object.freeze({ fresh: true, reason: "within_threshold", ageMs: Math.max(0, ageMs) });
 }
 
-
 const INTERVAL_MS = Object.freeze({
   "1m": 60_000,
   "5m": 300_000,
@@ -173,11 +172,7 @@ export function assessOhlcvSeriesIntegrity(input = {}) {
     throw new TypeError("OHLCV series options contain unsupported fields.");
   }
   const { bars, gapThresholdIntervals = 1.5 } = input;
-  if (
-    !Number.isFinite(gapThresholdIntervals) ||
-    gapThresholdIntervals <= 1 ||
-    gapThresholdIntervals > 100
-  ) {
+  if (!Number.isFinite(gapThresholdIntervals) || gapThresholdIntervals <= 1 || gapThresholdIntervals > 100) {
     throw new RangeError("gapThresholdIntervals must be greater than 1 and at most 100.");
   }
   if (!Array.isArray(bars) || bars.length < 1 || bars.length > MAXIMUM_BATCH_BARS) {
@@ -244,12 +239,14 @@ export function assessOhlcvSeriesIntegrity(input = {}) {
       const elapsedMs = currentTime - previousTime;
       const intervalMs = INTERVAL_MS[canonical.interval];
       if (elapsedMs > intervalMs * gapThresholdIntervals) {
-        observationGaps.push(Object.freeze({
-          previousTimestamp: new Date(previousTime).toISOString(),
-          nextTimestamp: canonical.timestamp,
-          elapsedMs,
-          expectedIntervalMs: intervalMs,
-        }));
+        observationGaps.push(
+          Object.freeze({
+            previousTimestamp: new Date(previousTime).toISOString(),
+            nextTimestamp: canonical.timestamp,
+            elapsedMs,
+            expectedIntervalMs: intervalMs,
+          }),
+        );
       }
     }
     previousTime = currentTime;
