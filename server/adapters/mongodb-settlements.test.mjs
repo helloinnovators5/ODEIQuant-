@@ -125,6 +125,85 @@ describe("MongoDB durable settlement lifecycle", () => {
     );
   });
 
+  it("rejects accessor-backed persisted settlement documents without invoking getters", async () => {
+    const collection = fakeCollection();
+    const store = createMongoSettlementStore({ collection });
+    await store.create(instructed);
+    const key = [ids.tenantId, ids.workspaceId, ids.accountId, ids.settlementId].join("|");
+    const record = collection.records.get(key);
+    let getterCalls = 0;
+    Object.defineProperty(record, "state", {
+      enumerable: true,
+      configurable: true,
+      get() {
+        getterCalls += 1;
+        return "instructed";
+      },
+    });
+    collection.records.set(key, record);
+    await expect(store.get(ids)).rejects.toThrow(/accessors/);
+    expect(getterCalls).toBe(0);
+  });
+
+  it("rejects accessor-backed nested settlement and transition action records", async () => {
+    const collection = fakeCollection();
+    const store = createMongoSettlementStore({ collection });
+    await store.create(instructed);
+    const key = [ids.tenantId, ids.workspaceId, ids.accountId, ids.settlementId].join("|");
+    const record = collection.records.get(key);
+    let getterCalls = 0;
+    Object.defineProperty(record.settlement, "requestedBy", {
+      enumerable: true,
+      configurable: true,
+      get() {
+        getterCalls += 1;
+        return instructed.requestedBy;
+      },
+    });
+    collection.records.set(key, record);
+    await expect(store.get(ids)).rejects.toThrow(/accessors/);
+    expect(getterCalls).toBe(0);
+
+    const actionRecord = {
+      ...record,
+      settlement: { ...instructed },
+      transitionEventIds: [ids.eventId],
+      transitionEventActions: [{}],
+    };
+    Object.defineProperty(actionRecord.transitionEventActions[0], "eventId", {
+      enumerable: true,
+      get() {
+        getterCalls += 1;
+        return ids.eventId;
+      },
+    });
+    collection.records.set(key, actionRecord);
+    await expect(store.get(ids)).rejects.toThrow(/accessors/);
+    expect(getterCalls).toBe(0);
+  });
+
+  it("rejects sparse or accessor-backed persisted transition history arrays", async () => {
+    const collection = fakeCollection();
+    const store = createMongoSettlementStore({ collection });
+    await store.create(instructed);
+    const key = [ids.tenantId, ids.workspaceId, ids.accountId, ids.settlementId].join("|");
+    const record = collection.records.get(key);
+    let getterCalls = 0;
+    const unsafeHistory = [];
+    Object.defineProperty(unsafeHistory, "0", {
+      enumerable: true,
+      get() {
+        getterCalls += 1;
+        return ids.eventId;
+      },
+    });
+    unsafeHistory.length = 1;
+    record.transitionEventIds = unsafeHistory;
+    collection.records.set(key, record);
+    await expect(store.get(ids)).rejects.toThrow(/accessor-backed/);
+    expect(getterCalls).toBe(0);
+  });
+
   it("persists instructed settlements and distinguishes retries from conflicting IDs", async () => {
     const store = createMongoSettlementStore({ collection: fakeCollection() });
     expect((await store.create(instructed)).status).toBe("created");
