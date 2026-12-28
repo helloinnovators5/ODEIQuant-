@@ -165,7 +165,7 @@ test("replica-set worker leases serialize owners, renew and reject stale fencing
   assert.equal((await store.renew({ lease: winner.lease, nowMs: 10_202 })).status, "lease_lost");
   assert.equal((await store.release({ lease: winner.lease, nowMs: 10_203 })).status, "lease_lost");
 
-  const expiryKey = leaseKey + ":expiry";
+  const expiryKey = `${leaseKey}:expiry`;
   const expiring = await store.acquire({ leaseKey: expiryKey, ownerId: "worker-expired", nowMs: 20_000 });
   const takeover = await store.acquire({ leaseKey: expiryKey, ownerId: "worker-successor", nowMs: 21_001 });
   assert.equal(takeover.status, "acquired");
