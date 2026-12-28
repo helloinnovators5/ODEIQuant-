@@ -107,7 +107,9 @@ async function processBatch() {
       else notClaimed += 1;
     } catch {
       failed += 1;
-      process.stderr.write("MAC Vercel sync request failed safely; it will be reconsidered on a later poll.\n");
+      process.stderr.write(
+        "MAC Vercel sync request failed safely; it will be reconsidered on a later poll.\n",
+      );
     }
   }
   if (requestIds.length > 0) {
