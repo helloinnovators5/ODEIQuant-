@@ -83,7 +83,10 @@ export function evaluateWalkForwardBacktest(input = {}) {
     "spreadBps",
     "slippageBps",
   ]);
-  if (typeof options.strategyId !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._:-]{2,127}$/.test(options.strategyId)) {
+  if (
+    typeof options.strategyId !== "string" ||
+    !/^[A-Za-z0-9][A-Za-z0-9._:-]{2,127}$/.test(options.strategyId)
+  ) {
     throw new TypeError("strategyId is invalid.");
   }
   if (
@@ -225,8 +228,12 @@ export function evaluateWalkForwardBacktest(input = {}) {
   const drawdownWithinLimit = folds.length >= 2 && maxDrawdown >= -MAXIMUM_DRAWDOWN;
 
   if (folds.length >= 2 && !beatsBuyAndHold) reasons.push("out_of_sample_did_not_beat_buy_and_hold");
-  if (folds.length >= 2 && !positiveNetReturn) reasons.push("out_of_sample_net_return_not_positive_after_costs");
-  if (folds.length >= 2 && !drawdownWithinLimit) reasons.push("out_of_sample_drawdown_exceeded_fifteen_percent");
+  if (folds.length >= 2 && !positiveNetReturn) {
+    reasons.push("out_of_sample_net_return_not_positive_after_costs");
+  }
+  if (folds.length >= 2 && !drawdownWithinLimit) {
+    reasons.push("out_of_sample_drawdown_exceeded_fifteen_percent");
+  }
 
   const eligibleForReview =
     minimumHistoryMet &&
