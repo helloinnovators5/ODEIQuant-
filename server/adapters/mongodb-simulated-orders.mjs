@@ -117,6 +117,10 @@ function validateOrder(order, { expectedVersion } = {}) {
       ) {
         throw new RangeError("Fill quantities and minor-unit prices must be positive safe integers.");
       }
+      const expectedNotionalMinor = fill.quantity * fill.priceMinor;
+      if (!Number.isSafeInteger(expectedNotionalMinor) || fill.notionalMinor !== expectedNotionalMinor) {
+        throw new RangeError("Fill notional must equal quantity multiplied by price in minor units.");
+      }
     }
   }
   return JSON.parse(JSON.stringify(normalized));
