@@ -1792,3 +1792,11 @@ This is still **partial OQ-15/OQ-18 capability**, not end-to-end account-wide ex
 - Notice Board remains **partially operational**, not fully accepted as a production-grade module.
 - Global catalogue remains **24 active OQ workstreams / 24 In Progress / 0 Not Started / 0 Verified Built**. These merges do not certify a complete module.
 - Authenticated production deployment at `https://odeiquant.vercel.app` remains unverified. Profitable autonomous trading remains unproven; live execution gates remain unchanged.
+
+## Simulation execution fill-recording checkpoint — 28 December 2026
+
+- **PR #547 merged** as `f90fe8524ba77f3694b7bfdb82904ea8e3ed119a`: MongoDB simulated-order persistence now exposes an optimistic-versioned, idempotent fill-recording operation. It validates fill quantity, price, notional and fee; accumulates partial fills; marks an order filled only when cumulative fill quantity reaches requested quantity; rejects overfills and conflicting event-ID reuse; and handles retries/version conflicts.
+- The operation is a **simulation persistence primitive**, not a complete execution/accounting lifecycle. Fill-to-position projection, cash and exposure updates, sell/close reservations, cancel/partial-fill race handling, account snapshots, journal/ledger reconciliation and broker sandbox/live execution remain separate acceptance work.
+- No broker calls, live-order activation or production execution permissions were changed by PR #547.
+- OQ execution workstreams remain **In Progress**, not Verified Built. Paper/simulation status does not establish profitable autonomous trading.
+- Authenticated production deployment at `https://odeiquant.vercel.app` remains unverified.
