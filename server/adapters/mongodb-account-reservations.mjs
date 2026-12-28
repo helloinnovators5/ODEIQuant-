@@ -430,7 +430,10 @@ export function createMongoAccountReservationStore({
         requireActive: nextStatus === "committed" && !expiredTransition,
       });
       if (validatedAccount.version !== expectedAccountVersion) {
-        return Object.freeze({ status: "account_version_conflict", accountVersion: validatedAccount.version });
+        return Object.freeze({
+          status: "account_version_conflict",
+          accountVersion: validatedAccount.version,
+        });
       }
       if (
         validatedAccount.reservedCashMinor < reservation.cashMinor ||
