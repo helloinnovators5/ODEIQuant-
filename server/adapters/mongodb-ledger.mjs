@@ -210,11 +210,12 @@ export function createMongoLedgerStore({ collection } = {}) {
         entryId: entry.reversesEntryId,
       });
       if (!original) throw new Error("The original journal entry is missing for a stored reversal.");
-      validateReversal(entry, readStoredLedgerRecord(original, {
+      const originalEntry = readStoredLedgerRecord(original, {
         tenantId: scope.tenantId,
         workspaceId: scope.workspaceId,
         entryId: entry.reversesEntryId,
-      }));
+      });
+      validateReversal(entry, originalEntry);
     }
     return entry;
   }
@@ -239,21 +240,10 @@ export function createMongoLedgerStore({ collection } = {}) {
         reversesEntryId: entry.reversesEntryId,
       });
       if (priorReversal) {
+        const priorEntry = readStoredLedgerRecord(priorReversal, scope);
         return Object.freeze({
-          status:
-            JSON.stringify(
-              readStoredLedgerRecord(priorReversal, {
-                tenantId: scope.tenantId,
-                workspaceId: scope.workspaceId,
-              }),
-            ) === JSON.stringify(entry)
-              ? "replay"
-              : "conflict",
-          entry: readStoredLedgerRecord(priorReversal, {
-            tenantId: scope.tenantId,
-            workspaceId: scope.workspaceId,
-            entryId: priorReversal.entryId,
-          }),
+          status: JSON.stringify(priorEntry) === JSON.stringify(entry) ? "replay" : "conflict",
+          entry: priorEntry,
         });
       }
     }
@@ -284,20 +274,10 @@ export function createMongoLedgerStore({ collection } = {}) {
             })
           : null);
       if (!existing) throw new Error("Duplicate ledger entry winner could not be read.");
+      const existingEntry = readStoredLedgerRecord(existing, scope);
       return Object.freeze({
-        status:
-          JSON.stringify(
-            readStoredLedgerRecord(existing, {
-              tenantId: scope.tenantId,
-              workspaceId: scope.workspaceId,
-                }),
-          ) === JSON.stringify(entry)
-            ? "replay"
-            : "conflict",
-        entry: readStoredLedgerRecord(existing, {
-          tenantId: scope.tenantId,
-          workspaceId: scope.workspaceId,
-        }),
+        status: JSON.stringify(existingEntry) === JSON.stringify(entry) ? "replay" : "conflict",
+        entry: existingEntry,
       });
     }
   }
