@@ -27,7 +27,12 @@ const LEG_FIELDS = new Set([
 ]);
 
 function assertPlainDataRecord(value, label, allowedFields) {
-  if (!value || typeof value !== "object" || Array.isArray(value) || Object.getPrototypeOf(value) !== Object.prototype) {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    Object.getPrototypeOf(value) !== Object.prototype
+  ) {
     throw new TypeError(`${label} must be a plain data object.`);
   }
   for (const key of Reflect.ownKeys(value)) {
@@ -56,7 +61,7 @@ function assertDenseLegArray(legs) {
       (key) =>
         key !== "length" &&
         (typeof key !== "string" ||
-          !/^(0|[1-9]\\d*)$/.test(key) ||
+          !/^(0|[1-9]\d*)$/.test(key) ||
           Number(key) >= legs.length ||
           !Object.hasOwn(descriptors[key], "value") ||
           !descriptors[key].enumerable),
