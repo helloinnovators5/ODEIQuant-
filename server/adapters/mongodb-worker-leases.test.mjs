@@ -67,17 +67,19 @@ describe("MongoDB distributed worker leases", () => {
     const store = createMongoWorkerLeaseStore({ collection: db });
     const first = await store.acquire({ leaseKey, ownerId: "worker-a", nowMs: 10_000 });
     expect(first).toMatchObject({ status: "acquired", lease: { ownerId: "worker-a", fence: 1 } });
-    await expect(
-      store.acquire({ leaseKey, ownerId: "worker-b", nowMs: 10_001 }),
-    ).resolves.toEqual({ status: "busy", lease: null });
+    await expect(store.acquire({ leaseKey, ownerId: "worker-b", nowMs: 10_001 })).resolves.toEqual({
+      status: "busy",
+      lease: null,
+    });
     const renewed = await store.renew({ lease: first.lease, nowMs: 20_000 });
     expect(renewed).toMatchObject({ status: "renewed", lease: first.lease });
     await expect(store.release({ lease: first.lease, nowMs: 20_001 })).resolves.toEqual({
       status: "released",
     });
-    await expect(
-      store.acquire({ leaseKey, ownerId: "worker-b", nowMs: 20_002 }),
-    ).resolves.toMatchObject({ status: "acquired", lease: { ownerId: "worker-b", fence: 2 } });
+    await expect(store.acquire({ leaseKey, ownerId: "worker-b", nowMs: 20_002 })).resolves.toMatchObject({
+      status: "acquired",
+      lease: { ownerId: "worker-b", fence: 2 },
+    });
   });
 
   it("rejects stale fencing tokens after an expired lease is taken over", async () => {
@@ -108,7 +110,9 @@ describe("MongoDB distributed worker leases", () => {
     });
     await expect(store.acquire(unsafe)).rejects.toThrow(/accessor/);
     await expect(store.acquire({ leaseKey, ownerId: "worker-a", leaseMs: 999 })).rejects.toThrow(/leaseMs/);
-    await expect(store.acquire({ leaseKey, ownerId: "worker-a", nowMs: Number.NaN })).rejects.toThrow(/timestamp/);
+    await expect(store.acquire({ leaseKey, ownerId: "worker-a", nowMs: Number.NaN })).rejects.toThrow(
+      /timestamp/,
+    );
     expect(getterCalled).toBe(false);
   });
 });
