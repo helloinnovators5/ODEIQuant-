@@ -4,9 +4,11 @@ import {
   createNotice,
   publishNotice,
   getNoticeFeed,
+  getNoticeDrafts,
   getNoticeNotifications,
   markNoticeNotificationRead,
   type NoticeFeedItem,
+  type NoticeDraftItem,
   type NoticeNotificationItem,
 } from "../lib/adminApi";
 
@@ -19,6 +21,7 @@ function formatNoticeDate(value: string | null): string {
 /** Authenticated workspace Notice Board with permission-gated authoring and durable receipts. */
 export function NoticeBoard({ canManageNotices = false }: { canManageNotices?: boolean }) {
   const [feed, setFeed] = useState<NoticeFeedItem[]>([]);
+  const [drafts, setDrafts] = useState<NoticeDraftItem[]>([]);
   const [notifications, setNotifications] = useState<NoticeNotificationItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -38,12 +41,21 @@ export function NoticeBoard({ canManageNotices = false }: { canManageNotices?: b
     setLoading(true);
     setError("");
     try {
-      const [feedResult, inboxResult] = await Promise.all([getNoticeFeed(), getNoticeNotifications()]);
-      if (!Array.isArray(feedResult.items) || !Array.isArray(inboxResult.items)) {
+      const [feedResult, inboxResult, draftResult] = await Promise.all([
+        getNoticeFeed(),
+        getNoticeNotifications(),
+        canManageNotices ? getNoticeDrafts() : Promise.resolve({ items: [] as NoticeDraftItem[] }),
+      ]);
+      if (
+        !Array.isArray(feedResult.items) ||
+        !Array.isArray(inboxResult.items) ||
+        !Array.isArray(draftResult.items)
+      ) {
         throw new Error("The Notice Board returned an invalid response.");
       }
       setFeed(feedResult.items);
       setNotifications(inboxResult.items);
+      setDrafts(draftResult.items);
     } catch {
       setError(
         "The authenticated Notice Board could not be loaded. Sign in and select an active workspace, then retry.",
@@ -51,7 +63,7 @@ export function NoticeBoard({ canManageNotices = false }: { canManageNotices?: b
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [canManageNotices]);
 
   useEffect(() => {
     void refresh();
@@ -217,6 +229,39 @@ export function NoticeBoard({ canManageNotices = false }: { canManageNotices?: b
               {publishing ? "Publishing…" : "Create and publish"}
             </button>
           </form>
+        </section>
+      )}
+
+      {canManageNotices && (
+        <section className="panel notice-drafts-panel" aria-labelledby="notice-drafts-heading">
+          <div className="panel-heading">
+            <div>
+              <h2 id="notice-drafts-heading">Drafts and scheduled notices</h2>
+              <p>Unpublished workspace notices visible only to notice managers.</p>
+            </div>
+            <span className="subtle-tag">{drafts.length} drafts</span>
+          </div>
+          {drafts.length === 0 ? (
+            <div className="empty-state compact">
+              <strong>No drafts or scheduled notices</strong>
+              <p>Saved drafts and future announcements will appear here.</p>
+            </div>
+          ) : (
+            <ul className="notice-inbox-list">
+              {drafts.map((item) => (
+                <li key={item.id}>
+                  <div className="notice-inbox-meta">
+                    <span className="subtle-tag">{item.category}</span>
+                    <span className="subtle-tag">{item.status}</span>
+                    <time dateTime={item.updatedAt}>Updated {formatNoticeDate(item.updatedAt)}</time>
+                  </div>
+                  <strong>{item.title}</strong>
+                  {item.summary && <p>{item.summary}</p>}
+                  {item.publishAt && <small>Scheduled for {formatNoticeDate(item.publishAt)}</small>}
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
       )}
 
