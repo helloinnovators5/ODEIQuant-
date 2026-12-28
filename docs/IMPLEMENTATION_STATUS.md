@@ -1,3 +1,14 @@
+## Latest verified checkpoint — 28 December 2026
+
+- **PR #601 merged** as `0643b6b3e4ef48711139f89d4c8391760b334353`: OQ-15 MongoDB replica-set integration coverage for concurrent duplicate fill submissions, idempotent replay, cumulative partial-fill completion, optimistic-version conflict handling and tenant isolation. The test is conditional on `MONGODB_REPLICA_SET_TEST_URI`; CI passed, but the absence of that configured secret in a run means the real replica-set case may be skipped. This is verification coverage for the existing simulation-only order aggregate, not proof of atomic portfolio/ledger/broker reconciliation.
+- **PR #602 merged** as `6cd61034ca7bc27a7aa7c3de5d4181b8cf834194`: documentation checkpoint across implementation status and OQ-11–OQ-16 trading/execution scope.
+- **PR #600 remains merged**: OQ-16 broker-gateway input and approval-boundary hardening; no concrete certified broker adapter or live execution.
+- **OQ-15/OQ-16 remain partially operational.** Live broker submission, durable cross-system fill/position/ledger reconciliation, recovery from ambiguous provider outcomes, and independent broker certification remain outstanding.
+- **Global acceptance:** 24 OQ modules in progress; 0 verified fully built. Passing CI and merging focused capabilities do not satisfy full module acceptance or establish profitability.
+- **Deployment:** Vercel linking and authenticated production deployment remain unverified. Intended URL: `https://odeiquant.vercel.app`.
+
+---
+
 # Latest parallel engineering checkpoint — 28 December 2026 (OQ-15/OQ-16 continuation)
 
 This checkpoint supersedes older PR/deployment snapshots below. The historical implementation log is retained for traceability.
