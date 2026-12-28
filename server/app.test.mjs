@@ -83,10 +83,9 @@ describe("administrative HTTP foundation", () => {
       };
     });
     await start({ developerApiKeyService: { authorizeAndConsume } });
-    const response = await fetch(
-      `${baseUrl}/v1/developer/workbench/OQ-22?requiredScope=read%3Amarket`,
-      { headers: { Authorization: "Bearer odq_sandbox_abc123def456.secret" } },
-    );
+    const response = await fetch(`${baseUrl}/v1/developer/workbench/OQ-22?requiredScope=read%3Amarket`, {
+      headers: { Authorization: "Bearer odq_sandbox_abc123def456.secret" },
+    });
     expect(response.status).toBe(200);
     expect(response.headers.get("x-ratelimit-limit")).toBe("120");
     expect(response.headers.get("x-ratelimit-remaining")).toBe("119");
