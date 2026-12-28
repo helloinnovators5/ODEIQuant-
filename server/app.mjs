@@ -835,9 +835,6 @@ export function createAdminServer({
       const apiVersion = checkApiVersion({
         ...(typeof requestedApiVersion === "string" ? { requested: requestedApiVersion } : {}),
       });
-      const apiVersionHeaders = {
-        "X-ODEI-API-Version": apiVersion.latest,
-      };
       if (!apiVersion.supported) {
         sendJson(
           response,
@@ -852,12 +849,14 @@ export function createAdminServer({
           requestId,
           {
             ...corsHeaders,
-            ...apiVersionHeaders,
             "X-ODEI-Supported-API-Versions": apiVersion.supportedVersions.join(", "),
           },
         );
         return;
       }
+      const apiVersionHeaders = {
+        "X-ODEI-API-Version": apiVersion.requested,
+      };
       const authorizationHeader = request.headers.authorization;
       const bearer =
         typeof authorizationHeader === "string" ? /^Bearer ([^\s]+)$/i.exec(authorizationHeader) : null;
@@ -867,7 +866,7 @@ export function createAdminServer({
           401,
           { error: { code: "API_KEY_REQUIRED", message: "A valid Developer API bearer key is required." } },
           requestId,
-          corsHeaders,
+          { ...corsHeaders, ...apiVersionHeaders },
         );
         return;
       }
@@ -909,6 +908,7 @@ export function createAdminServer({
         const headers = {
           ...corsHeaders,
           ...quotaHeaders,
+          ...apiVersionHeaders,
           ...(status === 429 && authorization?.quota?.retryAfterMs > 0
             ? { "Retry-After": String(Math.ceil(authorization.quota.retryAfterMs / 1000)) }
             : {}),
@@ -967,6 +967,7 @@ export function createAdminServer({
         sendJson(response, 404, { error: { code: "NOT_FOUND", message: "Resource not found." } }, requestId, {
           ...corsHeaders,
           ...quotaHeaders,
+          ...apiVersionHeaders,
         });
         return;
       }
