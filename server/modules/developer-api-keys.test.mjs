@@ -183,7 +183,9 @@ describe("developer API key lifecycle", () => {
       actorId: "admin-1",
     });
 
-    await expect(service.authorize({ token: issued.secret, requiredScope: "notices:read" })).resolves.toMatchObject({
+    await expect(
+      service.authorize({ token: issued.secret, requiredScope: "notices:read" }),
+    ).resolves.toMatchObject({
       allowed: true,
       tenantId: "tenant-a",
       workspaceId: "workspace-a",
