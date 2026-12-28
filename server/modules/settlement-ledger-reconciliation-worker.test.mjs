@@ -56,7 +56,10 @@ describe("settlement ledger reconciliation worker", () => {
   });
 
   it("clears the active guard after failure so a later poll can retry", async () => {
-    const reconcile = vi.fn().mockRejectedValueOnce(new Error("ledger unavailable")).mockResolvedValue([]);
+    const reconcile = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("ledger unavailable"))
+      .mockResolvedValue([]);
     const worker = createSettlementLedgerReconciliationWorker(reconcile, { resolveAccounts });
     await expect(worker.runOnce(scope)).rejects.toThrow("ledger unavailable");
     await expect(worker.runOnce(scope)).resolves.toEqual({
@@ -86,7 +89,9 @@ describe("settlement ledger reconciliation worker", () => {
         return 10;
       },
     });
-    expect(() => createSettlementLedgerReconciliationWorker(vi.fn(), unsafeOptions)).toThrow(/accessor/);
+    expect(() =>
+      createSettlementLedgerReconciliationWorker(vi.fn(), unsafeOptions),
+    ).toThrow(/accessor/);
     expect(getterCalled).toBe(false);
   });
 
@@ -127,10 +132,13 @@ describe("settlement ledger reconciliation worker", () => {
     await expect(accessorWorker.runOnce(scope)).rejects.toThrow(/accessor/);
 
     const oversizedWorker = createSettlementLedgerReconciliationWorker(
-      vi.fn().mockResolvedValue([{ status: "not_found", settlementId }]),
+      vi.fn().mockResolvedValue([
+        { status: "not_found", settlementId },
+        { status: "not_found", settlementId },
+      ]),
       { resolveAccounts, limit: 1 },
     );
-    await expect(oversizedWorker.runOnce(scope)).resolves.toMatchObject({ processedCount: 1 });
+    await expect(oversizedWorker.runOnce(scope)).rejects.toThrow(/oversized batch/);
   });
 
   it("validates dependencies, limits and result identity", async () => {
