@@ -433,9 +433,9 @@ describe("MongoDB account-wide OQ-15/OQ-18 entry reservations", () => {
       },
     });
     expiry.accountsCollection.findOne.mockResolvedValueOnce(unsafeAccount);
-    await expect(
-      expiry.store.expireDue({ now: new Date("2026-12-25T10:06:00.000Z") }),
-    ).rejects.toThrow(/symbols or accessors/);
+    await expect(expiry.store.expireDue({ now: new Date("2026-12-25T10:06:00.000Z") })).rejects.toThrow(
+      /symbols or accessors/,
+    );
     expect(getterCalled).toBe(false);
     expect(expiry.account.reservedCashMinor).toBe(20_100);
   });
