@@ -120,6 +120,30 @@ function mockPool({
 }
 
 describe("PostgreSQL Notice Board persistence", () => {
+  it("lists only tenant/workspace-scoped draft and scheduled notices for an active administrator", async () => {
+    const draft = noticeRow({ status: "draft", publish_at: null });
+    const mock = mockPool({ selectedNotice: draft });
+    const store = createPostgresNoticeBoardStore(mock.pool);
+    const result = await store.listDrafts({ tenantId, workspaceId, actorId: adminId, limit: 25 });
+
+    expect(result).toHaveLength(1);
+    expect(result[0]).toMatchObject({ id: noticeId, status: "draft", tenantId, workspaceId });
+    const query = mock.calls.find((call) => call.sql.includes("status IN ('draft', 'scheduled')"));
+    expect(query.values).toEqual([tenantId, workspaceId, 25]);
+    expect(query.sql).toContain("ORDER BY updated_at DESC, id DESC");
+    expect(mock.calls.at(-1).sql).toBe("COMMIT");
+    expect(mock.wasReleased()).toBe(true);
+  });
+
+  it("rejects invalid draft-list limits before opening a database connection", async () => {
+    const mock = mockPool();
+    const store = createPostgresNoticeBoardStore(mock.pool);
+    await expect(store.listDrafts({ tenantId, workspaceId, actorId: adminId, limit: 101 })).rejects.toThrow(
+      /limit must be an integer/,
+    );
+    expect(mock.calls).toHaveLength(0);
+  });
+
   it("persists a tenant/workspace-scoped draft and audit event in one transaction", async () => {
     const mock = mockPool();
     const store = createPostgresNoticeBoardStore(mock.pool);
