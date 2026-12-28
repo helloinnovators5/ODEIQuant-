@@ -116,7 +116,7 @@ describe("administrative HTTP foundation", () => {
       },
     });
     expect(supported.status).toBe(200);
-    expect(supported.headers.get("x-odei-api-version")).toBe("2026-07-01");
+    expect(supported.headers.get("x-odei-api-version")).toBe("2026-01-01");
     const unsupported = await fetch(`${baseUrl}/v1/developer/workbench/OQ-22`, {
       headers: {
         Authorization: "Bearer odq_sandbox_abc123def456.secret",
