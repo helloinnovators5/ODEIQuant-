@@ -1668,7 +1668,7 @@ This is still **partial OQ-15/OQ-18 capability**, not end-to-end account-wide ex
 
 ### Active Developer API endpoint PR — not yet accepted
 
-- **PR #509** — public read-only Developer Workbench API at `/v1/developer/workbench/:moduleId`, protected by bearer API keys, stored credential-bound tenant/workspace identity and durable quota consumption. Latest observed exact head: `35df84b9f50a439c47c7876092f4f0fe1fdaa71c`. At the latest poll Vite CI, Browser E2E, PostgreSQL migration tests and CodeQL were still running. The endpoint requires `workbench:read` in the configured allowed scopes and all three quota settings above. Do not treat it as merged until exact-head checks pass.
+- **PR #509 merged** as `b0fffcd636b3cf2d08de065fa8484cd8ceb77a02` from exact head `35df84b9f50a439c47c7876092f4f0fe1fdaa71c`; Vite CI, Browser E2E, PostgreSQL migration tests and CodeQL all passed. It adds a public read-only Developer Workbench API at `/v1/developer/workbench/:moduleId`, protected by bearer API keys, credential-bound tenant/workspace identity and durable quota consumption. It requires `workbench:read` in the configured allowed scopes and all three quota settings above.
 
 ### Remaining Developer Platform acceptance
 
