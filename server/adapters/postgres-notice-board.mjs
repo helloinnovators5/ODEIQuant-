@@ -296,6 +296,65 @@ export function createPostgresNoticeBoardStore(pool) {
       }
     },
 
+
+    async updateDraft({ noticeId, tenantId, workspaceId, actorId, expectedUpdatedAt, input } = {}) {
+      const id = requiredUuid(noticeId, "noticeId");
+      const actor = requiredUuid(actorId, "actorId");
+      const tenant = requiredScope(tenantId, "tenantId");
+      const workspace = requiredScope(workspaceId, "workspaceId");
+      if (typeof expectedUpdatedAt !== "string" || !Number.isFinite(Date.parse(expectedUpdatedAt))) {
+        throw new TypeError("expectedUpdatedAt must be a valid ISO date string.");
+      }
+      const draft = createNoticeDraft({
+        ...input,
+        tenantId: tenant,
+        workspaceId: workspace,
+        createdBy: actor,
+      });
+      let client;
+      let open = false;
+      try {
+        client = await pool.connect();
+        await client.query("BEGIN");
+        open = true;
+        await requireActiveAdmin(client, actor);
+        const result = await client.query(
+          `UPDATE control_plane.notices
+              SET title = $4, body = $5, summary = $6, category = $7, audience = $8::jsonb,
+                  publish_at = $9, expires_at = $10, pinned = $11,
+                  requires_acknowledgement = $12, status = $13, updated_at = clock_timestamp()
+            WHERE id = $1 AND tenant_id = $2 AND workspace_id = $3
+              AND status IN ('draft', 'scheduled') AND updated_at = $14::timestamptz
+            RETURNING id, tenant_id, workspace_id, title, body, summary, category, audience,
+                      publish_at, expires_at, pinned, requires_acknowledgement, status,
+                      created_by, created_at, updated_at`,
+          [
+            id, tenant, workspace, draft.title, draft.body, draft.summary, draft.category,
+            JSON.stringify(draft.audience), draft.publishAt, draft.expiresAt, draft.pinned,
+            draft.requiresAcknowledgement, draft.status, expectedUpdatedAt,
+          ],
+        );
+        const row = result.rows[0];
+        if (!row) {
+          await client.query("COMMIT");
+          open = false;
+          return Object.freeze({ updated: false });
+        }
+        await insertPostgresAuditEvent(
+          client,
+          auditEvent({ actorId: actor, action: "notice.draft.updated", noticeId: id, tenantId: tenant, workspaceId: workspace }),
+        );
+        await client.query("COMMIT");
+        open = false;
+        return Object.freeze({ updated: true, notice: toNotice(row) });
+      } catch {
+        await rollbackQuietly(client, open);
+        throw new Error("Notice draft could not be updated.");
+      } finally {
+        client?.release();
+      }
+    },
+
     async publish({ noticeId, tenantId, workspaceId, actorId } = {}) {
       const id = requiredUuid(noticeId, "noticeId");
       const actor = requiredUuid(actorId, "actorId");
