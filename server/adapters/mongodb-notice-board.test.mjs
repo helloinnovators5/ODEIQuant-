@@ -10,13 +10,21 @@ function harness(seed = []) {
       return { acknowledged: true, insertedId: document.noticeId };
     }),
     find: vi.fn((filter) => ({
-      sort() { return this; },
-      limit(count) { this.count = count; return this; },
+      sort() {
+        return this;
+      },
+      limit(count) {
+        this.count = count;
+        return this;
+      },
       async toArray() {
         return [...records.values()]
-          .filter((item) => item.tenantId === filter.tenantId &&
-            item.workspaceId === filter.workspaceId &&
-            filter.status.$in.includes(item.status))
+          .filter(
+            (item) =>
+              item.tenantId === filter.tenantId &&
+              item.workspaceId === filter.workspaceId &&
+              filter.status.$in.includes(item.status),
+          )
           .sort((a, b) => b.updatedAt - a.updatedAt || b.noticeId.localeCompare(a.noticeId))
           .slice(0, this.count);
       },
@@ -65,8 +73,11 @@ describe("MongoDB-native Notice Board store", () => {
   it("creates a scoped draft and appends its audit event in the same transaction", async () => {
     const h = harness();
     const result = await h.store.create({
-      tenantId, workspaceId, createdBy: actorId,
-      title: "Operations update", body: "A durable notice.",
+      tenantId,
+      workspaceId,
+      createdBy: actorId,
+      title: "Operations update",
+      body: "A durable notice.",
     });
     expect(result).toMatchObject({ tenantId, workspaceId, title: "Operations update", status: "draft" });
     expect(h.notices.insertOne).toHaveBeenCalledOnce();
@@ -81,9 +92,15 @@ describe("MongoDB-native Notice Board store", () => {
   it("requires active admin authorization before persisting a draft", async () => {
     const h = harness();
     h.authorizeAdmin.mockResolvedValue(false);
-    await expect(h.store.create({
-      tenantId, workspaceId, createdBy: actorId, title: "Blocked", body: "No write.",
-    })).rejects.toThrow(/transaction failed/);
+    await expect(
+      h.store.create({
+        tenantId,
+        workspaceId,
+        createdBy: actorId,
+        title: "Blocked",
+        body: "No write.",
+      }),
+    ).rejects.toThrow(/transaction failed/);
     expect(h.notices.insertOne).not.toHaveBeenCalled();
     expect(h.auditWriter.appendInTransaction).not.toHaveBeenCalled();
   });
@@ -93,24 +110,49 @@ describe("MongoDB-native Notice Board store", () => {
     const result = await h.store.listDrafts({ tenantId, workspaceId, actorId, limit: 10 });
     expect(result).toEqual([]);
     expect(h.authorizeAdmin).toHaveBeenCalledWith({
-      actorId, tenantId, workspaceId, session: h.session,
+      actorId,
+      tenantId,
+      workspaceId,
+      session: h.session,
     });
-    expect(h.notices.find).toHaveBeenCalledWith({
-      tenantId, workspaceId, status: { $in: ["draft", "scheduled"] },
-    }, { session: h.session });
+    expect(h.notices.find).toHaveBeenCalledWith(
+      {
+        tenantId,
+        workspaceId,
+        status: { $in: ["draft", "scheduled"] },
+      },
+      { session: h.session },
+    );
   });
 
   it("updates a draft with tenant scope and expected timestamp, auditing only a successful update", async () => {
     const h = harness();
     const createdAt = new Date("2026-12-28T00:00:00.000Z");
     h.records.set(noticeId, {
-      noticeId, tenantId, workspaceId, title: "Before", body: "Before",
-      summary: "", category: "general", audience: { type: "all", ids: [] },
-      publishAt: null, expiresAt: null, pinned: false, requiresAcknowledgement: false,
-      status: "draft", createdBy: actorId, createdAt, updatedAt: createdAt, version: 1,
+      noticeId,
+      tenantId,
+      workspaceId,
+      title: "Before",
+      body: "Before",
+      summary: "",
+      category: "general",
+      audience: { type: "all", ids: [] },
+      publishAt: null,
+      expiresAt: null,
+      pinned: false,
+      requiresAcknowledgement: false,
+      status: "draft",
+      createdBy: actorId,
+      createdAt,
+      updatedAt: createdAt,
+      version: 1,
     });
     const result = await h.store.updateDraft({
-      noticeId, tenantId, workspaceId, actorId, expectedUpdatedAt: createdAt,
+      noticeId,
+      tenantId,
+      workspaceId,
+      actorId,
+      expectedUpdatedAt: createdAt,
       input: { title: "After", body: "Updated body" },
     });
     expect(result.updated).toBe(true);
@@ -120,14 +162,21 @@ describe("MongoDB-native Notice Board store", () => {
       session: h.session,
     });
     expect(h.notices.updateOne.mock.calls[0][0]).toMatchObject({
-      noticeId, tenantId, workspaceId, status: { $in: ["draft", "scheduled"] }, updatedAt: createdAt,
+      noticeId,
+      tenantId,
+      workspaceId,
+      status: { $in: ["draft", "scheduled"] },
+      updatedAt: createdAt,
     });
   });
 
   it("returns an optimistic conflict for stale edits without an audit write", async () => {
     const h = harness();
     const result = await h.store.updateDraft({
-      noticeId, tenantId, workspaceId, actorId,
+      noticeId,
+      tenantId,
+      workspaceId,
+      actorId,
       expectedUpdatedAt: "2026-12-28T00:00:00.000Z",
       input: { title: "After", body: "Updated body" },
     });
@@ -137,11 +186,16 @@ describe("MongoDB-native Notice Board store", () => {
 
   it("rejects malformed optimistic timestamps before opening a transaction", async () => {
     const h = harness();
-    await expect(h.store.updateDraft({
-      noticeId, tenantId, workspaceId, actorId,
-      expectedUpdatedAt: "not-a-date",
-      input: { title: "After", body: "Updated body" },
-    })).rejects.toThrow(/expectedUpdatedAt/);
+    await expect(
+      h.store.updateDraft({
+        noticeId,
+        tenantId,
+        workspaceId,
+        actorId,
+        expectedUpdatedAt: "not-a-date",
+        input: { title: "After", body: "Updated body" },
+      }),
+    ).rejects.toThrow(/expectedUpdatedAt/);
     expect(h.client.startSession).not.toHaveBeenCalled();
   });
 
