@@ -146,7 +146,11 @@ describe("MongoDB immutable portfolio snapshots", () => {
     await expect(store.get(ids)).rejects.toThrow(/accessors/);
     expect(getterCalls).toBe(0);
 
-    const mismatched = { ...record, snapshot: { ...snapshot }, portfolioId: "00000000-0000-4000-8000-000000000199" };
+    const mismatched = {
+      ...record,
+      snapshot: { ...snapshot },
+      portfolioId: "00000000-0000-4000-8000-000000000199",
+    };
     collection.records.set(key, mismatched);
     await expect(store.get(ids)).rejects.toThrow(/scope or identity/);
   });
