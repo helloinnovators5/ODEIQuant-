@@ -92,34 +92,42 @@ describe("OQ-13 durable walk-forward experiment recording", () => {
   it("rejects unfrozen data and missing code/configuration provenance", async () => {
     const unfrozen = input();
     unfrozen.provenance.datasetFrozen = false;
-    await expect(evaluateAndRecordWalkForwardBacktest({
-      ...unfrozen,
-      researchExperimentStore: store(),
-    })).rejects.toThrow(/frozen/);
+    await expect(
+      evaluateAndRecordWalkForwardBacktest({
+        ...unfrozen,
+        researchExperimentStore: store(),
+      }),
+    ).rejects.toThrow(/frozen/);
 
     const missingCode = input();
     delete missingCode.provenance.codeFingerprint;
-    await expect(evaluateAndRecordWalkForwardBacktest({
-      ...missingCode,
-      researchExperimentStore: store(),
-    })).rejects.toThrow(/codeFingerprint/);
+    await expect(
+      evaluateAndRecordWalkForwardBacktest({
+        ...missingCode,
+        researchExperimentStore: store(),
+      }),
+    ).rejects.toThrow(/codeFingerprint/);
 
     const missingConfig = input();
     delete missingConfig.provenance.configurationFingerprint;
-    await expect(evaluateAndRecordWalkForwardBacktest({
-      ...missingConfig,
-      researchExperimentStore: store(),
-    })).rejects.toThrow(/configurationFingerprint/);
+    await expect(
+      evaluateAndRecordWalkForwardBacktest({
+        ...missingConfig,
+        researchExperimentStore: store(),
+      }),
+    ).rejects.toThrow(/configurationFingerprint/);
   });
 
   it("rejects accessor-backed provenance without invoking the getter", async () => {
     const request = input();
     const getter = vi.fn(() => "tenant-a");
     Object.defineProperty(request.provenance, "tenantId", { enumerable: true, get: getter });
-    await expect(evaluateAndRecordWalkForwardBacktest({
-      ...request,
-      researchExperimentStore: store(),
-    })).rejects.toThrow(/data properties/);
+    await expect(
+      evaluateAndRecordWalkForwardBacktest({
+        ...request,
+        researchExperimentStore: store(),
+      }),
+    ).rejects.toThrow(/data properties/);
     expect(getter).not.toHaveBeenCalled();
   });
 
