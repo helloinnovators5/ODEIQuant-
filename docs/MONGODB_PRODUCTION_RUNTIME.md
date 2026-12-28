@@ -35,3 +35,6 @@ The test creates a uniquely named database and drops it during teardown. Use a d
 The scenario races two distinct entry intents against a one-position account capacity and asserts that only one reservation is committed, verifies same-intent replay, then advances the clock to exercise expiry recovery and release of reserved cash, exposure and position capacity.
 
 This entrypoint composition does not migrate PostgreSQL control-plane data, prove a live MongoDB connection, or certify trading execution or production readiness.
+## Continuous integration acceptance
+
+The repository's `.github/workflows/mongodb-replica-set-ci.yml` provisions an isolated MongoDB 7 single-node replica set for pull requests and main-branch changes to MongoDB adapters. It initializes and waits for a writable primary, then runs `npm run test:mongodb-replica-set` with a disposable test database. This exercises real multi-document transaction semantics, concurrent account-capacity reservations, idempotent replay and expiry recovery. The workflow is not production-cluster failover evidence; multi-node failover, backup/restore, monitoring and operational runbooks remain separate acceptance gates.
