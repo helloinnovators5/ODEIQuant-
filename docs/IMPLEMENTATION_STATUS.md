@@ -1,3 +1,17 @@
+> **Parallel engineering checkpoint — 28 December 2026 (continuation):**
+>
+> - **PR #539 merged** as `61d04bc51eafe95bd2b0961c1af93b30be549506`: global implementation-status reconciliation.
+> - **PR #540 merged** as `7a34630483feae6bb26762a698031dcbd0613610`: WordPress plugin outbound API-origin validation requires HTTPS and an explicit normalized host allowlist, rejects unsafe URL components and constrains endpoint paths. WordPress OAuth/site linking remains outstanding.
+> - **PR #541 merged** as `280d94fcd09b153307807588a49d15f1bbeb2de4`: Developer API key issuance/rotation rejects unsafe expiry coercion and accepts only Date, string or numeric expiry inputs.
+> - **PR #563 merged** as `9218c4a8f47231906cdd94fa873c220351582ebf`: Vite development dependency updated from 8.4.5 to 8.4.6; exact-head Vite CI, Browser E2E, migration tests and CodeQL passed.
+> - **PR #588 merged** as `b9487a53875d6c183e6cb666092b89045e32a56a`: MongoDB settlement persistence now rejects discontinuous/illegal transition histories, no-op transitions, action/event mismatches and aggregate/event final-state disagreement. Exact-head Vite CI, Browser E2E, PostgreSQL migration, MongoDB replica-set integration and CodeQL passed.
+> - **PR #562 remains blocked for changes:** MongoDB 8/BSON 8 require Node.js >=22.24.0, while the repository engine declaration permits Node.js >=22.12.0 and Node 20. The compatibility contract must be reconciled and tested before adoption.
+> - **PR #542 documentation branch is stale/conflicted** after intervening status-file updates; its verified WordPress, Developer Platform, Notice Board, WooCommerce and Telegram status details are retained in the current register below and will be reconciled against the latest implementation evidence rather than force-merging a stale snapshot.
+> - **Global OQ acceptance remains 24 modules In Progress / 0 Verified Built.** Focused merges and green CI do not certify complete modules, provider operations, profitability or live execution.
+> - **Deployment remains unverified:** canonical target is `https://odeiquant.vercel.app`; no authenticated production lifecycle is claimed.
+>
+> ---
+>
 > **MongoDB-native engineering checkpoint — 28 December 2026:**
 >
 > - **PR #568 merged**: simulated-order fill aggregates enforce safe requested quantity, allowed fill-event fields, cumulative fill bounds and state/fill-history consistency.
