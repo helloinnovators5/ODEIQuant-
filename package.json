@@ -24,7 +24,8 @@
     "worker:notice-board": "node scripts/notice-board-worker.mjs",
     "worker:account-reservation-expiry": "node scripts/account-reservation-expiry-worker.mjs",
     "test:mongodb-replica-set": "node --test server/adapters/mongodb-account-reservations.integration.mjs",
-    "worker:settlement-ledger-reconciliation": "node scripts/settlement-ledger-reconciliation-worker.mjs"
+    "worker:settlement-ledger-reconciliation": "node scripts/settlement-ledger-reconciliation-worker.mjs",
+    "worker:notice-board-lifecycle": "node scripts/notice-board-lifecycle-worker.mjs"
   },
   "dependencies": {
     "jose": "^6.3.1",
