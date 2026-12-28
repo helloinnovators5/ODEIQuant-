@@ -134,9 +134,9 @@ describe("PostgreSQL OQ-23 billing persistence", () => {
       currency: "USD",
       priceMinor: 12_000,
     });
-    expect(mock.calls.some((call) => call.sql.includes("INSERT INTO control_plane.billing_subscriptions"))).toBe(
-      true,
-    );
+    expect(
+      mock.calls.some((call) => call.sql.includes("INSERT INTO control_plane.billing_subscriptions")),
+    ).toBe(true);
     expect(mock.calls.some((call) => call.sql.includes("INSERT INTO control_plane.audit_events"))).toBe(true);
     expect(mock.calls.at(-1).sql).toBe("COMMIT");
     expect(mock.wasReleased()).toBe(true);
@@ -218,7 +218,9 @@ describe("PostgreSQL OQ-23 billing persistence", () => {
       taxMinor: 2_000,
       totalMinor: 12_000,
     });
-    expect(mock.calls.some((call) => call.sql.includes("INSERT INTO control_plane.billing_invoices"))).toBe(true);
+    expect(mock.calls.some((call) => call.sql.includes("INSERT INTO control_plane.billing_invoices"))).toBe(
+      true,
+    );
     expect(mock.calls.some((call) => call.sql.includes("INSERT INTO control_plane.audit_events"))).toBe(true);
     expect(mock.calls.at(-1).sql).toBe("COMMIT");
   });
