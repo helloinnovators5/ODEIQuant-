@@ -104,9 +104,7 @@ export function validateAdapterContract(adapter) {
   if (!adapter || typeof adapter !== "object") {
     throw new TypeError("An adapter instance is required.");
   }
-  const missing = ADAPTER_REQUIRED_METHODS.filter(
-    (method) => !adapterHasCallableMethod(adapter, method),
-  );
+  const missing = ADAPTER_REQUIRED_METHODS.filter((method) => !adapterHasCallableMethod(adapter, method));
   return Object.freeze({
     valid: missing.length === 0,
     missing: Object.freeze(missing),
