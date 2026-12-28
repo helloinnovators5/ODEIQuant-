@@ -147,6 +147,51 @@ describe("MongoDB emergency-stop store", () => {
     ).rejects.toThrow(/expectedRevision/);
   });
 
+  it("rejects accessor-backed and inherited persisted latch records without invoking getters", async () => {
+    const collection = fakeCollection();
+    const record = {
+      ...scope,
+      latched: false,
+      reason: null,
+      revision: 0,
+    };
+    let getterCalls = 0;
+    Object.defineProperty(record, "latched", {
+      enumerable: true,
+      get() {
+        getterCalls += 1;
+        return false;
+      },
+    });
+    collection.records.set("tenant-a|workspace-a|account-a", record);
+    const store = createMongoEmergencyStopStore({ collection });
+    await expect(store.status(scope)).rejects.toThrow(/accessor/);
+    expect(getterCalls).toBe(0);
+
+    const inherited = Object.assign(Object.create({ latched: false }), {
+      ...scope,
+      reason: null,
+      revision: 0,
+    });
+    collection.records.set("tenant-a|workspace-a|account-a", inherited);
+    await expect(store.status(scope)).rejects.toThrow(/plain own-data record/);
+  });
+
+  it("rejects accessor-backed operation options without invoking getters", async () => {
+    const store = createMongoEmergencyStopStore({ collection: fakeCollection() });
+    let getterCalls = 0;
+    const unsafe = { ...scope };
+    Object.defineProperty(unsafe, "drawdown", {
+      enumerable: true,
+      get() {
+        getterCalls += 1;
+        return 0;
+      },
+    });
+    await expect(store.observe(unsafe)).rejects.toThrow(/accessor/);
+    expect(getterCalls).toBe(0);
+  });
+
   it("fails closed when persisted latch state is malformed", async () => {
     const collection = fakeCollection();
     collection.records.set("tenant-a|workspace-a|account-a", {

@@ -1,3 +1,39 @@
+function ownDataRecord(value, label, allowedKeys) {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    ![Object.prototype, null].includes(Object.getPrototypeOf(value))
+  ) {
+    throw new TypeError(`${label} must be a plain own-data record.`);
+  }
+  const descriptors = Object.getOwnPropertyDescriptors(value);
+  const keys = Reflect.ownKeys(descriptors);
+  if (
+    keys.some(
+      (key) =>
+        typeof key !== "string" ||
+        !Object.hasOwn(descriptors[key], "value") ||
+        (allowedKeys && !allowedKeys.includes(key)),
+    )
+  ) {
+    throw new TypeError(`${label} contains an accessor, symbol or unsupported field.`);
+  }
+  return Object.fromEntries(keys.map((key) => [key, descriptors[key].value]));
+}
+
+const SCOPE_FIELDS = ["tenantId", "workspaceId", "accountId"];
+const STORED_FIELDS = [
+  ...SCOPE_FIELDS,
+  "latched",
+  "reason",
+  "revision",
+  "createdAt",
+  "updatedAt",
+  "schemaVersion",
+  "_id",
+];
+
 function requiredScope(value, label, maxLength = 64) {
   if (typeof value !== "string" || value.length < 1 || value.length > maxLength || value.trim() !== value) {
     throw new TypeError(`${label} must be a non-empty bounded string.`);
@@ -36,18 +72,22 @@ export function createMongoEmergencyStopStore({ collection } = {}) {
     );
   }
 
-  function normalizeScope({ tenantId, workspaceId, accountId } = {}) {
+  function normalizeScope(input) {
     return {
-      tenantId: requiredScope(tenantId, "tenantId"),
-      workspaceId: requiredScope(workspaceId, "workspaceId"),
-      accountId: requiredScope(accountId, "accountId"),
+      tenantId: requiredScope(input.tenantId, "tenantId"),
+      workspaceId: requiredScope(input.workspaceId, "workspaceId"),
+      accountId: requiredScope(input.accountId, "accountId"),
     };
   }
 
   async function read(scope) {
-    const record = await collection.findOne(scope);
-    if (!record) throw new Error("Emergency-stop state could not be read after initialization.");
+    const stored = await collection.findOne(scope);
+    if (!stored) throw new Error("Emergency-stop state could not be read after initialization.");
+    const record = ownDataRecord(stored, "Persisted emergency-stop state", STORED_FIELDS);
     if (
+      record.tenantId !== scope.tenantId ||
+      record.workspaceId !== scope.workspaceId ||
+      record.accountId !== scope.accountId ||
       typeof record.latched !== "boolean" ||
       !Number.isSafeInteger(record.revision) ||
       record.revision < 0 ||
@@ -64,7 +104,11 @@ export function createMongoEmergencyStopStore({ collection } = {}) {
   }
 
   async function status(input = {}) {
-    const scope = normalizeScope(input);
+    const options = ownDataRecord(input, "Emergency-stop status options", SCOPE_FIELDS);
+    if (Reflect.ownKeys(options).length !== SCOPE_FIELDS.length) {
+      throw new TypeError("Emergency-stop status requires tenantId, workspaceId and accountId.");
+    }
+    const scope = normalizeScope(options);
     await collection.updateOne(
       scope,
       {
@@ -83,12 +127,19 @@ export function createMongoEmergencyStopStore({ collection } = {}) {
     return read(scope);
   }
 
-  async function observe({ ...input } = {}) {
-    const scope = normalizeScope(input);
-    const drawdown = fraction(input.drawdown, "drawdown");
-    const dailyLossFraction = fraction(input.dailyLossFraction, "dailyLossFraction");
-    const maxDrawdown = input.maxDrawdown ?? 0.15;
-    const maxDailyLossFraction = input.maxDailyLossFraction ?? 0.03;
+  async function observe(input = {}) {
+    const options = ownDataRecord(input, "Emergency-stop observation options", [
+      ...SCOPE_FIELDS,
+      "drawdown",
+      "dailyLossFraction",
+      "maxDrawdown",
+      "maxDailyLossFraction",
+    ]);
+    const scope = normalizeScope(options);
+    const drawdown = fraction(options.drawdown, "drawdown");
+    const dailyLossFraction = fraction(options.dailyLossFraction, "dailyLossFraction");
+    const maxDrawdown = options.maxDrawdown ?? 0.15;
+    const maxDailyLossFraction = options.maxDailyLossFraction ?? 0.03;
     if (
       typeof maxDrawdown !== "number" ||
       !Number.isFinite(maxDrawdown) ||
@@ -145,16 +196,25 @@ export function createMongoEmergencyStopStore({ collection } = {}) {
     return read(scope);
   }
 
-  async function restart({ ...input } = {}) {
-    const scope = normalizeScope(input);
-    if (input.manualConfirmation !== true) {
+  async function restart(input = {}) {
+    const options = ownDataRecord(input, "Emergency-stop restart options", [
+      ...SCOPE_FIELDS,
+      "manualConfirmation",
+      "drawdown",
+      "dailyLossFraction",
+      "maxDrawdown",
+      "maxDailyLossFraction",
+      "expectedRevision",
+    ]);
+    const scope = normalizeScope(options);
+    if (options.manualConfirmation !== true) {
       return Object.freeze({ restarted: false, reason: "manual_confirmation_required" });
     }
-    const drawdown = fraction(input.drawdown, "drawdown");
-    const dailyLossFraction = fraction(input.dailyLossFraction, "dailyLossFraction");
-    const maxDrawdown = input.maxDrawdown ?? 0.15;
-    const maxDailyLossFraction = input.maxDailyLossFraction ?? 0.03;
-    const expectedRevision = input.expectedRevision;
+    const drawdown = fraction(options.drawdown, "drawdown");
+    const dailyLossFraction = fraction(options.dailyLossFraction, "dailyLossFraction");
+    const maxDrawdown = options.maxDrawdown ?? 0.15;
+    const maxDailyLossFraction = options.maxDailyLossFraction ?? 0.03;
+    const expectedRevision = options.expectedRevision;
     if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0) {
       throw new TypeError("A current non-negative expectedRevision is required for emergency-stop restart.");
     }
