@@ -12,14 +12,72 @@ const TRANSITIONS = Object.freeze({
   cancelled: Object.freeze([]),
 });
 
+function ownDataRecord(value, label, allowedKeys) {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    ![Object.prototype, null].includes(Object.getPrototypeOf(value))
+  ) {
+    throw new TypeError(`${label} must be a plain data record.`);
+  }
+  const descriptors = Object.getOwnPropertyDescriptors(value);
+  const keys = Reflect.ownKeys(descriptors);
+  if (
+    keys.some(
+      (key) =>
+        typeof key !== "string" ||
+        !Object.hasOwn(descriptors[key], "value") ||
+        (allowedKeys && !allowedKeys.includes(key)),
+    )
+  ) {
+    throw new TypeError(`${label} contains an accessor, symbol or unsupported field.`);
+  }
+  return Object.fromEntries(keys.map((key) => [key, descriptors[key].value]));
+}
+
+function denseDataArray(value, label, maximum = 10_000) {
+  if (!Array.isArray(value) || value.length < 1 || value.length > maximum) {
+    throw new TypeError(`${label} must be a non-empty bounded array.`);
+  }
+  const descriptors = Object.getOwnPropertyDescriptors(value);
+  const keys = Reflect.ownKeys(descriptors);
+  if (
+    keys.length !== value.length + 1 ||
+    keys.some(
+      (key) =>
+        key !== "length" &&
+        (typeof key !== "string" ||
+          !/^(0|[1-9]\\d*)$/.test(key) ||
+          Number(key) >= value.length ||
+          !Object.hasOwn(descriptors[key], "value")),
+    )
+  ) {
+    throw new TypeError(`${label} must be dense and contain only own data entries.`);
+  }
+  return Array.from({ length: value.length }, (_, index) => descriptors[String(index)].value);
+}
+
 export function listSubscriptionStates() {
   return SUBSCRIPTION_STATES;
 }
 
 /** Advance a subscription; cancellation always needs an attributed billing approval. */
-export function advanceSubscription({ subscription, event, approval, nowMs = Date.now() } = {}) {
-  if (!subscription || typeof subscription !== "object") {
-    throw new TypeError("A subscription is required.");
+export function advanceSubscription(input = {}) {
+  const options = ownDataRecord(input, "Subscription transition options", [
+    "subscription",
+    "event",
+    "approval",
+    "nowMs",
+  ]);
+  const subscription = ownDataRecord(options.subscription, "Subscription", undefined);
+  const event = options.event;
+  const approval = options.approval === undefined
+    ? undefined
+    : ownDataRecord(options.approval, "Billing approval", ["scope", "expiresAtMs", "approvedBy"]);
+  const nowMs = options.nowMs ?? Date.now();
+  if (!Number.isSafeInteger(nowMs) || nowMs < 0) {
+    throw new RangeError("nowMs must be a non-negative safe integer timestamp.");
   }
   if (!SUBSCRIPTION_STATES.includes(subscription.state)) {
     throw new RangeError("Subscription state is not a known lifecycle state.");
@@ -31,7 +89,7 @@ export function advanceSubscription({ subscription, event, approval, nowMs = Dat
     if (approval?.scope !== "billing:approve") reasons.push("billing_approval_missing");
     else if (!Number.isSafeInteger(approval.expiresAtMs) || approval.expiresAtMs <= nowMs) {
       reasons.push("billing_approval_expired");
-    } else if (typeof approval.approvedBy !== "string" || approval.approvedBy.length === 0) {
+    } else if (typeof approval.approvedBy !== "string" || approval.approvedBy.trim().length === 0) {
       reasons.push("billing_approver_missing");
     }
   }
@@ -47,7 +105,14 @@ export function advanceSubscription({ subscription, event, approval, nowMs = Dat
  * Prorate a plan price for the unused remainder of a period. The result is an
  * integer number of minor units; the discarded fraction is reported.
  */
-export function prorateMinor({ priceMinor, periodStartMs, periodEndMs, changeAtMs } = {}) {
+export function prorateMinor(input = {}) {
+  const options = ownDataRecord(input, "Proration options", [
+    "priceMinor",
+    "periodStartMs",
+    "periodEndMs",
+    "changeAtMs",
+  ]);
+  const { priceMinor, periodStartMs, periodEndMs, changeAtMs } = options;
   for (const [label, value] of Object.entries({ priceMinor, periodStartMs, periodEndMs, changeAtMs })) {
     if (!Number.isSafeInteger(value) || value < 0) {
       throw new RangeError(`${label} must be a non-negative safe integer.`);
@@ -76,10 +141,15 @@ export function prorateMinor({ priceMinor, periodStartMs, periodEndMs, changeAtM
 }
 
 /** Recompute an invoice from its lines and tax rate, then compare to the total. */
-export function reconcileInvoice({ lineItems, taxBps = 0, invoiceTotalMinor } = {}) {
-  if (!Array.isArray(lineItems) || lineItems.length === 0) {
-    throw new TypeError("At least one invoice line item is required.");
-  }
+export function reconcileInvoice(input = {}) {
+  const options = ownDataRecord(input, "Invoice reconciliation options", [
+    "lineItems",
+    "taxBps",
+    "invoiceTotalMinor",
+  ]);
+  const lineItems = denseDataArray(options.lineItems, "Invoice line items");
+  const taxBps = options.taxBps ?? 0;
+  const invoiceTotalMinor = options.invoiceTotalMinor;
   if (!Number.isSafeInteger(taxBps) || taxBps < 0 || taxBps > 5_000) {
     throw new RangeError("taxBps must be an integer between 0 and 5000.");
   }
@@ -87,9 +157,13 @@ export function reconcileInvoice({ lineItems, taxBps = 0, invoiceTotalMinor } = 
     throw new RangeError("invoiceTotalMinor must be an integer.");
   }
   let subtotal = 0n;
-  for (const item of lineItems) {
-    if (!item || typeof item.description !== "string" || item.description.length === 0) {
-      throw new TypeError("Every line item requires a description.");
+  for (const [index, rawItem] of lineItems.entries()) {
+    const item = ownDataRecord(rawItem, `Invoice line item ${index}`, ["description", "amountMinor"]);
+    if (Object.keys(item).length !== 2 ||
+        typeof item.description !== "string" ||
+        item.description.trim().length === 0 ||
+        item.description.length > 256) {
+      throw new TypeError("Every invoice line item requires a bounded description and amountMinor.");
     }
     if (!Number.isSafeInteger(item.amountMinor)) {
       throw new RangeError("Every line item amountMinor must be an integer.");
