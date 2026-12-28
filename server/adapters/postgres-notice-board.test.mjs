@@ -186,8 +186,19 @@ describe("PostgreSQL Notice Board persistence", () => {
     expect(result.updated).toBe(true);
     const update = mock.calls.find((call) => call.sql.includes("UPDATE control_plane.notices"));
     expect(update.values).toEqual([
-      noticeId, tenantId, workspaceId, "Revised update", "Revised body.", "Short summary",
-      "operations", JSON.stringify({ type: "all", ids: [] }), null, null, true, false, "draft",
+      noticeId,
+      tenantId,
+      workspaceId,
+      "Revised update",
+      "Revised body.",
+      "Short summary",
+      "operations",
+      JSON.stringify({ type: "all", ids: [] }),
+      null,
+      null,
+      true,
+      false,
+      "draft",
       createdAt.toISOString(),
     ]);
     expect(mock.calls.some((call) => call.sql.includes("INSERT INTO control_plane.audit_events"))).toBe(true);
@@ -198,23 +209,35 @@ describe("PostgreSQL Notice Board persistence", () => {
   it("returns an optimistic conflict when the draft changed or is no longer editable", async () => {
     const mock = mockPool({ selectedNotice: null });
     const store = createPostgresNoticeBoardStore(mock.pool);
-    await expect(store.updateDraft({
-      noticeId, tenantId, workspaceId, actorId: adminId,
-      expectedUpdatedAt: createdAt.toISOString(),
-      input: { title: "Revised update", body: "Revised body." },
-    })).resolves.toEqual({ updated: false });
-    expect(mock.calls.some((call) => call.sql.includes("INSERT INTO control_plane.audit_events"))).toBe(false);
+    await expect(
+      store.updateDraft({
+        noticeId,
+        tenantId,
+        workspaceId,
+        actorId: adminId,
+        expectedUpdatedAt: createdAt.toISOString(),
+        input: { title: "Revised update", body: "Revised body." },
+      }),
+    ).resolves.toEqual({ updated: false });
+    expect(mock.calls.some((call) => call.sql.includes("INSERT INTO control_plane.audit_events"))).toBe(
+      false,
+    );
     expect(mock.calls.at(-1).sql).toBe("COMMIT");
   });
 
   it("rejects malformed optimistic timestamps before opening a database connection", async () => {
     const mock = mockPool();
     const store = createPostgresNoticeBoardStore(mock.pool);
-    await expect(store.updateDraft({
-      noticeId, tenantId, workspaceId, actorId: adminId,
-      expectedUpdatedAt: "not-a-date",
-      input: { title: "Revised update", body: "Revised body." },
-    })).rejects.toThrow(/expectedUpdatedAt/);
+    await expect(
+      store.updateDraft({
+        noticeId,
+        tenantId,
+        workspaceId,
+        actorId: adminId,
+        expectedUpdatedAt: "not-a-date",
+        input: { title: "Revised update", body: "Revised body." },
+      }),
+    ).rejects.toThrow(/expectedUpdatedAt/);
     expect(mock.calls).toHaveLength(0);
   });
 
