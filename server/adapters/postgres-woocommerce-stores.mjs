@@ -119,7 +119,7 @@ function mapRow(value) {
     ) {
       throw new TypeError("invalid");
     }
-    storeUrl = parsed.toString().replace(/\\/$/, "");
+    storeUrl = parsed.toString().replace(/\/$/, "");
   } catch {
     throw new TypeError("Stored WooCommerce URL is invalid.");
   }
