@@ -507,6 +507,8 @@ describe("server runtime wiring", () => {
     });
     expect(runtime.vercelEnvironmentSyncStore).toBeDefined();
     expect(runtime.processVercelEnvironmentSyncRequest).toEqual(expect.any(Function));
+    expect(runtime.listApprovedVercelEnvironmentSyncRequestIds).toEqual(expect.any(Function));
+    expect(runtime.auditWriter).toBeDefined();
     await expect(
       runtime.processVercelEnvironmentSyncRequest({ requestId: "invalid", workerId: "odei-worker-01" }),
     ).rejects.toThrow(/requestId/);
