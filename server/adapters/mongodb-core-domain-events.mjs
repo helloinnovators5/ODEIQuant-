@@ -229,7 +229,7 @@ function readBoundedEventRows(rows, scope, limit) {
       (key) =>
         key !== "length" &&
         (typeof key !== "string" ||
-          !/^(0|[1-9]\\d*)$/.test(key) ||
+          !/^(0|[1-9][0-9]*)$/.test(key) ||
           Number(key) >= rows.length ||
           !Object.hasOwn(descriptors[key], "value")),
     )
