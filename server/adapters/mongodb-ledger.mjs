@@ -116,7 +116,7 @@ function readDenseRecords(value, label, maximum) {
       (key) =>
         key !== "length" &&
         (typeof key !== "string" ||
-          !/^(0|[1-9]\\d*)$/.test(key) ||
+          !/^(0|[1-9]\d*)$/.test(key) ||
           Number(key) >= value.length ||
           !Object.hasOwn(descriptors[key], "value")),
     )
@@ -245,7 +245,6 @@ export function createMongoLedgerStore({ collection } = {}) {
               readStoredLedgerRecord(priorReversal, {
                 tenantId: scope.tenantId,
                 workspaceId: scope.workspaceId,
-                entryId: priorReversal.entryId,
               }),
             ) === JSON.stringify(entry)
               ? "replay"
@@ -291,15 +290,13 @@ export function createMongoLedgerStore({ collection } = {}) {
             readStoredLedgerRecord(existing, {
               tenantId: scope.tenantId,
               workspaceId: scope.workspaceId,
-              entryId: existing.entryId,
-            }),
+                }),
           ) === JSON.stringify(entry)
             ? "replay"
             : "conflict",
         entry: readStoredLedgerRecord(existing, {
           tenantId: scope.tenantId,
           workspaceId: scope.workspaceId,
-          entryId: existing.entryId,
         }),
       });
     }
