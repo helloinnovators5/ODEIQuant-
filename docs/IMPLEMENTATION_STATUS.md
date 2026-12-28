@@ -1635,3 +1635,26 @@ This is still **partial OQ-15/OQ-18 capability**, not end-to-end account-wide ex
 - OQ-15/OQ-18 remain partial: buy-side paper reservations only; sell/close/partial-fill reconciliation and production broker execution are not established. Emergency-stop persistence hardening does not certify complete risk-engine integration.
 - The catalogue remains **24 active OQ workstreams / 24 In Progress / 0 Not Started / 0 Verified Built**. Targeted PR merges do not promote a module to fully operational.
 - Authenticated production deployment at `https://odeiquant.vercel.app` remains unverified. Profitable autonomous trading is not demonstrated and requires unseen-data plus realistic forward/live net-performance evidence after all costs.
+
+
+## Parallel engineering checkpoint — 28 December 2026 (latest)
+
+### Newly verified OQ-15/OQ-19 merges
+
+- **PR #503 merged** as `436ebfb961018e9e6c1887a1ad3f3b2524e50aac`: OQ-19 MongoDB ledger reads now validate persisted document scope, entry identity, posting timestamp and reversal metadata; ledger history batches are dense own-data arrays. All four exact-head workflows passed.
+- **PR #505 merged** as `04a640cae7e308ed5e33339d578b48f6b3df1b9e`: OQ-15 simulation-order aggregates, nested fill events, persisted tenant/workspace/order identity, version and transition-event history are validated before use. All four exact-head workflows passed. This remains simulation-only and does not add broker execution or sell/close/partial-fill reconciliation.
+- **PR #504 merged** as `48b61e1d0a4e9c380deba4f4c78e38dd29a90bf6`: prior cross-module status checkpoint.
+
+### Active PR — not yet accepted
+
+- **PR #506** — OQ-11 MongoDB execution-idempotency reservation validation. Latest observed exact head: `ef106c7ebaa8920bfe5bb403ee61d0552910459c`. It validates stored reservation records, recomputes canonical intent digests, rejects tampered intent/scope and accessor-backed data, and validates reservation request records. At the latest poll Browser E2E was running, Vite CI and PostgreSQL migration tests were queued, and CodeQL was pending. Do not merge until all exact-head checks pass.
+
+### Execution and financial-control boundaries
+
+- OQ-11 remains intent-reservation only; atomic order/fill/position/cash/exposure/ledger persistence and crash-safe reconciliation remain open.
+- OQ-15 remains simulation-only; live broker execution, sell/close/reduce-position paths, partial fills, cancellation races and end-to-end account reconciliation remain unverified.
+- OQ-19 append-only ledger storage is hardened at the persistence boundary, but provider/bank reconciliation, audited settlement lifecycle and full financial controls remain incomplete.
+- OQ-20 settlement-to-ledger posting has an invocable bounded worker; production scheduling, distributed lease/coordination, provider integration and supervised operations remain outstanding.
+- OQ-09/OQ-10/OQ-13 research experiment lineage is digest-validated, but licensed point-in-time market data, actual experiment runs, walk-forward/out-of-sample evidence and controlled strategy promotion remain outstanding.
+- The catalogue remains **24 active OQ workstreams / 24 In Progress / 0 Not Started / 0 Verified Built**. These targeted merges do not certify any complete module.
+- Authenticated production deployment at `https://odeiquant.vercel.app` remains unverified. Profitable autonomous trading is not demonstrated and requires unseen-data plus realistic forward/live net-performance evidence after all costs.
