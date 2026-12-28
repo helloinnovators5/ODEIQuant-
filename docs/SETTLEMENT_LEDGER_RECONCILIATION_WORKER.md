@@ -43,7 +43,8 @@ Optional configuration:
 - Only a `settled` record with provider confirmation, independent approval, canonical value timestamp and successful reconciliation can be posted.
 - Debit/credit account direction is never inferred. Missing or invalid currency mappings fail closed.
 - The process emits aggregate counts only, does not print settlement or account details, retries transient failures on the next poll, drains active work on SIGTERM/SIGINT and closes MongoDB cleanly.
-- Run under a process supervisor with restart policy, resource limits and log/alert collection. Use one process per tenant/workspace scope. Multiple replicas for the same scope are safe for duplicate ledger identity, but the worker's in-process overlap guard is not a distributed lease; use a single active supervisor instance per scope until a durable cross-process lease is implemented.
+- A MongoDB-backed distributed lease is acquired per tenant/workspace scope before each batch. The lease uses an atomic unique-key claim, periodic renewal and a monotonically increasing fencing token; stale owners cannot renew or release a successor's lease. Lease documents are retained so fencing counters cannot reset.
+- Run under a process supervisor with restart policy, resource limits and log/alert collection. Multiple instances may be deployed for the same scope; only the current lease owner runs a batch. If a lease is lost during an in-flight batch, the process stops future polling; deterministic journal identity remains the final duplicate-posting safeguard.
 
 ## Acceptance still required
 
