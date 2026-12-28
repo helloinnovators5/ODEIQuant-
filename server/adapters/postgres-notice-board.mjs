@@ -305,8 +305,25 @@ export function createPostgresNoticeBoardStore(pool) {
       if (typeof expectedUpdatedAt !== "string" || !Number.isFinite(Date.parse(expectedUpdatedAt))) {
         throw new TypeError("expectedUpdatedAt must be a valid ISO date string.");
       }
+      if (
+        !input ||
+        typeof input !== "object" ||
+        Array.isArray(input) ||
+        ![Object.prototype, null].includes(Object.getPrototypeOf(input))
+      ) {
+        throw new TypeError("Notice draft update input must be a plain data record.");
+      }
+      const descriptors = Object.getOwnPropertyDescriptors(input);
+      const safeInput = {};
+      for (const key of Reflect.ownKeys(descriptors)) {
+        const descriptor = descriptors[key];
+        if (typeof key !== "string" || !Object.hasOwn(descriptor, "value")) {
+          throw new TypeError("Notice draft update input must contain only own data properties.");
+        }
+        safeInput[key] = descriptor.value;
+      }
       const draft = createNoticeDraft({
-        ...input,
+        ...safeInput,
         tenantId: tenant,
         workspaceId: workspace,
         createdBy: actor,
