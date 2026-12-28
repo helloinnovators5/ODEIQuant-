@@ -244,6 +244,35 @@ function readDenseArray(value, label) {
   return result;
 }
 
+/**
+ * Validate the durable lifecycle worker's committed batch result before reporting it.
+ * Counts must reconcile exactly with the returned transition records.
+ */
+export function validateNoticeLifecycleBatchResult(input, { limit = 500 } = {}) {
+  const result = readOwnDataRecord(input, "notice lifecycle batch result");
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 500) {
+    throw new RangeError("limit must be 1 to 500.");
+  }
+  for (const key of ["processedCount", "publishedCount", "expiredCount"]) {
+    if (!Number.isSafeInteger(result[key]) || result[key] < 0 || result[key] > limit) {
+      throw new TypeError(`${key} must be a non-negative safe integer within the batch limit.`);
+    }
+  }
+  const transitions = readDenseArray(result.transitions, "notice lifecycle transitions")
+    .map((transition, index) => readOwnDataRecord(transition, `notice lifecycle transition ${index}`));
+  const publishedCount = transitions.filter((item) => item.status === "published").length;
+  const expiredCount = transitions.filter((item) => item.status === "expired").length;
+  if (
+    transitions.length !== result.processedCount ||
+    publishedCount !== result.publishedCount ||
+    expiredCount !== result.expiredCount ||
+    publishedCount + expiredCount !== result.processedCount
+  ) {
+    throw new TypeError("Notice lifecycle batch counts do not reconcile with its transitions.");
+  }
+  return Object.freeze({ processedCount: result.processedCount, publishedCount, expiredCount });
+}
+
 /** Deterministic ordering: pinned first, then newest publication time. */
 export function sortNoticesForFeed(notices = []) {
   const safeNotices = readDenseArray(notices, "notices").map((notice, index) =>
