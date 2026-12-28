@@ -3,6 +3,7 @@ import {
   createServerRuntime,
   parseAllowedVercelTargets,
   parseAllowedWooCommerceStoreHosts,
+  parseDeveloperApiQuotaPolicy,
 } from "./runtime.mjs";
 
 let runtime;
@@ -569,4 +570,42 @@ describe("server runtime wiring", () => {
       }),
     ).toThrow("exact HTTPS origins");
   });
+  it("parses explicit sandbox and production Developer API quota policies", async () => {
+    expect(parseDeveloperApiQuotaPolicy({})).toBeUndefined();
+    const resolveQuota = parseDeveloperApiQuotaPolicy({
+      DEVELOPER_API_SANDBOX_QUOTA_LIMIT: "120",
+      DEVELOPER_API_PRODUCTION_QUOTA_LIMIT: "2400",
+      DEVELOPER_API_QUOTA_WINDOW_MS: "60000",
+    });
+    await expect(resolveQuota({ environment: "sandbox" })).resolves.toEqual({
+      limit: 120,
+      windowDurationMs: 60_000,
+    });
+    await expect(resolveQuota({ environment: "production" })).resolves.toEqual({
+      limit: 2400,
+      windowDurationMs: 60_000,
+    });
+    await expect(resolveQuota({ environment: "other" })).rejects.toThrow(/environment is invalid/);
+  });
+
+  it("rejects incomplete or unsafe Developer API quota configuration", () => {
+    expect(() =>
+      parseDeveloperApiQuotaPolicy({ DEVELOPER_API_SANDBOX_QUOTA_LIMIT: "120" }),
+    ).toThrow(/requires sandbox limit/);
+    expect(() =>
+      parseDeveloperApiQuotaPolicy({
+        DEVELOPER_API_SANDBOX_QUOTA_LIMIT: "0",
+        DEVELOPER_API_PRODUCTION_QUOTA_LIMIT: "2400",
+        DEVELOPER_API_QUOTA_WINDOW_MS: "60000",
+      }),
+    ).toThrow(/positive integer/);
+    expect(() =>
+      parseDeveloperApiQuotaPolicy({
+        DEVELOPER_API_SANDBOX_QUOTA_LIMIT: "120",
+        DEVELOPER_API_PRODUCTION_QUOTA_LIMIT: "2400",
+        DEVELOPER_API_QUOTA_WINDOW_MS: "999",
+      }),
+    ).toThrow(/at least 1000/);
+  });
+
 });
