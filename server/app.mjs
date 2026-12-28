@@ -884,7 +884,7 @@ export function createAdminServer({
             error: { code: "API_AUTHORIZATION_UNAVAILABLE", message: "Developer API authorization failed." },
           },
           requestId,
-          corsHeaders,
+          { ...corsHeaders, ...apiVersionHeaders },
         );
         return;
       }
