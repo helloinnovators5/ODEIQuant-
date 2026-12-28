@@ -1,3 +1,7 @@
+> **Cross-layer engineering continuation — 28 December 2026:** PR #593 is merged as `c1bb06c904b7caf3fc6aab88d39ca4033a59b945`; OQ-20 settlement worker now has MongoDB-backed distributed lease ownership, renewal and fencing, with unit and replica-set concurrency tests. All five exact-head workflows passed. PR #592 is merged with MongoDB 8 / Node.js >=22.24.0 and all five exact-head workflows passed. PR #591 is merged with OQ-23 billing input hardening and all four exact-head workflows passed. PR #562 is closed unmerged as superseded. Full module acceptance remains 24 active workstreams / 0 Verified Built; authenticated production deployment remains unverified.
+>
+> ---
+>
 > **Cross-layer engineering continuation — 28 December 2026:** PR #592 is merged as `f3df94024e247648e67846681f920ad1e30021d3`; MongoDB 8.0.0 is paired with Node.js >=22.24.0 and all five exact-head workflows passed. PR #593 is open for OQ-20 distributed settlement-worker leases; its initial lint/format issue was fixed and all five latest exact-head workflows are running at `ef590dc58b4d67b49af0de578e570d0dc122b4af`. PR #591 remains merged after all four exact-head workflows passed. PR #562 is closed unmerged as superseded. Full module acceptance remains 24 active workstreams / 0 Verified Built; authenticated production deployment remains unverified.
 >
 > ---
