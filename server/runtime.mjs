@@ -23,6 +23,7 @@ import { createMongoRuntime } from "./adapters/mongodb-runtime.mjs";
 import { createWebhookIngress } from "./modules/webhook-ingress.mjs";
 import { createWebhookInboxWorker } from "./modules/webhook-inbox-worker.mjs";
 import { executePaperWorkflow } from "./modules/execution-workflow.mjs";
+import { createAccountReservationExpiryWorker as createAccountReservationExpiryWorkerModule } from "./modules/account-reservation-expiry-worker.mjs";
 import {
   postSettledSettlementToLedger,
   reconcileSettledLedgerPostings,
@@ -476,6 +477,15 @@ export function createServerRuntime({
             ...(limit === undefined ? {} : { limit }),
           });
         }
+      : null,
+    createAccountReservationExpiryWorker: mongoRuntimePromise
+      ? () =>
+          createAccountReservationExpiryWorkerModule({
+            expireDue: async ({ now, limit }) => {
+              const mongo = await mongoRuntimePromise;
+              return mongo.accountReservations.expireDue({ now, limit });
+            },
+          })
       : null,
     postSettledSettlementToLedger: mongoRuntimePromise
       ? async (input) => {
