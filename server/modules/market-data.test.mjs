@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assessMarketDataFreshness, normalizeOhlcvBar } from "./market-data.mjs";
+import { assessMarketDataFreshness, assessOhlcvSeriesIntegrity, normalizeOhlcvBar } from "./market-data.mjs";
 
 const base = {
   providerId: "PROVIDER_A",
@@ -120,5 +120,91 @@ describe("OQ-05 normalized market data and provenance", () => {
         maxAgeMs: 60_000,
       }),
     ).toMatchObject({ fresh: false, reason: "future_timestamp" });
+  });
+});
+
+describe("OQ-05 OHLCV batch integrity", () => {
+  const at = (timestamp, overrides = {}) => {
+    const receivedAt = new Date(Date.parse(timestamp) + 1_000).toISOString();
+    return normalizeOhlcvBar({ ...base, timestamp, receivedAt, ...overrides });
+  };
+
+  it("accepts homogeneous chronological bars and returns a frozen normalized batch", () => {
+    const result = assessOhlcvSeriesIntegrity({
+      bars: [at("2026-12-05T12:00:00.000Z"), at("2026-12-05T12:01:00.000Z")],
+    });
+    expect(result).toMatchObject({
+      providerId: "PROVIDER_A",
+      instrumentId: "SOL-USD",
+      interval: "1m",
+      barCount: 2,
+      observationGapCount: 0,
+    });
+    expect(Object.isFrozen(result)).toBe(true);
+    expect(Object.isFrozen(result.bars)).toBe(true);
+  });
+
+  it("reports elapsed-time gaps without fabricating missing observations", () => {
+    const result = assessOhlcvSeriesIntegrity({
+      bars: [at("2026-12-05T12:00:00.000Z"), at("2026-12-05T12:04:00.000Z")],
+    });
+    expect(result.observationGapCount).toBe(1);
+    expect(result.observationGaps[0]).toMatchObject({
+      previousTimestamp: "2026-12-05T12:00:00.000Z",
+      nextTimestamp: "2026-12-05T12:04:00.000Z",
+      elapsedMs: 240_000,
+      expectedIntervalMs: 60_000,
+    });
+    expect(result.bars).toHaveLength(2);
+  });
+
+  it("rejects duplicate and out-of-order timestamps", () => {
+    const first = at("2026-12-05T12:00:00.000Z");
+    const second = at("2026-12-05T12:01:00.000Z");
+    expect(() => assessOhlcvSeriesIntegrity({ bars: [first, first] })).toThrow(/duplicate/);
+    expect(() => assessOhlcvSeriesIntegrity({ bars: [second, first] })).toThrow(/increasing/);
+  });
+
+  it("rejects mixed provider, instrument and interval batches", () => {
+    const first = at("2026-12-05T12:00:00.000Z");
+    expect(() =>
+      assessOhlcvSeriesIntegrity({
+        bars: [first, at("2026-12-05T12:01:00.000Z", { providerId: "PROVIDER_B" })],
+      }),
+    ).toThrow(/one provider/);
+    expect(() =>
+      assessOhlcvSeriesIntegrity({
+        bars: [first, at("2026-12-05T12:01:00.000Z", { instrumentId: "BTC-USD" })],
+      }),
+    ).toThrow(/one provider/);
+    expect(() =>
+      assessOhlcvSeriesIntegrity({
+        bars: [first, at("2026-12-05T12:01:00.000Z", { interval: "5m" })],
+      }),
+    ).toThrow(/one provider/);
+  });
+
+  it("rejects accessor-backed bars without invoking provider getters", () => {
+    const unsafe = { ...at("2026-12-05T12:00:00.000Z") };
+    let getterCalled = false;
+    Object.defineProperty(unsafe, "close", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        throw new Error("untrusted getter executed");
+      },
+    });
+    expect(() => assessOhlcvSeriesIntegrity({ bars: [unsafe] })).toThrow(/accessors/);
+    expect(getterCalled).toBe(false);
+  });
+
+  it("rejects malformed gap thresholds and sparse batches", () => {
+    const first = at("2026-12-05T12:00:00.000Z");
+    expect(() => assessOhlcvSeriesIntegrity({ bars: [first], gapThresholdIntervals: 1 })).toThrow(
+      /gapThresholdIntervals/,
+    );
+    const sparse = [];
+    sparse.length = 1;
+    expect(() => assessOhlcvSeriesIntegrity({ bars: sparse })).toThrow(/dense/);
   });
 });
