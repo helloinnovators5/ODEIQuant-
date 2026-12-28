@@ -22,13 +22,20 @@ function readUuid(value, label) {
 }
 
 function ownDataRecord(value, label, allowedKeys) {
-  if (!value || typeof value !== "object" || Array.isArray(value) || Object.getPrototypeOf(value) !== Object.prototype) {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    Object.getPrototypeOf(value) !== Object.prototype
+  ) {
     throw new TypeError(`${label} must be a plain data object.`);
   }
   const descriptors = Object.getOwnPropertyDescriptors(value);
   const keys = Reflect.ownKeys(descriptors);
-  if (keys.some((key) => typeof key !== "string" || !Object.hasOwn(descriptors[key], "value")) ||
-      (allowedKeys && keys.some((key) => !allowedKeys.includes(key)))) {
+  if (
+    keys.some((key) => typeof key !== "string" || !Object.hasOwn(descriptors[key], "value")) ||
+    (allowedKeys && keys.some((key) => !allowedKeys.includes(key)))
+  ) {
     throw new TypeError(`${label} contains an accessor, symbol or unsupported field.`);
   }
   return Object.fromEntries(keys.map((key) => [key, descriptors[key].value]));
@@ -44,7 +51,12 @@ function parseAccountMappings(value) {
   } catch {
     throw new TypeError("SETTLEMENT_LEDGER_ACCOUNT_MAP_JSON must be valid JSON.");
   }
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed) || Object.getPrototypeOf(parsed) !== Object.prototype) {
+  if (
+    !parsed ||
+    typeof parsed !== "object" ||
+    Array.isArray(parsed) ||
+    Object.getPrototypeOf(parsed) !== Object.prototype
+  ) {
     throw new TypeError("Settlement ledger account map must be a JSON object keyed by currency.");
   }
   const currencies = Object.keys(parsed);
@@ -53,17 +65,30 @@ function parseAccountMappings(value) {
   }
   const mappings = Object.create(null);
   for (const currency of currencies) {
-    if (!CURRENCY.test(currency)) throw new TypeError("Settlement ledger account map contains an invalid currency.");
-    const entry = ownDataRecord(parsed[currency], `Settlement ledger mapping for ${currency}`, ["debitAccount", "creditAccount"]);
-    if (Object.keys(entry).length !== 2 ||
-        typeof entry.debitAccount !== "string" || !ACCOUNT.test(entry.debitAccount) ||
-        typeof entry.creditAccount !== "string" || !ACCOUNT.test(entry.creditAccount) ||
-        !(entry.debitAccount.endsWith(`.${currency}`) || entry.debitAccount.endsWith(`:${currency}`)) ||
-        !(entry.creditAccount.endsWith(`.${currency}`) || entry.creditAccount.endsWith(`:${currency}`)) ||
-        entry.debitAccount === entry.creditAccount) {
-      throw new TypeError(`Settlement ledger mapping for ${currency} must contain distinct, currency-qualified debit and credit accounts.`);
+    if (!CURRENCY.test(currency))
+      throw new TypeError("Settlement ledger account map contains an invalid currency.");
+    const entry = ownDataRecord(parsed[currency], `Settlement ledger mapping for ${currency}`, [
+      "debitAccount",
+      "creditAccount",
+    ]);
+    if (
+      Object.keys(entry).length !== 2 ||
+      typeof entry.debitAccount !== "string" ||
+      !ACCOUNT.test(entry.debitAccount) ||
+      typeof entry.creditAccount !== "string" ||
+      !ACCOUNT.test(entry.creditAccount) ||
+      !(entry.debitAccount.endsWith(`.${currency}`) || entry.debitAccount.endsWith(`:${currency}`)) ||
+      !(entry.creditAccount.endsWith(`.${currency}`) || entry.creditAccount.endsWith(`:${currency}`)) ||
+      entry.debitAccount === entry.creditAccount
+    ) {
+      throw new TypeError(
+        `Settlement ledger mapping for ${currency} must contain distinct, currency-qualified debit and credit accounts.`,
+      );
     }
-    mappings[currency] = Object.freeze({ debitAccount: entry.debitAccount, creditAccount: entry.creditAccount });
+    mappings[currency] = Object.freeze({
+      debitAccount: entry.debitAccount,
+      creditAccount: entry.creditAccount,
+    });
   }
   return Object.freeze(mappings);
 }
@@ -97,11 +122,24 @@ export function parseSettlementLedgerWorkerConfig(env = process.env) {
     batchSize,
     resolveAccounts(settlement) {
       const record = ownDataRecord(settlement, "Pending settlement", [
-        "settlementId", "tenantId", "workspaceId", "accountId", "providerId",
-        "requestedBy", "currency", "expectedMinor", "state", "version",
-        "confirmedAmountMinor", "providerReference", "approvalReference",
-        "reconciliationReference", "approvedBy", "requestedBy", "valueTimestamp",
-        "reconciliation", "ledgerPosted",
+        "settlementId",
+        "tenantId",
+        "workspaceId",
+        "accountId",
+        "providerId",
+        "requestedBy",
+        "currency",
+        "expectedMinor",
+        "state",
+        "version",
+        "confirmedAmountMinor",
+        "providerReference",
+        "approvalReference",
+        "reconciliationReference",
+        "approvedBy",
+        "valueTimestamp",
+        "reconciliation",
+        "ledgerPosted",
       ]);
       if (record.tenantId !== tenantId || record.workspaceId !== workspaceId) {
         throw new Error("Pending settlement is outside the configured tenant/workspace scope.");
