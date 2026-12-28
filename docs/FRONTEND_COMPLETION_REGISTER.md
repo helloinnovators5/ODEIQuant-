@@ -1,6 +1,6 @@
 # Latest cross-layer checkpoint — 28 December 2026
 
-PR #593 is merged with MongoDB-backed distributed settlement-worker lease ownership and all five exact-head workflows passed. PR #592 is merged with MongoDB 8 / Node.js >=22.24.0 and all five exact-head workflows passed. PR #591 is merged with OQ-23 billing input hardening and all four exact-head workflows passed. PR #562 is closed unmerged as superseded. The 24 OQ workstreams remain in progress / 0 Verified Built; authenticated production deployment is not verified.
+PR #594 is merged with the OQ-23 persistent subscription/invoice storage foundation; Vite CI, Browser E2E, PostgreSQL migration and CodeQL passed. PR #593 is merged with MongoDB-backed distributed settlement-worker lease ownership and all five exact-head workflows passed. PR #592 is merged with MongoDB 8 / Node.js >=22.24.0 and all five exact-head workflows passed. PR #591 is merged with OQ-23 billing input hardening and all four exact-head workflows passed. PR #595 is open for the supervised Vault-to-Vercel environment sync worker; its five latest exact-head workflows are queued/in progress. The 24 OQ workstreams remain in progress / 0 Verified Built; authenticated production deployment is not verified.
 
 # ODEI Quant — Whole-Frontend Completion Register
 
