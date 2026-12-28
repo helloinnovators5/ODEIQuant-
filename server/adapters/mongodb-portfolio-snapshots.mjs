@@ -68,18 +68,20 @@ function denseDataArray(value, label, maximum) {
 }
 
 function readStoredSnapshot(record, scope) {
-  plainDataObject(record, "Stored portfolio snapshot document");
-  const snapshot = plainDataObject(record.snapshot, "Stored portfolio snapshot aggregate");
+  const document = plainDataObject(record, "Stored portfolio snapshot document");
+  const snapshotId = uuid(document.snapshotId, "stored snapshotId");
+  const expectedSnapshotId = scope.snapshotId ?? snapshotId;
+  const snapshot = plainDataObject(document.snapshot, "Stored portfolio snapshot aggregate");
   if (
-    record.tenantId !== scope.tenantId ||
-    record.workspaceId !== scope.workspaceId ||
-    record.portfolioId !== scope.portfolioId ||
-    record.snapshotId !== scope.snapshotId ||
-    record.asOf !== snapshot.asOf ||
+    document.tenantId !== scope.tenantId ||
+    document.workspaceId !== scope.workspaceId ||
+    document.portfolioId !== scope.portfolioId ||
+    snapshotId !== expectedSnapshotId ||
+    document.asOf !== snapshot.asOf ||
     snapshot.tenantId !== scope.tenantId ||
     snapshot.workspaceId !== scope.workspaceId ||
     snapshot.portfolioId !== scope.portfolioId ||
-    snapshot.snapshotId !== scope.snapshotId
+    snapshot.snapshotId !== snapshotId
   ) {
     throw new Error("Stored portfolio snapshot scope or identity is invalid.");
   }
@@ -269,10 +271,7 @@ export function createMongoPortfolioSnapshotStore({ collection } = {}) {
     const records = await collection.find(scope).sort({ asOf: -1, snapshotId: -1 }).limit(limit).toArray();
     return Object.freeze(
       readDenseRecords(records, "Portfolio snapshot query", limit).map((record) =>
-        readStoredSnapshot(record, {
-          ...scope,
-          snapshotId: uuid(record.snapshotId, "stored snapshotId"),
-        }),
+        readStoredSnapshot(record, scope),
       ),
     );
   }
