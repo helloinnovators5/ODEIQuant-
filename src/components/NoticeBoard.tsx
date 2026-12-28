@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   acknowledgeNotice,
+  createNotice,
+  publishNotice,
   getNoticeFeed,
   getNoticeNotifications,
   markNoticeNotificationRead,
@@ -14,14 +16,23 @@ function formatNoticeDate(value: string | null): string {
   return Number.isFinite(date.getTime()) ? date.toLocaleString() : "Date unavailable";
 }
 
-/** Authenticated workspace Notice Board: published feed, durable inbox and read/acknowledgement receipts. */
-export function NoticeBoard() {
+/** Authenticated workspace Notice Board with permission-gated authoring and durable receipts. */
+export function NoticeBoard({ canManageNotices = false }: { canManageNotices?: boolean }) {
   const [feed, setFeed] = useState<NoticeFeedItem[]>([]);
   const [notifications, setNotifications] = useState<NoticeNotificationItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [actionError, setActionError] = useState("");
   const [pendingId, setPendingId] = useState<string | null>(null);
+  const [draftTitle, setDraftTitle] = useState("");
+  const [draftBody, setDraftBody] = useState("");
+  const [draftSummary, setDraftSummary] = useState("");
+  const [draftCategory, setDraftCategory] = useState("general");
+  const [draftPinned, setDraftPinned] = useState(false);
+  const [draftAcknowledgement, setDraftAcknowledgement] = useState(false);
+  const [publishing, setPublishing] = useState(false);
+  const [authoringError, setAuthoringError] = useState("");
+  const [authoringMessage, setAuthoringMessage] = useState("");
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -72,6 +83,43 @@ export function NoticeBoard() {
     }
   };
 
+  const createAndPublish = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setPublishing(true);
+    setAuthoringError("");
+    setAuthoringMessage("");
+    let noticeId: string | null = null;
+    try {
+      const created = await createNotice({
+        title: draftTitle,
+        body: draftBody,
+        summary: draftSummary,
+        category: draftCategory,
+        pinned: draftPinned,
+        requiresAcknowledgement: draftAcknowledgement,
+      });
+      noticeId = created.item.id;
+      if (!noticeId) throw new Error("The created notice identifier was missing.");
+      await publishNotice(noticeId);
+      setDraftTitle("");
+      setDraftBody("");
+      setDraftSummary("");
+      setDraftCategory("general");
+      setDraftPinned(false);
+      setDraftAcknowledgement(false);
+      setAuthoringMessage("Notice published to the active workspace.");
+      await refresh();
+    } catch {
+      setAuthoringError(
+        noticeId
+          ? "The draft was saved, but publication was not confirmed. It has not been reported as published."
+          : "The notice could not be created. No publication was attempted.",
+      );
+    } finally {
+      setPublishing(false);
+    }
+  };
+
   const unreadCount = notifications.filter((item) => !item.readAt).length;
 
   return (
@@ -94,6 +142,48 @@ export function NoticeBoard() {
           </button>
         </div>
       </div>
+
+      {canManageNotices && (
+        <section className="panel notice-authoring-panel" aria-labelledby="notice-authoring-heading">
+          <div className="panel-heading">
+            <div>
+              <h2 id="notice-authoring-heading">Create a workspace notice</h2>
+              <p>Publishing is permission-checked and audited by the server.</p>
+            </div>
+          </div>
+          <form onSubmit={(event) => void createAndPublish(event)}>
+            <label>
+              Title
+              <input value={draftTitle} onChange={(event) => setDraftTitle(event.target.value)} maxLength={180} required />
+            </label>
+            <label>
+              Summary
+              <input value={draftSummary} onChange={(event) => setDraftSummary(event.target.value)} maxLength={500} />
+            </label>
+            <label>
+              Category
+              <input value={draftCategory} onChange={(event) => setDraftCategory(event.target.value)} maxLength={64} required />
+            </label>
+            <label>
+              Message
+              <textarea value={draftBody} onChange={(event) => setDraftBody(event.target.value)} maxLength={20000} rows={5} required />
+            </label>
+            <label>
+              <input type="checkbox" checked={draftPinned} onChange={(event) => setDraftPinned(event.target.checked)} />
+              Pin this notice
+            </label>
+            <label>
+              <input type="checkbox" checked={draftAcknowledgement} onChange={(event) => setDraftAcknowledgement(event.target.checked)} />
+              Require acknowledgement
+            </label>
+            {authoringError && <p role="alert" className="notice-error">{authoringError}</p>}
+            {authoringMessage && <p role="status">{authoringMessage}</p>}
+            <button type="submit" disabled={publishing || !draftTitle.trim() || !draftBody.trim()}>
+              {publishing ? "Publishing…" : "Create and publish"}
+            </button>
+          </form>
+        </section>
+      )}
 
       <div className="notice-board-boundary notice">
         <span className="notice-icon" aria-hidden="true">
