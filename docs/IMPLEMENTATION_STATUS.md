@@ -1,5 +1,17 @@
 > **MongoDB-native engineering checkpoint — 28 December 2026:**
 >
+> - **PR #568 merged**: simulated-order fill aggregates enforce safe requested quantity, allowed fill-event fields, cumulative fill bounds and state/fill-history consistency.
+> - **PR #573 merged**: MongoDB RBAC validates administrator, role-assignment, role-permission and permission-catalog records as own-data documents, with trusted-owner and grant cross-reference checks.
+> - **PR #579 merged**: MongoDB settlement records validate nested reconciliation evidence, ledger-posting markers, bounded transition events/actions, legal state transitions and event/action consistency. Exact-head Vite, Browser E2E, PostgreSQL migration, MongoDB replica-set and CodeQL passed.
+> - **PR #581 merged**: MongoDB account-reservation records are validated before replay/lifecycle transitions; expiry batches and worker account snapshots are validated; MongoDB `_id` is omitted from returned data. Exact-head Vite, Browser E2E, replica-set, migration and CodeQL passed.
+> - **PR #586 merged** as `eff6680829a772c7e2e9abce9e5e3c646f3d6a70`: persisted MongoDB domain events are validated on duplicate replay, point reads and aggregate-history reads; event digest, schema, timestamp and tenant/workspace/aggregate scope are verified. Exact-head Vite, Browser E2E, replica-set, migration and CodeQL passed.
+> - **Architecture boundary:** MongoDB is the native datastore platform-wide. PostgreSQL control-plane services remain transitional. These adapter merges do not mean production runtime cutover. No dual-write. Canonical identity/tenant/workspace/permission/configuration migration, reconciliation, replica-set crash/concurrency/recovery, backup/restore and operational monitoring remain acceptance gates.
+> - **Global OQ acceptance remains 24 modules In Progress / 0 Verified Built.** Targeted adapter merges do not certify complete modules. Authenticated production deployment at `https://odeiquant.vercel.app`, production live execution and profitable autonomous trading remain unverified/gated.
+>
+> ---
+>
+> **MongoDB-native engineering checkpoint — 28 December 2026:**
+>
 > - **PR #568 merged** as `9d7e0579a037f04cfa69d44c159787df2c501b15`: simulated-order fill aggregates enforce safe requested quantity, allowed fill-event fields, cumulative fill bounds and state/fill-history consistency.
 > - **PR #573 merged** as `5c8a24c0b80df98ef9d3479f39b28f48c0234594`: MongoDB RBAC validates administrator, role-assignment, role-permission and permission-catalog records as own-data documents, with trusted-owner and grant cross-reference checks.
 > - **PR #579 merged** as `09e27735dc3f542b7ec322573808a3b9f6342559`: MongoDB settlement records validate nested reconciliation evidence, ledger-posting markers, bounded transition events/actions, legal state transitions and event/action consistency. Exact-head Vite CI, Browser E2E, PostgreSQL migration, MongoDB replica-set integration and CodeQL all passed.
