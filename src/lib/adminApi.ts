@@ -403,6 +403,24 @@ export const publishNotice = (noticeId: string) => {
   );
 };
 
+export interface NoticeDraftItem {
+  id: string;
+  title: string;
+  summary: string;
+  category: string;
+  status: "draft" | "scheduled";
+  publishAt: string | null;
+  expiresAt: string | null;
+  updatedAt: string;
+}
+
+export const getNoticeDrafts = (limit = 50) => {
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
+    throw new Error("Notice draft limit must be between 1 and 100.");
+  }
+  return apiRequest<{ items: NoticeDraftItem[] }>(`/v1/admin/notices/drafts?limit=${limit}`);
+};
+
 /** Read the authenticated workspace Notice Board feed and its durable inbox. */
 export const getNoticeFeed = (limit = 100) => {
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > 200) {
