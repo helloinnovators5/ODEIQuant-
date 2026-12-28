@@ -113,6 +113,43 @@ final class ODEI_Quant_Connect
         );
     }
 
+    private static function validated_api_origin(string $origin): ?string
+    {
+        $parts = wp_parse_url($origin);
+        $allowed_hosts = defined('ODEI_QUANT_ALLOWED_API_HOSTS')
+            && is_array(ODEI_QUANT_ALLOWED_API_HOSTS)
+            ? ODEI_QUANT_ALLOWED_API_HOSTS
+            : [];
+
+        if (
+            !is_array($parts)
+            || strtolower((string) ($parts['scheme'] ?? '')) !== 'https'
+            || empty($parts['host'])
+            || isset($parts['user'])
+            || isset($parts['pass'])
+            || isset($parts['query'])
+            || isset($parts['fragment'])
+            || !in_array((string) ($parts['path'] ?? ''), ['', '/'], true)
+            || (isset($parts['port']) && (int) $parts['port'] !== 443)
+        ) {
+            return null;
+        }
+
+        $host = strtolower(rtrim((string) $parts['host'], '.'));
+        $normalized_allowed_hosts = array_map(
+            static fn ($allowed_host): string => is_string($allowed_host)
+                ? strtolower(rtrim(trim($allowed_host), '.'))
+                : '',
+            $allowed_hosts
+        );
+
+        if ($host === '' || !in_array($host, $normalized_allowed_hosts, true)) {
+            return null;
+        }
+
+        return untrailingslashit(esc_url_raw($origin));
+    }
+
     public static function sanitize_settings($input): array
     {
         $input = is_array($input) ? $input : [];
@@ -124,22 +161,9 @@ final class ODEI_Quant_Connect
             return ['api_origin' => '', 'connection_state' => 'not_connected'];
         }
 
-        $parts = wp_parse_url($origin);
-        $allowed_hosts = defined('ODEI_QUANT_ALLOWED_API_HOSTS')
-            && is_array(ODEI_QUANT_ALLOWED_API_HOSTS)
-            ? ODEI_QUANT_ALLOWED_API_HOSTS
-            : [];
+        $validated_origin = self::validated_api_origin($origin);
 
-        $valid = is_array($parts)
-            && ($parts['scheme'] ?? '') === 'https'
-            && !empty($parts['host'])
-            && !isset($parts['user'])
-            && !isset($parts['pass'])
-            && !isset($parts['query'])
-            && !isset($parts['fragment'])
-            && (!isset($parts['port']) || (int) $parts['port'] === 443);
-
-        if (!$valid || !in_array(strtolower((string) ($parts['host'] ?? '')), $allowed_hosts, true)) {
+        if ($validated_origin === null) {
             add_settings_error(
                 ODEI_QUANT_CONNECT_OPTION,
                 'invalid_api_origin',
@@ -149,12 +173,14 @@ final class ODEI_Quant_Connect
             return [
                 'api_origin' => is_array($existing) ? (string) ($existing['api_origin'] ?? '') : '',
                 'connection_state' => 'not_connected',
+                'schema_version' => self::SCHEMA_VERSION,
             ];
         }
 
         return [
-            'api_origin' => untrailingslashit(esc_url_raw($origin)),
+            'api_origin' => $validated_origin,
             'connection_state' => 'not_connected',
+            'schema_version' => self::SCHEMA_VERSION,
         ];
     }
 
@@ -232,23 +258,17 @@ final class ODEI_Quant_Connect
     {
         $settings = get_option(ODEI_QUANT_CONNECT_OPTION, []);
         $origin = is_array($settings) ? (string) ($settings['api_origin'] ?? '') : '';
-        $parts = wp_parse_url($origin);
-        $allowed_hosts = defined('ODEI_QUANT_ALLOWED_API_HOSTS')
-            && is_array(ODEI_QUANT_ALLOWED_API_HOSTS)
-            ? ODEI_QUANT_ALLOWED_API_HOSTS
-            : [];
+        $validated_origin = self::validated_api_origin($origin);
 
         if (
-            !is_array($parts)
-            || ($parts['scheme'] ?? '') !== 'https'
-            || !in_array(strtolower((string) ($parts['host'] ?? '')), $allowed_hosts, true)
-            || !str_starts_with($path, '/')
-            || str_starts_with($path, '//')
+            $validated_origin === null
+            || !preg_match('#^/(?!/)[A-Za-z0-9/_-]*$#D', $path)
+            || preg_match('#(?:^|/)\\.\\.?(/|$)#', $path)
         ) {
             return new WP_Error('odei_invalid_destination', __('ODEI API destination is not allowlisted.', 'odei-quant'));
         }
 
-        $url = untrailingslashit($origin) . $path;
+        $url = $validated_origin . $path;
         $response = wp_safe_remote_post($url, [
             'timeout' => 8,
             'redirection' => 0,
