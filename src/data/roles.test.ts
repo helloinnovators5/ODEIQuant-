@@ -31,11 +31,11 @@ const EXPECTED_GRANTS: Readonly<Record<string, readonly Permission[]>> = {
 };
 
 const EXPECTED_MENU: Readonly<Record<string, readonly string[]>> = {
-  tenant_owner: ["dashboard", "modules", "approvals", "configuration", "demo"],
-  tenant_admin: ["dashboard", "modules", "approvals", "configuration", "demo"],
-  workspace_admin: ["dashboard", "modules", "configuration", "demo"],
-  workspace_member: ["dashboard", "modules"],
-  workspace_viewer: ["dashboard", "modules"],
+  tenant_owner: ["dashboard", "modules", "notices", "approvals", "configuration", "demo"],
+  tenant_admin: ["dashboard", "modules", "notices", "approvals", "configuration", "demo"],
+  workspace_admin: ["dashboard", "modules", "notices", "configuration", "demo"],
+  workspace_member: ["dashboard", "modules", "notices"],
+  workspace_viewer: ["dashboard", "modules", "notices"],
 };
 
 function requireRole(id: string): UserRole {
