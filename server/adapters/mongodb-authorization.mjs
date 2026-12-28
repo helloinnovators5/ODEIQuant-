@@ -71,7 +71,10 @@ export function createMongoAuthorizer({ adminUsers, roleAssignments, rolePermiss
     }
     if (roleIds.length === 0) return [];
     const grants = readBoundedRows(
-      await rolePermissions.find({ roleId: { $in: roleIds } }).limit(2_049).toArray(),
+      await rolePermissions
+        .find({ roleId: { $in: roleIds } })
+        .limit(2_049)
+        .toArray(),
       "role permission",
       2_048,
     );
@@ -81,7 +84,10 @@ export function createMongoAuthorizer({ adminUsers, roleAssignments, rolePermiss
     }
     if (permissionIds.length === 0) return [];
     const catalog = readBoundedRows(
-      await permissions.find({ id: { $in: permissionIds } }).limit(2_049).toArray(),
+      await permissions
+        .find({ id: { $in: permissionIds } })
+        .limit(2_049)
+        .toArray(),
       "permission catalog",
       2_048,
     );
