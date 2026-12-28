@@ -200,6 +200,34 @@ describe("PostgreSQL WooCommerce store registry", () => {
     expect(mock.calls).toHaveLength(0);
   });
 
+  it("rejects accessor-backed and malformed persisted store rows without invoking getters", async () => {
+    const unsafeRow = storeRow();
+    let getterCalled = false;
+    Object.defineProperty(unsafeRow, "tenant_id", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return tenantId;
+      },
+    });
+    const unsafeMock = mockPool({ rows: [unsafeRow] });
+    const unsafeRegistry = createPostgresWooCommerceStoreRegistry(unsafeMock.pool, {
+      allowedHosts: ["shop.example.com"],
+    });
+    await expect(unsafeRegistry.getById({ storeId, tenantId, workspaceId })).rejects.toThrow(
+      /lookup failed/,
+    );
+    expect(getterCalled).toBe(false);
+
+    const malformedMock = mockPool({ rows: [storeRow({ updated_at: "not-a-date" })] });
+    const malformedRegistry = createPostgresWooCommerceStoreRegistry(malformedMock.pool, {
+      allowedHosts: ["shop.example.com"],
+    });
+    await expect(
+      malformedRegistry.listForWorkspace({ tenantId, workspaceId }),
+    ).rejects.toThrow(/listing failed/);
+  });
+
   it("filters store listing by exact tenant and workspace with a bounded limit", async () => {
     const mock = mockPool();
     const registry = createPostgresWooCommerceStoreRegistry(mock.pool, {
