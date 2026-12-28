@@ -251,9 +251,7 @@ function validateStoredSettlement(record, scope) {
   ) {
     throw new Error("Stored settlement transition action history is invalid.");
   }
-  const actionsByEventId = new Map(
-    normalizedActions.map((action) => [action.eventId, action.nextState]),
-  );
+  const actionsByEventId = new Map(normalizedActions.map((action) => [action.eventId, action.nextState]));
   if (transitionEvents.some((event) => actionsByEventId.get(event.eventId) !== event.to)) {
     throw new Error("Stored settlement transition event/action history is inconsistent.");
   }
