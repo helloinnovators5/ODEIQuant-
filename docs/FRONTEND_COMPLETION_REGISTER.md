@@ -1,3 +1,7 @@
+> **Cross-layer engineering continuation — 28 December 2026 (main `5872432e4181d2bcfcdccc93bccad31e21fe6885`):** PR #589 fixes MongoDB driver composition in the Vercel serverless API entrypoint. PR #590 adds the supervised OQ-20 → OQ-19 settlement-to-ledger worker with explicit tenant/workspace scope and finance-approved account mapping; all five exact-head workflows passed. PR #591 hardens OQ-23 billing domain input boundaries; an initial test run caught and led to correction of a multi-line invoice-array index-validation bug. Its latest exact-head checks are pending. Authenticated production deployment remains blocked by the Vercel GitHub Login Connection and is not claimed. Full module acceptance remains 24 active workstreams / 0 Verified Built.
+>
+> ---
+>
 > **Cross-layer engineering continuation — 28 December 2026:** main `724d9967db65c13c02d70d30783402e31bfb24e3` includes PR #589, which fixes MongoDB driver composition in the Vercel serverless API entrypoint. Exact-head Vite CI, Browser E2E and CodeQL passed. PR #590 adds a supervised, explicitly scoped settlement-to-ledger worker (Vite CI, PostgreSQL migration and MongoDB replica-set checks passed; Browser E2E and CodeQL pending). PR #591 hardens OQ-23 billing input trust boundaries (CI re-run after formatting corrections is pending). These are targeted cross-layer improvements only. The Vercel GitHub Login Connection still blocks project linking and deployment; authenticated production lifecycle remains unverified. Module acceptance remains 24 active workstreams / 0 Verified Built.
 >
 > ---
