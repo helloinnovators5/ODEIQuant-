@@ -204,6 +204,26 @@ describe("MongoDB account-wide OQ-15/OQ-18 entry reservations", () => {
     expect(h.reservationsCollection.find).not.toHaveBeenCalled();
   });
 
+  it("rejects object-coercive date inputs before any reservation database operation", async () => {
+    const h = makeHarness();
+    let coercionCalled = false;
+    const unsafeDate = {
+      valueOf() {
+        coercionCalled = true;
+        throw new Error("untrusted date coercion executed");
+      },
+    };
+
+    await expect(h.store.reserveEntry({ ...input, expiresAt: unsafeDate })).rejects.toThrow(
+      /Date, string or numeric timestamp/,
+    );
+    await expect(h.store.expireDue({ now: unsafeDate })).rejects.toThrow(/Date, string or numeric timestamp/);
+
+    expect(coercionCalled).toBe(false);
+    expect(h.session.withTransaction).not.toHaveBeenCalled();
+    expect(h.reservationsCollection.find).not.toHaveBeenCalled();
+  });
+
   it("returns null when the authoritative account snapshot does not exist", async () => {
     const h = makeHarness();
     h.accountsCollection.findOne.mockResolvedValueOnce(null);
