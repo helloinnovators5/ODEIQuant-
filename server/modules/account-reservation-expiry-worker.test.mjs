@@ -79,7 +79,7 @@ describe("paper account reservation expiry worker", () => {
     const worker = createAccountReservationExpiryWorker({
       expireDue: vi.fn().mockResolvedValue([item]),
     });
-    await expect(worker.runOnce()).rejects.toThrow(/status/);
+    await expect(worker.runOnce()).rejects.toThrow(/unsupported or accessor-backed result/);
     expect(invoked).toBe(false);
   });
 
