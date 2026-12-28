@@ -20,6 +20,21 @@ describe("Telegram Bot API webhook verifier", () => {
     });
   });
 
+  it("deep-freezes verified Telegram updates before exposing them to the inbox", async () => {
+    const verifier = createTelegramWebhookVerifier({ secretToken: SECRET });
+    const result = await verifier.verifyRequest(
+      request({ update_id: 43, message: { entities: [{ type: "bot_command" }], text: "/start" } }),
+    );
+    expect(result.verified).toBe(true);
+    expect(Object.isFrozen(result.payload)).toBe(true);
+    expect(Object.isFrozen(result.payload.message)).toBe(true);
+    expect(Object.isFrozen(result.payload.message.entities)).toBe(true);
+    expect(Object.isFrozen(result.payload.message.entities[0])).toBe(true);
+    expect(() => {
+      result.payload.message.entities[0].type = "tampered";
+    }).toThrow(TypeError);
+  });
+
   it("rejects missing, malformed and incorrect secret headers", async () => {
     const verifier = createTelegramWebhookVerifier({ secretToken: SECRET });
     await expect(verifier.verifyRequest({ headers: {}, rawBody: "{}" })).resolves.toEqual({

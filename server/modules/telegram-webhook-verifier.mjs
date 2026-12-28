@@ -27,6 +27,21 @@ function readOptionsRecord(value, label, allowedFields) {
   return record;
 }
 
+function freezeJsonTree(value) {
+  const pending = [value];
+  const visited = new WeakSet();
+  while (pending.length > 0) {
+    const current = pending.pop();
+    if (!current || typeof current !== "object" || visited.has(current)) continue;
+    visited.add(current);
+    for (const child of Object.values(current)) {
+      if (child && typeof child === "object") pending.push(child);
+    }
+    Object.freeze(current);
+  }
+  return value;
+}
+
 function readOwnDataHeader(headers) {
   try {
     const descriptor = Object.getOwnPropertyDescriptor(headers, SECRET_HEADER);
@@ -100,6 +115,7 @@ export function createTelegramWebhookVerifier(options = {}) {
         return Object.freeze({ verified: false });
       }
 
+      freezeJsonTree(update);
       return Object.freeze({
         verified: true,
         eventId: `update:${update.update_id}`,
