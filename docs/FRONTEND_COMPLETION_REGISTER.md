@@ -1,3 +1,7 @@
+> **Cross-layer engineering continuation — 28 December 2026:** PR #591 is merged as `0a0595e5ada76c0748c8a5fc750e0296daf0e8ea` after all four exact-head workflows passed. PR #592 is open to align MongoDB 8.0.0 with Node.js >=22.24.0 and pin CI to that runtime; its five exact-head workflows are queued. PR #562 was closed unmerged as superseded. PR #590's supervised settlement-to-ledger worker and PR #589's MongoDB serverless composition fix remain merged. Full billing persistence/provider integration and authenticated production deployment are not claimed. Full module acceptance remains 24 active workstreams / 0 Verified Built.
+>
+> ---
+>
 > **Cross-layer engineering continuation — 28 December 2026 (PR #591 merged):** OQ-23 subscription/invoice input hardening is merged as `0a0595e5ada76c0748c8a5fc750e0296daf0e8ea`; all four exact-head workflows passed (Vite CI, Browser E2E, PostgreSQL migration and CodeQL). Post-merge main checks are running and are not yet claimed as passed. PR #590's supervised settlement-to-ledger worker and PR #589's MongoDB serverless composition fix remain merged. Full billing persistence/provider integration and authenticated production deployment are not claimed. Full module acceptance remains 24 active workstreams / 0 Verified Built.
 >
 > ---
