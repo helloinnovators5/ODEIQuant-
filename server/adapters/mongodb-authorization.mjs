@@ -110,5 +110,6 @@ export function createMongoAuthorizer({
     }
   };
 
+  authorize.ensureIndexes = ensureIndexes;
   return authorize;
 }
