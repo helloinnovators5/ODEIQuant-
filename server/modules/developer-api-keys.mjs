@@ -442,6 +442,15 @@ export function createDeveloperApiKeyService({
       try {
         record = readStoredApiKeyRecord(storedRecord, "API-key authorization lookup");
       } catch {
+        const expiry = Object.getOwnPropertyDescriptor(storedRecord, "expiresAt");
+        if (
+          expiry &&
+          Object.hasOwn(expiry, "value") &&
+          typeof expiry.value === "string" &&
+          !Number.isFinite(new Date(expiry.value).getTime())
+        ) {
+          return Object.freeze({ allowed: false, reason: "credential_expiry_invalid" });
+        }
         return Object.freeze({ allowed: false, reason: "invalid_credential" });
       }
       if (record.revokedAt || !safeDigestEqual(digest(token), record.tokenHash)) {
