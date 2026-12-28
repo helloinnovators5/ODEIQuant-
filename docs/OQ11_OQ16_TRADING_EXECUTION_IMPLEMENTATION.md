@@ -104,3 +104,10 @@ The recording wrapper computes SHA-256 fingerprints from the exact OHLC candle a
 The gateway contract validator now inspects own/prototype property descriptors instead of reading adapter methods. It supports ordinary class prototype methods but rejects accessor-backed methods and hostile proxies without invoking getters. The live-mode gate snapshots approval data descriptors and validates timestamps and dense credential-scope arrays before checking the required `live:execute` scope. Malformed or accessor-backed inputs fail closed.
 
 This hardening reduces the risk of untrusted JavaScript objects executing code during adapter/approval validation. It does **not** implement a concrete broker adapter, authenticate a provider, establish provider API compatibility, validate exchange-specific order semantics, or enable live execution. A production adapter still needs sandbox certification, provider-specific integration tests, credential vault/rotation, rate-limit and health handling, idempotent submission, reconciliation and independent operational approval.
+
+
+## OQ-15/OQ-16 parallel continuation — 28 December 2026
+
+- **OQ-15 PR #601 (open)** adds MongoDB replica-set integration coverage for concurrent duplicate fill submissions, idempotent replay, cumulative partial-fill completion, optimistic-version conflicts and tenant isolation. It extends verification of the existing simulation-only durable order aggregate; it does not add atomic portfolio projection, ledger posting, broker reconciliation or live order execution. The replica-set test is conditional on `MONGODB_REPLICA_SET_TEST_URI`; a skipped integration test is not evidence of real replica-set verification.
+- **OQ-16 PR #600 (merged)** hardens provider-neutral gateway contract and live-gate inputs against accessor execution and hostile proxies. This improves input validation but is not a concrete provider integration or proof of live readiness.
+- The current `main` commit `e53a0ffe95b211bd1c3f3eba3d5efe41c7c37025` passed Vite CI, Browser E2E, PostgreSQL control-plane migration tests and CodeQL. PR #601 must still pass its own exact-head required checks before merge.

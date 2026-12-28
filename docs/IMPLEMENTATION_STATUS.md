@@ -1,3 +1,15 @@
+# Latest parallel engineering checkpoint — 28 December 2026 (OQ-15/OQ-16 continuation)
+
+This checkpoint supersedes older PR/deployment snapshots below. The historical implementation log is retained for traceability.
+
+- **PR #600 merged** as `e53a0ffe95b211bd1c3f3eba3d5efe41c7c37025`: OQ-16 broker-gateway input hardening. Adapter contract checks inspect property descriptors without invoking getters, support class prototype methods, and fail closed on hostile proxies. Live approval timestamps, approval records and credential-scope arrays are validated without invoking accessors. This is gateway-boundary hardening only: no concrete broker adapter, provider certification or live execution was added.
+- **PR #601 open**: OQ-15 MongoDB replica-set order concurrency coverage. It adds concurrent duplicate-fill replay, cumulative partial-fill completion, optimistic-version conflict and tenant-isolation integration coverage. The integration case skips when `MONGODB_REPLICA_SET_TEST_URI` is absent. It does not prove atomicity with portfolio projections, ledger postings or broker reconciliation. Do not count it as merged or accepted until exact-head CI passes.
+- **Main commit verification**: Vite CI, PostgreSQL control-plane migration tests, Browser E2E and CodeQL all completed successfully on `e53a0ffe95b211bd1c3f3eba3d5efe41c7c37025`.
+- **Global module acceptance**: 24 OQ modules remain in progress; 0 are marked Verified Built. Passing targeted CI does not establish full module acceptance, licensed provider connectivity, live-money execution or profitability.
+- **Deployment**: Vercel project linking/authenticated deployment remains unverified. Intended production URL: `https://odeiquant.vercel.app`.
+
+---
+
 # Latest parallel engineering checkpoint — 28 December 2026
 
 This checkpoint supersedes older PR/deployment snapshots below. The historical implementation log is retained for traceability.
