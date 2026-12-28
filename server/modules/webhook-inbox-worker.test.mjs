@@ -143,6 +143,49 @@ describe("OQ-22 durable webhook inbox worker", () => {
     expect(inbox.acknowledge).not.toHaveBeenCalled();
   });
 
+  it("fails closed on malformed durable acknowledgement and retry results", async () => {
+    const { inbox, worker } = setup();
+    let getterCalled = false;
+    const unsafeAck = {};
+    Object.defineProperty(unsafeAck, "status", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return "delivered";
+      },
+    });
+    inbox.acknowledge.mockResolvedValue(unsafeAck);
+    await expect(worker.processOnce({ workerId: "worker-a", leaseId: "lease-a" })).rejects.toThrow(
+      /own data properties/,
+    );
+    expect(getterCalled).toBe(false);
+
+    inbox.acknowledge.mockResolvedValue({ status: "accepted" });
+    await expect(worker.processOnce({ workerId: "worker-a", leaseId: "lease-a" })).rejects.toThrow(
+      /unsupported status/,
+    );
+
+    inbox.acknowledge.mockResolvedValue({ status: "delivered", extra: true });
+    await expect(worker.processOnce({ workerId: "worker-a", leaseId: "lease-a" })).rejects.toThrow(
+      /own data properties/,
+    );
+
+    const failingDispatchers = {
+      "provider-a": vi.fn(async () => {
+        throw new Error("temporary downstream failure");
+      }),
+    };
+    const failingWorker = createWebhookInboxWorker({ inbox, dispatchers: failingDispatchers });
+    inbox.retry.mockResolvedValue({ status: "retrying" });
+    await expect(failingWorker.processOnce({ workerId: "worker-a", leaseId: "lease-a" })).rejects.toThrow(
+      /unsupported status/,
+    );
+    inbox.retry.mockResolvedValue({ status: "pending", availableAt: "tomorrow" });
+    await expect(failingWorker.processOnce({ workerId: "worker-a", leaseId: "lease-a" })).rejects.toThrow(
+      /invalid availableAt/,
+    );
+  });
+
   it("rejects inherited dispatcher maps and invalid run timestamps", async () => {
     const { inbox } = setup();
     const inherited = Object.create({ "provider-a": vi.fn() });
