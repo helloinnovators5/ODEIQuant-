@@ -159,6 +159,7 @@ function validateStoredSettlement(record, scope) {
     "Stored settlement transition events",
     200,
   );
+  let previousTransitionState;
   for (const [index, event] of transitionEvents.entries()) {
     const value = plainDataObject(event, `Stored settlement transition event ${index}`);
     if (
@@ -171,6 +172,8 @@ function validateStoredSettlement(record, scope) {
       !UUID.test(value.eventId) ||
       !listSettlementStates().includes(value.from) ||
       !listSettlementStates().includes(value.to) ||
+      (index > 0 && value.from !== previousTransitionState) ||
+      value.from === value.to ||
       typeof value.occurredAt !== "string" ||
       !Number.isFinite(Date.parse(value.occurredAt)) ||
       new Date(value.occurredAt).toISOString() !== value.occurredAt ||
@@ -178,6 +181,7 @@ function validateStoredSettlement(record, scope) {
     ) {
       throw new Error("Stored settlement transition event history is invalid.");
     }
+    previousTransitionState = value.to;
   }
   const actions = plainDenseArray(
     record.transitionEventActions ?? [],
@@ -207,6 +211,7 @@ function validateStoredSettlement(record, scope) {
     settlement.requestedBy.trim().length === 0 ||
     record.version !== settlement.version ||
     record.state !== settlement.state ||
+    (transitionEvents.length > 0 && transitionEvents.at(-1).to !== settlement.state) ||
     !Number.isSafeInteger(settlement.version) ||
     settlement.version < 1 ||
     !listSettlementStates().includes(settlement.state) ||
