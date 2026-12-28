@@ -110,32 +110,32 @@ function validateOrder(order, { expectedVersion } = {}) {
   const ids = new Set();
   let cumulativeFillQuantity = 0;
   for (const fill of fillEvents) {
-      plainDataObject(fill, "Order fill event");
-      if (Reflect.ownKeys(fill).some((key) => !["eventId", "quantity", "priceMinor", "notionalMinor", "feeMinor"].includes(key))) {
-        throw new TypeError("Order fill event contains unsupported properties.");
-      }
-      const fillId = uuid(fill.eventId, "fill eventId");
-      if (ids.has(fillId)) throw new TypeError("Order aggregate contains duplicate fill event IDs.");
-      ids.add(fillId);
-      if (
-        !Number.isSafeInteger(fill.quantity) ||
-        fill.quantity < 1 ||
-        !Number.isSafeInteger(fill.priceMinor) ||
-        fill.priceMinor < 1 ||
-        !Number.isSafeInteger(fill.notionalMinor) ||
-        fill.notionalMinor < 1 ||
-        (fill.feeMinor !== undefined && (!Number.isSafeInteger(fill.feeMinor) || fill.feeMinor < 0))
-      ) {
-        throw new RangeError("Fill quantities and minor-unit prices must be positive safe integers.");
-      }
-      const expectedNotionalMinor = fill.quantity * fill.priceMinor;
-      if (!Number.isSafeInteger(expectedNotionalMinor) || fill.notionalMinor !== expectedNotionalMinor) {
-        throw new RangeError("Fill notional must equal quantity multiplied by price in minor units.");
-      }
-      cumulativeFillQuantity += fill.quantity;
-      if (!Number.isSafeInteger(cumulativeFillQuantity)) {
-        throw new RangeError("Cumulative order fill quantity exceeds the safe integer range.");
-      }
+    plainDataObject(fill, "Order fill event");
+    if (Reflect.ownKeys(fill).some((key) => !["eventId", "quantity", "priceMinor", "notionalMinor", "feeMinor"].includes(key))) {
+      throw new TypeError("Order fill event contains unsupported properties.");
+  }
+    const fillId = uuid(fill.eventId, "fill eventId");
+    if (ids.has(fillId)) throw new TypeError("Order aggregate contains duplicate fill event IDs.");
+    ids.add(fillId);
+    if (
+      !Number.isSafeInteger(fill.quantity) ||
+      fill.quantity < 1 ||
+      !Number.isSafeInteger(fill.priceMinor) ||
+      fill.priceMinor < 1 ||
+      !Number.isSafeInteger(fill.notionalMinor) ||
+      fill.notionalMinor < 1 ||
+      (fill.feeMinor !== undefined && (!Number.isSafeInteger(fill.feeMinor) || fill.feeMinor < 0))
+    ) {
+      throw new RangeError("Fill quantities and minor-unit prices must be positive safe integers.");
+    }
+    const expectedNotionalMinor = fill.quantity * fill.priceMinor;
+    if (!Number.isSafeInteger(expectedNotionalMinor) || fill.notionalMinor !== expectedNotionalMinor) {
+      throw new RangeError("Fill notional must equal quantity multiplied by price in minor units.");
+    }
+    cumulativeFillQuantity += fill.quantity;
+    if (!Number.isSafeInteger(cumulativeFillQuantity)) {
+      throw new RangeError("Cumulative order fill quantity exceeds the safe integer range.");
+    }
   }
   const requestedQuantity = Number(order.quantity);
   if (
