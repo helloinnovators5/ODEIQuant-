@@ -65,17 +65,31 @@ export function createTelegramAccountLinkService({ store, clock = () => new Date
       const token = LINK_TOKEN_PREFIX + randomBytes(LINK_TOKEN_BYTES).toString("base64url");
       const expiresAtMs = nowMs + LINK_TTL_MS;
       const challengeId = randomUUID();
-      const result = await store.createChallenge({
-        challengeId,
-        tokenDigest: digestToken(token),
-        tenantId,
-        workspaceId,
-        adminUserId,
-        createdAtMs: nowMs,
-        expiresAtMs,
-      });
-      if (!result?.created) {
-        return Object.freeze({ created: false, reason: result?.reason ?? "membership_inactive" });
+      const result = readOwnDataRecord(
+        await store.createChallenge({
+          challengeId,
+          tokenDigest: digestToken(token),
+          tenantId,
+          workspaceId,
+          adminUserId,
+          createdAtMs: nowMs,
+          expiresAtMs,
+        }),
+        "Telegram challenge creation result",
+        new Set(["created", "reason", "challengeId"]),
+      );
+      if (typeof result.created !== "boolean") {
+        throw new TypeError("Telegram challenge creation returned an invalid decision.");
+      }
+      if (!result.created) {
+        const reason = result.reason ?? "membership_inactive";
+        if (!["membership_inactive", "account_already_linked"].includes(reason)) {
+          throw new TypeError("Telegram challenge creation returned an invalid reason.");
+        }
+        return Object.freeze({ created: false, reason });
+      }
+      if (result.challengeId !== undefined && result.challengeId !== challengeId) {
+        throw new TypeError("Telegram challenge creation returned an unexpected challenge identifier.");
       }
       return Object.freeze({
         created: true,
@@ -111,12 +125,37 @@ export function createTelegramAccountLinkService({ store, clock = () => new Date
         telegramUsername = options.telegramUsername;
       }
       const nowMs = validNow(clock);
-      return store.consumeChallenge({
-        tokenDigest: digestToken(options.token),
-        telegramUserId: options.telegramUserId,
-        telegramUsername,
-        consumedAtMs: nowMs,
-      });
+      const result = readOwnDataRecord(
+        await store.consumeChallenge({
+          tokenDigest: digestToken(options.token),
+          telegramUserId: options.telegramUserId,
+          telegramUsername,
+          consumedAtMs: nowMs,
+        }),
+        "Telegram challenge consumption result",
+        new Set([
+          "linked",
+          "reason",
+          "linkId",
+          "tenantId",
+          "workspaceId",
+          "adminUserId",
+          "telegramUserId",
+          "telegramUsername",
+          "linkedAt",
+        ]),
+      );
+      if (typeof result.linked !== "boolean") {
+        throw new TypeError("Telegram challenge consumption returned an invalid decision.");
+      }
+      if (
+        !result.linked &&
+        result.reason !== undefined &&
+        !["invalid_expired_or_used_token", "account_already_linked"].includes(result.reason)
+      ) {
+        throw new TypeError("Telegram challenge consumption returned an invalid reason.");
+      }
+      return Object.freeze(result);
     },
   });
 }
