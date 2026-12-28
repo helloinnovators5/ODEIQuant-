@@ -3,6 +3,7 @@ import { destinationById, type DestinationId, type Permission, type UserRole } f
 export const SERVER_DESTINATION_GRANTS: Record<DestinationId, readonly string[]> = {
   dashboard: ["admin:read"],
   modules: ["admin:read"],
+  notices: ["admin:read"],
   approvals: [
     "admin:change_request:read",
     "admin:change_request:create",
@@ -29,6 +30,7 @@ export function hasPageAccess(
       : permissionKeys?.includes("admin:read") === true;
   }
   if (!permissionKeys) return false;
+  if (page === "notices") return permissionKeys.includes("admin:read");
   if (page === "approvals") {
     return (
       permissionKeys.includes("admin:change_request:read") ||

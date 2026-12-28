@@ -7,6 +7,8 @@ import type {
   AdminModule,
   AdminPermissionSnapshot,
   ChangeRequestSummary,
+  NoticeFeedItem,
+  NoticeNotificationItem,
   DashboardSnapshot,
   DemoDataSnapshot,
   EnvironmentVariableMetadata,
@@ -59,6 +61,22 @@ const { identityClient, adminApiMocks } = vi.hoisted(() => ({
     getChangeRequests: vi.fn(async (): Promise<{ items: ChangeRequestSummary[] }> => {
       throw new Error("unavailable");
     }),
+    getNoticeFeed: vi.fn(async (): Promise<{ items: NoticeFeedItem[] }> => ({ items: [] })),
+    getNoticeNotifications: vi.fn(async (): Promise<{ items: NoticeNotificationItem[] }> => ({ items: [] })),
+    markNoticeNotificationRead: vi.fn(async () => ({
+      item: {
+        markedRead: true,
+        notificationId: "00000000-0000-4000-8000-000000000001",
+        readAt: "2026-12-28T00:00:00.000Z",
+      },
+    })),
+    acknowledgeNotice: vi.fn(async () => ({
+      item: {
+        acknowledged: true,
+        noticeId: "00000000-0000-4000-8000-000000000002",
+        acknowledgedAt: "2026-12-28T00:00:00.000Z",
+      },
+    })),
   },
 }));
 
@@ -75,6 +93,10 @@ vi.mock("./lib/adminApi", () => ({
   getEnvironmentVariableMetadata: adminApiMocks.getEnvironmentVariableMetadata,
   getDemoDataSnapshot: adminApiMocks.getDemoDataSnapshot,
   getChangeRequests: adminApiMocks.getChangeRequests,
+  getNoticeFeed: adminApiMocks.getNoticeFeed,
+  getNoticeNotifications: adminApiMocks.getNoticeNotifications,
+  markNoticeNotificationRead: adminApiMocks.markNoticeNotificationRead,
+  acknowledgeNotice: adminApiMocks.acknowledgeNotice,
 }));
 
 /**
@@ -152,6 +174,17 @@ describe("App shell", () => {
     for (const mock of Object.values(adminApiMocks)) {
       mock.mockReset().mockRejectedValue(new Error("unavailable"));
     }
+  });
+
+  it("opens the first-class Notice Board workspace destination", async () => {
+    const user = userEvent.setup();
+    adminApiMocks.getNoticeFeed.mockResolvedValue({ items: [] });
+    adminApiMocks.getNoticeNotifications.mockResolvedValue({ items: [] });
+    render(<App />);
+    await user.click(sidebarNav().getByRole("button", { name: /Notice Board/ }));
+    expect(window.location.hash).toBe("#/notices");
+    expect(await screen.findByRole("heading", { name: "Workspace Notice Board" })).toBeInTheDocument();
+    expect(await screen.findByText("Your inbox is clear")).toBeInTheDocument();
   });
 
   it("does not restore privileged snapshots from an admin request that resolves after sign-out", async () => {
@@ -548,10 +581,11 @@ describe("Mobile bottom navigation", () => {
     render(<App />);
 
     const items = bottomNav().getAllByRole("button");
-    expect(items).toHaveLength(5);
+    expect(items).toHaveLength(6);
     expect(items.map((item) => item.textContent)).toEqual([
       "◫Overview",
       "▦Modules",
+      "▤Notices",
       "✓Approvals",
       "⚙Config",
       "◇Demo",
@@ -652,7 +686,7 @@ describe("Module registry drill-down", () => {
  * labels leaves both the glyph and the accessible name of every destination intact.
  */
 describe("Collapsible sidebar", () => {
-  const labels = ["Overview", "Module registry", "Approvals", "Configuration", "Demo data"];
+  const labels = ["Overview", "Module registry", "Notice Board", "Approvals", "Configuration", "Demo data"];
   const collapseToggle = () => screen.getByRole("button", { name: "Collapse sidebar" });
   const expandToggle = () => screen.getByRole("button", { name: "Expand sidebar" });
   const sidebar = () => document.getElementById("app-sidebar");
@@ -769,7 +803,7 @@ describe("Phone sidebar", () => {
     expect(screen.getByRole("button", { name: "Expand sidebar" })).toHaveAttribute("aria-expanded", "false");
     expect(sidebar()).toHaveClass("is-collapsed");
     expect(screen.getByRole("heading", { level: 1, name: "Platform overview" })).toBeInTheDocument();
-    expect(sidebarNav().getAllByRole("button")).toHaveLength(5);
+    expect(sidebarNav().getAllByRole("button")).toHaveLength(6);
   });
 
   it("closes the drawer once a destination is chosen", async () => {
@@ -844,19 +878,19 @@ describe("Role dashboards and menus", () => {
 
     expect(screen.getByRole("heading", { level: 2, name: "Tenant Owner dashboard" })).toBeInTheDocument();
     expect(screen.getByText("8 permissions")).toBeInTheDocument();
-    expect(sidebarNav().getAllByRole("button")).toHaveLength(5);
+    expect(sidebarNav().getAllByRole("button")).toHaveLength(6);
 
     await user.selectOptions(roleSelect(), "workspace_viewer");
 
     expect(screen.getByRole("heading", { level: 2, name: "Workspace Viewer dashboard" })).toBeInTheDocument();
     expect(screen.getByText("1 permission")).toBeInTheDocument();
-    // A viewer holds `module:read` alone, so the menu is exactly the two destinations that grant
-    // it: overview and the registry, whose badge carries the module count.
+    // A viewer holds `module:read` alone, so the menu is exactly the destinations that grant
+    // it: overview, registry and the workspace Notice Board.
     expect(
       sidebarNav()
         .getAllByRole("button")
         .map((item) => item.textContent),
-    ).toEqual(["◫Overview", "▦Module registry24"]);
+    ).toEqual(["◫Overview", "▦Module registry24", "▤Notice Board"]);
     expect(window.localStorage.getItem("odei.role")).toBe("workspace_viewer");
   });
 
@@ -884,7 +918,7 @@ describe("Role dashboards and menus", () => {
     await user.selectOptions(roleSelect(), "workspace_member");
 
     expect(screen.getByRole("heading", { level: 1, name: "Platform overview" })).toBeInTheDocument();
-    expect(sidebarNav().getAllByRole("button")).toHaveLength(2);
+    expect(sidebarNav().getAllByRole("button")).toHaveLength(3);
   });
 
   it("groups the MAC surfaces under one label and hides them from read-only categories", async () => {

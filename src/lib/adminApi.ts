@@ -323,3 +323,62 @@ export async function cancelChangeRequest(requestId: string, reason: string): Pr
     body: JSON.stringify({ reason }),
   });
 }
+
+export interface NoticeFeedItem {
+  id: string;
+  title: string;
+  body: string;
+  summary: string;
+  category: string;
+  pinned: boolean;
+  requiresAcknowledgement: boolean;
+  publishedAt: string | null;
+  createdAt: string;
+  expiresAt: string | null;
+}
+
+export interface NoticeNotificationItem {
+  id: string;
+  noticeId: string;
+  title: string;
+  summary: string;
+  category: string;
+  requiresAcknowledgement: boolean;
+  pinned: boolean;
+  publishedAt: string | null;
+  createdAt: string;
+  readAt: string | null;
+}
+
+const NOTICE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Read the authenticated workspace Notice Board feed and its durable inbox. */
+export const getNoticeFeed = (limit = 100) => {
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 200) {
+    throw new Error("Notice feed limit must be between 1 and 200.");
+  }
+  return apiRequest<{ items: NoticeFeedItem[] }>(`/v1/admin/notices?limit=${limit}`);
+};
+
+export const getNoticeNotifications = (limit = 50) => {
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
+    throw new Error("Notice notification limit must be between 1 and 100.");
+  }
+  return apiRequest<{ items: NoticeNotificationItem[] }>(`/v1/admin/notice-notifications?limit=${limit}`);
+};
+
+export const markNoticeNotificationRead = (notificationId: string) => {
+  if (!NOTICE_UUID.test(notificationId)) throw new Error("The notice notification identifier is invalid.");
+  return apiRequest<{ item: { markedRead: boolean; notificationId: string; readAt: string | null } }>(
+    `/v1/admin/notice-notifications/${notificationId}/read`,
+    { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" },
+  );
+};
+
+export const acknowledgeNotice = (noticeId: string) => {
+  if (!NOTICE_UUID.test(noticeId)) throw new Error("The notice identifier is invalid.");
+  return apiRequest<{ item: { acknowledged: boolean; noticeId: string; acknowledgedAt: string | null } }>(
+    `/v1/admin/notices/${noticeId}/acknowledgement`,
+    { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" },
+  );
+};

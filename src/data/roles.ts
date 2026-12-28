@@ -18,7 +18,7 @@ export type Permission =
   | "approval:decide"
   | "billing:manage";
 
-export type DestinationId = "dashboard" | "modules" | "approvals" | "configuration" | "demo";
+export type DestinationId = "dashboard" | "modules" | "notices" | "approvals" | "configuration" | "demo";
 
 export type KpiKey =
   "modules" | "built" | "checks" | "seams" | "exports" | "approvals" | "permissions" | "remaining";
@@ -52,6 +52,15 @@ export const DESTINATIONS: readonly Destination[] = Object.freeze([
     icon: "▦",
     permission: "module:read",
     description: "All 24 modules, evidence and runnable workbenches",
+    mac: false,
+  },
+  {
+    id: "notices",
+    label: "Notice Board",
+    short: "Notices",
+    icon: "▤",
+    permission: "module:read",
+    description: "Workspace announcements, notifications and acknowledgement receipts",
     mac: false,
   },
   {

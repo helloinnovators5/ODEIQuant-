@@ -5,6 +5,7 @@ describe("frontend hash routes", () => {
   it("parses top-level destinations", () => {
     expect(parseAppRoute("#/approvals")).toEqual({ page: "approvals", moduleId: null });
     expect(parseAppRoute("#/configuration")).toEqual({ page: "configuration", moduleId: null });
+    expect(parseAppRoute("#/notices")).toEqual({ page: "notices", moduleId: null });
   });
 
   it("restores a known module deep link", () => {
@@ -21,6 +22,7 @@ describe("frontend hash routes", () => {
     expect(buildAppRoute("modules", "OQ-07")).toBe("#/modules/OQ-07");
     expect(buildAppRoute("modules", "OQ-99")).toBe("#/modules");
     expect(buildAppRoute("dashboard")).toBe("#/dashboard");
+    expect(buildAppRoute("notices")).toBe("#/notices");
   });
   it("defers protected-route decisions until authentication and permissions are restored", () => {
     expect(shouldDeferRouteAuthorization("checking", null)).toBe(true);

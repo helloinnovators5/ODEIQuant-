@@ -15,6 +15,8 @@ describe("server-authoritative frontend permissions", () => {
     if (!viewer) throw new Error("Workspace viewer role is missing.");
     expect(hasPageAccess("modules", viewer, true, [], viewer)).toBe(true);
     expect(hasPageAccess("dashboard", viewer, true, [], viewer)).toBe(true);
+    expect(hasPageAccess("notices", viewer, true, [], viewer)).toBe(false);
+    expect(hasPageAccess("notices", viewer, true, ["admin:read"], viewer)).toBe(true);
     expect(hasPageAccess("modules", viewer, true, null, undefined)).toBe(false);
     expect(hasPageAccess("modules", viewer, true, null, null)).toBe(false);
     expect(viewer.permissions).not.toContain("research:run");
@@ -29,6 +31,7 @@ describe("server-authoritative frontend permissions", () => {
     const grants = ["admin:read", "admin:configuration:read", "admin:demo-data:read"];
     expect(hasPageAccess("dashboard", USER_ROLES[0], true, grants)).toBe(true);
     expect(hasPageAccess("modules", USER_ROLES[0], true, grants)).toBe(true);
+    expect(hasPageAccess("notices", USER_ROLES[0], true, grants)).toBe(true);
     expect(hasPageAccess("configuration", USER_ROLES[0], true, grants)).toBe(true);
     expect(hasPageAccess("demo", USER_ROLES[0], true, grants)).toBe(true);
     expect(hasPageAccess("approvals", USER_ROLES[0], true, grants)).toBe(false);

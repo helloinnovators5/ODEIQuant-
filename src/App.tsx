@@ -1,5 +1,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { ModuleScreen } from "./components/ModuleScreen";
+import { NoticeBoard } from "./components/NoticeBoard";
 import { AcceptanceEvidenceCell } from "./components/AcceptanceEvidenceCell";
 import { ApprovalQueue } from "./components/ApprovalQueue";
 import { DemoDataControls } from "./components/DemoDataControls";
@@ -65,6 +66,7 @@ const ROLE_STATE_KEY = "odei.role";
 const PAGE_TAB_DEFAULTS: Record<Page, string> = {
   dashboard: "delivery",
   modules: "registry",
+  notices: "inbox",
   approvals: "queue",
   configuration: "inventory",
   demo: "datasets",
@@ -766,15 +768,17 @@ function App() {
   const pageLabel =
     page === "dashboard"
       ? "Master Admin Dashboard"
-      : page === "approvals"
-        ? "Approval Queue"
-        : page === "configuration"
-          ? "Master Admin Console"
-          : page === "demo"
-            ? "Demo Data Manager"
-            : openModule
-              ? `Module Registry / ${openModule.id}`
-              : "Module Registry";
+      : page === "notices"
+        ? "Notice Board"
+        : page === "approvals"
+          ? "Approval Queue"
+          : page === "configuration"
+            ? "Master Admin Console"
+            : page === "demo"
+              ? "Demo Data Manager"
+              : openModule
+                ? `Module Registry / ${openModule.id}`
+                : "Module Registry";
 
   // The sidebar is the menu this role holds. Filtering here is a convenience, not a control: the
   // API enforces the same grants, so a destination a role cannot use is never offered at all.
@@ -1647,6 +1651,8 @@ function App() {
           </section>
         )}
 
+        {page === "notices" && <NoticeBoard />}
+
         {page === "demo" && (
           <section className="page-content">
             <div className="page-heading">
@@ -1799,7 +1805,7 @@ function App() {
       </main>
       {/*
         Mobile primary navigation. Hidden by CSS above the small-screen breakpoint, where the
-        sidebar carries the same five destinations; keeping one component for both avoids the
+        sidebar carries the same destinations; keeping one component for both avoids the
         sidebar and the bottom bar drifting apart as destinations change.
       */}
       <nav className="bottom-nav" aria-label="Primary" inert={phoneDrawerOpen}>
