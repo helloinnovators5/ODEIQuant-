@@ -12,6 +12,7 @@ import { createPostgresDeveloperApiKeyRepository } from "./adapters/postgres-dev
 import { createDeveloperApiKeyService } from "./modules/developer-api-keys.mjs";
 import { createPostgresChangeRequestService } from "./adapters/postgres-change-requests.mjs";
 import { createPostgresVercelEnvironmentSyncStore } from "./adapters/postgres-vercel-environment-sync.mjs";
+import { createPostgresBillingStore } from "./adapters/postgres-billing.mjs";
 import { createVercelEnvironmentSyncWorker } from "./modules/vercel-environment-sync.mjs";
 import { createPostgresAdminSessionService } from "./adapters/postgres-admin-sessions.mjs";
 import { createPostgresAdminSessionWorkspaceService } from "./adapters/postgres-admin-session-workspaces.mjs";
@@ -239,6 +240,7 @@ export function createServerRuntime({
       })
     : undefined;
   const changeRequestService = pool ? createPostgresChangeRequestService(pool) : undefined;
+  const billingStore = pool ? createPostgresBillingStore(pool) : undefined;
   const vercelEnvironmentSyncStore = pool ? createPostgresVercelEnvironmentSyncStore(pool) : undefined;
   const vercelSyncDependencies = [vercelSecretResolver, vercelClient, vercelSyncAudit];
   const hasVercelSyncDependency = vercelSyncDependencies.some((dependency) => dependency !== undefined);
@@ -463,6 +465,7 @@ export function createServerRuntime({
     sessionSecurity,
     oidcLogin: resolvedOidcLogin,
     vercelEnvironmentSyncStore,
+    billingStore,
     woocommerceStoreRegistry,
     noticeBoardStore,
     developerApiKeyRepository,
