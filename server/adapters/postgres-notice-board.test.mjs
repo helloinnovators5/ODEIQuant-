@@ -337,6 +337,60 @@ describe("PostgreSQL Notice Board persistence", () => {
     expect(query.sql).toContain("member.active = TRUE");
   });
 
+  it("rejects accessor-backed persisted inbox rows without invoking getters", async () => {
+    let getterCalls = 0;
+    const unsafeRow = {
+      notification_id: "00000000-0000-4000-8000-000000000075",
+      notice_id: noticeId,
+      notification_created_at: createdAt,
+      read_at: null,
+      summary: "A platform update is available.",
+      category: "platform",
+      requires_acknowledgement: true,
+      pinned: true,
+      publish_at: createdAt,
+    };
+    Object.defineProperty(unsafeRow, "title", {
+      enumerable: true,
+      get() {
+        getterCalls += 1;
+        return "Unsafe title";
+      },
+    });
+    const mock = mockPool({ notificationRows: [unsafeRow] });
+    const store = createPostgresNoticeBoardStore(mock.pool);
+    await expect(store.getNotificationInbox({ tenantId, workspaceId, userId })).rejects.toThrow(
+      /own data properties/,
+    );
+    expect(getterCalls).toBe(0);
+  });
+
+  it("rejects malformed persisted inbox identifiers, flags and timestamps", async () => {
+    const invalidRows = [
+      { notification_id: "not-a-uuid" },
+      { notification_created_at: "not-a-date" },
+      { requires_acknowledgement: "true" },
+    ];
+    for (const override of invalidRows) {
+      const row = {
+        notification_id: "00000000-0000-4000-8000-000000000075",
+        notice_id: noticeId,
+        notification_created_at: createdAt,
+        read_at: null,
+        title: "Important update",
+        summary: "A platform update is available.",
+        category: "platform",
+        requires_acknowledgement: true,
+        pinned: true,
+        publish_at: createdAt,
+        ...override,
+      };
+      const mock = mockPool({ notificationRows: [row] });
+      const store = createPostgresNoticeBoardStore(mock.pool);
+      await expect(store.getNotificationInbox({ tenantId, workspaceId, userId })).rejects.toThrow();
+    }
+  });
+
   it("rejects invalid inbox limits before querying", async () => {
     const mock = mockPool();
     const store = createPostgresNoticeBoardStore(mock.pool);
