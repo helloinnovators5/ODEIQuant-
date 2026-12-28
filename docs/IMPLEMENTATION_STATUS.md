@@ -2,13 +2,15 @@
 
 This checkpoint supersedes older PR/deployment snapshots below. The historical implementation log is retained for traceability.
 
+- **PR #594 merged** as `9f2bb9b7a2d5ded68aa87dff1243f34fb8b5fd47`: OQ-23 persistent billing foundation. Adds tenant/workspace-scoped subscription and invoice tables, a PostgreSQL store, row-locked lifecycle transitions, distinct cancellation approval, exact invoice reconciliation and transactional audit writes. Vite CI, Browser E2E, PostgreSQL migration tests and CodeQL passed. No payment gateway or paid-state automation is included.
 - **PR #593 merged** as `c1bb06c904b7caf3fc6aab88d39ca4033a59b945`: OQ-20 settlement worker distributed coordination. MongoDB lease ownership uses atomic unique-key acquisition, renewal, owner-checked release and monotonic fencing tokens; unit and real replica-set concurrency tests passed. All five exact-head workflows passed.
 - **PR #592 merged** as `f3df94024e247648e67846681f920ad1e30021d3`: MongoDB 8.0.0 runtime with Node.js >=22.24.0; Node.js 20 support removed. All five exact-head workflows passed.
 - **PR #591 merged** as `0a0595e5ada76c0748c8a5fc750e0296daf0e8ea`: OQ-23 billing input hardening; all four exact-head workflows passed.
+- **PR #595 open**: MAC Vault-to-Vercel environment sync worker. Adds Vault KV v2 secret resolution for `vault://` and `secret://`, bounded polling of approved requests, runtime audit/poll exposure and a supervised worker. It is restricted to allowlisted development/preview environments; KMS references fail closed. All five latest exact-head workflows are queued/in progress at `e46989ca37a7e5b2cc99187b6b511e0ab825c48e`. Do not merge until all checks pass.
 - **PR #590 merged** as `5872432e4181d2bcfcdccc93bccad31e21fe6885`: supervised OQ-20 → OQ-19 settlement-ledger reconciliation worker. Only already-settled, provider-confirmed and independently approved records can be posted. It does not initiate transfers or payouts.
 - **PR #589 merged** as `724d9967db65c13c02d70d30783402e31bfb24e3`: MongoDB driver composition fix for the Vercel serverless API entrypoint.
 - **PR #562 closed unmerged** as superseded by PR #592.
-- **Deployment**: Vercel project linking/authenticated deployment remains unverified. Intended production URL: `https://odeiquant.vercel.app`. A connected GitHub login/installation is required before Vercel project linking can proceed.
+- **Deployment**: Vercel project linking/authenticated deployment remains unverified. Intended production URL: `https://odeiquant.vercel.app`. A connected GitHub login/installation and authorized external credentials are still required.
 - **Global module acceptance**: 24 OQ modules remain in progress; 0 are marked Verified Built. Passing targeted CI does not establish full module acceptance, provider connectivity, live-money execution or profitability.
 
 # Engineering continuation — 25 December 2026
