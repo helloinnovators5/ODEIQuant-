@@ -61,6 +61,21 @@ function normalizeStoreUrl(value, label) {
   while (normalizedPath.endsWith("/")) normalizedPath = normalizedPath.slice(0, -1);
   return parsed.origin + normalizedPath;
 }
+function freezeJsonTree(value) {
+  const pending = [value];
+  const visited = new WeakSet();
+  while (pending.length > 0) {
+    const current = pending.pop();
+    if (!current || typeof current !== "object" || visited.has(current)) continue;
+    visited.add(current);
+    for (const child of Object.values(current)) {
+      if (child && typeof child === "object") pending.push(child);
+    }
+    Object.freeze(current);
+  }
+  return value;
+}
+
 function decodeSignature(value) {
   if (typeof value !== "string" || !/^[A-Za-z0-9+/]{43}=$/.test(value)) return null;
   const decoded = Buffer.from(value, "base64");
@@ -150,6 +165,7 @@ export function createWooCommerceWebhookVerifier(options = {}) {
         return Object.freeze({ verified: false });
       }
 
+      freezeJsonTree(data);
       return Object.freeze({
         verified: true,
         eventId: deliveryId.toLowerCase(),
