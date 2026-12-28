@@ -122,6 +122,32 @@ describe("MongoDB account-wide OQ-15/OQ-18 entry reservations", () => {
     expect(Object.isFrozen(snapshot)).toBe(true);
   });
 
+  it("rejects accessor-backed authoritative account snapshots without invoking getters", async () => {
+    const h = makeHarness();
+    let getterCalled = false;
+    const unsafeAccount = { ...h.account };
+    Object.defineProperty(unsafeAccount, "availableCashMinor", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return 100_000;
+      },
+    });
+    h.accountsCollection.findOne.mockResolvedValueOnce(unsafeAccount);
+    await expect(h.store.getAccount(scope)).rejects.toThrow(/cannot contain symbols or accessors/);
+    expect(getterCalled).toBe(false);
+  });
+
+  it("rejects inherited authoritative account snapshots", async () => {
+    const h = makeHarness();
+    const inheritedAccount = Object.assign(Object.create({ availableCashMinor: 100_000 }), {
+      ...h.account,
+    });
+    delete inheritedAccount.availableCashMinor;
+    h.accountsCollection.findOne.mockResolvedValueOnce(inheritedAccount);
+    await expect(h.store.getAccount(scope)).rejects.toThrow(/plain own-data record/);
+  });
+
   it("rejects accessor-backed and inherited account lookup options without invoking getters", async () => {
     const h = makeHarness();
     let getterCalled = false;

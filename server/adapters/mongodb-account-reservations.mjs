@@ -127,7 +127,27 @@ function digestIntent({ side, instrument, quantity, notionalMinor, feeMinor, ope
 }
 
 function validateAccount(account, { requireRiskClear = true, requireActive = true } = {}) {
-  if (!account || (requireActive && account.status !== "active")) {
+  if (
+    !account ||
+    typeof account !== "object" ||
+    Array.isArray(account) ||
+    ![Object.prototype, null].includes(Object.getPrototypeOf(account))
+  ) {
+    throw new Error("Authoritative account state must be a plain own-data record; execution is blocked.");
+  }
+  const descriptors = Object.getOwnPropertyDescriptors(account);
+  for (const key of Reflect.ownKeys(descriptors)) {
+    const descriptor = descriptors[key];
+    if (typeof key !== "string" || !Object.hasOwn(descriptor, "value")) {
+      throw new Error(
+        "Authoritative account state cannot contain symbols or accessors; execution is blocked.",
+      );
+    }
+  }
+  account = Object.fromEntries(
+    Object.entries(descriptors).map(([key, descriptor]) => [key, descriptor.value]),
+  );
+  if (requireActive && account.status !== "active") {
     throw new Error("Authoritative account state is missing or inactive; execution is blocked.");
   }
   for (const key of [
@@ -166,6 +186,7 @@ function validateAccount(account, { requireRiskClear = true, requireActive = tru
   ) {
     throw new Error("Authoritative account risk limits block new entry reservations.");
   }
+  return account;
 }
 
 /**
@@ -255,8 +276,8 @@ export function createMongoAccountReservationStore({
     if (!account) return null;
     // Validate the complete trusted snapshot without requiring the account to be
     // active or risk-clear; callers need to inspect disabled/stopped accounts too.
-    validateAccount(account, { requireRiskClear: false, requireActive: false });
-    return Object.freeze({ ...account });
+    const snapshot = validateAccount(account, { requireRiskClear: false, requireActive: false });
+    return Object.freeze({ ...snapshot });
   }
 
   async function reserveEntry(input = {}) {
@@ -314,8 +335,7 @@ export function createMongoAccountReservationStore({
           });
         }
 
-        const account = await accountsCollection.findOne(scope, { session });
-        validateAccount(account);
+        const account = validateAccount(await accountsCollection.findOne(scope, { session }));
         if (account.version !== expectedAccountVersion) {
           return Object.freeze({ status: "account_version_conflict", accountVersion: account.version });
         }
@@ -405,17 +425,20 @@ export function createMongoAccountReservationStore({
       const account = await accountsCollection.findOne(scope, { session });
       const expiredTransition =
         nextStatus === "expired" || (nextStatus === "committed" && reservation.expiresAt <= now);
-      validateAccount(account, {
+      const validatedAccount = validateAccount(account, {
         requireRiskClear: nextStatus === "committed" && !expiredTransition,
         requireActive: nextStatus === "committed" && !expiredTransition,
       });
-      if (account.version !== expectedAccountVersion) {
-        return Object.freeze({ status: "account_version_conflict", accountVersion: account.version });
+      if (validatedAccount.version !== expectedAccountVersion) {
+        return Object.freeze({
+          status: "account_version_conflict",
+          accountVersion: validatedAccount.version,
+        });
       }
       if (
-        account.reservedCashMinor < reservation.cashMinor ||
-        account.reservedExposureMinor < reservation.exposureMinor ||
-        (reservation.opensPosition && account.reservedOpenPositions < 1)
+        validatedAccount.reservedCashMinor < reservation.cashMinor ||
+        validatedAccount.reservedExposureMinor < reservation.exposureMinor ||
+        (reservation.opensPosition && validatedAccount.reservedOpenPositions < 1)
       ) {
         throw new Error("Account reservation totals are inconsistent; lifecycle transition is blocked.");
       }
@@ -458,15 +481,19 @@ export function createMongoAccountReservationStore({
         });
       }
       if (nextStatus === "committed") {
-        if (account.availableCashMinor < reservation.cashMinor) {
+        if (validatedAccount.availableCashMinor < reservation.cashMinor) {
           return Object.freeze({ status: "insufficient_cash_at_commit" });
         }
-        if (account.exposureMinor + account.reservedExposureMinor > account.maxExposureMinor) {
+        if (
+          validatedAccount.exposureMinor + validatedAccount.reservedExposureMinor >
+          validatedAccount.maxExposureMinor
+        ) {
           return Object.freeze({ status: "exposure_limit_at_commit" });
         }
         if (
           reservation.opensPosition &&
-          account.openPositions + account.reservedOpenPositions > account.maxOpenPositions
+          validatedAccount.openPositions + validatedAccount.reservedOpenPositions >
+            validatedAccount.maxOpenPositions
         ) {
           return Object.freeze({ status: "open_position_limit_at_commit" });
         }
