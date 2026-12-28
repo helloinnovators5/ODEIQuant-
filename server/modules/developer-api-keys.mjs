@@ -97,7 +97,157 @@ function createCredential(environment) {
   return Object.freeze({ prefix, token, tokenHash: digest(token) });
 }
 
-function publicRecord(record) {
+function readStoredApiKeyRecord(value, label = "Stored Developer API key") {
+  const record = readOwnDataRecord(
+    value,
+    label,
+    new Set([
+      "id",
+      "prefix",
+      "tokenHash",
+      "environment",
+      "tenantId",
+      "workspaceId",
+      "scopes",
+      "createdAt",
+      "expiresAt",
+      "revokedAt",
+      "createdBy",
+    ]),
+  );
+  if (typeof record.id !== "string" || record.id.trim().length === 0 || record.id.length > 128) {
+    throw new TypeError(`${label} has an invalid id.`);
+  }
+  if (
+    typeof record.prefix !== "string" ||
+    !new RegExp(`^${KEY_PREFIX}_(sandbox|production)_[a-f0-9]{12}import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+
+const ENVIRONMENTS = new Set(["sandbox", "production"]);
+const KEY_PREFIX = "odq";
+const MAX_SCOPES = 64;
+
+function readOwnDataRecord(value, label, allowedKeys) {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    ![Object.prototype, null].includes(Object.getPrototypeOf(value))
+  ) {
+    throw new TypeError(`${label} must be a plain data record.`);
+  }
+  const descriptors = Object.getOwnPropertyDescriptors(value);
+  for (const key of Reflect.ownKeys(descriptors)) {
+    const descriptor = descriptors[key];
+    if (typeof key !== "string" || !allowedKeys.has(key) || !Object.hasOwn(descriptor, "value")) {
+      throw new TypeError(`${label} must contain only supported own data properties.`);
+    }
+  }
+  return Object.fromEntries(Object.entries(descriptors).map(([key, descriptor]) => [key, descriptor.value]));
+}
+
+function requiredString(value, name, maxLength = 128) {
+  if (typeof value !== "string" || value.trim().length === 0 || value.length > maxLength) {
+    throw new TypeError(`${name} must be a non-empty string of at most ${maxLength} characters.`);
+  }
+  return value.trim();
+}
+
+function validateEnvironment(environment) {
+  if (!ENVIRONMENTS.has(environment)) {
+    throw new RangeError("environment must be sandbox or production.");
+  }
+  return environment;
+}
+
+function readDenseStringArray(value, name, maxEntries, allowEmpty = false) {
+  if (!Array.isArray(value) || value.length > maxEntries || (!allowEmpty && value.length === 0)) {
+    throw new TypeError(`${name} must be a bounded array of strings.`);
+  }
+  const keys = Reflect.ownKeys(value);
+  if (
+    keys.length !== value.length + 1 ||
+    keys.some(
+      (key) =>
+        typeof key !== "string" ||
+        (key !== "length" &&
+          (!Number.isSafeInteger(Number(key)) ||
+            Number(key) < 0 ||
+            Number(key) >= value.length ||
+            String(Number(key)) !== key ||
+            !Object.hasOwn(Object.getOwnPropertyDescriptor(value, key) ?? {}, "value"))),
+    )
+  ) {
+    throw new TypeError(`${name} must be dense and contain only data properties.`);
+  }
+  const entries = [];
+  for (let index = 0; index < value.length; index += 1) {
+    const entry = Object.getOwnPropertyDescriptor(value, String(index))?.value;
+    const normalized = requiredString(entry, name === "scopes" ? "scope" : "allowed scope", 96);
+    if (!/^[a-zA-Z0-9][a-zA-Z0-9:_-]{0,95}$/.test(normalized)) {
+      throw new TypeError(`${name} contains an invalid scope identifier.`);
+    }
+    entries.push(normalized);
+  }
+  return entries;
+}
+
+function normalizeScopes(scopes, allowedScopes) {
+  const requested = readDenseStringArray(scopes, "scopes", MAX_SCOPES);
+  const allowed = readDenseStringArray(allowedScopes, "allowedScopes", 256, true);
+  const normalized = [...new Set(requested)];
+  if (normalized.some((scope) => !allowed.includes(scope))) {
+    throw new RangeError("One or more requested scopes are not permitted.");
+  }
+  return Object.freeze(normalized.sort());
+}
+
+function digest(token) {
+  return createHash("sha256").update(token, "utf8").digest();
+}
+
+function safeDigestEqual(left, right) {
+  if (!Buffer.isBuffer(left) || !Buffer.isBuffer(right) || left.length !== right.length) {
+    return false;
+  }
+  return timingSafeEqual(left, right);
+}
+
+function createCredential(environment) {
+  const prefix = `${KEY_PREFIX}_${environment}_${randomBytes(6).toString("hex")}`;
+  const secret = randomBytes(32).toString("base64url");
+  const token = `${prefix}.${secret}`;
+  return Object.freeze({ prefix, token, tokenHash: digest(token) });
+}
+
+).test(record.prefix)
+  ) {
+    throw new TypeError(`${label} has an invalid prefix.`);
+  }
+  if (!Buffer.isBuffer(record.tokenHash) || record.tokenHash.length !== 32) {
+    throw new TypeError(`${label} has an invalid credential digest.`);
+  }
+  validateEnvironment(record.environment);
+  requiredString(record.tenantId, `${label}.tenantId`);
+  requiredString(record.workspaceId, `${label}.workspaceId`);
+  readDenseStringArray(record.scopes, `${label}.scopes`, MAX_SCOPES);
+  for (const field of ["createdAt", "createdBy"]) {
+    if (typeof record[field] !== "string" || record[field].trim().length === 0) {
+      throw new TypeError(`${label} has an invalid ${field}.`);
+    }
+  }
+  if (!Number.isFinite(new Date(record.createdAt).getTime())) {
+    throw new TypeError(`${label} has an invalid createdAt.`);
+  }
+  for (const field of ["expiresAt", "revokedAt"]) {
+    if (record[field] != null && (typeof record[field] !== "string" || !Number.isFinite(new Date(record[field]).getTime()))) {
+      throw new TypeError(`${label} has an invalid ${field}.`);
+    }
+  }
+  return record;
+}
+
+function publicRecord(input) {
+  const record = readStoredApiKeyRecord(input);
   return Object.freeze({
     id: record.id,
     prefix: record.prefix,
@@ -196,8 +346,12 @@ export function createDeveloperApiKeyService({
     async rotate({ keyId, actorId, expiresAt } = {}) {
       const id = requiredString(keyId, "keyId");
       const actor = requiredString(actorId, "actorId");
-      const existing = await repository.findById?.(id);
-      if (!existing || existing.revokedAt) {
+      const existingResult = await repository.findById?.(id);
+      if (!existingResult) {
+        throw new Error("An active API key is required for rotation.");
+      }
+      const existing = readStoredApiKeyRecord(existingResult, "API-key rotation lookup");
+      if (existing.revokedAt) {
         throw new Error("An active API key is required for rotation.");
       }
       const { record, token } = await buildRecord({
@@ -381,8 +535,15 @@ export function createDeveloperApiKeyService({
       if (environment !== undefined && !ENVIRONMENTS.has(environment)) {
         return Object.freeze({ allowed: false, reason: "invalid_environment" });
       }
-      const record = await repository.findByPrefix(prefix);
-      if (!record || record.revokedAt || !safeDigestEqual(digest(token), record.tokenHash)) {
+      const storedRecord = await repository.findByPrefix(prefix);
+      if (!storedRecord) return Object.freeze({ allowed: false, reason: "invalid_credential" });
+      let record;
+      try {
+        record = readStoredApiKeyRecord(storedRecord, "API-key authorization lookup");
+      } catch {
+        return Object.freeze({ allowed: false, reason: "invalid_credential" });
+      }
+      if (record.revokedAt || !safeDigestEqual(digest(token), record.tokenHash)) {
         return Object.freeze({ allowed: false, reason: "invalid_credential" });
       }
       if (environment !== undefined && record.environment !== environment) {
