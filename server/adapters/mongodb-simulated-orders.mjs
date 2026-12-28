@@ -113,7 +113,8 @@ function validateOrder(order, { expectedVersion } = {}) {
         !Number.isSafeInteger(fill.priceMinor) ||
         fill.priceMinor < 1 ||
         !Number.isSafeInteger(fill.notionalMinor) ||
-        fill.notionalMinor < 1
+        fill.notionalMinor < 1 ||
+        (fill.feeMinor !== undefined && (!Number.isSafeInteger(fill.feeMinor) || fill.feeMinor < 0))
       ) {
         throw new RangeError("Fill quantities and minor-unit prices must be positive safe integers.");
       }
@@ -295,5 +296,115 @@ export function createMongoSimulatedOrderStore({ collection } = {}) {
     });
   }
 
-  return Object.freeze({ ensureIndexes, create, get, transition });
+  async function recordFill({ tenantId, workspaceId, orderId, expectedVersion, eventId, fill } = {}) {
+    const scope = {
+      tenantId: uuid(tenantId, "tenantId"),
+      workspaceId: uuid(workspaceId, "workspaceId"),
+      orderId: uuid(orderId, "orderId"),
+    };
+    if (!Number.isSafeInteger(expectedVersion) || expectedVersion < 1) {
+      throw new RangeError("expectedVersion must be a positive safe integer.");
+    }
+    const fillEventId = uuid(eventId, "fill eventId");
+    plainDataObject(fill, "Simulation fill");
+    if (Reflect.ownKeys(fill).some((key) => !["quantity", "priceMinor", "feeMinor"].includes(key))) {
+      throw new TypeError("Simulation fill contains unsupported properties.");
+    }
+    const quantity = fill.quantity;
+    const priceMinor = fill.priceMinor;
+    const feeMinor = fill.feeMinor ?? 0;
+    if (
+      !Number.isSafeInteger(quantity) ||
+      quantity < 1 ||
+      !Number.isSafeInteger(priceMinor) ||
+      priceMinor < 1 ||
+      !Number.isSafeInteger(feeMinor) ||
+      feeMinor < 0
+    ) {
+      throw new RangeError(
+        "Simulation fill quantity and price must be positive safe integers and fee must be non-negative.",
+      );
+    }
+    const notionalMinor = quantity * priceMinor;
+    if (!Number.isSafeInteger(notionalMinor) || notionalMinor < 1) {
+      throw new RangeError("Simulation fill notional exceeds the safe integer range.");
+    }
+    const normalizedFill = Object.freeze({
+      eventId: fillEventId,
+      quantity,
+      priceMinor,
+      notionalMinor,
+      feeMinor,
+    });
+    const existing = await collection.findOne(scope);
+    if (!existing) return Object.freeze({ status: "not_found" });
+    const stored = readStoredOrderDocument(existing, scope);
+    const currentOrder = stored.order;
+    const priorFill = (currentOrder.fillEvents ?? []).find((item) => item.eventId === fillEventId);
+    if (priorFill) {
+      const same = ["quantity", "priceMinor", "notionalMinor", "feeMinor"].every(
+        (key) => (priorFill[key] ?? 0) === normalizedFill[key],
+      );
+      return Object.freeze({ status: same ? "replay" : "event_conflict", order: stored.order });
+    }
+    if (stored.transitionEventIds.includes(fillEventId)) {
+      return Object.freeze({ status: "event_conflict", order: stored.order });
+    }
+    if (existing.version !== expectedVersion) {
+      return Object.freeze({ status: "version_conflict", order: stored.order });
+    }
+    if (!["submitted", "partially_filled"].includes(currentOrder.status)) {
+      throw new Error("Simulation fills may only be recorded against submitted or partially filled orders.");
+    }
+    if (typeof currentOrder.quantity !== "string" || !/^[1-9][0-9]*$/.test(currentOrder.quantity)) {
+      throw new Error("Persisted simulation order quantity is invalid for fill reconciliation.");
+    }
+    const requestedQuantity = Number(currentOrder.quantity);
+    if (!Number.isSafeInteger(requestedQuantity)) {
+      throw new RangeError("Persisted simulation order quantity exceeds the safe integer range.");
+    }
+    const priorQuantity = (currentOrder.fillEvents ?? []).reduce((total, item) => {
+      const next = total + item.quantity;
+      if (!Number.isSafeInteger(next)) {
+        throw new RangeError("Cumulative simulation fill quantity is unsafe.");
+      }
+      return next;
+    }, 0);
+    const cumulativeQuantity = priorQuantity + quantity;
+    if (!Number.isSafeInteger(cumulativeQuantity) || cumulativeQuantity > requestedQuantity) {
+      throw new RangeError("Simulation fills cannot exceed the remaining order quantity.");
+    }
+    const nextOrder = validateOrder(
+      {
+        ...currentOrder,
+        status: cumulativeQuantity === requestedQuantity ? "filled" : "partially_filled",
+        version: expectedVersion + 1,
+        fillEvents: [...(currentOrder.fillEvents ?? []), normalizedFill],
+      },
+      { expectedVersion: expectedVersion + 1 },
+    );
+    const result = await collection.updateOne(
+      { ...scope, version: expectedVersion, "order.status": currentOrder.status },
+      {
+        $set: { order: nextOrder, version: nextOrder.version, updatedAt: new Date() },
+        $addToSet: { transitionEventIds: fillEventId },
+      },
+    );
+    if (result?.matchedCount === 1) {
+      return Object.freeze({ status: "recorded", order: Object.freeze(nextOrder) });
+    }
+    const latest = await collection.findOne(scope);
+    if (!latest) return Object.freeze({ status: "not_found" });
+    const storedLatest = readStoredOrderDocument(latest, scope);
+    const replay = (storedLatest.order.fillEvents ?? []).find((item) => item.eventId === fillEventId);
+    if (replay) {
+      const same = ["quantity", "priceMinor", "notionalMinor", "feeMinor"].every(
+        (key) => (replay[key] ?? 0) === normalizedFill[key],
+      );
+      return Object.freeze({ status: same ? "replay" : "event_conflict", order: storedLatest.order });
+    }
+    return Object.freeze({ status: "version_conflict", order: storedLatest.order });
+  }
+
+  return Object.freeze({ ensureIndexes, create, get, transition, recordFill });
 }

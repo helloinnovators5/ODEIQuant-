@@ -259,6 +259,80 @@ describe("MongoDB simulated order aggregate", () => {
     ).rejects.toThrow(/must equal quantity multiplied by price/);
   });
 
+  it("records partial fills cumulatively and completes only at the requested quantity", async () => {
+    const collection = fakeCollection();
+    const store = createMongoSimulatedOrderStore({ collection });
+    await store.create({ ...order, status: "submitted", version: 3 });
+    const first = await store.recordFill({
+      ...ids,
+      expectedVersion: 3,
+      eventId: ids.eventId,
+      fill: { quantity: 1, priceMinor: 125, feeMinor: 2 },
+    });
+    expect(first.status).toBe("recorded");
+    expect(first.order.status).toBe("partially_filled");
+    expect(first.order.fillEvents).toEqual([
+      { eventId: ids.eventId, quantity: 1, priceMinor: 125, notionalMinor: 125, feeMinor: 2 },
+    ]);
+    const second = await store.recordFill({
+      ...ids,
+      expectedVersion: 4,
+      eventId: "00000000-0000-4000-8000-000000000005",
+      fill: { quantity: 1, priceMinor: 130 },
+    });
+    expect(second.status).toBe("recorded");
+    expect(second.order.status).toBe("filled");
+    expect(second.order.version).toBe(5);
+    expect(second.order.fillEvents).toHaveLength(2);
+  });
+
+  it("treats identical fill events as retries and rejects event ID reuse with different economics", async () => {
+    const store = createMongoSimulatedOrderStore({ collection: fakeCollection() });
+    await store.create({ ...order, status: "submitted", version: 3 });
+    const args = {
+      ...ids,
+      expectedVersion: 3,
+      eventId: ids.eventId,
+      fill: { quantity: 1, priceMinor: 125 },
+    };
+    expect((await store.recordFill(args)).status).toBe("recorded");
+    expect((await store.recordFill(args)).status).toBe("replay");
+    expect((await store.recordFill({ ...args, fill: { quantity: 1, priceMinor: 126 } })).status).toBe(
+      "event_conflict",
+    );
+  });
+
+  it("rejects overfills, fills on non-submitted orders and unsafe notional", async () => {
+    const store = createMongoSimulatedOrderStore({ collection: fakeCollection() });
+    await store.create({ ...order, status: "submitted", version: 3 });
+    await expect(
+      store.recordFill({
+        ...ids,
+        expectedVersion: 3,
+        eventId: ids.eventId,
+        fill: { quantity: 3, priceMinor: 125 },
+      }),
+    ).rejects.toThrow(/cannot exceed/);
+    await expect(
+      store.recordFill({
+        ...ids,
+        expectedVersion: 3,
+        eventId: ids.eventId,
+        fill: { quantity: Number.MAX_SAFE_INTEGER, priceMinor: 2 },
+      }),
+    ).rejects.toThrow(/notional exceeds/);
+    const draftStore = createMongoSimulatedOrderStore({ collection: fakeCollection() });
+    await draftStore.create(order);
+    await expect(
+      draftStore.recordFill({
+        ...ids,
+        expectedVersion: 1,
+        eventId: ids.eventId,
+        fill: { quantity: 1, priceMinor: 125 },
+      }),
+    ).rejects.toThrow(/only be recorded/);
+  });
+
   it("sanitizes unexpected persistence failures", async () => {
     const collection = fakeCollection();
     collection.insertOne.mockRejectedValue(new Error("private database detail"));
