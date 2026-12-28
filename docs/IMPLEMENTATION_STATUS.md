@@ -1,3 +1,28 @@
+## Parallel engineering checkpoint — 28 December 2026 (PR #516 merged; trading readiness)
+
+### Newly verified Notice Board delivery
+- **PR #516 merged** as `bc8d360e4b21ddc93dc8889cf968ac8f5aa0f2b8` from exact head `402bcd7b93f020ec4532aa8126e1c16fdfe8a50b`. Vite CI, Browser E2E and CodeQL all passed on that exact head. The workspace Notice Board now has an authenticated published feed, durable inbox, mark-as-read and acknowledgement actions, responsive UI and component/navigation coverage. Authoring/moderation, preferences, attachments, export and supervised delivery remain separate work.
+- **PRs #512–#515 and #517** were previously merged and recorded in the recent engineering checkpoint. PR #516 supersedes the older pending-PR reference in the earlier status entry.
+
+### Profitable autonomous trading — current evidence
+- **Not demonstrated / not verified.** No reproducible report currently establishes positive risk-adjusted net returns after fees, slippage, funding/borrow costs and losses on unseen data plus realistic forward testing.
+- **OQ-11/OQ-15/OQ-18 execution foundation:** account-scoped buy-side paper-entry reservations, durable simulation-order lifecycle, idempotency/replay handling, risk checks and bounded reservation-expiry worker exist. Recent persistence-boundary hardening improves fail-closed behavior.
+- **Not complete:** sell/close/reduce-position and short/reversal allocation; partial fills and cumulative fill accounting; cancellation/replacement races; durable fill-to-position projection; account cash/exposure/open-position reconciliation; ledger reconciliation; multi-process crash/restart recovery; supervised production execution.
+- **OQ-13/OQ-09/OQ-10 research foundation:** deterministic candle backtesting and persisted experiment-lineage validation exist. Licensed point-in-time market data, actual reproducible experiment runs, realistic spread/market-impact models, frozen datasets, walk-forward and out-of-sample validation, model calibration/drift evaluation and controlled promotion remain outstanding.
+- **OQ-16 broker integration:** live execution has not been verified. Paper execution must not be described as broker execution. Broker/provider connectivity, credential controls, sandbox validation, order submission/reconciliation and operational monitoring remain gated.
+- **Acceptance rule:** no OQ module is promoted to Verified Built until its end-to-end acceptance criteria and production-like integration evidence pass. Current global catalogue remains 24 active OQ workstreams / 24 In Progress / 0 Verified Built.
+
+### Profitability evidence required before any claim
+1. Freeze point-in-time datasets and strategy/configuration versions; eliminate look-ahead and survivorship bias.
+2. Run walk-forward and untouched out-of-sample evaluations across multiple market regimes, with fees, spread, slippage, market impact and funding/borrow costs.
+3. Compare against buy-and-hold and simple baselines; report net return, volatility, Sharpe/Sortino, max drawdown, turnover, win/loss distribution, exposure and capacity.
+4. Run paper forward tests with durable order/fill/position/cash/ledger reconciliation and operational fault/restart tests.
+5. Require a sustained, statistically credible forward record and independent risk review before any controlled live-money pilot. No live-money activation is inferred from routine engineering authorization.
+
+The intended production URL remains `https://odeiquant.vercel.app`; authenticated production deployment remains unverified. These engineering increments do not establish profitability or live execution readiness.
+
+---
+
 > **Parallel engineering checkpoint — 28 December 2026 (latest verified merges #487–#489; PRs #490–#491 active):**
 >
 > - **PR #487 merged** as `eb65d3c40cd7f035bdbbd66a1b4683b1c7f2f6fa` after exact-head Vite CI, Browser E2E, PostgreSQL migration tests and CodeQL passed. Durable Developer API-key repository records are validated before authorization, rotation and public projection; unsafe records fail closed.
