@@ -32,6 +32,36 @@ function plainDataObject(value, label) {
   return value;
 }
 
+function plainDenseArray(value, label, limit = 1_000) {
+  if (!Array.isArray(value) || value.length > limit) {
+    throw new TypeError(`${label} must be a bounded array.`);
+  }
+  const descriptors = Object.getOwnPropertyDescriptors(value);
+  const keys = Reflect.ownKeys(descriptors);
+  if (
+    keys.length !== value.length + 1 ||
+    keys.some(
+      (key) =>
+        key !== "length" &&
+        (typeof key !== "string" ||
+          !/^(0|[1-9]\\d*)$/.test(key) ||
+          Number(key) >= value.length ||
+          !Object.hasOwn(descriptors[key], "value")),
+    )
+  ) {
+    throw new TypeError(`${label} must be dense and contain only own data entries.`);
+  }
+  const items = [];
+  for (let index = 0; index < value.length; index += 1) {
+    const descriptor = descriptors[String(index)];
+    if (!descriptor || !Object.hasOwn(descriptor, "value")) {
+      throw new TypeError(`${label} cannot contain sparse or accessor-backed entries.`);
+    }
+    items.push(descriptor.value);
+  }
+  return items;
+}
+
 function canonicalTimestamp(value, label) {
   if (typeof value !== "string" || !Number.isFinite(Date.parse(value))) {
     throw new TypeError(`${label} must be a canonical UTC timestamp.`);
@@ -82,10 +112,27 @@ function normalizeSettlement(input) {
 }
 
 function validateStoredSettlement(record, scope) {
-  const settlement = record?.settlement;
-  if (!settlement || typeof settlement !== "object" || Array.isArray(settlement)) {
-    throw new Error("Stored settlement aggregate is invalid.");
-  }
+  plainDataObject(record, "Stored settlement document");
+  const settlement = plainDataObject(record.settlement, "Stored settlement aggregate");
+  const transitionEventIds = plainDenseArray(
+    record.transitionEventIds,
+    "Stored settlement transition event IDs",
+  );
+  const actions = plainDenseArray(
+    record.transitionEventActions ?? [],
+    "Stored settlement transition actions",
+  );
+  const normalizedActions = actions.map((action, index) => {
+    const value = plainDataObject(action, `Stored settlement transition action ${index}`);
+    if (
+      Reflect.ownKeys(value).length !== 2 ||
+      !Object.hasOwn(value, "eventId") ||
+      !Object.hasOwn(value, "nextState")
+    ) {
+      throw new Error("Stored settlement transition action shape is invalid.");
+    }
+    return value;
+  });
   if (
     record.tenantId !== scope.tenantId ||
     record.workspaceId !== scope.workspaceId ||
@@ -108,25 +155,20 @@ function validateStoredSettlement(record, scope) {
     throw new Error("Stored settlement scope or lifecycle invariants are invalid.");
   }
   if (
-    !Array.isArray(record.transitionEventIds) ||
-    record.transitionEventIds.length > 1_000 ||
-    new Set(record.transitionEventIds).size !== record.transitionEventIds.length ||
-    record.transitionEventIds.some((id) => typeof id !== "string" || !UUID.test(id))
+    transitionEventIds.length > 1_000 ||
+    new Set(transitionEventIds).size !== transitionEventIds.length ||
+    transitionEventIds.some((id) => typeof id !== "string" || !UUID.test(id))
   ) {
     throw new Error("Stored settlement transition history is invalid.");
   }
-  const actions = record.transitionEventActions ?? [];
   if (
-    !Array.isArray(actions) ||
-    actions.length > 1_000 ||
-    new Set(actions.map((action) => action?.eventId)).size !== actions.length ||
-    actions.some(
+    normalizedActions.length > 1_000 ||
+    new Set(normalizedActions.map((action) => action.eventId)).size !== normalizedActions.length ||
+    normalizedActions.some(
       (action) =>
-        !action ||
-        typeof action !== "object" ||
         !UUID.test(action.eventId ?? "") ||
         !listSettlementStates().includes(action.nextState) ||
-        !record.transitionEventIds.includes(action.eventId),
+        !transitionEventIds.includes(action.eventId),
     )
   ) {
     throw new Error("Stored settlement transition action history is invalid.");
