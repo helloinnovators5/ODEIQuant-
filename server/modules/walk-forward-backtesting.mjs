@@ -165,7 +165,7 @@ export function evaluateWalkForwardBacktest(input = {}) {
   const testWindowMs = testWindowDays * DAY_MS;
   let foldStartMs = startMs + trainingWindowMs;
 
-  while (minimumHistoryMet && foldStartMs <= endMs && folds.length < MAXIMUM_FOLDS) {
+  while (minimumHistoryMet && foldStartMs + testWindowMs <= endMs && folds.length < MAXIMUM_FOLDS) {
     const startIndex = timestamps.findIndex((timestamp) => timestamp >= foldStartMs);
     if (startIndex < 0) break;
     const foldEndMs = foldStartMs + testWindowMs;
