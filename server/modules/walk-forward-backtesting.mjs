@@ -22,7 +22,7 @@ function readRecord(value, label, allowedKeys) {
       (key) =>
         typeof key !== "string" ||
         !Object.hasOwn(descriptors[key], "value") ||
-        !allowedKeys.includes(key),
+        (allowedKeys && !allowedKeys.includes(key)),
     )
   ) {
     throw new TypeError(`${label} contains an accessor, symbol or unsupported field.`);
@@ -120,17 +120,14 @@ export function evaluateWalkForwardBacktest(input = {}) {
   }
 
   const candles = suppliedCandles.map((entry, index) => {
-    const candle = readRecord(entry, `candles[${index}]`, [
-      "timestamp",
-      "open",
-      "high",
-      "low",
-      "close",
-      "volume",
-    ]);
+    const candle = readRecord(entry, `candles[${index}]`, null);
     return {
-      ...candle,
       timestamp: timestampMs(candle.timestamp, `candles[${index}].timestamp`),
+      open: candle.open,
+      high: candle.high,
+      low: candle.low,
+      close: candle.close,
+      ...(candle.volume === undefined ? {} : { volume: candle.volume }),
     };
   });
   const targetPositions = suppliedPositions.map((position, index) => {
@@ -197,7 +194,7 @@ export function evaluateWalkForwardBacktest(input = {}) {
     folds.push(
       Object.freeze({
         index: folds.length,
-        trainingStart: new Date(startMs).toISOString(),
+        trainingStart: new Date(foldStartMs - trainingWindowMs).toISOString(),
         trainingEnd: new Date(foldStartMs).toISOString(),
         testStart: new Date(timestamps[startIndex]).toISOString(),
         testEnd: new Date(timestamps[endIndex - 1]).toISOString(),
