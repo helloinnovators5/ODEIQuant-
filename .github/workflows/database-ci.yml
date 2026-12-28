@@ -45,7 +45,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 22.24.0
           cache: npm
       - name: Install server runtime dependencies
         # `npm ci` fails if package.json and package-lock.json disagree, so the dependency
