@@ -397,14 +397,24 @@ export function createPostgresDeveloperApiKeyRepository(pool) {
         const effectiveResetAt = effectiveWindowStart + effectiveDuration;
         if (
           !Number.isSafeInteger(used) ||
+          used < 1 ||
+          used > 1_000_000_000 ||
           !Number.isSafeInteger(effectiveLimit) ||
+          effectiveLimit < 1 ||
+          effectiveLimit > 1_000_000_000 ||
           !Number.isSafeInteger(effectiveWindowStart) ||
+          effectiveWindowStart < 0 ||
+          effectiveWindowStart > 8_640_000_000_000_000 ||
           !Number.isSafeInteger(effectiveDuration) ||
-          !Number.isSafeInteger(effectiveResetAt)
+          effectiveDuration < 1_000 ||
+          effectiveDuration > 86_400_000 ||
+          !Number.isSafeInteger(effectiveResetAt) ||
+          effectiveResetAt > 8_640_000_000_000_000 ||
+          typeof row.last_request_allowed !== "boolean"
         ) {
           throw new Error("The persisted API quota counter is invalid.");
         }
-        const allowed = row.last_request_allowed === true;
+        const allowed = row.last_request_allowed;
         return Object.freeze({
           allowed,
           used,
