@@ -4,7 +4,12 @@ import { evaluateWalkForwardBacktest } from "./walk-forward-backtesting.mjs";
 const SHA256 = /^[a-f0-9]{64}$/;
 
 function readDataRecord(value, label, allowedKeys = null) {
-  if (!value || typeof value !== "object" || Array.isArray(value) || Object.getPrototypeOf(value) !== Object.prototype) {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    Object.getPrototypeOf(value) !== Object.prototype
+  ) {
     throw new TypeError(`${label} must be a plain data record.`);
   }
   const output = {};
@@ -37,13 +42,15 @@ function canonicalJson(value, depth = 0) {
     const keys = Reflect.ownKeys(descriptors);
     if (
       keys.length !== value.length + 1 ||
-      keys.some((key) => key !== "length" && (
-        typeof key !== "string" ||
-        !/^(0|[1-9][0-9]*)$/.test(key) ||
-        Number(key) >= value.length ||
-        !Object.hasOwn(descriptors[key], "value") ||
-        !descriptors[key].enumerable
-      ))
+      keys.some(
+        (key) =>
+          key !== "length" &&
+          (typeof key !== "string" ||
+            !/^(0|[1-9][0-9]*)$/.test(key) ||
+            Number(key) >= value.length ||
+            !Object.hasOwn(descriptors[key], "value") ||
+            !descriptors[key].enumerable),
+      )
     ) {
       throw new TypeError("Fingerprint arrays must be dense data arrays without extra properties.");
     }
@@ -61,16 +68,21 @@ function canonicalJson(value, depth = 0) {
     throw new TypeError("Fingerprint inputs must contain only plain JSON values.");
   }
   const keys = Reflect.ownKeys(value);
-  if (keys.some((key) => typeof key !== "string" || ["__proto__", "prototype", "constructor"].includes(key))) {
+  if (
+    keys.some((key) => typeof key !== "string" || ["__proto__", "prototype", "constructor"].includes(key))
+  ) {
     throw new TypeError("Fingerprint records contain an unsupported key.");
   }
-  return `{${keys.sort().map((key) => {
-    const descriptor = Object.getOwnPropertyDescriptor(value, key);
-    if (!descriptor?.enumerable || !Object.hasOwn(descriptor, "value")) {
-      throw new TypeError("Fingerprint records must contain enumerable data properties only.");
-    }
-    return `${JSON.stringify(key)}:${canonicalJson(descriptor.value, depth + 1)}`;
-  }).join(",")}}`;
+  return `{${keys
+    .sort()
+    .map((key) => {
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (!descriptor?.enumerable || !Object.hasOwn(descriptor, "value")) {
+        throw new TypeError("Fingerprint records must contain enumerable data properties only.");
+      }
+      return `${JSON.stringify(key)}:${canonicalJson(descriptor.value, depth + 1)}`;
+    })
+    .join(",")}}`;
 }
 
 function fingerprint(value) {
@@ -78,10 +90,7 @@ function fingerprint(value) {
 }
 
 function requiredIdentifier(value, label) {
-  if (
-    typeof value !== "string" ||
-    !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(value)
-  ) {
+  if (typeof value !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(value)) {
     throw new TypeError(`${label} must be a bounded identifier.`);
   }
   return value;
@@ -123,10 +132,7 @@ export async function evaluateAndRecordWalkForwardBacktest({
   if (typeof source.codeFingerprint !== "string" || !SHA256.test(source.codeFingerprint)) {
     throw new TypeError("codeFingerprint must be a lowercase SHA-256 digest.");
   }
-  if (
-    typeof source.configurationFingerprint !== "string" ||
-    !SHA256.test(source.configurationFingerprint)
-  ) {
+  if (typeof source.configurationFingerprint !== "string" || !SHA256.test(source.configurationFingerprint)) {
     throw new TypeError("configurationFingerprint must be a lowercase SHA-256 digest.");
   }
   if (!Number.isSafeInteger(source.seed) || source.seed < 0 || source.seed > 2 ** 32 - 1) {
