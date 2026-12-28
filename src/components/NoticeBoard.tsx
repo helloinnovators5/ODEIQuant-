@@ -100,7 +100,10 @@ export function NoticeBoard({ canManageNotices = false }: { canManageNotices?: b
       });
       noticeId = created.item.id;
       if (!noticeId) throw new Error("The created notice identifier was missing.");
-      await publishNotice(noticeId);
+      const publication = await publishNotice(noticeId);
+      if (publication.item.published !== true) {
+        throw new Error("The server did not publish the created notice.");
+      }
       setDraftTitle("");
       setDraftBody("");
       setDraftSummary("");
