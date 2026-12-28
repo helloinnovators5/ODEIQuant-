@@ -21,7 +21,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 22.24.0
           cache: npm
       # `npm ci` installs exactly the committed lockfile and fails if package.json and
       # package-lock.json disagree. `npm install` would silently resolve a different tree,
