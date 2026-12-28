@@ -112,3 +112,85 @@ describe("OQ-23 exact billing arithmetic", () => {
     ).toThrow(/safe integer range/);
   });
 });
+
+
+describe("OQ-23 billing input trust boundaries", () => {
+  it("rejects accessor-backed options and subscription state without invoking getters", () => {
+    let invoked = false;
+    const options = {};
+    Object.defineProperty(options, "event", {
+      enumerable: true,
+      get() {
+        invoked = true;
+        throw new Error("must not execute");
+      },
+    });
+    expect(() => advanceSubscription(options)).toThrow(/accessor/);
+
+    const subscription = {};
+    Object.defineProperty(subscription, "state", {
+      enumerable: true,
+      get() {
+        invoked = true;
+        throw new Error("must not execute");
+      },
+    });
+    expect(() => advanceSubscription({ subscription, event: "active" })).toThrow(/accessor/);
+    expect(invoked).toBe(false);
+  });
+
+  it("rejects inherited subscription state and unsupported approval fields", () => {
+    expect(() =>
+      advanceSubscription({
+        subscription: Object.create({ state: "active" }),
+        event: "cancelled",
+      }),
+    ).toThrow(/plain data record/);
+    expect(() =>
+      advanceSubscription({
+        subscription: { state: "active" },
+        event: "cancelled",
+        approval: { scope: "billing:approve", expiresAtMs: 10_000, approvedBy: "admin", adminOverride: true },
+      }),
+    ).toThrow(/unsupported field/);
+  });
+
+  it("rejects sparse, accessor-backed and unsupported invoice line records", () => {
+    const sparse = [];
+    sparse.length = 1;
+    expect(() => reconcileInvoice({ lineItems: sparse, invoiceTotalMinor: 0 })).toThrow(/dense/);
+
+    let invoked = false;
+    const line = { amountMinor: 100 };
+    Object.defineProperty(line, "description", {
+      enumerable: true,
+      get() {
+        invoked = true;
+        throw new Error("must not execute");
+      },
+    });
+    expect(() => reconcileInvoice({ lineItems: [line], invoiceTotalMinor: 100 })).toThrow(/accessor/);
+    expect(invoked).toBe(false);
+
+    expect(() =>
+      reconcileInvoice({
+        lineItems: [{ description: "Plan", amountMinor: 100, currency: "USD" }],
+        invoiceTotalMinor: 100,
+      }),
+    ).toThrow(/unsupported field/);
+  });
+
+  it("rejects accessor-backed proration inputs and invalid timestamps", () => {
+    const options = { priceMinor: 100, periodStartMs: 0, periodEndMs: 1000 };
+    Object.defineProperty(options, "changeAtMs", {
+      enumerable: true,
+      get() {
+        throw new Error("must not execute");
+      },
+    });
+    expect(() => prorateMinor(options)).toThrow(/accessor/);
+    expect(() =>
+      advanceSubscription({ subscription: { state: "active" }, event: "past_due", nowMs: -1 }),
+    ).toThrow(/timestamp/);
+  });
+});
