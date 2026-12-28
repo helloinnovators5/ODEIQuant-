@@ -1742,7 +1742,7 @@ This is still **partial OQ-15/OQ-18 capability**, not end-to-end account-wide ex
 
 ### Active Notice Board authoring work
 
-- **PR #529** adds a permission-gated create-and-publish UI, using the existing authenticated server endpoints and their workspace, CSRF, permission and audit checks. It adds client-side content/date validation and tests for publication failure handling. It remains under exact-head CI review and is not merged.
+- **PR #531** adds a permission-gated create-and-publish UI, using the existing authenticated server endpoints and their workspace, CSRF, permission and audit checks. It adds client-side content/date validation and tests for publication failure handling. It remains under exact-head CI review and is not merged.
 - Immediate authoring does not yet provide draft listing/editing, a moderation queue, external email/push delivery, preferences or supervised retry operations.
 
 ### Remaining acceptance boundaries
