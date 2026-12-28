@@ -69,7 +69,7 @@ describe("MongoDB-native RBAC authorizer", () => {
     const adminGetter = vi.fn(() => adminId);
     Object.defineProperty(admin, "id", { enumerable: true, get: adminGetter });
     await expect(adminHarness.authorize({ subject }, "admin:notice:manage")).rejects.toThrow(
-      /accessor-backed properties/,
+      /Administrative permission lookup failed/,
     );
     expect(adminGetter).not.toHaveBeenCalled();
 
@@ -78,7 +78,7 @@ describe("MongoDB-native RBAC authorizer", () => {
     const roleGetter = vi.fn(() => roleId);
     Object.defineProperty(assignment, "roleId", { enumerable: true, get: roleGetter });
     await expect(roleHarness.authorize({ subject }, "admin:notice:manage")).rejects.toThrow(
-      /accessor-backed properties/,
+      /Administrative permission lookup failed/,
     );
     expect(roleGetter).not.toHaveBeenCalled();
 
@@ -90,7 +90,7 @@ describe("MongoDB-native RBAC authorizer", () => {
       get: permissionGetter,
     });
     await expect(permissionHarness.authorize({ subject }, "admin:notice:manage")).rejects.toThrow(
-      /accessor-backed properties/,
+      /Administrative permission lookup failed/,
     );
     expect(permissionGetter).not.toHaveBeenCalled();
   });
@@ -98,13 +98,27 @@ describe("MongoDB-native RBAC authorizer", () => {
   it("rejects role grants that reference an unassigned role and mismatched assignment owners", async () => {
     const wrongOwner = harness();
     wrongOwner.roleAssignments.records[0].userId = "44444444-4444-4444-8444-444444444444";
+    wrongOwner.roleAssignments.find = vi.fn(() => ({
+      limit() {
+        return this;
+      },
+      toArray: async () => wrongOwner.roleAssignments.records,
+    }));
     await expect(wrongOwner.authorize({ subject }, "admin:notice:manage")).rejects.toThrow(
-      /does not belong to the active administrator/,
+      /Administrative permission lookup failed/,
     );
 
     const wrongRole = harness();
     wrongRole.rolePermissions.records[0].roleId = "44444444-4444-4444-8444-444444444444";
-    await expect(wrongRole.authorize({ subject }, "admin:notice:manage")).resolves.toBe(false);
+    wrongRole.rolePermissions.find = vi.fn(() => ({
+      limit() {
+        return this;
+      },
+      toArray: async () => wrongRole.rolePermissions.records,
+    }));
+    await expect(wrongRole.authorize({ subject }, "admin:notice:manage")).rejects.toThrow(
+      /Administrative permission lookup failed/,
+    );
   });
 
   it("creates unique indexes for identity, role grants and permission catalog", async () => {
