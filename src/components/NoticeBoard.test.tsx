@@ -54,7 +54,7 @@ describe("workspace Notice Board", () => {
   it("loads workspace notices and a durable notification inbox", async () => {
     render(<NoticeBoard />);
     expect(await screen.findByRole("heading", { name: "Scheduled maintenance" })).toBeInTheDocument();
-    expect(screen.getByText("1 unread")).toBeInTheDocument();
+    expect(screen.getAllByText("1 unread")).toHaveLength(2);
     expect(api.getNoticeFeed).toHaveBeenCalledOnce();
     expect(api.getNoticeNotifications).toHaveBeenCalledOnce();
   });
