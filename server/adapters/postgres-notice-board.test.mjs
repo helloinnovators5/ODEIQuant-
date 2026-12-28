@@ -69,6 +69,25 @@ function mockPool({
         return { rows: [{ id: values[0], read_at: createdAt }] };
       }
       if (sql.includes("WITH due AS")) return { rows: lifecycleTransitions };
+      if (sql.includes("UPDATE control_plane.notices") && sql.includes("SET title = $4")) {
+        return {
+          rows: [
+            noticeRow({
+              title: values[3],
+              body: values[4],
+              summary: values[5],
+              category: values[6],
+              audience: JSON.parse(values[7]),
+              publish_at: values[8],
+              expires_at: values[9],
+              pinned: values[10],
+              requires_acknowledgement: values[11],
+              status: values[12],
+              updated_at: new Date(createdAt.getTime() + 1),
+            }),
+          ],
+        };
+      }
       if (sql.includes("UPDATE control_plane.notices")) {
         return { rows: [noticeRow({ status: values[0] === noticeId ? "published" : "archived" })] };
       }
