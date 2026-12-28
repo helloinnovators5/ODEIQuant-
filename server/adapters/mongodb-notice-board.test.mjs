@@ -32,7 +32,8 @@ function harness(seed = []) {
     findOne: vi.fn(async (filter) => {
       const item = records.get(filter.noticeId);
       return item && item.tenantId === filter.tenantId && item.workspaceId === filter.workspaceId
-        ? structuredClone(item) : null;
+        ? structuredClone(item)
+        : null;
     }),
     updateOne: vi.fn(async (filter, update) => {
       const item = records.get(filter.noticeId);
