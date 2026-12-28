@@ -219,7 +219,8 @@ function validateStoredSettlement(record, scope) {
     (settlement.state === "instructed" &&
       (settlement.confirmedAmountMinor !== undefined || reconciliation !== undefined)) ||
     (["confirmed", "settled"].includes(settlement.state) &&
-      (settlement.confirmedAmountMinor === undefined || reconciliation === undefined))
+      (settlement.confirmedAmountMinor === undefined || reconciliation === undefined)) ||
+    (ledgerPosting !== undefined && settlement.state !== "settled")
   ) {
     throw new Error("Stored settlement scope or lifecycle invariants are invalid.");
   }
