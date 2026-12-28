@@ -1,6 +1,6 @@
 # MongoDB production runtime composition
 
-The normal Node.js server entrypoint imports the official `mongodb` driver and injects its `MongoClient` class into `createServerRuntime`. Tests continue to inject fake driver classes directly, so adapter lifecycle and failure behavior remain deterministic.
+The normal Node.js server entrypoint and the Vercel catch-all API entrypoint import the official `mongodb` driver and inject its `MongoClient` class into `createServerRuntime`. The serverless function must use the same composition; otherwise a configured `MONGODB_URI` would fail the runtime's required-driver guard. Tests continue to inject fake driver classes directly, so adapter lifecycle and failure behavior remain deterministic.
 
 ## Configuration
 
