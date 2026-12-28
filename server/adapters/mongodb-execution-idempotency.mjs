@@ -119,7 +119,6 @@ function readStoredReservation(value, scope) {
   return digest;
 }
 
-
 /**
  * MongoDB-backed OQ-11 idempotency reservation.
  *
