@@ -322,8 +322,6 @@ describe("developer API key lifecycle", () => {
         token: issued.secret,
         requiredScope: "orders:read",
         environment: "sandbox",
-        tenantId: "tenant-a",
-        workspaceId: "workspace-a",
       }),
     ).resolves.toMatchObject({
       allowed: true,
