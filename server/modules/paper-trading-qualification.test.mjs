@@ -164,9 +164,11 @@ describe("OQ-13/OQ-14 live-release qualification gate", () => {
     expect(getterCalled).toBe(false);
   });
 
-  it("qualifies only five-year walk-forward evidence plus 30 healthy consecutive paper days", () => {
+  it("screens five-year walk-forward metrics but does not qualify caller-asserted evidence", () => {
     const result = evaluatePaperTradingQualification({ walkForward, paperSessions: sessions() });
-    expect(result.paperQualified).toBe(true);
+    expect(result.metricsQualified).toBe(true);
+    expect(result.paperQualified).toBe(false);
+    expect(result.reasons).toContain("independent_evidence_verification_unavailable");
     expect(result.liveExecutionAuthorized).toBe(false);
     expect(result.evidence.totalTrades).toBe(2);
     expect(result.evidence.totalAlerts).toBe(2);
@@ -186,8 +188,10 @@ describe("OQ-13/OQ-14 live-release qualification gate", () => {
         liveKillSwitchTestPassed: true,
       },
     });
-    expect(result.paperQualified).toBe(true);
-    expect(result.liveReviewEligible).toBe(true);
+    expect(result.metricsQualified).toBe(true);
+    expect(result.paperQualified).toBe(false);
+    expect(result.liveReviewEligible).toBe(false);
+    expect(result.reasons).toContain("independent_evidence_verification_unavailable");
     expect(result.liveExecutionAuthorized).toBe(false);
   });
   it("requires evidence for calm, ranging, nervous and free-fall regimes", () => {

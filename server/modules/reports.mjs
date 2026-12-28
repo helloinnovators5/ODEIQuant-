@@ -639,8 +639,13 @@ const SELF_CHECKS = Object.freeze({
       })),
     });
     assertSelfCheck(
-      qualification.paperQualified === true,
-      "the 30-day paper release qualification gate rejected complete evidence",
+      qualification.metricsQualified === true,
+      "the deterministic paper qualification metrics did not pass screening",
+    );
+    assertSelfCheck(
+      qualification.paperQualified === false &&
+        qualification.reasons.includes("independent_evidence_verification_unavailable"),
+      "caller-asserted paper evidence bypassed the independent verification gate",
     );
     assertSelfCheck(
       qualification.liveExecutionAuthorized === false,
@@ -651,7 +656,11 @@ const SELF_CHECKS = Object.freeze({
       positions: filled.positions.length,
       resetDeterministic: reset.cashMinor === 1_000_000,
       qualificationDays: qualification.evidence.paperDays,
+      metricsQualified: qualification.metricsQualified,
       paperQualificationReady: qualification.paperQualified,
+      independentEvidenceVerifierRequired: qualification.reasons.includes(
+        "independent_evidence_verification_unavailable",
+      ),
       liveExecutionAuthorized: qualification.liveExecutionAuthorized,
     };
   },
