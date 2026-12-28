@@ -147,3 +147,124 @@ export function assessMarketDataFreshness(input = {}) {
   if (ageMs > maxAgeMs) return Object.freeze({ fresh: false, reason: "stale", ageMs });
   return Object.freeze({ fresh: true, reason: "within_threshold", ageMs: Math.max(0, ageMs) });
 }
+
+
+const INTERVAL_MS = Object.freeze({
+  "1m": 60_000,
+  "5m": 300_000,
+  "15m": 900_000,
+  "30m": 1_800_000,
+  "1h": 3_600_000,
+  "4h": 14_400_000,
+  "1d": 86_400_000,
+  "1w": 604_800_000,
+});
+const MAXIMUM_BATCH_BARS = 50_000;
+
+/**
+ * Validate a homogeneous, strictly ordered OHLCV batch and report observation
+ * gaps without assuming that every interval should trade (e.g. weekends or
+ * exchange holidays). This function never fabricates or backfills candles.
+ */
+export function assessOhlcvSeriesIntegrity(input = {}) {
+  assertPlainDataRecord(input, "OHLCV series options");
+  const allowed = new Set(["bars", "gapThresholdIntervals"]);
+  if (Reflect.ownKeys(input).some((key) => typeof key !== "string" || !allowed.has(key))) {
+    throw new TypeError("OHLCV series options contain unsupported fields.");
+  }
+  const { bars, gapThresholdIntervals = 1.5 } = input;
+  if (
+    !Number.isFinite(gapThresholdIntervals) ||
+    gapThresholdIntervals <= 1 ||
+    gapThresholdIntervals > 100
+  ) {
+    throw new RangeError("gapThresholdIntervals must be greater than 1 and at most 100.");
+  }
+  if (!Array.isArray(bars) || bars.length < 1 || bars.length > MAXIMUM_BATCH_BARS) {
+    throw new RangeError(`bars must contain between 1 and ${MAXIMUM_BATCH_BARS} observations.`);
+  }
+  const descriptors = Object.getOwnPropertyDescriptors(bars);
+  const keys = Reflect.ownKeys(descriptors);
+  if (
+    keys.length !== bars.length + 1 ||
+    keys.some(
+      (key) =>
+        key !== "length" &&
+        (typeof key !== "string" ||
+          !/^(0|[1-9]\\d*)$/.test(key) ||
+          Number(key) >= bars.length ||
+          !Object.hasOwn(descriptors[key], "value") ||
+          !descriptors[key].enumerable),
+    )
+  ) {
+    throw new TypeError("bars must be a dense array of own data entries without extra properties.");
+  }
+
+  const normalized = [];
+  let identity = null;
+  let previousTime = null;
+  const observationGaps = [];
+  for (let index = 0; index < bars.length; index += 1) {
+    const descriptor = descriptors[String(index)];
+    if (!descriptor || !Object.hasOwn(descriptor, "value") || !descriptor.enumerable) {
+      throw new TypeError("bars cannot contain sparse entries or accessors.");
+    }
+    const bar = descriptor.value;
+    const canonical = normalizeOhlcvBar(bar);
+    assertPlainDataRecord(bar.provenance, `bars[${index}].provenance`);
+    if (
+      bar.provenance.providerId !== canonical.providerId ||
+      bar.provenance.sourceTimestamp !== canonical.timestamp ||
+      bar.provenance.receivedAt !== canonical.receivedAt
+    ) {
+      throw new TypeError(`bars[${index}] has inconsistent provider provenance.`);
+    }
+    const currentIdentity = {
+      providerId: canonical.providerId,
+      instrumentId: canonical.instrumentId,
+      interval: canonical.interval,
+    };
+    if (identity === null) identity = currentIdentity;
+    else if (
+      identity.providerId !== currentIdentity.providerId ||
+      identity.instrumentId !== currentIdentity.instrumentId ||
+      identity.interval !== currentIdentity.interval
+    ) {
+      throw new TypeError("An OHLCV batch must contain one provider, instrument and interval.");
+    }
+
+    const currentTime = Date.parse(canonical.timestamp);
+    if (previousTime !== null) {
+      if (currentTime === previousTime) {
+        throw new RangeError("OHLCV batch contains a duplicate source timestamp.");
+      }
+      if (currentTime < previousTime) {
+        throw new RangeError("OHLCV batch timestamps must be strictly increasing.");
+      }
+      const elapsedMs = currentTime - previousTime;
+      const intervalMs = INTERVAL_MS[canonical.interval];
+      if (elapsedMs > intervalMs * gapThresholdIntervals) {
+        observationGaps.push(Object.freeze({
+          previousTimestamp: new Date(previousTime).toISOString(),
+          nextTimestamp: canonical.timestamp,
+          elapsedMs,
+          expectedIntervalMs: intervalMs,
+        }));
+      }
+    }
+    previousTime = currentTime;
+    normalized.push(canonical);
+  }
+
+  return Object.freeze({
+    providerId: identity.providerId,
+    instrumentId: identity.instrumentId,
+    interval: identity.interval,
+    barCount: normalized.length,
+    firstTimestamp: normalized[0].timestamp,
+    lastTimestamp: normalized[normalized.length - 1].timestamp,
+    observationGapCount: observationGaps.length,
+    observationGaps: Object.freeze(observationGaps),
+    bars: Object.freeze(normalized),
+  });
+}
