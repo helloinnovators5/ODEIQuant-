@@ -53,7 +53,7 @@ function readTimestamp(value, label, { optional = false } = {}) {
 }
 
 function normalizeInvoiceLines(value) {
-  if (!Array.isArray(value) || value.length < 1 || value.length > 10_000) {
+  if (!Array.isArray(value) || value.length < 1 || value.length > 100) {
     throw new TypeError("Invoice line items must be a non-empty bounded array.");
   }
   const descriptors = Object.getOwnPropertyDescriptors(value);
