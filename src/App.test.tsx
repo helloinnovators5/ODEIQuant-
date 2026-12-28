@@ -802,7 +802,7 @@ describe("Phone sidebar", () => {
     expect(screen.getByRole("button", { name: "Expand sidebar" })).toHaveAttribute("aria-expanded", "false");
     expect(sidebar()).toHaveClass("is-collapsed");
     expect(screen.getByRole("heading", { level: 1, name: "Platform overview" })).toBeInTheDocument();
-    expect(sidebarNav().getAllByRole("button")).toHaveLength(5);
+    expect(sidebarNav().getAllByRole("button")).toHaveLength(6);
   });
 
   it("closes the drawer once a destination is chosen", async () => {
@@ -877,19 +877,19 @@ describe("Role dashboards and menus", () => {
 
     expect(screen.getByRole("heading", { level: 2, name: "Tenant Owner dashboard" })).toBeInTheDocument();
     expect(screen.getByText("8 permissions")).toBeInTheDocument();
-    expect(sidebarNav().getAllByRole("button")).toHaveLength(5);
+    expect(sidebarNav().getAllByRole("button")).toHaveLength(6);
 
     await user.selectOptions(roleSelect(), "workspace_viewer");
 
     expect(screen.getByRole("heading", { level: 2, name: "Workspace Viewer dashboard" })).toBeInTheDocument();
     expect(screen.getByText("1 permission")).toBeInTheDocument();
-    // A viewer holds `module:read` alone, so the menu is exactly the two destinations that grant
-    // it: overview and the registry, whose badge carries the module count.
+    // A viewer holds `module:read` alone, so the menu is exactly the destinations that grant
+    // it: overview, registry and the workspace Notice Board.
     expect(
       sidebarNav()
         .getAllByRole("button")
         .map((item) => item.textContent),
-    ).toEqual(["◫Overview", "▦Module registry24"]);
+    ).toEqual(["◫Overview", "▦Module registry24", "▤Notice Board"]);
     expect(window.localStorage.getItem("odei.role")).toBe("workspace_viewer");
   });
 
@@ -917,7 +917,7 @@ describe("Role dashboards and menus", () => {
     await user.selectOptions(roleSelect(), "workspace_member");
 
     expect(screen.getByRole("heading", { level: 1, name: "Platform overview" })).toBeInTheDocument();
-    expect(sidebarNav().getAllByRole("button")).toHaveLength(2);
+    expect(sidebarNav().getAllByRole("button")).toHaveLength(3);
   });
 
   it("groups the MAC surfaces under one label and hides them from read-only categories", async () => {
