@@ -168,6 +168,7 @@ export function createVercelEnvironmentSyncWorker({
   if (
     !requestStore ||
     typeof requestStore.claimApprovedSyncRequest !== "function" ||
+    typeof requestStore.renewSyncRequestLease !== "function" ||
     typeof requestStore.completeSyncRequest !== "function" ||
     typeof requestStore.failSyncRequest !== "function"
   ) {
@@ -218,8 +219,23 @@ export function createVercelEnvironmentSyncWorker({
         // Resolve and validate the complete secret set before the first provider
         // mutation. A resolver failure must not leave an avoidable partially
         // applied environment update.
+        const renewLease = async () => {
+          const renewalTimeMs = clock();
+          if (!Number.isSafeInteger(renewalTimeMs) || renewalTimeMs < 0) {
+            throw new TypeError("Worker clock is invalid.");
+          }
+          const renewal = await requestStore.renewSyncRequestLease({
+            requestId: normalized.requestId,
+            executionId: normalized.executionId,
+            nowMs: renewalTimeMs,
+          });
+          if (renewal?.status !== "renewed") {
+            throw new Error("Vercel sync execution lease was lost.");
+          }
+        };
         const resolvedVariables = [];
         for (const variable of normalized.variables) {
+          await renewLease();
           const value = await secretResolver.resolve(variable.secretReference);
           if (typeof value !== "string" || value.length === 0 || value.length > 65_536) {
             throw new Error("Resolved environment secret is invalid.");
@@ -228,6 +244,7 @@ export function createVercelEnvironmentSyncWorker({
         }
 
         for (const { variable, value } of resolvedVariables) {
+          await renewLease();
           const result = await vercelClient.upsertEnvironmentVariable({
             projectId: normalized.projectId,
             environment: normalized.environment,
