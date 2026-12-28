@@ -204,6 +204,100 @@ describe("MongoDB durable settlement lifecycle", () => {
     expect(getterCalls).toBe(0);
   });
 
+  it("rejects accessor-backed reconciliation and ledger-posting metadata without invoking getters", async () => {
+    const collection = fakeCollection();
+    const store = createMongoSettlementStore({ collection });
+    await store.create(instructed);
+    await store.transition({
+      ...ids,
+      expectedVersion: 1,
+      eventId: ids.eventId,
+      nextState: "confirmed",
+      evidence: confirmation,
+    });
+    const key = [ids.tenantId, ids.workspaceId, ids.accountId, ids.settlementId].join("|");
+    const record = collection.records.get(key);
+    Object.setPrototypeOf(record.settlement.reconciliation, null);
+    collection.records.set(key, record);
+    await expect(store.get(ids)).rejects.toThrow(/plain data object/);
+
+    const secondCollection = fakeCollection();
+    const secondStore = createMongoSettlementStore({ collection: secondCollection });
+    await secondStore.create(instructed);
+    await secondStore.transition({
+      ...ids,
+      expectedVersion: 1,
+      eventId: ids.eventId,
+      nextState: "confirmed",
+      evidence: confirmation,
+    });
+    await secondStore.transition({
+      ...ids,
+      expectedVersion: 2,
+      eventId: "00000000-0000-4000-8000-000000000206",
+      nextState: "settled",
+      evidence: settledEvidence,
+      approval,
+      nowMs: Date.parse("2026-12-21T11:00:00.000Z"),
+    });
+    await secondStore.markLedgerPosted({ ...ids, entryId: "d".repeat(64) });
+    const secondRecord = secondCollection.records.get(key);
+    Object.setPrototypeOf(secondRecord.ledgerPosting, null);
+    secondCollection.records.set(key, secondRecord);
+    await expect(secondStore.get(ids)).rejects.toThrow(/plain data object/);
+  });
+
+  it("rejects ledger-posting markers on unsettled records", async () => {
+    const collection = fakeCollection();
+    const store = createMongoSettlementStore({ collection });
+    await store.create(instructed);
+    const key = [ids.tenantId, ids.workspaceId, ids.accountId, ids.settlementId].join("|");
+    const record = collection.records.get(key);
+    record.ledgerPosting = {
+      status: "posted",
+      entryId: "e".repeat(64),
+      postedAt: new Date("2026-12-21T11:00:00.000Z"),
+    };
+    collection.records.set(key, record);
+    await expect(store.get(ids)).rejects.toThrow(/scope or lifecycle invariants/);
+  });
+
+  it("rejects malformed nested settlement reconciliation and transition event metadata", async () => {
+    const collection = fakeCollection();
+    const store = createMongoSettlementStore({ collection });
+    await store.create(instructed);
+    await store.transition({
+      ...ids,
+      expectedVersion: 1,
+      eventId: ids.eventId,
+      nextState: "confirmed",
+      evidence: confirmation,
+    });
+    const key = [ids.tenantId, ids.workspaceId, ids.accountId, ids.settlementId].join("|");
+    const record = collection.records.get(key);
+    record.settlement.reconciliation = {
+      ...record.settlement.reconciliation,
+      reconciled: false,
+    };
+    collection.records.set(key, record);
+    await expect(store.get(ids)).rejects.toThrow(/reconciliation evidence is invalid/);
+
+    const secondCollection = fakeCollection();
+    const secondStore = createMongoSettlementStore({ collection: secondCollection });
+    await secondStore.create(instructed);
+    await secondStore.transition({
+      ...ids,
+      expectedVersion: 1,
+      eventId: ids.eventId,
+      nextState: "failed",
+      nowMs: Date.parse("2026-12-21T11:00:00.000Z"),
+    });
+    const secondRecord = secondCollection.records.get(key);
+    secondRecord.transitionEvents[0].to = "settled";
+    secondCollection.records.set(key, secondRecord);
+    await expect(secondStore.get(ids)).rejects.toThrow(/transition event history is invalid/);
+  });
+
   it("persists instructed settlements and distinguishes retries from conflicting IDs", async () => {
     const store = createMongoSettlementStore({ collection: fakeCollection() });
     expect((await store.create(instructed)).status).toBe("created");
