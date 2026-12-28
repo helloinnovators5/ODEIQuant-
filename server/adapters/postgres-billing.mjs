@@ -6,7 +6,6 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PLAN_KEY = /^[a-z0-9][a-z0-9._-]{1,63}$/;
 const CURRENCY = /^[A-Z]{3}$/;
 const INVOICE_NUMBER = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,63}$/;
-const MAX_SAFE_BIGINT = BigInt(Number.MAX_SAFE_INTEGER);
 
 function readRecord(value, label, keys) {
   if (
