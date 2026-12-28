@@ -424,6 +424,7 @@ describe("server runtime wiring", () => {
     expect(mongo.coreDomainEvents).toBeDefined();
     expect(mongo.webhookReplay).toBeDefined();
     expect(mongo.webhookInbox).toBeDefined();
+    expect(mongo.workerLeases).toBeDefined();
     expect(await runtime.webhookInbox).toBe(mongo.webhookInbox);
     expect(runtime.processWebhookInboxOnce).toEqual(expect.any(Function));
     await expect(
@@ -475,6 +476,7 @@ describe("server runtime wiring", () => {
     expect(collections.has("simulated_orders")).toBe(true);
     expect(collections.has("execution_account_state")).toBe(true);
     expect(collections.has("account_reservations")).toBe(true);
+    expect(collections.has("worker_leases")).toBe(true);
     expect(collections.has("ledger_entries")).toBe(true);
     const ready = await fetch(`${baseUrl}/v1/ready`);
     expect(ready.status).toBe(200);
