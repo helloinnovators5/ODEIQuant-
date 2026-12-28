@@ -1805,7 +1805,7 @@ function App() {
       </main>
       {/*
         Mobile primary navigation. Hidden by CSS above the small-screen breakpoint, where the
-        sidebar carries the same five destinations; keeping one component for both avoids the
+        sidebar carries the same destinations; keeping one component for both avoids the
         sidebar and the bottom bar drifting apart as destinations change.
       */}
       <nav className="bottom-nav" aria-label="Primary" inert={phoneDrawerOpen}>
