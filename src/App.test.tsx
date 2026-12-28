@@ -7,6 +7,8 @@ import type {
   AdminModule,
   AdminPermissionSnapshot,
   ChangeRequestSummary,
+  NoticeFeedItem,
+  NoticeNotificationItem,
   DashboardSnapshot,
   DemoDataSnapshot,
   EnvironmentVariableMetadata,
