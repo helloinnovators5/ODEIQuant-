@@ -261,7 +261,7 @@ export function evaluateWalkForwardBacktest(input = {}) {
     outOfSampleMaxDrawdown: maxDrawdown,
     beatsBuyAndHold,
     positiveNetReturnAfterCosts: positiveNetReturn,
-    drawdownWithinFifteenPercent,
+    drawdownWithinFifteenPercent: drawdownWithinLimit,
     eligibleForReview,
     status: eligibleForReview ? "eligible_for_review" : "not_eligible",
     reasons: Object.freeze(reasons),
