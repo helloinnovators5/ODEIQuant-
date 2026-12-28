@@ -76,6 +76,9 @@ describe("MongoDB-native tenant/workspace resolver", () => {
 
   it("creates uniqueness and lookup indexes for the membership graph", async () => {
     const h = harness();
-    await h.resolver.ensureIndexes;
+    await h.resolver.ensureIndexes();
+    expect(h.memberships.createIndex).toHaveBeenCalledTimes(2);
+    expect(h.tenants.createIndex).toHaveBeenCalledOnce();
+    expect(h.workspaces.createIndex).toHaveBeenCalledOnce();
   });
 });
