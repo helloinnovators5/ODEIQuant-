@@ -144,15 +144,13 @@ describe("MongoDB-native tenant/workspace resolver", () => {
     ).resolves.toBeNull();
     expect(getter).not.toHaveBeenCalled();
 
-    const unsafeTenant = { state: "active" };
-    Object.defineProperty(unsafeTenant, "id", { enumerable: true, get: getter });
+    const unsafeTenant = Object.assign(Object.create({ id: tenantId }), { state: "active" });
     await expect(
       harness({ tenantRecords: [unsafeTenant] }).resolver({ subject }, workspaceId),
     ).resolves.toBeNull();
     expect(getter).not.toHaveBeenCalled();
 
-    const unsafeWorkspace = { tenantId, state: "active" };
-    Object.defineProperty(unsafeWorkspace, "id", { enumerable: true, get: getter });
+    const unsafeWorkspace = Object.assign(Object.create({ id: workspaceId }), { tenantId, state: "active" });
     await expect(
       harness({ workspaceRecords: [unsafeWorkspace] }).resolver({ subject }, workspaceId),
     ).resolves.toBeNull();
