@@ -349,6 +349,28 @@ export function createPostgresVercelEnvironmentSyncStore(pool, { leaseMs = 120_0
       }
     },
 
+    async renewSyncRequestLease({ requestId, executionId, nowMs = Date.now() }) {
+      const id = uuid(requestId, "requestId");
+      const execution = uuid(executionId, "executionId");
+      if (!Number.isSafeInteger(nowMs) || nowMs < 0) {
+        throw new TypeError("Vercel sync lease timestamp is invalid.");
+      }
+      try {
+        const updated = await pool.query(
+          "UPDATE control_plane.vercel_environment_sync_executions " +
+            "SET lease_expires_at = to_timestamp($3 / 1000.0) + ($4::bigint * interval '1 millisecond'), " +
+            "updated_at = clock_timestamp() " +
+            "WHERE request_id = $1 AND execution_id = $2 AND state = 'running' " +
+            "AND lease_expires_at > to_timestamp($3 / 1000.0) " +
+            "RETURNING request_id",
+          [id, execution, nowMs, leaseMs],
+        );
+        return Object.freeze({ status: updated.rows[0] ? "renewed" : "lease_lost" });
+      } catch {
+        throw new Error("Vercel sync execution lease renewal failed.");
+      }
+    },
+
     async completeSyncRequest({ requestId, executionId, completedAtMs, results }) {
       const id = uuid(requestId, "requestId");
       const execution = uuid(executionId, "executionId");
