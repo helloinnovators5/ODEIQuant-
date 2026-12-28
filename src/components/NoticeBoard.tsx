@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
   acknowledgeNotice,
   createNotice,
@@ -83,7 +83,7 @@ export function NoticeBoard({ canManageNotices = false }: { canManageNotices?: b
     }
   };
 
-  const createAndPublish = async (event: React.FormEvent<HTMLFormElement>) => {
+  const createAndPublish = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setPublishing(true);
     setAuthoringError("");
