@@ -524,9 +524,10 @@ describe("Tabbed destinations", () => {
     await user.click(screen.getByRole("tab", { name: "Readiness" }));
 
     expect(screen.getAllByText("BASELINE", { exact: true })).toHaveLength(2);
-    expect(screen.getByText("IN PROGRESS", { exact: true })).toBeInTheDocument();
+    expect(screen.getAllByText("IN PROGRESS", { exact: true })).toHaveLength(2);
     expect(screen.getByText("PENDING", { exact: true })).toBeInTheDocument();
-    expect(screen.getByText("Vercel sync execution and synthetic fixture provider")).toBeInTheDocument();
+    expect(screen.getByText("MAC Vercel environment sync")).toBeInTheDocument();
+    expect(screen.getByText("Synthetic fixture seed and reset provider")).toBeInTheDocument();
   });
 
   it("shows live health and readiness states with a manual refresh control", async () => {

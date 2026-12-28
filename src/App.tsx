@@ -99,8 +99,15 @@ const MILESTONES = [
     state: "in progress",
   },
   {
-    title: "Vercel sync execution and synthetic fixture provider",
-    detail: "Requires a secret resolver, approved sync worker and isolated fixture service",
+    title: "MAC Vercel environment sync",
+    detail:
+      "Vault-backed secret resolution, an approved-request worker and leased execution are implemented for Development and Preview; production targeting, live credentials, linked-project configuration and deployed execution remain gated.",
+    state: "in progress",
+  },
+  {
+    title: "Synthetic fixture seed and reset provider",
+    detail:
+      "Demo-data lifecycle metadata controls are connected; isolated fixture creation, reset, deletion and end-to-end tenant/workspace isolation still need an operational provider.",
     state: "pending",
   },
 ] as const;

@@ -1,3 +1,7 @@
+# Latest cross-layer checkpoint — 29 December 2026
+
+The frontend readiness view now separates the MAC Vercel environment-sync foundation from the still-missing synthetic fixture seed/reset provider. The supervised Vault-to-Vercel worker exists for Development and Preview, but this does not establish a deployed worker, linked Vercel project, production sync, or live credentials. Demo-data lifecycle metadata controls do not seed or reset fixture records. This is a readiness-label correction, not a frontend completion claim. The OQ catalog remains 24 workstreams in progress / 0 Verified Built; authenticated production deployment remains unverified.
+
 # Latest cross-layer checkpoint — 28 December 2026
 
 PR #599 is merged with OQ-05 OHLCV batch integrity and non-fabricating gap diagnostics; Vite CI, Browser E2E, PostgreSQL migration tests and CodeQL passed on the exact PR head. PR #598 is merged with durable OQ-13 walk-forward experiment recording; all four exact-head and all four post-merge workflows passed. PR #597 is merged with the five-year walk-forward review gate; all four exact-head and post-merge workflows passed. PR #596 adds the supervised MAC Vault-to-Vercel sync worker; production targets and KMS references remain unsupported. The 24 OQ workstreams remain in progress / 0 Verified Built; authenticated production deployment is not verified.
