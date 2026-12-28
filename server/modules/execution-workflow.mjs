@@ -69,6 +69,7 @@ export async function executePaperWorkflow({
     requireAdapter(orderStore, "create", "The durable simulation order store");
     requireAdapter(orderStore, "transition", "The durable simulation order store");
     requireAdapter(orderStore, "get", "The durable simulation order store");
+    requireAdapter(orderStore, "recordFill", "The durable simulation order store");
   }
 
   if (!Number.isSafeInteger(quantity) || quantity <= 0) {
@@ -442,12 +443,47 @@ export async function executePaperWorkflow({
     }
   }
 
-  const filled = await advanceOrder({
-    order: submitted,
-    nextStatus: "filled",
-    authorizeRisk,
-    simulateOutcome: async () => Object.freeze({ accepted: true }),
-  });
+  let filled;
+  if (orderStore) {
+    const persistedFill = await orderStore.recordFill({
+      tenantId,
+      workspaceId,
+      orderId: submitted.orderId,
+      expectedVersion: submitted.version,
+      eventId: transitionEventId(submitted.orderId, submitted.version + 1),
+      fill: {
+        quantity,
+        priceMinor: limitPriceMinor,
+        feeMinor,
+      },
+    });
+    if (
+      !persistedFill ||
+      !["recorded", "replay"].includes(persistedFill.status) ||
+      persistedFill.order?.status !== "filled" ||
+      persistedFill.order?.version !== submitted.version + 1
+    ) {
+      return Object.freeze({
+        outcome: "recovery_required",
+        intent: intentResult.intent,
+        risk: fillRisk,
+        order: persistedFill?.order ?? submitted,
+        portfolio,
+        fill: null,
+        liveExecutionAllowed: false,
+        recoveryReason: "durable_fill_recording_failed",
+        reasons: Object.freeze(["durable_fill_recording_failed"]),
+      });
+    }
+    filled = persistedFill.order;
+  } else {
+    filled = await advanceOrder({
+      order: submitted,
+      nextStatus: "filled",
+      authorizeRisk,
+      simulateOutcome: async () => Object.freeze({ accepted: true }),
+    });
+  }
   const liveGate = resolveExecutionMode({ mode: "live", nowMs });
   if (liveGate.allowed || liveGate.settlesLiveFunds) {
     throw new Error("Safety invariant violated: live execution became available in the paper workflow.");
