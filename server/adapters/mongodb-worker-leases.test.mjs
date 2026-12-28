@@ -49,7 +49,8 @@ function makeCollection() {
   };
 }
 
-const leaseKey = "settlement-ledger:00000000-0000-4000-8000-000000000001:00000000-0000-4000-8000-000000000002";
+const leaseKey =
+  "settlement-ledger:00000000-0000-4000-8000-000000000001:00000000-0000-4000-8000-000000000002";
 
 describe("MongoDB distributed worker leases", () => {
   it("creates a unique lease key index and expiry lookup index", async () => {
