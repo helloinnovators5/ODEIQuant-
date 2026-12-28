@@ -172,7 +172,6 @@ test("replica-set worker leases serialize owners, renew and reject stale fencing
   assert.equal(takeover.lease.fence, expiring.lease.fence + 1);
 });
 
-
 test("replica-set simulated orders serialize concurrent fills and replay duplicate fill events", {
   skip: !uri,
 }, async () => {
@@ -218,10 +217,7 @@ test("replica-set simulated orders serialize concurrent fills and replay duplica
     eventId: fillEventId,
     fill: { quantity: 1, priceMinor: 125, feeMinor: 2 },
   };
-  const concurrent = await Promise.all([
-    store.recordFill(fillRequest),
-    store.recordFill(fillRequest),
-  ]);
+  const concurrent = await Promise.all([store.recordFill(fillRequest), store.recordFill(fillRequest)]);
   assert.equal(concurrent.filter((result) => result.status === "recorded").length, 1);
   assert.equal(concurrent.filter((result) => result.status === "replay").length, 1);
   const afterFirstFill = await store.get(scope);
