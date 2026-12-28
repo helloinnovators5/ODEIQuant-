@@ -120,6 +120,65 @@ function validateStoredSettlement(record, scope) {
     record.transitionEventIds,
     "Stored settlement transition event IDs",
   );
+  let reconciliation;
+  if (settlement.reconciliation !== undefined) {
+    reconciliation = plainDataObject(settlement.reconciliation, "Stored settlement reconciliation");
+    if (
+      Reflect.ownKeys(reconciliation).length !== 4 ||
+      !Object.hasOwn(reconciliation, "reconciled") ||
+      !Object.hasOwn(reconciliation, "differenceMinor") ||
+      !Object.hasOwn(reconciliation, "withinTolerance") ||
+      !Object.hasOwn(reconciliation, "toleranceMinor") ||
+      typeof reconciliation.reconciled !== "boolean" ||
+      typeof reconciliation.withinTolerance !== "boolean" ||
+      !Number.isSafeInteger(reconciliation.differenceMinor) ||
+      !Number.isSafeInteger(reconciliation.toleranceMinor) ||
+      reconciliation.toleranceMinor < 0 ||
+      reconciliation.reconciled !== reconciliation.withinTolerance ||
+      reconciliation.reconciled !== (Math.abs(reconciliation.differenceMinor) <= reconciliation.toleranceMinor)
+    ) {
+      throw new Error("Stored settlement reconciliation evidence is invalid.");
+    }
+  }
+  let ledgerPosting;
+  if (record.ledgerPosting !== undefined) {
+    ledgerPosting = plainDataObject(record.ledgerPosting, "Stored settlement ledger posting");
+    if (
+      Reflect.ownKeys(ledgerPosting).length !== 3 ||
+      ledgerPosting.status !== "posted" ||
+      typeof ledgerPosting.entryId !== "string" ||
+      !/^[a-f0-9]{64}$/.test(ledgerPosting.entryId) ||
+      !(ledgerPosting.postedAt instanceof Date) ||
+      !Number.isFinite(ledgerPosting.postedAt.getTime())
+    ) {
+      throw new Error("Stored settlement ledger posting marker is invalid.");
+    }
+  }
+  const transitionEvents = plainDenseArray(
+    record.transitionEvents ?? [],
+    "Stored settlement transition events",
+    200,
+  );
+  for (const [index, event] of transitionEvents.entries()) {
+    const value = plainDataObject(event, `Stored settlement transition event ${index}`);
+    if (
+      Reflect.ownKeys(value).length !== 4 ||
+      !Object.hasOwn(value, "eventId") ||
+      !Object.hasOwn(value, "from") ||
+      !Object.hasOwn(value, "to") ||
+      !Object.hasOwn(value, "occurredAt") ||
+      typeof value.eventId !== "string" ||
+      !UUID.test(value.eventId) ||
+      !listSettlementStates().includes(value.from) ||
+      !listSettlementStates().includes(value.to) ||
+      typeof value.occurredAt !== "string" ||
+      !Number.isFinite(Date.parse(value.occurredAt)) ||
+      new Date(value.occurredAt).toISOString() !== value.occurredAt ||
+      !transitionEventIds.includes(value.eventId)
+    ) {
+      throw new Error("Stored settlement transition event history is invalid.");
+    }
+  }
   const actions = plainDenseArray(
     record.transitionEventActions ?? [],
     "Stored settlement transition actions",
@@ -152,7 +211,16 @@ function validateStoredSettlement(record, scope) {
     settlement.version < 1 ||
     !listSettlementStates().includes(settlement.state) ||
     !Number.isSafeInteger(settlement.expectedMinor) ||
-    settlement.expectedMinor <= 0
+    settlement.expectedMinor <= 0 ||
+    (reconciliation !== undefined &&
+      (settlement.confirmedAmountMinor === undefined ||
+        !Number.isSafeInteger(settlement.confirmedAmountMinor) ||
+        reconciliation.differenceMinor !== settlement.confirmedAmountMinor - settlement.expectedMinor)) ||
+    (settlement.state === "instructed" &&
+      (settlement.confirmedAmountMinor !== undefined || reconciliation !== undefined)) ||
+    (["confirmed", "settled"].includes(settlement.state) &&
+      (settlement.confirmedAmountMinor === undefined || reconciliation === undefined)) ||
+    (ledgerPosting !== undefined && settlement.state !== "settled")
   ) {
     throw new Error("Stored settlement scope or lifecycle invariants are invalid.");
   }
