@@ -111,9 +111,13 @@ function validateOrder(order, { expectedVersion } = {}) {
   let cumulativeFillQuantity = 0;
   for (const fill of fillEvents) {
     plainDataObject(fill, "Order fill event");
-    if (Reflect.ownKeys(fill).some((key) => !["eventId", "quantity", "priceMinor", "notionalMinor", "feeMinor"].includes(key))) {
+    if (
+      Reflect.ownKeys(fill).some(
+        (key) => !["eventId", "quantity", "priceMinor", "notionalMinor", "feeMinor"].includes(key),
+      )
+    ) {
       throw new TypeError("Order fill event contains unsupported properties.");
-  }
+    }
     const fillId = uuid(fill.eventId, "fill eventId");
     if (ids.has(fillId)) throw new TypeError("Order aggregate contains duplicate fill event IDs.");
     ids.add(fillId);
