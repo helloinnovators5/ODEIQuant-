@@ -808,10 +808,7 @@ export function createAdminServer({
       return;
     }
 
-    if (
-      pathname === DEVELOPER_WORKBENCH_PATH ||
-      pathname.startsWith(`${DEVELOPER_WORKBENCH_PATH}/`)
-    ) {
+    if (pathname === DEVELOPER_WORKBENCH_PATH || pathname.startsWith(`${DEVELOPER_WORKBENCH_PATH}/`)) {
       if (request.method !== "GET") {
         sendJson(
           response,
@@ -856,7 +853,9 @@ export function createAdminServer({
         sendJson(
           response,
           503,
-          { error: { code: "API_AUTHORIZATION_UNAVAILABLE", message: "Developer API authorization failed." } },
+          {
+            error: { code: "API_AUTHORIZATION_UNAVAILABLE", message: "Developer API authorization failed." },
+          },
           requestId,
           corsHeaders,
         );
@@ -937,13 +936,10 @@ export function createAdminServer({
         return;
       }
       if (!payload) {
-        sendJson(
-          response,
-          404,
-          { error: { code: "NOT_FOUND", message: "Resource not found." } },
-          requestId,
-          { ...corsHeaders, ...quotaHeaders },
-        );
+        sendJson(response, 404, { error: { code: "NOT_FOUND", message: "Resource not found." } }, requestId, {
+          ...corsHeaders,
+          ...quotaHeaders,
+        });
         return;
       }
       sendJson(response, 200, payload, requestId, { ...corsHeaders, ...quotaHeaders });
