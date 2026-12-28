@@ -296,7 +296,6 @@ export function createMongoSimulatedOrderStore({ collection } = {}) {
     });
   }
 
-
   async function recordFill({ tenantId, workspaceId, orderId, expectedVersion, eventId, fill } = {}) {
     const scope = {
       tenantId: uuid(tenantId, "tenantId"),
@@ -315,17 +314,28 @@ export function createMongoSimulatedOrderStore({ collection } = {}) {
     const priceMinor = fill.priceMinor;
     const feeMinor = fill.feeMinor ?? 0;
     if (
-      !Number.isSafeInteger(quantity) || quantity < 1 ||
-      !Number.isSafeInteger(priceMinor) || priceMinor < 1 ||
-      !Number.isSafeInteger(feeMinor) || feeMinor < 0
+      !Number.isSafeInteger(quantity) ||
+      quantity < 1 ||
+      !Number.isSafeInteger(priceMinor) ||
+      priceMinor < 1 ||
+      !Number.isSafeInteger(feeMinor) ||
+      feeMinor < 0
     ) {
-      throw new RangeError("Simulation fill quantity and price must be positive safe integers and fee must be non-negative.");
+      throw new RangeError(
+        "Simulation fill quantity and price must be positive safe integers and fee must be non-negative.",
+      );
     }
     const notionalMinor = quantity * priceMinor;
     if (!Number.isSafeInteger(notionalMinor) || notionalMinor < 1) {
       throw new RangeError("Simulation fill notional exceeds the safe integer range.");
     }
-    const normalizedFill = Object.freeze({ eventId: fillEventId, quantity, priceMinor, notionalMinor, feeMinor });
+    const normalizedFill = Object.freeze({
+      eventId: fillEventId,
+      quantity,
+      priceMinor,
+      notionalMinor,
+      feeMinor,
+    });
     const existing = await collection.findOne(scope);
     if (!existing) return Object.freeze({ status: "not_found" });
     const stored = readStoredOrderDocument(existing, scope);
@@ -344,7 +354,9 @@ export function createMongoSimulatedOrderStore({ collection } = {}) {
       return Object.freeze({ status: "version_conflict", order: stored.order });
     }
     if (!["submitted", "partially_filled"].includes(currentOrder.status)) {
-      throw new Error("Simulation fills may only be recorded against submitted or partially filled orders.");
+      throw new Error(
+        "Simulation fills may only be recorded against submitted or partially filled orders.",
+      );
     }
     if (typeof currentOrder.quantity !== "string" || !/^[1-9][0-9]*$/.test(currentOrder.quantity)) {
       throw new Error("Persisted simulation order quantity is invalid for fill reconciliation.");
@@ -355,7 +367,9 @@ export function createMongoSimulatedOrderStore({ collection } = {}) {
     }
     const priorQuantity = (currentOrder.fillEvents ?? []).reduce((total, item) => {
       const next = total + item.quantity;
-      if (!Number.isSafeInteger(next)) throw new RangeError("Cumulative simulation fill quantity is unsafe.");
+      if (!Number.isSafeInteger(next)) {
+        throw new RangeError("Cumulative simulation fill quantity is unsafe.");
+      }
       return next;
     }, 0);
     const cumulativeQuantity = priorQuantity + quantity;
