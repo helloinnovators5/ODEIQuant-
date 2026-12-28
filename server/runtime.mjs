@@ -97,11 +97,7 @@ export function parseDeveloperApiQuotaPolicy(env = {}) {
   }
   const limits = Object.freeze({
     sandbox: parsePositiveInteger(sandboxLimit, "DEVELOPER_API_SANDBOX_QUOTA_LIMIT", 1_000_000_000),
-    production: parsePositiveInteger(
-      productionLimit,
-      "DEVELOPER_API_PRODUCTION_QUOTA_LIMIT",
-      1_000_000_000,
-    ),
+    production: parsePositiveInteger(productionLimit, "DEVELOPER_API_PRODUCTION_QUOTA_LIMIT", 1_000_000_000),
   });
   const window = parsePositiveInteger(windowDurationMs, "DEVELOPER_API_QUOTA_WINDOW_MS", 86_400_000);
   if (window < 1_000) {
