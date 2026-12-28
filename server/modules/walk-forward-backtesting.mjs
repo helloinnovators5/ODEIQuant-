@@ -61,7 +61,7 @@ function timestampMs(value, label) {
 }
 
 function safeProductReturn(folds, field) {
-  return folds.reduce((compound, fold) => compound * (1 + fold[field]) - 1, 0);
+  return folds.reduce((compound, fold) => (1 + compound) * (1 + fold[field]) - 1, 0);
 }
 
 /**
