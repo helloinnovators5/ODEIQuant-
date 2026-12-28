@@ -71,6 +71,46 @@ export function parseAllowedDeveloperApiScopes(value = "") {
   return scopes;
 }
 
+export function parseDeveloperApiQuotaPolicy(env = {}) {
+  const sandboxLimit = env.DEVELOPER_API_SANDBOX_QUOTA_LIMIT;
+  const productionLimit = env.DEVELOPER_API_PRODUCTION_QUOTA_LIMIT;
+  const windowDurationMs = env.DEVELOPER_API_QUOTA_WINDOW_MS;
+  const configured = [sandboxLimit, productionLimit, windowDurationMs].some(
+    (value) => value !== undefined && value !== "",
+  );
+  if (!configured) return undefined;
+  const parsePositiveInteger = (value, name, maximum) => {
+    if (
+      typeof value !== "string" ||
+      !/^[1-9][0-9]*$/.test(value) ||
+      !Number.isSafeInteger(Number(value)) ||
+      Number(value) > maximum
+    ) {
+      throw new Error(`${name} must be a positive integer no greater than ${maximum}.`);
+    }
+    return Number(value);
+  };
+  if (sandboxLimit === undefined || productionLimit === undefined || windowDurationMs === undefined) {
+    throw new Error(
+      "Developer API quota policy requires sandbox limit, production limit and window duration together.",
+    );
+  }
+  const limits = Object.freeze({
+    sandbox: parsePositiveInteger(sandboxLimit, "DEVELOPER_API_SANDBOX_QUOTA_LIMIT", 1_000_000_000),
+    production: parsePositiveInteger(productionLimit, "DEVELOPER_API_PRODUCTION_QUOTA_LIMIT", 1_000_000_000),
+  });
+  const window = parsePositiveInteger(windowDurationMs, "DEVELOPER_API_QUOTA_WINDOW_MS", 86_400_000);
+  if (window < 1_000) {
+    throw new Error("DEVELOPER_API_QUOTA_WINDOW_MS must be at least 1000 milliseconds.");
+  }
+  return async ({ environment } = {}) => {
+    if (!Object.hasOwn(limits, environment)) {
+      throw new TypeError("Developer API quota environment is invalid.");
+    }
+    return Object.freeze({ limit: limits[environment], windowDurationMs: window });
+  };
+}
+
 export function parseAllowedVercelTargets(value = "") {
   if (typeof value !== "string") {
     throw new Error("VERCEL_ALLOWED_PROJECT_IDS must be a comma-separated project ID list.");
@@ -141,6 +181,7 @@ export function createServerRuntime({
   const allowedOrigins = parseAllowedOrigins(env.ADMIN_ALLOWED_ORIGINS ?? "");
   const allowedVercelTargets = parseAllowedVercelTargets(env.VERCEL_ALLOWED_PROJECT_IDS ?? "");
   const allowedDeveloperApiScopes = parseAllowedDeveloperApiScopes(env.DEVELOPER_API_ALLOWED_SCOPES ?? "");
+  const resolveDeveloperApiQuota = parseDeveloperApiQuotaPolicy(env);
   const allowedWooCommerceStoreHosts = parseAllowedWooCommerceStoreHosts(
     env.WOOCOMMERCE_ALLOWED_STORE_HOSTS ?? "",
   );
@@ -194,6 +235,7 @@ export function createServerRuntime({
     ? createDeveloperApiKeyService({
         repository: developerApiKeyRepository,
         allowedScopes: allowedDeveloperApiScopes,
+        resolveQuota: resolveDeveloperApiQuota,
       })
     : undefined;
   const changeRequestService = pool ? createPostgresChangeRequestService(pool) : undefined;
