@@ -106,13 +106,18 @@ export function createPostgresVercelEnvironmentSyncStore(pool, { leaseMs = 120_0
   }
 
   return Object.freeze({
-    async listApprovedSyncRequestIds({ limit = 25, nowMs = Date.now() } = {}) {
+    async listApprovedSyncRequestIds({ limit = 25, nowMs = Date.now(), allowedProjectIds = [] } = {}) {
       if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
         throw new RangeError("Vercel sync poll limit must be between 1 and 100.");
       }
       if (!Number.isSafeInteger(nowMs) || nowMs < 0) {
         throw new TypeError("Vercel sync poll timestamp is invalid.");
       }
+      const projectIds = readDenseDataArray(allowedProjectIds, "Vercel project allowlist", 500);
+      if (projectIds.some((projectId) => typeof projectId !== "string" || !PROJECT_ID.test(projectId))) {
+        throw new TypeError("Vercel project allowlist contains an invalid project ID.");
+      }
+      if (projectIds.length === 0) return Object.freeze([]);
       try {
         const result = await pool.query(
           "SELECT request.id::text AS id " +
@@ -129,12 +134,14 @@ export function createPostgresVercelEnvironmentSyncStore(pool, { leaseMs = 120_0
             "AND approval.decision = 'approved' " +
             "AND approval.scope = $1 " +
             "AND approval.expires_at > to_timestamp($2 / 1000.0) " +
+            "AND request.payload->'target'->>'projectId' = ANY($4::text[]) " +
+            "AND request.payload->'target'->>'environment' IN ('development', 'preview') " +
             "AND COALESCE(execution.reconciliation_required, false) = false " +
             "AND (request.state = 'approved' OR request.state = 'failed' OR " +
             "(request.state = 'executing' AND execution.state = 'running' " +
             "AND execution.lease_expires_at <= to_timestamp($2 / 1000.0))) " +
             "ORDER BY request.created_at ASC, request.id ASC LIMIT $3",
-          [APPROVAL_SCOPE, nowMs, limit],
+          [APPROVAL_SCOPE, nowMs, limit, projectIds],
         );
         const ids = result.rows.map((row) => {
           if (typeof row.id !== "string" || !UUID.test(row.id)) {
