@@ -373,6 +373,73 @@ describe("MongoDB account-wide OQ-15/OQ-18 entry reservations", () => {
     expect(h.account.reservedExposureMinor).toBe(0);
   });
 
+  it("rejects malformed or accessor-backed persisted reservations before account mutation", async () => {
+    const h = makeHarness();
+    await h.store.reserveEntry(input);
+    const stored = [...h.reservations.values()][0];
+    const unsafe = { ...stored };
+    let getterCalled = false;
+    Object.defineProperty(unsafe, "cashMinor", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return stored.cashMinor;
+      },
+    });
+    h.reservationsCollection.findOne.mockResolvedValueOnce(unsafe);
+    await expect(
+      h.store.commitEntry({
+        ...scope,
+        reservationId: input.reservationId,
+        expectedAccountVersion: 8,
+        now,
+      }),
+    ).rejects.toThrow(/accessors are forbidden/);
+    expect(getterCalled).toBe(false);
+    expect(h.account.reservedCashMinor).toBe(20_100);
+
+    const malformed = { ...stored, cashMinor: stored.exposureMinor - 1 };
+    h.reservationsCollection.findOne.mockResolvedValueOnce(malformed);
+    await expect(
+      h.store.commitEntry({
+        ...scope,
+        reservationId: input.reservationId,
+        expectedAccountVersion: 8,
+        now,
+      }),
+    ).rejects.toThrow(/scope or lifecycle fields are invalid/);
+    expect(h.account.reservedCashMinor).toBe(20_100);
+  });
+
+  it("validates persisted reservation replay records and expiry account snapshots", async () => {
+    const replay = makeHarness();
+    await replay.store.reserveEntry(input);
+    const stored = [...replay.reservations.values()][0];
+    replay.reservationsCollection.findOne.mockResolvedValueOnce({ ...stored, injected: true });
+    await expect(replay.store.reserveEntry({ ...input, expectedAccountVersion: 8 })).rejects.toThrow(
+      /supported own data properties/,
+    );
+    expect(replay.account.reservedCashMinor).toBe(20_100);
+
+    const expiry = makeHarness();
+    await expiry.store.reserveEntry(input);
+    const unsafeAccount = { ...expiry.account };
+    let getterCalled = false;
+    Object.defineProperty(unsafeAccount, "version", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return 8;
+      },
+    });
+    expiry.accountsCollection.findOne.mockResolvedValueOnce(unsafeAccount);
+    await expect(
+      expiry.store.expireDue({ now: new Date("2026-12-25T10:06:00.000Z") }),
+    ).rejects.toThrow(/symbols or accessors/);
+    expect(getterCalled).toBe(false);
+    expect(expiry.account.reservedCashMinor).toBe(20_100);
+  });
+
   it("expires swept reservations and releases their account capacity", async () => {
     const h = makeHarness();
     await h.store.reserveEntry(input);
