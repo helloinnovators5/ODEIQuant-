@@ -22,8 +22,13 @@ function collection(records = []) {
       },
       async toArray() {
         const [key, condition] = Object.entries(filter)[0] ?? [];
-        const values = condition?.$in ?? [];
-        return records.filter((item) => values.includes(item[key])).slice(0, this.count);
+        return records
+          .filter((item) =>
+            condition && typeof condition === "object" && "$in" in condition
+              ? condition.$in.includes(item[key])
+              : item[key] === condition,
+          )
+          .slice(0, this.count);
       },
     })),
   };
