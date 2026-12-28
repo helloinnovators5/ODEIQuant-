@@ -224,17 +224,17 @@ describe("MongoDB-native Notice Board store", () => {
     const accessorRecord = makeStoredNotice();
     Object.defineProperty(accessorRecord, "title", { enumerable: true, get: getter });
     accessorHarness.records.set(noticeId, accessorRecord);
-    await expect(
-      accessorHarness.store.listDrafts({ tenantId, workspaceId, actorId }),
-    ).rejects.toThrow(/transaction failed/);
+    await expect(accessorHarness.store.listDrafts({ tenantId, workspaceId, actorId })).rejects.toThrow(
+      /transaction failed/,
+    );
     expect(getter).not.toHaveBeenCalled();
 
     const inheritedHarness = harness();
     const inheritedRecord = Object.assign(Object.create({ title: "Inherited title" }), makeStoredNotice());
     inheritedHarness.records.set(noticeId, inheritedRecord);
-    await expect(
-      inheritedHarness.store.listDrafts({ tenantId, workspaceId, actorId }),
-    ).rejects.toThrow(/transaction failed/);
+    await expect(inheritedHarness.store.listDrafts({ tenantId, workspaceId, actorId })).rejects.toThrow(
+      /transaction failed/,
+    );
   });
 
   it("creates required compound indexes", async () => {
