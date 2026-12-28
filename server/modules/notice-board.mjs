@@ -20,6 +20,14 @@ function readOwnDataRecord(value, label) {
   return Object.fromEntries(Object.entries(descriptors).map(([key, descriptor]) => [key, descriptor.value]));
 }
 
+function readNoticeAudience(value, label) {
+  const audience = readOwnDataRecord(value, label);
+  if (Object.keys(audience).some((key) => !["type", "ids"].includes(key))) {
+    throw new TypeError(`${label} contains unsupported properties.`);
+  }
+  return audience;
+}
+
 function requiredString(value, name, maxLength) {
   if (typeof value !== "string" || value.trim().length === 0 || value.length > maxLength) {
     throw new TypeError(`${name} must be a non-empty string of at most ${maxLength} characters.`);
@@ -84,7 +92,7 @@ export function createNoticeDraft(input = {}) {
   const workspaceId = requiredString(input.workspaceId, "workspaceId", 128);
   const title = requiredString(input.title, "title", 180);
   const body = requiredString(input.body, "body", 20_000);
-  const audience = input.audience ? readOwnDataRecord(input.audience, "notice audience") : { type: "all" };
+  const audience = input.audience ? readNoticeAudience(input.audience, "notice audience") : { type: "all" };
 
   if (!AUDIENCE_TYPES.has(audience.type)) {
     throw new TypeError("audience.type is unsupported.");
@@ -168,7 +176,7 @@ export function canViewNotice(notice, viewer, now = Date.now()) {
   let audience;
   try {
     audience = notice.audience
-      ? readOwnDataRecord(notice.audience, "notice audience")
+      ? readNoticeAudience(notice.audience, "notice audience")
       : { type: "all", ids: [] };
   } catch {
     return false;
