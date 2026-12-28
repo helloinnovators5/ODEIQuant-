@@ -258,8 +258,9 @@ export function validateNoticeLifecycleBatchResult(input, { limit = 500 } = {}) 
       throw new TypeError(`${key} must be a non-negative safe integer within the batch limit.`);
     }
   }
-  const transitions = readDenseArray(result.transitions, "notice lifecycle transitions")
-    .map((transition, index) => readOwnDataRecord(transition, `notice lifecycle transition ${index}`));
+  const transitions = readDenseArray(result.transitions, "notice lifecycle transitions").map(
+    (transition, index) => readOwnDataRecord(transition, `notice lifecycle transition ${index}`),
+  );
   const publishedCount = transitions.filter((item) => item.status === "published").length;
   const expiredCount = transitions.filter((item) => item.status === "expired").length;
   if (
