@@ -1,3 +1,15 @@
+> **Parallel engineering checkpoint — 28 December 2026 (latest verified source changes):**
+>
+> - **PR #591 merged** as `0a0595e5ada76c0748c8a5fc750e0296daf0e8ea`: OQ-23 subscription/invoice input hardening. Exact-head Vite CI, Browser E2E, PostgreSQL migration tests and CodeQL passed. Post-merge main workflows are tracked separately and are not treated as PR acceptance failures.
+> - **PR #592 open**: reconciles MongoDB 8 with its actual Node.js support floor. It adopts MongoDB 8.0.0, changes the package engine requirement to Node.js >=22.24.0, removes the incompatible Node.js 20 range, and pins the four runtime/browser CI workflows to Node.js 22.24.0. Exact-head Vite CI, Browser E2E, PostgreSQL migration, MongoDB replica-set integration and CodeQL are queued; do not merge until all required checks pass.
+> - **PR #562 closed unmerged as superseded** by PR #592; its dependency-only update was not merged.
+> - **PR #590 merged** as `5872432e4181d2bcfcdccc93bccad31e21fe6885`: supervised OQ-20 → OQ-19 settlement-ledger reconciliation worker. It posts only already-settled, provider-confirmed and independently approved records using explicit tenant/workspace scope and finance-approved currency-qualified accounts. It does not initiate transfers or payouts.
+> - **PR #589 merged** as `724d9967db65c13c02d70d30783402e31bfb24e3`: fixes MongoDB driver composition in the Vercel serverless API entrypoint.
+> - **Deployment remains unverified**: Vercel GitHub Login Connection is still required before linking the ODEI Quant project. Intended URL: `https://odeiquant.vercel.app`.
+> - **Global acceptance remains 24 OQ modules In Progress / 0 Verified Built.** Targeted domain hardening and green PR checks do not certify complete modules, provider operations, real-money execution or profitability.
+>
+> ---
+>
 > **Parallel engineering checkpoint — 28 December 2026 (PR #591 merged):**
 >
 > - **PR #591 merged** as `0a0595e5ada76c0748c8a5fc750e0296daf0e8ea`: OQ-23 subscription/invoice domain input hardening. The merged change rejects accessor-backed, inherited, symbol-bearing and unsupported input records; validates subscription/approval state and timestamps; and requires dense, bounded invoice-line arrays with exact line-item records. Exact-head Vite CI, Browser E2E, PostgreSQL migration tests and CodeQL all passed.
