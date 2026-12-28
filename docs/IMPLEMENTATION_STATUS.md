@@ -1,3 +1,16 @@
+> **Parallel engineering checkpoint — 28 December 2026 (PRs #532–#534):**
+>
+> - **PR #532 merged** as `a6a0aa64d0a812ba83b008147981467dfe4ea958`: Notice Board create-and-publish frontend workflow. The authoring UI is gated by the server permission snapshot (`admin:notice:manage`), uses the existing authenticated create/publish endpoints, validates inputs, and reports publication success only when the server returns `published: true`. Exact-head Vite CI, Browser E2E and CodeQL passed.
+> - **PR #533 merged** as `b42df147adcc3bc74b06fee1526dcccd5bd9fc27`: Notice Board feed ordering now validates publication/creation timestamps through the safe date parser before sorting. Malformed timestamps and attacker-controlled object coercion are rejected; pinned-first/newest-first ordering and Date support are covered. Exact-head Vite CI, Browser E2E, PostgreSQL migration tests and CodeQL passed.
+> - **PR #534 open** at `681d22a0d233e29048c89afba45ccea12ff9288a`: Developer API durable quota decisions now validate retry delay against the reset timestamp and request clock. Regression coverage checks inconsistent allow/deny retry metadata. Exact-head checks are queued; do not merge until all required checks pass.
+> - **Notice Board remains partially operational:** authenticated member feed/inbox, read/acknowledgement flows, lifecycle processing, acknowledgement analytics and permission-gated immediate authoring now exist. Draft listing/editing, moderation queues, notification provider delivery/preferences/retries, attachments/export, publication-time audience snapshots and supervised production operations remain outstanding.
+> - **Developer Platform remains partially operational:** API key lifecycle, version negotiation, authenticated read-only Workbench API, durable quota counter foundations and webhook/replay foundations exist. The public portal, SDKs, full usage analytics, trusted production entitlements, broader API catalog and complete webhook delivery operations remain outstanding.
+> - **Global OQ end-to-end acceptance remains 24 modules In Progress / 0 Verified Built.** These focused merges do not certify complete modules.
+> - **Deployment remains unverified:** canonical target is `https://odeiquant.vercel.app`; authenticated production deployment and domain attachment have not been verified because GitHub Login Connection/Vercel project linking remains a blocker.
+> - **Trading remains evidence-gated:** no profitable autonomous trading or production live execution is claimed. Sell/close/reduce lifecycle, durable partial-fill and cancel-race recovery, full portfolio/cash/exposure/ledger reconciliation, broker acceptance and independent unseen-data/forward-test evidence remain incomplete.
+>
+> ---
+>
 > **Parallel engineering checkpoint — 28 December 2026 (PR #520 merged):**
 >
 > - **PR #520 merged** as `a2e86e099fd59b9b1ee2587391c9ad8c6fa36f32` after exact-head Vite CI, Browser E2E, PostgreSQL control-plane migration tests and CodeQL all passed on `1e8cdc1b75634b9be17012db8a60cff8527ff5c1`. OQ-14 qualification now separates numerical/consistency screening from paper qualification; caller-supplied metrics, evidence IDs and booleans cannot establish paper qualification or live-review eligibility without an independent trusted evidence verifier. `liveExecutionAuthorized` remains false.
