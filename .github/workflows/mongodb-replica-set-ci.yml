@@ -1,0 +1,75 @@
+name: MongoDB replica-set integration tests
+
+on:
+  pull_request:
+    paths:
+      - "server/adapters/mongodb-*.mjs"
+      - "server/adapters/mongodb-*.test.mjs"
+      - "server/adapters/mongodb-*.integration.mjs"
+      - "server/adapters/mongodb-runtime.mjs"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/mongodb-replica-set-ci.yml"
+  push:
+    branches: [main]
+    paths:
+      - "server/adapters/mongodb-*.mjs"
+      - "server/adapters/mongodb-*.test.mjs"
+      - "server/adapters/mongodb-*.integration.mjs"
+      - "server/adapters/mongodb-runtime.mjs"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/mongodb-replica-set-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  replica-set:
+    runs-on: ubuntu-latest
+    services:
+      mongodb:
+        image: mongo:7.0
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.adminCommand({ ping: 1 }).ok'"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+        command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install exact committed dependencies
+        run: npm ci
+      - name: Initialize single-node replica set
+        run: |
+          set -Eeuo pipefail
+          mongosh "mongodb://127.0.0.1:27017/admin" --quiet --eval '
+            try {
+              rs.status();
+            } catch (error) {
+              rs.initiate({
+                _id: "rs0",
+                members: [{ _id: 0, host: "127.0.0.1:27017" }]
+              });
+            }
+          '
+          for attempt in $(seq 1 30); do
+            if mongosh "mongodb://127.0.0.1:27017/admin" --quiet --eval 'db.hello().isWritablePrimary' | grep -q true; then
+              echo "MongoDB replica-set primary is ready."
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "MongoDB replica-set primary did not become ready." >&2
+          exit 1
+      - name: Run real MongoDB transaction and recovery integration test
+        env:
+          MONGODB_REPLICA_SET_TEST_URI: mongodb://127.0.0.1:27017/?replicaSet=rs0
+        run: npm run test:mongodb-replica-set
