@@ -130,6 +130,94 @@ describe("OQ-16 exchange and broker gateway", () => {
     expect(() => retrySchedule({ attempts: 3, baseDelayMs: 100, maxDelayMs: 50 })).toThrow(/maxDelayMs/);
   });
 
+  it("rejects accessor-backed adapter methods without invoking getters", () => {
+    let getterCalls = 0;
+    const adapter = completeAdapter();
+    Object.defineProperty(adapter, "placeOrder", {
+      enumerable: true,
+      get() {
+        getterCalls += 1;
+        return () => undefined;
+      },
+    });
+    const result = validateAdapterContract(adapter);
+    expect(result.valid).toBe(false);
+    expect(result.missing).toContain("placeOrder");
+    expect(getterCalls).toBe(0);
+  });
+
+  it("supports class prototype methods without invoking getters", () => {
+    class Adapter {
+      describe() {}
+      getBalance() {}
+      getOrder() {}
+      placeOrder() {}
+      cancelOrder() {}
+      reconcile() {}
+    }
+    expect(validateAdapterContract(new Adapter()).valid).toBe(true);
+  });
+
+  it("fails closed for hostile adapter proxies", () => {
+    const adapter = new Proxy(
+      {},
+      {
+        getOwnPropertyDescriptor() {
+          throw new Error("descriptor trap");
+        },
+      },
+    );
+    expect(validateAdapterContract(adapter).valid).toBe(false);
+    expect(validateAdapterContract(adapter).missing).toEqual(ADAPTER_REQUIRED_METHODS);
+  });
+
+  it("rejects unsafe timestamps and accessor-backed credential scopes", () => {
+    expect(() => resolveExecutionMode({ mode: "live", nowMs: Number.NaN })).toThrow(/nowMs/);
+    let getterCalls = 0;
+    const scopes = ["live:execute"];
+    Object.defineProperty(scopes, "0", {
+      enumerable: true,
+      configurable: true,
+      get() {
+        getterCalls += 1;
+        return "live:execute";
+      },
+    });
+    const result = resolveExecutionMode({
+      mode: "live",
+      approval: { scope: "live:execute", approvedBy: "risk-1", expiresAtMs: 5_000 },
+      nowMs: 1_000,
+      liveExecutionEnabled: true,
+      adapterValidated: true,
+      credentialScopes: scopes,
+      requestedBy: "trader-1",
+    });
+    expect(result.allowed).toBe(false);
+    expect(result.reasons).toContain("live_execution_credential_scope_missing");
+    expect(getterCalls).toBe(0);
+  });
+
+  it("rejects accessor-backed approval fields without invoking getters", () => {
+    let getterCalls = 0;
+    const approval = { approvedBy: "risk-1", expiresAtMs: 5_000 };
+    Object.defineProperty(approval, "scope", {
+      enumerable: true,
+      get() {
+        getterCalls += 1;
+        return "live:execute";
+      },
+    });
+    const result = resolveExecutionMode({
+      mode: "live",
+      approval,
+      nowMs: 1_000,
+      requestedBy: "trader-1",
+    });
+    expect(result.allowed).toBe(false);
+    expect(result.reasons).toContain("live_approval_missing");
+    expect(getterCalls).toBe(0);
+  });
+
   it("publishes the provider-neutral contract for integrators", () => {
     const contract = describeGatewayContract();
     expect(contract.methods).toEqual(ADAPTER_REQUIRED_METHODS);
