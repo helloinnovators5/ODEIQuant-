@@ -107,9 +107,9 @@ describe("Telegram account-linking service", () => {
       },
       clock: () => now,
     });
-    await expect(
-      creationService.createChallenge({ tenantId, workspaceId, adminUserId }),
-    ).rejects.toThrow(/own data properties/);
+    await expect(creationService.createChallenge({ tenantId, workspaceId, adminUserId })).rejects.toThrow(
+      /own data properties/,
+    );
 
     const consumeService = createTelegramAccountLinkService({
       store: {
