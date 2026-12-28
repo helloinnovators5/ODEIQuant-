@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assessMarketDataFreshness, normalizeOhlcvBar } from "./market-data.mjs";
+import { assessMarketDataFreshness, assessOhlcvSeriesIntegrity, normalizeOhlcvBar } from "./market-data.mjs";
 
 const base = {
   providerId: "PROVIDER_A",
