@@ -90,16 +90,19 @@ export function createVaultSecretResolver({
       const path = parseReference(reference);
       let response;
       try {
-        response = await fetchImpl(new URL(`/v1/${mount}/data/${path.split("/").map(encodeURIComponent).join("/")}`, baseUrl), {
-          method: "GET",
-          redirect: "error",
-          cache: "no-store",
-          signal: AbortSignal.timeout(timeoutMs),
-          headers: {
-            "X-Vault-Token": accessToken,
-            Accept: "application/json",
+        response = await fetchImpl(
+          new URL(`/v1/${mount}/data/${path.split("/").map(encodeURIComponent).join("/")}`, baseUrl),
+          {
+            method: "GET",
+            redirect: "error",
+            cache: "no-store",
+            signal: AbortSignal.timeout(timeoutMs),
+            headers: {
+              "X-Vault-Token": accessToken,
+              Accept: "application/json",
+            },
           },
-        });
+        );
       } catch {
         throw new Error("Vault secret resolution request failed.");
       }
