@@ -14,13 +14,6 @@ function subjectOf(principal) {
   return subject;
 }
 
-function readBoundedRows(rows, label, maximum) {
-  if (!Array.isArray(rows) || rows.length > maximum) {
-    throw new TypeError(`MongoDB ${label} result is invalid.`);
-  }
-  return rows;
-}
-
 function readOwnDataRecord(value, label, allowedKeys) {
   if (
     !value ||
@@ -58,7 +51,7 @@ function readBoundedDataRows(rows, label, maximum, allowedKeys) {
       (key) =>
         key !== "length" &&
         (typeof key !== "string" ||
-          !/^(0|[1-9]\\d*)$/.test(key) ||
+          !/^(0|[1-9]\d*)$/.test(key) ||
           Number(key) >= rows.length ||
           !Object.hasOwn(descriptors[key], "value")),
     )
