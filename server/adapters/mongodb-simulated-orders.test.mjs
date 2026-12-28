@@ -247,12 +247,14 @@ describe("MongoDB simulated order aggregate", () => {
     await expect(
       store.create({
         ...order,
-        fillEvents: [{
-          eventId: ids.eventId,
-          quantity: Number.MAX_SAFE_INTEGER,
-          priceMinor: 2,
-          notionalMinor: 1,
-        }],
+        fillEvents: [
+          {
+            eventId: ids.eventId,
+            quantity: Number.MAX_SAFE_INTEGER,
+            priceMinor: 2,
+            notionalMinor: 1,
+          },
+        ],
       }),
     ).rejects.toThrow(/must equal quantity multiplied by price/);
   });
