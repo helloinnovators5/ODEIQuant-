@@ -12,22 +12,16 @@ export const ADAPTER_REQUIRED_METHODS = Object.freeze([
   "reconcile",
 ]);
 
+export const ADAPTER_CREDENTIAL_SCOPES = Object.freeze([
+  "read:market",
+  "read:account",
+  "sandbox:order",
+  "live:execute",
+]);
+
 const EXECUTION_MODES = Object.freeze(["read-only", "sandbox", "live"]);
 
-/** Structural validation: each capability must be a callable function. */
-export function validateAdapterContract(adapter) {
-  if (!adapter || typeof adapter !== "object") {
-    throw new TypeError("An adapter instance is required.");
-  }
-  const missing = ADAPTER_REQUIRED_METHODS.filter((method) => typeof adapter[method] !== "function");
-  return Object.freeze({
-    valid: missing.length === 0,
-    missing: Object.freeze(missing),
-    requiredMethodCount: ADAPTER_REQUIRED_METHODS.length,
-  });
-}
-
-function isPlainDataRecord(value) {
+function readPlainDataRecord(value) {
   try {
     if (
       !value ||
@@ -35,15 +29,87 @@ function isPlainDataRecord(value) {
       Array.isArray(value) ||
       Object.getPrototypeOf(value) !== Object.prototype
     ) {
-      return false;
+      return null;
     }
-    return Reflect.ownKeys(value).every((key) => {
-      const descriptor = Object.getOwnPropertyDescriptor(value, key);
-      return typeof key === "string" && descriptor && Object.hasOwn(descriptor, "value");
-    });
+    const descriptors = Object.getOwnPropertyDescriptors(value);
+    const keys = Reflect.ownKeys(descriptors);
+    if (
+      keys.some(
+        (key) =>
+          typeof key !== "string" ||
+          !descriptors[key].enumerable ||
+          !Object.hasOwn(descriptors[key], "value"),
+      )
+    ) {
+      return null;
+    }
+    return Object.fromEntries(keys.map((key) => [key, descriptors[key].value]));
+  } catch {
+    return null;
+  }
+}
+
+function readCredentialScopes(value) {
+  try {
+    if (!Array.isArray(value) || Object.getPrototypeOf(value) !== Array.prototype) return null;
+    const descriptors = Object.getOwnPropertyDescriptors(value);
+    const keys = Reflect.ownKeys(descriptors);
+    if (
+      keys.length !== value.length + 1 ||
+      keys.some(
+        (key) =>
+          key !== "length" &&
+          (typeof key !== "string" ||
+            !/^(0|[1-9]\d*)$/.test(key) ||
+            Number(key) >= value.length ||
+            !descriptors[key].enumerable ||
+            !Object.hasOwn(descriptors[key], "value")),
+      )
+    ) {
+      return null;
+    }
+    const scopes = [];
+    for (let index = 0; index < value.length; index += 1) {
+      const descriptor = descriptors[String(index)];
+      if (!descriptor || typeof descriptor.value !== "string") return null;
+      scopes.push(descriptor.value);
+    }
+    return scopes;
+  } catch {
+    return null;
+  }
+}
+
+function adapterHasCallableMethod(adapter, method) {
+  try {
+    let current = adapter;
+    for (let depth = 0; current && depth < 8; depth += 1) {
+      const descriptor = Object.getOwnPropertyDescriptor(current, method);
+      if (descriptor) {
+        return Object.hasOwn(descriptor, "value") && typeof descriptor.value === "function";
+      }
+      current = Object.getPrototypeOf(current);
+    }
   } catch {
     return false;
   }
+  return false;
+}
+
+/**
+ * Structural validation without invoking adapter accessors. Class prototype
+ * methods are supported; getter-backed methods and hostile proxies fail closed.
+ */
+export function validateAdapterContract(adapter) {
+  if (!adapter || typeof adapter !== "object") {
+    throw new TypeError("An adapter instance is required.");
+  }
+  const missing = ADAPTER_REQUIRED_METHODS.filter((method) => !adapterHasCallableMethod(adapter, method));
+  return Object.freeze({
+    valid: missing.length === 0,
+    missing: Object.freeze(missing),
+    requiredMethodCount: ADAPTER_REQUIRED_METHODS.length,
+  });
 }
 
 function validActorIdentity(value) {
@@ -74,40 +140,47 @@ export function resolveExecutionMode({
   requestedBy,
 } = {}) {
   if (!EXECUTION_MODES.includes(mode)) throw new RangeError("mode must be read-only, sandbox or live.");
+  if (!Number.isSafeInteger(nowMs) || nowMs < 0) {
+    throw new RangeError("nowMs must be a non-negative safe integer timestamp.");
+  }
   if (mode !== "live") {
     return Object.freeze({ mode, allowed: true, settlesLiveFunds: false, reasons: Object.freeze([]) });
   }
+
   const reasons = [];
   if (!validActorIdentity(requestedBy)) reasons.push("live_requester_identity_missing");
-  if (!isPlainDataRecord(approval)) {
-    reasons.push("live_approval_missing");
-  } else if (approval.scope !== "live:execute") {
+
+  const safeApproval = readPlainDataRecord(approval);
+  if (!safeApproval || safeApproval.scope !== "live:execute") {
     reasons.push("live_approval_missing");
   }
   if (
-    isPlainDataRecord(approval) &&
-    (!Number.isSafeInteger(approval.expiresAtMs) || approval.expiresAtMs <= nowMs)
+    safeApproval &&
+    (!Number.isSafeInteger(safeApproval.expiresAtMs) || safeApproval.expiresAtMs <= nowMs)
   ) {
     reasons.push("live_approval_expired");
   }
-  if (isPlainDataRecord(approval) && !validActorIdentity(approval.approvedBy)) {
+  if (safeApproval && !validActorIdentity(safeApproval.approvedBy)) {
     reasons.push("live_approver_missing");
   }
   if (
     validActorIdentity(requestedBy) &&
-    isPlainDataRecord(approval) &&
-    validActorIdentity(approval.approvedBy) &&
-    approval.approvedBy === requestedBy
+    safeApproval &&
+    validActorIdentity(safeApproval.approvedBy) &&
+    safeApproval.approvedBy === requestedBy
   ) {
     reasons.push("live_approver_must_be_independent");
   }
+
   if (reasons.length === 0) {
     if (liveExecutionEnabled !== true) reasons.push("live_execution_disabled");
     if (adapterValidated !== true) reasons.push("live_adapter_not_validated");
-    if (!Array.isArray(credentialScopes) || !credentialScopes.includes("live:execute")) {
+    const safeScopes = readCredentialScopes(credentialScopes);
+    if (!safeScopes || !safeScopes.includes("live:execute")) {
       reasons.push("live_execution_credential_scope_missing");
     }
   }
+
   return Object.freeze({
     mode,
     allowed: reasons.length === 0,
@@ -133,14 +206,6 @@ export function retrySchedule({ attempts, baseDelayMs, maxDelayMs } = {}) {
   }
   return Object.freeze(delays);
 }
-
-/** Credential scopes a connection may hold; live trading is excluded. */
-export const ADAPTER_CREDENTIAL_SCOPES = Object.freeze([
-  "read:market",
-  "read:account",
-  "sandbox:order",
-  "live:execute",
-]);
 
 export function describeGatewayContract() {
   return Object.freeze({
