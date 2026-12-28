@@ -43,7 +43,7 @@ function scheduleLeaseRenewal() {
         try {
           const result = await leaseStore.renew({ lease: activeLease, leaseMs });
           if (result.status !== "renewed") {
-            process.stderr.write("Settlement ledger worker lease was lost; stopping this worker instance.\\n");
+            process.stderr.write("Settlement ledger worker lease was lost; stopping this worker instance.\n");
             void stop("LEASE_LOST");
             return;
           }
@@ -51,7 +51,7 @@ function scheduleLeaseRenewal() {
           scheduleLeaseRenewal();
         } catch {
           process.stderr.write(
-            "Settlement ledger worker lease renewal failed; stopping this worker instance.\\n",
+            "Settlement ledger worker lease renewal failed; stopping this worker instance.\n",
           );
           void stop("LEASE_RENEWAL_FAILED");
         }
