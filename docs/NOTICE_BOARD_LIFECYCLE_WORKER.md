@@ -1,37 +1,32 @@
-# Notice Board lifecycle worker
+# Notice Board — supervised lifecycle worker
 
-The Notice Board lifecycle worker promotes due scheduled notices to `published` and transitions published notices past their expiry to `expired`.
+**Status:** implementation PR; requires deployment and operational monitoring before production acceptance.
 
-## Runtime
+## What it does
 
-Run the worker as a separate supervised process from the API:
+- Polls the durable PostgreSQL Notice Board store for scheduled notices whose publication time has arrived and published notices whose expiry time has passed.
+- Processes bounded batches (default 100, maximum 500).
+- Uses the store's transaction and row-level `FOR UPDATE SKIP LOCKED` claim path so multiple worker instances do not process the same notice transition concurrently.
+- Writes immutable audit events in the same transaction as lifecycle transitions.
+- Enqueues notification-delivery records when a scheduled notice is published.
+- Emits aggregate counts only; notice content and user identifiers are not written to worker logs.
+- Drains the current batch and closes the runtime cleanly on SIGTERM/SIGINT.
 
-```sh
-npm run worker:notice-board
-```
+## Run
 
-Required configuration:
+Use `npm run worker:notice-board-lifecycle` under a process supervisor.
 
-- `DATABASE_URL`: PostgreSQL connection string for the same control-plane database used by the API.
+Optional server-side configuration:
 
-Optional configuration:
+- `NOTICE_BOARD_WORKER_INTERVAL_MS=30000` (1–300 seconds).
+- `NOTICE_BOARD_WORKER_BATCH_SIZE=100` (1–500).
 
-- `NOTICE_BOARD_WORKER_INTERVAL_MS`: polling interval, default `15000`, range 1–300000.
-- `NOTICE_BOARD_WORKER_BATCH_SIZE`: maximum transitions per batch, default `100`, range 1–500.
+The worker requires the normal PostgreSQL runtime configuration, including `DATABASE_URL` and the configured TLS policy for remote databases.
 
-The worker should run under the deployment platform's process supervisor and restart policy. It is deliberately separate from the HTTP server so it can be scaled and monitored independently.
+## Explicit boundary
 
-## Safety and concurrency
+This process publishes/expires notices and enqueues notification jobs. It does **not** deliver email, SMS, push, Slack or other external notifications. A separate idempotent delivery worker/provider integration, delivery receipts, retry/dead-letter handling, operational alerting and production supervision remain separate acceptance items.
 
-- Each batch is one PostgreSQL transaction.
-- Candidate rows are selected with `FOR UPDATE SKIP LOCKED`; multiple worker replicas do not claim the same notice concurrently.
-- The state transition and its audit event commit atomically.
-- A failed batch rolls back all state changes and is retried on the next poll.
-- SIGTERM/SIGINT stop polling, wait for the active batch, and close the database pool.
-- The worker only changes `scheduled` to `published` and `published` to `expired`. It does not publish drafts, unarchive notices, or override an archived state.
+## Verification required
 
-## Still outstanding
-
-This worker handles lifecycle state only. It does not yet send email, push, in-app notification fan-out, delivery receipts, or moderation events. Notification delivery requires a separate durable outbox/dispatcher with provider-specific retry and idempotency. The Notice Board frontend and full moderation workflow also remain incomplete.
-
-Production acceptance still requires a deployed supervised worker, real PostgreSQL integration tests with concurrent workers, operational metrics/alerts, and end-to-end authenticated verification.
+Pass Vite CI, Browser E2E, PostgreSQL migration/integration tests and CodeQL; then deploy under a supervisor, exercise scheduled publication and expiry with concurrent worker instances, confirm audit and notification queue records, and verify graceful restart/recovery.
