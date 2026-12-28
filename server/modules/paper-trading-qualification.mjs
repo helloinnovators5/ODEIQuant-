@@ -243,7 +243,11 @@ export function evaluatePaperTradingQualification(input = {}) {
   if (totalAlerts !== totalTrades) reasons.push("trade_alert_delivery_incomplete");
   if (totalTelegramAlerts !== totalTrades) reasons.push("telegram_trade_alert_delivery_incomplete");
   if (passedRiskChecks !== totalRiskChecks) reasons.push("paper_risk_authorization_incomplete");
-  const paperQualified = reasons.length === 0;
+  // Caller-supplied metrics, evidence IDs and booleans are screening inputs, not
+  // proof that an immutable evidence package was independently verified.
+  const metricsQualified = reasons.length === 0;
+  const paperQualified = false;
+  if (metricsQualified) reasons.push("independent_evidence_verification_unavailable");
   let liveReviewEligible = false;
   if (liveRequest !== undefined && liveRequest !== null) {
     requireObject(liveRequest, "liveRequest");
@@ -269,6 +273,7 @@ export function evaluatePaperTradingQualification(input = {}) {
     liveReviewEligible = paperQualified && reasons.length === 0;
   }
   return Object.freeze({
+    metricsQualified,
     paperQualified,
     liveReviewEligible,
     liveExecutionAuthorized: false,
