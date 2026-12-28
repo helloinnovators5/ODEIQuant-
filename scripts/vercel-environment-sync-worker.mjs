@@ -26,6 +26,12 @@ const batchSize = positiveInteger(
   "VERCEL_SYNC_WORKER_BATCH_SIZE",
 );
 const workerId = env.VERCEL_SYNC_WORKER_ID || "odei-vercel-sync-worker";
+if (!env.VERCEL_ALLOWED_PROJECT_IDS?.trim()) {
+  throw new Error("MAC Vercel sync worker requires VERCEL_ALLOWED_PROJECT_IDS.");
+}
+if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{2,127}$/.test(workerId)) {
+  throw new Error("VERCEL_SYNC_WORKER_ID is invalid.");
+}
 const secretResolver = createVaultSecretResolver({
   address: env.VAULT_ADDR,
   token: env.VAULT_TOKEN,
