@@ -12,8 +12,7 @@ function collection(records = []) {
     createIndex: vi.fn(async () => "ok"),
     findOne: vi.fn(
       async (filter) =>
-        records.find((item) => Object.entries(filter).every(([key, value]) => item[key] === value)) ??
-        null,
+        records.find((item) => Object.entries(filter).every(([key, value]) => item[key] === value)) ?? null,
     ),
     find: vi.fn((filter) => ({
       limit(count) {
