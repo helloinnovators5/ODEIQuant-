@@ -52,6 +52,43 @@ function readTimestamp(value, label, { optional = false } = {}) {
   return new Date(value).toISOString();
 }
 
+function normalizeInvoiceLines(value) {
+  if (!Array.isArray(value) || value.length < 1 || value.length > 10_000) {
+    throw new TypeError("Invoice line items must be a non-empty bounded array.");
+  }
+  const descriptors = Object.getOwnPropertyDescriptors(value);
+  const keys = Reflect.ownKeys(descriptors);
+  if (
+    keys.length !== value.length + 1 ||
+    keys.some(
+      (key) =>
+        key !== "length" &&
+        (typeof key !== "string" ||
+          !/^(0|[1-9][0-9]*)$/.test(key) ||
+          Number(key) >= value.length ||
+          !Object.hasOwn(descriptors[key], "value")),
+    )
+  ) {
+    throw new TypeError("Invoice line items must be dense own data entries.");
+  }
+  return Array.from({ length: value.length }, (_, index) => {
+    const item = readRecord(descriptors[String(index)].value, `Invoice line item ${index}`, [
+      "description",
+      "amountMinor",
+    ]);
+    if (
+      Object.keys(item).length !== 2 ||
+      typeof item.description !== "string" ||
+      item.description.trim() === "" ||
+      item.description.length > 256
+    ) {
+      throw new TypeError("Invoice line item metadata is invalid.");
+    }
+    readMinor(item.amountMinor, "line item amountMinor", { allowNegative: true });
+    return Object.freeze({ description: item.description, amountMinor: item.amountMinor });
+  });
+}
+
 function mapSubscription(row) {
   return Object.freeze({
     id: row.id,
@@ -284,17 +321,15 @@ export function createPostgresBillingStore(pool) {
       if (typeof data.currency !== "string" || !CURRENCY.test(data.currency)) {
         throw new TypeError("currency must be an uppercase three-letter ISO code.");
       }
+      const lineItems = normalizeInvoiceLines(data.lineItems);
       const reconciliation = reconcileInvoice({
-        lineItems: data.lineItems,
+        lineItems,
         taxBps: data.taxBps,
         invoiceTotalMinor: data.invoiceTotalMinor,
       });
       if (!reconciliation.reconciled) throw new Error("Invoice total does not reconcile to its line items and tax.");
       const dueAt = readTimestamp(data.dueAtMs, "dueAtMs", { optional: true });
-      const lines = data.lineItems.map((item) => ({
-        description: item.description,
-        amountMinor: item.amountMinor,
-      }));
+      const lines = lineItems;
       let client;
       let open = false;
       const id = randomUUID();
