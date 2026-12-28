@@ -342,35 +342,106 @@ describe("developer API key lifecycle", () => {
       actorId: "admin-1",
     });
 
-    for (const unsafeResult of [
-      Object.defineProperty({ allowed: true, used: 1, limit: 10, remaining: 9, windowStartMs: 0, resetAtMs: 60_000, retryAfterMs: 0 }, "used", {
-        enumerable: true,
-        get() { throw new Error("quota getter must not run"); },
-      }),
-      { allowed: true, used: 11, limit: 10, remaining: 0, windowStartMs: 0, resetAtMs: 60_000, retryAfterMs: 0 },
-      { allowed: true, used: 1, limit: 9, remaining: 8, windowStartMs: 0, resetAtMs: 60_000, retryAfterMs: 0 },
-      { allowed: true, used: 1, limit: 10, remaining: 8, windowStartMs: 0, resetAtMs: 60_000, retryAfterMs: 0 },
-      { allowed: true, used: 1, limit: 10, remaining: 9, windowStartMs: 60_000, resetAtMs: 60_000, retryAfterMs: 0 },
-      { allowed: true, used: 1, limit: 10, remaining: 9, windowStartMs: 0, resetAtMs: 60_000, retryAfterMs: -1 },
-      { allowed: true, used: 1, limit: 10, remaining: 9, windowStartMs: 0, resetAtMs: 60_000, retryAfterMs: 0, injected: true },
-    ]) {
+    const unsafeResults = [
+      Object.defineProperty(
+        {
+          allowed: true,
+          used: 1,
+          limit: 10,
+          remaining: 9,
+          windowStartMs: 0,
+          resetAtMs: 60_000,
+          retryAfterMs: 0,
+        },
+        "used",
+        {
+          enumerable: true,
+          get() {
+            throw new Error("quota getter must not run");
+          },
+        },
+      ),
+      {
+        allowed: true,
+        used: 11,
+        limit: 10,
+        remaining: 0,
+        windowStartMs: 0,
+        resetAtMs: 60_000,
+        retryAfterMs: 0,
+      },
+      {
+        allowed: true,
+        used: 1,
+        limit: 9,
+        remaining: 8,
+        windowStartMs: 0,
+        resetAtMs: 60_000,
+        retryAfterMs: 0,
+      },
+      {
+        allowed: true,
+        used: 1,
+        limit: 10,
+        remaining: 8,
+        windowStartMs: 0,
+        resetAtMs: 60_000,
+        retryAfterMs: 0,
+      },
+      {
+        allowed: true,
+        used: 1,
+        limit: 10,
+        remaining: 9,
+        windowStartMs: 60_000,
+        resetAtMs: 60_000,
+        retryAfterMs: 0,
+      },
+      {
+        allowed: true,
+        used: 1,
+        limit: 10,
+        remaining: 9,
+        windowStartMs: 0,
+        resetAtMs: 60_000,
+        retryAfterMs: -1,
+      },
+      {
+        allowed: true,
+        used: 1,
+        limit: 10,
+        remaining: 9,
+        windowStartMs: 0,
+        resetAtMs: 60_000,
+        retryAfterMs: 0,
+        injected: true,
+      },
+    ];
+
+    for (const unsafeResult of unsafeResults) {
       const repository = {
         ...createMemoryRepository(),
-        async consumeQuota() { return unsafeResult; },
+        async consumeQuota() {
+          return unsafeResult;
+        },
       };
+      repository.findByPrefix = issuedRepository.findByPrefix.bind(issuedRepository);
       const service = createDeveloperApiKeyService({
         repository,
         allowedScopes,
         resolveQuota: async () => ({ limit: 10, windowDurationMs: 60_000 }),
       });
-      // Reuse the valid issued token with a repository that recognizes its digest.
-      repository.findByPrefix = issuedRepository.findByPrefix.bind(issuedRepository);
-      await expect(service.authorizeAndConsume({
-        token: issued.secret,
-        requiredScope: "orders:read",
-        tenantId: "tenant-a",
-        workspaceId: "workspace-a",
-      })).rejects.toThrow(/Durable quota repository returned an invalid decision|own data properties|unsupported/);
+
+      await expect(
+        service.authorizeAndConsume({
+          token: issued.secret,
+          requiredScope: "orders:read",
+          tenantId: "tenant-a",
+          workspaceId: "workspace-a",
+        }),
+      ).rejects.toThrow(
+        /Durable quota repository returned an invalid decision|own data properties|unsupported/,
+      );
     }
   });
 
