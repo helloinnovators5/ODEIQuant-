@@ -374,7 +374,10 @@ export const createNotice = (input: CreateNoticeInput) => {
   if (input.summary !== undefined && (typeof input.summary !== "string" || input.summary.length > 500)) {
     throw new Error("Notice summary must be at most 500 characters.");
   }
-  if (input.category !== undefined && (typeof input.category !== "string" || input.category.trim().length < 1 || input.category.length > 64)) {
+  if (
+    input.category !== undefined &&
+    (typeof input.category !== "string" || input.category.trim().length < 1 || input.category.length > 64)
+  ) {
     throw new Error("Notice category must contain 1 to 64 characters.");
   }
   for (const field of ["publishAt", "expiresAt"] as const) {
