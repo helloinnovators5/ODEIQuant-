@@ -107,6 +107,54 @@ describe("MongoDB immutable portfolio snapshots", () => {
     expect((await store.create({ ...snapshot, cashMinor: 6_000 })).status).toBe("conflict");
   });
 
+  it("rejects accessor-backed persisted snapshot documents without invoking getters", async () => {
+    const collection = fakeCollection();
+    const store = createMongoPortfolioSnapshotStore({ collection });
+    await store.create(snapshot);
+    const key = [ids.tenantId, ids.workspaceId, ids.portfolioId, ids.snapshotId].join("|");
+    const record = collection.records.get(key);
+    let getterCalls = 0;
+    Object.defineProperty(record, "snapshot", {
+      enumerable: true,
+      configurable: true,
+      get() {
+        getterCalls += 1;
+        return snapshot;
+      },
+    });
+    collection.records.set(key, record);
+    await expect(store.get(ids)).rejects.toThrow(/accessors/);
+    expect(getterCalls).toBe(0);
+  });
+
+  it("rejects accessor-backed nested snapshot aggregates and mismatched persisted scope", async () => {
+    const collection = fakeCollection();
+    const store = createMongoPortfolioSnapshotStore({ collection });
+    await store.create(snapshot);
+    const key = [ids.tenantId, ids.workspaceId, ids.portfolioId, ids.snapshotId].join("|");
+    const record = collection.records.get(key);
+    let getterCalls = 0;
+    Object.defineProperty(record.snapshot, "priceSource", {
+      enumerable: true,
+      configurable: true,
+      get() {
+        getterCalls += 1;
+        return snapshot.priceSource;
+      },
+    });
+    collection.records.set(key, record);
+    await expect(store.get(ids)).rejects.toThrow(/accessors/);
+    expect(getterCalls).toBe(0);
+
+    const mismatched = {
+      ...record,
+      snapshot: { ...snapshot },
+      portfolioId: "00000000-0000-4000-8000-000000000199",
+    };
+    collection.records.set(key, mismatched);
+    await expect(store.get(ids)).rejects.toThrow(/scope or identity/);
+  });
+
   it("isolates snapshots by tenant, workspace and portfolio", async () => {
     const store = createMongoPortfolioSnapshotStore({ collection: fakeCollection() });
     await store.create(snapshot);
