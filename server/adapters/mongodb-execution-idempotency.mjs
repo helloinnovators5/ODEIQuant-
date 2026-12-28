@@ -85,21 +85,17 @@ function readPlainDataRecord(value, label, allowedKeys) {
 }
 
 function readStoredReservation(value, scope) {
-  const record = readPlainDataRecord(
-    value,
-    "Stored execution idempotency reservation",
-    [
-      "tenantId",
-      "workspaceId",
-      "accountId",
-      "idempotencyKey",
-      "intentDigest",
-      "intent",
-      "createdAt",
-      "schemaVersion",
-      "_id",
-    ],
-  );
+  const record = readPlainDataRecord(value, "Stored execution idempotency reservation", [
+    "tenantId",
+    "workspaceId",
+    "accountId",
+    "idempotencyKey",
+    "intentDigest",
+    "intent",
+    "createdAt",
+    "schemaVersion",
+    "_id",
+  ]);
   let createdAtMs;
   try {
     createdAtMs = Date.prototype.getTime.call(record.createdAt);
@@ -149,11 +145,13 @@ export function createMongoExecutionIdempotencyStore({ collection } = {}) {
   }
 
   async function reserve(input = {}) {
-    const options = readPlainDataRecord(
-      input,
-      "Execution idempotency reservation request",
-      ["tenantId", "workspaceId", "accountId", "idempotencyKey", "intent"],
-    );
+    const options = readPlainDataRecord(input, "Execution idempotency reservation request", [
+      "tenantId",
+      "workspaceId",
+      "accountId",
+      "idempotencyKey",
+      "intent",
+    ]);
     const tenantId = requiredString(options.tenantId, "tenantId", 64);
     const workspaceId = requiredString(options.workspaceId, "workspaceId", 64);
     const accountId = requiredString(options.accountId, "accountId", 64);
