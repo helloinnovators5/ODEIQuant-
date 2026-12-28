@@ -1658,3 +1658,20 @@ This is still **partial OQ-15/OQ-18 capability**, not end-to-end account-wide ex
 - OQ-09/OQ-10/OQ-13 research experiment lineage is digest-validated, but licensed point-in-time market data, actual experiment runs, walk-forward/out-of-sample evidence and controlled strategy promotion remain outstanding.
 - The catalogue remains **24 active OQ workstreams / 24 In Progress / 0 Not Started / 0 Verified Built**. These targeted merges do not certify any complete module.
 - Authenticated production deployment at `https://odeiquant.vercel.app` remains unverified. Profitable autonomous trading is not demonstrated and requires unseen-data plus realistic forward/live net-performance evidence after all costs.
+
+
+## Developer Platform integration checkpoint — 28 December 2026
+
+### Verified quota-policy composition
+
+- **PR #508 merged** as `7916925dbc36dd18417f3ae41a66259432723892`: the MongoDB/PostgreSQL-backed Developer API-key service now receives a trusted runtime quota resolver when all three explicit environment settings are configured: `DEVELOPER_API_SANDBOX_QUOTA_LIMIT`, `DEVELOPER_API_PRODUCTION_QUOTA_LIMIT` and `DEVELOPER_API_QUOTA_WINDOW_MS`. Partial, malformed or unsafe settings fail startup. No default quotas are invented; without settings, quota consumption remains unavailable and protected requests fail closed.
+
+### Active Developer API endpoint PR — not yet accepted
+
+- **PR #509** — public read-only Developer Workbench API at `/v1/developer/workbench/:moduleId`, protected by bearer API keys, stored credential-bound tenant/workspace identity and durable quota consumption. Latest observed exact head: `35df84b9f50a439c47c7876092f4f0fe1fdaa71c`. At the latest poll Vite CI, Browser E2E, PostgreSQL migration tests and CodeQL were still running. The endpoint requires `workbench:read` in the configured allowed scopes and all three quota settings above. Do not treat it as merged until exact-head checks pass.
+
+### Remaining Developer Platform acceptance
+
+- PR #509 exposes deterministic, synthetic, read-only workbench calculations only; it does not expose tenant business data or trading/order mutation.
+- Production API-key quota values, entitlement/tier policy, public API authentication middleware for broader resources, usage analytics, webhook management and public SDKs remain outstanding.
+- The catalogue remains **24 active OQ workstreams / 24 In Progress / 0 Not Started / 0 Verified Built**. The quota-policy foundation and pending endpoint do not certify the Developer Platform as fully operational.
