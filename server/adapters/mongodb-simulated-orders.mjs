@@ -354,9 +354,7 @@ export function createMongoSimulatedOrderStore({ collection } = {}) {
       return Object.freeze({ status: "version_conflict", order: stored.order });
     }
     if (!["submitted", "partially_filled"].includes(currentOrder.status)) {
-      throw new Error(
-        "Simulation fills may only be recorded against submitted or partially filled orders.",
-      );
+      throw new Error("Simulation fills may only be recorded against submitted or partially filled orders.");
     }
     if (typeof currentOrder.quantity !== "string" || !/^[1-9][0-9]*$/.test(currentOrder.quantity)) {
       throw new Error("Persisted simulation order quantity is invalid for fill reconciliation.");
@@ -376,12 +374,15 @@ export function createMongoSimulatedOrderStore({ collection } = {}) {
     if (!Number.isSafeInteger(cumulativeQuantity) || cumulativeQuantity > requestedQuantity) {
       throw new RangeError("Simulation fills cannot exceed the remaining order quantity.");
     }
-    const nextOrder = validateOrder({
-      ...currentOrder,
-      status: cumulativeQuantity === requestedQuantity ? "filled" : "partially_filled",
-      version: expectedVersion + 1,
-      fillEvents: [...(currentOrder.fillEvents ?? []), normalizedFill],
-    }, { expectedVersion: expectedVersion + 1 });
+    const nextOrder = validateOrder(
+      {
+        ...currentOrder,
+        status: cumulativeQuantity === requestedQuantity ? "filled" : "partially_filled",
+        version: expectedVersion + 1,
+        fillEvents: [...(currentOrder.fillEvents ?? []), normalizedFill],
+      },
+      { expectedVersion: expectedVersion + 1 },
+    );
     const result = await collection.updateOne(
       { ...scope, version: expectedVersion, "order.status": currentOrder.status },
       {
