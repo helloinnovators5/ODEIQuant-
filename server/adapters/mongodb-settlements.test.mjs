@@ -295,7 +295,7 @@ describe("MongoDB durable settlement lifecycle", () => {
     const secondRecord = secondCollection.records.get(key);
     secondRecord.transitionEvents[0].to = "settled";
     secondCollection.records.set(key, secondRecord);
-    await expect(secondStore.get(ids)).rejects.toThrow(/transition event history is invalid/);
+    await expect(secondStore.get(ids)).rejects.toThrow(/scope or lifecycle invariants/);
   });
 
   it("persists instructed settlements and distinguishes retries from conflicting IDs", async () => {
