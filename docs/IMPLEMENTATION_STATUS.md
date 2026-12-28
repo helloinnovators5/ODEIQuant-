@@ -1547,3 +1547,35 @@ This checkpoint records bounded repository changes and validation evidence, not 
 - **PR #454 open**: integrates the stochastic oscillator through the shared `server/modules/technical-analysis.mjs` entry point and adds an integration test. Its exact-head CI is running; do not merge until all required checks pass and the head SHA remains unchanged.
 - OQ-07 now has SMA, EMA, RSI, MACD, candlestick patterns, ATR, Bollinger Bands and stochastic oscillator foundations. Full indicator parity, volume-based indicators, warm-up consistency across every indicator, strategy-consumer integration, dataset/provider provenance and out-of-sample validation remain incomplete.
 - This is incremental OQ-07 progress only. The global module acceptance remains **24 OQ modules In Progress / 0 Verified Built**; production deployment at `https://odeiquant.vercel.app` and profitable autonomous trading remain unverified.
+
+
+## Parallel engineering checkpoint — 28 December 2026 (superseding)
+
+### Verified merges
+
+- **PR #490 merged** as `ff8e41cdb7a72bb2385863e2e70d6e9cf45aee91`: WooCommerce persisted PostgreSQL store rows are validated as strict own-data records before registry projection. Identity, tenant/workspace, creator, HTTPS URL, opaque secret reference, lifecycle status and timestamps are validated.
+- **PR #491 merged** as `787b2ef5f7ad2659134892049c6ec3576eed0737`: Telegram successful account-link results validate link and tenant/workspace/admin identities, match the returned Telegram user identity to the request and validate the canonical linked timestamp.
+- **PR #492 merged** as `b3dacf6ccaa82db4a8a50c6e30853bcb6d13968a`: global implementation-status checkpoint refreshed. The PR #490/#491 open-state notes in earlier dated sections above are historical and superseded by this checkpoint.
+
+### Active parallel pull requests — not yet accepted
+
+- **PR #493** — Notice Board persisted inbox-row validation. Latest observed head: `9f1a837c069ee5c297936b319918baed6201f17a`. Vite CI passed; Browser E2E and CodeQL passed; PostgreSQL control-plane migration tests were still running at the latest observation. The change rejects accessor-backed, inherited, extra-field and malformed notification rows and validates identifiers, flags and timestamps before API projection. Do not merge until the final exact-head PostgreSQL check passes.
+- **PR #494** — OQ-15/OQ-18 authoritative account snapshot own-data validation. Latest observed head: `ae92ea0217ed8dd4b8a5497092bbbfeab4e8d4c1`. Its first Vite run found formatting-only differences; the formatting corrections are committed and fresh exact-head checks must complete. The change rejects inherited, symbol-keyed and accessor-backed MongoDB account snapshots before risk/capacity decisions.
+
+### Execution integration status correction
+
+Current source composition in `server/runtime.mjs` passes the MongoDB `accountReservations` store into `executePaperWorkflow`. The workflow reads the authoritative account snapshot, builds the risk input from persisted exposure, reserved exposure, open positions, daily loss, drawdown and emergency-stop state, then reserves and commits buy-side paper-entry capacity. Earlier dated audit statements in this document saying the runtime did not inject account reservations are superseded by the later source composition and this checkpoint.
+
+This is still **partial OQ-15/OQ-18 capability**, not end-to-end account-wide execution acceptance:
+- Authoritative account-state population/reconciliation and a successful production-like MongoDB replica-set run remain unverified.
+- Reservation semantics are buy-side paper entries only; sell, close, reduce-position, short and reversal allocation remain fail-closed/not implemented.
+- Partial fills, cancel races, durable fill-to-position/portfolio projection, account cash/exposure reconciliation, ledger reconciliation, multi-process crash recovery and supervised production worker operation remain open.
+- No broker order is submitted by `executePaperWorkflow`; it remains a paper workflow. Live-money execution stays separately gated.
+
+### Global acceptance and deployment
+
+- The catalogue remains **24 active OQ workstreams / 24 In Progress / 0 Not Started / 0 Verified Built**. Focused security, persistence and input-validation merges do not certify a module as fully operational.
+- Notice Board, Developer Platform, WooCommerce and Telegram have additional verified foundations, but full UI, provider delivery/synchronization, operational supervision and end-to-end acceptance remain incomplete.
+- MAC/MAD still require approved production secret resolution, production project/credential binding, scheduled Vercel synchronization, drift reconciliation and health visibility.
+- The canonical production target remains `https://odeiquant.vercel.app`; authenticated production deployment is not verified. Do not treat the target URL as live until project linking, deployment and authenticated smoke tests succeed.
+- Profitable autonomous trading is not demonstrated. It requires repeatable risk-adjusted net returns after all costs on unseen data and realistic forward/live testing. No live-money activation is inferred from this engineering authorization.
