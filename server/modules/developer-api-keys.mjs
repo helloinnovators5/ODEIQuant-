@@ -420,7 +420,13 @@ export function createDeveloperApiKeyService({
       });
     },
 
-    async authorize({ token, requiredScope, environment, tenantId, workspaceId } = {}) {
+    async authorize(input = {}) {
+      const options = readOwnDataRecord(
+        input,
+        "Developer API-key authorization",
+        new Set(["token", "requiredScope", "environment", "tenantId", "workspaceId"]),
+      );
+      const { token, requiredScope, environment, tenantId, workspaceId } = options;
       if (typeof token !== "string" || token.length > 256) {
         return Object.freeze({ allowed: false, reason: "invalid_credential" });
       }
@@ -459,13 +465,17 @@ export function createDeveloperApiKeyService({
       if (environment !== undefined && record.environment !== environment) {
         return Object.freeze({ allowed: false, reason: "environment_mismatch" });
       }
-      if (typeof tenantId !== "string" || typeof workspaceId !== "string") {
+      const hasTenantContext = tenantId !== undefined || workspaceId !== undefined;
+      if (
+        hasTenantContext &&
+        (typeof tenantId !== "string" || typeof workspaceId !== "string")
+      ) {
         return Object.freeze({ allowed: false, reason: "scope_context_required" });
       }
-      if (record.tenantId !== tenantId) {
+      if (hasTenantContext && record.tenantId !== tenantId) {
         return Object.freeze({ allowed: false, reason: "tenant_mismatch" });
       }
-      if (record.workspaceId !== workspaceId) {
+      if (hasTenantContext && record.workspaceId !== workspaceId) {
         return Object.freeze({ allowed: false, reason: "workspace_mismatch" });
       }
       if (record.expiresAt) {
