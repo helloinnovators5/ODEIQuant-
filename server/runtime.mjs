@@ -465,6 +465,7 @@ export function createServerRuntime({
     sessionSecurity,
     oidcLogin: resolvedOidcLogin,
     vercelEnvironmentSyncStore,
+    auditWriter,
     billingStore,
     woocommerceStoreRegistry,
     noticeBoardStore,
@@ -473,6 +474,13 @@ export function createServerRuntime({
     allowedDeveloperApiScopes: Object.freeze([...allowedDeveloperApiScopes]),
     processVercelEnvironmentSyncRequest: vercelEnvironmentSyncWorker
       ? async ({ requestId, workerId } = {}) => vercelEnvironmentSyncWorker.execute({ requestId, workerId })
+      : null,
+    listApprovedVercelEnvironmentSyncRequestIds: vercelEnvironmentSyncStore
+      ? async ({ limit, nowMs } = {}) =>
+          vercelEnvironmentSyncStore.listApprovedSyncRequestIds({
+            ...(limit === undefined ? {} : { limit }),
+            ...(nowMs === undefined ? {} : { nowMs }),
+          })
       : null,
     workspaceSelectionService,
     tenantWorkspaceResolver,
