@@ -608,6 +608,32 @@ describe("developer API key lifecycle", () => {
       }),
     ).rejects.toThrow(/future/);
   });
+  it("rejects object-coercive API-key expiry values before persistence", async () => {
+    const repository = createMemoryRepository();
+    const service = createDeveloperApiKeyService({ repository, allowedScopes });
+    let coercionCalled = false;
+    const unsafeExpiry = {
+      valueOf() {
+        coercionCalled = true;
+        throw new Error("untrusted expiry coercion executed");
+      },
+    };
+
+    await expect(
+      service.issue({
+        environment: "sandbox",
+        tenantId: "tenant-a",
+        workspaceId: "workspace-a",
+        scopes: ["orders:read"],
+        actorId: "admin-1",
+        expiresAt: unsafeExpiry,
+      }),
+    ).rejects.toThrow(/Date, string or numeric timestamp/);
+
+    expect(coercionCalled).toBe(false);
+    expect(repository.records.size).toBe(0);
+  });
+
   it("fails closed on accessor-backed durable API-key lookup records without invoking getters", async () => {
     const repository = createMemoryRepository();
     const service = createDeveloperApiKeyService({ repository, allowedScopes });
