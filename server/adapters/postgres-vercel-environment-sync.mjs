@@ -106,6 +106,46 @@ export function createPostgresVercelEnvironmentSyncStore(pool, { leaseMs = 120_0
   }
 
   return Object.freeze({
+    async listApprovedSyncRequestIds({ limit = 25, nowMs = Date.now() } = {}) {
+      if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
+        throw new RangeError("Vercel sync poll limit must be between 1 and 100.");
+      }
+      if (!Number.isSafeInteger(nowMs) || nowMs < 0) {
+        throw new TypeError("Vercel sync poll timestamp is invalid.");
+      }
+      try {
+        const result = await pool.query(
+          "SELECT request.id::text AS id " +
+            "FROM control_plane.change_requests request " +
+            "JOIN LATERAL ( " +
+            "SELECT approver_id, scope, expires_at FROM control_plane.approvals " +
+            "WHERE change_request_id = request.id AND decision = 'approved' " +
+            "ORDER BY decided_at DESC LIMIT 1 " +
+            ") approval ON TRUE " +
+            "LEFT JOIN control_plane.vercel_environment_sync_executions execution " +
+            "ON execution.request_id = request.id " +
+            "WHERE request.operation = 'environment_variable.sync' " +
+            "AND request.requester_id <> approval.approver_id " +
+            "AND approval.scope = $1 " +
+            "AND approval.expires_at > to_timestamp($2 / 1000.0) " +
+            "AND (request.state IN ('approved', 'failed') OR " +
+            "(request.state = 'executing' AND execution.state = 'running' " +
+            "AND execution.lease_expires_at <= to_timestamp($2 / 1000.0))) " +
+            "ORDER BY request.created_at ASC, request.id ASC LIMIT $3",
+          [APPROVAL_SCOPE, nowMs, limit],
+        );
+        const ids = result.rows.map((row) => {
+          if (typeof row.id !== "string" || !UUID.test(row.id)) {
+            throw new Error("Vercel sync poll returned an invalid request ID.");
+          }
+          return row.id.toLowerCase();
+        });
+        return Object.freeze(ids);
+      } catch {
+        throw new Error("Approved Vercel sync request poll failed.");
+      }
+    },
+
     async claimApprovedSyncRequest({ requestId, workerId, nowMs }) {
       const id = uuid(requestId, "requestId");
       if (typeof workerId !== "string" || !WORKER_ID.test(workerId)) {
