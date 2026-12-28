@@ -137,10 +137,10 @@ export function evaluateWalkForwardBacktest(input = {}) {
     return position;
   });
 
-  // Run once over the full series to apply the canonical OHLC, ordering and cost validation.
+  // Validate the full OHLC series and cost inputs without simulating in-sample strategy P&L.
   runCandleBacktest({
     candles,
-    targetPositions,
+    targetPositions: Array.from({ length: targetPositions.length }, () => 0),
     initialCapital: options.initialCapital,
     feeBps: options.feeBps,
     spreadBps: options.spreadBps,
@@ -181,16 +181,23 @@ export function evaluateWalkForwardBacktest(input = {}) {
       spreadBps: options.spreadBps,
       slippageBps: options.slippageBps,
     };
-    const strategy = runCandleBacktest({
-      ...backtestOptions,
-      candles: foldCandles,
-      targetPositions: foldPositions,
-    });
-    const benchmark = runCandleBacktest({
-      ...backtestOptions,
-      candles: foldCandles,
-      targetPositions: benchmarkPositions,
-    });
+    let strategy;
+    let benchmark;
+    try {
+      strategy = runCandleBacktest({
+        ...backtestOptions,
+        candles: foldCandles,
+        targetPositions: foldPositions,
+      });
+      benchmark = runCandleBacktest({
+        ...backtestOptions,
+        candles: foldCandles,
+        targetPositions: benchmarkPositions,
+      });
+    } catch {
+      reasons.push("out_of_sample_fold_backtest_failed");
+      break;
+    }
     folds.push(
       Object.freeze({
         index: folds.length,
