@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { after, test } from "node:test";
 import { MongoClient } from "mongodb";
 import { createMongoAccountReservationStore } from "./mongodb-account-reservations.mjs";
+import { createMongoSimulatedOrderStore } from "./mongodb-simulated-orders.mjs";
 import { createMongoWorkerLeaseStore } from "./mongodb-worker-leases.mjs";
 
 const uri = process.env.MONGODB_REPLICA_SET_TEST_URI;
@@ -169,4 +170,83 @@ test("replica-set worker leases serialize owners, renew and reject stale fencing
   const takeover = await store.acquire({ leaseKey: expiryKey, ownerId: "worker-successor", nowMs: 21_001 });
   assert.equal(takeover.status, "acquired");
   assert.equal(takeover.lease.fence, expiring.lease.fence + 1);
+});
+
+
+test("replica-set simulated orders serialize concurrent fills and replay duplicate fill events", {
+  skip: !uri,
+}, async () => {
+  if (!client) {
+    client = new MongoClient(uri, {
+      serverSelectionTimeoutMS: 5_000,
+      connectTimeoutMS: 5_000,
+      maxPoolSize: 10,
+      retryWrites: true,
+    });
+    await client.connect();
+    database = client.db(databaseName);
+    await database.command({ ping: 1 });
+  }
+
+  const store = createMongoSimulatedOrderStore({
+    collection: database.collection("simulated_orders"),
+  });
+  await store.ensureIndexes();
+  const scope = {
+    tenantId: randomUUID(),
+    workspaceId: randomUUID(),
+    orderId: randomUUID(),
+  };
+  const order = {
+    ...scope,
+    synthetic: true,
+    executionMode: "simulation",
+    side: "buy",
+    instrumentId: "BTC-USD",
+    orderType: "limit",
+    quantity: "2",
+    status: "submitted",
+    version: 3,
+    fillEvents: [],
+  };
+  assert.equal((await store.create(order)).status, "created");
+
+  const fillEventId = randomUUID();
+  const fillRequest = {
+    ...scope,
+    expectedVersion: 3,
+    eventId: fillEventId,
+    fill: { quantity: 1, priceMinor: 125, feeMinor: 2 },
+  };
+  const concurrent = await Promise.all([
+    store.recordFill(fillRequest),
+    store.recordFill(fillRequest),
+  ]);
+  assert.equal(concurrent.filter((result) => result.status === "recorded").length, 1);
+  assert.equal(concurrent.filter((result) => result.status === "replay").length, 1);
+  const afterFirstFill = await store.get(scope);
+  assert.equal(afterFirstFill.status, "partially_filled");
+  assert.equal(afterFirstFill.version, 4);
+  assert.equal(afterFirstFill.fillEvents.length, 1);
+
+  const completed = await store.recordFill({
+    ...scope,
+    expectedVersion: 4,
+    eventId: randomUUID(),
+    fill: { quantity: 1, priceMinor: 130, feeMinor: 2 },
+  });
+  assert.equal(completed.status, "recorded");
+  assert.equal(completed.order.status, "filled");
+  assert.equal(completed.order.version, 5);
+  assert.equal(completed.order.fillEvents.length, 2);
+
+  const stale = await store.recordFill({
+    ...scope,
+    expectedVersion: 4,
+    eventId: randomUUID(),
+    fill: { quantity: 1, priceMinor: 130 },
+  });
+  assert.equal(stale.status, "version_conflict");
+  assert.equal(stale.order.status, "filled");
+  assert.equal(await store.get({ ...scope, tenantId: randomUUID() }), null);
 });
