@@ -1,4 +1,5 @@
 import { createServerRuntime } from "../server/runtime.mjs";
+import { validateNoticeLifecycleBatchResult } from "../server/modules/notice-board.mjs";
 
 function readPositiveInteger(value, fallback, maximum, label) {
   if (value === undefined || value === "") return fallback;
@@ -65,7 +66,8 @@ process.once("SIGINT", () => void stop("SIGINT"));
 while (!stopping) {
   active = true;
   try {
-    const result = await runtime.processNoticeBoardLifecycleOnce({ limit: batchSize });
+    const rawResult = await runtime.processNoticeBoardLifecycleOnce({ limit: batchSize });
+    const result = validateNoticeLifecycleBatchResult(rawResult, { limit: batchSize });
     if (result.processedCount > 0) {
       process.stdout.write(
         `Notice Board lifecycle batch: ${result.publishedCount} published, ${result.expiredCount} expired.\n`,
