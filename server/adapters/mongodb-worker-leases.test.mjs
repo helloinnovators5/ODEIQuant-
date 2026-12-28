@@ -10,10 +10,14 @@ function makeCollection() {
       const existing = records.get(filter.leaseKey);
       const now = filter.$or?.[0]?.leaseExpiresAt?.$lte;
       const owner = filter.$or?.[1]?.leaseOwner;
-      const eligible =
-        existing &&
-        existing.fence < filter.fence.$lt &&
-        (existing.leaseExpiresAt <= now || existing.leaseOwner === owner);
+      const eligible = filter.$or
+        ? existing &&
+          existing.fence < filter.fence.$lt &&
+          (existing.leaseExpiresAt <= now || existing.leaseOwner === owner)
+        : existing &&
+          existing.leaseOwner === filter.leaseOwner &&
+          existing.fence === filter.fence &&
+          existing.leaseExpiresAt > filter.leaseExpiresAt.$gt;
       if (existing && !eligible) {
         if (options.upsert) {
           const error = new Error("duplicate lease key");
