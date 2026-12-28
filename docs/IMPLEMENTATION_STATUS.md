@@ -1,3 +1,17 @@
+> **Parallel engineering checkpoint — 28 December 2026 (latest verified merges #487–#489; PRs #490–#491 active):**
+>
+> - **PR #487 merged** as `eb65d3c40cd7f035bdbbd66a1b4683b1c7f2f6fa` after exact-head Vite CI, Browser E2E, PostgreSQL migration tests and CodeQL passed. Durable Developer API-key repository records are validated before authorization, rotation and public projection; unsafe records fail closed.
+> - **PR #488 merged** as `ca2cc6a146bf9b1ca5a905d8a62f65c1dc149959` after Vite CI, Browser E2E and CodeQL passed. This is the prior documentation checkpoint.
+> - **PR #489 merged** as `60e66e14eb36bf70fa66e6b7f884ad6d8fefd139` after all four exact-head workflows passed. Notice Board inbox reads and read receipts require current active tenant/workspace membership and an active admin account.
+> - **PR #490 open** at corrected head `1b8625a74d652caf3b61f0fb35a9b7cf9d9cff9b`. WooCommerce PostgreSQL store rows are validated as strict own-data records before mapping; validation covers identifiers, tenant/workspace, creator, HTTPS URL, opaque secret references, lifecycle status and timestamps. Its first Vite run found formatting-only differences, which were corrected; fresh exact-head checks are required.
+> - **PR #491 open** at `4548f341e3b9b1f2d12f9dd9acb5ff4fa286f9a3`. Telegram successful account-link results now validate link and tenant/workspace/admin identities, ensure the returned Telegram identity matches the request, validate canonical timestamps, and return an allowlisted result shape. Exact-head checks are running.
+> - **Global OQ acceptance remains 24 modules In Progress / 0 Verified Built.** These changes are incremental security and reliability improvements, not complete module certifications.
+> - **Outstanding cross-ecosystem acceptance remains:** real MongoDB replica-set durability/restart evidence; MAC/MAD production secret resolution, scheduled Vercel sync and drift/health operations; Notice Board delivery outbox, provider retries, moderation and full UI; Developer Platform public request middleware, trusted entitlement wiring, portal/SDKs and usage analytics; WooCommerce secret-provider resolution, provider connectivity checks, sync/reconciliation and retry/dead-letter lifecycle; Telegram bot registration, supervised delivery, authenticated command routing and Mini App integration; complete trading sell/close/fill/position/cash/exposure/ledger reconciliation; licensed market-data ingestion and reproducible out-of-sample AI/backtesting evidence; authenticated production deployment at `https://odeiquant.vercel.app`; and PQC/Solana implementation/interoperability verification.
+>
+> Engineering continues in parallel, dependency-aware workstreams. Exact-head checks and real integration evidence remain required before acceptance. Live-money execution remains gated; no profitability claim is made.
+>
+> ---
+>
 > **Parallel engineering checkpoint — 28 December 2026 (PRs #484–#486 merged; #487 in progress):**
 >
 > - **PR #484 merged** as `990bdd79629e8b362548df90b4ca70b6f7cba567` after exact-head Vite CI, Browser E2E, PostgreSQL control-plane migration tests and CodeQL passed. Developer Platform durable quota decisions now validate strict own-data records and internally consistent usage, remaining, limit and window metadata.
