@@ -17,15 +17,56 @@ function uuid(value, label) {
   return value.toLowerCase();
 }
 
-function validateOrder(order, { expectedVersion } = {}) {
+function plainDataObject(value, label) {
   if (
-    !order ||
-    typeof order !== "object" ||
-    Array.isArray(order) ||
-    Object.getPrototypeOf(order) !== Object.prototype
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    Object.getPrototypeOf(value) !== Object.prototype
   ) {
-    throw new TypeError("Order aggregate must be a plain data object.");
+    throw new TypeError(`${label} must be a plain data object.`);
   }
+  for (const key of Reflect.ownKeys(value)) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, key);
+    if (typeof key !== "string" || !descriptor?.enumerable || !Object.hasOwn(descriptor, "value")) {
+      throw new TypeError(`${label} must contain enumerable own data properties only.`);
+    }
+  }
+  return value;
+}
+
+function denseDataArray(value, label, maximum = 1_000) {
+  if (!Array.isArray(value) || value.length > maximum) {
+    throw new TypeError(`${label} must be a bounded array.`);
+  }
+  const descriptors = Object.getOwnPropertyDescriptors(value);
+  const keys = Reflect.ownKeys(descriptors);
+  if (
+    keys.length !== value.length + 1 ||
+    keys.some(
+      (key) =>
+        key !== "length" &&
+        (typeof key !== "string" ||
+          !/^(0|[1-9]\d*)$/.test(key) ||
+          Number(key) >= value.length ||
+          !Object.hasOwn(descriptors[key], "value")),
+    )
+  ) {
+    throw new TypeError(`${label} must be dense and contain only own data entries.`);
+  }
+  const values = [];
+  for (let index = 0; index < value.length; index += 1) {
+    const descriptor = descriptors[String(index)];
+    if (!descriptor || !Object.hasOwn(descriptor, "value")) {
+      throw new TypeError(`${label} cannot contain sparse entries.`);
+    }
+    values.push(descriptor.value);
+  }
+  return values;
+}
+
+function validateOrder(order, { expectedVersion } = {}) {
+  plainDataObject(order, "Order aggregate");
   const normalized = {
     ...order,
     orderId: uuid(order.orderId, "orderId"),
@@ -59,10 +100,10 @@ function validateOrder(order, { expectedVersion } = {}) {
     throw new TypeError("Order aggregate status is invalid.");
   }
   if (order.fillEvents !== undefined) {
-    if (!Array.isArray(order.fillEvents)) throw new TypeError("Order fillEvents must be an array.");
+    const fillEvents = denseDataArray(order.fillEvents, "Order fillEvents");
     const ids = new Set();
-    for (const fill of order.fillEvents) {
-      if (!fill || typeof fill !== "object") throw new TypeError("Order fill event is invalid.");
+    for (const fill of fillEvents) {
+      plainDataObject(fill, "Order fill event");
       const fillId = uuid(fill.eventId, "fill eventId");
       if (ids.has(fillId)) throw new TypeError("Order aggregate contains duplicate fill event IDs.");
       ids.add(fillId);
@@ -79,6 +120,32 @@ function validateOrder(order, { expectedVersion } = {}) {
     }
   }
   return JSON.parse(JSON.stringify(normalized));
+}
+
+function readStoredOrderDocument(document, scope) {
+  plainDataObject(document, "Stored simulation order document");
+  const order = validateOrder(document.order);
+  const transitionEventIds = denseDataArray(
+    document.transitionEventIds ?? [],
+    "Stored order transition event IDs",
+  );
+  if (
+    document.tenantId !== scope.tenantId ||
+    document.workspaceId !== scope.workspaceId ||
+    document.orderId !== order.orderId ||
+    document.version !== order.version ||
+    (scope.orderId !== undefined && document.orderId !== scope.orderId) ||
+    order.tenantId !== scope.tenantId ||
+    order.workspaceId !== scope.workspaceId ||
+    new Set(transitionEventIds).size !== transitionEventIds.length ||
+    transitionEventIds.some((id) => typeof id !== "string" || !UUID.test(id))
+  ) {
+    throw new Error("Stored simulation order scope, version or transition history is invalid.");
+  }
+  return Object.freeze({
+    order: Object.freeze(order),
+    transitionEventIds: Object.freeze(transitionEventIds),
+  });
 }
 
 /**
@@ -132,8 +199,16 @@ export function createMongoSimulatedOrderStore({ collection } = {}) {
         orderId: normalized.orderId,
       });
       if (!existing) throw new Error("Duplicate simulated order winner could not be read.");
-      const same = JSON.stringify(existing.order) === JSON.stringify(normalized);
-      return Object.freeze({ status: same ? "replay" : "conflict", order: Object.freeze(existing.order) });
+      const stored = readStoredOrderDocument(existing, {
+        tenantId: normalized.tenantId,
+        workspaceId: normalized.workspaceId,
+        orderId: normalized.orderId,
+      });
+      const same = JSON.stringify(stored.order) === JSON.stringify(normalized);
+      return Object.freeze({
+        status: same ? "replay" : "conflict",
+        order: stored.order,
+      });
     }
   }
 
@@ -144,7 +219,7 @@ export function createMongoSimulatedOrderStore({ collection } = {}) {
       orderId: uuid(orderId, "orderId"),
     };
     const document = await collection.findOne(scope);
-    return document ? Object.freeze(validateOrder(document.order)) : null;
+    return document ? readStoredOrderDocument(document, scope).order : null;
   }
 
   async function transition({ tenantId, workspaceId, orderId, expectedVersion, eventId, nextOrder } = {}) {
@@ -167,9 +242,10 @@ export function createMongoSimulatedOrderStore({ collection } = {}) {
     }
     const existing = await collection.findOne(scope);
     if (!existing) return Object.freeze({ status: "not_found" });
-    const currentOrder = validateOrder(existing.order);
-    if ((existing.transitionEventIds ?? []).includes(transitionEventId)) {
-      return Object.freeze({ status: "replay", order: Object.freeze(currentOrder) });
+    const stored = readStoredOrderDocument(existing, scope);
+    const currentOrder = stored.order;
+    if (stored.transitionEventIds.includes(transitionEventId)) {
+      return Object.freeze({ status: "replay", order: currentOrder });
     }
     if (existing.version !== expectedVersion) {
       return Object.freeze({ status: "version_conflict", order: Object.freeze(currentOrder) });
@@ -207,10 +283,11 @@ export function createMongoSimulatedOrderStore({ collection } = {}) {
     }
     const latest = await collection.findOne(scope);
     if (!latest) return Object.freeze({ status: "not_found" });
-    const replayed = (latest.transitionEventIds ?? []).includes(transitionEventId);
+    const storedLatest = readStoredOrderDocument(latest, scope);
+    const replayed = storedLatest.transitionEventIds.includes(transitionEventId);
     return Object.freeze({
       status: replayed ? "replay" : "version_conflict",
-      order: Object.freeze(validateOrder(latest.order)),
+      order: storedLatest.order,
     });
   }
 
