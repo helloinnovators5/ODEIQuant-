@@ -352,6 +352,54 @@ export interface NoticeNotificationItem {
 
 const NOTICE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+export interface CreateNoticeInput {
+  title: string;
+  body: string;
+  summary?: string;
+  category?: string;
+  pinned?: boolean;
+  requiresAcknowledgement?: boolean;
+  publishAt?: string | null;
+  expiresAt?: string | null;
+}
+
+/** Create a workspace-scoped notice through the authenticated, permission-checked admin API. */
+export const createNotice = (input: CreateNoticeInput) => {
+  if (typeof input.title !== "string" || input.title.trim().length < 1 || input.title.length > 180) {
+    throw new Error("Notice title must contain 1 to 180 characters.");
+  }
+  if (typeof input.body !== "string" || input.body.trim().length < 1 || input.body.length > 20_000) {
+    throw new Error("Notice body must contain 1 to 20000 characters.");
+  }
+  if (input.summary !== undefined && (typeof input.summary !== "string" || input.summary.length > 500)) {
+    throw new Error("Notice summary must be at most 500 characters.");
+  }
+  if (input.category !== undefined && (typeof input.category !== "string" || input.category.trim().length < 1 || input.category.length > 64)) {
+    throw new Error("Notice category must contain 1 to 64 characters.");
+  }
+  for (const field of ["publishAt", "expiresAt"] as const) {
+    if (input[field] != null && !Number.isFinite(new Date(input[field] as string).getTime())) {
+      throw new Error(`Notice ${field} must be a valid date.`);
+    }
+  }
+  if (input.publishAt && input.expiresAt && new Date(input.expiresAt) <= new Date(input.publishAt)) {
+    throw new Error("Notice expiry must be later than its publication time.");
+  }
+  return apiRequest<{ item: { id: string; status: string } }>("/v1/admin/notices", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+};
+
+export const publishNotice = (noticeId: string) => {
+  if (!NOTICE_UUID.test(noticeId)) throw new Error("The notice identifier is invalid.");
+  return apiRequest<{ item: { published: boolean; notice?: NoticeFeedItem } }>(
+    `/v1/admin/notices/${noticeId}/publish`,
+    { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" },
+  );
+};
+
 /** Read the authenticated workspace Notice Board feed and its durable inbox. */
 export const getNoticeFeed = (limit = 100) => {
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > 200) {
