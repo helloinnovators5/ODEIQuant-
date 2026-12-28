@@ -257,6 +257,21 @@ describe("MongoDB simulated order aggregate", () => {
         ],
       }),
     ).rejects.toThrow(/must equal quantity multiplied by price/);
+    await expect(
+      store.create({
+        ...order,
+        fillEvents: [
+          {
+            eventId: ids.eventId,
+            quantity: 1,
+            priceMinor: 2,
+            notionalMinor: 2,
+            feeMinor: 0,
+            providerSecret: "must-not-persist",
+          },
+        ],
+      }),
+    ).rejects.toThrow(/unsupported properties/);
   });
 
   it("rejects persisted order statuses inconsistent with cumulative fill quantity", async () => {
