@@ -333,6 +333,8 @@ describe("PostgreSQL Notice Board persistence", () => {
     );
     expect(query.values).toEqual([tenantId, workspaceId, userId, 20]);
     expect(query.sql).toContain("notification.recipient_user_id = $3");
+    expect(query.sql).toContain("membership.state = 'active'");
+    expect(query.sql).toContain("member.active = TRUE");
   });
 
   it("rejects invalid inbox limits before querying", async () => {
