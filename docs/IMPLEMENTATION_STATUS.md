@@ -1,3 +1,16 @@
+> **Parallel engineering checkpoint — 28 December 2026 (PRs #484–#486 merged; #487 in progress):**
+>
+> - **PR #484 merged** as `990bdd79629e8b362548df90b4ca70b6f7cba567` after exact-head Vite CI, Browser E2E, PostgreSQL control-plane migration tests and CodeQL passed. Developer Platform durable quota decisions now validate strict own-data records and internally consistent usage, remaining, limit and window metadata.
+> - **PR #485 merged** as `26eb91f15989d0df24a48175a2d46c40a2e53b86` after all four exact-head workflows passed. Telegram account-linking challenge store responses now reject unsafe/accessor-backed records and invalid decision/reason values.
+> - **PR #486 merged** as `d5c88aeabe0c0b56bc212dc8412a8bda71c50b78` after Vite CI, Browser E2E and CodeQL passed. Notice Board lifecycle worker shutdown now interrupts an idle polling delay immediately while still waiting for an active batch before closing the runtime.
+> - **PR #487 open** at corrected head `56d71e39eb02fc5136fbe836fd2b41fb3dc3bac9`. It validates durable Developer API-key repository results before authorization, rotation and public projection; accessor-backed result regressions are included. Its first CI attempt failed on a source syntax error; that source was repaired and the corrected head requires a fresh complete CI run. Do not treat the failed earlier run as evidence for the corrected head.
+> - **Global OQ acceptance remains 24 modules In Progress / 0 Verified Built.** These are focused hardening increments, not full module certifications.
+> - **Outstanding cross-ecosystem acceptance remains:** real MongoDB replica-set durability/restart evidence; MAC/MAD production secret resolution, scheduled Vercel sync and drift/health operations; Notice Board delivery outbox, provider retries, moderation and full UI; Developer Platform public request middleware, trusted entitlement wiring, portal/SDKs and usage analytics; WooCommerce provider credential validation, sync/reconciliation and retry/dead-letter lifecycle; Telegram bot registration, supervised delivery and authenticated command/account-link flows; complete trading sell/close/fill/position/cash/exposure/ledger reconciliation; licensed market-data ingestion and reproducible out-of-sample AI/backtesting evidence; authenticated production deployment at `https://odeiquant.vercel.app`; and PQC/Solana implementation/interoperability verification.
+>
+> Engineering continues in parallel, dependency-aware workstreams. Exact-head checks and real integration evidence remain required before acceptance. Live-money execution remains gated; no profitability claim is made.
+>
+> ---
+>
 > **Current parallel engineering checkpoint — 27 December 2026 (PRs #474–#482):**
 >
 > - **PR #474 merged** as `9de03866cf60f5808850f8c97ec99067c5e1b19e`. It adds the opt-in MongoDB replica-set harness for concurrent account reservations, idempotent replay and expiry recovery. All four exact-head workflows passed. A real replica-set run remains unverified because `MONGODB_REPLICA_SET_TEST_URI` is not configured.
