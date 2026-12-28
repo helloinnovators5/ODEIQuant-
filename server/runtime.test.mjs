@@ -106,6 +106,7 @@ describe("server runtime wiring", () => {
     expect(runtime.billingStore).toBeDefined();
     expect(runtime.noticeBoardStore).toBeDefined();
     expect(runtime.processNoticeBoardLifecycleOnce).toBeTypeOf("function");
+    expect(runtime.evaluateWalkForwardBacktest).toBeTypeOf("function");
     expect(runtime.processVercelEnvironmentSyncRequest).toBeNull();
     expect(runtime.postSettledSettlementToLedger).toBeNull();
     expect(runtime.reconcileSettledLedgerPostings).toBeNull();

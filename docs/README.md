@@ -13,6 +13,7 @@ This folder contains the source blueprint, requirement baselines and engineering
 - [Quant research capability implementation register](QUANT_RESEARCH_CAPABILITY_IMPLEMENTATION.md) — complete 13-group capability matrix, OQ mapping, acceptance contract, factor/forecast diagnostics and remaining production integrations.
 - [Regime-aware autonomous trading controls](OQ_REGIME_AWARE_AUTONOMOUS_TRADING.md) — four-state regime routing, emergency risk policy, walk-forward and paper-trading acceptance gates.
 - [Paper trading and live-release qualification](OQ14_PAPER_RELEASE_QUALIFICATION.md) — five-year walk-forward, buy-and-hold, 30-day paper and Telegram alert evidence gates; never enables live execution.
+- [OQ-13 five-year walk-forward validation](OQ13_WALK_FORWARD_VALIDATION.md) — rolling out-of-sample folds, net-of-cost buy-and-hold comparison, causal-signal attestation and 15% drawdown review gate.
 - [Advanced native strategy templates](OQ_ADVANCED_STRATEGY_TEMPLATES.md) — market making, grid/DCA and momentum rotation intent engines with strict bounds.
 - [OQ-09 Nightly research review](OQ09_NIGHTLY_RESEARCH_REVIEW.md) — at most three reproducible backtest improvements, MFA and two-approval pull-request workflow; no auto-deploy.
 - [OQ-09 Multi-model research council](OQ09_MULTI_MODEL_RESEARCH_COUNCIL.md) — provider-neutral advisory council, supported model identifiers and citation/review boundaries.

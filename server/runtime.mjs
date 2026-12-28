@@ -21,6 +21,7 @@ import { createAdminSessionRequestSecurity } from "./adapters/admin-session-requ
 import { createPostgresTenantWorkspaceResolver } from "./adapters/postgres-tenant-workspaces.mjs";
 import { attachCoreRequestContext } from "./modules/core-context.mjs";
 import { createMongoRuntime } from "./adapters/mongodb-runtime.mjs";
+import { evaluateWalkForwardBacktest } from "./modules/walk-forward-backtesting.mjs";
 import { createWebhookIngress } from "./modules/webhook-ingress.mjs";
 import { createWebhookInboxWorker } from "./modules/webhook-inbox-worker.mjs";
 import { executePaperWorkflow } from "./modules/execution-workflow.mjs";
@@ -498,6 +499,7 @@ export function createServerRuntime({
             ...(limit === undefined ? {} : { limit }),
           })
       : null,
+    evaluateWalkForwardBacktest,
     processWebhookInboxOnce: mongoRuntimePromise
       ? async ({ workerId, leaseId, nowMs } = {}) => {
           const mongo = await mongoRuntimePromise;
