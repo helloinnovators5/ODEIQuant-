@@ -63,12 +63,30 @@ describe("PostgreSQL Vercel environment sync store", () => {
   it("polls only bounded candidate IDs for approved sync requests", async () => {
     const fake = fakePool(() => ({ rows: [{ id: requestId }] }));
     const store = createPostgresVercelEnvironmentSyncStore(fake.pool);
-    await expect(store.listApprovedSyncRequestIds({ limit: 10, nowMs })).resolves.toEqual([requestId]);
-    expect(fake.calls[0].values).toEqual(["admin:configuration:sync", nowMs, 10]);
+    await expect(
+      store.listApprovedSyncRequestIds({ limit: 10, nowMs, allowedProjectIds: ["prj_odei_preview"] }),
+    ).resolves.toEqual([requestId]);
+    expect(fake.calls[0].values).toEqual(["admin:configuration:sync", nowMs, 10, ["prj_odei_preview"]]);
     expect(fake.calls[0].sql).toContain("request.requester_id <> approval.approver_id");
     expect(fake.calls[0].sql).toContain("approval.expires_at >");
     expect(fake.calls[0].sql).toContain("reconciliation_required");
     expect(fake.calls[0].sql).toContain("approval.decision = 'approved'");
+  });
+
+  it("does not poll any project when the explicit allowlist is empty", async () => {
+    const fake = fakePool(() => ({ rows: [] }));
+    const store = createPostgresVercelEnvironmentSyncStore(fake.pool);
+    await expect(store.listApprovedSyncRequestIds({ nowMs })).resolves.toEqual([]);
+    expect(fake.calls).toHaveLength(0);
+  });
+
+  it("rejects malformed project allowlists before querying", async () => {
+    const fake = fakePool(() => ({ rows: [] }));
+    const store = createPostgresVercelEnvironmentSyncStore(fake.pool);
+    await expect(
+      store.listApprovedSyncRequestIds({ nowMs, allowedProjectIds: ["https://evil.example"] }),
+    ).rejects.toThrow(/allowlist/);
+    expect(fake.calls).toHaveLength(0);
   });
 
   it("rejects unsafe poll limits before querying", async () => {
