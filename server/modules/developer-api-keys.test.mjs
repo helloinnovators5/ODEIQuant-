@@ -416,6 +416,24 @@ describe("developer API key lifecycle", () => {
         retryAfterMs: -1,
       },
       {
+        allowed: false,
+        used: 10,
+        limit: 10,
+        remaining: 0,
+        windowStartMs: 120_000,
+        resetAtMs: 180_000,
+        retryAfterMs: 0,
+      },
+      {
+        allowed: true,
+        used: 1,
+        limit: 10,
+        remaining: 9,
+        windowStartMs: 120_000,
+        resetAtMs: 180_000,
+        retryAfterMs: 1,
+      },
+      {
         allowed: true,
         used: 1,
         limit: 10,
@@ -447,6 +465,7 @@ describe("developer API key lifecycle", () => {
           requiredScope: "orders:read",
           tenantId: "tenant-a",
           workspaceId: "workspace-a",
+          nowMs: 120_000,
         }),
       ).rejects.toThrow(
         /Durable quota repository returned an invalid decision|own data properties|unsupported/,
