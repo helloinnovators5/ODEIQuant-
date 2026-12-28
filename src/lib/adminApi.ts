@@ -324,7 +324,6 @@ export async function cancelChangeRequest(requestId: string, reason: string): Pr
   });
 }
 
-
 export interface NoticeFeedItem {
   id: string;
   title: string;
