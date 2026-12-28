@@ -90,6 +90,57 @@ describe("Telegram account-linking service", () => {
     expect(consumeChallenge).not.toHaveBeenCalled();
   });
 
+  it("rejects unsafe durable challenge decisions without invoking result getters", async () => {
+    let getterCalled = false;
+    const unsafeCreation = { created: true };
+    Object.defineProperty(unsafeCreation, "challengeId", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return "unexpected";
+      },
+    });
+    const creationService = createTelegramAccountLinkService({
+      store: {
+        createChallenge: async () => unsafeCreation,
+        consumeChallenge: vi.fn(),
+      },
+      clock: () => now,
+    });
+    await expect(
+      creationService.createChallenge({ tenantId, workspaceId, adminUserId }),
+    ).rejects.toThrow(/own data properties/);
+
+    const consumeService = createTelegramAccountLinkService({
+      store: {
+        createChallenge: vi.fn(),
+        consumeChallenge: async () => ({ linked: false, reason: "untrusted_reason" }),
+      },
+      clock: () => now,
+    });
+    await expect(
+      consumeService.consumeChallenge({
+        token: `odqlink_${"A".repeat(43)}`,
+        telegramUserId: "123456789",
+      }),
+    ).rejects.toThrow(/invalid reason/);
+
+    const unsupportedService = createTelegramAccountLinkService({
+      store: {
+        createChallenge: vi.fn(),
+        consumeChallenge: async () => ({ linked: true, injected: true }),
+      },
+      clock: () => now,
+    });
+    await expect(
+      unsupportedService.consumeChallenge({
+        token: `odqlink_${"A".repeat(43)}`,
+        telegramUserId: "123456789",
+      }),
+    ).rejects.toThrow(/supported own data properties/);
+    expect(getterCalled).toBe(false);
+  });
+
   it("fails closed when the injected clock is invalid", async () => {
     const service = createTelegramAccountLinkService({
       store: { createChallenge: vi.fn(), consumeChallenge: vi.fn() },
