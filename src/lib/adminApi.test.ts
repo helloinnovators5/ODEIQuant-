@@ -265,7 +265,6 @@ describe("administrative API validation boundaries", () => {
   });
 });
 
-
 describe("Notice Board authoring API", () => {
   it("validates notice content before making an authenticated request", () => {
     expect(() => createNotice({ title: " ", body: "A message" })).toThrow(/title/i);
