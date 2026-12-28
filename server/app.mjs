@@ -23,6 +23,7 @@ const JOINED_MODULES_PATH = "/v1/module-reports";
  * read: nothing is persisted and the result is a pure function of the query.
  */
 const WORKBENCH_PATH = "/v1/workbench";
+const DEVELOPER_WORKBENCH_PATH = "/v1/developer/workbench";
 const ADMIN_USER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PERMISSIONS_PATH = "/v1/admin/permissions";
 const CONFIGURATION_PATH = "/v1/admin/configuration/variables";
@@ -804,6 +805,143 @@ export function createAdminServer({
         return;
       }
       sendJson(response, 200, report, requestId, corsHeaders);
+      return;
+    }
+
+    if (pathname === DEVELOPER_WORKBENCH_PATH || pathname.startsWith(`${DEVELOPER_WORKBENCH_PATH}/`)) {
+      if (request.method !== "GET") {
+        sendJson(
+          response,
+          405,
+          { error: { code: "METHOD_NOT_ALLOWED", message: "Developer workbench is read-only." } },
+          requestId,
+          { ...corsHeaders, Allow: "GET" },
+        );
+        return;
+      }
+      if (typeof developerApiKeyService?.authorizeAndConsume !== "function") {
+        sendJson(
+          response,
+          503,
+          { error: { code: "API_UNAVAILABLE", message: "Developer API authorization is unavailable." } },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+      const authorizationHeader = request.headers.authorization;
+      const bearer =
+        typeof authorizationHeader === "string" ? /^Bearer ([^\s]+)$/i.exec(authorizationHeader) : null;
+      if (!bearer) {
+        sendJson(
+          response,
+          401,
+          { error: { code: "API_KEY_REQUIRED", message: "A valid Developer API bearer key is required." } },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+      let authorization;
+      try {
+        authorization = await developerApiKeyService.authorizeAndConsume({
+          token: bearer[1],
+          requiredScope: "workbench:read",
+        });
+      } catch {
+        sendJson(
+          response,
+          503,
+          {
+            error: { code: "API_AUTHORIZATION_UNAVAILABLE", message: "Developer API authorization failed." },
+          },
+          requestId,
+          corsHeaders,
+        );
+        return;
+      }
+      const quotaHeaders = authorization?.quota
+        ? {
+            "X-RateLimit-Limit": String(authorization.quota.limit),
+            "X-RateLimit-Remaining": String(authorization.quota.remaining),
+            "X-RateLimit-Reset": String(Math.ceil(authorization.quota.resetAtMs / 1000)),
+          }
+        : {};
+      if (!authorization?.allowed || !authorization.quota) {
+        const reason = authorization?.reason;
+        const status =
+          reason === "invalid_credential" || reason === "credential_expired"
+            ? 401
+            : reason === "quota_exceeded"
+              ? 429
+              : reason === "quota_policy_unavailable"
+                ? 503
+                : 403;
+        const headers = {
+          ...corsHeaders,
+          ...quotaHeaders,
+          ...(status === 429 && authorization?.quota?.retryAfterMs > 0
+            ? { "Retry-After": String(Math.ceil(authorization.quota.retryAfterMs / 1000)) }
+            : {}),
+        };
+        sendJson(
+          response,
+          status,
+          {
+            error: {
+              code:
+                status === 401
+                  ? "API_KEY_UNAUTHORIZED"
+                  : status === 429
+                    ? "API_QUOTA_EXCEEDED"
+                    : status === 503
+                      ? "API_QUOTA_UNAVAILABLE"
+                      : "API_SCOPE_FORBIDDEN",
+              message:
+                status === 429
+                  ? "The Developer API quota has been exceeded."
+                  : status === 503
+                    ? "Developer API quota policy is unavailable."
+                    : status === 401
+                      ? "The Developer API credential is invalid or expired."
+                      : "The Developer API key does not permit this operation.",
+            },
+          },
+          requestId,
+          headers,
+        );
+        return;
+      }
+      const moduleId = pathname.startsWith(`${DEVELOPER_WORKBENCH_PATH}/`)
+        ? pathname.slice(DEVELOPER_WORKBENCH_PATH.length + 1)
+        : "";
+      let payload;
+      try {
+        payload = await runWorkbench(moduleId, searchParams);
+      } catch (error) {
+        const known = error instanceof TypeError || error instanceof RangeError;
+        sendJson(
+          response,
+          known ? 400 : 500,
+          {
+            error: {
+              code: known ? "INVALID_INPUT" : "CALCULATION_FAILED",
+              message: known ? error.message : "The workbench calculation could not be completed.",
+            },
+          },
+          requestId,
+          { ...corsHeaders, ...quotaHeaders },
+        );
+        return;
+      }
+      if (!payload) {
+        sendJson(response, 404, { error: { code: "NOT_FOUND", message: "Resource not found." } }, requestId, {
+          ...corsHeaders,
+          ...quotaHeaders,
+        });
+        return;
+      }
+      sendJson(response, 200, payload, requestId, { ...corsHeaders, ...quotaHeaders });
       return;
     }
 

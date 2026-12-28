@@ -172,7 +172,7 @@ describe("developer API key lifecycle", () => {
     ).toBe(true);
   });
 
-  it("requires the key's exact tenant and workspace context", async () => {
+  it("uses credential-bound tenant/workspace scope when context is omitted and enforces supplied scope", async () => {
     const repository = createMemoryRepository();
     const service = createDeveloperApiKeyService({ repository, allowedScopes });
     const issued = await service.issue({
@@ -183,9 +183,20 @@ describe("developer API key lifecycle", () => {
       actorId: "admin-1",
     });
 
-    await expect(service.authorize({ token: issued.secret, requiredScope: "notices:read" })).resolves.toEqual(
-      { allowed: false, reason: "scope_context_required" },
-    );
+    await expect(
+      service.authorize({ token: issued.secret, requiredScope: "notices:read" }),
+    ).resolves.toMatchObject({
+      allowed: true,
+      tenantId: "tenant-a",
+      workspaceId: "workspace-a",
+    });
+    await expect(
+      service.authorize({
+        token: issued.secret,
+        requiredScope: "notices:read",
+        tenantId: "tenant-a",
+      }),
+    ).resolves.toEqual({ allowed: false, reason: "scope_context_required" });
     await expect(
       service.authorize({
         token: issued.secret,
@@ -311,8 +322,6 @@ describe("developer API key lifecycle", () => {
         token: issued.secret,
         requiredScope: "orders:read",
         environment: "sandbox",
-        tenantId: "tenant-a",
-        workspaceId: "workspace-a",
       }),
     ).resolves.toMatchObject({
       allowed: true,

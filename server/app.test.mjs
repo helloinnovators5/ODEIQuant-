@@ -64,6 +64,60 @@ describe("administrative HTTP foundation", () => {
     expect((await response.json()).error.code).toBe("METHOD_NOT_ALLOWED");
   });
 
+  it("serves Developer workbench calculations only after API-key authorization and quota consumption", async () => {
+    const authorizeAndConsume = vi.fn(async (input) => {
+      expect(input).toEqual({ token: "odq_sandbox_abc123def456.secret", requiredScope: "workbench:read" });
+      return {
+        allowed: true,
+        tenantId: "tenant-a",
+        workspaceId: "workspace-a",
+        environment: "sandbox",
+        quota: {
+          used: 1,
+          limit: 120,
+          remaining: 119,
+          windowStartMs: 1_800_000_000_000,
+          resetAtMs: 1_800_000_060_000,
+          retryAfterMs: 0,
+        },
+      };
+    });
+    await start({ developerApiKeyService: { authorizeAndConsume } });
+    const response = await fetch(`${baseUrl}/v1/developer/workbench/OQ-22?requiredScope=read%3Amarket`, {
+      headers: { Authorization: "Bearer odq_sandbox_abc123def456.secret" },
+    });
+    expect(response.status).toBe(200);
+    expect(response.headers.get("x-ratelimit-limit")).toBe("120");
+    expect(response.headers.get("x-ratelimit-remaining")).toBe("119");
+    expect((await response.json()).module).toBe("OQ-22");
+    expect(authorizeAndConsume).toHaveBeenCalledTimes(1);
+  });
+
+  it("fails closed for missing Developer API keys and returns retry metadata for quota exhaustion", async () => {
+    const authorizeAndConsume = vi.fn(async () => ({
+      allowed: false,
+      reason: "quota_exceeded",
+      quota: {
+        used: 120,
+        limit: 120,
+        remaining: 0,
+        windowStartMs: 1_800_000_000_000,
+        resetAtMs: 1_800_000_060_000,
+        retryAfterMs: 12_000,
+      },
+    }));
+    await start({ developerApiKeyService: { authorizeAndConsume } });
+    const missing = await fetch(`${baseUrl}/v1/developer/workbench/OQ-22`);
+    expect(missing.status).toBe(401);
+    expect(authorizeAndConsume).not.toHaveBeenCalled();
+    const limited = await fetch(`${baseUrl}/v1/developer/workbench/OQ-22`, {
+      headers: { Authorization: "Bearer odq_sandbox_abc123def456.secret" },
+    });
+    expect(limited.status).toBe(429);
+    expect(limited.headers.get("retry-after")).toBe("12");
+    expect((await limited.json()).error.code).toBe("API_QUOTA_EXCEEDED");
+  });
+
   it("lists Developer Platform API keys only inside the verified active workspace", async () => {
     const principal = {
       subject: "oidc|developer-admin",
