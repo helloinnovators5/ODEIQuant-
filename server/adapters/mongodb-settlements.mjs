@@ -6,6 +6,13 @@ import {
 } from "../modules/treasury.mjs";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const SETTLEMENT_TRANSITIONS = Object.freeze({
+  instructed: new Set(["confirmed", "failed", "cancelled"]),
+  confirmed: new Set(["settled", "failed"]),
+  settled: new Set(),
+  failed: new Set(["cancelled"]),
+  cancelled: new Set(),
+});
 const CURRENCY = /^[A-Z]{3,8}$/;
 const PROVIDER = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 
@@ -174,7 +181,8 @@ function validateStoredSettlement(record, scope) {
       typeof value.occurredAt !== "string" ||
       !Number.isFinite(Date.parse(value.occurredAt)) ||
       new Date(value.occurredAt).toISOString() !== value.occurredAt ||
-      !transitionEventIds.includes(value.eventId)
+      !transitionEventIds.includes(value.eventId) ||
+      !SETTLEMENT_TRANSITIONS[value.from]?.has(value.to)
     ) {
       throw new Error("Stored settlement transition event history is invalid.");
     }
@@ -242,6 +250,12 @@ function validateStoredSettlement(record, scope) {
     )
   ) {
     throw new Error("Stored settlement transition action history is invalid.");
+  }
+  const actionsByEventId = new Map(
+    normalizedActions.map((action) => [action.eventId, action.nextState]),
+  );
+  if (transitionEvents.some((event) => actionsByEventId.get(event.eventId) !== event.to)) {
+    throw new Error("Stored settlement transition event/action history is inconsistent.");
   }
   return Object.freeze(settlement);
 }
