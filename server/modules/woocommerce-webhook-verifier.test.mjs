@@ -42,6 +42,21 @@ describe("WooCommerce webhook verifier", () => {
     });
   });
 
+  it("deep-freezes verified payload data before exposing the trusted envelope", async () => {
+    const verifier = createWooCommerceWebhookVerifier({ secret });
+    const body = Buffer.from('{"id":42,"nested":{"items":[{"status":"paid"}]}}');
+    const result = await verifier.verifyRequest(request(body));
+    expect(result.verified).toBe(true);
+    expect(Object.isFrozen(result.payload)).toBe(true);
+    expect(Object.isFrozen(result.payload.data)).toBe(true);
+    expect(Object.isFrozen(result.payload.data.nested)).toBe(true);
+    expect(Object.isFrozen(result.payload.data.nested.items)).toBe(true);
+    expect(Object.isFrozen(result.payload.data.nested.items[0])).toBe(true);
+    expect(() => {
+      result.payload.data.nested.items[0].status = "tampered";
+    }).toThrow(TypeError);
+  });
+
   it("rejects modified bodies and malformed signatures", async () => {
     const verifier = createWooCommerceWebhookVerifier({ secret });
     const valid = request();
