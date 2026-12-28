@@ -5,6 +5,7 @@ import { NoticeBoard } from "./NoticeBoard";
 const { api } = vi.hoisted(() => ({
   api: {
     getNoticeFeed: vi.fn(),
+    getNoticeDrafts: vi.fn(),
     getNoticeNotifications: vi.fn(),
     markNoticeNotificationRead: vi.fn(),
     acknowledgeNotice: vi.fn(),
@@ -44,6 +45,7 @@ const notification = {
 describe("workspace Notice Board", () => {
   beforeEach(() => {
     api.getNoticeFeed.mockReset().mockResolvedValue({ items: [notice] });
+    api.getNoticeDrafts.mockReset().mockResolvedValue({ items: [] });
     api.getNoticeNotifications.mockReset().mockResolvedValue({ items: [notification] });
     api.markNoticeNotificationRead.mockReset().mockResolvedValue({
       item: { markedRead: true, notificationId: notification.id, readAt: "2026-12-28T09:00:00.000Z" },
@@ -95,6 +97,28 @@ describe("workspace Notice Board", () => {
     );
     await waitFor(() => expect(api.publishNotice).toHaveBeenCalledWith(notice.id));
     expect(await screen.findByRole("status")).toHaveTextContent("Notice published");
+  });
+
+  it("shows drafts and scheduled notices only to users with notice-management permission", async () => {
+    api.getNoticeDrafts.mockResolvedValueOnce({
+      items: [
+        {
+          id: "00000000-0000-4000-8000-000000000013",
+          title: "Next release",
+          summary: "Planned release notes.",
+          category: "release",
+          status: "scheduled",
+          publishAt: "2027-01-02T10:00:00.000Z",
+          expiresAt: null,
+          updatedAt: "2026-12-28T10:00:00.000Z",
+        },
+      ],
+    });
+    render(<NoticeBoard canManageNotices />);
+    expect(await screen.findByRole("heading", { name: "Drafts and scheduled notices" })).toBeInTheDocument();
+    expect(await screen.findByText("Next release")).toBeInTheDocument();
+    expect(screen.getByText("scheduled")).toBeInTheDocument();
+    expect(api.getNoticeDrafts).toHaveBeenCalledOnce();
   });
 
   it("does not expose authoring controls without the server management permission", async () => {
