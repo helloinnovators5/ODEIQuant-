@@ -686,7 +686,7 @@ describe("Module registry drill-down", () => {
  * labels leaves both the glyph and the accessible name of every destination intact.
  */
 describe("Collapsible sidebar", () => {
-  const labels = ["Overview", "Module registry", "Approvals", "Configuration", "Demo data"];
+  const labels = ["Overview", "Module registry", "Notice Board", "Approvals", "Configuration", "Demo data"];
   const collapseToggle = () => screen.getByRole("button", { name: "Collapse sidebar" });
   const expandToggle = () => screen.getByRole("button", { name: "Expand sidebar" });
   const sidebar = () => document.getElementById("app-sidebar");
