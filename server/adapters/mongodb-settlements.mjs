@@ -166,6 +166,7 @@ function validateStoredSettlement(record, scope) {
     "Stored settlement transition events",
     200,
   );
+  let previousTransitionState;
   for (const [index, event] of transitionEvents.entries()) {
     const value = plainDataObject(event, `Stored settlement transition event ${index}`);
     if (
@@ -178,14 +179,17 @@ function validateStoredSettlement(record, scope) {
       !UUID.test(value.eventId) ||
       !listSettlementStates().includes(value.from) ||
       !listSettlementStates().includes(value.to) ||
+      !SETTLEMENT_TRANSITIONS[value.from]?.has(value.to) ||
+      (index > 0 && value.from !== previousTransitionState) ||
+      value.from === value.to ||
       typeof value.occurredAt !== "string" ||
       !Number.isFinite(Date.parse(value.occurredAt)) ||
       new Date(value.occurredAt).toISOString() !== value.occurredAt ||
-      !transitionEventIds.includes(value.eventId) ||
-      !SETTLEMENT_TRANSITIONS[value.from]?.has(value.to)
+      !transitionEventIds.includes(value.eventId)
     ) {
       throw new Error("Stored settlement transition event history is invalid.");
     }
+    previousTransitionState = value.to;
   }
   const actions = plainDenseArray(
     record.transitionEventActions ?? [],
@@ -215,6 +219,7 @@ function validateStoredSettlement(record, scope) {
     settlement.requestedBy.trim().length === 0 ||
     record.version !== settlement.version ||
     record.state !== settlement.state ||
+    (transitionEvents.length > 0 && transitionEvents.at(-1).to !== settlement.state) ||
     !Number.isSafeInteger(settlement.version) ||
     settlement.version < 1 ||
     !listSettlementStates().includes(settlement.state) ||
@@ -251,8 +256,12 @@ function validateStoredSettlement(record, scope) {
   ) {
     throw new Error("Stored settlement transition action history is invalid.");
   }
-  const actionsByEventId = new Map(normalizedActions.map((action) => [action.eventId, action.nextState]));
-  if (transitionEvents.some((event) => actionsByEventId.get(event.eventId) !== event.to)) {
+  if (
+    normalizedActions.length !== transitionEventIds.length ||
+    transitionEvents.some(
+      (event) => normalizedActions.find((action) => action.eventId === event.eventId)?.nextState !== event.to,
+    )
+  ) {
     throw new Error("Stored settlement transition event/action history is inconsistent.");
   }
   return Object.freeze(settlement);
