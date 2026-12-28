@@ -247,6 +247,21 @@ describe("MongoDB durable settlement lifecycle", () => {
     await expect(secondStore.get(ids)).rejects.toThrow(/plain data object/);
   });
 
+  it("rejects ledger-posting markers on unsettled records", async () => {
+    const collection = fakeCollection();
+    const store = createMongoSettlementStore({ collection });
+    await store.create(instructed);
+    const key = [ids.tenantId, ids.workspaceId, ids.accountId, ids.settlementId].join("|");
+    const record = collection.records.get(key);
+    record.ledgerPosting = {
+      status: "posted",
+      entryId: "e".repeat(64),
+      postedAt: new Date("2026-12-21T11:00:00.000Z"),
+    };
+    collection.records.set(key, record);
+    await expect(store.get(ids)).rejects.toThrow(/scope or lifecycle invariants/);
+  });
+
   it("rejects malformed nested settlement reconciliation and transition event metadata", async () => {
     const collection = fakeCollection();
     const store = createMongoSettlementStore({ collection });
