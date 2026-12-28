@@ -103,7 +103,20 @@ describe("MongoDB simulated order aggregate", () => {
       store.transition({
         ...ids,
         expectedVersion: 1,
-        nextOrder: { ...order, status: "filled", version: 2 },
+        nextOrder: {
+          ...order,
+          status: "filled",
+          version: 2,
+          fillEvents: [
+            {
+              eventId: ids.eventId,
+              quantity: 2,
+              priceMinor: 125,
+              notionalMinor: 250,
+              feeMinor: 0,
+            },
+          ],
+        },
       }),
     ).rejects.toThrow("transition is not permitted");
   });
@@ -257,6 +270,48 @@ describe("MongoDB simulated order aggregate", () => {
         ],
       }),
     ).rejects.toThrow(/must equal quantity multiplied by price/);
+    await expect(
+      store.create({
+        ...order,
+        fillEvents: [
+          {
+            eventId: ids.eventId,
+            quantity: 1,
+            priceMinor: 2,
+            notionalMinor: 2,
+            feeMinor: 0,
+            providerSecret: "must-not-persist",
+          },
+        ],
+      }),
+    ).rejects.toThrow(/unsupported properties/);
+  });
+
+  it("rejects persisted order statuses inconsistent with cumulative fill quantity", async () => {
+    const store = createMongoSimulatedOrderStore({ collection: fakeCollection() });
+    const oneUnitFill = {
+      eventId: ids.eventId,
+      quantity: 1,
+      priceMinor: 125,
+      notionalMinor: 125,
+      feeMinor: 0,
+    };
+    await expect(store.create({ ...order, status: "filled", fillEvents: [oneUnitFill] })).rejects.toThrow(
+      /inconsistent with its requested quantity or status/,
+    );
+    await expect(store.create({ ...order, status: "partially_filled", fillEvents: [] })).rejects.toThrow(
+      /inconsistent with its requested quantity or status/,
+    );
+    await expect(
+      store.create({
+        ...order,
+        status: "partially_filled",
+        fillEvents: [oneUnitFill, { ...oneUnitFill, eventId: "00000000-0000-4000-8000-000000000005" }],
+      }),
+    ).rejects.toThrow(/inconsistent with its requested quantity or status/);
+    await expect(store.create({ ...order, quantity: "9007199254740992" })).rejects.toThrow(
+      /positive safe integer/,
+    );
   });
 
   it("records partial fills cumulatively and completes only at the requested quantity", async () => {

@@ -65,7 +65,7 @@ function denseDataArray(value, label, maximum = 1_000) {
   return values;
 }
 
-function validateOrder(order, { expectedVersion } = {}) {
+function validateOrder(order, { expectedVersion, validateFillState = true } = {}) {
   plainDataObject(order, "Order aggregate");
   const normalized = {
     ...order,
@@ -99,30 +99,58 @@ function validateOrder(order, { expectedVersion } = {}) {
   ) {
     throw new TypeError("Order aggregate status is invalid.");
   }
-  if (order.fillEvents !== undefined) {
-    const fillEvents = denseDataArray(order.fillEvents, "Order fillEvents");
-    const ids = new Set();
-    for (const fill of fillEvents) {
-      plainDataObject(fill, "Order fill event");
-      const fillId = uuid(fill.eventId, "fill eventId");
-      if (ids.has(fillId)) throw new TypeError("Order aggregate contains duplicate fill event IDs.");
-      ids.add(fillId);
-      if (
-        !Number.isSafeInteger(fill.quantity) ||
-        fill.quantity < 1 ||
-        !Number.isSafeInteger(fill.priceMinor) ||
-        fill.priceMinor < 1 ||
-        !Number.isSafeInteger(fill.notionalMinor) ||
-        fill.notionalMinor < 1 ||
-        (fill.feeMinor !== undefined && (!Number.isSafeInteger(fill.feeMinor) || fill.feeMinor < 0))
-      ) {
-        throw new RangeError("Fill quantities and minor-unit prices must be positive safe integers.");
-      }
-      const expectedNotionalMinor = fill.quantity * fill.priceMinor;
-      if (!Number.isSafeInteger(expectedNotionalMinor) || fill.notionalMinor !== expectedNotionalMinor) {
-        throw new RangeError("Fill notional must equal quantity multiplied by price in minor units.");
-      }
+  if (
+    typeof order.quantity !== "string" ||
+    !/^[1-9][0-9]*$/.test(order.quantity) ||
+    !Number.isSafeInteger(Number(order.quantity))
+  ) {
+    throw new RangeError("Order quantity must be a positive safe integer string.");
+  }
+  const fillEvents = denseDataArray(order.fillEvents ?? [], "Order fillEvents");
+  const ids = new Set();
+  let cumulativeFillQuantity = 0;
+  for (const fill of fillEvents) {
+    plainDataObject(fill, "Order fill event");
+    if (
+      Reflect.ownKeys(fill).some(
+        (key) => !["eventId", "quantity", "priceMinor", "notionalMinor", "feeMinor"].includes(key),
+      )
+    ) {
+      throw new TypeError("Order fill event contains unsupported properties.");
     }
+    const fillId = uuid(fill.eventId, "fill eventId");
+    if (ids.has(fillId)) throw new TypeError("Order aggregate contains duplicate fill event IDs.");
+    ids.add(fillId);
+    if (
+      !Number.isSafeInteger(fill.quantity) ||
+      fill.quantity < 1 ||
+      !Number.isSafeInteger(fill.priceMinor) ||
+      fill.priceMinor < 1 ||
+      !Number.isSafeInteger(fill.notionalMinor) ||
+      fill.notionalMinor < 1 ||
+      (fill.feeMinor !== undefined && (!Number.isSafeInteger(fill.feeMinor) || fill.feeMinor < 0))
+    ) {
+      throw new RangeError("Fill quantities and minor-unit prices must be positive safe integers.");
+    }
+    const expectedNotionalMinor = fill.quantity * fill.priceMinor;
+    if (!Number.isSafeInteger(expectedNotionalMinor) || fill.notionalMinor !== expectedNotionalMinor) {
+      throw new RangeError("Fill notional must equal quantity multiplied by price in minor units.");
+    }
+    cumulativeFillQuantity += fill.quantity;
+    if (!Number.isSafeInteger(cumulativeFillQuantity)) {
+      throw new RangeError("Cumulative order fill quantity exceeds the safe integer range.");
+    }
+  }
+  const requestedQuantity = Number(order.quantity);
+  if (
+    validateFillState &&
+    (cumulativeFillQuantity > requestedQuantity ||
+      (order.status === "filled" && cumulativeFillQuantity !== requestedQuantity) ||
+      (order.status === "partially_filled" &&
+        !(cumulativeFillQuantity > 0 && cumulativeFillQuantity < requestedQuantity)) ||
+      (!["partially_filled", "filled"].includes(order.status) && cumulativeFillQuantity !== 0))
+  ) {
+    throw new RangeError("Order fill quantity is inconsistent with its requested quantity or status.");
   }
   return JSON.parse(JSON.stringify(normalized));
 }
@@ -237,7 +265,10 @@ export function createMongoSimulatedOrderStore({ collection } = {}) {
       throw new RangeError("expectedVersion must be a positive safe integer.");
     }
     const transitionEventId = uuid(eventId, "eventId");
-    const normalized = validateOrder(nextOrder, { expectedVersion: expectedVersion + 1 });
+    const normalized = validateOrder(nextOrder, {
+      expectedVersion: expectedVersion + 1,
+      validateFillState: false,
+    });
     if (
       normalized.tenantId !== scope.tenantId ||
       normalized.workspaceId !== scope.workspaceId ||
@@ -258,6 +289,7 @@ export function createMongoSimulatedOrderStore({ collection } = {}) {
     if (!ORDER_TRANSITIONS[currentOrder.status]?.has(normalized.status)) {
       throw new Error("Durable simulation order transition is not permitted.");
     }
+    validateOrder(normalized, { expectedVersion: expectedVersion + 1 });
     for (const field of [
       "tenantId",
       "workspaceId",
