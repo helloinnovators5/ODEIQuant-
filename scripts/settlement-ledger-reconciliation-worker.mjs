@@ -127,9 +127,7 @@ while (!stopping) {
     const result = await runWithDistributedLease();
     if (result?.processedCount > 0) {
       process.stdout.write(
-        "Settlement ledger reconciliation batch: " + result.processedCount +
-          " processed; " + (result.counts.posted ?? 0) + " posted; " +
-          (result.counts.already_posted ?? 0) + " already posted.\n",
+        `Settlement ledger reconciliation batch: ${result.processedCount} processed; ${result.counts.posted ?? 0} posted; ${result.counts.already_posted ?? 0} already posted.\n`,
       );
     }
   } catch {
