@@ -24,6 +24,24 @@ function validUuid(value) {
   return typeof value === "string" && UUID.test(value);
 }
 
+function isPlainOwnDataRecord(value) {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    Object.getPrototypeOf(value) !== Object.prototype
+  ) {
+    return false;
+  }
+  for (const key of Reflect.ownKeys(value)) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, key);
+    if (typeof key !== "string" || !descriptor?.enumerable || !Object.hasOwn(descriptor, "value")) {
+      return false;
+    }
+  }
+  return true;
+}
+
 /**
  * Resolve an explicitly selected workspace from canonical MongoDB identity,
  * tenant, workspace and membership documents. The workspace ID is a selector;
@@ -66,7 +84,7 @@ export function createMongoTenantWorkspaceResolver({ adminUsers, memberships, te
     if (!subject || !validUuid(workspaceId)) return null;
     try {
       const admin = await adminUsers.findOne({ externalSubject: subject, active: true });
-      if (!admin || !validUuid(admin.id)) return null;
+      if (!isPlainOwnDataRecord(admin) || !validUuid(admin.id)) return null;
       const membershipRows = await memberships
         .find({ adminUserId: admin.id, workspaceId: workspaceId.toLowerCase(), state: "active" })
         .limit(2)
@@ -74,6 +92,8 @@ export function createMongoTenantWorkspaceResolver({ adminUsers, memberships, te
       if (!Array.isArray(membershipRows) || membershipRows.length !== 1) return null;
       const membership = membershipRows[0];
       if (
+        !isPlainOwnDataRecord(membership) ||
+        membership.adminUserId !== admin.id ||
         !validUuid(membership.id) ||
         !validUuid(membership.tenantId) ||
         !validUuid(membership.workspaceId) ||
@@ -83,13 +103,17 @@ export function createMongoTenantWorkspaceResolver({ adminUsers, memberships, te
         return null;
       }
       const tenant = await tenants.findOne({ id: membership.tenantId, state: "active" });
-      if (!tenant || !validUuid(tenant.id)) return null;
+      if (!isPlainOwnDataRecord(tenant) || !validUuid(tenant.id)) return null;
       const workspace = await workspaces.findOne({
         id: membership.workspaceId,
         tenantId: tenant.id,
         state: "active",
       });
-      if (!workspace || workspace.tenantId !== tenant.id || workspace.id !== membership.workspaceId) {
+      if (
+        !isPlainOwnDataRecord(workspace) ||
+        workspace.tenantId !== tenant.id ||
+        workspace.id !== membership.workspaceId
+      ) {
         return null;
       }
       return Object.freeze({
