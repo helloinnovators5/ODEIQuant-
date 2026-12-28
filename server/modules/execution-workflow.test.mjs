@@ -85,6 +85,26 @@ function createOrderStore() {
       events.set(eventId, true);
       return { status: "updated", order: structuredClone(nextOrder) };
     }),
+    recordFill: vi.fn(async ({ orderId, expectedVersion, eventId, fill }) => {
+      const existing = records.get(orderId);
+      if (!existing) return { status: "not_found" };
+      const prior = (existing.fillEvents ?? []).find((item) => item.eventId === eventId);
+      if (prior) return { status: "replay", order: structuredClone(existing) };
+      if (existing.version !== expectedVersion) {
+        return { status: "version_conflict", order: structuredClone(existing) };
+      }
+      const nextOrder = {
+        ...existing,
+        status: fill.quantity === Number(existing.quantity) ? "filled" : "partially_filled",
+        version: expectedVersion + 1,
+        fillEvents: [...(existing.fillEvents ?? []), {
+          eventId, ...fill, notionalMinor: fill.quantity * fill.priceMinor,
+        }],
+      };
+      records.set(orderId, structuredClone(nextOrder));
+      events.set(eventId, true);
+      return { status: "recorded", order: structuredClone(nextOrder) };
+    }),
   };
 }
 
@@ -97,7 +117,7 @@ describe("OQ-11/OQ-14/OQ-15/OQ-16 cross-module paper execution workflow", () => 
     expect(first.outcome).toBe("paper_filled");
     expect(first.order).toMatchObject({ status: "filled", version: 5 });
     expect(orderStore.create).toHaveBeenCalledTimes(1);
-    expect(orderStore.transition).toHaveBeenCalledTimes(4);
+    expect(orderStore.transition).toHaveBeenCalledTimes(3);
     expect(orderStore.records.get(base.orderId)).toMatchObject({
       status: "filled",
       version: 5,
