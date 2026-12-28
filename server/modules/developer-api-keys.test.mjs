@@ -635,10 +635,9 @@ describe("developer API key lifecycle", () => {
     });
     repository.listForWorkspace = async () => [unsafeRecord];
 
-    await expect(
-      service.list({ tenantId: "tenant-a", workspaceId: "workspace-a" }),
-    ).rejects.toThrow(/own data properties/);
+    await expect(service.list({ tenantId: "tenant-a", workspaceId: "workspace-a" })).rejects.toThrow(
+      /own data properties/,
+    );
     expect(getterCalled).toBe(false);
   });
-
 });
