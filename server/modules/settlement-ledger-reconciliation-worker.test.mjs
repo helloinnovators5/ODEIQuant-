@@ -56,10 +56,7 @@ describe("settlement ledger reconciliation worker", () => {
   });
 
   it("clears the active guard after failure so a later poll can retry", async () => {
-    const reconcile = vi
-      .fn()
-      .mockRejectedValueOnce(new Error("ledger unavailable"))
-      .mockResolvedValue([]);
+    const reconcile = vi.fn().mockRejectedValueOnce(new Error("ledger unavailable")).mockResolvedValue([]);
     const worker = createSettlementLedgerReconciliationWorker(reconcile, { resolveAccounts });
     await expect(worker.runOnce(scope)).rejects.toThrow("ledger unavailable");
     await expect(worker.runOnce(scope)).resolves.toEqual({
@@ -89,9 +86,7 @@ describe("settlement ledger reconciliation worker", () => {
         return 10;
       },
     });
-    expect(() =>
-      createSettlementLedgerReconciliationWorker(vi.fn(), unsafeOptions),
-    ).toThrow(/accessor/);
+    expect(() => createSettlementLedgerReconciliationWorker(vi.fn(), unsafeOptions)).toThrow(/accessor/);
     expect(getterCalled).toBe(false);
   });
 
@@ -103,19 +98,17 @@ describe("settlement ledger reconciliation worker", () => {
       [{ status: "not_settled", settlementId, state: 42 }],
     ];
     for (const results of malformed) {
-      const worker = createSettlementLedgerReconciliationWorker(
-        vi.fn().mockResolvedValue(results),
-        { resolveAccounts },
-      );
+      const worker = createSettlementLedgerReconciliationWorker(vi.fn().mockResolvedValue(results), {
+        resolveAccounts,
+      });
       await expect(worker.runOnce(scope)).rejects.toThrow();
     }
 
     const sparse = [];
     sparse.length = 1;
-    const sparseWorker = createSettlementLedgerReconciliationWorker(
-      vi.fn().mockResolvedValue(sparse),
-      { resolveAccounts },
-    );
+    const sparseWorker = createSettlementLedgerReconciliationWorker(vi.fn().mockResolvedValue(sparse), {
+      resolveAccounts,
+    });
     await expect(sparseWorker.runOnce(scope)).rejects.toThrow(/dense|sparse/);
 
     const accessorResult = {};
