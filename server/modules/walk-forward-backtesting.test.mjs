@@ -56,7 +56,7 @@ describe("five-year walk-forward backtest promotion gate", () => {
       eligibleForReview: true,
       status: "eligible_for_review",
     });
-    expect(result.foldCount).toBeGreaterThanOrEqual(2);
+    expect(result.foldCount).toBe(2);
     expect(result.strategyOutOfSampleReturn).toBeGreaterThan(result.buyAndHoldOutOfSampleReturn);
     expect(result.folds.every((fold) => fold.testStart >= fold.trainingEnd)).toBe(true);
     expect(result.folds.every((fold) => fold.strategyCosts > 0)).toBe(true);
