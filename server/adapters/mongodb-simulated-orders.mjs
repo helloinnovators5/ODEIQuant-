@@ -65,7 +65,7 @@ function denseDataArray(value, label, maximum = 1_000) {
   return values;
 }
 
-function validateOrder(order, { expectedVersion } = {}) {
+function validateOrder(order, { expectedVersion, validateFillState = true } = {}) {
   plainDataObject(order, "Order aggregate");
   const normalized = {
     ...order,
@@ -143,11 +143,12 @@ function validateOrder(order, { expectedVersion } = {}) {
   }
   const requestedQuantity = Number(order.quantity);
   if (
-    cumulativeFillQuantity > requestedQuantity ||
-    (order.status === "filled" && cumulativeFillQuantity !== requestedQuantity) ||
-    (order.status === "partially_filled" &&
-      !(cumulativeFillQuantity > 0 && cumulativeFillQuantity < requestedQuantity)) ||
-    (!["partially_filled", "filled"].includes(order.status) && cumulativeFillQuantity !== 0)
+    validateFillState &&
+    (cumulativeFillQuantity > requestedQuantity ||
+      (order.status === "filled" && cumulativeFillQuantity !== requestedQuantity) ||
+      (order.status === "partially_filled" &&
+        !(cumulativeFillQuantity > 0 && cumulativeFillQuantity < requestedQuantity)) ||
+      (!["partially_filled", "filled"].includes(order.status) && cumulativeFillQuantity !== 0))
   ) {
     throw new RangeError("Order fill quantity is inconsistent with its requested quantity or status.");
   }
@@ -264,7 +265,10 @@ export function createMongoSimulatedOrderStore({ collection } = {}) {
       throw new RangeError("expectedVersion must be a positive safe integer.");
     }
     const transitionEventId = uuid(eventId, "eventId");
-    const normalized = validateOrder(nextOrder, { expectedVersion: expectedVersion + 1 });
+    const normalized = validateOrder(nextOrder, {
+      expectedVersion: expectedVersion + 1,
+      validateFillState: false,
+    });
     if (
       normalized.tenantId !== scope.tenantId ||
       normalized.workspaceId !== scope.workspaceId ||
@@ -285,6 +289,7 @@ export function createMongoSimulatedOrderStore({ collection } = {}) {
     if (!ORDER_TRANSITIONS[currentOrder.status]?.has(normalized.status)) {
       throw new Error("Durable simulation order transition is not permitted.");
     }
+    validateOrder(normalized, { expectedVersion: expectedVersion + 1 });
     for (const field of [
       "tenantId",
       "workspaceId",
