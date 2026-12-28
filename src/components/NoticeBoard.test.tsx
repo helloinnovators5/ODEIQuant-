@@ -103,6 +103,15 @@ describe("workspace Notice Board", () => {
     expect(screen.queryByRole("heading", { name: "Create a workspace notice" })).not.toBeInTheDocument();
   });
 
+  it("does not claim publication when the server declines the publish transition", async () => {
+    api.publishNotice.mockResolvedValueOnce({ item: { published: false } });
+    render(<NoticeBoard canManageNotices />);
+    fireEvent.change(await screen.findByLabelText("Title"), { target: { value: "Release update" } });
+    fireEvent.change(screen.getByLabelText("Message"), { target: { value: "A new release is available." } });
+    fireEvent.click(screen.getByRole("button", { name: "Create and publish" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("publication was not confirmed");
+  });
+
   it("does not claim publication when the publish operation fails after draft creation", async () => {
     api.publishNotice.mockRejectedValueOnce(new Error("denied"));
     render(<NoticeBoard canManageNotices />);
