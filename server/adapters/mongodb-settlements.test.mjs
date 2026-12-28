@@ -277,7 +277,7 @@ describe("MongoDB durable settlement lifecycle", () => {
     const record = collection.records.get(key);
     record.settlement.reconciliation = {
       ...record.settlement.reconciliation,
-      reconciled: true,
+      reconciled: false,
     };
     collection.records.set(key, record);
     await expect(store.get(ids)).rejects.toThrow(/reconciliation evidence is invalid/);
