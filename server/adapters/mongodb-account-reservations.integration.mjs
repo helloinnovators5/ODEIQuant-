@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { after, test } from "node:test";
 import { MongoClient } from "mongodb";
 import { createMongoAccountReservationStore } from "./mongodb-account-reservations.mjs";
+import { createMongoWorkerLeaseStore } from "./mongodb-worker-leases.mjs";
 
 const uri = process.env.MONGODB_REPLICA_SET_TEST_URI;
 const databaseName = `odei_replica_test_${randomUUID().replaceAll("-", "").slice(0, 20)}`;
@@ -121,4 +122,52 @@ test("replica-set account reservations serialize concurrent capacity claims and 
   assert.equal(accountAfterRecovery.reservedOpenPositions, 0);
   assert.equal(accountAfterRecovery.version, 2);
   assert.equal(await reservations.countDocuments({ ...scope, status: "expired" }), 1);
+});
+
+
+test("replica-set worker leases serialize owners, renew and reject stale fencing tokens", {
+  skip: !uri,
+}, async () => {
+  if (!client) {
+    client = new MongoClient(uri, {
+      serverSelectionTimeoutMS: 5_000,
+      connectTimeoutMS: 5_000,
+      maxPoolSize: 10,
+      retryWrites: true,
+    });
+    await client.connect();
+    database = client.db(databaseName);
+    await database.command({ ping: 1 });
+  }
+  const store = createMongoWorkerLeaseStore({
+    collection: database.collection("worker_leases"),
+    defaultLeaseMs: 1_000,
+  });
+  await store.ensureIndexes();
+  const leaseKey = "settlement-ledger:integration-tenant:integration-workspace";
+  const [first, competing] = await Promise.all([
+    store.acquire({ leaseKey, ownerId: "worker-a", nowMs: 10_000 }),
+    store.acquire({ leaseKey, ownerId: "worker-b", nowMs: 10_000 }),
+  ]);
+  assert.equal([first, competing].filter((result) => result.status === "acquired").length, 1);
+  assert.equal([first, competing].filter((result) => result.status === "busy").length, 1);
+  const winner = first.status === "acquired" ? first : competing;
+  const winnerOwner = winner.lease.ownerId;
+  const renewal = await store.renew({ lease: winner.lease, nowMs: 10_100 });
+  assert.equal(renewal.status, "renewed");
+  assert.equal(renewal.lease.fence, winner.lease.fence);
+  assert.equal((await store.release({ lease: renewal.lease, nowMs: 10_200 })).status, "released");
+
+  const nextOwner = winnerOwner === "worker-a" ? "worker-b" : "worker-a";
+  const successor = await store.acquire({ leaseKey, ownerId: nextOwner, nowMs: 10_201 });
+  assert.equal(successor.status, "acquired");
+  assert.equal(successor.lease.fence, winner.lease.fence + 1);
+  assert.equal((await store.renew({ lease: winner.lease, nowMs: 10_202 })).status, "lease_lost");
+  assert.equal((await store.release({ lease: winner.lease, nowMs: 10_203 })).status, "lease_lost");
+
+  const expiryKey = leaseKey + ":expiry";
+  const expiring = await store.acquire({ leaseKey: expiryKey, ownerId: "worker-expired", nowMs: 20_000 });
+  const takeover = await store.acquire({ leaseKey: expiryKey, ownerId: "worker-successor", nowMs: 21_001 });
+  assert.equal(takeover.status, "acquired");
+  assert.equal(takeover.lease.fence, expiring.lease.fence + 1);
 });
