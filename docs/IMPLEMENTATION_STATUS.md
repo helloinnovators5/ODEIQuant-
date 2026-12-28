@@ -1,3 +1,14 @@
+> **MongoDB-native replica-set CI checkpoint — 28 December 2026:**
+>
+> - **PR #574 merged** as `c13b26d6a14c0436391259ac10a5c2b9f707d70b`: adds automated MongoDB 7 replica-set integration CI. Exact-head Vite CI, Browser E2E, CodeQL and the dedicated real-driver MongoDB replica-set test passed. The test provisions an ephemeral replica-set primary and verifies concurrent account-capacity reservations, transaction serialization, idempotent replay and expiry recovery. It does not establish multi-node failover, backup/restore or production operations readiness.
+> - **PR #568 merged** as `9d7e0579a037f04cfa69d44c159787df2c501b15`: MongoDB simulated-order aggregate fill quantity and status invariants; all exact-head checks passed.
+> - **PR #573 merged** as `5c8a24c0b80df98ef9d3479f39b28f48c0234594`: MongoDB RBAC persisted-record validation; all exact-head checks passed.
+> - **PR #571 remains open** for MongoDB settlement nested-record, reconciliation, ledger-posting and transition-history hardening. Its earlier head passed Vite CI, Browser E2E, PostgreSQL migration tests, CodeQL and MongoDB replica-set integration; newer hardening changes and rebasing onto current main still require fresh exact-head checks.
+> - **Architecture boundary:** MongoDB is the native datastore platform-wide. PostgreSQL control-plane services remain transitional. No dual-write or production runtime cutover is implied. Canonical migration/reconciliation, multi-node operational acceptance, backup/restore, monitoring and runtime wiring remain gates.
+> - **Global OQ acceptance remains 24 modules In Progress / 0 Verified Built.** Targeted adapter merges do not certify complete modules. Authenticated production deployment at `https://odeiquant.vercel.app`, production live execution and profitable autonomous trading remain unverified/gated.
+>
+> ---
+>
 > **MongoDB-native engineering checkpoint — 28 December 2026:**
 >
 > - **PR #568 merged** as `9d7e0579a037f04cfa69d44c159787df2c501b15`: MongoDB simulated-order aggregate validation now requires a positive safe-integer requested quantity, allowed fill-event fields, cumulative fill bounds and exact agreement between recorded fills and `partially_filled`/`filled` state. Exact-head Vite CI, Browser E2E, PostgreSQL migration tests and CodeQL passed.
