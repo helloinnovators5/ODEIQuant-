@@ -291,6 +291,82 @@ describe("administrative HTTP foundation", () => {
     expect(getFeed).toHaveBeenCalledOnce();
   });
 
+  it("lists Notice Board drafts only in the authenticated administrator's active workspace", async () => {
+    const principal = {
+      subject: "oidc|notice-admin",
+      adminUserId: "00000000-0000-4000-8000-000000000061",
+      tenantId: "00000000-0000-4000-8000-000000000062",
+      workspaceId: "00000000-0000-4000-8000-000000000063",
+    };
+    const context = createCoreRequestContext({
+      principal,
+      membership: {
+        membershipId: "00000000-0000-4000-8000-000000000064",
+        adminUserId: principal.adminUserId,
+        tenantId: principal.tenantId,
+        workspaceId: principal.workspaceId,
+        role: "workspace_admin",
+      },
+    });
+    const listDrafts = vi.fn(async (scope) => {
+      expect(scope).toEqual({
+        tenantId: principal.tenantId,
+        workspaceId: principal.workspaceId,
+        actorId: principal.adminUserId,
+        limit: 25,
+      });
+      return [{ id: "draft-1", title: "Draft notice", status: "draft" }];
+    });
+    await start({
+      authenticate: async (request) => {
+        request.coreContext = context;
+        return principal;
+      },
+      authorize: async (_principal, permission) => permission === "admin:notice:manage",
+      noticeBoardStore: { listDrafts },
+    });
+
+    const response = await fetch(`${baseUrl}/v1/admin/notices/drafts?limit=25`);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      items: [{ id: "draft-1", title: "Draft notice", status: "draft" }],
+    });
+    expect(listDrafts).toHaveBeenCalledOnce();
+  });
+
+  it("rejects invalid Notice Board draft limits before querying storage", async () => {
+    const principal = {
+      subject: "oidc|notice-admin",
+      adminUserId: "00000000-0000-4000-8000-000000000061",
+      tenantId: "00000000-0000-4000-8000-000000000062",
+      workspaceId: "00000000-0000-4000-8000-000000000063",
+    };
+    const context = createCoreRequestContext({
+      principal,
+      membership: {
+        membershipId: "00000000-0000-4000-8000-000000000064",
+        adminUserId: principal.adminUserId,
+        tenantId: principal.tenantId,
+        workspaceId: principal.workspaceId,
+        role: "workspace_admin",
+      },
+    });
+    const listDrafts = vi.fn();
+    await start({
+      authenticate: async (request) => {
+        request.coreContext = context;
+        return principal;
+      },
+      authorize: async (_principal, permission) => permission === "admin:notice:manage",
+      noticeBoardStore: { listDrafts },
+    });
+
+    const response = await fetch(`${baseUrl}/v1/admin/notices/drafts?limit=101`);
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ error: { code: "INVALID_LIMIT" } });
+    expect(listDrafts).not.toHaveBeenCalled();
+  });
+
   it("serves Notice Board notification inboxes only for the verified active workspace", async () => {
     const principal = {
       subject: "oidc|notice-admin",
