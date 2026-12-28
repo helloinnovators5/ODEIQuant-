@@ -581,10 +581,11 @@ describe("Mobile bottom navigation", () => {
     render(<App />);
 
     const items = bottomNav().getAllByRole("button");
-    expect(items).toHaveLength(5);
+    expect(items).toHaveLength(6);
     expect(items.map((item) => item.textContent)).toEqual([
       "◫Overview",
       "▦Modules",
+      "▤Notices",
       "✓Approvals",
       "⚙Config",
       "◇Demo",
