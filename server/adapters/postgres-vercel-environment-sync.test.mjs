@@ -26,6 +26,7 @@ const approvalRow = {
   payload,
   state: "approved",
   scope: "admin:configuration:sync",
+  decision: "approved",
   decided_at: new Date(nowMs - 60_000),
   expires_at: new Date(nowMs + 15 * 60_000),
   execution_state: null,
@@ -67,6 +68,7 @@ describe("PostgreSQL Vercel environment sync store", () => {
     expect(fake.calls[0].sql).toContain("request.requester_id <> approval.approver_id");
     expect(fake.calls[0].sql).toContain("approval.expires_at >");
     expect(fake.calls[0].sql).toContain("reconciliation_required");
+    expect(fake.calls[0].sql).toContain("approval.decision = 'approved'");
   });
 
   it("rejects unsafe poll limits before querying", async () => {
@@ -153,6 +155,20 @@ describe("PostgreSQL Vercel environment sync store", () => {
             },
           ]
         : [],
+    }));
+    const store = createPostgresVercelEnvironmentSyncStore(fake.pool);
+    const claim = await store.claimApprovedSyncRequest({
+      requestId,
+      workerId: "odei-worker-01",
+      nowMs,
+    });
+    expect(claim).toEqual({ status: "not_claimed" });
+    expect(fake.calls.some((call) => call.sql.includes("UPDATE control_plane.change_requests"))).toBe(false);
+  });
+
+  it("does not claim a request whose latest approval decision is rejected", async () => {
+    const fake = fakePool((sql) => ({
+      rows: sql.includes("SELECT request.id") ? [{ ...approvalRow, decision: "rejected" }] : [],
     }));
     const store = createPostgresVercelEnvironmentSyncStore(fake.pool);
     const claim = await store.claimApprovedSyncRequest({
