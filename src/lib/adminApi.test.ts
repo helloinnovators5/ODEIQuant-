@@ -8,6 +8,8 @@ vi.mock("./api", () => ({
 import {
   getAdminModules,
   getAdminPermissions,
+  createNotice,
+  publishNotice,
   getAdminWorkspaces,
   getPlatformHealth,
   getEnvironmentVariableMetadata,
@@ -259,6 +261,57 @@ describe("administrative API validation boundaries", () => {
         "demo-remove-operation-789",
       ),
     ).toThrow(/exact confirmation/i);
+    expect(mockedApiRequest).not.toHaveBeenCalled();
+  });
+});
+
+describe("Notice Board authoring API", () => {
+  it("validates notice content before making an authenticated request", () => {
+    expect(() => createNotice({ title: " ", body: "A message" })).toThrow(/title/i);
+    expect(() => createNotice({ title: "A title", body: "" })).toThrow(/body/i);
+    expect(() =>
+      createNotice({
+        title: "A title",
+        body: "A message",
+        publishAt: "2026-12-29T00:00:00.000Z",
+        expiresAt: "2026-12-28T00:00:00.000Z",
+      }),
+    ).toThrow(/expiry/i);
+    expect(mockedApiRequest).not.toHaveBeenCalled();
+  });
+
+  it("creates and publishes notices through the scoped admin endpoints", () => {
+    createNotice({
+      title: "Maintenance",
+      body: "The workspace will be read-only.",
+      category: "operations",
+      pinned: true,
+      requiresAcknowledgement: true,
+    });
+    expect(mockedApiRequest).toHaveBeenNthCalledWith(
+      1,
+      "/v1/admin/notices",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({
+          title: "Maintenance",
+          body: "The workspace will be read-only.",
+          category: "operations",
+          pinned: true,
+          requiresAcknowledgement: true,
+        }),
+      }),
+    );
+    publishNotice("00000000-0000-4000-8000-000000000011");
+    expect(mockedApiRequest).toHaveBeenNthCalledWith(
+      2,
+      "/v1/admin/notices/00000000-0000-4000-8000-000000000011/publish",
+      expect.objectContaining({ method: "POST" }),
+    );
+  });
+
+  it("rejects malformed notice identifiers before publication", () => {
+    expect(() => publishNotice("../not-a-uuid")).toThrow(/identifier/i);
     expect(mockedApiRequest).not.toHaveBeenCalled();
   });
 });
