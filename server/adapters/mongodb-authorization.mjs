@@ -21,6 +21,53 @@ function readBoundedRows(rows, label, maximum) {
   return rows;
 }
 
+function readOwnDataRecord(value, label, allowedKeys) {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    Object.getPrototypeOf(value) !== Object.prototype
+  ) {
+    throw new TypeError(`MongoDB ${label} document is invalid.`);
+  }
+  const descriptors = Object.getOwnPropertyDescriptors(value);
+  for (const key of Reflect.ownKeys(descriptors)) {
+    const descriptor = descriptors[key];
+    if (
+      typeof key !== "string" ||
+      !allowedKeys.has(key) ||
+      !descriptor.enumerable ||
+      !Object.hasOwn(descriptor, "value")
+    ) {
+      throw new TypeError(`MongoDB ${label} document contains unsupported or accessor-backed properties.`);
+    }
+  }
+  return Object.fromEntries(
+    Object.entries(descriptors).map(([key, descriptor]) => [key, descriptor.value]),
+  );
+}
+
+function readBoundedDataRows(rows, label, maximum, allowedKeys) {
+  if (!Array.isArray(rows) || rows.length > maximum) {
+    throw new TypeError(`MongoDB ${label} result is invalid.`);
+  }
+  const descriptors = Object.getOwnPropertyDescriptors(rows);
+  if (
+    Reflect.ownKeys(descriptors).length !== rows.length + 1 ||
+    Reflect.ownKeys(descriptors).some(
+      (key) =>
+        key !== "length" &&
+        (typeof key !== "string" ||
+          !/^(0|[1-9]\\d*)$/.test(key) ||
+          Number(key) >= rows.length ||
+          !Object.hasOwn(descriptors[key], "value")),
+    )
+  ) {
+    throw new TypeError(`MongoDB ${label} result contains sparse or accessor-backed entries.`);
+  }
+  return rows.map((row) => readOwnDataRecord(row, label, allowedKeys));
+}
+
 /**
  * MongoDB-native RBAC resolver equivalent to the transitional PostgreSQL
  * authorizer. It derives permissions only from a verified external subject
@@ -59,39 +106,64 @@ export function createMongoAuthorizer({ adminUsers, roleAssignments, rolePermiss
 
   async function resolvePermissionKeys(subject) {
     const admin = await adminUsers.findOne({ externalSubject: subject, active: true });
-    if (!admin || typeof admin.id !== "string" || !UUID.test(admin.id)) return [];
-    const assignments = readBoundedRows(
-      await roleAssignments.find({ userId: admin.id }).limit(257).toArray(),
+    if (!admin) return [];
+    const trustedAdmin = readOwnDataRecord(
+      admin,
+      "active administrator",
+      new Set(["id", "externalSubject", "active"]),
+    );
+    if (
+      typeof trustedAdmin.id !== "string" ||
+      !UUID.test(trustedAdmin.id) ||
+      trustedAdmin.externalSubject !== subject ||
+      trustedAdmin.active !== true
+    ) {
+      throw new TypeError("MongoDB active administrator identity is inconsistent.");
+    }
+    const assignments = readBoundedDataRows(
+      await roleAssignments.find({ userId: trustedAdmin.id }).limit(257).toArray(),
       "role assignment",
       256,
+      new Set(["userId", "roleId"]),
     );
-    const roleIds = [...new Set(assignments.map((item) => item?.roleId))];
+    if (assignments.some((item) => item.userId !== trustedAdmin.id)) {
+      throw new TypeError("MongoDB role assignment does not belong to the active administrator.");
+    }
+    const roleIds = [...new Set(assignments.map((item) => item.roleId))];
     if (roleIds.some((id) => typeof id !== "string" || !UUID.test(id))) {
       throw new TypeError("MongoDB role assignment contains an invalid role ID.");
     }
     if (roleIds.length === 0) return [];
-    const grants = readBoundedRows(
+    const grants = readBoundedDataRows(
       await rolePermissions
         .find({ roleId: { $in: roleIds } })
         .limit(2_049)
         .toArray(),
       "role permission",
       2_048,
+      new Set(["roleId", "permissionId"]),
     );
-    const permissionIds = [...new Set(grants.map((item) => item?.permissionId))];
+    if (grants.some((item) => !roleIds.includes(item.roleId))) {
+      throw new TypeError("MongoDB permission grant references an unassigned role.");
+    }
+    const permissionIds = [...new Set(grants.map((item) => item.permissionId))];
     if (permissionIds.some((id) => typeof id !== "string" || !UUID.test(id))) {
       throw new TypeError("MongoDB role permission contains an invalid permission ID.");
     }
     if (permissionIds.length === 0) return [];
-    const catalog = readBoundedRows(
+    const catalog = readBoundedDataRows(
       await permissions
         .find({ id: { $in: permissionIds } })
         .limit(2_049)
         .toArray(),
       "permission catalog",
       2_048,
+      new Set(["id", "permissionKey"]),
     );
-    const keys = catalog.map((item) => item?.permissionKey);
+    if (catalog.some((item) => !permissionIds.includes(item.id))) {
+      throw new TypeError("MongoDB permission catalog returned an unrequested permission.");
+    }
+    const keys = catalog.map((item) => item.permissionKey);
     if (keys.some((key) => typeof key !== "string" || !PERMISSION_KEY.test(key))) {
       throw new TypeError("MongoDB permission catalog contains an invalid permission key.");
     }
