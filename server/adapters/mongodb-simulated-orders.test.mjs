@@ -103,7 +103,20 @@ describe("MongoDB simulated order aggregate", () => {
       store.transition({
         ...ids,
         expectedVersion: 1,
-        nextOrder: { ...order, status: "filled", version: 2 },
+        nextOrder: {
+          ...order,
+          status: "filled",
+          version: 2,
+          fillEvents: [
+            {
+              eventId: ids.eventId,
+              quantity: 2,
+              priceMinor: 125,
+              notionalMinor: 250,
+              feeMinor: 0,
+            },
+          ],
+        },
       }),
     ).rejects.toThrow("transition is not permitted");
   });
