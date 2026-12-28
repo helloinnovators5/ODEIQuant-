@@ -1,3 +1,14 @@
+> **Parallel engineering checkpoint — 28 December 2026 (latest main `724d9967db65c13c02d70d30783402e31bfb24e3`):**
+>
+> - **PR #589 merged** as `724d9967db65c13c02d70d30783402e31bfb24e3`: Vercel serverless API entrypoint now injects the official MongoDB `MongoClient` into `createServerRuntime`, matching the normal Node entrypoint. Exact-head Vite CI, Browser E2E and CodeQL passed; post-merge Vite CI and Browser E2E passed.
+> - **PR #590 open**: adds the supervised OQ-20 → OQ-19 settlement-ledger reconciliation process, strict one-tenant/one-workspace scope, operator-supplied currency-qualified debit/credit mapping, bounded polling and graceful shutdown. Exact-head Vite CI, PostgreSQL migration tests and MongoDB replica-set tests passed at `1120ecdc1161a6ca675b2ff074dfff68639eec7e`; Browser E2E and CodeQL remain in progress. This worker posts only already-settled records; it does not initiate payouts.
+> - **PR #591 open**: hardens OQ-23 billing domain inputs against accessors, inherited records, sparse invoice arrays and unsupported fields. Formatting issues detected by CI were corrected; exact-head checks are running at `26a8c8f95aa8272d80c264be7e4b1f2b2099d56a`.
+> - **PR #562 remains blocked for changes**: MongoDB 8/BSON 8 require Node.js >=22.24.0, while repository engines permit Node.js >=22.12.0 and Node 20. No dependency upgrade until runtime compatibility is reconciled.
+> - **Deployment remains unverified**: the connected Vercel team still has no linked ODEI Quant project; GitHub Login Connection is required before project creation. Intended URL remains `https://odeiquant.vercel.app`.
+> - **Global acceptance remains 24 OQ modules In Progress / 0 Verified Built.** These merges and PRs are targeted engineering increments, not full-module acceptance or proof of provider-backed operations, live execution or profitability.
+>
+> ---
+>
 > **Parallel engineering checkpoint — 28 December 2026 (continuation):**
 >
 > - **PR #539 merged** as `61d04bc51eafe95bd2b0961c1af93b30be549506`: global implementation-status reconciliation.
