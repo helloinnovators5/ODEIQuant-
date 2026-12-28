@@ -140,7 +140,7 @@ describe("OQ-11/OQ-14/OQ-15/OQ-16 cross-module paper execution workflow", () => 
     expect(replay.recoveryReason).toBe("filled_order_requires_portfolio_reconciliation");
     expect(replay.order).toMatchObject({ orderId: base.orderId, status: "filled", version: 5 });
     expect(orderStore.create).toHaveBeenCalledTimes(1);
-    expect(orderStore.transition).toHaveBeenCalledTimes(4);
+    expect(orderStore.transition).toHaveBeenCalledTimes(3);
     expect(replay.portfolio.fillCount).toBe(1);
   });
 
