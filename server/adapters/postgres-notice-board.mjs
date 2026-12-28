@@ -260,6 +260,42 @@ export function createPostgresNoticeBoardStore(pool) {
       }
     },
 
+    async listDrafts({ tenantId, workspaceId, actorId, limit = 50 } = {}) {
+      const actor = requiredUuid(actorId, "actorId");
+      const tenant = requiredScope(tenantId, "tenantId");
+      const workspace = requiredScope(workspaceId, "workspaceId");
+      if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
+        throw new RangeError("limit must be an integer from 1 to 100.");
+      }
+      let client;
+      let open = false;
+      try {
+        client = await pool.connect();
+        await client.query("BEGIN");
+        open = true;
+        await requireActiveAdmin(client, actor);
+        const result = await client.query(
+          `SELECT id, tenant_id, workspace_id, title, body, summary, category, audience,
+                  publish_at, expires_at, pinned, requires_acknowledgement, status,
+                  created_by, created_at, updated_at
+             FROM control_plane.notices
+            WHERE tenant_id = $1 AND workspace_id = $2
+              AND status IN ('draft', 'scheduled')
+            ORDER BY updated_at DESC, id DESC
+            LIMIT $3`,
+          [tenant, workspace, limit],
+        );
+        await client.query("COMMIT");
+        open = false;
+        return Object.freeze(result.rows.map(toNotice));
+      } catch {
+        await rollbackQuietly(client, open);
+        throw new Error("Notice drafts could not be loaded.");
+      } finally {
+        client?.release();
+      }
+    },
+
     async publish({ noticeId, tenantId, workspaceId, actorId } = {}) {
       const id = requiredUuid(noticeId, "noticeId");
       const actor = requiredUuid(actorId, "actorId");
