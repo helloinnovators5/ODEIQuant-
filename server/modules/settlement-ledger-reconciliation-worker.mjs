@@ -45,7 +45,7 @@ function validatedBatch(results, limit) {
       (key) =>
         key !== "length" &&
         (typeof key !== "string" ||
-          !/^(0|[1-9]\\d*)$/.test(key) ||
+          !/^(0|[1-9]\d*)$/.test(key) ||
           Number(key) >= results.length ||
           !Object.hasOwn(descriptors[key], "value")),
     )
@@ -62,7 +62,13 @@ function validatedBatch(results, limit) {
     const result = ownDataRecord(descriptor.value, "Settlement reconciliation result");
     const status = result.status;
     const expected = RESULT_KEYS[status];
-    if (!expected || expected.length !== Object.keys(result).length || expected.some((key) => !Object.hasOwn(result, key))) {
+    if (
+      typeof status !== "string" ||
+      !Object.hasOwn(RESULT_KEYS, status) ||
+      !expected ||
+      expected.length !== Object.keys(result).length ||
+      expected.some((key) => !Object.hasOwn(result, key))
+    ) {
       throw new TypeError("Settlement reconciliation worker returned an unsupported result shape.");
     }
     uuid(result.settlementId, "Reconciled settlementId");
@@ -71,7 +77,10 @@ function validatedBatch(results, limit) {
     }
     counts[status] = (counts[status] ?? 0) + 1;
   }
-  return Object.freeze({ processedCount: results.length, counts: Object.freeze({ ...counts }) });
+  return Object.freeze({
+    processedCount: results.length,
+    counts: Object.freeze({ ...counts }),
+  });
 }
 
 /**
@@ -80,7 +89,9 @@ function validatedBatch(results, limit) {
  * the responsibility of the host scheduler; this worker never invents scope.
  */
 export function createSettlementLedgerReconciliationWorker(reconcile, options = {}) {
-  if (typeof reconcile !== "function") throw new TypeError("reconcile must be a function.");
+  if (typeof reconcile !== "function") {
+    throw new TypeError("reconcile must be a function.");
+  }
   const config = ownDataRecord(options, "Settlement reconciliation worker options", [
     "resolveAccounts",
     "limit",
