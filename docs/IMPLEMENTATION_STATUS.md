@@ -1800,3 +1800,13 @@ This is still **partial OQ-15/OQ-18 capability**, not end-to-end account-wide ex
 - No broker calls, live-order activation or production execution permissions were changed by PR #547.
 - OQ execution workstreams remain **In Progress**, not Verified Built. Paper/simulation status does not establish profitable autonomous trading.
 - Authenticated production deployment at `https://odeiquant.vercel.app` remains unverified.
+
+## MongoDB-native control-plane migration — active work (28 December 2026)
+
+The binding architecture is `docs/architecture/MONGODB_NATIVE_DATASTORE.md`: MongoDB is the native datastore for the entire ecosystem, including MAC/MAD, authentication/session state, configuration metadata, approvals, audit, Notice Board, Developer Platform and operational trading data. PostgreSQL migrations and `postgres-*.mjs` adapters are transitional. No new PostgreSQL-only persistence work is accepted.
+
+- **PR #548 closed without merge** because it introduced new PostgreSQL-only Notice Board draft-edit persistence. The capability is being rebuilt against MongoDB.
+- **MongoDB Notice Board adapter groundwork is in progress**: transaction-backed create/list-drafts/update-draft/publish/archive operations, tenant/workspace filters, active-admin authorization callback, optimistic timestamp conflict detection, and append-only audit writes within the same MongoDB transaction. Unit tests cover the first adapter slice.
+- This adapter is **not yet wired into the production runtime**. The runtime still composes the Notice Board from PostgreSQL, and the canonical admin-user / tenant-membership / authorization collections must be migrated before the callback can be safely bound. Publication-time notification fan-out, member feed/inbox, acknowledgement analytics, lifecycle worker, MongoDB schema validators and real replica-set tests also remain.
+- The migration must not dual-write PostgreSQL and MongoDB. Data cutover requires an explicit, restartable migration with counts/checksums, tenant/workspace integrity checks, audit-chain preservation, rollback strategy and a single authoritative writer at each stage.
+- MongoDB acceptance remains gated on a configured replica set, transaction/index tests, backup/restore and failover evidence, tenant isolation, readiness and production monitoring. A mocked adapter test is not production acceptance evidence.
