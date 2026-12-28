@@ -172,4 +172,47 @@ describe("OQ-12 arbitrage engine", () => {
     });
     expect(incomplete.reasons).toContain("incomplete_cross_venue_timestamps");
   });
+
+  it("rejects accessor-backed options and venue legs without executing getters", () => {
+    let getterCalled = false;
+    const unsafeOptions = { ...base };
+    Object.defineProperty(unsafeOptions, "slippageBps", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        throw new Error("untrusted option getter executed");
+      },
+    });
+    expect(() => detectBasisOpportunity(unsafeOptions)).toThrow(/accessor/);
+    expect(getterCalled).toBe(false);
+
+    const unsafeLeg = { ...base.legs[0] };
+    Object.defineProperty(unsafeLeg, "priceMinor", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        throw new Error("untrusted leg getter executed");
+      },
+    });
+    expect(() => detectBasisOpportunity({ ...base, legs: [unsafeLeg, base.legs[1]] })).toThrow(/accessor/);
+    expect(getterCalled).toBe(false);
+  });
+
+  it("rejects inherited, symbol-bearing, sparse and extended arbitrage inputs", () => {
+    const inherited = Object.assign(Object.create({ maxLatencyMs: 50 }), {
+      legs: base.legs,
+      maxQuoteAgeMs: 500,
+      minDepthUnits: 100,
+      slippageBps: 2,
+    });
+    expect(() => detectBasisOpportunity(inherited)).toThrow(/plain data object/);
+
+    const symbolBearing = { ...base, [Symbol("unexpected")]: true };
+    expect(() => detectBasisOpportunity(symbolBearing)).toThrow(/unsupported field/);
+    expect(() => detectBasisOpportunity({ ...base, unreviewedOption: true })).toThrow(/unsupported field/);
+
+    const sparse = [base.legs[0], base.legs[1]];
+    delete sparse[1];
+    expect(() => detectBasisOpportunity({ ...base, legs: sparse })).toThrow(/dense array/);
+  });
 });
