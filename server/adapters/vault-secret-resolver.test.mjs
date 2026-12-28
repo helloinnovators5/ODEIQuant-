@@ -48,6 +48,9 @@ describe("server-only Vault KV v2 secret resolver", () => {
       /HTTPS/,
     );
     expect(() =>
+      createVaultSecretResolver({ address: "https://vault.example.test/prefix", token: "token" }),
+    ).toThrow(/HTTPS/);
+    expect(() =>
       createVaultSecretResolver({
         address: "https://vault.example.test",
         token: "token",
