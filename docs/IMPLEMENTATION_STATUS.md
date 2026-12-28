@@ -1591,7 +1591,8 @@ This is still **partial OQ-15/OQ-18 capability**, not end-to-end account-wide ex
 ### Active PRs — not yet accepted
 
 - **PR #496 merged** as `16c1d9a8b366ba655b29e4f3f8350a06e1e077b3` from exact head `4807e514acfbf02d6eb16ce84d284541c94ea831`; Vite CI, Browser E2E, PostgreSQL control-plane migration tests and CodeQL all passed. It adds a bounded single-flight settlement-to-ledger reconciliation worker and MongoDB runtime factory. The worker requires explicit tenant/workspace scope and an injected account-mapping resolver, returns aggregate-only counts and supports retry after failure. It is an invocable worker primitive, not a distributed lease, scheduled worker or production supervisor.
-- **PR #498** — durable MongoDB emergency-stop record validation. Latest observed exact head: `361e6ad8af9b9b4dd50b0f0186c1206cc7199e2a`. All four exact-head workflows were queued at the latest poll. It rejects accessor-backed/inherited/unsupported persisted latch records, verifies tenant/workspace/account scope and validates operation options before reading them.
+- **PR #498 merged** as `b0ec4b43418274f652fe8b8cdf722cb677e82acc` from exact head `361e6ad8af9b9b4dd50b0f0186c1206cc7199e2a`; Vite CI, Browser E2E, PostgreSQL control-plane migration tests and CodeQL all passed. It rejects accessor-backed/inherited/unsupported persisted latch records, verifies tenant/workspace/account scope and validates operation options before reading them.
+- **PR #500** — OQ-17 MongoDB portfolio snapshot persistence validation. Latest observed exact head: `7ef05bef51d449f5439be2ab3f0f13cfeb2c12e7`; PostgreSQL control-plane migration tests were queued at the latest poll. It validates stored snapshot documents/aggregates, identity/scope and bounded dense list results before projection.
 
 ### OQ-18 emergency-stop acceptance
 
