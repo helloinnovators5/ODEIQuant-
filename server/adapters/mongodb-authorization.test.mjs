@@ -16,10 +16,14 @@ function collection(records = []) {
         null,
     ),
     find: vi.fn((filter) => ({
+      limit(count) {
+        this.count = count;
+        return this;
+      },
       async toArray() {
         const [key, condition] = Object.entries(filter)[0] ?? [];
         const values = condition?.$in ?? [];
-        return records.filter((item) => values.includes(item[key]));
+        return records.filter((item) => values.includes(item[key])).slice(0, this.count);
       },
     })),
   };
