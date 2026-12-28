@@ -27,6 +27,7 @@ import {
   postSettledSettlementToLedger,
   reconcileSettledLedgerPostings,
 } from "./modules/settlement-ledger-posting.mjs";
+import { createSettlementLedgerReconciliationWorker as createSettlementLedgerReconciliationWorkerModule } from "./modules/settlement-ledger-reconciliation-worker.mjs";
 
 export function parseAllowedWooCommerceStoreHosts(value = "") {
   if (typeof value !== "string") {
@@ -494,6 +495,17 @@ export function createServerRuntime({
             ledgerStore: mongo.ledger,
           });
         }
+      : null,
+    createSettlementLedgerReconciliationWorker: mongoRuntimePromise
+      ? (options = {}) =>
+          createSettlementLedgerReconciliationWorkerModule(async (input) => {
+            const mongo = await mongoRuntimePromise;
+            return reconcileSettledLedgerPostings({
+              ...input,
+              settlementStore: mongo.settlements,
+              ledgerStore: mongo.ledger,
+            });
+          }, options)
       : null,
     executePaperWorkflow: mongoRuntimePromise
       ? async (input) => {
