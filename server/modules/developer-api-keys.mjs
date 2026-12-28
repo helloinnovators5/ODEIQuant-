@@ -466,10 +466,7 @@ export function createDeveloperApiKeyService({
         return Object.freeze({ allowed: false, reason: "environment_mismatch" });
       }
       const hasTenantContext = tenantId !== undefined || workspaceId !== undefined;
-      if (
-        hasTenantContext &&
-        (typeof tenantId !== "string" || typeof workspaceId !== "string")
-      ) {
+      if (hasTenantContext && (typeof tenantId !== "string" || typeof workspaceId !== "string")) {
         return Object.freeze({ allowed: false, reason: "scope_context_required" });
       }
       if (hasTenantContext && record.tenantId !== tenantId) {
