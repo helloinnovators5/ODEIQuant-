@@ -56,7 +56,7 @@ function readOwnDataRecord(value, label, allowedKeys) {
 }
 
 function validateReservationRecord(value, scope, { requiredStatus } = {}) {
-  const { _id, ...reservation } = readOwnDataRecord(
+  const reservation = readOwnDataRecord(
     value,
     "Stored account reservation",
     new Set([
@@ -82,6 +82,7 @@ function validateReservationRecord(value, scope, { requiredStatus } = {}) {
       "schemaVersion",
     ]),
   );
+  delete reservation._id;
   for (const field of ["tenantId", "workspaceId", "accountId", "reservationId"]) {
     requiredString(reservation[field], `reservation ${field}`, 128);
   }
