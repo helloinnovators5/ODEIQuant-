@@ -127,9 +127,9 @@ describe("PostgreSQL Vercel environment sync store", () => {
   it("renews only the currently owned, unexpired execution lease", async () => {
     const fake = fakePool(() => ({ rows: [{ request_id: requestId }] }));
     const store = createPostgresVercelEnvironmentSyncStore(fake.pool, { leaseMs: 30_000 });
-    await expect(
-      store.renewSyncRequestLease({ requestId, executionId, nowMs }),
-    ).resolves.toEqual({ status: "renewed" });
+    await expect(store.renewSyncRequestLease({ requestId, executionId, nowMs })).resolves.toEqual({
+      status: "renewed",
+    });
     expect(fake.calls[0].values).toEqual([requestId, executionId, nowMs, 30_000]);
     expect(fake.calls[0].sql).toContain("lease_expires_at >");
     expect(fake.calls[0].sql).toContain("execution_id = $2");
@@ -138,9 +138,9 @@ describe("PostgreSQL Vercel environment sync store", () => {
   it("reports a lost execution lease without changing another worker's claim", async () => {
     const fake = fakePool(() => ({ rows: [] }));
     const store = createPostgresVercelEnvironmentSyncStore(fake.pool);
-    await expect(
-      store.renewSyncRequestLease({ requestId, executionId, nowMs }),
-    ).resolves.toEqual({ status: "lease_lost" });
+    await expect(store.renewSyncRequestLease({ requestId, executionId, nowMs })).resolves.toEqual({
+      status: "lease_lost",
+    });
   });
 
   it("does not automatically retry a partial execution that requires reconciliation", async () => {
