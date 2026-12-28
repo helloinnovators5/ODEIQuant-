@@ -834,7 +834,7 @@ export function createAdminServer({
       }
       const authorizationHeader = request.headers.authorization;
       const bearer = typeof authorizationHeader === "string"
-        ? /^Bearer ([^\\s]+)$/i.exec(authorizationHeader)
+        ? /^Bearer ([^\s]+)$/i.exec(authorizationHeader)
         : null;
       if (!bearer) {
         sendJson(
