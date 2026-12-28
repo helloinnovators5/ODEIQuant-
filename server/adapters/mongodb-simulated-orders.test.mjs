@@ -238,6 +238,23 @@ describe("MongoDB simulated order aggregate", () => {
         fillEvents: [{ eventId: ids.eventId, quantity: 0, priceMinor: 1, notionalMinor: 1 }],
       }),
     ).rejects.toThrow(/positive/);
+    await expect(
+      store.create({
+        ...order,
+        fillEvents: [{ eventId: ids.eventId, quantity: 2, priceMinor: 125, notionalMinor: 249 }],
+      }),
+    ).rejects.toThrow(/must equal quantity multiplied by price/);
+    await expect(
+      store.create({
+        ...order,
+        fillEvents: [{
+          eventId: ids.eventId,
+          quantity: Number.MAX_SAFE_INTEGER,
+          priceMinor: 2,
+          notionalMinor: 1,
+        }],
+      }),
+    ).rejects.toThrow(/must equal quantity multiplied by price/);
   });
 
   it("sanitizes unexpected persistence failures", async () => {
