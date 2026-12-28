@@ -7,7 +7,7 @@
 
 - A server-only Vault KV v2 resolver for `vault://namespace/path` and `secret://namespace/path` references. Both map to the configured Vault KV mount and must resolve to a non-empty string in the configured KV field (default `value`).
 - A supervised polling process that queries only independently approved, unexpired MAC sync requests for explicitly allowlisted project IDs and development/preview targets, then uses the existing atomic PostgreSQL claim/lease path before execution.
-- The execution lease is renewed before each Vault resolution and each Vercel mutation; a worker that loses ownership stops before starting the next provider operation. The latest approval decision is authoritative, and partial executions requiring reconciliation are excluded from automatic replay.
+- The execution lease is renewed before each Vault resolution and each Vercel mutation; a worker that loses ownership stops before starting the next provider operation. The latest approval decision is authoritative, and partial executions requiring reconciliation are excluded from automatic replay. Transient failed requests use a 30-second cooldown and stop automatic retries after eight attempts; exhausted requests require operator review.
 - A server-only Vercel API client that upserts one approved environment variable at a time, with the Vercel token held in a closure and never logged or returned.
 - Aggregate-only worker logs; durable completion/failure state and audit writes; graceful SIGTERM/SIGINT drain.
 - Runtime exposure of the audit writer and bounded approved-request polling method.
