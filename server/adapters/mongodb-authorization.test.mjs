@@ -10,10 +10,10 @@ function collection(records = []) {
   return {
     records,
     createIndex: vi.fn(async () => "ok"),
-    findOne: vi.fn(async (filter) =>
-      records.find((item) =>
-        Object.entries(filter).every(([key, value]) => item[key] === value),
-      ) ?? null,
+    findOne: vi.fn(
+      async (filter) =>
+        records.find((item) => Object.entries(filter).every(([key, value]) => item[key] === value)) ??
+        null,
     ),
     find: vi.fn((filter) => ({
       async toArray() {
