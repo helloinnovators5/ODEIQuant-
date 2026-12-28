@@ -1611,3 +1611,27 @@ This is still **partial OQ-15/OQ-18 capability**, not end-to-end account-wide ex
 - The catalogue remains **24 active OQ workstreams / 24 In Progress / 0 Not Started / 0 Verified Built**. Focused security/persistence improvements do not certify full modules.
 - Production authenticated deployment at `https://odeiquant.vercel.app` remains unverified; repository project linking, deployment and authenticated smoke tests are still required.
 - Profitable autonomous trading is not demonstrated; it requires repeatable risk-adjusted net returns after costs on unseen data and realistic forward/live testing. No live-money activation is inferred from routine engineering authorization.
+
+
+## Parallel engineering checkpoint — 28 December 2026 (latest)
+
+### Newly verified merges
+
+- **PR #500 merged** as `4d61abd39d62ad75649fd918f6ab0ff2dea76324`: OQ-17 MongoDB portfolio snapshot reads, duplicate replay handling and bounded history projection now validate persisted document/aggregate own-data shape and identity/scope before projection. All four exact-head workflows passed.
+- **PR #501 merged** as `f8060c9b39f3738caa1db0ae231be8043f93ef48`: OQ-09/OQ-10/OQ-13 persisted research experiment records are validated as own-data records; canonical experiment digests are recomputed and payload tampering/accessors rejected. All four exact-head workflows passed. This is lineage integrity, not evidence that strategies were run or predictive performance validated.
+- **PR #502 merged** as `8d72cbecef0234b1c21adff1a3d7943d4f24563c`: MongoDB-backed runtime exposes a factory for the existing bounded account-reservation expiry worker. All four exact-head workflows passed. It remains an invocable worker primitive; host scheduling, distributed leases and production supervision are not added.
+- **PR #499 merged** as `b28a1242e55680cead1bf4c9e541c5f9d8b0f4fc`: prior settlement/risk checkpoint and evidence caveats recorded.
+
+### Active PR — not yet accepted
+
+- **PR #503** — OQ-19 MongoDB persisted journal record validation. Latest observed exact head: `325b4771c12b31139def3b79921a50feee34915c`. It validates stored journal documents and nested entries, checks scope/identity/timestamp/reversal metadata, and validates dense history batches. Exact-head workflows have not yet appeared; do not merge until all applicable checks pass.
+
+### Remaining operational acceptance
+
+- OQ-17 still needs complete live account reconciliation, cash/exposure source-of-truth integration, continuous valuation and end-to-end operational evidence.
+- OQ-19 still needs provider/bank reconciliation, audited settlement lifecycle, recovery evidence and complete financial controls.
+- OQ-09/OQ-10/OQ-13 still need licensed point-in-time market data, actual experiment execution, walk-forward/out-of-sample evaluation, reproducibility evidence and controlled strategy promotion.
+- Account-reservation expiry worker and settlement-ledger reconciliation worker are callable from MongoDB-backed runtime, but scheduled host invocation, distributed coordination/leases, alerting and supervised production operation remain outstanding.
+- OQ-15/OQ-18 remain partial: buy-side paper reservations only; sell/close/partial-fill reconciliation and production broker execution are not established. Emergency-stop persistence hardening does not certify complete risk-engine integration.
+- The catalogue remains **24 active OQ workstreams / 24 In Progress / 0 Not Started / 0 Verified Built**. Targeted PR merges do not promote a module to fully operational.
+- Authenticated production deployment at `https://odeiquant.vercel.app` remains unverified. Profitable autonomous trading is not demonstrated and requires unseen-data plus realistic forward/live net-performance evidence after all costs.
