@@ -319,6 +319,17 @@ export function createPostgresNoticeBoardStore(pool) {
             AND tenant_id = $2
             AND workspace_id = $3
             AND recipient_user_id = $4
+            AND EXISTS (
+              SELECT 1
+                FROM control_plane.tenant_workspace_memberships AS membership
+                JOIN control_plane.admin_users AS member
+                  ON member.id = membership.admin_user_id
+               WHERE membership.tenant_id::text = $2
+                 AND membership.workspace_id::text = $3
+                 AND membership.admin_user_id = $4
+                 AND membership.state = 'active'
+                 AND member.active = TRUE
+            )
           RETURNING id, read_at`,
         [id, tenant, workspace, user],
       );
@@ -357,6 +368,17 @@ export function createPostgresNoticeBoardStore(pool) {
             AND notification.workspace_id = $2
             AND notification.recipient_user_id = $3
             AND notice.status = 'published'
+            AND EXISTS (
+              SELECT 1
+                FROM control_plane.tenant_workspace_memberships AS membership
+                JOIN control_plane.admin_users AS member
+                  ON member.id = membership.admin_user_id
+               WHERE membership.tenant_id::text = notification.tenant_id
+                 AND membership.workspace_id::text = notification.workspace_id
+                 AND membership.admin_user_id = notification.recipient_user_id
+                 AND membership.state = 'active'
+                 AND member.active = TRUE
+            )
           ORDER BY notification.created_at DESC, notification.id DESC
           LIMIT $4`,
         [tenant, workspace, user, limit],

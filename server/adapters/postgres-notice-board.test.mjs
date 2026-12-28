@@ -291,6 +291,8 @@ describe("PostgreSQL Notice Board persistence", () => {
     );
     expect(update.values).toEqual(["00000000-0000-4000-8000-000000000075", tenantId, workspaceId, userId]);
     expect(update.sql).toContain("recipient_user_id = $4");
+    expect(update.sql).toContain("membership.state = 'active'");
+    expect(update.sql).toContain("member.active = TRUE");
     expect(update.sql).toContain("COALESCE(read_at, clock_timestamp())");
   });
 
@@ -331,6 +333,8 @@ describe("PostgreSQL Notice Board persistence", () => {
     );
     expect(query.values).toEqual([tenantId, workspaceId, userId, 20]);
     expect(query.sql).toContain("notification.recipient_user_id = $3");
+    expect(query.sql).toContain("membership.state = 'active'");
+    expect(query.sql).toContain("member.active = TRUE");
   });
 
   it("rejects invalid inbox limits before querying", async () => {
