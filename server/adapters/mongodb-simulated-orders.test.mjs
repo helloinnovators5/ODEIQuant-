@@ -259,7 +259,6 @@ describe("MongoDB simulated order aggregate", () => {
     ).rejects.toThrow(/must equal quantity multiplied by price/);
   });
 
-
   it("records partial fills cumulatively and completes only at the requested quantity", async () => {
     const collection = fakeCollection();
     const store = createMongoSimulatedOrderStore({ collection });
@@ -304,20 +303,32 @@ describe("MongoDB simulated order aggregate", () => {
   it("rejects overfills, fills on non-submitted orders and unsafe notional", async () => {
     const store = createMongoSimulatedOrderStore({ collection: fakeCollection() });
     await store.create({ ...order, status: "submitted", version: 3 });
-    await expect(store.recordFill({
-      ...ids, expectedVersion: 3, eventId: ids.eventId,
-      fill: { quantity: 3, priceMinor: 125 },
-    })).rejects.toThrow(/cannot exceed/);
-    await expect(store.recordFill({
-      ...ids, expectedVersion: 3, eventId: ids.eventId,
-      fill: { quantity: Number.MAX_SAFE_INTEGER, priceMinor: 2 },
-    })).rejects.toThrow(/notional exceeds/);
+    await expect(
+      store.recordFill({
+        ...ids,
+        expectedVersion: 3,
+        eventId: ids.eventId,
+        fill: { quantity: 3, priceMinor: 125 },
+      }),
+    ).rejects.toThrow(/cannot exceed/);
+    await expect(
+      store.recordFill({
+        ...ids,
+        expectedVersion: 3,
+        eventId: ids.eventId,
+        fill: { quantity: Number.MAX_SAFE_INTEGER, priceMinor: 2 },
+      }),
+    ).rejects.toThrow(/notional exceeds/);
     const draftStore = createMongoSimulatedOrderStore({ collection: fakeCollection() });
     await draftStore.create(order);
-    await expect(draftStore.recordFill({
-      ...ids, expectedVersion: 1, eventId: ids.eventId,
-      fill: { quantity: 1, priceMinor: 125 },
-    })).rejects.toThrow(/only be recorded/);
+    await expect(
+      draftStore.recordFill({
+        ...ids,
+        expectedVersion: 1,
+        eventId: ids.eventId,
+        fill: { quantity: 1, priceMinor: 125 },
+      }),
+    ).rejects.toThrow(/only be recorded/);
   });
 
   it("sanitizes unexpected persistence failures", async () => {
