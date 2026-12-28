@@ -21,9 +21,7 @@ function readRecord(value, label, keys) {
   if (
     ownKeys.some(
       (key) =>
-        typeof key !== "string" ||
-        !Object.hasOwn(descriptors[key], "value") ||
-        (keys && !keys.includes(key)),
+        typeof key !== "string" || !Object.hasOwn(descriptors[key], "value") || (keys && !keys.includes(key)),
     )
   ) {
     throw new TypeError(`${label} contains an accessor, symbol or unsupported field.`);
@@ -182,7 +180,17 @@ export function createPostgresBillingStore(pool) {
            VALUES ($1, $2, $3, $4, 'trialing', $5, $6, $7, $8, $9)
            RETURNING id, tenant_id, workspace_id, plan_key, state, currency, price_minor,
                      period_start, period_end, version, created_by, created_at, updated_at`,
-          [id, tenantId, workspaceId, data.planKey, data.currency, priceMinor, periodStart, periodEnd, createdBy],
+          [
+            id,
+            tenantId,
+            workspaceId,
+            data.planKey,
+            data.currency,
+            priceMinor,
+            periodStart,
+            periodEnd,
+            createdBy,
+          ],
         );
         const row = inserted.rows[0];
         if (!row) throw new Error("Subscription insert returned no row.");
@@ -326,7 +334,8 @@ export function createPostgresBillingStore(pool) {
         taxBps: data.taxBps,
         invoiceTotalMinor: data.invoiceTotalMinor,
       });
-      if (!reconciliation.reconciled) throw new Error("Invoice total does not reconcile to its line items and tax.");
+      if (!reconciliation.reconciled)
+        throw new Error("Invoice total does not reconcile to its line items and tax.");
       const dueAt = readTimestamp(data.dueAtMs, "dueAtMs", { optional: true });
       const lines = lineItems;
       let client;
