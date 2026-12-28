@@ -113,7 +113,8 @@ function validateOrder(order, { expectedVersion } = {}) {
         !Number.isSafeInteger(fill.priceMinor) ||
         fill.priceMinor < 1 ||
         !Number.isSafeInteger(fill.notionalMinor) ||
-        fill.notionalMinor < 1
+        fill.notionalMinor < 1 ||
+        (fill.feeMinor !== undefined && (!Number.isSafeInteger(fill.feeMinor) || fill.feeMinor < 0))
       ) {
         throw new RangeError("Fill quantities and minor-unit prices must be positive safe integers.");
       }
@@ -307,6 +308,9 @@ export function createMongoSimulatedOrderStore({ collection } = {}) {
     }
     const fillEventId = uuid(eventId, "fill eventId");
     plainDataObject(fill, "Simulation fill");
+    if (Reflect.ownKeys(fill).some((key) => !["quantity", "priceMinor", "feeMinor"].includes(key))) {
+      throw new TypeError("Simulation fill contains unsupported properties.");
+    }
     const quantity = fill.quantity;
     const priceMinor = fill.priceMinor;
     const feeMinor = fill.feeMinor ?? 0;
