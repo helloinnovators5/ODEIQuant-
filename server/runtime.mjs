@@ -498,17 +498,14 @@ export function createServerRuntime({
       : null,
     createSettlementLedgerReconciliationWorker: mongoRuntimePromise
       ? (options = {}) =>
-          createSettlementLedgerReconciliationWorkerModule(
-            async (input) => {
-              const mongo = await mongoRuntimePromise;
-              return reconcileSettledLedgerPostings({
-                ...input,
-                settlementStore: mongo.settlements,
-                ledgerStore: mongo.ledger,
-              });
-            },
-            options,
-          )
+          createSettlementLedgerReconciliationWorkerModule(async (input) => {
+            const mongo = await mongoRuntimePromise;
+            return reconcileSettledLedgerPostings({
+              ...input,
+              settlementStore: mongo.settlements,
+              ledgerStore: mongo.ledger,
+            });
+          }, options)
       : null,
     executePaperWorkflow: mongoRuntimePromise
       ? async (input) => {
