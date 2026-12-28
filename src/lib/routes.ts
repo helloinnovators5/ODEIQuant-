@@ -7,7 +7,7 @@ export interface AppRoute {
 }
 
 const DEFAULT_ROUTE: AppRoute = { page: "dashboard", moduleId: null };
-const PAGE_IDS = new Set<DestinationId>(["dashboard", "modules", "approvals", "configuration", "demo"]);
+const PAGE_IDS = new Set<DestinationId>(["dashboard", "modules", "notices", "approvals", "configuration", "demo"]);
 
 /** Parse a stable hash route without accepting unknown pages or module identifiers. */
 export function parseAppRoute(hash: string): AppRoute {
