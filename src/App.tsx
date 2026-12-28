@@ -1,5 +1,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { ModuleScreen } from "./components/ModuleScreen";
+import { NoticeBoard } from "./components/NoticeBoard";
 import { AcceptanceEvidenceCell } from "./components/AcceptanceEvidenceCell";
 import { ApprovalQueue } from "./components/ApprovalQueue";
 import { DemoDataControls } from "./components/DemoDataControls";
@@ -65,6 +66,7 @@ const ROLE_STATE_KEY = "odei.role";
 const PAGE_TAB_DEFAULTS: Record<Page, string> = {
   dashboard: "delivery",
   modules: "registry",
+  notices: "inbox",
   approvals: "queue",
   configuration: "inventory",
   demo: "datasets",
@@ -766,6 +768,8 @@ function App() {
   const pageLabel =
     page === "dashboard"
       ? "Master Admin Dashboard"
+      : page === "notices"
+        ? "Notice Board"
       : page === "approvals"
         ? "Approval Queue"
         : page === "configuration"
@@ -1646,6 +1650,8 @@ function App() {
             />
           </section>
         )}
+
+        {page === "notices" && <NoticeBoard />}
 
         {page === "demo" && (
           <section className="page-content">
