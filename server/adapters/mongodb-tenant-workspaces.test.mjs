@@ -10,8 +10,9 @@ const subject = "trusted-oidc-subject";
 function collection(records = []) {
   return {
     createIndex: vi.fn(async () => "ok"),
-    findOne: vi.fn(async (filter) =>
-      records.find((item) => Object.entries(filter).every(([key, value]) => item[key] === value)) ?? null,
+    findOne: vi.fn(
+      async (filter) =>
+        records.find((item) => Object.entries(filter).every(([key, value]) => item[key] === value)) ?? null,
     ),
     find: vi.fn((filter) => ({
       limit(count) {
@@ -29,13 +30,25 @@ function collection(records = []) {
 
 function harness({ active = true, tenantState = "active", workspaceState = "active", memberships } = {}) {
   const adminUsers = collection([{ id: adminId, externalSubject: subject, active }]);
-  const membershipCollection = collection(memberships ?? [{
-    id: membershipId, adminUserId: adminId, tenantId, workspaceId, roleKey: "workspace_admin", state: "active",
-  }]);
+  const membershipCollection = collection(
+    memberships ?? [
+      {
+        id: membershipId,
+        adminUserId: adminId,
+        tenantId,
+        workspaceId,
+        roleKey: "workspace_admin",
+        state: "active",
+      },
+    ],
+  );
   const tenants = collection([{ id: tenantId, state: tenantState }]);
   const workspaces = collection([{ id: workspaceId, tenantId, state: workspaceState }]);
   const resolver = createMongoTenantWorkspaceResolver({
-    adminUsers, memberships: membershipCollection, tenants, workspaces,
+    adminUsers,
+    memberships: membershipCollection,
+    tenants,
+    workspaces,
   });
   return { resolver, adminUsers, memberships: membershipCollection, tenants, workspaces };
 }
@@ -44,27 +57,53 @@ describe("MongoDB-native tenant/workspace resolver", () => {
   it("derives tenant, workspace and role from active membership records", async () => {
     const h = harness();
     await expect(h.resolver({ subject }, workspaceId)).resolves.toEqual({
-      adminUserId: adminId, tenantId, workspaceId, membershipId, role: "workspace_admin",
+      adminUserId: adminId,
+      tenantId,
+      workspaceId,
+      membershipId,
+      role: "workspace_admin",
     });
     expect(h.adminUsers.findOne).toHaveBeenCalledWith({ externalSubject: subject, active: true });
   });
 
   it("rejects inactive users, tenants, workspaces and missing memberships", async () => {
     await expect(harness({ active: false }).resolver({ subject }, workspaceId)).resolves.toBeNull();
-    await expect(harness({ tenantState: "suspended" }).resolver({ subject }, workspaceId)).resolves.toBeNull();
-    await expect(harness({ workspaceState: "archived" }).resolver({ subject }, workspaceId)).resolves.toBeNull();
+    await expect(
+      harness({ tenantState: "suspended" }).resolver({ subject }, workspaceId),
+    ).resolves.toBeNull();
+    await expect(
+      harness({ workspaceState: "archived" }).resolver({ subject }, workspaceId),
+    ).resolves.toBeNull();
     await expect(harness({ memberships: [] }).resolver({ subject }, workspaceId)).resolves.toBeNull();
   });
 
   it("fails closed when membership lookup is ambiguous or has an invalid role", async () => {
     const duplicate = [
-      { id: membershipId, adminUserId: adminId, tenantId, workspaceId, roleKey: "workspace_admin", state: "active" },
-      { id: "55555555-5555-4555-8555-555555555555", adminUserId: adminId, tenantId, workspaceId, roleKey: "workspace_admin", state: "active" },
+      {
+        id: membershipId,
+        adminUserId: adminId,
+        tenantId,
+        workspaceId,
+        roleKey: "workspace_admin",
+        state: "active",
+      },
+      {
+        id: "55555555-5555-4555-8555-555555555555",
+        adminUserId: adminId,
+        tenantId,
+        workspaceId,
+        roleKey: "workspace_admin",
+        state: "active",
+      },
     ];
     await expect(harness({ memberships: duplicate }).resolver({ subject }, workspaceId)).resolves.toBeNull();
-    await expect(harness({
-      memberships: [{ id: membershipId, adminUserId: adminId, tenantId, workspaceId, roleKey: "root", state: "active" }],
-    }).resolver({ subject }, workspaceId)).resolves.toBeNull();
+    await expect(
+      harness({
+        memberships: [
+          { id: membershipId, adminUserId: adminId, tenantId, workspaceId, roleKey: "root", state: "active" },
+        ],
+      }).resolver({ subject }, workspaceId),
+    ).resolves.toBeNull();
   });
 
   it("rejects malformed selectors and untrusted principal IDs before database access", async () => {
