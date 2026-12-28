@@ -214,18 +214,16 @@ describe("PostgreSQL WooCommerce store registry", () => {
     const unsafeRegistry = createPostgresWooCommerceStoreRegistry(unsafeMock.pool, {
       allowedHosts: ["shop.example.com"],
     });
-    await expect(unsafeRegistry.getById({ storeId, tenantId, workspaceId })).rejects.toThrow(
-      /lookup failed/,
-    );
+    await expect(unsafeRegistry.getById({ storeId, tenantId, workspaceId })).rejects.toThrow(/lookup failed/);
     expect(getterCalled).toBe(false);
 
     const malformedMock = mockPool({ rows: [storeRow({ updated_at: "not-a-date" })] });
     const malformedRegistry = createPostgresWooCommerceStoreRegistry(malformedMock.pool, {
       allowedHosts: ["shop.example.com"],
     });
-    await expect(
-      malformedRegistry.listForWorkspace({ tenantId, workspaceId }),
-    ).rejects.toThrow(/listing failed/);
+    await expect(malformedRegistry.listForWorkspace({ tenantId, workspaceId })).rejects.toThrow(
+      /listing failed/,
+    );
   });
 
   it("filters store listing by exact tenant and workspace with a bounded limit", async () => {
