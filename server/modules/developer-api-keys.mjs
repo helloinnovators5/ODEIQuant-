@@ -208,16 +208,11 @@ export function createDeveloperApiKeyService({
     }
     let expiry = null;
     if (expiresAt != null) {
-      if (
-        !(expiresAt instanceof Date) &&
-        typeof expiresAt !== "string" &&
-        typeof expiresAt !== "number"
-      ) {
+      if (!(expiresAt instanceof Date) && typeof expiresAt !== "string" && typeof expiresAt !== "number") {
         throw new TypeError("expiresAt must be a Date, string or numeric timestamp.");
       }
-      const parsed = expiresAt instanceof Date
-        ? new Date(Date.prototype.getTime.call(expiresAt))
-        : new Date(expiresAt);
+      const parsed =
+        expiresAt instanceof Date ? new Date(Date.prototype.getTime.call(expiresAt)) : new Date(expiresAt);
       if (!Number.isFinite(parsed.getTime()) || parsed <= now) {
         throw new RangeError("expiresAt must be a valid future date.");
       }
