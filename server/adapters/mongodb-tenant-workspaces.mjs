@@ -67,7 +67,7 @@ export function createMongoTenantWorkspaceResolver({
     ]);
   }
 
-  return async function resolveTenantWorkspace(principal, workspaceId) {
+  const resolveTenantWorkspace = async function resolveTenantWorkspace(principal, workspaceId) {
     const subject = validSubject(principal);
     if (!subject || !validUuid(workspaceId)) return null;
     try {
@@ -109,4 +109,6 @@ export function createMongoTenantWorkspaceResolver({
       throw new Error("Tenant/workspace membership lookup failed.");
     }
   };
+  resolveTenantWorkspace.ensureIndexes = ensureIndexes;
+  return resolveTenantWorkspace;
 }
