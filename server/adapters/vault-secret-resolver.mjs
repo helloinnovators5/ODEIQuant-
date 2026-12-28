@@ -36,9 +36,7 @@ function parseReference(reference) {
   if (typeof reference !== "string" || reference.length < 1 || reference.length > 500) {
     throw new TypeError("Only bounded Vault-backed secret references are supported by this resolver.");
   }
-  const match = /^(?:vault|secret):\\/\\/([A-Za-z0-9][A-Za-z0-9._-]{0,127})\\/([A-Za-z0-9][A-Za-z0-9._/-]{0,449})$/.exec(
-    reference,
-  );
+  const match = /^(?:vault|secret):\/\/([A-Za-z0-9][A-Za-z0-9._-]{0,127})\/(.+)$/.exec(reference);
   if (!match) throw new TypeError("Vault secret reference path is invalid.");
   const segments = [match[1], ...match[2].split("/")];
   if (segments.some((segment) => !PATH_SEGMENT.test(segment) || segment === "." || segment === "..")) {
