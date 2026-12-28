@@ -122,6 +122,7 @@ function readStoredExperiment(input, scope) {
     "Stored research experiment",
   );
   const { recordDigest, createdAt, _id, ...payload } = stored;
+  const experimentId = requiredString(stored.experimentId, "stored experimentId");
   const normalized = validateExperiment(payload);
   let createdAtMs;
   try {
@@ -133,7 +134,7 @@ function readStoredExperiment(input, scope) {
     !Number.isFinite(createdAtMs) ||
     normalized.tenantId !== scope.tenantId ||
     normalized.workspaceId !== scope.workspaceId ||
-    normalized.experimentId !== scope.experimentId ||
+    experimentId !== (scope.experimentId ?? experimentId) ||
     typeof recordDigest !== "string" ||
     !SHA256.test(recordDigest) ||
     recordDigest !== normalized.recordDigest
@@ -155,7 +156,7 @@ function readDenseRows(value, label, maximum) {
       (key) =>
         key !== "length" &&
         (typeof key !== "string" ||
-          !/^(0|[1-9]\\d*)$/.test(key) ||
+          !/^(0|[1-9]\d*)$/.test(key) ||
           Number(key) >= value.length ||
           !Object.hasOwn(descriptors[key], "value")),
     )
@@ -335,11 +336,7 @@ export function createMongoResearchExperimentStore({ collection, now = () => new
     const rows = await collection.find(scope).sort({ createdAt: -1, experimentId: 1 }).limit(limit).toArray();
     return Object.freeze(
       readDenseRows(rows, "Research experiment history", limit).map((row) =>
-        readStoredExperiment(row, {
-          tenantId: scope.tenantId,
-          workspaceId: scope.workspaceId,
-          experimentId: requiredString(row.experimentId, "stored experimentId"),
-        }),
+        readStoredExperiment(row, scope),
       ),
     );
   }
