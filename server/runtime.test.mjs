@@ -589,9 +589,9 @@ describe("server runtime wiring", () => {
   });
 
   it("rejects incomplete or unsafe Developer API quota configuration", () => {
-    expect(() =>
-      parseDeveloperApiQuotaPolicy({ DEVELOPER_API_SANDBOX_QUOTA_LIMIT: "120" }),
-    ).toThrow(/requires sandbox limit/);
+    expect(() => parseDeveloperApiQuotaPolicy({ DEVELOPER_API_SANDBOX_QUOTA_LIMIT: "120" })).toThrow(
+      /requires sandbox limit/,
+    );
     expect(() =>
       parseDeveloperApiQuotaPolicy({
         DEVELOPER_API_SANDBOX_QUOTA_LIMIT: "0",
@@ -607,5 +607,4 @@ describe("server runtime wiring", () => {
       }),
     ).toThrow(/at least 1000/);
   });
-
 });
