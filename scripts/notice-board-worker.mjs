@@ -31,10 +31,26 @@ if (typeof runtime.processNoticeBoardLifecycleOnce !== "function") {
 let stopping = false;
 let active = false;
 let shutdownPromise;
+let wakePoll;
+
+function waitForNextPoll() {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      wakePoll = undefined;
+      resolve();
+    }, intervalMs);
+    wakePoll = () => {
+      clearTimeout(timer);
+      wakePoll = undefined;
+      resolve();
+    };
+  });
+}
 
 function stop(signal) {
   if (stopping) return shutdownPromise;
   stopping = true;
+  wakePoll?.();
   process.stdout.write(`Notice Board worker received ${signal}; shutting down.\n`);
   shutdownPromise = (async () => {
     while (active) await new Promise((resolve) => setTimeout(resolve, 50));
@@ -61,7 +77,7 @@ while (!stopping) {
   } finally {
     active = false;
   }
-  if (!stopping) await new Promise((resolve) => setTimeout(resolve, intervalMs));
+  if (!stopping) await waitForNextPoll();
 }
 
 await shutdownPromise;
