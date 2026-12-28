@@ -29,12 +29,7 @@ function validUuid(value) {
  * tenant, workspace and membership documents. The workspace ID is a selector;
  * tenant identity and role are always derived from active persisted records.
  */
-export function createMongoTenantWorkspaceResolver({
-  adminUsers,
-  memberships,
-  tenants,
-  workspaces,
-} = {}) {
+export function createMongoTenantWorkspaceResolver({ adminUsers, memberships, tenants, workspaces } = {}) {
   const collections = [adminUsers, memberships, tenants, workspaces];
   if (
     collections.some(
@@ -45,7 +40,9 @@ export function createMongoTenantWorkspaceResolver({
         typeof collection.find !== "function",
     )
   ) {
-    throw new TypeError("MongoDB workspace resolution requires admin, membership, tenant and workspace collections.");
+    throw new TypeError(
+      "MongoDB workspace resolution requires admin, membership, tenant and workspace collections.",
+    );
   }
 
   async function ensureIndexes() {
