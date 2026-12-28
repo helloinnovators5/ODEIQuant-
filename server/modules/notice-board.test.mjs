@@ -128,6 +128,32 @@ describe("notice board domain", () => {
     expect(getterCalled).toBe(false);
   });
 
+  it("rejects unsupported audience properties and fails closed for stored audience extensions", () => {
+    expect(() =>
+      createNoticeDraft({
+        ...base,
+        audience: { type: "all", ids: [], deliveryMode: "external" },
+      }),
+    ).toThrow(/unsupported properties/);
+
+    const notice = {
+      tenantId: "tenant-a",
+      workspaceId: "workspace-a",
+      status: "published",
+      publishAt: null,
+      expiresAt: null,
+      audience: { type: "all", ids: [], elevated: true },
+    };
+    expect(
+      canViewNotice(notice, {
+        tenantId: "tenant-a",
+        workspaceId: "workspace-a",
+        userId: "user-a",
+        roles: [],
+      }),
+    ).toBe(false);
+  });
+
   it("rejects accessor-backed notice draft and audience records without invoking getters", () => {
     let getterCalled = false;
     const unsafeDraft = { ...base };
