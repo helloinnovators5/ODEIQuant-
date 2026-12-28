@@ -22,6 +22,7 @@ import { createPostgresTenantWorkspaceResolver } from "./adapters/postgres-tenan
 import { attachCoreRequestContext } from "./modules/core-context.mjs";
 import { createMongoRuntime } from "./adapters/mongodb-runtime.mjs";
 import { evaluateWalkForwardBacktest } from "./modules/walk-forward-backtesting.mjs";
+import { evaluateAndRecordWalkForwardBacktest as evaluateAndRecordWalkForwardBacktestModule } from "./modules/walk-forward-experiment.mjs";
 import { createWebhookIngress } from "./modules/webhook-ingress.mjs";
 import { createWebhookInboxWorker } from "./modules/webhook-inbox-worker.mjs";
 import { executePaperWorkflow } from "./modules/execution-workflow.mjs";
@@ -500,6 +501,15 @@ export function createServerRuntime({
           })
       : null,
     evaluateWalkForwardBacktest,
+    evaluateAndRecordWalkForwardBacktest: mongoRuntimePromise
+      ? async (input) => {
+          const mongo = await mongoRuntimePromise;
+          return evaluateAndRecordWalkForwardBacktestModule({
+            ...input,
+            researchExperimentStore: mongo.researchExperiments,
+          });
+        }
+      : null,
     processWebhookInboxOnce: mongoRuntimePromise
       ? async ({ workerId, leaseId, nowMs } = {}) => {
           const mongo = await mongoRuntimePromise;
