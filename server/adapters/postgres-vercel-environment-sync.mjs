@@ -213,9 +213,7 @@ export function createPostgresVercelEnvironmentSyncStore(pool, { leaseMs = 120_0
           new Date(request.execution_updated_at).getTime() + 30_000 <= currentMs;
         const stateClaimable =
           request?.state === "approved" ||
-          (request?.state === "failed" &&
-            request.reconciliation_required !== true &&
-            retryEligible) ||
+          (request?.state === "failed" && request.reconciliation_required !== true && retryEligible) ||
           (request?.state === "executing" &&
             request.execution_state === "running" &&
             request.reconciliation_required !== true &&
