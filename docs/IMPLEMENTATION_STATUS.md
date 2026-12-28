@@ -1,3 +1,17 @@
+# Latest parallel engineering checkpoint — 29 December 2026
+
+This checkpoint supersedes earlier snapshots below; historical entries are retained for audit context.
+
+- **PR #604 open — OQ-12 arbitrage input hardening:** the detector now rejects accessor-backed, inherited, symbol-bearing and unsupported option/leg records, plus sparse/extended or oversized venue-leg arrays. Regression tests verify that hostile getters are not executed. Exact-head CI is queued/pending; this work is not yet merged or accepted.
+- **PR #603 merged** as `c06cf9fdfdc7f179e1eb033cf5fd047b6636bf38`: reconciled OQ-15/OQ-16 status, OQ-15 concurrency-test caveats and global ecosystem documentation.
+- **PR #601 merged** as `0643b6b3e4ef48711139f89d4c8391760b334353`: OQ-15 MongoDB replica-set integration coverage for concurrent duplicate fill replay, cumulative partial-fill completion, optimistic-version conflicts and tenant isolation. The test is conditional on `MONGODB_REPLICA_SET_TEST_URI`; CI success does not prove a live replica-set run occurred if that secret was absent.
+- **PR #602 merged** as `6cd61034ca7bc27a7aa7c3de5d4181b8cf834194`: OQ-15/OQ-16 engineering checkpoint documentation.
+- **PR #600 merged** as `e53a0ffe95b211bd1c3f3eba3d5efe41c7c37025`: OQ-16 broker-gateway input and approval-boundary hardening; no certified provider adapter or live execution.
+- **Acceptance:** 24 OQ modules remain in progress; 0 are verified fully built. Passing focused CI is not full-module acceptance or proof of trading profitability.
+- **Deployment:** Vercel linking and authenticated production deployment remain unverified. Intended URL: `https://odeiquant.vercel.app`.
+
+---
+
 # Latest parallel engineering checkpoint — 28 December 2026 (OQ-15/OQ-16 continuation)
 
 This checkpoint supersedes older PR/deployment snapshots below. The historical implementation log is retained for traceability.

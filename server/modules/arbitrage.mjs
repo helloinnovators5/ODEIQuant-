@@ -4,6 +4,72 @@
  * cannot survive all four costs is not an opportunity.
  */
 const VENUES = /^[A-Z0-9][A-Z0-9._-]{1,31}$/;
+const INPUT_FIELDS = new Set([
+  "legs",
+  "maxLatencyMs",
+  "maxQuoteAgeMs",
+  "minDepthUnits",
+  "slippageBps",
+  "observedAtMs",
+  "maxObservationSkewMs",
+]);
+const LEG_FIELDS = new Set([
+  "venue",
+  "side",
+  "priceMinor",
+  "feeBps",
+  "latencyMs",
+  "depthUnits",
+  "quoteAgeMs",
+  "instrumentId",
+  "quoteCurrency",
+  "quoteTimestampMs",
+]);
+
+function assertPlainDataRecord(value, label, allowedFields) {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    Object.getPrototypeOf(value) !== Object.prototype
+  ) {
+    throw new TypeError(`${label} must be a plain data object.`);
+  }
+  for (const key of Reflect.ownKeys(value)) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, key);
+    if (
+      typeof key !== "string" ||
+      !allowedFields.has(key) ||
+      !descriptor ||
+      !Object.hasOwn(descriptor, "value")
+    ) {
+      throw new TypeError(`${label} contains an unsupported field or accessor.`);
+    }
+  }
+  return value;
+}
+
+function assertDenseLegArray(legs) {
+  if (!Array.isArray(legs) || legs.length < 2 || legs.length > 100) {
+    throw new TypeError("At least two venue legs are required, and no more than 100 are allowed.");
+  }
+  const descriptors = Object.getOwnPropertyDescriptors(legs);
+  const keys = Reflect.ownKeys(descriptors);
+  if (
+    keys.length !== legs.length + 1 ||
+    keys.some(
+      (key) =>
+        key !== "length" &&
+        (typeof key !== "string" ||
+          !/^(0|[1-9]\d*)$/.test(key) ||
+          Number(key) >= legs.length ||
+          !Object.hasOwn(descriptors[key], "value") ||
+          !descriptors[key].enumerable),
+    )
+  ) {
+    throw new TypeError("Venue legs must be a dense array of own data entries without extra properties.");
+  }
+}
 
 function requireInteger(value, label) {
   if (!Number.isSafeInteger(value) || value < 0) {
@@ -16,18 +82,18 @@ function requireInteger(value, label) {
  * Compare the cheapest executable buy leg with the richest executable sell leg.
  * Every cost is subtracted from the gross edge before the decision is made.
  */
-export function detectBasisOpportunity({
-  legs,
-  maxLatencyMs,
-  maxQuoteAgeMs,
-  minDepthUnits,
-  slippageBps,
-  observedAtMs,
-  maxObservationSkewMs = maxQuoteAgeMs,
-} = {}) {
-  if (!Array.isArray(legs) || legs.length < 2) {
-    throw new TypeError("At least two venue legs are required.");
-  }
+export function detectBasisOpportunity(input = {}) {
+  assertPlainDataRecord(input, "Arbitrage options", INPUT_FIELDS);
+  const {
+    legs,
+    maxLatencyMs,
+    maxQuoteAgeMs,
+    minDepthUnits,
+    slippageBps,
+    observedAtMs,
+    maxObservationSkewMs = maxQuoteAgeMs,
+  } = input;
+  assertDenseLegArray(legs);
   requireInteger(maxLatencyMs, "maxLatencyMs");
   requireInteger(maxQuoteAgeMs, "maxQuoteAgeMs");
   if (!Number.isSafeInteger(minDepthUnits) || minDepthUnits < 1) {
@@ -43,7 +109,8 @@ export function detectBasisOpportunity({
   const instrumentIds = new Set();
   const quoteCurrencies = new Set();
   for (const leg of legs) {
-    if (typeof leg?.venue !== "string" || !VENUES.test(leg.venue)) {
+    assertPlainDataRecord(leg, "Arbitrage venue leg", LEG_FIELDS);
+    if (typeof leg.venue !== "string" || !VENUES.test(leg.venue)) {
       throw new TypeError("Every leg requires a bounded venue identifier.");
     }
     if (seenVenues.has(leg.venue)) {
