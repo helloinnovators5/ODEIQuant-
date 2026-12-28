@@ -138,6 +138,61 @@ describe("MongoDB simulated order aggregate", () => {
     expect(result.order.status).toBe("pending_risk");
   });
 
+  it("rejects accessor-backed persisted order documents without invoking getters", async () => {
+    const collection = fakeCollection();
+    const store = createMongoSimulatedOrderStore({ collection });
+    await store.create(order);
+    const key = [order.tenantId, order.workspaceId, order.orderId].join("|");
+    const document = collection.records.get(key);
+    let getterCalls = 0;
+    Object.defineProperty(document, "order", {
+      enumerable: true,
+      configurable: true,
+      get() {
+        getterCalls += 1;
+        return order;
+      },
+    });
+    collection.records.set(key, document);
+    await expect(
+      store.get({ tenantId: order.tenantId, workspaceId: order.workspaceId, orderId: order.orderId }),
+    ).rejects.toThrow(/own data properties/);
+    expect(getterCalls).toBe(0);
+  });
+
+  it("rejects nested fill accessors and mismatched persisted order scope", async () => {
+    const collection = fakeCollection();
+    const store = createMongoSimulatedOrderStore({ collection });
+    await store.create(order);
+    const key = [order.tenantId, order.workspaceId, order.orderId].join("|");
+    const document = collection.records.get(key);
+    let getterCalls = 0;
+    const unsafeOrder = { ...order, fillEvents: [{}] };
+    Object.defineProperty(unsafeOrder.fillEvents[0], "eventId", {
+      enumerable: true,
+      get() {
+        getterCalls += 1;
+        return ids.eventId;
+      },
+    });
+    document.order = unsafeOrder;
+    collection.records.set(key, document);
+    await expect(
+      store.get({ tenantId: order.tenantId, workspaceId: order.workspaceId, orderId: order.orderId }),
+    ).rejects.toThrow(/own data properties/);
+    expect(getterCalls).toBe(0);
+
+    const mismatched = {
+      ...document,
+      order: { ...order },
+      tenantId: "00000000-0000-4000-8000-000000000099",
+    };
+    collection.records.set(key, mismatched);
+    await expect(
+      store.get({ tenantId: order.tenantId, workspaceId: order.workspaceId, orderId: order.orderId }),
+    ).rejects.toThrow(/scope, version or transition history/);
+  });
+
   it("isolates order reads and writes by tenant and workspace", async () => {
     const store = createMongoSimulatedOrderStore({ collection: fakeCollection() });
     await store.create(order);
