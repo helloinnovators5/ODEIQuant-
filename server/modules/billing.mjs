@@ -72,9 +72,10 @@ export function advanceSubscription(input = {}) {
   ]);
   const subscription = ownDataRecord(options.subscription, "Subscription", undefined);
   const event = options.event;
-  const approval = options.approval === undefined
-    ? undefined
-    : ownDataRecord(options.approval, "Billing approval", ["scope", "expiresAtMs", "approvedBy"]);
+  const approval =
+    options.approval === undefined
+      ? undefined
+      : ownDataRecord(options.approval, "Billing approval", ["scope", "expiresAtMs", "approvedBy"]);
   const nowMs = options.nowMs ?? Date.now();
   if (!Number.isSafeInteger(nowMs) || nowMs < 0) {
     throw new RangeError("nowMs must be a non-negative safe integer timestamp.");
