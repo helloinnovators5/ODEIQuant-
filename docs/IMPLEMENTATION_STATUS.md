@@ -1,3 +1,16 @@
+> **Parallel engineering checkpoint — 28 December 2026 (PRs #512–#516 merged; PR #517 documentation checkpoint merged):**
+>
+> - **PR #512 merged** as `f90a9d325f1537814138a148867e2585ca2d1ca7`; API version negotiation documentation checkpoint, with Vite CI, Browser E2E and CodeQL passing.
+> - **PR #513 merged** as `69e99aca2fd9ebc742880b72193335d474c3f498`; webhook inbox worker durable-store result validation, with Vite CI, Browser E2E, PostgreSQL migration tests and CodeQL passing.
+> - **PR #514 merged** as `0416e22a2c465459455e25200e16a24fb073e71e`; Notice Board audience schema hardening, with all four checks passing.
+> - **PR #515 merged** as `9aa363d3117c9e14d90dc976a2675765c4d4f3e6`; account reservation expiry worker result validation, with all four checks passing.
+> - **PR #516 merged** as `bc8d360e4b21ddc93dc8889cf968ac8f5aa0f2b8`; authenticated workspace Notice Board feed and inbox UI. Exact-head Vite CI, Browser E2E and CodeQL passed on `402bcd7b93f020ec4532aa8126e1c16fdfe8a50b` before merge.
+> - **PR #517 merged** as `9edfd82280d98aed708db2a5ba0580a363d9f9ae`; implementation-status documentation checkpoint. Its PR #516 note was stale at merge time and is superseded by this checkpoint.
+> - **Trading status: autonomous profitability is NOT VERIFIED.** Buy-entry account reservation and expiry foundations, simulation-only execution orchestration, strict risk gates, strategy/backtest foundations and a fail-closed paper qualification evaluator exist. Sell/close/reduce lifecycle, durable partial-fill and cancel-race recovery, atomic fill-to-position projection, complete cash/exposure/ledger reconciliation, live broker connectivity, and independently reproduced unseen-data/forward-test performance remain incomplete or unverified.
+> - **OQ acceptance remains 24 modules In Progress / 0 Verified Built.** A passing focused PR does not certify a whole OQ module. No profitability or production live-execution claim is made.
+>
+> ---
+>
 > **Parallel engineering checkpoint — 28 December 2026 (latest verified merges #487–#489; PRs #490–#491 active):**
 >
 > - **PR #487 merged** as `eb65d3c40cd7f035bdbbd66a1b4683b1c7f2f6fa` after exact-head Vite CI, Browser E2E, PostgreSQL migration tests and CodeQL passed. Durable Developer API-key repository records are validated before authorization, rotation and public projection; unsafe records fail closed.
