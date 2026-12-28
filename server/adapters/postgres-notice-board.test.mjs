@@ -163,7 +163,6 @@ describe("PostgreSQL Notice Board persistence", () => {
     expect(mock.calls).toHaveLength(0);
   });
 
-
   it("updates only an editable draft in the same scope using an optimistic timestamp and audit", async () => {
     const draft = noticeRow({ status: "draft", publish_at: null });
     const mock = mockPool({ selectedNotice: draft });
