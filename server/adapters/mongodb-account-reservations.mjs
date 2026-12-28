@@ -139,7 +139,9 @@ function validateAccount(account, { requireRiskClear = true, requireActive = tru
   for (const key of Reflect.ownKeys(descriptors)) {
     const descriptor = descriptors[key];
     if (typeof key !== "string" || !Object.hasOwn(descriptor, "value")) {
-      throw new Error("Authoritative account state cannot contain symbols or accessors; execution is blocked.");
+      throw new Error(
+        "Authoritative account state cannot contain symbols or accessors; execution is blocked.",
+      );
     }
   }
   account = Object.fromEntries(
@@ -479,12 +481,16 @@ export function createMongoAccountReservationStore({
         if (validatedAccount.availableCashMinor < reservation.cashMinor) {
           return Object.freeze({ status: "insufficient_cash_at_commit" });
         }
-        if (validatedAccount.exposureMinor + validatedAccount.reservedExposureMinor > validatedAccount.maxExposureMinor) {
+        if (
+          validatedAccount.exposureMinor + validatedAccount.reservedExposureMinor >
+          validatedAccount.maxExposureMinor
+        ) {
           return Object.freeze({ status: "exposure_limit_at_commit" });
         }
         if (
           reservation.opensPosition &&
-          validatedAccount.openPositions + validatedAccount.reservedOpenPositions > validatedAccount.maxOpenPositions
+          validatedAccount.openPositions + validatedAccount.reservedOpenPositions >
+            validatedAccount.maxOpenPositions
         ) {
           return Object.freeze({ status: "open_position_limit_at_commit" });
         }
