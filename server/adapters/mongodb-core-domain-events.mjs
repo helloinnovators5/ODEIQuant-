@@ -152,6 +152,97 @@ function eventDigest(event) {
   return createHash("sha256").update(canonicalize(event)).digest("hex");
 }
 
+function readStoredEventDocument(document, scope) {
+  const stored = readPlainDataRecord(
+    document,
+    [
+      "_id",
+      "eventId",
+      "type",
+      "version",
+      "aggregateType",
+      "aggregateId",
+      "tenantId",
+      "workspaceId",
+      "actorId",
+      "membershipId",
+      "correlationId",
+      "occurredAt",
+      "payload",
+      "eventDigest",
+      "schemaVersion",
+      "storedAt",
+    ],
+    "Stored core domain event",
+  );
+  const envelopeInput = Object.fromEntries(
+    [
+      "eventId",
+      "type",
+      "version",
+      "aggregateType",
+      "aggregateId",
+      "tenantId",
+      "workspaceId",
+      "actorId",
+      "membershipId",
+      "correlationId",
+      "occurredAt",
+      "payload",
+    ]
+      .filter((key) => Object.hasOwn(stored, key))
+      .map((key) => [key, stored[key]]),
+  );
+  const envelope = validateEvent(envelopeInput);
+  if (
+    stored.schemaVersion !== 1 ||
+    typeof stored.eventDigest !== "string" ||
+    !/^[a-f0-9]{64}$/.test(stored.eventDigest) ||
+    !(stored.storedAt instanceof Date) ||
+    !Number.isFinite(stored.storedAt.getTime()) ||
+    stored.eventId !== envelope.eventId ||
+    stored.tenantId !== scope.tenantId ||
+    stored.workspaceId !== scope.workspaceId ||
+    (scope.eventId !== undefined && stored.eventId !== scope.eventId) ||
+    (scope.aggregateType !== undefined && stored.aggregateType !== scope.aggregateType) ||
+    (scope.aggregateId !== undefined && stored.aggregateId !== scope.aggregateId) ||
+    eventDigest(envelope) !== stored.eventDigest
+  ) {
+    throw new Error("Stored core domain event scope, schema or digest is invalid.");
+  }
+  return Object.freeze({
+    ...envelope,
+    eventDigest: stored.eventDigest,
+    schemaVersion: stored.schemaVersion,
+    storedAt: new Date(stored.storedAt.getTime()),
+  });
+}
+
+function readBoundedEventRows(rows, scope, limit) {
+  if (!Array.isArray(rows) || rows.length > limit) {
+    throw new TypeError("MongoDB domain event history result is invalid.");
+  }
+  const descriptors = Object.getOwnPropertyDescriptors(rows);
+  if (
+    Reflect.ownKeys(descriptors).length !== rows.length + 1 ||
+    Reflect.ownKeys(descriptors).some(
+      (key) =>
+        key !== "length" &&
+        (typeof key !== "string" ||
+          !/^(0|[1-9][0-9]*)$/.test(key) ||
+          Number(key) >= rows.length ||
+          !Object.hasOwn(descriptors[key], "value")),
+    )
+  ) {
+    throw new TypeError("MongoDB domain event history result is sparse or accessor-backed.");
+  }
+  const normalized = [];
+  for (let index = 0; index < rows.length; index += 1) {
+    normalized.push(readStoredEventDocument(descriptors[String(index)].value, scope));
+  }
+  return Object.freeze(normalized);
+}
+
 /**
  * Append-only, tenant/workspace-scoped OQ-01 domain-event persistence.
  * Create indexes before accepting writes. The store intentionally exposes no
@@ -196,10 +287,15 @@ export function createMongoCoreDomainEventStore({ collection } = {}) {
         eventId: envelope.eventId,
       });
       if (!existing) throw new Error("Duplicate domain event winner could not be read.");
-      return Object.freeze({
-        status: existing.eventDigest === digest ? "replay" : "conflict",
+      const stored = readStoredEventDocument(existing, {
+        tenantId: envelope.tenantId,
+        workspaceId: envelope.workspaceId,
         eventId: envelope.eventId,
-        eventDigest: existing.eventDigest,
+      });
+      return Object.freeze({
+        status: stored.eventDigest === digest ? "replay" : "conflict",
+        eventId: envelope.eventId,
+        eventDigest: stored.eventDigest,
       });
     }
   }
@@ -211,7 +307,7 @@ export function createMongoCoreDomainEventStore({ collection } = {}) {
       eventId: requiredUuid(eventId, "eventId"),
     };
     const event = await collection.findOne(scope);
-    return event ? Object.freeze(event) : null;
+    return event ? readStoredEventDocument(event, scope) : null;
   }
 
   async function listAggregateEvents({
@@ -234,7 +330,7 @@ export function createMongoCoreDomainEventStore({ collection } = {}) {
       throw new RangeError("Domain event history limit must be between one and 500.");
     }
     const rows = await collection.find(scope).sort({ occurredAt: 1, eventId: 1 }).limit(limit).toArray();
-    return Object.freeze(rows.map((row) => Object.freeze(row)));
+    return readBoundedEventRows(rows, scope, limit);
   }
 
   return Object.freeze({ ensureIndexes, append, getEvent, listAggregateEvents });

@@ -106,6 +106,75 @@ describe("MongoDB core domain event store", () => {
     await expect(store.listAggregateEvents({ ...event, limit: 501 })).rejects.toThrow(/between one and 500/);
   });
 
+  it("validates stored event digests and strips MongoDB-generated IDs from results", async () => {
+    const collection = fakeCollection();
+    const store = createMongoCoreDomainEventStore({ collection });
+    await store.append(event);
+    const key = [event.tenantId, event.workspaceId, event.eventId].join("|");
+    const stored = collection.records.get(key);
+    stored._id = { driverMetadata: "ignored" };
+    collection.records.set(key, stored);
+    const result = await store.getEvent({
+      tenantId: event.tenantId,
+      workspaceId: event.workspaceId,
+      eventId: event.eventId,
+    });
+    expect(result.eventId).toBe(event.eventId);
+    expect(result.eventDigest).toMatch(/^[a-f0-9]{64}$/);
+    expect(result).not.toHaveProperty("_id");
+
+    stored.eventDigest = "0".repeat(64);
+    collection.records.set(key, stored);
+    await expect(
+      store.getEvent({
+        tenantId: event.tenantId,
+        workspaceId: event.workspaceId,
+        eventId: event.eventId,
+      }),
+    ).rejects.toThrow(/scope, schema or digest is invalid/);
+  });
+
+  it("rejects accessor-backed stored event records without invoking getters", async () => {
+    const collection = fakeCollection();
+    const store = createMongoCoreDomainEventStore({ collection });
+    await store.append(event);
+    const key = [event.tenantId, event.workspaceId, event.eventId].join("|");
+    const stored = { ...collection.records.get(key) };
+    let getterCalled = false;
+    Object.defineProperty(stored, "actorId", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return event.actorId;
+      },
+    });
+    collection.findOne.mockResolvedValueOnce(stored);
+    await expect(
+      store.getEvent({
+        tenantId: event.tenantId,
+        workspaceId: event.workspaceId,
+        eventId: event.eventId,
+      }),
+    ).rejects.toThrow(/enumerable data properties only/);
+    expect(getterCalled).toBe(false);
+  });
+
+  it("validates every event returned by aggregate history queries", async () => {
+    const collection = fakeCollection();
+    const store = createMongoCoreDomainEventStore({ collection });
+    await store.append(event);
+    const key = [event.tenantId, event.workspaceId, event.eventId].join("|");
+    collection.records.get(key).eventDigest = "f".repeat(64);
+    await expect(
+      store.listAggregateEvents({
+        tenantId: event.tenantId,
+        workspaceId: event.workspaceId,
+        aggregateType: event.aggregateType,
+        aggregateId: event.aggregateId,
+      }),
+    ).rejects.toThrow(/scope, schema or digest is invalid/);
+  });
+
   it("rejects malformed identities and non-JSON payload values", async () => {
     const store = createMongoCoreDomainEventStore({ collection: fakeCollection() });
     await expect(store.append({ ...event, tenantId: "tenant-a" })).rejects.toThrow(/tenantId/);
