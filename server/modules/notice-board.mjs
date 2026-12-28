@@ -279,14 +279,23 @@ export function sortNoticesForFeed(notices = []) {
   const safeNotices = readDenseArray(notices, "notices").map((notice, index) =>
     readOwnDataRecord(notice, `notice feed item ${index}`),
   );
-
-  return safeNotices.sort((a, b) => {
-    const pinOrder = Number(b.pinned === true) - Number(a.pinned === true);
-    if (pinOrder !== 0) return pinOrder;
-
-    return (
-      new Date(b.publishAt ?? b.createdAt ?? 0).getTime() -
-      new Date(a.publishAt ?? a.createdAt ?? 0).getTime()
+  const ordered = safeNotices.map((notice, index) => {
+    const timestamp = parseDate(
+      notice.publishAt ?? notice.createdAt ?? 0,
+      `notice feed item ${index} timestamp`,
     );
+    return {
+      notice,
+      pinned: notice.pinned === true,
+      timestampMs: new Date(timestamp).getTime(),
+    };
   });
+
+  ordered.sort((a, b) => {
+    const pinOrder = Number(b.pinned) - Number(a.pinned);
+    if (pinOrder !== 0) return pinOrder;
+    return b.timestampMs - a.timestampMs;
+  });
+
+  return ordered.map(({ notice }) => notice);
 }
