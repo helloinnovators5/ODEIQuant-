@@ -580,4 +580,64 @@ describe("developer API key lifecycle", () => {
       }),
     ).rejects.toThrow(/future/);
   });
+  it("fails closed on accessor-backed durable API-key lookup records without invoking getters", async () => {
+    const repository = createMemoryRepository();
+    const service = createDeveloperApiKeyService({ repository, allowedScopes });
+    const issued = await service.issue({
+      environment: "sandbox",
+      tenantId: "tenant-a",
+      workspaceId: "workspace-a",
+      scopes: ["orders:read"],
+      actorId: "admin-1",
+    });
+    const stored = repository.records.get(issued.key.id);
+    let getterCalled = false;
+    const unsafeRecord = { ...stored };
+    Object.defineProperty(unsafeRecord, "tenantId", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return "tenant-a";
+      },
+    });
+    repository.findByPrefix = async () => unsafeRecord;
+
+    await expect(
+      service.authorize({
+        token: issued.secret,
+        requiredScope: "orders:read",
+        tenantId: "tenant-a",
+        workspaceId: "workspace-a",
+      }),
+    ).resolves.toEqual({ allowed: false, reason: "invalid_credential" });
+    expect(getterCalled).toBe(false);
+  });
+
+  it("rejects accessor-backed durable API-key listing records without invoking getters", async () => {
+    const repository = createMemoryRepository();
+    const service = createDeveloperApiKeyService({ repository, allowedScopes });
+    const issued = await service.issue({
+      environment: "sandbox",
+      tenantId: "tenant-a",
+      workspaceId: "workspace-a",
+      scopes: ["orders:read"],
+      actorId: "admin-1",
+    });
+    const stored = repository.records.get(issued.key.id);
+    let getterCalled = false;
+    const unsafeRecord = { ...stored };
+    Object.defineProperty(unsafeRecord, "workspaceId", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return "workspace-a";
+      },
+    });
+    repository.listForWorkspace = async () => [unsafeRecord];
+
+    await expect(service.list({ tenantId: "tenant-a", workspaceId: "workspace-a" })).rejects.toThrow(
+      /own data properties/,
+    );
+    expect(getterCalled).toBe(false);
+  });
 });

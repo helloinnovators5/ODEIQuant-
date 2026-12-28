@@ -97,7 +97,58 @@ function createCredential(environment) {
   return Object.freeze({ prefix, token, tokenHash: digest(token) });
 }
 
-function publicRecord(record) {
+function readStoredApiKeyRecord(value, label = "Stored Developer API key") {
+  const record = readOwnDataRecord(
+    value,
+    label,
+    new Set([
+      "id",
+      "prefix",
+      "tokenHash",
+      "environment",
+      "tenantId",
+      "workspaceId",
+      "scopes",
+      "createdAt",
+      "expiresAt",
+      "revokedAt",
+      "createdBy",
+    ]),
+  );
+  if (typeof record.id !== "string" || record.id.trim().length === 0 || record.id.length > 128) {
+    throw new TypeError(`${label} has an invalid id.`);
+  }
+  if (typeof record.prefix !== "string" || !/^odq_(sandbox|production)_[a-f0-9]{12}$/.test(record.prefix)) {
+    throw new TypeError(`${label} has an invalid prefix.`);
+  }
+  if (!Buffer.isBuffer(record.tokenHash) || record.tokenHash.length !== 32) {
+    throw new TypeError(`${label} has an invalid credential digest.`);
+  }
+  validateEnvironment(record.environment);
+  requiredString(record.tenantId, `${label}.tenantId`);
+  requiredString(record.workspaceId, `${label}.workspaceId`);
+  readDenseStringArray(record.scopes, `${label}.scopes`, MAX_SCOPES);
+  for (const field of ["createdAt", "createdBy"]) {
+    if (typeof record[field] !== "string" || record[field].trim().length === 0) {
+      throw new TypeError(`${label} has an invalid ${field}.`);
+    }
+  }
+  if (!Number.isFinite(new Date(record.createdAt).getTime())) {
+    throw new TypeError(`${label} has an invalid createdAt.`);
+  }
+  for (const field of ["expiresAt", "revokedAt"]) {
+    if (
+      record[field] != null &&
+      (typeof record[field] !== "string" || !Number.isFinite(new Date(record[field]).getTime()))
+    ) {
+      throw new TypeError(`${label} has an invalid ${field}.`);
+    }
+  }
+  return record;
+}
+
+function publicRecord(input) {
+  const record = readStoredApiKeyRecord(input);
   return Object.freeze({
     id: record.id,
     prefix: record.prefix,
@@ -196,8 +247,12 @@ export function createDeveloperApiKeyService({
     async rotate({ keyId, actorId, expiresAt } = {}) {
       const id = requiredString(keyId, "keyId");
       const actor = requiredString(actorId, "actorId");
-      const existing = await repository.findById?.(id);
-      if (!existing || existing.revokedAt) {
+      const existingResult = await repository.findById?.(id);
+      if (!existingResult) {
+        throw new Error("An active API key is required for rotation.");
+      }
+      const existing = readStoredApiKeyRecord(existingResult, "API-key rotation lookup");
+      if (existing.revokedAt) {
         throw new Error("An active API key is required for rotation.");
       }
       const { record, token } = await buildRecord({
@@ -381,8 +436,24 @@ export function createDeveloperApiKeyService({
       if (environment !== undefined && !ENVIRONMENTS.has(environment)) {
         return Object.freeze({ allowed: false, reason: "invalid_environment" });
       }
-      const record = await repository.findByPrefix(prefix);
-      if (!record || record.revokedAt || !safeDigestEqual(digest(token), record.tokenHash)) {
+      const storedRecord = await repository.findByPrefix(prefix);
+      if (!storedRecord) return Object.freeze({ allowed: false, reason: "invalid_credential" });
+      let record;
+      try {
+        record = readStoredApiKeyRecord(storedRecord, "API-key authorization lookup");
+      } catch {
+        const expiry = Object.getOwnPropertyDescriptor(storedRecord, "expiresAt");
+        if (
+          expiry &&
+          Object.hasOwn(expiry, "value") &&
+          typeof expiry.value === "string" &&
+          !Number.isFinite(new Date(expiry.value).getTime())
+        ) {
+          return Object.freeze({ allowed: false, reason: "credential_expiry_invalid" });
+        }
+        return Object.freeze({ allowed: false, reason: "invalid_credential" });
+      }
+      if (record.revokedAt || !safeDigestEqual(digest(token), record.tokenHash)) {
         return Object.freeze({ allowed: false, reason: "invalid_credential" });
       }
       if (environment !== undefined && record.environment !== environment) {
