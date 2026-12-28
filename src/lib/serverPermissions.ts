@@ -24,12 +24,13 @@ export function hasPageAccess(
   if (!authenticated) {
     return role.permissions.includes(destinationById(page)?.permission ?? "module:read");
   }
-  if (page === "dashboard" || page === "modules" || page === "notices") {
+  if (page === "dashboard" || page === "modules") {
     return workspaceRole
       ? workspaceRole.permissions.includes("module:read")
       : permissionKeys?.includes("admin:read") === true;
   }
   if (!permissionKeys) return false;
+  if (page === "notices") return permissionKeys.includes("admin:read");
   if (page === "approvals") {
     return (
       permissionKeys.includes("admin:change_request:read") ||
