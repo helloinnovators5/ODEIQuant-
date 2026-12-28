@@ -48,7 +48,7 @@ function denseDataArray(value, label, maximum = 10_000) {
       (key) =>
         key !== "length" &&
         (typeof key !== "string" ||
-          !/^(0|[1-9]\\d*)$/.test(key) ||
+          !/^(0|[1-9][0-9]*)$/.test(key) ||
           Number(key) >= value.length ||
           !Object.hasOwn(descriptors[key], "value")),
     )
