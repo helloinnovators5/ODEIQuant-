@@ -28,7 +28,9 @@ function normalizeAddress(value) {
     url.search ||
     url.hash
   ) {
-    throw new TypeError("Vault address must be an HTTPS origin without credentials, path, query or fragment.");
+    throw new TypeError(
+      "Vault address must be an HTTPS origin without credentials, path, query or fragment.",
+    );
   }
   return url.toString().replace(/\/$/, "");
 }
