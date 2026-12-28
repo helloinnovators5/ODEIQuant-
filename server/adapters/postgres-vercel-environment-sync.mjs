@@ -106,6 +106,58 @@ export function createPostgresVercelEnvironmentSyncStore(pool, { leaseMs = 120_0
   }
 
   return Object.freeze({
+    async listApprovedSyncRequestIds({ limit = 25, nowMs = Date.now(), allowedProjectIds = [] } = {}) {
+      if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
+        throw new RangeError("Vercel sync poll limit must be between 1 and 100.");
+      }
+      if (!Number.isSafeInteger(nowMs) || nowMs < 0) {
+        throw new TypeError("Vercel sync poll timestamp is invalid.");
+      }
+      const projectIds = readDenseDataArray(allowedProjectIds, "Vercel project allowlist", 500);
+      if (projectIds.some((projectId) => typeof projectId !== "string" || !PROJECT_ID.test(projectId))) {
+        throw new TypeError("Vercel project allowlist contains an invalid project ID.");
+      }
+      if (projectIds.length === 0) return Object.freeze([]);
+      try {
+        const result = await pool.query(
+          "SELECT request.id::text AS id " +
+            "FROM control_plane.change_requests request " +
+            "JOIN LATERAL ( " +
+            "SELECT approver_id, scope, expires_at, decision FROM control_plane.approvals " +
+            "WHERE change_request_id = request.id " +
+            "ORDER BY decided_at DESC LIMIT 1 " +
+            ") approval ON TRUE " +
+            "LEFT JOIN control_plane.vercel_environment_sync_executions execution " +
+            "ON execution.request_id = request.id " +
+            "WHERE request.operation = 'environment_variable.sync' " +
+            "AND request.requester_id <> approval.approver_id " +
+            "AND approval.decision = 'approved' " +
+            "AND approval.scope = $1 " +
+            "AND approval.expires_at > to_timestamp($2 / 1000.0) " +
+            "AND request.payload->'target'->>'projectId' = ANY($4::text[]) " +
+            "AND request.payload->'target'->>'environment' IN ('development', 'preview') " +
+            "AND COALESCE(execution.reconciliation_required, false) = false " +
+            "AND (request.state = 'approved' OR " +
+            "(request.state = 'failed' AND execution.attempt_count < 8 " +
+            "AND execution.updated_at <= to_timestamp($2 / 1000.0) - interval '30 seconds') OR " +
+            "(request.state = 'executing' AND execution.state = 'running' " +
+            "AND execution.attempt_count < 8 " +
+            "AND execution.lease_expires_at <= to_timestamp($2 / 1000.0))) " +
+            "ORDER BY request.created_at ASC, request.id ASC LIMIT $3",
+          [APPROVAL_SCOPE, nowMs, limit, projectIds],
+        );
+        const ids = result.rows.map((row) => {
+          if (typeof row.id !== "string" || !UUID.test(row.id)) {
+            throw new Error("Vercel sync poll returned an invalid request ID.");
+          }
+          return row.id.toLowerCase();
+        });
+        return Object.freeze(ids);
+      } catch {
+        throw new Error("Approved Vercel sync request poll failed.");
+      }
+    },
+
     async claimApprovedSyncRequest({ requestId, workerId, nowMs }) {
       const id = uuid(requestId, "requestId");
       if (typeof workerId !== "string" || !WORKER_ID.test(workerId)) {
@@ -130,14 +182,17 @@ export function createPostgresVercelEnvironmentSyncStore(pool, { leaseMs = 120_0
                   approval.scope,
                   approval.decided_at,
                   approval.expires_at,
+                  approval.decision,
                   execution.state AS execution_state,
-                  execution.lease_expires_at
+                  execution.lease_expires_at,
+                  execution.attempt_count AS execution_attempt_count,
+                  execution.updated_at AS execution_updated_at,
+                  execution.reconciliation_required
              FROM control_plane.change_requests request
              JOIN LATERAL (
-               SELECT approver_id, scope, decided_at, expires_at
+               SELECT approver_id, scope, decided_at, expires_at, decision
                  FROM control_plane.approvals
                 WHERE change_request_id = request.id
-                  AND decision = 'approved'
                 ORDER BY decided_at DESC
                 LIMIT 1
              ) approval ON TRUE
@@ -151,16 +206,24 @@ export function createPostgresVercelEnvironmentSyncStore(pool, { leaseMs = 120_0
         const currentMs = nowMs;
         const expiresAtMs = request?.expires_at ? new Date(request.expires_at).getTime() : NaN;
         const approvedAtMs = request?.decided_at ? new Date(request.decided_at).getTime() : NaN;
+        const retryEligible =
+          Number.isSafeInteger(request?.execution_attempt_count) &&
+          request.execution_attempt_count < 8 &&
+          request.execution_updated_at &&
+          new Date(request.execution_updated_at).getTime() + 30_000 <= currentMs;
         const stateClaimable =
           request?.state === "approved" ||
-          request?.state === "failed" ||
+          (request?.state === "failed" && request.reconciliation_required !== true && retryEligible) ||
           (request?.state === "executing" &&
             request.execution_state === "running" &&
+            request.reconciliation_required !== true &&
+            request.execution_attempt_count < 8 &&
             request.lease_expires_at &&
             new Date(request.lease_expires_at).getTime() <= currentMs);
         if (
           !request ||
           request.operation !== "environment_variable.sync" ||
+          request.decision !== "approved" ||
           request.scope !== APPROVAL_SCOPE ||
           request.requester_id === request.approver_id ||
           !Number.isSafeInteger(approvedAtMs) ||
@@ -306,6 +369,28 @@ export function createPostgresVercelEnvironmentSyncStore(pool, { leaseMs = 120_0
         throw new Error("Vercel sync request claim failed.");
       } finally {
         client?.release();
+      }
+    },
+
+    async renewSyncRequestLease({ requestId, executionId, nowMs = Date.now() }) {
+      const id = uuid(requestId, "requestId");
+      const execution = uuid(executionId, "executionId");
+      if (!Number.isSafeInteger(nowMs) || nowMs < 0) {
+        throw new TypeError("Vercel sync lease timestamp is invalid.");
+      }
+      try {
+        const updated = await pool.query(
+          "UPDATE control_plane.vercel_environment_sync_executions " +
+            "SET lease_expires_at = to_timestamp($3 / 1000.0) + ($4::bigint * interval '1 millisecond'), " +
+            "updated_at = clock_timestamp() " +
+            "WHERE request_id = $1 AND execution_id = $2 AND state = 'running' " +
+            "AND lease_expires_at > to_timestamp($3 / 1000.0) " +
+            "RETURNING request_id",
+          [id, execution, nowMs, leaseMs],
+        );
+        return Object.freeze({ status: updated.rows[0] ? "renewed" : "lease_lost" });
+      } catch {
+        throw new Error("Vercel sync execution lease renewal failed.");
       }
     },
 

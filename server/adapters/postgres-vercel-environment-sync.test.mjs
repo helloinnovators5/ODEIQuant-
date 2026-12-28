@@ -26,10 +26,14 @@ const approvalRow = {
   payload,
   state: "approved",
   scope: "admin:configuration:sync",
+  decision: "approved",
   decided_at: new Date(nowMs - 60_000),
   expires_at: new Date(nowMs + 15 * 60_000),
   execution_state: null,
   lease_expires_at: null,
+  execution_attempt_count: 1,
+  execution_updated_at: new Date(nowMs - 31_000),
+  reconciliation_required: false,
 };
 
 function fakePool(handler) {
@@ -45,13 +49,57 @@ function fakePool(handler) {
     },
   };
   return {
-    pool: { connect: async () => client },
+    pool: {
+      connect: async () => client,
+      query: async (sql, values = []) => {
+        calls.push({ sql, values });
+        return handler(sql, values);
+      },
+    },
     calls,
     released: () => released,
   };
 }
 
 describe("PostgreSQL Vercel environment sync store", () => {
+  it("polls only bounded candidate IDs for approved sync requests", async () => {
+    const fake = fakePool(() => ({ rows: [{ id: requestId }] }));
+    const store = createPostgresVercelEnvironmentSyncStore(fake.pool);
+    await expect(
+      store.listApprovedSyncRequestIds({ limit: 10, nowMs, allowedProjectIds: ["prj_odei_preview"] }),
+    ).resolves.toEqual([requestId]);
+    expect(fake.calls[0].values).toEqual(["admin:configuration:sync", nowMs, 10, ["prj_odei_preview"]]);
+    expect(fake.calls[0].sql).toContain("request.requester_id <> approval.approver_id");
+    expect(fake.calls[0].sql).toContain("approval.expires_at >");
+    expect(fake.calls[0].sql).toContain("reconciliation_required");
+    expect(fake.calls[0].sql).toContain("approval.decision = 'approved'");
+    expect(fake.calls[0].sql).toContain("execution.attempt_count < 8");
+    expect(fake.calls[0].sql).toContain("interval '30 seconds'");
+  });
+
+  it("does not poll any project when the explicit allowlist is empty", async () => {
+    const fake = fakePool(() => ({ rows: [] }));
+    const store = createPostgresVercelEnvironmentSyncStore(fake.pool);
+    await expect(store.listApprovedSyncRequestIds({ nowMs })).resolves.toEqual([]);
+    expect(fake.calls).toHaveLength(0);
+  });
+
+  it("rejects malformed project allowlists before querying", async () => {
+    const fake = fakePool(() => ({ rows: [] }));
+    const store = createPostgresVercelEnvironmentSyncStore(fake.pool);
+    await expect(
+      store.listApprovedSyncRequestIds({ nowMs, allowedProjectIds: ["https://evil.example"] }),
+    ).rejects.toThrow(/allowlist/);
+    expect(fake.calls).toHaveLength(0);
+  });
+
+  it("rejects unsafe poll limits before querying", async () => {
+    const fake = fakePool(() => ({ rows: [] }));
+    const store = createPostgresVercelEnvironmentSyncStore(fake.pool);
+    await expect(store.listApprovedSyncRequestIds({ limit: 101, nowMs })).rejects.toThrow(/poll limit/);
+    expect(fake.calls).toHaveLength(0);
+  });
+
   it("atomically claims a currently approved, scoped, non-expired sync request", async () => {
     const fake = fakePool((sql) => {
       if (sql.includes("SELECT request.id")) return { rows: [approvalRow] };
@@ -96,6 +144,98 @@ describe("PostgreSQL Vercel environment sync store", () => {
     expect(fake.calls.some((call) => call.sql.includes("vercel_environment_sync_executions"))).toBe(true);
     expect(fake.calls.at(-1).sql).toBe("COMMIT");
     expect(fake.released()).toBe(true);
+  });
+
+  it("renews only the currently owned, unexpired execution lease", async () => {
+    const fake = fakePool(() => ({ rows: [{ request_id: requestId }] }));
+    const store = createPostgresVercelEnvironmentSyncStore(fake.pool, { leaseMs: 30_000 });
+    await expect(store.renewSyncRequestLease({ requestId, executionId, nowMs })).resolves.toEqual({
+      status: "renewed",
+    });
+    expect(fake.calls[0].values).toEqual([requestId, executionId, nowMs, 30_000]);
+    expect(fake.calls[0].sql).toContain("lease_expires_at >");
+    expect(fake.calls[0].sql).toContain("execution_id = $2");
+  });
+
+  it("reports a lost execution lease without changing another worker's claim", async () => {
+    const fake = fakePool(() => ({ rows: [] }));
+    const store = createPostgresVercelEnvironmentSyncStore(fake.pool);
+    await expect(store.renewSyncRequestLease({ requestId, executionId, nowMs })).resolves.toEqual({
+      status: "lease_lost",
+    });
+  });
+
+  it("does not automatically retry a partial execution that requires reconciliation", async () => {
+    const fake = fakePool((sql) => ({
+      rows: sql.includes("SELECT request.id")
+        ? [
+            {
+              ...approvalRow,
+              state: "failed",
+              execution_state: "partial",
+              reconciliation_required: true,
+            },
+          ]
+        : [],
+    }));
+    const store = createPostgresVercelEnvironmentSyncStore(fake.pool);
+    const claim = await store.claimApprovedSyncRequest({
+      requestId,
+      workerId: "odei-worker-01",
+      nowMs,
+    });
+    expect(claim).toEqual({ status: "not_claimed" });
+    expect(fake.calls.some((call) => call.sql.includes("UPDATE control_plane.change_requests"))).toBe(false);
+  });
+
+  it("does not claim a request whose latest approval decision is rejected", async () => {
+    const fake = fakePool((sql) => ({
+      rows: sql.includes("SELECT request.id") ? [{ ...approvalRow, decision: "rejected" }] : [],
+    }));
+    const store = createPostgresVercelEnvironmentSyncStore(fake.pool);
+    const claim = await store.claimApprovedSyncRequest({
+      requestId,
+      workerId: "odei-worker-01",
+      nowMs,
+    });
+    expect(claim).toEqual({ status: "not_claimed" });
+    expect(fake.calls.some((call) => call.sql.includes("UPDATE control_plane.change_requests"))).toBe(false);
+  });
+
+  it("backs off failed sync requests and stops automatic retries after eight attempts", async () => {
+    const tooSoon = fakePool((sql) => ({
+      rows: sql.includes("SELECT request.id")
+        ? [
+            {
+              ...approvalRow,
+              state: "failed",
+              execution_attempt_count: 1,
+              execution_updated_at: new Date(nowMs - 10_000),
+            },
+          ]
+        : [],
+    }));
+    const store = createPostgresVercelEnvironmentSyncStore(tooSoon.pool);
+    await expect(
+      store.claimApprovedSyncRequest({ requestId, workerId: "odei-worker-01", nowMs }),
+    ).resolves.toEqual({ status: "not_claimed" });
+
+    const exhausted = fakePool((sql) => ({
+      rows: sql.includes("SELECT request.id")
+        ? [
+            {
+              ...approvalRow,
+              state: "failed",
+              execution_attempt_count: 8,
+              execution_updated_at: new Date(nowMs - 60_000),
+            },
+          ]
+        : [],
+    }));
+    const exhaustedStore = createPostgresVercelEnvironmentSyncStore(exhausted.pool);
+    await expect(
+      exhaustedStore.claimApprovedSyncRequest({ requestId, workerId: "odei-worker-01", nowMs }),
+    ).resolves.toEqual({ status: "not_claimed" });
   });
 
   it("does not claim an expired approval", async () => {
