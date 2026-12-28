@@ -142,7 +142,10 @@ function readStoredOrderDocument(document, scope) {
   ) {
     throw new Error("Stored simulation order scope, version or transition history is invalid.");
   }
-  return Object.freeze({ order, transitionEventIds: Object.freeze(transitionEventIds) });
+  return Object.freeze({
+    order: Object.freeze(order),
+    transitionEventIds: Object.freeze(transitionEventIds),
+  });
 }
 
 /**
@@ -241,8 +244,8 @@ export function createMongoSimulatedOrderStore({ collection } = {}) {
     if (!existing) return Object.freeze({ status: "not_found" });
     const stored = readStoredOrderDocument(existing, scope);
     const currentOrder = stored.order;
-    if (stored.transitionEventIds.includes(transitionEventId))
-      return Object.freeze({ status: "replay", order: Object.freeze(currentOrder) });
+    if (stored.transitionEventIds.includes(transitionEventId)) {
+      return Object.freeze({ status: "replay", order: currentOrder });
     }
     if (existing.version !== expectedVersion) {
       return Object.freeze({ status: "version_conflict", order: Object.freeze(currentOrder) });
