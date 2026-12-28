@@ -97,9 +97,14 @@ function createOrderStore() {
         ...existing,
         status: fill.quantity === Number(existing.quantity) ? "filled" : "partially_filled",
         version: expectedVersion + 1,
-        fillEvents: [...(existing.fillEvents ?? []), {
-          eventId, ...fill, notionalMinor: fill.quantity * fill.priceMinor,
-        }],
+        fillEvents: [
+          ...(existing.fillEvents ?? []),
+          {
+            eventId,
+            ...fill,
+            notionalMinor: fill.quantity * fill.priceMinor,
+          },
+        ],
       };
       records.set(orderId, structuredClone(nextOrder));
       events.set(eventId, true);
@@ -520,5 +525,4 @@ describe("OQ-11/OQ-14/OQ-15/OQ-16 cross-module paper execution workflow", () => 
     expect(orderStore.recordFill).toHaveBeenCalledOnce();
     expect(orderStore.records.get(base.orderId)).toMatchObject({ status: "submitted", version: 4 });
   });
-
 });
