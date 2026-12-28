@@ -34,7 +34,9 @@ export function NoticeBoard() {
       setFeed(feedResult.items);
       setNotifications(inboxResult.items);
     } catch {
-      setError("The authenticated Notice Board could not be loaded. Sign in and select an active workspace, then retry.");
+      setError(
+        "The authenticated Notice Board could not be loaded. Sign in and select an active workspace, then retry.",
+      );
     } finally {
       setLoading(false);
     }
@@ -82,17 +84,27 @@ export function NoticeBoard() {
         </div>
         <div className="heading-tags">
           <span className="health-badge">{unreadCount} unread</span>
-          <button type="button" className="notice-refresh-button" onClick={() => void refresh()} disabled={loading}>
+          <button
+            type="button"
+            className="notice-refresh-button"
+            onClick={() => void refresh()}
+            disabled={loading}
+          >
             {loading ? "Refreshing…" : "Refresh"}
           </button>
         </div>
       </div>
 
       <div className="notice-board-boundary notice">
-        <span className="notice-icon" aria-hidden="true">i</span>
+        <span className="notice-icon" aria-hidden="true">
+          i
+        </span>
         <div>
           <strong>Workspace-scoped and server-authoritative</strong>
-          <p>Only published notices for the active workspace are shown. Read and acknowledgement receipts are persisted by the server and require an authenticated session.</p>
+          <p>
+            Only published notices for the active workspace are shown. Read and acknowledgement receipts are
+            persisted by the server and require an authenticated session.
+          </p>
         </div>
       </div>
 
@@ -100,10 +112,16 @@ export function NoticeBoard() {
         <div className="notice notice-error" role="alert">
           <strong>Notice Board unavailable</strong>
           <p>{error}</p>
-          <button type="button" onClick={() => void refresh()}>Retry</button>
+          <button type="button" onClick={() => void refresh()}>
+            Retry
+          </button>
         </div>
       )}
-      {actionError && <div className="notice notice-error" role="alert">{actionError}</div>}
+      {actionError && (
+        <div className="notice notice-error" role="alert">
+          {actionError}
+        </div>
+      )}
 
       <div className="notice-board-grid">
         <section className="panel notice-board-feed" aria-labelledby="notice-feed-heading">
@@ -115,9 +133,14 @@ export function NoticeBoard() {
             <span className="subtle-tag">{feed.length} notices</span>
           </div>
           {loading && feed.length === 0 ? (
-            <div className="empty-state compact"><strong>Loading workspace notices…</strong></div>
+            <div className="empty-state compact">
+              <strong>Loading workspace notices…</strong>
+            </div>
           ) : feed.length === 0 ? (
-            <div className="empty-state compact"><strong>No published notices</strong><p>New announcements will appear here when published for this workspace.</p></div>
+            <div className="empty-state compact">
+              <strong>No published notices</strong>
+              <p>New announcements will appear here when published for this workspace.</p>
+            </div>
           ) : (
             <div className="notice-feed-list">
               {feed.map((item) => (
@@ -134,7 +157,11 @@ export function NoticeBoard() {
                   {item.requiresAcknowledgement && (
                     <div className="notice-acknowledgement">
                       <span>Acknowledgement required</span>
-                      <button type="button" onClick={() => void acknowledge(item)} disabled={pendingId === item.id}>
+                      <button
+                        type="button"
+                        onClick={() => void acknowledge(item)}
+                        disabled={pendingId === item.id}
+                      >
                         {pendingId === item.id ? "Recording…" : "Acknowledge"}
                       </button>
                     </div>
@@ -154,9 +181,14 @@ export function NoticeBoard() {
             <span className="subtle-tag">{unreadCount} unread</span>
           </div>
           {loading && notifications.length === 0 ? (
-            <div className="empty-state compact"><strong>Loading notifications…</strong></div>
+            <div className="empty-state compact">
+              <strong>Loading notifications…</strong>
+            </div>
           ) : notifications.length === 0 ? (
-            <div className="empty-state compact"><strong>Your inbox is clear</strong><p>New workspace notifications will be listed here.</p></div>
+            <div className="empty-state compact">
+              <strong>Your inbox is clear</strong>
+              <p>New workspace notifications will be listed here.</p>
+            </div>
           ) : (
             <ul className="notice-inbox-list">
               {notifications.map((item) => (
@@ -171,7 +203,11 @@ export function NoticeBoard() {
                     {item.readAt ? (
                       <small>Read {formatNoticeDate(item.readAt)}</small>
                     ) : (
-                      <button type="button" onClick={() => void markRead(item)} disabled={pendingId === item.id}>
+                      <button
+                        type="button"
+                        onClick={() => void markRead(item)}
+                        disabled={pendingId === item.id}
+                      >
                         {pendingId === item.id ? "Saving…" : "Mark as read"}
                       </button>
                     )}
