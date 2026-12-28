@@ -1684,3 +1684,25 @@ This is still **partial OQ-15/OQ-18 capability**, not end-to-end account-wide ex
 - Production API-key requests still require the operator to configure `DEVELOPER_API_ALLOWED_SCOPES`, sandbox and production quota limits, and the quota window. No production quota values are assumed or invented.
 - Developer Platform remains **partially operational**; this API integration does not certify the full module.
 - Global catalogue remains **24 active OQ workstreams / 24 In Progress / 0 Not Started / 0 Verified Built**.
+
+
+
+## Parallel Notice Board and worker checkpoint — 28 December 2026
+
+### Newly verified merges
+
+- **PR #513 merged** as `69e99aca2fd9ebc742880b72193335d474c3f498`: OQ-22 webhook inbox worker validates durable retry and acknowledgement result records as strict own-data records, rejects unsupported statuses/fields and validates retry timestamps. All four exact-head workflows passed.
+- **PR #514 merged** as `0416e22a2c465459455e25200e16a24fb073e71e`: Notice Board creation and persisted visibility evaluation now enforce a closed `type`/`ids` audience schema and fail closed on unsupported stored audience properties. All four exact-head workflows passed.
+- **PR #515 merged** as `9aa363d3117c9e14d90dc976a2675765c4d4f3e6`: OQ-18 account-reservation expiry worker accepts only adapter-defined lifecycle outcomes and rejects unknown statuses, accessors and unsupported persisted result fields. All four exact-head workflows passed. This remains paper-reservation lifecycle hardening.
+
+### Active frontend PR — not yet accepted
+
+- **PR #516** — first-class workspace Notice Board frontend. Latest observed exact head: `89e061dc6fecbc33f5cd7fc7dbc6464d77ee1483`. Adds authenticated workspace published feed, durable inbox, mark-as-read and acknowledgement actions, route permission mapping, responsive UI and component/navigation tests. Fresh exact-head CI is pending. This is the initial read/inbox surface only; authoring/moderation UI, delivery preferences, attachments, export and production worker supervision remain outstanding.
+
+### Remaining operational acceptance
+
+- OQ-22 still requires supervised production dispatch, provider command routing, delivery preferences, bounded retry operations, dead-letter review/replay UI and verified provider credentials.
+- Notice Board still requires authoring/moderation UI, preferences, attachment/export workflows and production delivery supervision. Persisted inbox/read receipts do not certify the full Notice Board.
+- OQ-18 account reservation remains paper-only; production broker execution, sell/close/partial-fill reconciliation and end-to-end account/ledger consistency remain unverified.
+- Global catalogue remains **24 active OQ workstreams / 24 In Progress / 0 Not Started / 0 Verified Built**. These targeted merges do not certify any complete module.
+- Authenticated production deployment at `https://odeiquant.vercel.app` remains unverified pending GitHub Login Connection and Vercel project linking.
