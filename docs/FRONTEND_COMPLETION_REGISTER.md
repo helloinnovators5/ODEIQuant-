@@ -1,3 +1,7 @@
+> **Cross-layer engineering continuation — 28 December 2026 (PR #591 merged):** OQ-23 subscription/invoice input hardening is merged as `0a0595e5ada76c0748c8a5fc750e0296daf0e8ea`; all four exact-head workflows passed (Vite CI, Browser E2E, PostgreSQL migration and CodeQL). Post-merge main checks are running and are not yet claimed as passed. PR #590's supervised settlement-to-ledger worker and PR #589's MongoDB serverless composition fix remain merged. Full billing persistence/provider integration and authenticated production deployment are not claimed. Full module acceptance remains 24 active workstreams / 0 Verified Built.
+>
+> ---
+>
 > **Cross-layer engineering continuation — 28 December 2026 (main `5872432e4181d2bcfcdccc93bccad31e21fe6885`):** PR #589 fixes MongoDB driver composition in the Vercel serverless API entrypoint. PR #590 adds the supervised OQ-20 → OQ-19 settlement-to-ledger worker with explicit tenant/workspace scope and finance-approved account mapping; all five exact-head workflows passed. PR #591 hardens OQ-23 billing domain input boundaries; an initial test run caught and led to correction of a multi-line invoice-array index-validation bug. Its latest exact-head checks are pending. Authenticated production deployment remains blocked by the Vercel GitHub Login Connection and is not claimed. Full module acceptance remains 24 active workstreams / 0 Verified Built.
 >
 > ---
