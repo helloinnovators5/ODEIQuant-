@@ -47,6 +47,18 @@ describe("paper account reservation expiry worker", () => {
     await expect(worker.runOnce()).resolves.toEqual({ status: "completed", processedCount: 0, counts: {} });
   });
 
+  it("rejects unknown expiry statuses and unsupported persisted result fields", async () => {
+    const unknownWorker = createAccountReservationExpiryWorker({
+      expireDue: vi.fn().mockResolvedValue([{ status: "completed" }]),
+    });
+    await expect(unknownWorker.runOnce()).rejects.toThrow(/unsupported result status/);
+
+    const extendedWorker = createAccountReservationExpiryWorker({
+      expireDue: vi.fn().mockResolvedValue([{ status: "expired", internalState: "unexpected" }]),
+    });
+    await expect(extendedWorker.runOnce()).rejects.toThrow(/unsupported or accessor-backed result/);
+  });
+
   it("rejects sparse batches without silently undercounting results", async () => {
     const sparse = [];
     sparse.length = 1;
