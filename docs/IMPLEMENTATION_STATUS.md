@@ -1675,3 +1675,12 @@ This is still **partial OQ-15/OQ-18 capability**, not end-to-end account-wide ex
 - PR #509 exposes deterministic, synthetic, read-only workbench calculations only; it does not expose tenant business data or trading/order mutation.
 - Production API-key quota values, entitlement/tier policy, public API authentication middleware for broader resources, usage analytics, webhook management and public SDKs remain outstanding.
 - The catalogue remains **24 active OQ workstreams / 24 In Progress / 0 Not Started / 0 Verified Built**. The quota-policy foundation and pending endpoint do not certify the Developer Platform as fully operational.
+
+
+## Developer API versioning checkpoint — 28 December 2026
+
+- **PR #511 merged** as `1a81e509d02f4b043054c37299690c8cc8129985`: the public Developer Workbench API now negotiates `X-ODEI-API-Version` against the supported-version registry, defaults unversioned requests to the latest supported version, echoes the selected version, rejects unsupported versions before quota consumption, and permits the header in CORS preflight. Vite CI, Browser E2E, PostgreSQL migration tests and CodeQL all passed.
+- The current public Developer API surface remains a **read-only deterministic workbench**. Broader tenant-data resources, mutation APIs, public SDKs, usage analytics, webhook management and entitlement tiers remain outstanding.
+- Production API-key requests still require the operator to configure `DEVELOPER_API_ALLOWED_SCOPES`, sandbox and production quota limits, and the quota window. No production quota values are assumed or invented.
+- Developer Platform remains **partially operational**; this API integration does not certify the full module.
+- Global catalogue remains **24 active OQ workstreams / 24 In Progress / 0 Not Started / 0 Verified Built**.
