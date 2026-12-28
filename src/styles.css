@@ -446,3 +446,28 @@
   .footer{align-items:flex-start;flex-direction:column;padding:16px 20px}
   .footer-social{gap:16px}
 }
+
+/* Workspace Notice Board: published feed and durable notification inbox. */
+.notice-board-page .notice-board-boundary{margin-bottom:18px}
+.notice-board-grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(280px,.9fr);gap:16px;align-items:start}
+.notice-board-grid>.panel{min-width:0}
+.notice-feed-list,.notice-inbox-list{display:grid;gap:12px}
+.notice-feed-card,.notice-inbox-list li{min-width:0;padding:14px;border:1px solid #27364c;border-radius:8px;background:#101a2a}
+.notice-feed-meta,.notice-inbox-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:9px}
+.notice-feed-meta time,.notice-inbox-meta time{margin-left:auto;color:#8092ab;font-size:9px}
+.notice-feed-card h3{margin:0 0 8px;color:#e3ebf7;font-size:14px}
+.notice-feed-summary{margin:0 0 8px;color:#a9c2e8;font-size:11px;font-weight:650}
+.notice-feed-body,.notice-inbox-list li p{margin:0;color:#aebbd0;font-size:11px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}
+.notice-feed-card>small{display:block;margin-top:10px;color:#8092ab;font-size:9px}
+.notice-pinned{padding:3px 7px;border-radius:4px;background:#3a2f1d;color:#e8c98e;font-size:9px;font-weight:750}
+.notice-acknowledgement,.notice-inbox-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:12px;padding-top:10px;border-top:1px solid #27364c}
+.notice-acknowledgement span{color:#d8bf8b;font-size:10px;font-weight:700}
+.notice-acknowledgement button,.notice-inbox-actions button,.notice-refresh-button{min-height:34px;padding:7px 10px;border:1px solid #4778c3;border-radius:6px;background:#1a2a43;color:#dce8fa;font:inherit;font-size:10px;font-weight:700;cursor:pointer}
+.notice-acknowledgement button:disabled,.notice-inbox-actions button:disabled,.notice-refresh-button:disabled{opacity:.5;cursor:not-allowed}
+.notice-inbox-list{margin:0;padding:0;list-style:none}
+.notice-inbox-list li>strong{display:block;margin-bottom:6px;color:#dce5f2;font-size:11px}
+.notice-inbox-list li.is-unread{border-left:3px solid #6b9cff}
+.notice-inbox-list li.is-read{opacity:.78}
+.notice-inbox-actions small{color:#8092ab;font-size:9px}
+.notice-board-page .notice-error button{margin-top:8px;padding:7px 10px;border:1px solid #704047;border-radius:5px;background:#2b1c25;color:#f1b6bb;font:inherit;font-size:10px;cursor:pointer}
+@media(max-width:900px){.notice-board-grid{grid-template-columns:1fr}}
