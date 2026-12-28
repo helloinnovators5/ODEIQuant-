@@ -297,7 +297,9 @@ describe("MongoDB simulated order aggregate", () => {
     };
     expect((await store.recordFill(args)).status).toBe("recorded");
     expect((await store.recordFill(args)).status).toBe("replay");
-    expect((await store.recordFill({ ...args, fill: { quantity: 1, priceMinor: 126 } })).status).toBe("event_conflict");
+    expect((await store.recordFill({ ...args, fill: { quantity: 1, priceMinor: 126 } })).status).toBe(
+      "event_conflict",
+    );
   });
 
   it("rejects overfills, fills on non-submitted orders and unsafe notional", async () => {
