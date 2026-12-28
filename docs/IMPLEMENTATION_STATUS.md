@@ -1785,7 +1785,7 @@ This is still **partial OQ-15/OQ-18 capability**, not end-to-end account-wide ex
 
 ## Notice Board draft lifecycle checkpoint — 28 December 2026
 
-- **PR #543 merged** as `7983ef65703d0f2e586a3ae6b822ff9f94381851`: PostgreSQL Notice Board draft/scheduled listing is strictly scoped to the active tenant, workspace and administrator, with bounded pagination and deterministic ordering.
+- **PR #543 merged** as `e29533e4c086df13d94211669cfbec1cf86ff1eb`: PostgreSQL Notice Board draft/scheduled listing is strictly scoped to the active tenant, workspace and administrator, with bounded pagination and deterministic ordering.
 - **PR #544 merged** as `7983ef65703d0f2e586a3ae6b822ff9f94381851`: authenticated `GET /v1/admin/notices/drafts` route enforces `admin:notice:manage`, verified active tenant/workspace context, bounded limits and audit-on-read. Vite CI, Browser E2E, PostgreSQL migration tests and CodeQL all passed on exact head.
 - **PR #545 merged** as `134eb5398a0749fe5ac4939c94c745eafe7e161e`: manager-only Notice Board frontend now loads and displays draft/scheduled notices with category, state and update/schedule metadata. Vite CI, Browser E2E and PostgreSQL migration tests passed on exact head; CodeQL was not triggered for this head.
 - Draft listing is now integrated end-to-end through the authenticated route and manager UI. Draft editing, moderation queues, notification provider delivery/preferences/retries, attachments/export, audience snapshots and supervised production delivery remain outstanding.
