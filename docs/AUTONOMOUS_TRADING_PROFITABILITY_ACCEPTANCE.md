@@ -74,6 +74,8 @@ Each qualification run must reference immutable evidence, not free-form claims:
 
 Evidence must be stored durably, be attributable to a trusted execution environment, and be independently reproducible. A caller-supplied `evidenceId` or boolean such as `feesIncluded: true` is not itself proof that the underlying evidence is genuine.
 
+**Current evaluator limitation:** `evaluatePaperTradingQualification` currently screens supplied metrics and consistency flags; it does not authenticate an immutable evidence package against a trusted registry. It therefore reports `metricsQualified` separately and keeps `paperQualified` and `liveReviewEligible` false until a trusted evidence-verification service is integrated. Passing synthetic fixtures or caller-supplied flags can no longer be mistaken for qualification.
+
 ## 5. Release gates
 
 | Gate | Required result | Current result |
