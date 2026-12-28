@@ -85,6 +85,54 @@ function validateReversal(entry, original) {
   }
 }
 
+function readStoredLedgerRecord(record, scope) {
+  const document = plainDataObject(record, "Stored ledger document");
+  const entry = normalizeStoredEntry(document.entry);
+  if (
+    document.tenantId !== scope.tenantId ||
+    document.workspaceId !== scope.workspaceId ||
+    document.entryId !== entry.entryId ||
+    document.postedAt !== entry.postedAt ||
+    (scope.entryId !== undefined && document.entryId !== scope.entryId) ||
+    (entry.reversal === true &&
+      (document.reversal !== true || document.reversesEntryId !== entry.reversesEntryId)) ||
+    (entry.reversal !== true && (document.reversal === true || document.reversesEntryId !== undefined))
+  ) {
+    throw new Error("Stored ledger document scope or identity is invalid.");
+  }
+  return entry;
+}
+
+function readDenseRecords(value, label, maximum) {
+  if (!Array.isArray(value) || value.length > maximum) {
+    throw new Error(`${label} returned an invalid or oversized result set.`);
+  }
+  const descriptors = Object.getOwnPropertyDescriptors(value);
+  const keys = Reflect.ownKeys(descriptors);
+  if (
+    keys.length !== value.length + 1 ||
+    keys.some(
+      (key) =>
+        key !== "length" &&
+        (typeof key !== "string" ||
+          !/^(0|[1-9]\d*)$/.test(key) ||
+          Number(key) >= value.length ||
+          !Object.hasOwn(descriptors[key], "value")),
+    )
+  ) {
+    throw new TypeError(`${label} must be a dense own-data array.`);
+  }
+  const records = [];
+  for (let index = 0; index < value.length; index += 1) {
+    const descriptor = descriptors[String(index)];
+    if (!descriptor || !Object.hasOwn(descriptor, "value")) {
+      throw new TypeError(`${label} cannot contain sparse entries.`);
+    }
+    records.push(descriptor.value);
+  }
+  return records;
+}
+
 function normalizeStoredEntry(value) {
   const entry = normalizeEntry(value);
   if (entry.reversal === true && typeof entry.reversesEntryId !== "string") {
@@ -153,7 +201,7 @@ export function createMongoLedgerStore({ collection } = {}) {
     if (!scope.entryId) throw new TypeError("entryId is invalid.");
     const record = await collection.findOne(scope);
     if (!record) return null;
-    const entry = normalizeStoredEntry(record.entry);
+    const entry = readStoredLedgerRecord(record, scope);
     if (entry.reversal === true) {
       const original = await collection.findOne({
         tenantId: scope.tenantId,
@@ -161,7 +209,12 @@ export function createMongoLedgerStore({ collection } = {}) {
         entryId: entry.reversesEntryId,
       });
       if (!original) throw new Error("The original journal entry is missing for a stored reversal.");
-      validateReversal(entry, normalizeStoredEntry(original.entry));
+      const originalEntry = readStoredLedgerRecord(original, {
+        tenantId: scope.tenantId,
+        workspaceId: scope.workspaceId,
+        entryId: entry.reversesEntryId,
+      });
+      validateReversal(entry, originalEntry);
     }
     return entry;
   }
@@ -175,16 +228,22 @@ export function createMongoLedgerStore({ collection } = {}) {
     if (entry.reversal === true) {
       const original = await collection.findOne({ ...scope, entryId: entry.reversesEntryId });
       if (!original) throw new Error("The original journal entry must exist before its reversal.");
-      validateReversal(entry, normalizeStoredEntry(original.entry));
+      const originalEntry = readStoredLedgerRecord(original, {
+        tenantId: scope.tenantId,
+        workspaceId: scope.workspaceId,
+        entryId: entry.reversesEntryId,
+      });
+      validateReversal(entry, originalEntry);
       const priorReversal = await collection.findOne({
         ...scope,
         reversal: true,
         reversesEntryId: entry.reversesEntryId,
       });
       if (priorReversal) {
+        const priorEntry = readStoredLedgerRecord(priorReversal, scope);
         return Object.freeze({
-          status: JSON.stringify(priorReversal.entry) === JSON.stringify(entry) ? "replay" : "conflict",
-          entry: normalizeStoredEntry(priorReversal.entry),
+          status: JSON.stringify(priorEntry) === JSON.stringify(entry) ? "replay" : "conflict",
+          entry: priorEntry,
         });
       }
     }
@@ -215,9 +274,10 @@ export function createMongoLedgerStore({ collection } = {}) {
             })
           : null);
       if (!existing) throw new Error("Duplicate ledger entry winner could not be read.");
+      const existingEntry = readStoredLedgerRecord(existing, scope);
       return Object.freeze({
-        status: JSON.stringify(existing.entry) === JSON.stringify(entry) ? "replay" : "conflict",
-        entry: normalizeStoredEntry(existing.entry),
+        status: JSON.stringify(existingEntry) === JSON.stringify(entry) ? "replay" : "conflict",
+        entry: existingEntry,
       });
     }
   }
@@ -230,13 +290,14 @@ export function createMongoLedgerStore({ collection } = {}) {
     if (!Number.isSafeInteger(limit) || limit < 1 || limit > 1_000) {
       throw new RangeError("Ledger list limit must be between 1 and 1000.");
     }
-    const records = await collection.find(scope).sort({ postedAt: 1, entryId: 1 }).limit(limit).toArray();
-    if (!Array.isArray(records) || records.length > limit) {
-      throw new Error("Ledger query returned an invalid result set.");
-    }
+    const records = readDenseRecords(
+      await collection.find(scope).sort({ postedAt: 1, entryId: 1 }).limit(limit).toArray(),
+      "Ledger query",
+      limit,
+    );
     const entries = await Promise.all(
       records.map(async (record) => {
-        const entry = normalizeStoredEntry(record.entry);
+        const entry = readStoredLedgerRecord(record, scope);
         if (entry.reversal === true) {
           const original = await collection.findOne({
             tenantId: scope.tenantId,
@@ -244,7 +305,14 @@ export function createMongoLedgerStore({ collection } = {}) {
             entryId: entry.reversesEntryId,
           });
           if (!original) throw new Error("The original journal entry is missing for a stored reversal.");
-          validateReversal(entry, normalizeStoredEntry(original.entry));
+          validateReversal(
+            entry,
+            readStoredLedgerRecord(original, {
+              tenantId: scope.tenantId,
+              workspaceId: scope.workspaceId,
+              entryId: entry.reversesEntryId,
+            }),
+          );
         }
         return entry;
       }),

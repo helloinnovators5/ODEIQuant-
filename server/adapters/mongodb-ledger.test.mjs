@@ -144,6 +144,50 @@ describe("MongoDB append-only quant ledger", () => {
     expect(collection.insertOne).not.toHaveBeenCalled();
   });
 
+  it("rejects accessor-backed persisted ledger documents without invoking getters", async () => {
+    const collection = fakeCollection();
+    const store = createMongoLedgerStore({ collection });
+    await store.create({ ...ids, entry });
+    const key = [ids.tenantId, ids.workspaceId, entry.entryId].join("|");
+    const record = collection.records.get(key);
+    let getterCalls = 0;
+    Object.defineProperty(record, "entry", {
+      enumerable: true,
+      configurable: true,
+      get() {
+        getterCalls += 1;
+        return entry;
+      },
+    });
+    collection.records.set(key, record);
+    await expect(store.get({ ...ids, entryId: entry.entryId })).rejects.toThrow(/accessors/);
+    expect(getterCalls).toBe(0);
+  });
+
+  it("rejects nested posting accessors and mismatched persisted ledger scope", async () => {
+    const collection = fakeCollection();
+    const store = createMongoLedgerStore({ collection });
+    await store.create({ ...ids, entry });
+    const key = [ids.tenantId, ids.workspaceId, entry.entryId].join("|");
+    const record = collection.records.get(key);
+    let getterCalls = 0;
+    Object.defineProperty(record.entry.postings[0], "account", {
+      enumerable: true,
+      configurable: true,
+      get() {
+        getterCalls += 1;
+        return "assets:cash";
+      },
+    });
+    collection.records.set(key, record);
+    await expect(store.get({ ...ids, entryId: entry.entryId })).rejects.toThrow(/accessors/);
+    expect(getterCalls).toBe(0);
+
+    const mismatched = { ...record, entry: { ...entry }, tenantId: "00000000-0000-4000-8000-000000000499" };
+    collection.records.set(key, mismatched);
+    await expect(store.get({ ...ids, entryId: entry.entryId })).rejects.toThrow(/scope or identity/);
+  });
+
   it("isolates get and list by tenant and workspace", async () => {
     const store = createMongoLedgerStore({ collection: fakeCollection() });
     await store.create({ ...ids, entry });
