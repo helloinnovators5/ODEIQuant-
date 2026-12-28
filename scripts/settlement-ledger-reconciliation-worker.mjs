@@ -27,6 +27,7 @@ const leaseKey = "settlement-ledger:" + config.tenantId + ":" + config.workspace
 const leaseMs = 120_000;
 let activeLease;
 let leaseTimer;
+let renewalInFlight = Promise.resolve();
 let stopping = false;
 let active = false;
 let shutdownPromise;
@@ -35,21 +36,23 @@ let wakePoll;
 function scheduleLeaseRenewal() {
   clearTimeout(leaseTimer);
   if (!activeLease) return;
-  leaseTimer = setTimeout(async () => {
-    if (!activeLease) return;
-    try {
-      const result = await leaseStore.renew({ lease: activeLease, leaseMs });
-      if (result.status !== "renewed") {
-        process.stderr.write("Settlement ledger worker lease was lost; stopping this worker instance.\n");
-        void stop("LEASE_LOST");
-        return;
+  leaseTimer = setTimeout(() => {
+    renewalInFlight = (async () => {
+      if (!activeLease) return;
+      try {
+        const result = await leaseStore.renew({ lease: activeLease, leaseMs });
+        if (result.status !== "renewed") {
+          process.stderr.write("Settlement ledger worker lease was lost; stopping this worker instance.\\n");
+          void stop("LEASE_LOST");
+          return;
+        }
+        activeLease = result.lease;
+        scheduleLeaseRenewal();
+      } catch {
+        process.stderr.write("Settlement ledger worker lease renewal failed; stopping this worker instance.\\n");
+        void stop("LEASE_RENEWAL_FAILED");
       }
-      activeLease = result.lease;
-      scheduleLeaseRenewal();
-    } catch {
-      process.stderr.write("Settlement ledger worker lease renewal failed; stopping this worker instance.\n");
-      void stop("LEASE_RENEWAL_FAILED");
-    }
+    })();
   }, Math.floor(leaseMs / 3));
 }
 
@@ -73,6 +76,8 @@ async function runWithDistributedLease() {
       workspaceId: config.workspaceId,
     });
   } finally {
+    clearTimeout(leaseTimer);
+    await renewalInFlight;
     clearTimeout(leaseTimer);
     leaseTimer = undefined;
     const lease = activeLease;
