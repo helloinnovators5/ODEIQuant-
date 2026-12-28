@@ -480,6 +480,7 @@ export function createServerRuntime({
           vercelEnvironmentSyncStore.listApprovedSyncRequestIds({
             ...(limit === undefined ? {} : { limit }),
             ...(nowMs === undefined ? {} : { nowMs }),
+            allowedProjectIds: allowedVercelTargets,
           })
       : null,
     workspaceSelectionService,
