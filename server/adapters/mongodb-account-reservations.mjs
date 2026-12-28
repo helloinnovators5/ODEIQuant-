@@ -47,80 +47,148 @@ function readOwnDataRecord(value, label, allowedKeys) {
   for (const key of Reflect.ownKeys(descriptors)) {
     const descriptor = descriptors[key];
     if (typeof key !== "string" || !allowedKeys.has(key) || !Object.hasOwn(descriptor, "value")) {
-      throw new TypeError(`${label} must contain only supported own data properties.`);
+      throw new TypeError(`${label} must contain only supported own data properties; accessors are forbidden.`);
     }
   }
   return Object.fromEntries(Object.entries(descriptors).map(([key, descriptor]) => [key, descriptor.value]));
+}
+
+function validateReservationRecord(value, scope, { requiredStatus } = {}) {
+  const reservation = readOwnDataRecord(
+    value,
+    "Stored account reservation",
+    new Set([
+      "tenantId",
+      "workspaceId",
+      "accountId",
+      "reservationId",
+      "idempotencyKey",
+      "intentHash",
+      "side",
+      "instrument",
+      "quantity",
+      "cashMinor",
+      "exposureMinor",
+      "opensPosition",
+      "status",
+      "accountVersion",
+      "expiresAt",
+      "createdAt",
+      "updatedAt",
+      "completedAt",
+      "schemaVersion",
+    ]),
+  );
+  for (const field of ["tenantId", "workspaceId", "accountId", "reservationId"]) {
+    requiredString(reservation[field], `reservation ${field}`, 128);
+  }
+  if (
+    reservation.tenantId !== scope.tenantId ||
+    reservation.workspaceId !== scope.workspaceId ||
+    reservation.accountId !== scope.accountId ||
+    typeof reservation.idempotencyKey !== "string" ||
+    reservation.idempotencyKey.length < 1 ||
+    reservation.idempotencyKey.length > 200 ||
+    reservation.idempotencyKey.trim() !== reservation.idempotencyKey ||
+    typeof reservation.intentHash !== "string" ||
+    !/^[a-f0-9]{64}$/.test(reservation.intentHash) ||
+    reservation.side !== "buy" ||
+    typeof reservation.instrument !== "string" ||
+    reservation.instrument.length < 1 ||
+    reservation.instrument.length > 64 ||
+    reservation.instrument.trim() !== reservation.instrument ||
+    !Number.isSafeInteger(reservation.quantity) ||
+    reservation.quantity <= 0 ||
+    !Number.isSafeInteger(reservation.cashMinor) ||
+    reservation.cashMinor <= 0 ||
+    !Number.isSafeInteger(reservation.exposureMinor) ||
+    reservation.exposureMinor <= 0 ||
+    reservation.cashMinor < reservation.exposureMinor ||
+    typeof reservation.opensPosition !== "boolean" ||
+    !["reserved", "committed", "released", "expired"].includes(reservation.status) ||
+    (requiredStatus !== undefined && reservation.status !== requiredStatus) ||
+    !Number.isSafeInteger(reservation.accountVersion) ||
+    reservation.accountVersion < 1 ||
+    reservation.schemaVersion !== 1
+  ) {
+    throw new Error("Stored account reservation scope or lifecycle fields are invalid.");
+  }
+  const expiresAt = validDate(reservation.expiresAt, "stored reservation expiresAt");
+  const createdAt = validDate(reservation.createdAt, "stored reservation createdAt");
+  const updatedAt = validDate(reservation.updatedAt, "stored reservation updatedAt");
+  let completedAt;
+  if (reservation.completedAt !== undefined) {
+    completedAt = validDate(reservation.completedAt, "stored reservation completedAt");
+  }
+  if (
+    (reservation.status === "reserved" && completedAt !== undefined) ||
+    (reservation.status !== "reserved" && completedAt === undefined)
+  ) {
+    throw new Error("Stored account reservation completion timestamp is inconsistent with its status.");
+  }
+  return Object.freeze({
+    ...reservation,
+    expiresAt,
+    createdAt,
+    updatedAt,
+    ...(completedAt ? { completedAt } : {}),
+  });
 }
 
 function validateDueReservationBatch(due, { asOf, limit }) {
   if (!Array.isArray(due) || due.length > limit) {
     throw new Error("Reservation expiry query returned an invalid result set.");
   }
-  const keys = Reflect.ownKeys(due);
+  const descriptors = Object.getOwnPropertyDescriptors(due);
   if (
-    keys.length !== due.length + 1 ||
-    keys.some(
+    Reflect.ownKeys(descriptors).length !== due.length + 1 ||
+    Reflect.ownKeys(descriptors).some(
       (key) =>
-        typeof key !== "string" ||
-        (key !== "length" &&
-          (!Number.isSafeInteger(Number(key)) ||
-            Number(key) < 0 ||
-            Number(key) >= due.length ||
-            String(Number(key)) !== key ||
-            !Object.hasOwn(Object.getOwnPropertyDescriptor(due, key) ?? {}, "value"))),
+        key !== "length" &&
+        (typeof key !== "string" ||
+          !/^(0|[1-9]\\d*)$/.test(key) ||
+          Number(key) >= due.length ||
+          !Object.hasOwn(descriptors[key], "value")),
     )
   ) {
     throw new Error("Reservation expiry query returned a sparse or accessor-backed result set.");
   }
-
   const seen = new Set();
+  const normalized = [];
   for (let index = 0; index < due.length; index += 1) {
-    const descriptor = Object.getOwnPropertyDescriptor(due, String(index));
-    const record = descriptor?.value;
-    if (
-      !record ||
-      typeof record !== "object" ||
-      Array.isArray(record) ||
-      Object.getPrototypeOf(record) !== Object.prototype
-    ) {
-      throw new Error("Reservation expiry query returned an invalid reservation record.");
-    }
-    for (const key of Reflect.ownKeys(record)) {
-      const field = Object.getOwnPropertyDescriptor(record, key);
-      if (typeof key !== "string" || !field || !Object.hasOwn(field, "value")) {
-        throw new Error("Reservation expiry records cannot contain symbols or accessors.");
-      }
-    }
-    for (const field of ["tenantId", "workspaceId", "accountId", "reservationId"]) {
-      requiredString(record[field], `reservation ${field}`, 128);
-    }
-    if (
-      record.status !== "reserved" ||
-      !Number.isSafeInteger(record.cashMinor) ||
-      record.cashMinor <= 0 ||
-      !Number.isSafeInteger(record.exposureMinor) ||
-      record.exposureMinor <= 0 ||
-      typeof record.opensPosition !== "boolean"
-    ) {
-      throw new Error("Reservation expiry query returned an invalid reservation lifecycle record.");
-    }
-    const expiry = validDate(record.expiresAt, "reservation expiresAt");
-    if (expiry > asOf) {
+    const record = due[index];
+    const raw = readOwnDataRecord(
+      record,
+      "Reservation expiry record",
+      new Set([
+        "tenantId", "workspaceId", "accountId", "reservationId", "idempotencyKey",
+        "intentHash", "side", "instrument", "quantity", "cashMinor", "exposureMinor",
+        "opensPosition", "status", "accountVersion", "expiresAt", "createdAt",
+        "updatedAt", "completedAt", "schemaVersion",
+      ]),
+    );
+    const scope = {
+      tenantId: requiredString(raw.tenantId, "reservation tenantId", 128),
+      workspaceId: requiredString(raw.workspaceId, "reservation workspaceId", 128),
+      accountId: requiredString(raw.accountId, "reservation accountId", 128),
+    };
+    const validated = validateReservationRecord(raw, scope, { requiredStatus: "reserved" });
+    if (validated.expiresAt > asOf) {
       throw new Error("Reservation expiry query returned a reservation that is not yet due.");
     }
     const identity = JSON.stringify([
-      record.tenantId,
-      record.workspaceId,
-      record.accountId,
-      record.reservationId,
+      validated.tenantId,
+      validated.workspaceId,
+      validated.accountId,
+      validated.reservationId,
     ]);
     if (seen.has(identity)) {
       throw new Error("Reservation expiry query returned duplicate reservation identities.");
     }
     seen.add(identity);
+    normalized.push(validated);
   }
-  return due;
+  return normalized;
 }
 
 function digestIntent({ side, instrument, quantity, notionalMinor, feeMinor, opensPosition }) {
@@ -332,9 +400,10 @@ export function createMongoAccountReservationStore({
         const reservationScope = { ...scope, idempotencyKey };
         const existing = await reservationsCollection.findOne(reservationScope, { session });
         if (existing) {
+          const stored = validateReservationRecord(existing, scope);
           return Object.freeze({
-            status: existing.intentHash === intentHash ? "replay" : "conflict",
-            reservation: Object.freeze(existing),
+            status: stored.intentHash === intentHash ? "replay" : "conflict",
+            reservation: stored,
           });
         }
 
@@ -393,9 +462,10 @@ export function createMongoAccountReservationStore({
       if (error?.code !== 11000) throw error;
       const winner = await reservationsCollection.findOne({ ...scope, idempotencyKey });
       if (winner) {
+        const stored = validateReservationRecord(winner, scope);
         return Object.freeze({
-          status: winner.intentHash === intentHash ? "replay" : "conflict",
-          reservation: Object.freeze(winner),
+          status: stored.intentHash === intentHash ? "replay" : "conflict",
+          reservation: stored,
         });
       }
       return Object.freeze({ status: "conflict" });
@@ -417,8 +487,9 @@ export function createMongoAccountReservationStore({
     const now = validDate(input.now ?? new Date(), "now");
 
     return transact(async (session) => {
-      const reservation = await reservationsCollection.findOne({ ...scope, reservationId }, { session });
-      if (!reservation) return Object.freeze({ status: "not_found" });
+      const storedReservation = await reservationsCollection.findOne({ ...scope, reservationId }, { session });
+      if (!storedReservation) return Object.freeze({ status: "not_found" });
+      const reservation = validateReservationRecord(storedReservation, scope);
       if (reservation.status === nextStatus) {
         return Object.freeze({ status: "replay", reservation: Object.freeze(reservation) });
       }
@@ -578,20 +649,21 @@ export function createMongoAccountReservationStore({
       .sort({ expiresAt: 1 })
       .limit(limit)
       .toArray();
-    validateDueReservationBatch(due, { asOf, limit });
+    const validatedDue = validateDueReservationBatch(due, { asOf, limit });
     const results = [];
-    for (const reservation of due) {
+    for (const reservation of validatedDue) {
       const account = await accountsCollection.findOne({
         tenantId: reservation.tenantId,
         workspaceId: reservation.workspaceId,
         accountId: reservation.accountId,
       });
-      if (!account || !Number.isSafeInteger(account.version)) {
+      if (!account) {
         results.push(
           Object.freeze({ status: "recovery_required", reservationId: reservation.reservationId }),
         );
         continue;
       }
+      const accountSnapshot = validateAccount(account, { requireRiskClear: false, requireActive: false });
       results.push(
         await transitionReservation(
           {
@@ -599,7 +671,7 @@ export function createMongoAccountReservationStore({
             workspaceId: reservation.workspaceId,
             accountId: reservation.accountId,
             reservationId: reservation.reservationId,
-            expectedAccountVersion: account.version,
+            expectedAccountVersion: accountSnapshot.version,
             now: asOf,
           },
           "expired",
