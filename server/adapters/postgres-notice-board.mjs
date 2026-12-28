@@ -21,6 +21,51 @@ function requiredScope(value, label) {
   return value.trim();
 }
 
+function readOwnDataRecord(value, label, expectedKeys) {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    ![Object.prototype, null].includes(Object.getPrototypeOf(value))
+  ) {
+    throw new TypeError(`${label} must be a plain data record.`);
+  }
+  const descriptors = Object.getOwnPropertyDescriptors(value);
+  const keys = Reflect.ownKeys(descriptors);
+  if (
+    keys.some((key) => typeof key !== "string" || !Object.hasOwn(descriptors[key], "value")) ||
+    (expectedKeys &&
+      (keys.length !== expectedKeys.length || expectedKeys.some((key) => !Object.hasOwn(descriptors, key))))
+  ) {
+    throw new TypeError(`${label} must contain only the expected own data properties.`);
+  }
+  return Object.fromEntries(keys.map((key) => [key, descriptors[key].value]));
+}
+
+function requiredTimestamp(value, label) {
+  const timestamp = nullableTimestamp(value, label);
+  if (timestamp === null) throw new TypeError(`${label} is required.`);
+  return timestamp;
+}
+
+function nullableTimestamp(value, label) {
+  if (value == null) return null;
+  let date;
+  if (typeof value === "string" || typeof value === "number") {
+    date = new Date(value);
+  } else {
+    let timestamp;
+    try {
+      timestamp = Date.prototype.getTime.call(value);
+    } catch {
+      throw new TypeError(`${label} must be a string, numeric timestamp or Date instance.`);
+    }
+    date = new Date(timestamp);
+  }
+  if (!Number.isFinite(date.getTime())) throw new TypeError(`${label} must be a valid timestamp.`);
+  return date.toISOString();
+}
+
 function validatedViewerRoles(roles) {
   if (!Array.isArray(roles) || roles.length > 100) {
     throw new TypeError("roles is invalid.");
@@ -383,21 +428,47 @@ export function createPostgresNoticeBoardStore(pool) {
           LIMIT $4`,
         [tenant, workspace, user, limit],
       );
+      if (!Array.isArray(result.rows)) throw new TypeError("Notification inbox rows are invalid.");
+      const expectedKeys = [
+        "notification_id",
+        "notice_id",
+        "notification_created_at",
+        "read_at",
+        "title",
+        "summary",
+        "category",
+        "requires_acknowledgement",
+        "pinned",
+        "publish_at",
+      ];
       return Object.freeze(
-        result.rows.map((row) =>
-          Object.freeze({
-            id: row.notification_id,
-            noticeId: row.notice_id,
+        result.rows.map((rawRow, index) => {
+          const row = readOwnDataRecord(rawRow, `notification inbox row ${index}`, expectedKeys);
+          if (typeof row.title !== "string" || row.title.trim().length === 0 || row.title.length > 180) {
+            throw new TypeError("Notification inbox title is invalid.");
+          }
+          if (row.summary !== null && row.summary !== undefined && typeof row.summary !== "string") {
+            throw new TypeError("Notification inbox summary is invalid.");
+          }
+          if (typeof row.category !== "string" || row.category.length > 64) {
+            throw new TypeError("Notification inbox category is invalid.");
+          }
+          if (typeof row.requires_acknowledgement !== "boolean" || typeof row.pinned !== "boolean") {
+            throw new TypeError("Notification inbox flags are invalid.");
+          }
+          return Object.freeze({
+            id: requiredUuid(row.notification_id, "notification_id"),
+            noticeId: requiredUuid(row.notice_id, "notice_id"),
             title: row.title,
-            summary: row.summary,
+            summary: row.summary ?? "",
             category: row.category,
-            requiresAcknowledgement: row.requires_acknowledgement === true,
-            pinned: row.pinned === true,
-            publishedAt: row.publish_at ? new Date(row.publish_at).toISOString() : null,
-            createdAt: new Date(row.notification_created_at).toISOString(),
-            readAt: row.read_at ? new Date(row.read_at).toISOString() : null,
-          }),
-        ),
+            requiresAcknowledgement: row.requires_acknowledgement,
+            pinned: row.pinned,
+            publishedAt: nullableTimestamp(row.publish_at, "publish_at"),
+            createdAt: requiredTimestamp(row.notification_created_at, "notification_created_at"),
+            readAt: nullableTimestamp(row.read_at, "read_at"),
+          });
+        }),
       );
     },
 
