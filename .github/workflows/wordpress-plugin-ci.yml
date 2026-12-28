@@ -33,4 +33,6 @@ jobs:
           test -s integrations/wordpress/odei-quant/odei-quant.php
           test -s integrations/wordpress/odei-quant/readme.txt
           grep -q 'Plugin Name: ODEI Quant Connect' integrations/wordpress/odei-quant/odei-quant.php
-          grep -q '^Stable tag: 0.1.0$' integrations/wordpress/odei-quant/readme.txt
+          grep -q '^Stable tag: 0.1.0
+ integrations/wordpress/odei-quant/readme.txt
+          php integrations/wordpress/odei-quant/tests/api-origin-validation.php
