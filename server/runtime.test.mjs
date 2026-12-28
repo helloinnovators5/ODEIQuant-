@@ -108,6 +108,7 @@ describe("server runtime wiring", () => {
     expect(runtime.postSettledSettlementToLedger).toBeNull();
     expect(runtime.reconcileSettledLedgerPostings).toBeNull();
     expect(runtime.createSettlementLedgerReconciliationWorker).toBeNull();
+    expect(runtime.createAccountReservationExpiryWorker).toBeNull();
     // Cookie sessions require an explicit trusted-origin policy. The database
     // adapter may be present without enabling browser-cookie authentication.
     expect(runtime.sessionSecurity).toBeUndefined();
@@ -434,6 +435,13 @@ describe("server runtime wiring", () => {
     expect(await runtime.simulatedOrders).toBe(mongo.simulatedOrders);
     expect(await runtime.accountReservations).toBe(mongo.accountReservations);
     expect(runtime.expireDueAccountReservations).toEqual(expect.any(Function));
+    expect(runtime.createAccountReservationExpiryWorker).toEqual(expect.any(Function));
+    const reservationExpiryWorker = runtime.createAccountReservationExpiryWorker();
+    await expect(reservationExpiryWorker.runOnce()).resolves.toEqual({
+      status: "completed",
+      processedCount: 0,
+      counts: {},
+    });
     await expect(
       runtime.expireDueAccountReservations({
         now: new Date("2026-12-26T12:00:00.000Z"),
