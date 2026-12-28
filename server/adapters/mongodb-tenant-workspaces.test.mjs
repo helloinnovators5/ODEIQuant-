@@ -28,8 +28,16 @@ function collection(records = []) {
   };
 }
 
-function harness({ active = true, tenantState = "active", workspaceState = "active", memberships } = {}) {
-  const adminUsers = collection([{ id: adminId, externalSubject: subject, active }]);
+function harness({
+  active = true,
+  tenantState = "active",
+  workspaceState = "active",
+  memberships,
+  adminRecords,
+  tenantRecords,
+  workspaceRecords,
+} = {}) {
+  const adminUsers = collection(adminRecords ?? [{ id: adminId, externalSubject: subject, active }]);
   const membershipCollection = collection(
     memberships ?? [
       {
@@ -42,8 +50,8 @@ function harness({ active = true, tenantState = "active", workspaceState = "acti
       },
     ],
   );
-  const tenants = collection([{ id: tenantId, state: tenantState }]);
-  const workspaces = collection([{ id: workspaceId, tenantId, state: workspaceState }]);
+  const tenants = collection(tenantRecords ?? [{ id: tenantId, state: tenantState }]);
+  const workspaces = collection(workspaceRecords ?? [{ id: workspaceId, tenantId, state: workspaceState }]);
   const resolver = createMongoTenantWorkspaceResolver({
     adminUsers,
     memberships: membershipCollection,
@@ -111,6 +119,44 @@ describe("MongoDB-native tenant/workspace resolver", () => {
     await expect(h.resolver({ id: adminId }, workspaceId)).resolves.toBeNull();
     await expect(h.resolver({ subject }, "not-a-uuid")).resolves.toBeNull();
     expect(h.adminUsers.findOne).not.toHaveBeenCalled();
+  });
+
+  it("rejects accessor-backed persisted identity and membership records without invoking getters", async () => {
+    const getter = vi.fn(() => adminId);
+    const unsafeAdmin = { externalSubject: subject, active: true };
+    Object.defineProperty(unsafeAdmin, "id", { enumerable: true, get: getter });
+    await expect(
+      harness({ adminRecords: [unsafeAdmin] }).resolver({ subject }, workspaceId),
+    ).resolves.toBeNull();
+    expect(getter).not.toHaveBeenCalled();
+
+    const unsafeMembership = {
+      id: membershipId,
+      adminUserId: adminId,
+      tenantId,
+      workspaceId,
+      roleKey: "workspace_admin",
+      state: "active",
+    };
+    Object.defineProperty(unsafeMembership, "tenantId", { enumerable: true, get: getter });
+    await expect(
+      harness({ memberships: [unsafeMembership] }).resolver({ subject }, workspaceId),
+    ).resolves.toBeNull();
+    expect(getter).not.toHaveBeenCalled();
+
+    const unsafeTenant = { state: "active" };
+    Object.defineProperty(unsafeTenant, "id", { enumerable: true, get: getter });
+    await expect(
+      harness({ tenantRecords: [unsafeTenant] }).resolver({ subject }, workspaceId),
+    ).resolves.toBeNull();
+    expect(getter).not.toHaveBeenCalled();
+
+    const unsafeWorkspace = { tenantId, state: "active" };
+    Object.defineProperty(unsafeWorkspace, "id", { enumerable: true, get: getter });
+    await expect(
+      harness({ workspaceRecords: [unsafeWorkspace] }).resolver({ subject }, workspaceId),
+    ).resolves.toBeNull();
+    expect(getter).not.toHaveBeenCalled();
   });
 
   it("creates uniqueness and lookup indexes for the membership graph", async () => {
