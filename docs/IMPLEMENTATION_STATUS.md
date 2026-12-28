@@ -1,3 +1,16 @@
+> **Parallel engineering checkpoint — 28 December 2026 (latest verified merges and active work):**
+>
+> - **PR #592 merged** as `f3df94024e247648e67846681f920ad1e30021d3`: MongoDB Node.js driver upgraded to 8.0.0; package runtime floor aligned to Node.js >=22.24.0; Node.js 20 support removed; Vite CI, Browser E2E, PostgreSQL migration, MongoDB replica-set integration and CodeQL all passed on exact PR head. Post-merge main workflows are running separately.
+> - **PR #593 open**: OQ-20 settlement worker distributed coordination. Adds a MongoDB lease store with atomic unique-key acquisition, renewal, owner-checked release and monotonic fencing tokens; wires lease ownership into the supervised settlement worker; adds unit and real replica-set concurrency coverage. Latest exact-head Vite CI, Browser E2E, MongoDB replica-set integration, PostgreSQL migration and CodeQL are in progress. An initial Vite lint/format failure was corrected; the current exact head is `ef590dc58b4d67b49af0de578e570d0dc122b4af`. Do not merge until all required checks pass.
+> - **PR #591 merged** as `0a0595e5ada76c0748c8a5fc750e0296daf0e8ea`: OQ-23 subscription/invoice input hardening. Exact-head Vite CI, Browser E2E, PostgreSQL migration and CodeQL passed.
+> - **PR #562 closed unmerged as superseded** by PR #592; its dependency-only update was not merged.
+> - **PR #590 merged** as `5872432e4181d2bcfcdccc93bccad31e21fe6885`: supervised OQ-20 → OQ-19 settlement-ledger reconciliation worker. It posts only already-settled, provider-confirmed and independently approved records using explicit tenant/workspace scope and finance-approved currency-qualified accounts. It does not initiate transfers or payouts.
+> - **PR #589 merged** as `724d9967db65c13c02d70d30783402e31bfb24e3`: fixes MongoDB driver composition in the Vercel serverless API entrypoint.
+> - **Deployment remains unverified**: Vercel GitHub Login Connection is still required before linking the ODEI Quant project. Intended URL: `https://odeiquant.vercel.app`.
+> - **Global acceptance remains 24 OQ modules In Progress / 0 Verified Built.** Targeted domain hardening and green PR checks do not certify complete modules, provider operations, real-money execution or profitability.
+>
+> ---
+>
 > **Parallel engineering checkpoint — 28 December 2026 (active parallel PRs):**
 >
 > - **PR #593 open**: OQ-20 settlement worker distributed coordination. Adds a MongoDB lease store with atomic unique-key acquisition, renewal, owner-checked release and monotonic fencing tokens; wires lease ownership into the supervised settlement worker; adds unit and real replica-set concurrency coverage. Exact-head Vite CI, Browser E2E, MongoDB replica-set integration, PostgreSQL migration and CodeQL are queued. Do not merge until all required checks pass.
