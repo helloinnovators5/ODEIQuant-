@@ -159,6 +159,20 @@ describe("PostgreSQL WooCommerce store registry", () => {
     expect(mock.calls.at(-1).sql).toBe("COMMIT");
   });
 
+  it("rejects persisted stores whose host has since been removed from the allowlist", async () => {
+    const mock = mockPool({ rows: [storeRow({ store_url: "https://retired.example.com/wp" })] });
+    const registry = createPostgresWooCommerceStoreRegistry(mock.pool, {
+      allowedHosts: ["shop.example.com"],
+    });
+
+    await expect(registry.getById({ storeId, tenantId, workspaceId })).rejects.toThrow(
+      /lookup failed/,
+    );
+    await expect(registry.listForWorkspace({ tenantId, workspaceId })).rejects.toThrow(
+      /listing failed/,
+    );
+  });
+
   it("rejects stores whose host is not on the explicit allowlist", async () => {
     const mock = mockPool();
     const registry = createPostgresWooCommerceStoreRegistry(mock.pool, {
