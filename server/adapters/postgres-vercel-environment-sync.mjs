@@ -118,14 +118,15 @@ export function createPostgresVercelEnvironmentSyncStore(pool, { leaseMs = 120_0
           "SELECT request.id::text AS id " +
             "FROM control_plane.change_requests request " +
             "JOIN LATERAL ( " +
-            "SELECT approver_id, scope, expires_at FROM control_plane.approvals " +
-            "WHERE change_request_id = request.id AND decision = 'approved' " +
+            "SELECT approver_id, scope, expires_at, decision FROM control_plane.approvals " +
+            "WHERE change_request_id = request.id " +
             "ORDER BY decided_at DESC LIMIT 1 " +
             ") approval ON TRUE " +
             "LEFT JOIN control_plane.vercel_environment_sync_executions execution " +
             "ON execution.request_id = request.id " +
             "WHERE request.operation = 'environment_variable.sync' " +
             "AND request.requester_id <> approval.approver_id " +
+            "AND approval.decision = 'approved' " +
             "AND approval.scope = $1 " +
             "AND approval.expires_at > to_timestamp($2 / 1000.0) " +
             "AND COALESCE(execution.reconciliation_required, false) = false " +
@@ -171,15 +172,15 @@ export function createPostgresVercelEnvironmentSyncStore(pool, { leaseMs = 120_0
                   approval.scope,
                   approval.decided_at,
                   approval.expires_at,
+                  approval.decision,
                   execution.state AS execution_state,
                   execution.lease_expires_at,
                   execution.reconciliation_required
              FROM control_plane.change_requests request
              JOIN LATERAL (
-               SELECT approver_id, scope, decided_at, expires_at
+               SELECT approver_id, scope, decided_at, expires_at, decision
                  FROM control_plane.approvals
                 WHERE change_request_id = request.id
-                  AND decision = 'approved'
                 ORDER BY decided_at DESC
                 LIMIT 1
              ) approval ON TRUE
@@ -204,6 +205,7 @@ export function createPostgresVercelEnvironmentSyncStore(pool, { leaseMs = 120_0
         if (
           !request ||
           request.operation !== "environment_variable.sync" ||
+          request.decision !== "approved" ||
           request.scope !== APPROVAL_SCOPE ||
           request.requester_id === request.approver_id ||
           !Number.isSafeInteger(approvedAtMs) ||
