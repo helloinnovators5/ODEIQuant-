@@ -124,7 +124,6 @@ test("replica-set account reservations serialize concurrent capacity claims and 
   assert.equal(await reservations.countDocuments({ ...scope, status: "expired" }), 1);
 });
 
-
 test("replica-set worker leases serialize owners, renew and reject stale fencing tokens", {
   skip: !uri,
 }, async () => {
