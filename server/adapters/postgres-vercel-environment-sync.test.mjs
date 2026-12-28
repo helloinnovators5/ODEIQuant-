@@ -31,6 +31,8 @@ const approvalRow = {
   expires_at: new Date(nowMs + 15 * 60_000),
   execution_state: null,
   lease_expires_at: null,
+  execution_attempt_count: 1,
+  execution_updated_at: new Date(nowMs - 31_000),
   reconciliation_required: false,
 };
 
