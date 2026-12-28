@@ -73,6 +73,8 @@ describe("PostgreSQL Vercel environment sync store", () => {
     expect(fake.calls[0].sql).toContain("approval.expires_at >");
     expect(fake.calls[0].sql).toContain("reconciliation_required");
     expect(fake.calls[0].sql).toContain("approval.decision = 'approved'");
+    expect(fake.calls[0].sql).toContain("execution.attempt_count < 8");
+    expect(fake.calls[0].sql).toContain("interval '30 seconds'");
   });
 
   it("does not poll any project when the explicit allowlist is empty", async () => {
@@ -198,6 +200,42 @@ describe("PostgreSQL Vercel environment sync store", () => {
     });
     expect(claim).toEqual({ status: "not_claimed" });
     expect(fake.calls.some((call) => call.sql.includes("UPDATE control_plane.change_requests"))).toBe(false);
+  });
+
+  it("backs off failed sync requests and stops automatic retries after eight attempts", async () => {
+    const tooSoon = fakePool((sql) => ({
+      rows: sql.includes("SELECT request.id")
+        ? [
+            {
+              ...approvalRow,
+              state: "failed",
+              execution_attempt_count: 1,
+              execution_updated_at: new Date(nowMs - 10_000),
+            },
+          ]
+        : [],
+    }));
+    const store = createPostgresVercelEnvironmentSyncStore(tooSoon.pool);
+    await expect(
+      store.claimApprovedSyncRequest({ requestId, workerId: "odei-worker-01", nowMs }),
+    ).resolves.toEqual({ status: "not_claimed" });
+
+    const exhausted = fakePool((sql) => ({
+      rows: sql.includes("SELECT request.id")
+        ? [
+            {
+              ...approvalRow,
+              state: "failed",
+              execution_attempt_count: 8,
+              execution_updated_at: new Date(nowMs - 60_000),
+            },
+          ]
+        : [],
+    }));
+    const exhaustedStore = createPostgresVercelEnvironmentSyncStore(exhausted.pool);
+    await expect(
+      exhaustedStore.claimApprovedSyncRequest({ requestId, workerId: "odei-worker-01", nowMs }),
+    ).resolves.toEqual({ status: "not_claimed" });
   });
 
   it("does not claim an expired approval", async () => {
