@@ -291,6 +291,26 @@ describe("notice board domain", () => {
     ]);
     expect(feed.map((item) => item.id)).toEqual(["pinned", "new"]);
   });
+  it("validates feed timestamps without invoking attacker-controlled coercion", () => {
+    let coercionCalled = false;
+    const unsafeDate = {
+      valueOf() {
+        coercionCalled = true;
+        throw new Error("untrusted date coercion executed");
+      },
+    };
+    expect(() => sortNoticesForFeed([{ id: "bad", publishAt: unsafeDate }])).toThrow(
+      /string, numeric timestamp or Date instance/,
+    );
+    expect(() => sortNoticesForFeed([{ id: "bad", createdAt: "not-a-date" }])).toThrow(/valid date/);
+    const sorted = sortNoticesForFeed([
+      { id: "older", publishAt: new Date("2026-12-27T00:00:00Z") },
+      { id: "newer", publishAt: "2026-12-28T00:00:00Z" },
+    ]);
+    expect(sorted.map((item) => item.id)).toEqual(["newer", "older"]);
+    expect(coercionCalled).toBe(false);
+  });
+
   it("rejects sparse feed arrays and accessor-backed feed records without invoking getters", () => {
     const sparse = [];
     sparse.length = 1;
