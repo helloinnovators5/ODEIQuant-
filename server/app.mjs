@@ -3,6 +3,7 @@ import { randomUUID, timingSafeEqual } from "node:crypto";
 import { getModuleReport, listModuleReports, summarizeModuleReports } from "./modules/reports.mjs";
 import { runWorkbench } from "./workbench.mjs";
 import { requireCoreRequestContext } from "./modules/core-context.mjs";
+import { checkApiVersion } from "./modules/developer-platform.mjs";
 
 const MODULE_STATUSES = new Set(["Not started", "In progress", "Blocked", "In review", "Verified built"]);
 const SERVICE_HEALTH = new Set(["unknown", "healthy", "degraded", "unhealthy"]);
@@ -706,6 +707,7 @@ export function createAdminServer({
           (header) =>
             ![
               "authorization",
+              "x-odei-api-version",
               "accept",
               "content-type",
               "x-odei-csrf-token",
@@ -733,7 +735,7 @@ export function createAdminServer({
         "X-Request-Id": requestId,
         "Access-Control-Allow-Methods": `${allowedMethods.join(", ")}, OPTIONS`,
         "Access-Control-Allow-Headers":
-          "Authorization, Accept, Content-Type, X-ODEI-CSRF-Token, X-CSRF-Token, Idempotency-Key",
+          "Authorization, X-ODEI-API-Version, Accept, Content-Type, X-ODEI-CSRF-Token, X-CSRF-Token, Idempotency-Key",
         "Access-Control-Max-Age": "600",
         ...corsHeaders,
         Vary: "Origin, Access-Control-Request-Method, Access-Control-Request-Headers",
@@ -826,6 +828,33 @@ export function createAdminServer({
           { error: { code: "API_UNAVAILABLE", message: "Developer API authorization is unavailable." } },
           requestId,
           corsHeaders,
+        );
+        return;
+      }
+      const requestedApiVersion = request.headers["x-odei-api-version"];
+      const apiVersion = checkApiVersion({
+        ...(typeof requestedApiVersion === "string" ? { requested: requestedApiVersion } : {}),
+      });
+      const apiVersionHeaders = {
+        "X-ODEI-API-Version": apiVersion.latest,
+      };
+      if (!apiVersion.supported) {
+        sendJson(
+          response,
+          400,
+          {
+            error: {
+              code: "UNSUPPORTED_API_VERSION",
+              message: "The requested Developer API version is not supported.",
+              supportedVersions: apiVersion.supportedVersions,
+            },
+          },
+          requestId,
+          {
+            ...corsHeaders,
+            ...apiVersionHeaders,
+            "X-ODEI-Supported-API-Versions": apiVersion.supportedVersions.join(", "),
+          },
         );
         return;
       }
@@ -930,7 +959,7 @@ export function createAdminServer({
             },
           },
           requestId,
-          { ...corsHeaders, ...quotaHeaders },
+          { ...corsHeaders, ...quotaHeaders, ...apiVersionHeaders },
         );
         return;
       }
@@ -941,7 +970,11 @@ export function createAdminServer({
         });
         return;
       }
-      sendJson(response, 200, payload, requestId, { ...corsHeaders, ...quotaHeaders });
+      sendJson(response, 200, payload, requestId, {
+        ...corsHeaders,
+        ...quotaHeaders,
+        ...apiVersionHeaders,
+      });
       return;
     }
 
