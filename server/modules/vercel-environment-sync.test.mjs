@@ -35,6 +35,7 @@ const claim = { status: "claimed", executionId: ids.executionId, request };
 function setup(overrides = {}) {
   const requestStore = {
     claimApprovedSyncRequest: vi.fn(async () => claim),
+    renewSyncRequestLease: vi.fn(async () => ({ status: "renewed" })),
     completeSyncRequest: vi.fn(async () => ({ state: "completed" })),
     failSyncRequest: vi.fn(async () => ({ state: "failed" })),
   };
@@ -68,6 +69,7 @@ describe("MAC approved Vercel environment sync worker", () => {
     });
     expect(result.status).toBe("completed");
     expect(dependencies.secretResolver.resolve).toHaveBeenCalledTimes(2);
+    expect(dependencies.requestStore.renewSyncRequestLease).toHaveBeenCalledTimes(4);
     expect(dependencies.vercelClient.upsertEnvironmentVariable).toHaveBeenNthCalledWith(1, {
       projectId: "odei-preview",
       environment: "preview",
@@ -102,6 +104,21 @@ describe("MAC approved Vercel environment sync worker", () => {
     );
     expect(JSON.stringify(result)).not.toContain("private-market-secret");
     expect(JSON.stringify(dependencies.audit.mock.calls)).not.toContain("private-market-secret");
+  });
+
+  it("stops before secret resolution or provider mutation when its execution lease is lost", async () => {
+    const dependencies = setup();
+    dependencies.requestStore.renewSyncRequestLease.mockResolvedValue({ status: "lease_lost" });
+
+    const result = await dependencies.worker.execute({
+      requestId: ids.requestId,
+      workerId: "odei-sync-worker",
+    });
+
+    expect(result).toMatchObject({ status: "failed", errorCode: "vercel_environment_sync_failed" });
+    expect(dependencies.requestStore.renewSyncRequestLease).toHaveBeenCalledTimes(1);
+    expect(dependencies.secretResolver.resolve).not.toHaveBeenCalled();
+    expect(dependencies.vercelClient.upsertEnvironmentVariable).not.toHaveBeenCalled();
   });
 
   it("does not execute a request that could not be atomically claimed", async () => {
