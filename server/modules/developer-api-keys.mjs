@@ -118,7 +118,10 @@ function readStoredApiKeyRecord(value, label = "Stored Developer API key") {
   if (typeof record.id !== "string" || record.id.trim().length === 0 || record.id.length > 128) {
     throw new TypeError(`${label} has an invalid id.`);
   }
-  if (typeof record.prefix !== "string" || !/^odq_(sandbox|production)_[a-f0-9]{12}$/.test(record.prefix)) {
+  if (
+    typeof record.prefix !== "string" ||
+    !/^odq_(sandbox|production)_[a-f0-9]{12}$/.test(record.prefix)
+  ) {
     throw new TypeError(`${label} has an invalid prefix.`);
   }
   if (!Buffer.isBuffer(record.tokenHash) || record.tokenHash.length !== 32) {
@@ -137,7 +140,10 @@ function readStoredApiKeyRecord(value, label = "Stored Developer API key") {
     throw new TypeError(`${label} has an invalid createdAt.`);
   }
   for (const field of ["expiresAt", "revokedAt"]) {
-    if (record[field] != null && (typeof record[field] !== "string" || !Number.isFinite(new Date(record[field]).getTime()))) {
+    if (
+      record[field] != null &&
+      (typeof record[field] !== "string" || !Number.isFinite(new Date(record[field]).getTime()))
+    ) {
       throw new TypeError(`${label} has an invalid ${field}.`);
     }
   }
