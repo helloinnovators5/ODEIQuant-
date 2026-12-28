@@ -1,3 +1,16 @@
+> **MongoDB-native engineering checkpoint — 28 December 2026 (PR #561 merged):**
+>
+> - **PR #561 merged** as `a669c480fa08a9944652a3529e06f7c6c9eba310`: MongoDB Notice Board persisted records are validated as plain own-data documents before API-view mapping. Notice identity, creator, lifecycle status, version, audience, draft fields and timestamps are revalidated. Accessor-backed and inherited-property regression tests pass. Exact-head Vite CI, Browser E2E, PostgreSQL migration tests and CodeQL passed.
+> - **PR #559 remains merged**: MongoDB tenant/workspace resolver rejects malformed/accessor-backed/inherited admin, membership, tenant and workspace documents and confirms membership ownership against trusted admin identity.
+> - **PR #553 remains merged**: MongoDB-native RBAC authorizer groundwork. Runtime wiring remains blocked on canonical identity/role/permission migration.
+> - **PR #552 remains merged**: MongoDB-native Notice Board authoring/draft/publish/archive persistence foundation. It is not production-runtime-wired.
+> - **PR #551/#547 remain merged**: durable MongoDB simulated fill recording and paper-workflow integration. Fill-to-position/cash/exposure projection and ledger reconciliation remain outstanding.
+> - **Current parallel work:** PR #565 validates simulated-order aggregate fill invariants: safe requested quantity, allowed fill-event fields, cumulative fill arithmetic and consistency between requested quantity, fill history and `partially_filled`/`filled` states. Exact-head checks are pending.
+> - **Architecture boundary:** MongoDB is the native datastore platform-wide. PostgreSQL control-plane services remain transitional. These adapter changes do not introduce dual-write or production cutover. Canonical migration, reconciliation, replica-set transaction/concurrency/recovery tests, backup/restore and health monitoring remain acceptance gates.
+> - **Global OQ acceptance remains 24 modules In Progress / 0 Verified Built.** Targeted adapter merges do not certify complete modules. Authenticated production deployment at `https://odeiquant.vercel.app`, production live execution and profitable autonomous trading remain unverified/gated.
+>
+> ---
+>
 > **MongoDB-native parallel engineering checkpoint — 28 December 2026 (PR #555 merged):**
 >
 > - **PR #555 merged** as `aac18858e89234e30e7aeea94bd66d7ff94bce4d`: adds a MongoDB-native tenant/workspace resolver. It derives tenant and role from an active administrator, exactly one active membership, and active tenant/workspace records; rejects ambiguous or malformed membership data; and uses bounded lookups and unique/lookup indexes. The adapter is not yet wired into production runtime pending canonical identity, tenant, workspace and membership data migration.
