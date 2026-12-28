@@ -13,8 +13,18 @@ function positiveInteger(value, fallback, maximum, label) {
 }
 
 const env = process.env;
-const intervalMs = positiveInteger(env.VERCEL_SYNC_WORKER_INTERVAL_MS, 15_000, 300_000, "VERCEL_SYNC_WORKER_INTERVAL_MS");
-const batchSize = positiveInteger(env.VERCEL_SYNC_WORKER_BATCH_SIZE, 10, 100, "VERCEL_SYNC_WORKER_BATCH_SIZE");
+const intervalMs = positiveInteger(
+  env.VERCEL_SYNC_WORKER_INTERVAL_MS,
+  15_000,
+  300_000,
+  "VERCEL_SYNC_WORKER_INTERVAL_MS",
+);
+const batchSize = positiveInteger(
+  env.VERCEL_SYNC_WORKER_BATCH_SIZE,
+  10,
+  100,
+  "VERCEL_SYNC_WORKER_BATCH_SIZE",
+);
 const workerId = env.VERCEL_SYNC_WORKER_ID || "odei-vercel-sync-worker";
 const secretResolver = createVaultSecretResolver({
   address: env.VAULT_ADDR,
