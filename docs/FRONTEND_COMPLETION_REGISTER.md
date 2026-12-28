@@ -1,3 +1,7 @@
+> **Cross-layer engineering continuation — 28 December 2026:** PR #592 is merged as `f3df94024e247648e67846681f920ad1e30021d3`; MongoDB 8.0.0 is paired with Node.js >=22.24.0 and all five exact-head workflows passed. PR #593 is open for OQ-20 distributed settlement-worker leases; its initial lint/format issue was fixed and all five latest exact-head workflows are running at `ef590dc58b4d67b49af0de578e570d0dc122b4af`. PR #591 remains merged after all four exact-head workflows passed. PR #562 is closed unmerged as superseded. Full module acceptance remains 24 active workstreams / 0 Verified Built; authenticated production deployment remains unverified.
+>
+> ---
+>
 > **Cross-layer engineering continuation — 28 December 2026:** PR #593 is open for OQ-20 distributed settlement-worker leases (atomic MongoDB claim, renewal, fencing, and replica-set concurrency tests); five exact-head workflows are queued. PR #592 is open for MongoDB 8 / Node.js 22.24.0 compatibility; Vite CI and MongoDB replica-set integration passed while Browser E2E, PostgreSQL migration and CodeQL remain in progress. PR #591 is merged after all four exact-head workflows passed. PR #562 is closed unmerged as superseded. Full module acceptance remains 24 active workstreams / 0 Verified Built; authenticated production deployment remains unverified.
 >
 > ---
