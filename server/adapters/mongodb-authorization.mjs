@@ -61,7 +61,7 @@ export function createMongoAuthorizer({ adminUsers, roleAssignments, rolePermiss
     const admin = await adminUsers.findOne({ externalSubject: subject, active: true });
     if (!admin || typeof admin.id !== "string" || !UUID.test(admin.id)) return [];
     const assignments = readBoundedRows(
-      await roleAssignments.find({ userId: admin.id }).toArray(),
+      await roleAssignments.find({ userId: admin.id }).limit(257).toArray(),
       "role assignment",
       256,
     );
@@ -71,7 +71,7 @@ export function createMongoAuthorizer({ adminUsers, roleAssignments, rolePermiss
     }
     if (roleIds.length === 0) return [];
     const grants = readBoundedRows(
-      await rolePermissions.find({ roleId: { $in: roleIds } }).toArray(),
+      await rolePermissions.find({ roleId: { $in: roleIds } }).limit(2_049).toArray(),
       "role permission",
       2_048,
     );
@@ -81,7 +81,7 @@ export function createMongoAuthorizer({ adminUsers, roleAssignments, rolePermiss
     }
     if (permissionIds.length === 0) return [];
     const catalog = readBoundedRows(
-      await permissions.find({ id: { $in: permissionIds } }).toArray(),
+      await permissions.find({ id: { $in: permissionIds } }).limit(2_049).toArray(),
       "permission catalog",
       2_048,
     );
