@@ -162,6 +162,17 @@ describe("App shell", () => {
     }
   });
 
+  it("opens the first-class Notice Board workspace destination", async () => {
+    const user = userEvent.setup();
+    adminApiMocks.getNoticeFeed.mockResolvedValue({ items: [] });
+    adminApiMocks.getNoticeNotifications.mockResolvedValue({ items: [] });
+    render(<App />);
+    await user.click(sidebarNav().getByRole("button", { name: /Notice Board/ }));
+    expect(window.location.hash).toBe("#/notices");
+    expect(await screen.findByRole("heading", { name: "Workspace Notice Board" })).toBeInTheDocument();
+    expect(await screen.findByText("Your inbox is clear")).toBeInTheDocument();
+  });
+
   it("does not restore privileged snapshots from an admin request that resolves after sign-out", async () => {
     const user = userEvent.setup();
     const administrator = {
