@@ -328,6 +328,52 @@ describe("developer API key lifecycle", () => {
     });
   });
 
+  it("fails closed when the durable quota repository returns unsafe or inconsistent data", async () => {
+    const issuedRepository = createMemoryRepository();
+    const issuedService = createDeveloperApiKeyService({
+      repository: issuedRepository,
+      allowedScopes,
+    });
+    const issued = await issuedService.issue({
+      environment: "sandbox",
+      tenantId: "tenant-a",
+      workspaceId: "workspace-a",
+      scopes: ["orders:read"],
+      actorId: "admin-1",
+    });
+
+    for (const unsafeResult of [
+      Object.defineProperty({ allowed: true, used: 1, limit: 10, remaining: 9, windowStartMs: 0, resetAtMs: 60_000, retryAfterMs: 0 }, "used", {
+        enumerable: true,
+        get() { throw new Error("quota getter must not run"); },
+      }),
+      { allowed: true, used: 11, limit: 10, remaining: 0, windowStartMs: 0, resetAtMs: 60_000, retryAfterMs: 0 },
+      { allowed: true, used: 1, limit: 9, remaining: 8, windowStartMs: 0, resetAtMs: 60_000, retryAfterMs: 0 },
+      { allowed: true, used: 1, limit: 10, remaining: 8, windowStartMs: 0, resetAtMs: 60_000, retryAfterMs: 0 },
+      { allowed: true, used: 1, limit: 10, remaining: 9, windowStartMs: 60_000, resetAtMs: 60_000, retryAfterMs: 0 },
+      { allowed: true, used: 1, limit: 10, remaining: 9, windowStartMs: 0, resetAtMs: 60_000, retryAfterMs: -1 },
+      { allowed: true, used: 1, limit: 10, remaining: 9, windowStartMs: 0, resetAtMs: 60_000, retryAfterMs: 0, injected: true },
+    ]) {
+      const repository = {
+        ...createMemoryRepository(),
+        async consumeQuota() { return unsafeResult; },
+      };
+      const service = createDeveloperApiKeyService({
+        repository,
+        allowedScopes,
+        resolveQuota: async () => ({ limit: 10, windowDurationMs: 60_000 }),
+      });
+      // Reuse the valid issued token with a repository that recognizes its digest.
+      repository.findByPrefix = issuedRepository.findByPrefix.bind(issuedRepository);
+      await expect(service.authorizeAndConsume({
+        token: issued.secret,
+        requiredScope: "orders:read",
+        tenantId: "tenant-a",
+        workspaceId: "workspace-a",
+      })).rejects.toThrow(/Durable quota repository returned an invalid decision|own data properties|unsupported/);
+    }
+  });
+
   it("fails closed when no trusted quota policy is configured", async () => {
     const repository = createMemoryRepository();
     const service = createDeveloperApiKeyService({ repository, allowedScopes });
