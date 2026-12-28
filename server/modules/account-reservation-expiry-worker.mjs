@@ -20,12 +20,7 @@ function readExpiryResult(value) {
   const keys = Reflect.ownKeys(descriptors);
   const allowed = new Set(["status", "reservationId", "reservation", "accountVersion"]);
   if (
-    keys.some(
-      (key) =>
-        typeof key !== "string" ||
-        !allowed.has(key) ||
-        !Object.hasOwn(descriptors[key], "value"),
-    )
+    keys.some((key) => typeof key !== "string" || !allowed.has(key) || !Object.hasOwn(descriptors[key], "value"))
   ) {
     throw new TypeError("Reservation expiry returned an unsupported or accessor-backed result.");
   }
