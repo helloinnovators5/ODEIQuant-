@@ -39,7 +39,16 @@ describe("Telegram account-linking service", () => {
   });
 
   it("consumes only a token digest and returns the durable store decision", async () => {
-    const consumeChallenge = vi.fn(async () => ({ linked: true, adminUserId }));
+    const consumeChallenge = vi.fn(async () => ({
+      linked: true,
+      linkId: "00000000-0000-4000-8000-000000000004",
+      tenantId,
+      workspaceId,
+      adminUserId,
+      telegramUserId: "123456789",
+      telegramUsername: "odei_user",
+      linkedAt: now.toISOString(),
+    }));
     const service = createTelegramAccountLinkService({
       store: {
         createChallenge: vi.fn(),
@@ -50,7 +59,16 @@ describe("Telegram account-linking service", () => {
     const token = `odqlink_${"A".repeat(43)}`;
     await expect(
       service.consumeChallenge({ token, telegramUserId: "123456789", telegramUsername: "odei_user" }),
-    ).resolves.toEqual({ linked: true, adminUserId });
+    ).resolves.toEqual({
+      linked: true,
+      linkId: "00000000-0000-4000-8000-000000000004",
+      tenantId,
+      workspaceId,
+      adminUserId,
+      telegramUserId: "123456789",
+      telegramUsername: "odei_user",
+      linkedAt: now.toISOString(),
+    });
     expect(consumeChallenge).toHaveBeenCalledWith({
       tokenDigest: expect.stringMatching(/^[a-f0-9]{64}$/),
       telegramUserId: "123456789",
@@ -139,6 +157,32 @@ describe("Telegram account-linking service", () => {
       }),
     ).rejects.toThrow(/supported own data properties/);
     expect(getterCalled).toBe(false);
+  });
+
+  it("rejects semantically inconsistent successful link results", async () => {
+    const service = createTelegramAccountLinkService({
+      store: {
+        createChallenge: vi.fn(),
+        consumeChallenge: async () => ({
+          linked: true,
+          linkId: "00000000-0000-4000-8000-000000000004",
+          tenantId,
+          workspaceId,
+          adminUserId,
+          telegramUserId: "999999999",
+          telegramUsername: "odei_user",
+          linkedAt: now.toISOString(),
+        }),
+      },
+      clock: () => now,
+    });
+    await expect(
+      service.consumeChallenge({
+        token: `odqlink_${"A".repeat(43)}`,
+        telegramUserId: "123456789",
+        telegramUsername: "odei_user",
+      }),
+    ).rejects.toThrow(/inconsistent Telegram user/);
   });
 
   it("fails closed when the injected clock is invalid", async () => {
