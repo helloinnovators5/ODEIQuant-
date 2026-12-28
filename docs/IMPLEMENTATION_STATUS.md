@@ -1,3 +1,19 @@
+> **MongoDB-native execution and CI checkpoint — 28 December 2026:**
+>
+> - **PR #568 merged** as `9d7e0579a037f04cfa69d44c159787df2c501b15`: MongoDB simulated-order aggregates validate positive safe-integer requested quantities, allowed fill-event fields, cumulative fill bounds and exact consistency between recorded fills and `partially_filled`/`filled` states. Exact-head Vite CI, Browser E2E, PostgreSQL migration tests and CodeQL passed.
+> - **PR #574 merged** as `c13b26d6a14c0436391259ac10a5c2b9f707d70b`: adds a dedicated MongoDB 7 replica-set GitHub Actions workflow. Exact-head MongoDB replica-set integration, Vite CI, Browser E2E and CodeQL passed. The real-driver integration test exercised concurrent account-capacity reservations, transaction serialization, idempotent replay and expiry recovery using a disposable CI database. This is not multi-node failover, backup/restore or production operations evidence.
+> - **PR #561 merged** as `a669c480fa08a9944652a3529e06f7c6c9eba310`: MongoDB Notice Board persisted-document validation.
+> - **PR #559 merged** as `3de7a260a58bd4377cd6d7fb64fb74ca0c72eedc`: MongoDB tenant/workspace resolver rejects malformed/accessor-backed/inherited records and verifies membership ownership.
+> - **PR #555 merged** as `aac18858e89234e30e7aeea94bd66d7ff94bce4d`: MongoDB-native tenant/workspace resolver foundation.
+> - **PR #553 merged**: MongoDB-native RBAC authorizer foundation; production runtime wiring remains blocked on canonical identity/role/permission migration.
+> - **PR #552 merged**: MongoDB-native Notice Board authoring/draft/publish/archive persistence foundation; not yet production-runtime-wired.
+> - **PR #551/#547 merged**: durable MongoDB simulated fill recording and paper-workflow integration; fill-to-position/cash/exposure projection and ledger reconciliation remain outstanding.
+> - **PR #571 in progress**: nested MongoDB settlement reconciliation, ledger-posting and transition-history validation. Exact-head checks are running; do not treat as merged until every required check passes and branch is current with main.
+> - **Architecture boundary:** MongoDB is the native datastore platform-wide. PostgreSQL control-plane services remain transitional. These adapter changes and CI tests do not introduce dual-write or production cutover. Canonical migration/reconciliation, production replica-set operations, backup/restore, monitoring and runtime wiring remain acceptance gates.
+> - **Global OQ acceptance remains 24 modules In Progress / 0 Verified Built.** Targeted adapter merges do not certify complete modules. Authenticated production deployment at `https://odeiquant.vercel.app`, production live execution and profitable autonomous trading remain unverified/gated.
+>
+> ---
+>
 > **MongoDB-native engineering checkpoint — 28 December 2026 (PR #561 merged):**
 >
 > - **PR #561 merged** as `a669c480fa08a9944652a3529e06f7c6c9eba310`: MongoDB Notice Board persisted records are validated as plain own-data documents before API-view mapping. Notice identity, creator, lifecycle status, version, audience, draft fields and timestamps are revalidated. Accessor-backed and inherited-property regression tests pass. Exact-head Vite CI, Browser E2E, PostgreSQL migration tests and CodeQL passed.
