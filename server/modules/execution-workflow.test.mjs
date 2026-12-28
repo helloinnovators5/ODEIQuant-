@@ -506,4 +506,19 @@ describe("OQ-11/OQ-14/OQ-15/OQ-16 cross-module paper execution workflow", () => 
       }),
     );
   });
+  it("requires reconciliation when durable fill recording does not commit", async () => {
+    const idempotencyStore = createIdempotencyStore();
+    const orderStore = createOrderStore();
+    orderStore.recordFill.mockImplementation(async ({ orderId }) => ({
+      status: "version_conflict",
+      order: structuredClone(orderStore.records.get(orderId)),
+    }));
+    const result = await executePaperWorkflow({ ...base, idempotencyStore, orderStore });
+    expect(result.outcome).toBe("recovery_required");
+    expect(result.recoveryReason).toBe("durable_fill_recording_failed");
+    expect(result.order).toMatchObject({ status: "submitted", version: 4 });
+    expect(orderStore.recordFill).toHaveBeenCalledOnce();
+    expect(orderStore.records.get(base.orderId)).toMatchObject({ status: "submitted", version: 4 });
+  });
+
 });
