@@ -113,7 +113,6 @@ describe("OQ-23 exact billing arithmetic", () => {
   });
 });
 
-
 describe("OQ-23 billing input trust boundaries", () => {
   it("rejects accessor-backed options and subscription state without invoking getters", () => {
     let invoked = false;
