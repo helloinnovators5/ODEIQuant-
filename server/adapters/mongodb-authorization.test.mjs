@@ -63,6 +63,50 @@ describe("MongoDB-native RBAC authorizer", () => {
     expect(h.adminUsers.findOne).not.toHaveBeenCalled();
   });
 
+  it("rejects accessor-backed administrator, role and permission records without invoking getters", async () => {
+    const adminHarness = harness();
+    const admin = adminHarness.adminUsers.records[0];
+    const adminGetter = vi.fn(() => adminId);
+    Object.defineProperty(admin, "id", { enumerable: true, get: adminGetter });
+    await expect(adminHarness.authorize({ subject }, "admin:notice:manage")).rejects.toThrow(
+      /accessor-backed properties/,
+    );
+    expect(adminGetter).not.toHaveBeenCalled();
+
+    const roleHarness = harness();
+    const assignment = roleHarness.roleAssignments.records[0];
+    const roleGetter = vi.fn(() => roleId);
+    Object.defineProperty(assignment, "roleId", { enumerable: true, get: roleGetter });
+    await expect(roleHarness.authorize({ subject }, "admin:notice:manage")).rejects.toThrow(
+      /accessor-backed properties/,
+    );
+    expect(roleGetter).not.toHaveBeenCalled();
+
+    const permissionHarness = harness();
+    const permission = permissionHarness.permissions.records[0];
+    const permissionGetter = vi.fn(() => "admin:notice:manage");
+    Object.defineProperty(permission, "permissionKey", {
+      enumerable: true,
+      get: permissionGetter,
+    });
+    await expect(permissionHarness.authorize({ subject }, "admin:notice:manage")).rejects.toThrow(
+      /accessor-backed properties/,
+    );
+    expect(permissionGetter).not.toHaveBeenCalled();
+  });
+
+  it("rejects role grants that reference an unassigned role and mismatched assignment owners", async () => {
+    const wrongOwner = harness();
+    wrongOwner.roleAssignments.records[0].userId = "44444444-4444-4444-8444-444444444444";
+    await expect(wrongOwner.authorize({ subject }, "admin:notice:manage")).rejects.toThrow(
+      /does not belong to the active administrator/,
+    );
+
+    const wrongRole = harness();
+    wrongRole.rolePermissions.records[0].roleId = "44444444-4444-4444-8444-444444444444";
+    await expect(wrongRole.authorize({ subject }, "admin:notice:manage")).resolves.toBe(false);
+  });
+
   it("creates unique indexes for identity, role grants and permission catalog", async () => {
     const h = harness();
     await h.authorize.ensureIndexes();
