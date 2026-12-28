@@ -159,10 +159,12 @@ export function reconcileInvoice(input = {}) {
   let subtotal = 0n;
   for (const [index, rawItem] of lineItems.entries()) {
     const item = ownDataRecord(rawItem, `Invoice line item ${index}`, ["description", "amountMinor"]);
-    if (Object.keys(item).length !== 2 ||
-        typeof item.description !== "string" ||
-        item.description.trim().length === 0 ||
-        item.description.length > 256) {
+    if (
+      Object.keys(item).length !== 2 ||
+      typeof item.description !== "string" ||
+      item.description.trim().length === 0 ||
+      item.description.length > 256
+    ) {
       throw new TypeError("Every invoice line item requires a bounded description and amountMinor.");
     }
     if (!Number.isSafeInteger(item.amountMinor)) {
