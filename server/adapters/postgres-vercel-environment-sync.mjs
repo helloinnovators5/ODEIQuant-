@@ -128,7 +128,8 @@ export function createPostgresVercelEnvironmentSyncStore(pool, { leaseMs = 120_0
             "AND request.requester_id <> approval.approver_id " +
             "AND approval.scope = $1 " +
             "AND approval.expires_at > to_timestamp($2 / 1000.0) " +
-            "AND (request.state IN ('approved', 'failed') OR " +
+            "AND COALESCE(execution.reconciliation_required, false) = false " +
+            "AND (request.state = 'approved' OR request.state = 'failed' OR " +
             "(request.state = 'executing' AND execution.state = 'running' " +
             "AND execution.lease_expires_at <= to_timestamp($2 / 1000.0))) " +
             "ORDER BY request.created_at ASC, request.id ASC LIMIT $3",
@@ -171,7 +172,8 @@ export function createPostgresVercelEnvironmentSyncStore(pool, { leaseMs = 120_0
                   approval.decided_at,
                   approval.expires_at,
                   execution.state AS execution_state,
-                  execution.lease_expires_at
+                  execution.lease_expires_at,
+                  execution.reconciliation_required
              FROM control_plane.change_requests request
              JOIN LATERAL (
                SELECT approver_id, scope, decided_at, expires_at
@@ -193,9 +195,10 @@ export function createPostgresVercelEnvironmentSyncStore(pool, { leaseMs = 120_0
         const approvedAtMs = request?.decided_at ? new Date(request.decided_at).getTime() : NaN;
         const stateClaimable =
           request?.state === "approved" ||
-          request?.state === "failed" ||
+          (request?.state === "failed" && request.reconciliation_required !== true) ||
           (request?.state === "executing" &&
             request.execution_state === "running" &&
+            request.reconciliation_required !== true &&
             request.lease_expires_at &&
             new Date(request.lease_expires_at).getTime() <= currentMs);
         if (
