@@ -48,6 +48,29 @@ function readInboxMethod(inbox, name) {
   return descriptor.value.bind(inbox);
 }
 
+function readWorkerResult(value, label, statuses, allowedKeys) {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    ![Object.prototype, null].includes(Object.getPrototypeOf(value))
+  ) {
+    throw new TypeError(`${label} must return a plain data record.`);
+  }
+  const record = readOwnDataRecord(value, label, allowedKeys);
+  if (typeof record.status !== "string" || !statuses.has(record.status)) {
+    throw new TypeError(`${label} returned an unsupported status.`);
+  }
+  if (
+    Object.hasOwn(record, "availableAt") &&
+    record.availableAt !== null &&
+    !(record.availableAt instanceof Date && Number.isFinite(Date.prototype.getTime.call(record.availableAt)))
+  ) {
+    throw new TypeError(`${label} returned an invalid availableAt value.`);
+  }
+  return record;
+}
+
 export function createWebhookInboxWorker(input = {}) {
   const options = readOwnDataRecord(input, "webhook worker options", new Set(["inbox", "dispatchers"]));
   const inbox = options.inbox;
@@ -137,8 +160,20 @@ export function createWebhookInboxWorker(input = {}) {
       };
       const dispatch = Object.hasOwn(dispatchers, providerId) ? dispatchers[providerId] : null;
       if (!dispatch) {
-        const result = await retry({ ...identity, errorCode: "unknown_provider" });
-        return Object.freeze({ status: result.status === "dead_letter" ? "dead_letter" : "retry_scheduled" });
+        const result = readWorkerResult(
+          await retry({ ...identity, errorCode: "unknown_provider" }),
+          "inbox.retry result",
+          new Set(["dead_letter", "pending", "lease_lost"]),
+          new Set(["status", "availableAt"]),
+        );
+        return Object.freeze({
+          status:
+            result.status === "dead_letter"
+              ? "dead_letter"
+              : result.status === "lease_lost"
+                ? "lease_lost"
+                : "retry_scheduled",
+        });
       }
 
       try {
@@ -151,7 +186,12 @@ export function createWebhookInboxWorker(input = {}) {
           }),
         );
       } catch {
-        const result = await retry({ ...identity, errorCode: "dispatch_failed" });
+        const result = readWorkerResult(
+          await retry({ ...identity, errorCode: "dispatch_failed" }),
+          "inbox.retry result",
+          new Set(["dead_letter", "pending", "lease_lost"]),
+          new Set(["status", "availableAt"]),
+        );
         return Object.freeze({
           status:
             result.status === "dead_letter"
@@ -162,7 +202,12 @@ export function createWebhookInboxWorker(input = {}) {
         });
       }
 
-      const result = await acknowledge(identity);
+      const result = readWorkerResult(
+        await acknowledge(identity),
+        "inbox.acknowledge result",
+        new Set(["delivered", "lease_lost"]),
+        new Set(["status"]),
+      );
       return Object.freeze({ status: result.status === "delivered" ? "delivered" : "lease_lost" });
     },
   });
