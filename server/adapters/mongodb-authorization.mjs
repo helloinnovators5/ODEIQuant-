@@ -26,29 +26,33 @@ function readBoundedRows(rows, label, maximum) {
  * authorizer. It derives permissions only from a verified external subject
  * and active persisted role assignments; browser-supplied IDs are ignored.
  */
-export function createMongoAuthorizer({
-  adminUsers,
-  roleAssignments,
-  rolePermissions,
-  permissions,
-} = {}) {
+export function createMongoAuthorizer({ adminUsers, roleAssignments, rolePermissions, permissions } = {}) {
   const collections = [adminUsers, roleAssignments, rolePermissions, permissions];
   if (
-    collections.some((collection) =>
-      !collection ||
-      typeof collection.createIndex !== "function" ||
-      typeof collection.findOne !== "function" ||
-      typeof collection.find !== "function"
+    collections.some(
+      (collection) =>
+        !collection ||
+        typeof collection.createIndex !== "function" ||
+        typeof collection.findOne !== "function" ||
+        typeof collection.find !== "function",
     )
   ) {
-    throw new TypeError("MongoDB RBAC requires admin, assignment, role-permission and permission collections.");
+    throw new TypeError(
+      "MongoDB RBAC requires admin, assignment, role-permission and permission collections.",
+    );
   }
 
   async function ensureIndexes() {
     await Promise.all([
       adminUsers.createIndex({ externalSubject: 1 }, { unique: true, name: "uq_admin_external_subject" }),
-      roleAssignments.createIndex({ userId: 1, roleId: 1 }, { unique: true, name: "uq_user_role_assignment" }),
-      rolePermissions.createIndex({ roleId: 1, permissionId: 1 }, { unique: true, name: "uq_role_permission" }),
+      roleAssignments.createIndex(
+        { userId: 1, roleId: 1 },
+        { unique: true, name: "uq_user_role_assignment" },
+      ),
+      rolePermissions.createIndex(
+        { roleId: 1, permissionId: 1 },
+        { unique: true, name: "uq_role_permission" },
+      ),
       permissions.createIndex({ permissionKey: 1 }, { unique: true, name: "uq_permission_key" }),
     ]);
   }
