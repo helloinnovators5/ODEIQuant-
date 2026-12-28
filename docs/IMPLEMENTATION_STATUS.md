@@ -1,3 +1,11 @@
+> **Parallel engineering checkpoint — 28 December 2026 (PR #520 merged):**
+>
+> - **PR #520 merged** as `a2e86e099fd59b9b1ee2587391c9ad8c6fa36f32` after exact-head Vite CI, Browser E2E, PostgreSQL control-plane migration tests and CodeQL all passed on `1e8cdc1b75634b9be17012db8a60cff8527ff5c1`. OQ-14 qualification now separates numerical/consistency screening from paper qualification; caller-supplied metrics, evidence IDs and booleans cannot establish paper qualification or live-review eligibility without an independent trusted evidence verifier. `liveExecutionAuthorized` remains false.
+> - **Trading evidence status:** metrics may be screened, but paper qualification and live-review eligibility remain unavailable until independent evidence verification is implemented. No profitability or live-execution claim is made.
+> - **Global OQ acceptance remains 24 modules In Progress / 0 Verified Built.** Focused PR merges do not certify whole modules.
+>
+> ---
+>
 > **Parallel engineering checkpoint — 28 December 2026 (PRs #512–#516 merged; PR #517 documentation checkpoint merged):**
 >
 > - **PR #512 merged** as `f90a9d325f1537814138a148867e2585ca2d1ca7`; API version negotiation documentation checkpoint, with Vite CI, Browser E2E and CodeQL passing.
