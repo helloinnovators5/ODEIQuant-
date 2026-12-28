@@ -313,13 +313,41 @@ export function createDeveloperApiKeyService({
       if (!Number.isSafeInteger(nowMs) || nowMs < 0 || nowMs > 8_640_000_000_000_000) {
         throw new RangeError("nowMs must be a valid non-negative timestamp.");
       }
-      const quota = await repository.consumeQuota({
-        keyId: authorization.keyId,
-        limit: policy.limit,
-        windowDurationMs: policy.windowDurationMs,
-        nowMs,
-      });
-      if (!quota || typeof quota.allowed !== "boolean") {
+      const quota = readOwnDataRecord(
+        await repository.consumeQuota({
+          keyId: authorization.keyId,
+          limit: policy.limit,
+          windowDurationMs: policy.windowDurationMs,
+          nowMs,
+        }),
+        "Durable quota decision",
+        new Set([
+          "allowed",
+          "reason",
+          "used",
+          "limit",
+          "remaining",
+          "windowStartMs",
+          "resetAtMs",
+          "retryAfterMs",
+        ]),
+      );
+      if (
+        typeof quota.allowed !== "boolean" ||
+        !Number.isSafeInteger(quota.used) ||
+        quota.used < 0 ||
+        quota.used > policy.limit ||
+        quota.limit !== policy.limit ||
+        !Number.isSafeInteger(quota.remaining) ||
+        quota.remaining !== Math.max(0, policy.limit - quota.used) ||
+        !Number.isSafeInteger(quota.windowStartMs) ||
+        quota.windowStartMs < 0 ||
+        !Number.isSafeInteger(quota.resetAtMs) ||
+        quota.resetAtMs <= quota.windowStartMs ||
+        !Number.isSafeInteger(quota.retryAfterMs) ||
+        quota.retryAfterMs < 0 ||
+        (quota.reason !== undefined && quota.reason !== null && typeof quota.reason !== "string")
+      ) {
         throw new Error("Durable quota repository returned an invalid decision.");
       }
       return Object.freeze({
