@@ -68,20 +68,86 @@ function requiredSecretReference(value, label) {
   return value;
 }
 
-function mapRow(row) {
-  if (!row) return null;
+function requiredTimestamp(value, label) {
+  const milliseconds =
+    value instanceof Date
+      ? Date.prototype.getTime.call(value)
+      : typeof value === "string"
+        ? new Date(value).getTime()
+        : Number.NaN;
+  if (!Number.isFinite(milliseconds)) throw new TypeError(`${label} is invalid.`);
+  return new Date(milliseconds).toISOString();
+}
+
+function mapRow(value) {
+  if (!value) return null;
+  const row = readOwnDataRecord(
+    value,
+    "WooCommerce database row",
+    new Set([
+      "id",
+      "tenant_id",
+      "workspace_id",
+      "store_url",
+      "consumer_key_reference",
+      "consumer_secret_reference",
+      "webhook_secret_reference",
+      "status",
+      "created_by",
+      "created_at",
+      "updated_at",
+    ]),
+  );
+  const storeId = requiredUuid(row.id, "Stored store id");
+  const tenantId = requiredScope(row.tenant_id, "Stored tenant id");
+  const workspaceId = requiredScope(row.workspace_id, "Stored workspace id");
+  const createdBy = requiredUuid(row.created_by, "Stored creator id");
+  if (typeof row.store_url !== "string" || row.store_url.length > 2_048) {
+    throw new TypeError("Stored WooCommerce URL is invalid.");
+  }
+  let storeUrl;
+  try {
+    const parsed = new URL(row.store_url);
+    if (
+      parsed.protocol !== "https:" ||
+      !parsed.hostname ||
+      parsed.username ||
+      parsed.password ||
+      parsed.search ||
+      parsed.hash ||
+      (parsed.port && parsed.port !== "443")
+    ) {
+      throw new TypeError("invalid");
+    }
+    storeUrl = parsed.toString().replace(/\\/$/, "");
+  } catch {
+    throw new TypeError("Stored WooCommerce URL is invalid.");
+  }
+  const consumerKeyReference = requiredSecretReference(
+    row.consumer_key_reference,
+    "Stored consumer key reference",
+  );
+  const consumerSecretReference = requiredSecretReference(
+    row.consumer_secret_reference,
+    "Stored consumer secret reference",
+  );
+  const webhookSecretReference = requiredSecretReference(
+    row.webhook_secret_reference,
+    "Stored webhook secret reference",
+  );
+  if (!STORE_STATES.has(row.status)) throw new TypeError("Stored WooCommerce status is invalid.");
   return Object.freeze({
-    id: row.id,
-    tenantId: row.tenant_id,
-    workspaceId: row.workspace_id,
-    storeUrl: row.store_url,
-    consumerKeyReference: row.consumer_key_reference,
-    consumerSecretReference: row.consumer_secret_reference,
-    webhookSecretReference: row.webhook_secret_reference,
+    id: storeId,
+    tenantId,
+    workspaceId,
+    storeUrl,
+    consumerKeyReference,
+    consumerSecretReference,
+    webhookSecretReference,
     status: row.status,
-    createdBy: row.created_by,
-    createdAt: new Date(row.created_at).toISOString(),
-    updatedAt: new Date(row.updated_at).toISOString(),
+    createdBy,
+    createdAt: requiredTimestamp(row.created_at, "Stored created_at"),
+    updatedAt: requiredTimestamp(row.updated_at, "Stored updated_at"),
   });
 }
 
