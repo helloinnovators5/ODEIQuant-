@@ -137,8 +137,11 @@ export function createPostgresVercelEnvironmentSyncStore(pool, { leaseMs = 120_0
             "AND request.payload->'target'->>'projectId' = ANY($4::text[]) " +
             "AND request.payload->'target'->>'environment' IN ('development', 'preview') " +
             "AND COALESCE(execution.reconciliation_required, false) = false " +
-            "AND (request.state = 'approved' OR request.state = 'failed' OR " +
+            "AND (request.state = 'approved' OR " +
+            "(request.state = 'failed' AND execution.attempt_count < 8 " +
+            "AND execution.updated_at <= to_timestamp($2 / 1000.0) - interval '30 seconds') OR " +
             "(request.state = 'executing' AND execution.state = 'running' " +
+            "AND execution.attempt_count < 8 " +
             "AND execution.lease_expires_at <= to_timestamp($2 / 1000.0))) " +
             "ORDER BY request.created_at ASC, request.id ASC LIMIT $3",
           [APPROVAL_SCOPE, nowMs, limit, projectIds],
@@ -182,6 +185,8 @@ export function createPostgresVercelEnvironmentSyncStore(pool, { leaseMs = 120_0
                   approval.decision,
                   execution.state AS execution_state,
                   execution.lease_expires_at,
+                  execution.attempt_count AS execution_attempt_count,
+                  execution.updated_at AS execution_updated_at,
                   execution.reconciliation_required
              FROM control_plane.change_requests request
              JOIN LATERAL (
@@ -201,12 +206,20 @@ export function createPostgresVercelEnvironmentSyncStore(pool, { leaseMs = 120_0
         const currentMs = nowMs;
         const expiresAtMs = request?.expires_at ? new Date(request.expires_at).getTime() : NaN;
         const approvedAtMs = request?.decided_at ? new Date(request.decided_at).getTime() : NaN;
+        const retryEligible =
+          Number.isSafeInteger(request?.execution_attempt_count) &&
+          request.execution_attempt_count < 8 &&
+          request.execution_updated_at &&
+          new Date(request.execution_updated_at).getTime() + 30_000 <= currentMs;
         const stateClaimable =
           request?.state === "approved" ||
-          (request?.state === "failed" && request.reconciliation_required !== true) ||
+          (request?.state === "failed" &&
+            request.reconciliation_required !== true &&
+            retryEligible) ||
           (request?.state === "executing" &&
             request.execution_state === "running" &&
             request.reconciliation_required !== true &&
+            request.execution_attempt_count < 8 &&
             request.lease_expires_at &&
             new Date(request.lease_expires_at).getTime() <= currentMs);
         if (
