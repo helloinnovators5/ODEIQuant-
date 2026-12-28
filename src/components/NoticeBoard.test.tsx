@@ -83,14 +83,16 @@ describe("workspace Notice Board", () => {
     fireEvent.change(screen.getByLabelText("Message"), { target: { value: "A new release is available." } });
     fireEvent.click(screen.getByRole("button", { name: "Create and publish" }));
 
-    await waitFor(() => expect(api.createNotice).toHaveBeenCalledWith({
-      title: "Release update",
-      body: "A new release is available.",
-      summary: "",
-      category: "general",
-      pinned: false,
-      requiresAcknowledgement: false,
-    }));
+    await waitFor(() =>
+      expect(api.createNotice).toHaveBeenCalledWith({
+        title: "Release update",
+        body: "A new release is available.",
+        summary: "",
+        category: "general",
+        pinned: false,
+        requiresAcknowledgement: false,
+      }),
+    );
     await waitFor(() => expect(api.publishNotice).toHaveBeenCalledWith(notice.id));
     expect(await screen.findByRole("status")).toHaveTextContent("Notice published");
   });
