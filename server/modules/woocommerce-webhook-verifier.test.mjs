@@ -116,6 +116,29 @@ describe("WooCommerce webhook verifier", () => {
     expect(result.eventId).toBe(input.headers["X-WC-Webhook-Delivery-ID"].toLowerCase());
   });
 
+  it("rejects ambiguous duplicate case-insensitive security headers", async () => {
+    const verifier = createWooCommerceWebhookVerifier({ secret });
+    const valid = request();
+    await expect(
+      verifier.verifyRequest({
+        ...valid,
+        headers: {
+          ...valid.headers,
+          "x-wc-webhook-signature": valid.headers["X-WC-Webhook-Signature"],
+        },
+      }),
+    ).resolves.toEqual({ verified: false });
+    await expect(
+      verifier.verifyRequest({
+        ...valid,
+        headers: {
+          ...valid.headers,
+          "x-wc-webhook-source": "https://attacker.example",
+        },
+      }),
+    ).resolves.toEqual({ verified: false });
+  });
+
   it("rejects accessor-backed webhook headers without invoking getters", async () => {
     const verifier = createWooCommerceWebhookVerifier({ secret });
     const input = request();

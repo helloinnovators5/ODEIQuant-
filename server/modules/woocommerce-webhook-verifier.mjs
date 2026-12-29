@@ -30,8 +30,9 @@ function readOptionsRecord(value, label, allowedFields) {
 }
 
 function readHeader(headers, name) {
-  const key = Object.keys(headers).find((candidate) => candidate.toLowerCase() === name);
-  if (!key) return null;
+  const matches = Object.keys(headers).filter((candidate) => candidate.toLowerCase() === name);
+  if (matches.length !== 1) return null;
+  const [key] = matches;
   const descriptor = Object.getOwnPropertyDescriptor(headers, key);
   if (!descriptor || !Object.hasOwn(descriptor, "value")) return null;
   const value = descriptor.value;

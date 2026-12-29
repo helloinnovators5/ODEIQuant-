@@ -70,6 +70,27 @@ describe("WooCommerce durable webhook provider", () => {
     expect(await provider.verifyRequest(signedRequest())).toEqual({ verified: false });
   });
 
+  it("rejects duplicate source headers before resolving store credentials", async () => {
+    const resolveActiveStoreForWebhook = vi.fn(async () => store);
+    const resolve = vi.fn(async () => secret);
+    const provider = createWooCommerceWebhookProvider({
+      storeRegistry: { resolveActiveStoreForWebhook },
+      secretResolver: { resolve },
+      dispatch: vi.fn(),
+    });
+    const valid = signedRequest();
+    const ambiguous = {
+      ...valid,
+      headers: {
+        ...valid.headers,
+        "X-WC-Webhook-Source": store.storeUrl,
+      },
+    };
+    expect(await provider.verifyRequest(ambiguous)).toEqual({ verified: false });
+    expect(resolveActiveStoreForWebhook).not.toHaveBeenCalled();
+    expect(resolve).not.toHaveBeenCalled();
+  });
+
   it("rejects a signature that does not match the resolved store secret", async () => {
     const provider = createWooCommerceWebhookProvider({
       storeRegistry: { resolveActiveStoreForWebhook: async () => store },
