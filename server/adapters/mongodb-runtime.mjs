@@ -144,7 +144,9 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
         ) {
           return null;
         }
-        const membership = await tenantWorkspaceResolver({ subject: subject.value }, workspaceId, { session });
+        const membership = await tenantWorkspaceResolver({ subject: subject.value }, workspaceId, {
+          session,
+        });
         if (
           !membership ||
           membership.adminUserId !== userId ||
