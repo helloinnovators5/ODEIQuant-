@@ -262,6 +262,46 @@ describe("MongoDB durable settlement lifecycle", () => {
     await expect(store.get(ids)).rejects.toThrow(/scope or lifecycle invariants/);
   });
 
+
+  it("validates persisted ledger posting Dates without invoking overridden instance methods", async () => {
+    const collection = fakeCollection();
+    const store = createMongoSettlementStore({ collection });
+    await store.create(instructed);
+    await store.transition({
+      ...ids,
+      expectedVersion: 1,
+      eventId: ids.eventId,
+      nextState: "confirmed",
+      evidence: confirmation,
+    });
+    await store.transition({
+      ...ids,
+      expectedVersion: 2,
+      eventId: "00000000-0000-4000-8000-000000000206",
+      nextState: "settled",
+      evidence: settledEvidence,
+      approval,
+      nowMs: Date.parse("2026-12-21T11:00:00.000Z"),
+    });
+    await store.markLedgerPosted({ ...ids, entryId: "f".repeat(64) });
+
+    const key = [ids.tenantId, ids.workspaceId, ids.accountId, ids.settlementId].join("|");
+    const record = collection.records.get(key);
+    let getterCalled = false;
+    Object.defineProperty(record.ledgerPosting.postedAt, "getTime", {
+      configurable: true,
+      get() {
+        getterCalled = true;
+        throw new Error("overridden Date getTime getter executed");
+      },
+    });
+    collection.records.set(key, record);
+
+    const result = await store.get(ids);
+    expect(result.state).toBe("settled");
+    expect(getterCalled).toBe(false);
+  });
+
   it("rejects persisted reconciliation flags that disagree with the amount tolerance", async () => {
     const collection = fakeCollection();
     const store = createMongoSettlementStore({ collection });
