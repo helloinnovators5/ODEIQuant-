@@ -370,8 +370,7 @@ export function createMongoNoticeBoardStore({
           throw new Error("Notice acknowledgement scope could not be verified.");
         }
         const acknowledgedAt = date(persisted.acknowledgedAt, "acknowledgedAt");
-        const inserted =
-          result.upsertedCount === 1 || result.upsertedId != null || result.matchedCount === 0;
+        const inserted = result.upsertedCount === 1 || result.upsertedId != null || result.matchedCount === 0;
         if (inserted) {
           await appendAudit(
             auditEvent({
