@@ -518,6 +518,12 @@ export function createMongoAccountReservationStore({
       );
       if (!storedReservation) return Object.freeze({ status: "not_found" });
       const reservation = validateReservationRecord(storedReservation, scope);
+      // The expiry sweep is only a candidate selector. Re-check the current
+      // transactional record so a stale sweep result cannot release capacity
+      // before the reservation's actual deadline.
+      if (nextStatus === "expired" && reservation.expiresAt > now) {
+        return Object.freeze({ status: "not_due", reservation: Object.freeze(reservation) });
+      }
       if (reservation.status === nextStatus) {
         return Object.freeze({ status: "replay", reservation: Object.freeze(reservation) });
       }
@@ -562,7 +568,7 @@ export function createMongoAccountReservationStore({
           return Object.freeze({ status: "account_version_conflict" });
         }
         const reservationUpdate = await reservationsCollection.updateOne(
-          { ...scope, reservationId, status: "reserved" },
+          { ...scope, reservationId, status: "reserved", expiresAt: { $lte: now } },
           {
             $set: {
               status: "expired",
