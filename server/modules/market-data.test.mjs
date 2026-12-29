@@ -65,6 +65,31 @@ describe("OQ-05 normalized market data and provenance", () => {
       assessMarketDataFreshness({ bar, now: new Date(base.receivedAt), maxAgeMs: 60_000 }),
     ).toThrow(/provenance/);
   });
+  it("rejects malformed OHLC values even when identity and provenance are unchanged", () => {
+    const normalized = normalizeOhlcvBar(base);
+    const malformed = { ...normalized, high: "98" };
+    expect(() =>
+      assessMarketDataFreshness({
+        bar: malformed,
+        now: new Date(base.receivedAt),
+        maxAgeMs: 60_000,
+      }),
+    ).toThrow(/ordering/);
+  });
+
+  it("rejects observations whose server receive timestamp is materially in the future", () => {
+    const bar = normalizeOhlcvBar({
+      ...base,
+      receivedAt: "2026-12-05T12:01:00.000Z",
+    });
+    expect(
+      assessMarketDataFreshness({
+        bar,
+        now: new Date("2026-12-05T12:00:01.000Z"),
+        maxAgeMs: 60_000,
+      }),
+    ).toMatchObject({ fresh: false, reason: "future_received_at" });
+  });
 
   it("rejects accessor-backed freshness options without invoking getters", () => {
     const bar = normalizeOhlcvBar(base);
@@ -115,7 +140,11 @@ describe("OQ-05 normalized market data and provenance", () => {
     ).toMatchObject({ fresh: false, reason: "stale" });
     expect(
       assessMarketDataFreshness({
-        bar,
+        bar: normalizeOhlcvBar({
+          ...base,
+          timestamp: "2026-12-05T11:59:45.000Z",
+          receivedAt: "2026-12-05T11:59:20.000Z",
+        }),
         now: new Date("2026-12-05T11:59:00.000Z"),
         maxAgeMs: 60_000,
       }),

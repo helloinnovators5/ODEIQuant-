@@ -131,7 +131,6 @@ export function assessMarketDataFreshness(input = {}) {
   ) {
     throw new TypeError("Normalized market-data identity or provenance is inconsistent.");
   }
-  validTimestamp(bar.receivedAt, "bar.receivedAt");
   if (
     !(now instanceof Date) ||
     !Number.isFinite(now.getTime()) ||
@@ -141,9 +140,19 @@ export function assessMarketDataFreshness(input = {}) {
   ) {
     throw new TypeError("A valid clock and bounded freshness threshold are required.");
   }
+  const canonicalBar = normalizeOhlcvBar(bar);
+  for (const key of ["timestamp", "receivedAt", "open", "high", "low", "close", "volume"]) {
+    if (canonicalBar[key] !== bar[key]) {
+      throw new TypeError("Market-data bar values must be canonical normalized observations.");
+    }
+  }
   const sourceTime = validTimestamp(bar.timestamp, "bar.timestamp").getTime();
   const ageMs = now.getTime() - sourceTime;
   if (ageMs < -30_000) return Object.freeze({ fresh: false, reason: "future_timestamp", ageMs });
+  const receivedTime = validTimestamp(bar.receivedAt, "bar.receivedAt").getTime();
+  if (receivedTime > now.getTime() + 30_000) {
+    return Object.freeze({ fresh: false, reason: "future_received_at", ageMs: now.getTime() - receivedTime });
+  }
   if (ageMs > maxAgeMs) return Object.freeze({ fresh: false, reason: "stale", ageMs });
   return Object.freeze({ fresh: true, reason: "within_threshold", ageMs: Math.max(0, ageMs) });
 }
