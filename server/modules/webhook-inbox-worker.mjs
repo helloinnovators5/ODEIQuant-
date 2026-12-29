@@ -85,6 +85,14 @@ export function createWebhookInboxWorker(input = {}) {
   const claimEvent = readInboxMethod(inbox, "claim");
   const acknowledge = readInboxMethod(inbox, "acknowledge");
   const retry = readInboxMethod(inbox, "retry");
+  const renewLease = readInboxMethod(inbox, "renewLease");
+  const leaseMsDescriptor = Object.getOwnPropertyDescriptor(inbox, "leaseMs");
+  const leaseMs = leaseMsDescriptor?.value;
+  if (!leaseMsDescriptor || !Object.hasOwn(leaseMsDescriptor, "value") ||
+      !Number.isSafeInteger(leaseMs) || leaseMs < 1_000 || leaseMs > 900_000) {
+    throw new TypeError("The webhook inbox must expose a valid leaseMs value.");
+  }
+  const heartbeatIntervalMs = Math.max(250, Math.floor(leaseMs / 3));
 
   const suppliedDispatchers = options.dispatchers;
   if (
@@ -176,16 +184,65 @@ export function createWebhookInboxWorker(input = {}) {
         });
       }
 
-      try {
-        await dispatch(
-          Object.freeze({
-            providerId,
-            eventId,
-            payload,
-            idempotencyKey: `webhook:${providerId}:${eventId}`,
-          }),
+      let resolveLeaseLost;
+      let leaseLost = false;
+      const leaseLostSignal = new Promise((resolve) => {
+        resolveLeaseLost = resolve;
+      });
+      let heartbeatInFlight = false;
+      let heartbeatPromise = null;
+      const heartbeatTimer = setInterval(() => {
+        if (heartbeatInFlight || leaseLost) return;
+        heartbeatInFlight = true;
+        heartbeatPromise = (async () => {
+          try {
+            const renewal = readWorkerResult(
+              await renewLease(identity),
+              "inbox.renewLease result",
+              new Set(["renewed", "lease_lost"]),
+              new Set(["status"]),
+            );
+            if (renewal.status === "lease_lost") {
+              leaseLost = true;
+              resolveLeaseLost();
+            }
+          } catch {
+            // A failed heartbeat cannot safely extend ownership. Stop dispatch
+            // acknowledgement and let downstream idempotency protect replay.
+            leaseLost = true;
+            resolveLeaseLost();
+          } finally {
+            heartbeatInFlight = false;
+          }
+        })();
+      }, heartbeatIntervalMs);
+
+      const dispatchPromise = Promise.resolve()
+        .then(() =>
+          dispatch(
+            Object.freeze({
+              providerId,
+              eventId,
+              payload,
+              idempotencyKey: `webhook:${providerId}:${eventId}`,
+            }),
+          ),
+        )
+        .then(
+          () => ({ status: "dispatched" }),
+          () => ({ status: "dispatch_failed" }),
         );
-      } catch {
+
+      const dispatchOutcome = await Promise.race([
+        dispatchPromise,
+        leaseLostSignal.then(() => ({ status: "lease_lost" })),
+      ]);
+      clearInterval(heartbeatTimer);
+      if (heartbeatPromise) await heartbeatPromise;
+      if (leaseLost || dispatchOutcome.status === "lease_lost") {
+        return Object.freeze({ status: "lease_lost" });
+      }
+      if (dispatchOutcome.status === "dispatch_failed") {
         const result = readWorkerResult(
           await retry({ ...identity, errorCode: "dispatch_failed" }),
           "inbox.retry result",
