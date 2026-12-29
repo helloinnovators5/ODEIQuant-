@@ -107,6 +107,36 @@ export class WooCommerceApiError extends Error {
   }
 }
 
+async function readBoundedResponse(response) {
+  if (typeof response.body?.getReader !== "function") {
+    const text = await response.text();
+    if (Buffer.byteLength(text, "utf8") > MAX_RESPONSE_BYTES) {
+      throw new WooCommerceApiError("RESPONSE_TOO_LARGE", response.status);
+    }
+    return text;
+  }
+  const reader = response.body.getReader();
+  const chunks = [];
+  let totalBytes = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const chunk = Buffer.from(value);
+      totalBytes += chunk.length;
+      if (totalBytes > MAX_RESPONSE_BYTES) {
+        await reader.cancel();
+        throw new WooCommerceApiError("RESPONSE_TOO_LARGE", response.status);
+      }
+      chunks.push(chunk);
+    }
+  } catch (error) {
+    if (error instanceof WooCommerceApiError) throw error;
+    throw new WooCommerceApiError("RESPONSE_READ_FAILED", response.status);
+  }
+  return Buffer.concat(chunks).toString("utf8");
+}
+
 /**
  * Read-only WooCommerce REST API client. Credentials are resolved per request,
  * never persisted here, and never included in thrown errors or logs.
@@ -229,15 +259,7 @@ export function createWooCommerceRestClient(options = {}) {
     if (declaredLength && (!/^\d+$/.test(declaredLength) || Number(declaredLength) > MAX_RESPONSE_BYTES)) {
       throw new WooCommerceApiError("RESPONSE_TOO_LARGE", response.status);
     }
-    let text;
-    try {
-      text = await response.text();
-    } catch {
-      throw new WooCommerceApiError("RESPONSE_READ_FAILED", response.status);
-    }
-    if (Buffer.byteLength(text, "utf8") > MAX_RESPONSE_BYTES) {
-      throw new WooCommerceApiError("RESPONSE_TOO_LARGE", response.status);
-    }
+    const text = await readBoundedResponse(response);
     if (!response.ok) {
       const code =
         response.status === 401 || response.status === 403
