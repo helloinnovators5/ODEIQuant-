@@ -75,7 +75,7 @@ function readStored(record, scope) {
   ) {
     throw new Error("Stored market-data scope or digest is invalid.");
   }
-  return Object.freeze({ ...normalized, createdAt: new Date(record.createdAt.getTime()) });
+  return Object.freeze({ ...normalized, recordDigest: record.recordDigest, createdAt: new Date(record.createdAt.getTime()) });
 }
 
 /**
@@ -104,7 +104,7 @@ export function createMongoMarketDataStore({ collection, now = () => new Date() 
   }
 
   async function appendBars(input = {}) {
-    if (!input || typeof input !== "object" || Array.isArray(input)) {
+    if (!input || typeof input !== "object" || Array.isArray(input) || Object.getPrototypeOf(input) !== Object.prototype) {
       throw new TypeError("Market-data append request must be a plain data record.");
     }
     const keys = Reflect.ownKeys(input);
