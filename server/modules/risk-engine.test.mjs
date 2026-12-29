@@ -94,6 +94,28 @@ describe("OQ-18 autonomous emergency risk gate", () => {
       "open_position_limit",
     );
   });
+  it("allows adding exposure to an existing position when all position slots are occupied", () => {
+    const result = evaluateAutonomousRiskGate({
+      ...autonomous,
+      currentExposure: 0.2,
+      proposedExposure: 0.3,
+      openPositions: 3,
+      stopAttached: true,
+    });
+    expect(result.allowed).toBe(true);
+    expect(result.reasons).not.toContain("open_position_limit");
+  });
+  it("blocks opening a position from flat when all position slots are occupied", () => {
+    const result = evaluateAutonomousRiskGate({
+      ...autonomous,
+      currentExposure: 0,
+      proposedExposure: 0.1,
+      openPositions: 3,
+      stopAttached: true,
+    });
+    expect(result.allowed).toBe(false);
+    expect(result.reasons).toContain("open_position_limit");
+  });
   it("requires a protective stop on increasing exposure", () =>
     expect(evaluateAutonomousRiskGate({ ...autonomous, stopAttached: false }).reasons).toContain(
       "protective_stop_missing",
