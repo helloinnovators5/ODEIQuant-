@@ -340,7 +340,7 @@ describe("OQ-22 API quota window evaluation", () => {
       evaluateApiQuota({
         ...base,
         windowStartMs: Number.MAX_SAFE_INTEGER,
-        windowDurationMs: 2,
+        windowDurationMs: 1_000,
         nowMs: Number.MAX_SAFE_INTEGER,
       }),
     ).toThrow(/safe timestamp/);
