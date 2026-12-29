@@ -27,13 +27,12 @@ function readOwnDataRecord(value, label, allowedFields) {
 
 function readSourceHeader(headers) {
   if (!headers || typeof headers !== "object" || Array.isArray(headers)) return null;
-  for (const key of Object.keys(headers)) {
-    if (key.toLowerCase() !== "x-wc-webhook-source") continue;
-    const descriptor = Object.getOwnPropertyDescriptor(headers, key);
-    if (!descriptor || !Object.hasOwn(descriptor, "value")) return null;
-    return typeof descriptor.value === "string" ? descriptor.value : null;
-  }
-  return null;
+  const matches = Object.keys(headers).filter((key) => key.toLowerCase() === "x-wc-webhook-source");
+  if (matches.length !== 1) return null;
+  const [key] = matches;
+  const descriptor = Object.getOwnPropertyDescriptor(headers, key);
+  if (!descriptor || !Object.hasOwn(descriptor, "value")) return null;
+  return typeof descriptor.value === "string" ? descriptor.value : null;
 }
 
 /**
