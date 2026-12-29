@@ -51,7 +51,7 @@ const INSERT_FIXTURES = `
   ON CONFLICT (dataset_id, instrument_id, interval, timestamp) DO NOTHING
 `;
 
-function readContext(client, context) {
+function readContext(client, context, expectedAction) {
   if (!client || typeof client.query !== "function") {
     throw new TypeError("A PostgreSQL transaction client is required.");
   }
@@ -65,21 +65,24 @@ function readContext(client, context) {
   }
   const descriptors = Object.getOwnPropertyDescriptors(context);
   const allowed = new Set(["datasetId", "scopeId", "providerKey", "actorId", "action", "changeReason"]);
+  const record = Object.create(null);
   for (const key of Reflect.ownKeys(descriptors)) {
     const descriptor = descriptors[key];
     if (typeof key !== "string" || !allowed.has(key) || !Object.hasOwn(descriptor, "value")) {
       throw new TypeError("Synthetic fixture context contains unsupported properties.");
     }
+    record[key] = descriptor.value;
   }
   if (
-    typeof context.datasetId !== "string" ||
-    !DATASET_UUID.test(context.datasetId) ||
-    context.providerKey !== PROVIDER_KEY ||
-    context.scopeId !== "workspace:quant-research"
+    typeof record.datasetId !== "string" ||
+    !DATASET_UUID.test(record.datasetId) ||
+    record.providerKey !== PROVIDER_KEY ||
+    record.scopeId !== "workspace:quant-research" ||
+    record.action !== expectedAction
   ) {
-    throw new TypeError("Synthetic fixture dataset scope or provider is invalid.");
+    throw new TypeError("Synthetic fixture dataset scope, provider or action is invalid.");
   }
-  return context.datasetId.toLowerCase();
+  return record.datasetId.toLowerCase();
 }
 
 async function insertFixtureBars(client, datasetId) {
@@ -100,7 +103,7 @@ async function insertFixtureBars(client, datasetId) {
 export function createQuantMarketDataFixtureProvider() {
   return Object.freeze({
     async seed(client, context) {
-      const datasetId = readContext(client, context);
+      const datasetId = readContext(client, context, "seed");
       const existing = await client.query(
         "SELECT count(*)::integer AS count FROM demo_data.market_data_fixtures WHERE dataset_id = $1",
         [datasetId],
@@ -111,12 +114,12 @@ export function createQuantMarketDataFixtureProvider() {
       await insertFixtureBars(client, datasetId);
     },
     async reset(client, context) {
-      const datasetId = readContext(client, context);
+      const datasetId = readContext(client, context, "reset");
       await client.query("DELETE FROM demo_data.market_data_fixtures WHERE dataset_id = $1", [datasetId]);
       await insertFixtureBars(client, datasetId);
     },
     async remove(client, context) {
-      const datasetId = readContext(client, context);
+      const datasetId = readContext(client, context, "remove");
       await client.query("DELETE FROM demo_data.market_data_fixtures WHERE dataset_id = $1", [datasetId]);
     },
   });
