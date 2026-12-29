@@ -118,7 +118,7 @@ describe("MongoDB append-only market-data ledger", () => {
       replayed: 0,
       conflicts: 1,
     });
-    expect(collection.insertOne).toHaveBeenCalledTimes(3);
+    expect(collection.insertOne).toHaveBeenCalledTimes(4);
   });
 
   it("isolates provider, instrument and interval and bounds result sets", async () => {
