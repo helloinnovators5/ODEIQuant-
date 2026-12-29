@@ -65,3 +65,4 @@ A UI surface, placeholder, route, API type, mock, documentation entry or passing
 - [WooCommerce Durable Webhook Provider](./WOOCOMMERCE_DURABLE_WEBHOOK_PROVIDER.md) — active-store resolution, Vault-backed signature verification and idempotent dispatcher contract.
 - [WooCommerce REST read client](./WOOCOMMERCE_DURABLE_WEBHOOK_PROVIDER.md#scoped-woocommerce-rest-read-client) — tenant-scoped, allowlisted read-only product/order API access.
 - [OQ-05 immutable market-data ledger](OQ05_MARKET_DATA_BATCH_INTEGRITY.md#durable-immutable-observation-ledger) — append-only MongoDB OHLCV persistence with unique source identity, replay/conflict detection and digest verification.
+- [OQ-14 durable paper portfolio state](./OQ14_DURABLE_PAPER_PORTFOLIO.md) — transactional, versioned and idempotent MongoDB paper portfolio fills.
