@@ -57,12 +57,8 @@ export function Integrations({
     setError("");
     try {
       const [keyResult, storeResult] = await Promise.all([
-        canReadDeveloperKeys
-          ? getDeveloperApiKeys()
-          : Promise.resolve({ items: [] as DeveloperApiKey[] }),
-        canReadWooCommerce
-          ? getWooCommerceStores()
-          : Promise.resolve({ items: [] as WooCommerceStore[] }),
+        canReadDeveloperKeys ? getDeveloperApiKeys() : Promise.resolve({ items: [] as DeveloperApiKey[] }),
+        canReadWooCommerce ? getWooCommerceStores() : Promise.resolve({ items: [] as WooCommerceStore[] }),
       ]);
       setKeys(keyResult.items);
       setStores(storeResult.items);
@@ -97,8 +93,7 @@ export function Integrations({
     }
     if (
       expiresAt &&
-      (!Number.isFinite(new Date(expiresAt).getTime()) ||
-        new Date(expiresAt).getTime() <= Date.now())
+      (!Number.isFinite(new Date(expiresAt).getTime()) || new Date(expiresAt).getTime() <= Date.now())
     ) {
       setError("The API-key expiry must be a valid future date.");
       return;
@@ -175,9 +170,7 @@ export function Integrations({
       setConsumerKeyReference("");
       setConsumerSecretReference("");
       setWebhookSecretReference("");
-      setNotice(
-        "WooCommerce store registered. Credential values remain in the configured secret provider.",
-      );
+      setNotice("WooCommerce store registered. Credential values remain in the configured secret provider.");
       await refresh();
     } catch (requestError) {
       setError(errorMessage(requestError));
@@ -219,12 +212,7 @@ export function Integrations({
           <h1>Developer Platform & Commerce</h1>
           <p>Manage workspace-scoped API credentials and registered WooCommerce stores.</p>
         </div>
-        <button
-          className="secondary-button"
-          type="button"
-          onClick={() => void refresh()}
-          disabled={loading}
-        >
+        <button className="secondary-button" type="button" onClick={() => void refresh()} disabled={loading}>
           {loading ? "Refreshing…" : "Refresh"}
         </button>
       </div>
@@ -234,9 +222,9 @@ export function Integrations({
         <div>
           <strong>Connected control plane, not a live commerce sync claim</strong>
           <p>
-            API-key issuance, rotation and revocation are audited server operations. WooCommerce
-            registration stores opaque secret references only. Product/order synchronization,
-            webhook delivery health and live provider acceptance remain separate integration gates.
+            API-key issuance, rotation and revocation are audited server operations. WooCommerce registration
+            stores opaque secret references only. Product/order synchronization, webhook delivery health and
+            live provider acceptance remain separate integration gates.
           </p>
         </div>
       </div>
@@ -271,8 +259,7 @@ export function Integrations({
             Copy secret
           </button>
           <p>
-            Store it securely now. This value is not saved in browser storage and cannot be fetched
-            again.
+            Store it securely now. This value is not saved in browser storage and cannot be fetched again.
           </p>
         </div>
       )}
@@ -403,7 +390,10 @@ export function Integrations({
             <span className="subtle-tag">{stores.length} stores</span>
           </div>
           {canManageWooCommerce && (
-            <form className="integration-form commerce-form" onSubmit={(event) => void handleRegisterStore(event)}>
+            <form
+              className="integration-form commerce-form"
+              onSubmit={(event) => void handleRegisterStore(event)}
+            >
               <label>
                 Store URL
                 <input
@@ -500,8 +490,8 @@ export function Integrations({
         <div className="panel">
           <h2>No integration permissions</h2>
           <p>
-            Your authenticated workspace has no Developer Platform or WooCommerce read grant. Ask a
-            tenant administrator to assign the required access.
+            Your authenticated workspace has no Developer Platform or WooCommerce read grant. Ask a tenant
+            administrator to assign the required access.
           </p>
         </div>
       )}
