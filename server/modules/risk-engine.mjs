@@ -172,10 +172,17 @@ export function evaluateAutonomousRiskGate(input) {
   });
   const reasons = [...base.reasons];
   if (dailyLossFraction >= maxDailyLossFraction) reasons.push("autonomous_daily_loss_limit");
-  if (openPositions >= maxOpenPositions && Math.abs(input.proposedExposure) > Math.abs(input.currentExposure))
-    reasons.push("open_position_limit");
-  if (Math.abs(input.proposedExposure) > Math.abs(input.currentExposure) && !input.stopAttached)
-    reasons.push("protective_stop_missing");
+  const absoluteExposureIncrease = Math.abs(input.proposedExposure) > Math.abs(input.currentExposure);
+  const exposureDirectionReversal =
+    input.currentExposure !== 0 &&
+    input.proposedExposure !== 0 &&
+    Math.sign(input.currentExposure) !== Math.sign(input.proposedExposure);
+  // A net-exposure sign flip closes one direction and opens another. It is not
+  // a risk-reducing exit: the new directional exposure still needs an open
+  // position slot and an attached protective stop.
+  const opensOrIncreasesRisk = absoluteExposureIncrease || exposureDirectionReversal;
+  if (openPositions >= maxOpenPositions && opensOrIncreasesRisk) reasons.push("open_position_limit");
+  if (opensOrIncreasesRisk && !input.stopAttached) reasons.push("protective_stop_missing");
   if (input.emergencyStopLatched) reasons.push("emergency_stop_latched");
   return Object.freeze({
     allowed: reasons.length === 0,
