@@ -1380,3 +1380,15 @@ The binding architecture is `docs/architecture/MONGODB_NATIVE_DATASTORE.md`: Mon
 - MongoDB Notice Board migration remains incomplete: runtime wiring, canonical MongoDB admin/membership collections, member feed/inbox, notification fan-out, acknowledgement analytics, lifecycle worker, schema validators and real replica-set tests are outstanding.
 - Execution accounting remains incomplete: durable fill events are stored on the order aggregate, but atomic portfolio-position/cash/exposure projection and ledger posting/reconciliation are not yet integrated. Sell/close/reduce lifecycle and cancel/partial-fill race recovery remain outstanding.
 - No PostgreSQL/MongoDB dual-write or production cutover was introduced. PostgreSQL control-plane adapters remain transitional until each MongoDB replacement and data migration passes equivalent security, transactional and recovery acceptance.
+
+
+## MongoDB-native Notice Board and control-plane integration reconciliation — 29 December 2026
+
+This entry supersedes the older dated checkpoint below where it conflicts with newer merged source. MongoDB audit, RBAC and tenant/workspace adapters are already present: `mongodb-audit.mjs`, `mongodb-authorization.mjs` (PR #553), and `mongodb-tenant-workspaces.mjs` (PR #555; hardened by PR #559). The official `mongodb` dependency and normal server entrypoint injection are also present. These facts correct older stale notes that described those prerequisites as absent.
+
+- **PR #552** supplies transaction-backed MongoDB Notice Board create, draft listing/update, publish and archive operations with an injected active-admin authorizer and same-transaction audit append.
+- **Verified remaining gap:** `server/runtime.mjs` still constructs `createPostgresNoticeBoardStore(pool)`. `mongodb-runtime.mjs` does not compose/expose the MongoDB audit, RBAC, tenant/workspace or Notice Board stores. The adapter callback needs a trusted bridge from authenticated OIDC subject to active admin UUID, `admin:notice:manage` permission and selected active tenant/workspace membership.
+- Canonical MongoDB data migration/reconciliation is still required. PostgreSQL remains the single authoritative Notice Board writer until counts/checksums, identity/role/permission/membership integrity and audit preservation are verified. No dual-write is permitted.
+- Member feed/inbox, notification fan-out, acknowledgement analytics, lifecycle worker parity, schema validators and real replica-set integration/operational acceptance remain separate work.
+- The full dependency sequence and release tests are documented in [MongoDB Notice Board runtime cutover](./architecture/MONGODB_NOTICE_BOARD_RUNTIME_CUTOVER.md).
+
