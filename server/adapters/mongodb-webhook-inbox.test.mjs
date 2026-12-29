@@ -97,7 +97,10 @@ describe("MongoDB durable webhook inbox", () => {
     const payload = {
       events: ["created", "updated"],
       nested: [{ id: 1 }, { id: 2 }],
-      matrix: [[1, 2], [3, 4]],
+      matrix: [
+        [1, 2],
+        [3, 4],
+      ],
     };
 
     await expect(inbox.enqueue({ ...event, payload })).resolves.toEqual({ status: "queued" });
