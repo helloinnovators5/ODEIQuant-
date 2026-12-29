@@ -62,7 +62,7 @@ jobs:
           docker logs odei-mongodb-replica
           echo "MongoDB replica-set primary did not become ready." >&2
           exit 1
-      - name: Run real MongoDB transaction and recovery integration test
+      - name: Run real MongoDB transaction, recovery and Notice Board feed integration tests
         env:
           MONGODB_REPLICA_SET_TEST_URI: mongodb://127.0.0.1:27017/?replicaSet=rs0
         run: npm run test:mongodb-replica-set
