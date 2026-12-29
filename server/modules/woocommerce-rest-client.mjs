@@ -290,12 +290,10 @@ export function createWooCommerceRestClient(options = {}) {
         "WooCommerce credential validation scope",
         new Set(["storeId", "tenantId", "workspaceId"]),
       );
-      const products = await request(
-        { storeId, tenantId, workspaceId },
-        "products",
-        undefined,
-        { page: 1, per_page: 1 },
-      );
+      const products = await request({ storeId, tenantId, workspaceId }, "products", undefined, {
+        page: 1,
+        per_page: 1,
+      });
       if (!Array.isArray(products)) {
         throw new WooCommerceApiError("INVALID_RESPONSE_SHAPE");
       }
