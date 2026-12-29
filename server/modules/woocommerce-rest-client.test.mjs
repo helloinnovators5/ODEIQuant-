@@ -40,9 +40,9 @@ function setup({ storeValue = store, response, fetchImpl } = {}) {
 describe("read-only WooCommerce REST client", () => {
   it("uses tenant-scoped store lookup, opaque server-side credentials and bounded product pagination", async () => {
     const { client, getById, resolve, fetcher } = setup();
-    await expect(
-      client.listProducts({ ...scope, page: 2, perPage: 25, status: "publish" }),
-    ).resolves.toEqual([{ id: 42, name: "Example" }]);
+    await expect(client.listProducts({ ...scope, page: 2, perPage: 25, status: "publish" })).resolves.toEqual(
+      [{ id: 42, name: "Example" }],
+    );
     expect(getById).toHaveBeenCalledWith(scope);
     expect(resolve).toHaveBeenCalledTimes(2);
     const [url, options] = fetcher.mock.calls[0];
