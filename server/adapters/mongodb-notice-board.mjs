@@ -155,6 +155,10 @@ export function createMongoNoticeBoardStore({
         { tenantId: 1, workspaceId: 1, acknowledgedAt: -1 },
         { name: "ix_notice_acknowledgement_scope_time" },
       ),
+      acknowledgements.createIndex(
+        { noticeId: 1, tenantId: 1, workspaceId: 1, acknowledgedAt: 1 },
+        { name: "ix_notice_acknowledgement_notice_time" },
+      ),
     ]);
   }
 
