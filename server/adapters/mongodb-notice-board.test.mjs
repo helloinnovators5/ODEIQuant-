@@ -68,9 +68,21 @@ function harness(seed = []) {
       return { acknowledged: true, matchedCount: 0, upsertedCount: 0 };
     }),
     findOne: vi.fn(async (filter) => {
-      const item = acknowledgementRecords.get(`${filter.noticeId}:${filter.userId}`);
+      const item = [...acknowledgementRecords.values()].find(
+        (record) =>
+          record.noticeId === filter.noticeId &&
+          record.userId === filter.userId,
+      );
       return item ? structuredClone(item) : null;
     }),
+    countDocuments: vi.fn(async (filter) =>
+      [...acknowledgementRecords.values()].filter(
+        (record) =>
+          record.noticeId === filter.noticeId &&
+          record.tenantId === filter.tenantId &&
+          record.workspaceId === filter.workspaceId,
+      ).length,
+    ),
   };
   const session = {
     withTransaction: vi.fn(async (callback) => callback()),
@@ -80,6 +92,7 @@ function harness(seed = []) {
   const auditWriter = { appendInTransaction: vi.fn(async () => ({ auditEventId: "audit-1" })) };
   const authorizeAdmin = vi.fn(async () => true);
   const resolveViewer = vi.fn(async () => ({ roles: ["operator"] }));
+  const countActiveAudienceMembers = vi.fn(async () => 4);
   const store = createMongoNoticeBoardStore({
     client,
     notices,
@@ -87,6 +100,7 @@ function harness(seed = []) {
     auditWriter,
     authorizeAdmin,
     resolveViewer,
+    countActiveAudienceMembers,
   });
   return {
     store,
@@ -99,6 +113,7 @@ function harness(seed = []) {
     auditWriter,
     authorizeAdmin,
     resolveViewer,
+    countActiveAudienceMembers,
   };
 }
 
@@ -308,6 +323,61 @@ describe("MongoDB-native Notice Board store", () => {
     ).resolves.toEqual({ acknowledged: false, reason: "notice_not_acknowledgeable" });
     expect(h.acknowledgements.updateOne).not.toHaveBeenCalled();
     expect(h.auditWriter.appendInTransaction).not.toHaveBeenCalled();
+  });
+
+  it("reports acknowledgement coverage against current active audience membership", async () => {
+    const createdAt = new Date("2026-12-28T00:00:00.000Z");
+    const h = harness([
+      {
+        noticeId,
+        tenantId,
+        workspaceId,
+        title: "Required policy update",
+        body: "Please acknowledge this policy.",
+        summary: "",
+        category: "policy",
+        audience: { type: "all", ids: [] },
+        publishAt: new Date("2026-12-28T00:00:00.000Z"),
+        expiresAt: null,
+        pinned: false,
+        requiresAcknowledgement: true,
+        status: "published",
+        createdBy: actorId,
+        createdAt,
+        updatedAt: createdAt,
+        version: 1,
+      },
+    ]);
+    const now = new Date("2026-12-29T12:00:00.000Z");
+    await h.store.acknowledge({ noticeId, tenantId, workspaceId, userId: actorId, now });
+    const summary = await h.store.getAcknowledgementSummary({
+      noticeId,
+      tenantId,
+      workspaceId,
+      actorId,
+    });
+    expect(summary).toEqual({
+      found: true,
+      requiresAcknowledgement: true,
+      acknowledgedCount: 1,
+      audienceCount: 4,
+      acknowledgementCoveragePercent: 25,
+      audienceCountBasis: "current_active_membership",
+      firstAcknowledgedAt: now.toISOString(),
+      lastAcknowledgedAt: now.toISOString(),
+    });
+    expect(h.authorizeAdmin).toHaveBeenCalledWith({
+      actorId,
+      tenantId,
+      workspaceId,
+      session: h.session,
+    });
+    expect(h.countActiveAudienceMembers).toHaveBeenCalledWith({
+      tenantId,
+      workspaceId,
+      audience: { type: "all", ids: [] },
+      session: h.session,
+    });
   });
 
   it("lists drafts only inside the requested tenant and workspace", async () => {
