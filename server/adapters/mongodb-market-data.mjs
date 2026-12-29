@@ -25,11 +25,7 @@ function readOwnDataRecord(value, label, allowedKeys) {
   const record = Object.create(null);
   for (const key of Reflect.ownKeys(descriptors)) {
     const descriptor = descriptors[key];
-    if (
-      typeof key !== "string" ||
-      !allowedKeys.has(key) ||
-      !Object.hasOwn(descriptor, "value")
-    ) {
+    if (typeof key !== "string" || !allowedKeys.has(key) || !Object.hasOwn(descriptor, "value")) {
       throw new TypeError(`${label} must contain only supported own data properties.`);
     }
     record[key] = descriptor.value;
@@ -45,13 +41,15 @@ function readDenseBars(value) {
   const keys = Reflect.ownKeys(descriptors);
   if (
     keys.length !== value.length + 1 ||
-    keys.some((key) => key !== "length" && (
-      typeof key !== "string" ||
-      !/^(0|[1-9]\d*)$/.test(key) ||
-      Number(key) >= value.length ||
-      !Object.hasOwn(descriptors[key], "value") ||
-      !descriptors[key].enumerable
-    ))
+    keys.some(
+      (key) =>
+        key !== "length" &&
+        (typeof key !== "string" ||
+          !/^(0|[1-9]\d*)$/.test(key) ||
+          Number(key) >= value.length ||
+          !Object.hasOwn(descriptors[key], "value") ||
+          !descriptors[key].enumerable),
+    )
   ) {
     throw new TypeError("bars must be a dense array of own data entries.");
   }
@@ -84,8 +82,20 @@ function readStored(record, scope) {
     throw new Error("Stored market-data record is invalid.");
   }
   const allowed = new Set([
-    "providerId", "instrumentId", "interval", "timestamp", "receivedAt",
-    "open", "high", "low", "close", "volume", "provenance", "recordDigest", "createdAt", "_id",
+    "providerId",
+    "instrumentId",
+    "interval",
+    "timestamp",
+    "receivedAt",
+    "open",
+    "high",
+    "low",
+    "close",
+    "volume",
+    "provenance",
+    "recordDigest",
+    "createdAt",
+    "_id",
   ]);
   if (![Object.prototype, null].includes(Object.getPrototypeOf(record))) {
     throw new Error("Stored market-data record prototype is invalid.");
@@ -213,7 +223,14 @@ export function createMongoMarketDataStore({ collection, now = () => new Date() 
   }
 
   async function getSeries(input = {}) {
-    const { providerId, instrumentId, interval, from, to, limit = 10_000 } = readOwnDataRecord(
+    const {
+      providerId,
+      instrumentId,
+      interval,
+      from,
+      to,
+      limit = 10_000,
+    } = readOwnDataRecord(
       input,
       "Market-data series options",
       new Set(["providerId", "instrumentId", "interval", "from", "to", "limit"]),
