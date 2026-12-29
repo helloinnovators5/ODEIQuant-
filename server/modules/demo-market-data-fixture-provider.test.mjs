@@ -65,9 +65,15 @@ describe("deterministic quant market-data fixture provider", () => {
   it("rejects a mismatched scope, provider key or hostile context before querying", async () => {
     const client = clientWithCount();
     const provider = createQuantMarketDataFixtureProvider();
-    await expect(provider.seed(client, { ...context, scopeId: "workspace:other" })).rejects.toThrow(/scope or provider/);
-    await expect(provider.reset(client, { ...context, providerKey: "untrusted" })).rejects.toThrow(/scope or provider/);
-    await expect(provider.seed(client, { ...context, action: "reset" })).rejects.toThrow(/scope, provider or action/);
+    await expect(provider.seed(client, { ...context, scopeId: "workspace:other" })).rejects.toThrow(
+      /scope or provider/,
+    );
+    await expect(provider.reset(client, { ...context, providerKey: "untrusted" })).rejects.toThrow(
+      /scope or provider/,
+    );
+    await expect(provider.seed(client, { ...context, action: "reset" })).rejects.toThrow(
+      /scope, provider or action/,
+    );
     let getterCalled = false;
     const unsafe = { ...context };
     Object.defineProperty(unsafe, "datasetId", {
