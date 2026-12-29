@@ -9,11 +9,11 @@ This checkpoint records verified repository state and keeps implementation statu
 
 ## Newly verified since the prior checkpoint
 
-- **PR #639 merged** as `ce92d81280435a19e2610b2edc7d885d7d141982`. Its MongoDB replica-set paper-execution recovery test exercised the interrupted fill-to-portfolio projection path and verified retry reconciliation without double application. This is a tested OQ-14/OQ-15 paper-recovery slice, not cross-aggregate atomicity or live execution.
+- **PR #639 merged** as `ce92d81280435a19e2610b2edc7d885d7d141982`. Its MongoDB 7.0 replica-set paper-execution recovery test exercised the interrupted fill-to-portfolio projection path and verified retry reconciliation without double application. All five integration tests executed and passed with zero skips. This is a tested OQ-14/OQ-15 paper-recovery slice, not cross-aggregate atomicity or live execution.
 - **PR #641 merged** as `c760d027179569bbcefa74036609134325bc9230`. It adds migrations 028–029, a trusted MAC fixture-provider contract, an isolated deterministic synthetic BTC-USD daily fixture series (2,193 bars, 2020-01-01 through 2026-01-01), transactional seed/reset/remove, scope-checked reads and capability-aware MAC controls. Exact-head PR checks for Vite CI, Browser E2E, PostgreSQL migration tests and CodeQL all passed.
 - The built-in fixture is synthetic test data only. It is not licensed exchange history, a production market-data connector, strategy-performance evidence or a live-trading source. Production provider registration remains opt-in.
-- **PR #642 is open but duplicates the already-merged PR #641 implementation.** It is based on the prior mainline and reports a dirty/behind branch state. Do not merge it as a second copy; reconcile or close it after confirming there is no unique delta.
-- Post-merge workflows on main commit `c760d027...`: Vite CI, Browser E2E and PostgreSQL migration tests passed; CodeQL was still in progress at the time of this checkpoint.
+- **PR #642 closed unmerged as superseded by PR #641.** The branch duplicated the already-merged fixture lifecycle; no unique implementation was discarded.
+- Post-merge workflows on main commit `c760d027...`: Vite CI, Browser E2E, PostgreSQL migration tests and CodeQL all passed.
 
 ## Current capability classification
 
