@@ -96,10 +96,10 @@ describe("MongoDB durable webhook inbox", () => {
     await inbox.enqueue({ ...event, nowMs: 10_000 });
     const claim = await inbox.claim({ workerId: "worker-a", leaseId: "lease-a", nowMs: 10_001 });
     expect(claim).toMatchObject({ status: "processing", attempts: 1, leaseOwner: "worker-a" });
-    await expect(inbox.acknowledge({ ...event, workerId: "worker-b", leaseId: "lease-a" })).resolves.toEqual({
+    await expect(inbox.acknowledge({ ...event, workerId: "worker-b", leaseId: "lease-a", nowMs: 10_002 })).resolves.toEqual({
       status: "lease_lost",
     });
-    await expect(inbox.acknowledge({ ...event, workerId: "worker-a", leaseId: "lease-a" })).resolves.toEqual({
+    await expect(inbox.acknowledge({ ...event, workerId: "worker-a", leaseId: "lease-a", nowMs: 10_002 })).resolves.toEqual({
       status: "delivered",
     });
   });
