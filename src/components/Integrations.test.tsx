@@ -53,9 +53,7 @@ describe("Integrations", () => {
         canManageWooCommerce={false}
       />,
     );
-    expect(
-      await screen.findByText("No API keys are registered for this workspace."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("No API keys are registered for this workspace.")).toBeInTheDocument();
     await user.type(screen.getByLabelText("Allowed scopes"), "workbench:read");
     await user.click(screen.getByRole("button", { name: "Create API key" }));
     expect(api.issueDeveloperApiKey).toHaveBeenCalledWith({
@@ -79,18 +77,9 @@ describe("Integrations", () => {
     );
     await screen.findByText("No WooCommerce stores are registered for this workspace.");
     await user.type(screen.getByLabelText("Store URL"), "https://shop.example.com");
-    await user.type(
-      screen.getByLabelText("Consumer key reference"),
-      "vault://commerce/shop/key",
-    );
-    await user.type(
-      screen.getByLabelText("Consumer secret reference"),
-      "vault://commerce/shop/secret",
-    );
-    await user.type(
-      screen.getByLabelText("Webhook secret reference"),
-      "vault://commerce/shop/webhook",
-    );
+    await user.type(screen.getByLabelText("Consumer key reference"), "vault://commerce/shop/key");
+    await user.type(screen.getByLabelText("Consumer secret reference"), "vault://commerce/shop/secret");
+    await user.type(screen.getByLabelText("Webhook secret reference"), "vault://commerce/shop/webhook");
     await user.click(screen.getByRole("button", { name: "Register store" }));
     await waitFor(() =>
       expect(api.registerWooCommerceStore).toHaveBeenCalledWith({
