@@ -29,6 +29,8 @@ function makeClient({ failPing = false, failIndex = false } = {}) {
     ["execution_account_state", makeCollection()],
     ["account_reservations", makeCollection()],
     ["worker_leases", makeCollection()],
+    ["paper_portfolios", makeCollection()],
+    ["paper_portfolio_fills", makeCollection()],
   ]);
   const database = {
     collection: (name) => collections.get(name),
@@ -84,6 +86,8 @@ describe("MongoDB runtime lifecycle", () => {
     expect(fake.collections.get("execution_account_state").createIndex).toHaveBeenCalledOnce();
     expect(fake.collections.get("account_reservations").createIndex).toHaveBeenCalledTimes(3);
     expect(fake.collections.get("worker_leases").createIndex).toHaveBeenCalledTimes(2);
+    expect(fake.collections.get("paper_portfolios").createIndex).toHaveBeenCalledOnce();
+    expect(fake.collections.get("paper_portfolio_fills").createIndex).toHaveBeenCalledTimes(2);
     expect(runtime.executionIdempotency).toBeDefined();
     expect(runtime.researchExperiments).toBeDefined();
     expect(runtime.coreDomainEvents).toBeDefined();
@@ -96,6 +100,7 @@ describe("MongoDB runtime lifecycle", () => {
     expect(runtime.settlements).toBeDefined();
     expect(runtime.accountReservations).toBeDefined();
     expect(runtime.workerLeases).toBeDefined();
+    expect(runtime.paperPortfolios).toBeDefined();
     await runtime.ping();
     await runtime.close();
     expect(fake.client.close).toHaveBeenCalledOnce();
