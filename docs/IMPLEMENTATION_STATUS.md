@@ -2,6 +2,7 @@
 
 This checkpoint reconciles the merged implementation and frontend work with the active portfolio plan. Historical entries below are retained for audit context and must not override this checkpoint.
 
+- **PR #610 merged** as `d600bbfd1b30112bbe44d7892cb459bfa70c076a`: OQ-15 simulation order-state input hardening; exact-head Vite CI, Browser E2E, PostgreSQL control-plane migration tests and CodeQL all passed.
 - **PR #608 merged** as `1e0ecb03d83c406737e1068ac79e96a43a6bfae6`: added `docs/PARALLEL_ENGINEERING_PROGRAMME.md`, defining concurrent tracks for OQ-01–OQ-24, MAC/MAD, Developer Platform, WooCommerce, frontend quality and deployment, with evidence-based acceptance boundaries. The frontend completion register baseline was refreshed to the pre-merge main snapshot `0c2672c6e26493a2be8fcd68fcfe2d1ff4d11318`.
 - **PR #607 merged** as `4e49b292a570c66f6edd8e8934aad94ffece3ff7`: MAC environment inventory now shows Vercel target IDs, sync state and last-synced timestamps without exposing secret references. Vite CI, Browser E2E and CodeQL passed on the exact final PR head. The Vault KV v2 sync worker is implemented but not deployed/configured against a linked ODEI project.
 - **PR #606 merged** as `9c8e89a022c2e226044a124292001ca2994b5b8a`: added a permission-gated Developer Platform & Commerce workspace with API-key lifecycle and WooCommerce store registry/status controls. Product/order synchronization, webhook delivery/retry, reconciliation and live provider certification remain outstanding.
