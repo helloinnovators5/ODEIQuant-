@@ -295,16 +295,11 @@ export function createWooCommerceRestClient(options = {}) {
       if (status !== undefined && !PRODUCT_STATUSES.has(status)) {
         throw new TypeError("WooCommerce product status is invalid.");
       }
-      return request(
-        input,
-        "products",
-        undefined,
-        {
-          page: boundedInteger(page, "page", 1, 10_000),
-          per_page: boundedInteger(perPage, "perPage", 50, 100),
-          status,
-        },
-      );
+      return request(input, "products", undefined, {
+        page: boundedInteger(page, "page", 1, 10_000),
+        per_page: boundedInteger(perPage, "perPage", 50, 100),
+        status,
+      });
     },
     async getProduct(input = {}) {
       const { productId } = readOwnDataRecord(
@@ -323,16 +318,11 @@ export function createWooCommerceRestClient(options = {}) {
       if (status !== undefined && !ORDER_STATUSES.has(status)) {
         throw new TypeError("WooCommerce order status is invalid.");
       }
-      return request(
-        input,
-        "orders",
-        undefined,
-        {
-          page: boundedInteger(page, "page", 1, 10_000),
-          per_page: boundedInteger(perPage, "perPage", 50, 100),
-          status,
-        },
-      );
+      return request(input, "orders", undefined, {
+        page: boundedInteger(page, "page", 1, 10_000),
+        per_page: boundedInteger(perPage, "perPage", 50, 100),
+        status,
+      });
     },
     async getOrder(input = {}) {
       const { orderId } = readOwnDataRecord(
