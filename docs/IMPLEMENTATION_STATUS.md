@@ -1,3 +1,27 @@
+# Latest parallel engineering checkpoint — 29 December 2026 (main 88d03f43)
+
+This checkpoint supersedes earlier dated summaries below; historical entries are retained for audit context.
+
+- **Canonical main at checkpoint:** `88d03f4336dbc34f6e1aa1d4039ea8c01f410226`.
+- **PR #725 merged — OQ-22 bounded webhook dead-letter recovery:** expired processing records that exhausted their attempts are now reaped in batches of at most 100 per inbox claim call. Cleanup remains atomic per record and subsequent worker polls continue draining larger backlogs. Regression coverage verifies a 101-record backlog leaves one record for the next poll. Exact-head validation, Vite build, dependency audit, PostgreSQL migration, MongoDB replica-set integration, Chromium and CodeQL all passed. This is bounded cleanup hardening, not completion of provider dispatch, production supervision or the Telegram/WooCommerce platforms.
+- **PR #723 merged — OQ-20 settlement worker re-entrancy guard:** the worker now installs its active-operation promise before invoking injected reconciliation code; a re-entrant call returns `already_running`. Exact-head validation, Chromium, PostgreSQL migration, TypeScript/JavaScript analysis and CodeQL all passed; post-merge Vite CI, Browser E2E, migration and CodeQL passed. Provider statement matching, production scheduling, multi-process coordination and complete OQ-19/OQ-20 acceptance remain outstanding.
+- **Global OQ acceptance:** the evidence-based register still classifies all 24 OQ modules as In Progress and 0 as Verified Built. These targeted reliability increments do not change module acceptance status.
+- **Open workstreams (16):** #352 WordPress; #350 WooCommerce; #349 Developer Platform; #348 Notice Board; #329 whole-ecosystem audit; #327 Telegram; #318 repository governance; #314 ledger/settlement/treasury; #313 PQC/Solana; #312 market-data/AI provenance; #311 authenticated frontend; #309 execution reservations/reconciliation; #308 MAC/Vercel worker; #307 MongoDB operations; #163 frontend/backend integration; #115 VT Markets production execution.
+- **Production target:** `https://odeiquant.vercel.app`. Authenticated production deployment remains unverified. MAC-to-Vercel environment sync remains partially operational; batch execution and the polling executable are integrated, but production process supervision, actual ODEI project binding, approved production secret resolution, provider drift/deployment health reconciliation and non-production end-to-end evidence remain outstanding. The connected Vercel team previously exposed no ODEI project and no Git-linked projects; an authorized project-link attempt was rejected because the account lacked a GitHub Login Connection. No project or deployment was created and no environment values were changed.
+- **Governance:** branch-protection details remain inaccessible to the connected GitHub integration and the visible ruleset listing was empty; enforcement remains unverified.
+- **Live execution:** real-money order transmission remains gated on provider/entity, jurisdiction, account, security, market-data, persistence, risk, reconciliation, operational and release evidence.
+
+## Next parallel engineering priorities
+
+1. **OQ-15/OQ-18 (#309):** close/reduce-position reservations and account-wide reconciliation for partial fills, rejects, cancels and interrupted transitions; use authoritative broker/account state.
+2. **OQ-19/OQ-20 (#314):** durable settlement scheduling, provider statement matching, ledger reconciliation and exception recovery.
+3. **OQ-05/OQ-06/OQ-09 (#312):** licensed provider access, provenance, revision-aware point-in-time history and reproducible research/forecasting evidence.
+4. **Frontend/auth/MAC (#308/#311/#163):** durable process supervision, actual Vercel project binding, authenticated preview lifecycle and deployment smoke/recovery evidence.
+5. **Platform and advanced lanes (#327/#348/#349/#350/#352/#313/#115):** advance independently with narrow, testable changes and documented external dependencies.
+6. **Operations/governance (#307/#318):** establish replica-set failover/restore/restart evidence and enforceable repository rulesets.
+
+---
+
 # Latest parallel engineering checkpoint — 29 December 2026 (main 72b3df7d)
 
 This checkpoint supersedes earlier dated summaries below; historical entries are retained for audit context.
