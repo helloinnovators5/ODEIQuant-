@@ -81,6 +81,7 @@ export interface DemoDataset {
   id: string;
   scopeId: string;
   synthetic: true;
+  providerKey: string;
   state: "ready" | "hidden" | "disabled" | "seeding" | "resetting" | "removing" | "failed";
   createdAt?: string;
 }
