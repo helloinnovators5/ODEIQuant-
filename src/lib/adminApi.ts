@@ -524,11 +524,16 @@ export const getNoticeDrafts = (limit = 50) => {
 };
 
 /** Read the authenticated workspace Notice Board feed and its durable inbox. */
-export const getNoticeFeed = (limit = 100) => {
+export const getNoticeFeed = (limit = 100, search = "") => {
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > 200) {
     throw new Error("Notice feed limit must be between 1 and 200.");
   }
-  return apiRequest<{ items: NoticeFeedItem[] }>(`/v1/admin/notices?limit=${limit}`);
+  if (typeof search !== "string" || search.length > 120 || search.trim() !== search) {
+    throw new Error("Notice search must be a trimmed string of at most 120 characters.");
+  }
+  const query = new URLSearchParams({ limit: String(limit) });
+  if (search) query.set("q", search);
+  return apiRequest<{ items: NoticeFeedItem[] }>(`/v1/admin/notices?${query.toString()}`);
 };
 
 export const getNoticeNotifications = (limit = 50) => {
