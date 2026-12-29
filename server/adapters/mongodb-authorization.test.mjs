@@ -121,6 +121,19 @@ describe("MongoDB-native RBAC authorizer", () => {
     );
   });
 
+  it("uses the caller transaction session for every RBAC read", async () => {
+    const h = harness();
+    const session = {};
+    await expect(h.authorize({ subject }, "admin:notice:manage", { session })).resolves.toBe(true);
+    expect(h.adminUsers.findOne).toHaveBeenCalledWith(
+      { externalSubject: subject, active: true },
+      { session },
+    );
+    expect(h.roleAssignments.find).toHaveBeenCalledWith({ userId: adminId }, { session });
+    expect(h.rolePermissions.find).toHaveBeenCalledWith({ roleId: { $in: [roleId] } }, { session });
+    expect(h.permissions.find).toHaveBeenCalledWith({ id: { $in: [permissionId] } }, { session });
+  });
+
   it("creates unique indexes for identity, role grants and permission catalog", async () => {
     const h = harness();
     await h.authorize.ensureIndexes();
