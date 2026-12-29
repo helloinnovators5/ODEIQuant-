@@ -75,7 +75,11 @@ function readStored(record, scope) {
   ) {
     throw new Error("Stored market-data scope or digest is invalid.");
   }
-  return Object.freeze({ ...normalized, recordDigest: record.recordDigest, createdAt: new Date(record.createdAt.getTime()) });
+  return Object.freeze({
+    ...normalized,
+    recordDigest: record.recordDigest,
+    createdAt: new Date(record.createdAt.getTime()),
+  });
 }
 
 /**
@@ -104,7 +108,12 @@ export function createMongoMarketDataStore({ collection, now = () => new Date() 
   }
 
   async function appendBars(input = {}) {
-    if (!input || typeof input !== "object" || Array.isArray(input) || Object.getPrototypeOf(input) !== Object.prototype) {
+    if (
+      !input ||
+      typeof input !== "object" ||
+      Array.isArray(input) ||
+      Object.getPrototypeOf(input) !== Object.prototype
+    ) {
       throw new TypeError("Market-data append request must be a plain data record.");
     }
     const keys = Reflect.ownKeys(input);
@@ -172,18 +181,24 @@ export function createMongoMarketDataStore({ collection, now = () => new Date() 
     if (from !== undefined || to !== undefined) {
       query.timestamp = {};
       if (from !== undefined) {
-        if (typeof from !== "string" || Number.isNaN(Date.parse(from))) throw new TypeError("from must be a valid timestamp.");
+        if (typeof from !== "string" || Number.isNaN(Date.parse(from)))
+          throw new TypeError("from must be a valid timestamp.");
         query.timestamp.$gte = new Date(from).toISOString();
       }
       if (to !== undefined) {
-        if (typeof to !== "string" || Number.isNaN(Date.parse(to))) throw new TypeError("to must be a valid timestamp.");
+        if (typeof to !== "string" || Number.isNaN(Date.parse(to)))
+          throw new TypeError("to must be a valid timestamp.");
         query.timestamp.$lte = new Date(to).toISOString();
       }
       if (query.timestamp.$gte && query.timestamp.$lte && query.timestamp.$gte > query.timestamp.$lte) {
         throw new RangeError("from must not be later than to.");
       }
     }
-    const rows = await collection.find(query).sort({ timestamp: 1 }).limit(limit + 1).toArray();
+    const rows = await collection
+      .find(query)
+      .sort({ timestamp: 1 })
+      .limit(limit + 1)
+      .toArray();
     if (!Array.isArray(rows) || rows.length > limit) {
       throw new RangeError("Market-data series exceeds the requested result limit.");
     }
