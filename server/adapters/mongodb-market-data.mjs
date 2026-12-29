@@ -63,18 +63,7 @@ function readDenseBars(value) {
 }
 
 function digest(bar) {
-  const identity = {
-    providerId: bar.providerId,
-    instrumentId: bar.instrumentId,
-    interval: bar.interval,
-    timestamp: bar.timestamp,
-    open: bar.open,
-    high: bar.high,
-    low: bar.low,
-    close: bar.close,
-    volume: bar.volume,
-  };
-  return createHash("sha256").update(JSON.stringify(identity)).digest("hex");
+  return createHash("sha256").update(JSON.stringify(bar)).digest("hex");
 }
 
 function readStored(record, scope) {
