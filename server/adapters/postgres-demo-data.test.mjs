@@ -201,6 +201,103 @@ describe("PostgreSQL synthetic demo-data lifecycle operations", () => {
     expect(mock.wasReleased()).toBe(true);
   });
 
+  it("runs seed and reset providers in the same transaction before publishing the ready state", async () => {
+    const mock = operationPool({
+      datasetRows: [
+        {
+          id: datasetId,
+          scope_id: "integration-test",
+          synthetic: true,
+          state: "disabled",
+          provider_key: "test-fixtures",
+        },
+      ],
+    });
+    const seed = vi.fn(async () => {});
+    const reset = vi.fn(async () => {});
+    const registry = createPostgresDemoDataRegistry(mock.pool, {
+      fixtureProviders: { "test-fixtures": { seed, reset } },
+    });
+    await registry.requestOperation({ ...operationInput, action: "seed" });
+    expect(seed).toHaveBeenCalledWith(
+      expect.any(Object),
+      expect.objectContaining({ datasetId, scopeId: "integration-test", action: "seed" }),
+    );
+    expect(mock.calls.find((call) => call.sql.includes("UPDATE demo_data.datasets")).values).toEqual([
+      datasetId,
+      "ready",
+      false,
+    ]);
+
+    const resetMock = operationPool({
+      datasetRows: [
+        {
+          id: datasetId,
+          scope_id: "integration-test",
+          synthetic: true,
+          state: "ready",
+          provider_key: "test-fixtures",
+        },
+      ],
+    });
+    const resetRegistry = createPostgresDemoDataRegistry(resetMock.pool, {
+      fixtureProviders: { "test-fixtures": { reset } },
+    });
+    await resetRegistry.requestOperation({ ...operationInput, action: "reset" });
+    expect(reset).toHaveBeenCalledWith(
+      expect.any(Object),
+      expect.objectContaining({ datasetId, scopeId: "integration-test", action: "reset" }),
+    );
+  });
+
+  it("rolls back metadata when a trusted fixture provider fails", async () => {
+    const mock = operationPool({
+      datasetRows: [
+        {
+          id: datasetId,
+          scope_id: "integration-test",
+          synthetic: true,
+          state: "ready",
+          provider_key: "test-fixtures",
+        },
+      ],
+    });
+    const reset = vi.fn(async () => {
+      throw new Error("private fixture failure");
+    });
+    const registry = createPostgresDemoDataRegistry(mock.pool, {
+      fixtureProviders: { "test-fixtures": { reset } },
+    });
+    await expect(registry.requestOperation({ ...operationInput, action: "reset" })).rejects.toMatchObject({
+      status: 503,
+      code: "FIXTURE_OPERATION_FAILED",
+    });
+    expect(mock.calls.some((call) => call.sql.includes("UPDATE demo_data.datasets"))).toBe(false);
+    expect(mock.calls.at(-1).sql).toBe("ROLLBACK");
+  });
+
+  it("rejects malformed or accessor-backed fixture provider registries", () => {
+    expect(() =>
+      createPostgresDemoDataRegistry({ query: vi.fn() }, { fixtureProviders: { "Bad Key": { remove: vi.fn() } } }),
+    ).toThrow(/fixtureProviders/);
+    let getterCalled = false;
+    const unsafe = {};
+    Object.defineProperty(unsafe, "remove", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return vi.fn();
+      },
+    });
+    expect(() =>
+      createPostgresDemoDataRegistry(
+        { query: vi.fn() },
+        { fixtureProviders: { "test-fixtures": unsafe } },
+      ),
+    ).toThrow(/own data properties/);
+    expect(getterCalled).toBe(false);
+  });
+
   it("replays the same operation without applying or auditing it twice", async () => {
     const mock = operationPool({
       replayRows: [
