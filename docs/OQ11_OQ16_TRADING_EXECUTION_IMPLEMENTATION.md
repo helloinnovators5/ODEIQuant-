@@ -108,13 +108,20 @@ This hardening reduces the risk of untrusted JavaScript objects executing code d
 
 ## OQ-15/OQ-16 parallel continuation — 28 December 2026
 
-- **OQ-15 PR #601 (open)** adds MongoDB replica-set integration coverage for concurrent duplicate fill submissions, idempotent replay, cumulative partial-fill completion, optimistic-version conflicts and tenant isolation. It extends verification of the existing simulation-only durable order aggregate; it does not add atomic portfolio projection, ledger posting, broker reconciliation or live order execution. The replica-set test is conditional on `MONGODB_REPLICA_SET_TEST_URI`; a skipped integration test is not evidence of real replica-set verification.
-- **OQ-16 PR #600 (merged)** hardens provider-neutral gateway contract and live-gate inputs against accessor execution and hostile proxies. This improves input validation but is not a concrete provider integration or proof of live readiness.
-- The current `main` commit `e53a0ffe95b211bd1c3f3eba3d5efe41c7c37025` passed Vite CI, Browser E2E, PostgreSQL control-plane migration tests and CodeQL. PR #601 must still pass its own exact-head required checks before merge.
+- **OQ-15 PR #601 is merged** as `0643b6b3e4ef48711139f89d4c8391760b334353`. It adds MongoDB replica-set integration coverage for concurrent duplicate fill submissions, idempotent replay, cumulative partial-fill completion, optimistic-version conflicts and tenant isolation. The test is conditional on `MONGODB_REPLICA_SET_TEST_URI`; verify the test actually ran before claiming replica-set coverage.
+- **OQ-16 PR #600 is merged** as `e53a0ffe95b211bd1c3f3eba3d5efe41c7c37025`, hardening provider-neutral gateway contract and live-gate inputs against accessor execution and hostile proxies. It is not a concrete provider integration or proof of live readiness.
+- **OQ-12 PR #604 is merged** as `86787494cad6b1974466ec7660c57bce283ebcce`, adding plain own-data-record validation and rejecting accessors, inherited properties, symbols, unsupported fields and sparse/extended venue-leg arrays. It remains a deterministic simulation-only basis detector.
+- **OQ-13 PRs #597/#598 are merged**: five-year/two-fold walk-forward review gating and durable experiment recording with computed fingerprints and provenance requirements. These do not independently prove causal signal lineage or profitable live trading.
 
 
 ## OQ-12 untrusted input boundary hardening — 29 December 2026
 
 The arbitrage detector now validates the top-level options record and each venue leg as plain own-data records before reading fields. Accessors, inherited properties, symbols, unsupported option/leg fields, sparse or extended leg arrays and oversized leg batches are rejected. This prevents provider-supplied getters from executing during validation and keeps the accepted input shape explicit. New regression tests cover getter non-execution and malformed record/array structures.
 
-This remains a deterministic simulation-only basis detector. It does not provide synchronized licensed venue feeds, executable order-book depth, market-impact modelling, fee-tier discovery, atomic multi-venue execution, or settlement/reconciliation. The code change is pending exact-head CI and must not be described as production arbitrage execution.
+This remains a deterministic simulation-only basis detector. It does not provide synchronized licensed venue feeds, executable order-book depth, market-impact modelling, fee-tier discovery, atomic multi-venue execution, or settlement/reconciliation. PR #604 is merged and its exact-head CI passed; that does not make production arbitrage execution operational.
+
+
+## Reconciled parallel checkpoint — 29 December 2026
+
+PR #608 merged the cross-portfolio parallel engineering programme. OQ-11–OQ-16 remain partially operational: durable simulation-order persistence and concurrency coverage exist, but atomic portfolio/ledger projection, concrete broker adapters, provider reconciliation, live certification and end-to-end execution acceptance remain outstanding. PR #601 is merged; its replica-set case remains conditional on `MONGODB_REPLICA_SET_TEST_URI`. The current OQ-12 input hardening in PR #604 is merged and simulation-only. No production broker or exchange connectivity is claimed.
+
