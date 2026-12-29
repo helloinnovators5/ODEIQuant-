@@ -200,6 +200,36 @@ describe("PostgreSQL Notice Board persistence", () => {
     expect(feed.map((notice) => notice.id)).toEqual([noticeId]);
   });
 
+  it("searches visible notices by title, body, summary or category using a bound query", async () => {
+    const visible = noticeRow({ title: "Planned maintenance" });
+    const mock = mockPool({ selectedNotice: visible });
+    mock.pool.query = async (sql, values) => {
+      mock.calls.push({ sql, values });
+      return { rows: [visible] };
+    };
+    const store = createPostgresNoticeBoardStore(mock.pool);
+    const feed = await store.getFeed({
+      tenantId,
+      workspaceId,
+      userId,
+      roles: ["viewer"],
+      now: createdAt,
+      search: "maintenance",
+    });
+    expect(feed.map((notice) => notice.id)).toEqual([noticeId]);
+    const query = mock.calls.find((call) => call.sql.includes("POSITION(LOWER($4)"));
+    expect(query.values).toEqual([tenantId, workspaceId, createdAt, "maintenance", 100]);
+  });
+
+  it("rejects untrimmed or oversized Notice Board searches before querying", async () => {
+    for (const search of [" maintenance", "x".repeat(121)]) {
+      const mock = mockPool();
+      const store = createPostgresNoticeBoardStore(mock.pool);
+      await expect(store.getFeed({ tenantId, workspaceId, userId, search })).rejects.toThrow(/search/);
+      expect(mock.calls).toHaveLength(0);
+    }
+  });
+
   it("rejects sparse, accessor-backed and malformed viewer roles before querying", async () => {
     const sparse = [];
     sparse.length = 1;
