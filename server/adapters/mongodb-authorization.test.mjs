@@ -47,7 +47,7 @@ describe("MongoDB-native RBAC authorizer", () => {
     const h = harness();
     await expect(h.authorize({ subject }, "admin:notice:manage")).resolves.toBe(true);
     await expect(h.authorize.listPermissions({ subject })).resolves.toEqual(["admin:notice:manage"]);
-    expect(h.adminUsers.findOne).toHaveBeenCalledWith({ externalSubject: subject, active: true });
+    expect(h.adminUsers.findOne).toHaveBeenCalledWith({ externalSubject: subject, active: true }, undefined);
   });
 
   it("denies inactive administrators and unknown permissions", async () => {
@@ -119,6 +119,19 @@ describe("MongoDB-native RBAC authorizer", () => {
     await expect(wrongRole.authorize({ subject }, "admin:notice:manage")).rejects.toThrow(
       /Administrative permission lookup failed/,
     );
+  });
+
+  it("uses the caller transaction session for every RBAC read", async () => {
+    const h = harness();
+    const session = {};
+    await expect(h.authorize({ subject }, "admin:notice:manage", { session })).resolves.toBe(true);
+    expect(h.adminUsers.findOne).toHaveBeenCalledWith(
+      { externalSubject: subject, active: true },
+      { session },
+    );
+    expect(h.roleAssignments.find).toHaveBeenCalledWith({ userId: adminId }, { session });
+    expect(h.rolePermissions.find).toHaveBeenCalledWith({ roleId: { $in: [roleId] } }, { session });
+    expect(h.permissions.find).toHaveBeenCalledWith({ id: { $in: [permissionId] } }, { session });
   });
 
   it("creates unique indexes for identity, role grants and permission catalog", async () => {

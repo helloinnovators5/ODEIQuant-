@@ -79,14 +79,24 @@ export function createMongoTenantWorkspaceResolver({ adminUsers, memberships, te
     ]);
   }
 
-  const resolveTenantWorkspace = async function resolveTenantWorkspace(principal, workspaceId) {
+  const resolveTenantWorkspace = async function resolveTenantWorkspace(
+    principal,
+    workspaceId,
+    { session } = {},
+  ) {
     const subject = validSubject(principal);
     if (!subject || !validUuid(workspaceId)) return null;
     try {
-      const admin = await adminUsers.findOne({ externalSubject: subject, active: true });
+      const admin = await adminUsers.findOne(
+        { externalSubject: subject, active: true },
+        session ? { session } : undefined,
+      );
       if (!isPlainOwnDataRecord(admin) || !validUuid(admin.id)) return null;
       const membershipRows = await memberships
-        .find({ adminUserId: admin.id, workspaceId: workspaceId.toLowerCase(), state: "active" })
+        .find(
+          { adminUserId: admin.id, workspaceId: workspaceId.toLowerCase(), state: "active" },
+          session ? { session } : undefined,
+        )
         .limit(2)
         .toArray();
       if (!Array.isArray(membershipRows) || membershipRows.length !== 1) return null;
@@ -102,13 +112,19 @@ export function createMongoTenantWorkspaceResolver({ adminUsers, memberships, te
       ) {
         return null;
       }
-      const tenant = await tenants.findOne({ id: membership.tenantId, state: "active" });
+      const tenant = await tenants.findOne(
+        { id: membership.tenantId, state: "active" },
+        session ? { session } : undefined,
+      );
       if (!isPlainOwnDataRecord(tenant) || !validUuid(tenant.id)) return null;
-      const workspace = await workspaces.findOne({
-        id: membership.workspaceId,
-        tenantId: tenant.id,
-        state: "active",
-      });
+      const workspace = await workspaces.findOne(
+        {
+          id: membership.workspaceId,
+          tenantId: tenant.id,
+          state: "active",
+        },
+        session ? { session } : undefined,
+      );
       if (
         !isPlainOwnDataRecord(workspace) ||
         workspace.tenantId !== tenant.id ||
