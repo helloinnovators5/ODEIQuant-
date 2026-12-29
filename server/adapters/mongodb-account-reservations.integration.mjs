@@ -445,7 +445,7 @@ test("replica-set paper execution recovers a durable order fill before portfolio
     ...input,
     paperPortfolioStore,
   });
-  assert.equal(recovered.outcome, "idempotent_replay");
+  assert.equal(recovered.outcome, "paper_reconciled");
   assert.equal(recovered.order.status, "filled");
   assert.equal(recovered.portfolio.fillCount, 1);
   assert.equal(recovered.portfolio.cashMinor, 99_748);
@@ -457,7 +457,7 @@ test("replica-set paper execution recovers a durable order fill before portfolio
     ...input,
     paperPortfolioStore,
   });
-  assert.equal(replay.outcome, "idempotent_replay");
+  assert.equal(replay.outcome, "paper_reconciled");
   assert.equal(replay.portfolio.fillCount, 1);
   assert.equal(await database.collection("paper_portfolio_fills").countDocuments(scope), 1);
   assert.equal(
