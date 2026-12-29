@@ -236,6 +236,45 @@ describe("PostgreSQL WooCommerce store registry", () => {
     );
   });
 
+  it("resolves exactly one active webhook store by canonical URL and fails closed on ambiguity", async () => {
+    const mock = mockPool();
+    const registry = createPostgresWooCommerceStoreRegistry(mock.pool, {
+      allowedHosts: ["shop.example.com"],
+    });
+    const resolved = await registry.resolveActiveStoreForWebhook({
+      storeUrl: "https://shop.example.com/wp/",
+    });
+    expect(resolved).toMatchObject({
+      id: storeId,
+      tenantId,
+      workspaceId,
+      status: "active",
+      webhookSecretReference: "vault://odei/shop/webhook-secret",
+    });
+    expect(mock.calls.at(-1).values).toEqual(["https://shop.example.com/wp"]);
+    expect(mock.calls.at(-1).sql).toContain("status = 'active'");
+    expect(mock.calls.at(-1).sql).toContain("LIMIT 2");
+
+    const ambiguous = mockPool({ rows: [storeRow(), storeRow({ id: "00000000-0000-4000-8000-000000000099", tenant_id: "tenant-other", workspace_id: "workspace-other" })] });
+    const ambiguousRegistry = createPostgresWooCommerceStoreRegistry(ambiguous.pool, {
+      allowedHosts: ["shop.example.com"],
+    });
+    await expect(
+      ambiguousRegistry.resolveActiveStoreForWebhook({ storeUrl: "https://shop.example.com/wp" }),
+    ).resolves.toBeNull();
+  });
+
+  it("rejects unapproved webhook source hosts before database lookup", async () => {
+    const mock = mockPool();
+    const registry = createPostgresWooCommerceStoreRegistry(mock.pool, {
+      allowedHosts: ["shop.example.com"],
+    });
+    await expect(
+      registry.resolveActiveStoreForWebhook({ storeUrl: "https://attacker.example/wp" }),
+    ).rejects.toThrow(/HTTPS/);
+    expect(mock.calls).toHaveLength(0);
+  });
+
   it("filters store listing by exact tenant and workspace with a bounded limit", async () => {
     const mock = mockPool();
     const registry = createPostgresWooCommerceStoreRegistry(mock.pool, {
