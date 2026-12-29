@@ -94,6 +94,10 @@ export function DemoDataControls({ rows, canManage, canRemove, onChanged }: Demo
   }
 
   async function runFixtureAction(action: "seed" | "reset", row: DemoDataset) {
+    if (!row.supportedActions.includes(action)) {
+      setError(`The registered fixture provider does not support ${action} for this dataset.`);
+      return;
+    }
     if (reason.trim().length < 10) {
       setError("Enter a change reason of at least 10 characters.");
       return;
@@ -112,7 +116,13 @@ export function DemoDataControls({ rows, canManage, canRemove, onChanged }: Demo
         newIdempotencyKey(),
       );
       setNotice(`Dataset ${action} request accepted. Operation ${result.operationId} state: ${result.state}.`);
-      await onChanged();
+      try {
+        await onChanged();
+      } catch {
+        setNotice(
+          `Dataset ${action} request accepted. Operation ${result.operationId} state: ${result.state}. The inventory refresh failed; refresh the page before retrying.`,
+        );
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : `Dataset ${action} failed.`);
     } finally {
@@ -121,6 +131,10 @@ export function DemoDataControls({ rows, canManage, canRemove, onChanged }: Demo
   }
 
   async function removeDataset(row: DemoDataset) {
+    if (!row.supportedActions.includes("remove")) {
+      setError("A trusted cleanup provider is required before this dataset can be removed.");
+      return;
+    }
     if (reason.trim().length < 10) {
       setError("Enter a change reason of at least 10 characters.");
       return;
