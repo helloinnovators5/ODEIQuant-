@@ -83,7 +83,7 @@ function mockPool({
           ],
         };
       }
-      if (sql.includes("COUNT(DISTINCT membership.admin_user_id)::text AS audience_count")) {
+      if (sql.includes("COUNT(DISTINCT recipient_user_id)::text AS audience_count")) {
         return { rows: [{ audience_count: String(audienceCount) }] };
       }
       if (sql.includes("FROM control_plane.notices")) return { rows: selectedNotice ? [selectedNotice] : [] };
@@ -473,7 +473,7 @@ describe("PostgreSQL Notice Board persistence", () => {
       acknowledgedCount: 3,
       audienceCount: 5,
       acknowledgementCoveragePercent: 60,
-      audienceCountBasis: "current_active_membership",
+      audienceCountBasis: "publication_snapshot",
       firstAcknowledgedAt: createdAt.toISOString(),
       lastAcknowledgedAt: new Date(createdAt.getTime() + 60_000).toISOString(),
     });
@@ -481,17 +481,17 @@ describe("PostgreSQL Notice Board persistence", () => {
     expect(aggregate.values).toEqual([noticeId, tenantId, workspaceId]);
     expect(aggregate.sql).toContain("notice_id = $1 AND tenant_id = $2 AND workspace_id = $3");
     const audienceQuery = mock.calls.find((call) =>
-      call.sql.includes("COUNT(DISTINCT membership.admin_user_id)::text AS audience_count"),
+      call.sql.includes("COUNT(DISTINCT recipient_user_id)::text AS audience_count"),
     );
-    expect(audienceQuery.values).toEqual([tenantId, workspaceId, "all", []]);
-    expect(audienceQuery.sql).toContain("membership.state = 'active'");
-    expect(audienceQuery.sql).toContain("member.active = TRUE");
+    expect(audienceQuery.values).toEqual([noticeId, tenantId, workspaceId]);
+    expect(audienceQuery.sql).toContain("FROM control_plane.notice_user_notifications");
+    expect(audienceQuery.sql).toContain("notice_id = $1 AND tenant_id = $2 AND workspace_id = $3");
     expect(mock.calls.some((call) => call.sql.includes("FROM control_plane.admin_users"))).toBe(true);
     expect(mock.calls.at(-1).sql).toBe("COMMIT");
     expect(mock.wasReleased()).toBe(true);
   });
 
-  it("returns no coverage percentage when the current audience denominator is zero or smaller than historical receipts", async () => {
+  it("returns no coverage percentage when the publication snapshot is empty or smaller than historical receipts", async () => {
     for (const audienceCount of [0, 2]) {
       const mock = mockPool({ audienceCount });
       const store = createPostgresNoticeBoardStore(mock.pool);
