@@ -172,7 +172,7 @@ const operationInput = {
   datasetId,
   changeReason: "Hide the integration test dataset after review.",
   idempotencyKey: "demo-data-operation-00000001",
-  requestId: "req-demo-data-001",
+  requestId: "00000000-0000-4000-8000-000000000075",
 };
 
 describe("PostgreSQL synthetic demo-data lifecycle operations", () => {
