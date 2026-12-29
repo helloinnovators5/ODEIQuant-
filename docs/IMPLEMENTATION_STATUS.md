@@ -1,5 +1,6 @@
 # Latest parallel engineering checkpoint — 29 December 2026
 
+- **OQ-14 durable paper portfolio state opened in PR #623**: adds tenant/workspace-scoped MongoDB portfolio records and immutable fill-idempotency records, transactional fill application, optimistic version checks, replay/conflict handling and runtime exposure. The existing execution workflow is not yet wired to this store; end-to-end order/portfolio crash recovery remains outstanding.
 This checkpoint reconciles the latest merged implementation and active parallel workstreams. Historical entries below are retained for audit context and do not override this checkpoint.
 
 - **WooCommerce REST read client opened in PR #620**: adds tenant/workspace-scoped, active-store-only, explicit-host-allowlisted read access to products and orders; resolves credentials from opaque server-side references per request; enforces HTTPS, redirect rejection, bounded pagination, request timeout and streaming response-size limits. It is read-only and does not claim synchronization or reconciliation.
