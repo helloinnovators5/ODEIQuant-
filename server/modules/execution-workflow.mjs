@@ -47,6 +47,8 @@ export async function executePaperWorkflow({
   idempotencyKey,
   riskPolicy,
   portfolio,
+  portfolioId,
+  paperPortfolioStore,
   idempotencyStore,
   emergencyStopStore,
   orderStore,
@@ -55,8 +57,24 @@ export async function executePaperWorkflow({
   nowMs = Date.now(),
 } = {}) {
   requireObject(riskPolicy, "A complete OQ-18 risk policy");
-  requireObject(portfolio, "An OQ-14 virtual portfolio");
   requireAdapter(idempotencyStore, "reserve", "The idempotency store");
+  let effectivePortfolio = portfolio;
+  let durablePortfolioVersion = null;
+  if (paperPortfolioStore !== undefined) {
+    requireAdapter(paperPortfolioStore, "get", "The durable paper portfolio store");
+    requireAdapter(paperPortfolioStore, "applyFill", "The durable paper portfolio store");
+    if (typeof portfolioId !== "string" || portfolioId.length < 1 || portfolioId.length > 64) {
+      throw new TypeError("A bounded portfolioId is required with the durable paper portfolio store.");
+    }
+    const storedPortfolio = await paperPortfolioStore.get({ tenantId, workspaceId, portfolioId });
+    if (!storedPortfolio || !Number.isSafeInteger(storedPortfolio.version) || !storedPortfolio.portfolio) {
+      throw new Error("The durable paper portfolio is missing or invalid; execution is blocked.");
+    }
+    effectivePortfolio = storedPortfolio.portfolio;
+    durablePortfolioVersion = storedPortfolio.version;
+  } else {
+    requireObject(effectivePortfolio, "An OQ-14 virtual portfolio");
+  }
   if (
     typeof accountId !== "string" ||
     accountId.length < 1 ||
@@ -328,9 +346,96 @@ export async function executePaperWorkflow({
         reasons: Object.freeze(["durable_order_missing"]),
       });
     }
-    // An in-flight durable order needs reconciliation before another attempt.
-    // A filled order also needs its portfolio projection reconciled because the
-    // virtual portfolio is not persisted by this workflow's order store.
+    // When the durable paper portfolio is configured, recover the cross-store
+    // fill boundary idempotently. The portfolio fill ID and OMS event ID are
+    // derived from the order UUID/version, so a crash between the two commits
+    // cannot apply the same virtual fill twice.
+    if (
+      paperPortfolioStore &&
+      orderStore &&
+      existingOrder &&
+      ["submitted", "filled"].includes(existingOrder.status)
+    ) {
+      const currentPortfolio = await paperPortfolioStore.get({ tenantId, workspaceId, portfolioId });
+      if (!currentPortfolio || !Number.isSafeInteger(currentPortfolio.version)) {
+        return Object.freeze({
+          outcome: "recovery_required",
+          intent: intentResult.intent,
+          risk: initialRisk,
+          order: existingOrder,
+          portfolio: effectivePortfolio,
+          fill: null,
+          liveExecutionAllowed: false,
+          recoveryReason: "durable_portfolio_missing_during_fill_recovery",
+          reasons: Object.freeze(["reconciliation_required"]),
+        });
+      }
+      let recoveredPortfolio;
+      try {
+        recoveredPortfolio = await paperPortfolioStore.applyFill({
+          tenantId,
+          workspaceId,
+          portfolioId,
+          fillId: orderId,
+          expectedVersion: currentPortfolio.version,
+          fill: { instrument, side, quantity, priceMinor: limitPriceMinor, feeMinor },
+        });
+      } catch {
+        recoveredPortfolio = null;
+      }
+      if (!recoveredPortfolio || !["applied", "replay"].includes(recoveredPortfolio.status)) {
+        return Object.freeze({
+          outcome: "recovery_required",
+          intent: intentResult.intent,
+          risk: initialRisk,
+          order: existingOrder,
+          portfolio: effectivePortfolio,
+          fill: null,
+          liveExecutionAllowed: false,
+          recoveryReason: "durable_portfolio_fill_recovery_failed",
+          reasons: Object.freeze(["reconciliation_required"]),
+        });
+      }
+      const filledVersion = existingOrder.status === "filled" ? existingOrder.version : existingOrder.version + 1;
+      const expectedVersion = existingOrder.status === "filled" ? existingOrder.version - 1 : existingOrder.version;
+      const recoveredOrder = await orderStore.recordFill({
+        tenantId,
+        workspaceId,
+        orderId: existingOrder.orderId,
+        expectedVersion,
+        eventId: transitionEventId(existingOrder.orderId, filledVersion),
+        fill: { quantity, priceMinor: limitPriceMinor, feeMinor },
+      });
+      if (
+        !recoveredOrder ||
+        !["recorded", "replay"].includes(recoveredOrder.status) ||
+        recoveredOrder.order?.status !== "filled"
+      ) {
+        return Object.freeze({
+          outcome: "recovery_required",
+          intent: intentResult.intent,
+          risk: initialRisk,
+          order: recoveredOrder?.order ?? existingOrder,
+          portfolio: recoveredPortfolio.portfolio,
+          fill: null,
+          liveExecutionAllowed: false,
+          recoveryReason: "durable_order_fill_recovery_failed",
+          reasons: Object.freeze(["reconciliation_required"]),
+        });
+      }
+      return Object.freeze({
+        outcome: "idempotent_replay",
+        intent: intentResult.intent,
+        risk: initialRisk,
+        order: recoveredOrder.order,
+        portfolio: recoveredPortfolio.portfolio,
+        fill: null,
+        liveExecutionAllowed: false,
+        reasons: Object.freeze([]),
+      });
+    }
+    // Without a durable portfolio projection, an in-flight or filled order
+    // remains a manual recovery case rather than being reported as complete.
     if (
       orderStore &&
       existingOrder &&
@@ -342,7 +447,7 @@ export async function executePaperWorkflow({
         intent: intentResult.intent,
         risk: initialRisk,
         order: existingOrder,
-        portfolio,
+        portfolio: effectivePortfolio,
         fill: null,
         liveExecutionAllowed: false,
         recoveryReason:
@@ -394,17 +499,40 @@ export async function executePaperWorkflow({
     });
   }
 
-  const fillResult = applyFill({
-    portfolio,
-    fill: {
-      instrument,
-      side,
-      quantity,
-      priceMinor: limitPriceMinor,
-      feeMinor,
-    },
-  });
-  if (fillResult.rejected) {
+  let fillResult;
+  if (paperPortfolioStore) {
+    try {
+      fillResult = await paperPortfolioStore.applyFill({
+        tenantId,
+        workspaceId,
+        portfolioId,
+        fillId: orderId,
+        expectedVersion: durablePortfolioVersion,
+        fill: { instrument, side, quantity, priceMinor: limitPriceMinor, feeMinor },
+      });
+    } catch {
+      fillResult = null;
+    }
+    if (!fillResult || !["applied", "replay", "rejected"].includes(fillResult.status)) {
+      return Object.freeze({
+        outcome: "recovery_required",
+        intent: intentResult.intent,
+        risk: fillRisk,
+        order: submitted,
+        portfolio: effectivePortfolio,
+        fill: null,
+        liveExecutionAllowed: false,
+        recoveryReason: "durable_portfolio_fill_failed",
+        reasons: Object.freeze(["durable_portfolio_fill_failed"]),
+      });
+    }
+  } else {
+    fillResult = applyFill({
+      portfolio: effectivePortfolio,
+      fill: { instrument, side, quantity, priceMinor: limitPriceMinor, feeMinor },
+    });
+  }
+  if (fillResult.rejected || fillResult.status === "rejected") {
     await releaseAccountReservation();
     const rejected = await advanceOrder({ order: submitted, nextStatus: "rejected" });
     return Object.freeze({
