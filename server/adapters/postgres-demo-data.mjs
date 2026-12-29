@@ -390,6 +390,8 @@ export function createPostgresDemoDataRegistry(pool, options = {}) {
             typeof row.scope_id !== "string" ||
             row.scope_id.length < 1 ||
             row.scope_id.length > 200 ||
+            typeof row.provider_key !== "string" ||
+            !/^[a-z][a-z0-9._-]{1,63}$/.test(row.provider_key) ||
             row.synthetic !== true ||
             !DATASET_STATES.has(row.state) ||
             !row.created_at ||
@@ -402,6 +404,7 @@ export function createPostgresDemoDataRegistry(pool, options = {}) {
             id: row.id,
             scopeId: row.scope_id,
             synthetic: true,
+            providerKey: row.provider_key,
             state: row.state,
             createdAt: new Date(row.created_at).toISOString(),
           };
