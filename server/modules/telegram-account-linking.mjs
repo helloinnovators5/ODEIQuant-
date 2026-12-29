@@ -35,10 +35,16 @@ function requiredUuid(value, label) {
 
 function validNow(clock) {
   const value = clock();
-  if (!(value instanceof Date) || !Number.isFinite(value.getTime())) {
+  let nowMs;
+  try {
+    nowMs = Date.prototype.getTime.call(value);
+  } catch {
+    nowMs = Number.NaN;
+  }
+  if (!Number.isFinite(nowMs)) {
     throw new TypeError("clock must return a valid Date.");
   }
-  return value.getTime();
+  return nowMs;
 }
 
 function digestToken(token) {
