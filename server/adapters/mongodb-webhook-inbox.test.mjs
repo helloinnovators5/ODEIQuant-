@@ -251,7 +251,9 @@ describe("MongoDB durable webhook inbox", () => {
     }
     const inbox = createMongoWebhookInbox({ collection: db, maxAttempts: 1, leaseMs: 1_000 });
 
-    await expect(inbox.claim({ workerId: "worker-b", leaseId: "lease-b", nowMs: 10_000 })).resolves.toBeNull();
+    await expect(
+      inbox.claim({ workerId: "worker-b", leaseId: "lease-b", nowMs: 10_000 }),
+    ).resolves.toBeNull();
 
     const records = [...db.records.values()];
     expect(records.filter((record) => record.status === "dead_letter")).toHaveLength(100);
