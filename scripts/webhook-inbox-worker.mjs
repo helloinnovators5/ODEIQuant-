@@ -10,7 +10,9 @@ const providerModuleUrl = pathToFileURL(resolve(process.cwd(), config.providerMo
 const loaded = await import(providerModuleUrl);
 const webhookProviders = loaded.webhookProviders ?? loaded.default;
 if (!Array.isArray(webhookProviders) || webhookProviders.length === 0) {
-  throw new TypeError("The configured webhook provider module must export a non-empty webhookProviders array.");
+  throw new TypeError(
+    "The configured webhook provider module must export a non-empty webhookProviders array.",
+  );
 }
 
 const runtime = createServerRuntime({ MongoClientClass: MongoClient, webhookProviders });
@@ -66,7 +68,9 @@ try {
         process.stdout.write(`Durable webhook worker outcome: ${result.status}.\n`);
       }
     } catch {
-      process.stderr.write("Durable webhook processing failed; the event remains subject to inbox retry and lease rules.\n");
+      process.stderr.write(
+        "Durable webhook processing failed; the event remains subject to inbox retry and lease rules.\n",
+      );
     } finally {
       active = false;
     }
