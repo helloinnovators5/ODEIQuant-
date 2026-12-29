@@ -128,7 +128,7 @@ function readStored(record, scope) {
   const value = readOwnDataRecord(
     record,
     "Stored paper portfolio document",
-    new Set(["tenantId", "workspaceId", "portfolioId", "version", "portfolio", "createdAt", "updatedAt"]),
+    new Set(["tenantId", "workspaceId", "portfolioId", "version", "portfolio", "createdAt", "updatedAt", "_id"]),
   );
   if (
     value.tenantId !== scope.tenantId ||
@@ -226,7 +226,11 @@ export function createMongoPaperPortfolioStore({ client, portfoliosCollection, f
       "Paper portfolio creation",
       new Set(["tenantId", "workspaceId", "portfolioId", "startingCashMinor"]),
     );
-    const scope = scopeInput(value);
+    const scope = scopeInput({
+      tenantId: value.tenantId,
+      workspaceId: value.workspaceId,
+      portfolioId: value.portfolioId,
+    });
     const startingCashMinor = integer(value.startingCashMinor, "startingCashMinor", { minimum: 0 });
     const portfolio = createVirtualPortfolio({ portfolioId: scope.portfolioId, startingCashMinor });
     const createdAt = now();
