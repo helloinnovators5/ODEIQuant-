@@ -14,6 +14,7 @@ const rows = [
     scopeId: "integration-test",
     synthetic: true as const,
     providerKey: "test-fixtures",
+    supportedActions: ["seed", "reset", "remove"],
     state: "ready" as const,
     createdAt: "2026-12-12T00:00:00.000Z",
   },
@@ -22,6 +23,7 @@ const rows = [
     scopeId: "backtest-fixtures",
     synthetic: true as const,
     providerKey: "test-fixtures",
+    supportedActions: ["seed", "reset", "remove"],
     state: "hidden" as const,
     createdAt: "2026-12-11T00:00:00.000Z",
   },
@@ -124,6 +126,31 @@ describe("DemoDataControls", () => {
     expect(screen.getByText("Cleanup provider not configured")).toBeInTheDocument();
   });
 
+
+  it("exposes seed and reset only when the registered fixture provider supports them", async () => {
+    const user = userEvent.setup();
+    const onChanged = vi.fn().mockResolvedValue(undefined);
+    render(<DemoDataControls rows={[rows[0]]} canManage canRemove onChanged={onChanged} />);
+    await user.type(
+      screen.getByLabelText("Reason for governed operation"),
+      "Seed the synthetic market-data fixture for autonomous testing.",
+    );
+    await user.click(screen.getByRole("button", { name: "Seed" }));
+    await waitFor(() =>
+      expect(requestDemoDataOperation).toHaveBeenCalledWith(
+        {
+          action: "seed",
+          scopeId: rows[0].scopeId,
+          datasetId: rows[0].id,
+          changeReason: "Seed the synthetic market-data fixture for autonomous testing.",
+        },
+        "demo-operation-key-000001",
+      ),
+    );
+    expect(onChanged).toHaveBeenCalledOnce();
+    expect(screen.getByRole("button", { name: "Reset" })).toBeInTheDocument();
+  });
+
   it("keeps removal separate from bulk lifecycle management", () => {
     render(<DemoDataControls rows={[rows[0]]} canManage={false} canRemove onChanged={vi.fn()} />);
     expect(screen.queryByRole("button", { name: "Turn ON all" })).not.toBeInTheDocument();
@@ -140,9 +167,11 @@ describe("DemoDataControls", () => {
   });
 
   it("does not represent seed or reset as available without a fixture provider", () => {
-    render(<DemoDataControls rows={rows} canManage canRemove onChanged={vi.fn()} />);
+    const unconfigured = { ...rows[0], providerKey: "unconfigured", supportedActions: [] };
+    render(<DemoDataControls rows={[unconfigured]} canManage canRemove onChanged={vi.fn()} />);
     expect(screen.getByRole("note")).toHaveTextContent("Seed and reset remain unavailable");
     expect(screen.queryByRole("button", { name: /seed|reset/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Remove" })).toBeDisabled();
   });
   it("keeps bulk operation acceptance visible when the inventory refresh fails", async () => {
     const user = userEvent.setup();
