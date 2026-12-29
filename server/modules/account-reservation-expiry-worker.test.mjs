@@ -49,7 +49,9 @@ describe("paper account reservation expiry worker", () => {
 
   it("counts a reservation that became not-due after the worker selected its expiry candidate", async () => {
     const worker = createAccountReservationExpiryWorker({
-      expireDue: vi.fn().mockResolvedValue([{ status: "not_due", reservation: { reservationId: "private" } }]),
+      expireDue: vi
+        .fn()
+        .mockResolvedValue([{ status: "not_due", reservation: { reservationId: "private" } }]),
     });
     await expect(worker.runOnce()).resolves.toEqual({
       status: "completed",
