@@ -1506,3 +1506,11 @@ This checkpoint records the exact scope of three merged engineering increments a
 - **PR #668 merged** as `5d8c29552f2c8c5162cfca7ac3bf9731dba1f483`: adds a tenant/workspace-scoped, read-only store credential validation operation using the server-side secret resolver and a bounded `GET /products?page=1&per_page=1` request. It returns a minimal structured result and sanitizes invalid-credential/upstream failures.
 - **Exact-head checks**: Vite CI, Browser E2E, CodeQL and PostgreSQL control-plane migration tests all passed.
 - **Acceptance boundary**: this verifies product-read API access only. It does not establish write permissions, order/customer/refund access, webhook registration, full store onboarding, product/order synchronization, retries or reconciliation.
+
+
+## Verified OQ-15/OQ-18 reservation-expiry concurrency correction — 29 December 2026
+
+- **PR #684 merged** as `277c794b62aef5bc75cd6bfcaa69947632873984`: MongoDB reservation expiry now rechecks the current reservation deadline inside the transaction before releasing account-wide reserved cash, exposure and position capacity. A stale expiry-sweep candidate returns `not_due`; the conditional update also includes the current expiry deadline as a compare-and-set predicate.
+- **Regression coverage**: the test changes the persisted reservation deadline after the sweep candidate was selected and proves the reservation remains `reserved` and all account reservation counters/version remain unchanged.
+- **Exact-head checks**: validation, TypeScript/JavaScript analysis, MongoDB replica-set, Chromium browser, migration and CodeQL checks all passed before merge.
+- **Acceptance boundary**: this closes a specific expiry race only. It does not complete OQ-15/OQ-18 entry/exit semantics, sell/close/reduce inventory authority, full broker reconciliation or live execution acceptance. Real-money execution remains gated.
