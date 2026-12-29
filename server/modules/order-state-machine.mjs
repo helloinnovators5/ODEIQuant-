@@ -148,7 +148,7 @@ export async function transitionSimulatedOrder(input) {
     const decision = readOwnDataRecord(
       await authorizeRisk(Object.freeze({ ...order })),
       "Independent risk decision",
-      ["allowed", "policyVersion"],
+      ["allowed", "policyVersion", "reasons", "observed", "limits"],
     );
     if (
       decision.allowed !== true ||
