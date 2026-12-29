@@ -71,7 +71,9 @@ function harness(seed = []) {
       const item = [...acknowledgementRecords.values()].find(
         (record) =>
           record.noticeId === filter.noticeId &&
-          record.userId === filter.userId,
+          (filter.userId === undefined || record.userId === filter.userId) &&
+          (filter.tenantId === undefined || record.tenantId === filter.tenantId) &&
+          (filter.workspaceId === undefined || record.workspaceId === filter.workspaceId),
       );
       return item ? structuredClone(item) : null;
     }),
