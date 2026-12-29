@@ -181,5 +181,4 @@ describe("OQ-15 simulation-only order state machine", () => {
     );
     expect(getter).not.toHaveBeenCalled();
   });
-
 });
