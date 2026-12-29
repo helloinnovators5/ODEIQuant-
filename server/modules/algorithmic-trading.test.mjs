@@ -47,6 +47,14 @@ describe("OQ-11 algorithmic trading engine", () => {
         nowMs: 1_000,
       }),
     ).toThrow(/expired/);
+    for (const nowMs of [Number.NaN, Number.POSITIVE_INFINITY, -1, 1_000.5]) {
+      expect(() =>
+        authorizeLiveExecution({
+          approval: { scope: "live:execute", approvedBy: "risk-officer-1", expiresAtMs: 2_000 },
+          nowMs,
+        }),
+      ).toThrow(/valid epoch-millisecond clock/);
+    }
   });
 
   it("refuses a live intent that carries no separate approval", () => {
