@@ -157,6 +157,29 @@ describe("MongoDB-native tenant/workspace resolver", () => {
     expect(getter).not.toHaveBeenCalled();
   });
 
+  it("uses the caller transaction session for every membership graph read", async () => {
+    const h = harness();
+    const session = {};
+    await expect(h.resolver({ subject }, workspaceId, { session })).resolves.toMatchObject({
+      adminUserId: adminId,
+      tenantId,
+      workspaceId,
+    });
+    expect(h.adminUsers.findOne).toHaveBeenCalledWith(
+      { externalSubject: subject, active: true },
+      { session },
+    );
+    expect(h.memberships.find).toHaveBeenCalledWith(
+      { adminUserId: adminId, workspaceId, state: "active" },
+      { session },
+    );
+    expect(h.tenants.findOne).toHaveBeenCalledWith({ id: tenantId, state: "active" }, { session });
+    expect(h.workspaces.findOne).toHaveBeenCalledWith(
+      { id: workspaceId, tenantId, state: "active" },
+      { session },
+    );
+  });
+
   it("creates uniqueness and lookup indexes for the membership graph", async () => {
     const h = harness();
     await h.resolver.ensureIndexes();
