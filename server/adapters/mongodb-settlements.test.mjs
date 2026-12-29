@@ -262,7 +262,6 @@ describe("MongoDB durable settlement lifecycle", () => {
     await expect(store.get(ids)).rejects.toThrow(/scope or lifecycle invariants/);
   });
 
-
   it("validates persisted ledger posting Dates without invoking overridden instance methods", async () => {
     const collection = fakeCollection();
     const store = createMongoSettlementStore({ collection });
