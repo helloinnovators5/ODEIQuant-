@@ -33,3 +33,7 @@ The MongoDB runtime now composes an append-only market-data observation store fo
 This ledger is an immutable persistence foundation, not a licensed market-data feed. Provider sequence/cursor capture, exchange-calendar-aware gap classification, adjustment/corporate-action policy, retention and redistribution rights, provider failover and real-provider parity tests remain required before full OQ-05 acceptance.
 
 The append API applies the canonical ordered-series validator before writing: each batch must be dense, chronological and homogeneous to one provider/instrument/interval. A caller ingests separate series in separate batches. Observation gaps are preserved as diagnostics; no candles are synthesized.
+
+## Isolated MAC synthetic quant fixture source
+
+Migration 029 adds the dedicated `demo_data.market_data_fixtures` table and a disabled `quant-market-data` dataset. Its built-in provider deterministically seeds 2,193 daily BTC-USD bars from 2020-01-01 through 2026-01-01, preserves enablement/visibility state during seed/reset, and removes only its own rows. `demoMarketDataFixtures.getSeries` reads only ready/hidden data for the exact dataset scope and validates decimal precision, provenance, chronological ordering and gaps through `assessOhlcvSeriesIntegrity`. This is synthetic test data only—not licensed history, a live provider, or profitability evidence. See [MAC fixture provider contract](MAC_DEMO_DATA_FIXTURE_PROVIDERS.md).
