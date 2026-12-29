@@ -150,7 +150,7 @@ export function ConfigurationVariableRequest({ onSubmitted }: ConfigurationVaria
         </button>
       </div>
       <div className="notice" role="note">
-        Approved requests update the MAC metadata registry and reset sync status to not-synced. The supervised Vercel worker is implemented but is not deployed or configured against a linked ODEI project yet.
+        Approved requests update the MAC metadata registry and reset sync status to not-synced. The supervised\n        Vercel worker is implemented but is not deployed or configured against a linked ODEI project yet.
       </div>
       {error && (
         <div className="notice notice-error" role="alert">
