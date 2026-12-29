@@ -7,6 +7,7 @@ function makeCollection() {
     updateMany: vi.fn(async () => ({ modifiedCount: 0 })),
     updateOne: vi.fn(),
     findOne: vi.fn(),
+    countDocuments: vi.fn(async () => 0),
     insertOne: vi.fn(),
     deleteOne: vi.fn(),
     find: vi.fn(),
