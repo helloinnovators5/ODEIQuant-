@@ -1447,3 +1447,10 @@ This checkpoint records the exact scope of three merged engineering increments a
 - **PR #657 merged** as `bd34536cca1c04c00ea2f3795030001575b3acab`. It adds a regression test proving sell-side account execution is rejected before the authoritative account snapshot is read or any buy-entry reservation is created/committed.
 - Exact-head Vite CI, Browser E2E, PostgreSQL control-plane migration tests and CodeQL passed.
 - This is a fail-closed guardrail, not sell/close/reduce implementation. The account reservation aggregate remains buy-entry-only and does not yet maintain authoritative instrument-level inventory/position quantities. Do not remove the guard until transactional, idempotent close/reduce semantics and position reconciliation are implemented and tested.
+
+## Verified WooCommerce webhook security hardening — 29 December 2026
+
+- **PR #659 merged** as `48cc8d29cc2b24183a4466fe801fa6623f6190dc`: the WooCommerce webhook verifier rejects duplicate case-insensitive security header names for signature, delivery ID, topic, resource, event and source. The provider also rejects ambiguous source headers before active-store lookup and secret resolution.
+- Exact-head Vite CI, Browser E2E, PostgreSQL control-plane migration tests and CodeQL all passed before merge.
+- Post-merge main Vite CI, Browser E2E and PostgreSQL migration tests passed; post-merge CodeQL was still running at the time of this documentation change.
+- This is webhook ingress security hardening only. The WooCommerce connector remains partially operational; full catalog/inventory/customer/order/refund sync, credential validation and overlap, durable delivery operations, retries/replay, reconciliation and operations UI remain outstanding.
