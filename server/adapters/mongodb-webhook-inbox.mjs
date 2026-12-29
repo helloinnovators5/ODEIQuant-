@@ -188,6 +188,32 @@ export function createMongoWebhookInbox({
     return record ? Object.freeze(record) : null;
   }
 
+  async function renewLease({ providerId, eventId, workerId, leaseId, nowMs = Date.now() } = {}) {
+    identifier(providerId, PROVIDER, "providerId");
+    identifier(eventId, EVENT, "eventId");
+    identifier(workerId, WORKER, "workerId");
+    identifier(leaseId, WORKER, "leaseId");
+    validateNowMs(nowMs, MAX_DATE_MS - leaseMs);
+    const now = new Date(nowMs);
+    const result = await collection.updateOne(
+      {
+        providerId,
+        eventId,
+        status: "processing",
+        leaseOwner: workerId,
+        leaseId,
+        leaseUntil: { $gt: now },
+      },
+      {
+        $set: {
+          leaseUntil: new Date(nowMs + leaseMs),
+          updatedAt: now,
+        },
+      },
+    );
+    return Object.freeze({ status: result.matchedCount === 1 ? "renewed" : "lease_lost" });
+  }
+
   async function acknowledge({ providerId, eventId, workerId, leaseId, nowMs = Date.now() } = {}) {
     identifier(providerId, PROVIDER, "providerId");
     identifier(eventId, EVENT, "eventId");
@@ -269,6 +295,7 @@ export function createMongoWebhookInbox({
     ensureIndexes,
     enqueue,
     claim,
+    renewLease,
     acknowledge,
     retry,
     listDeadLetters,
