@@ -262,6 +262,29 @@ describe("MongoDB durable settlement lifecycle", () => {
     await expect(store.get(ids)).rejects.toThrow(/scope or lifecycle invariants/);
   });
 
+  it("rejects persisted reconciliation flags that disagree with the amount tolerance", async () => {
+    const collection = fakeCollection();
+    const store = createMongoSettlementStore({ collection });
+    await store.create(instructed);
+    await store.transition({
+      ...ids,
+      expectedVersion: 1,
+      eventId: ids.eventId,
+      nextState: "confirmed",
+      evidence: confirmation,
+      toleranceMinor: 0,
+    });
+    const key = [ids.tenantId, ids.workspaceId, ids.accountId, ids.settlementId].join("|");
+    const record = collection.records.get(key);
+    record.settlement.reconciliation = {
+      ...record.settlement.reconciliation,
+      reconciled: false,
+      withinTolerance: false,
+    };
+    collection.records.set(key, record);
+    await expect(store.get(ids)).rejects.toThrow(/reconciliation evidence is invalid/);
+  });
+
   it("rejects malformed nested settlement reconciliation and transition event metadata", async () => {
     const collection = fakeCollection();
     const store = createMongoSettlementStore({ collection });
