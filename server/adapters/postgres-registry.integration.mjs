@@ -285,7 +285,9 @@ test("PostgreSQL control-plane adapters enforce registry, OIDC, RBAC, audit and 
      ON CONFLICT (id) DO NOTHING`,
     ["00000000-0000-4000-8000-000000000082", "00000000-0000-4000-8000-000000000083"],
   );
-  const demoDataRegistry = createPostgresDemoDataRegistry(pool);
+  const demoDataRegistry = createPostgresDemoDataRegistry(pool, {
+    fixtureProviders: { "test-fixtures": { remove: async () => {} } },
+  });
   const demoSnapshot = await demoDataRegistry.getSnapshot();
   assert.equal(demoSnapshot.enabled, true);
   assert.equal(demoSnapshot.visible, true);
