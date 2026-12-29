@@ -94,6 +94,7 @@ describe("PostgreSQL synthetic demo-data adapter", () => {
       code: "BAD_REQUEST",
     });
     const inherited = Object.assign(Object.create({ action: "hide" }), operationInput);
+    delete inherited.action;
     await expect(registry.requestOperation(inherited)).rejects.toMatchObject({
       status: 400,
       code: "BAD_REQUEST",
