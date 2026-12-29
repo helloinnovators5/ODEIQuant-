@@ -25,7 +25,7 @@ describe("PostgreSQL synthetic demo-data adapter", () => {
             created_at: new Date("2026-12-03T00:00:00.000Z"),
           },
         ],
-      }),
+      })),
     };
     const registry = createPostgresDemoDataRegistry(pool);
 
