@@ -77,6 +77,46 @@ describe("PostgreSQL synthetic demo-data adapter", () => {
   it("requires a query-capable PostgreSQL pool", () => {
     expect(() => createPostgresDemoDataRegistry(null)).toThrow("query()");
   });
+
+  it("rejects inherited, symbol-bearing, accessor-backed and unsupported operation fields without invoking getters", async () => {
+    const registry = createPostgresDemoDataRegistry(operationPool().pool);
+    let getterCalled = false;
+    const accessorInput = { ...operationInput };
+    Object.defineProperty(accessorInput, "action", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return "hide";
+      },
+    });
+    await expect(registry.requestOperation(accessorInput)).rejects.toMatchObject({
+      status: 400,
+      code: "BAD_REQUEST",
+    });
+    const inherited = Object.assign(Object.create({ action: "hide" }), operationInput);
+    delete inherited.action;
+    await expect(registry.requestOperation(inherited)).rejects.toMatchObject({
+      status: 400,
+      code: "BAD_REQUEST",
+    });
+    const symbolBearing = { ...operationInput, [Symbol("unexpected")]: true };
+    await expect(registry.requestOperation(symbolBearing)).rejects.toMatchObject({
+      status: 400,
+      code: "BAD_REQUEST",
+    });
+    await expect(registry.requestOperation({ ...operationInput, unsupported: true })).rejects.toMatchObject({
+      status: 400,
+      code: "BAD_REQUEST",
+    });
+    expect(getterCalled).toBe(false);
+  });
+
+  it("requires a UUID request ID when one is supplied", async () => {
+    const registry = createPostgresDemoDataRegistry(operationPool().pool);
+    await expect(
+      registry.requestOperation({ ...operationInput, requestId: "not-a-uuid" }),
+    ).rejects.toMatchObject({ status: 400, code: "BAD_REQUEST" });
+  });
 });
 
 function operationPool({
@@ -132,7 +172,7 @@ const operationInput = {
   datasetId,
   changeReason: "Hide the integration test dataset after review.",
   idempotencyKey: "demo-data-operation-00000001",
-  requestId: "req-demo-data-001",
+  requestId: "00000000-0000-4000-8000-000000000075",
 };
 
 describe("PostgreSQL synthetic demo-data lifecycle operations", () => {

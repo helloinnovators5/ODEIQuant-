@@ -13,24 +13,69 @@ class DemoDataOperationError extends Error {
   }
 }
 
-function validateOperationInput(input) {
-  if (!input || typeof input !== "object" || Array.isArray(input)) {
-    throw new DemoDataOperationError(400, "BAD_REQUEST", "Demo-data operation request is invalid.");
+function readOwnDataRecord(value, label, allowedKeys) {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    ![Object.prototype, null].includes(Object.getPrototypeOf(value))
+  ) {
+    throw new DemoDataOperationError(400, "BAD_REQUEST", `${label} must be a plain data record.`);
   }
-  if (!UUID.test(input.actorId || "") || !UUID.test(input.datasetId || "")) {
+  const descriptors = Object.getOwnPropertyDescriptors(value);
+  const record = Object.create(null);
+  for (const key of Reflect.ownKeys(descriptors)) {
+    const descriptor = descriptors[key];
+    if (typeof key !== "string" || !allowedKeys.has(key) || !Object.hasOwn(descriptor, "value")) {
+      throw new DemoDataOperationError(
+        400,
+        "BAD_REQUEST",
+        `${label} must contain only supported own data properties.`,
+      );
+    }
+    record[key] = descriptor.value;
+  }
+  return record;
+}
+
+function validateOperationInput(input) {
+  const request = readOwnDataRecord(
+    input,
+    "Demo-data operation request",
+    new Set([
+      "actorId",
+      "action",
+      "scopeId",
+      "datasetId",
+      "changeReason",
+      "idempotencyKey",
+      "requestId",
+      "confirmation",
+    ]),
+  );
+  if (
+    typeof request.actorId !== "string" ||
+    !UUID.test(request.actorId) ||
+    typeof request.datasetId !== "string" ||
+    !UUID.test(request.datasetId)
+  ) {
     throw new DemoDataOperationError(400, "BAD_REQUEST", "A valid administrator and dataset are required.");
   }
-  if (!MUTABLE_ACTIONS.has(input.action)) {
+  if (!MUTABLE_ACTIONS.has(request.action)) {
     throw new DemoDataOperationError(400, "BAD_REQUEST", "Demo-data operation action is invalid.");
   }
-  if (typeof input.scopeId !== "string" || input.scopeId.trim().length < 1 || input.scopeId.length > 100) {
+  if (
+    typeof request.scopeId !== "string" ||
+    request.scopeId.trim().length < 1 ||
+    request.scopeId.length > 100
+  ) {
     throw new DemoDataOperationError(400, "BAD_REQUEST", "A valid demo-data scope is required.");
   }
   if (
-    typeof input.changeReason !== "string" ||
-    input.changeReason.trim().length < 10 ||
-    input.changeReason.length > 500 ||
-    /[\x00-\x1f]/.test(input.changeReason)
+    typeof request.changeReason !== "string" ||
+    request.changeReason.trim().length < 10 ||
+    request.changeReason.length > 500 ||
+    /[\x00-\x1f]/.test(request.changeReason)
   ) {
     throw new DemoDataOperationError(
       400,
@@ -39,14 +84,21 @@ function validateOperationInput(input) {
     );
   }
   if (
-    typeof input.idempotencyKey !== "string" ||
-    input.idempotencyKey.length < 16 ||
-    input.idempotencyKey.length > 128 ||
-    !/^[A-Za-z0-9._:-]+$/.test(input.idempotencyKey)
+    typeof request.idempotencyKey !== "string" ||
+    request.idempotencyKey.length < 16 ||
+    request.idempotencyKey.length > 128 ||
+    !/^[A-Za-z0-9._:-]+$/.test(request.idempotencyKey)
   ) {
     throw new DemoDataOperationError(400, "BAD_REQUEST", "A valid idempotency key is required.");
   }
-  if (input.action === "remove" && input.confirmation !== `REMOVE ${input.datasetId}`) {
+  if (
+    request.requestId !== undefined &&
+    request.requestId !== null &&
+    (typeof request.requestId !== "string" || !UUID.test(request.requestId))
+  ) {
+    throw new DemoDataOperationError(400, "BAD_REQUEST", "A valid request ID is required.");
+  }
+  if (request.action === "remove" && request.confirmation !== `REMOVE ${request.datasetId}`) {
     throw new DemoDataOperationError(
       400,
       "CONFIRMATION_REQUIRED",
@@ -54,13 +106,13 @@ function validateOperationInput(input) {
     );
   }
   return {
-    actorId: input.actorId,
-    action: input.action,
-    scopeId: input.scopeId.trim(),
-    datasetId: input.datasetId,
-    changeReason: input.changeReason.trim(),
-    idempotencyKey: input.idempotencyKey,
-    requestId: input.requestId || null,
+    actorId: request.actorId,
+    action: request.action,
+    scopeId: request.scopeId.trim(),
+    datasetId: request.datasetId,
+    changeReason: request.changeReason.trim(),
+    idempotencyKey: request.idempotencyKey,
+    requestId: request.requestId ?? null,
   };
 }
 

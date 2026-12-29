@@ -304,7 +304,7 @@ test("PostgreSQL control-plane adapters enforce registry, OIDC, RBAC, audit and 
     datasetId: hiddenDatasetId,
     changeReason: "Hide the synthetic CI dataset after the initial inventory check.",
     idempotencyKey: "ci-demo-hide-operation-0001",
-    requestId: "ci-demo-hide",
+    requestId: "00000000-0000-4000-8000-000000000101",
   };
   const hiddenOperation = await demoDataRegistry.requestOperation(hideInput);
   assert.equal(hiddenOperation.state, "succeeded");
@@ -321,7 +321,7 @@ test("PostgreSQL control-plane adapters enforce registry, OIDC, RBAC, audit and 
     ...hideInput,
     action: "show",
     idempotencyKey: "ci-demo-show-operation-0001",
-    requestId: "ci-demo-show",
+    requestId: "00000000-0000-4000-8000-000000000102",
   });
   assert.equal(shownOperation.state, "succeeded");
   const enabledOperation = await demoDataRegistry.requestOperation({
@@ -330,7 +330,7 @@ test("PostgreSQL control-plane adapters enforce registry, OIDC, RBAC, audit and 
     scopeId: "ci-synthetic-disabled",
     datasetId: disabledDatasetId,
     idempotencyKey: "ci-demo-enable-operation-0001",
-    requestId: "ci-demo-enable",
+    requestId: "00000000-0000-4000-8000-000000000103",
   });
   assert.equal(enabledOperation.state, "succeeded");
   const enabledDataset = await pool.query("SELECT state FROM demo_data.datasets WHERE id = $1", [
@@ -360,7 +360,7 @@ test("PostgreSQL control-plane adapters enforce registry, OIDC, RBAC, audit and 
     action: "remove",
     confirmation: `REMOVE ${hiddenDatasetId}`,
     idempotencyKey: "ci-demo-remove-operation-0001",
-    requestId: "ci-demo-remove",
+    requestId: "00000000-0000-4000-8000-000000000104",
   });
   assert.equal(removal.state, "succeeded");
   const removedDataset = await pool.query("SELECT state, removed_at FROM demo_data.datasets WHERE id = $1", [
