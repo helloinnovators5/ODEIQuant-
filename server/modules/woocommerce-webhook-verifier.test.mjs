@@ -102,6 +102,18 @@ describe("WooCommerce webhook verifier", () => {
     await expect(verifier.verifyRequest(request(oversized))).resolves.toEqual({ verified: false });
   });
 
+  it("rejects HMAC-valid bodies containing malformed UTF-8 instead of replacement-decoding them", async () => {
+    const verifier = createWooCommerceWebhookVerifier({ secret });
+    // This is syntactically valid JSON only after Buffer's permissive UTF-8
+    // replacement decoding changes the invalid byte to U+FFFD.
+    const malformedUtf8 = Buffer.from([
+      0x7b, 0x22, 0x69, 0x64, 0x22, 0x3a, 0x31, 0x2c,
+      0x22, 0x6e, 0x61, 0x6d, 0x65, 0x22, 0x3a, 0x22,
+      0xff, 0x22, 0x7d,
+    ]);
+    await expect(verifier.verifyRequest(request(malformedUtf8))).resolves.toEqual({ verified: false });
+  });
+
   it("normalizes delivery identity and supports Node's lowercase header names", async () => {
     const verifier = createWooCommerceWebhookVerifier({ secret });
     const body = Buffer.from('{"id":7}');
