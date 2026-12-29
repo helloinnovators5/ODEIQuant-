@@ -328,8 +328,8 @@ export function evaluateApiQuota(options = {}) {
   if (!Number.isSafeInteger(windowStartMs) || windowStartMs < 0) {
     throw new RangeError("windowStartMs must be a non-negative safe integer.");
   }
-  if (!Number.isSafeInteger(windowDurationMs) || windowDurationMs < 1) {
-    throw new RangeError("windowDurationMs must be a positive safe integer.");
+  if (!Number.isSafeInteger(windowDurationMs) || windowDurationMs < 1_000 || windowDurationMs > 86_400_000) {
+    throw new RangeError("windowDurationMs must be an integer between 1000 and 86400000.");
   }
   if (!Number.isSafeInteger(nowMs) || nowMs < windowStartMs) {
     throw new RangeError("nowMs must be a safe integer at or after windowStartMs.");
