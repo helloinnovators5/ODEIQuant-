@@ -88,8 +88,13 @@ export function createWebhookInboxWorker(input = {}) {
   const renewLease = readInboxMethod(inbox, "renewLease");
   const leaseMsDescriptor = Object.getOwnPropertyDescriptor(inbox, "leaseMs");
   const leaseMs = leaseMsDescriptor?.value;
-  if (!leaseMsDescriptor || !Object.hasOwn(leaseMsDescriptor, "value") ||
-      !Number.isSafeInteger(leaseMs) || leaseMs < 1_000 || leaseMs > 900_000) {
+  if (
+    !leaseMsDescriptor ||
+    !Object.hasOwn(leaseMsDescriptor, "value") ||
+    !Number.isSafeInteger(leaseMs) ||
+    leaseMs < 1_000 ||
+    leaseMs > 900_000
+  ) {
     throw new TypeError("The webhook inbox must expose a valid leaseMs value.");
   }
   const heartbeatIntervalMs = Math.max(250, Math.floor(leaseMs / 3));
