@@ -63,6 +63,33 @@ describe("OQ-22 durable webhook inbox worker", () => {
     }
   });
 
+  it("uses a live clock for heartbeat renewals when claim time is injected", async () => {
+    vi.useFakeTimers();
+    try {
+      let finishDispatch;
+      const { inbox } = setup();
+      const dispatch = vi.fn(
+        () => new Promise((resolve) => {
+          finishDispatch = resolve;
+        }),
+      );
+      const worker = createWebhookInboxWorker({ inbox, dispatchers: { "provider-a": dispatch } });
+      const processing = worker.processOnce({ workerId: "worker-a", leaseId: "lease-a", nowMs: 1_000 });
+      await vi.advanceTimersByTimeAsync(300);
+      expect(inbox.claim).toHaveBeenCalledWith({ workerId: "worker-a", leaseId: "lease-a", nowMs: 1_000 });
+      expect(inbox.renewLease).toHaveBeenCalledWith({
+        providerId: "provider-a",
+        eventId: "evt-123",
+        workerId: "worker-a",
+        leaseId: "lease-a",
+      });
+      finishDispatch();
+      await expect(processing).resolves.toEqual({ status: "delivered" });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("stops acknowledging when a heartbeat reports that the lease was lost", async () => {
     vi.useFakeTimers();
     try {
