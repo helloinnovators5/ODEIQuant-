@@ -5,8 +5,8 @@ const datasetId = "00000000-0000-4000-8000-000000000071";
 
 describe("PostgreSQL synthetic demo-data adapter", () => {
   it("returns only active synthetic datasets and derives enablement and visibility", async () => {
-    const registry = createPostgresDemoDataRegistry({
-      query: async () => ({
+    const pool = {
+      query: vi.fn(async () => ({
         rows: [
           {
             id: datasetId,
@@ -26,7 +26,8 @@ describe("PostgreSQL synthetic demo-data adapter", () => {
           },
         ],
       }),
-    });
+    };
+    const registry = createPostgresDemoDataRegistry(pool);
 
     await expect(registry.getSnapshot()).resolves.toEqual({
       enabled: true,
@@ -50,6 +51,7 @@ describe("PostgreSQL synthetic demo-data adapter", () => {
         },
       ],
     });
+    expect(pool.query.mock.calls[0][0]).toContain("provider_key");
   });
 
   it("reports demo data OFF and hidden when no active datasets exist", async () => {
