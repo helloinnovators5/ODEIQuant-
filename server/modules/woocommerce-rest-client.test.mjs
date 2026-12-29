@@ -56,6 +56,31 @@ describe("read-only WooCommerce REST client", () => {
     );
   });
 
+  it("validates active-store read credentials with a bounded read-only request", async () => {
+    const { client, fetcher, resolve } = setup({ response: "[]" });
+    await expect(client.validateReadAccess(scope)).resolves.toEqual({
+      valid: true,
+      permission: "read",
+      checkedResource: "products",
+    });
+    expect(fetcher).toHaveBeenCalledOnce();
+    const [url, options] = fetcher.mock.calls[0];
+    expect(url.toString()).toBe("https://shop.example.com/wp/wp-json/wc/v3/products?page=1&per_page=1");
+    expect(options.method).toBe("GET");
+    expect(resolve).toHaveBeenCalledTimes(2);
+  });
+
+  it("reports invalid credentials without exposing upstream details", async () => {
+    const fetchImpl = vi.fn(async () => new Response('{"message":"private store detail"}', { status: 401 }));
+    const { client, fetcher } = setup({ fetchImpl });
+    await expect(client.validateReadAccess(scope)).rejects.toMatchObject({
+      name: "WooCommerceApiError",
+      code: "AUTHORIZATION_FAILED",
+      status: 401,
+    });
+    expect(fetcher).toHaveBeenCalledOnce();
+  });
+
   it("reads individual products and orders by validated positive IDs", async () => {
     const { client, fetcher } = setup({ response: '{"id":42,"status":"processing"}' });
     await expect(client.getOrder({ ...scope, orderId: 42 })).resolves.toMatchObject({ id: 42 });

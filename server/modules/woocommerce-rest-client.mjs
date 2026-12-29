@@ -284,6 +284,25 @@ export function createWooCommerceRestClient(options = {}) {
   }
 
   return Object.freeze({
+    async validateReadAccess(input = {}) {
+      const { storeId, tenantId, workspaceId } = readOwnDataRecord(
+        input,
+        "WooCommerce credential validation scope",
+        new Set(["storeId", "tenantId", "workspaceId"]),
+      );
+      const products = await request({ storeId, tenantId, workspaceId }, "products", undefined, {
+        page: 1,
+        per_page: 1,
+      });
+      if (!Array.isArray(products)) {
+        throw new WooCommerceApiError("INVALID_RESPONSE_SHAPE");
+      }
+      return Object.freeze({
+        valid: true,
+        permission: "read",
+        checkedResource: "products",
+      });
+    },
     async listProducts(input = {}) {
       const { page, perPage, status } = readOwnDataRecord(
         input,
