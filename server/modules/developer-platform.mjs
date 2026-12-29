@@ -172,7 +172,9 @@ export function verifyWebhook(options = {}) {
     throw new TypeError("A webhook body of at most 1 MB is required.");
   }
   if (typeof header !== "string") throw new TypeError("A signature header is required.");
-  if (!Number.isSafeInteger(nowMs)) throw new RangeError("nowMs must be an integer timestamp.");
+  if (!Number.isSafeInteger(nowMs) || nowMs < 0) {
+    throw new RangeError("nowMs must be a non-negative safe integer timestamp.");
+  }
   if (!Number.isSafeInteger(toleranceMs) || toleranceMs < 0 || toleranceMs > 900_000) {
     throw new RangeError("toleranceMs must be an integer between 0 and 900000.");
   }
@@ -190,9 +192,12 @@ export function verifyWebhook(options = {}) {
     parts.set(key, value);
   }
   if (parts.size !== 2) return Object.freeze({ valid: false, reason: "malformed_header" });
-  const timestampMs = Number(parts.get("t"));
+  const timestampValue = parts.get("t");
+  const timestampMs = Number(timestampValue);
   const provided = parts.get("v1");
   if (
+    typeof timestampValue !== "string" ||
+    !/^[1-9][0-9]*$/.test(timestampValue) ||
     !Number.isSafeInteger(timestampMs) ||
     typeof provided !== "string" ||
     !/^[0-9a-f]{64}$/.test(provided)
