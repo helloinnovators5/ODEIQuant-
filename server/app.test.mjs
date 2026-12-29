@@ -598,7 +598,10 @@ describe("administrative HTTP foundation", () => {
     });
     const getFeed = vi.fn();
     await start({
-      authenticate: async (request) => { request.coreContext = context; return principal; },
+      authenticate: async (request) => {
+        request.coreContext = context;
+        return principal;
+      },
       authorize: async () => true,
       noticeBoardStore: { getFeed },
     });
