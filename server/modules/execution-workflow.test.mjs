@@ -113,7 +113,6 @@ function createOrderStore() {
   };
 }
 
-
 function createPaperPortfolioStore({ failFirstApply = false } = {}) {
   let snapshot = null;
   const fills = new Map();
