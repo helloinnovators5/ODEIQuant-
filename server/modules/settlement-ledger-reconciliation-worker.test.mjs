@@ -55,6 +55,23 @@ describe("settlement ledger reconciliation worker", () => {
     await expect(first).resolves.toMatchObject({ status: "completed", processedCount: 1 });
   });
 
+  it("establishes the active guard before invoking a reentrant reconciliation callback", async () => {
+    let worker;
+    let nestedResult;
+    const reconcile = vi.fn(async () => {
+      nestedResult = await worker.runOnce(scope);
+      return [{ status: "posted", settlementId, entry: {} }];
+    });
+    worker = createSettlementLedgerReconciliationWorker(reconcile, { resolveAccounts });
+
+    await expect(worker.runOnce(scope)).resolves.toMatchObject({
+      status: "completed",
+      processedCount: 1,
+    });
+    expect(nestedResult).toEqual({ status: "already_running", processedCount: 0 });
+    expect(reconcile).toHaveBeenCalledTimes(1);
+  });
+
   it("clears the active guard after failure so a later poll can retry", async () => {
     const reconcile = vi.fn().mockRejectedValueOnce(new Error("ledger unavailable")).mockResolvedValue([]);
     const worker = createSettlementLedgerReconciliationWorker(reconcile, { resolveAccounts });
