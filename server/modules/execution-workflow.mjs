@@ -24,7 +24,6 @@ function requireAdapter(adapter, method, label) {
   }
 }
 
-
 async function reconcilePaperPortfolio({ store, scope, initialPortfolio, order, allowCreate = false }) {
   let snapshot = await store.get(scope);
   if (!snapshot && allowCreate) {
@@ -414,10 +413,7 @@ export async function executePaperWorkflow({
       (existingOrder.status === "filled" ||
         !["rejected", "cancelled", "expired", "failed"].includes(existingOrder.status))
     ) {
-      if (
-        paperPortfolioStore &&
-        ["filled", "partially_filled"].includes(existingOrder.status)
-      ) {
+      if (paperPortfolioStore && ["filled", "partially_filled"].includes(existingOrder.status)) {
         try {
           const reconciled = await reconcilePaperPortfolio({
             store: paperPortfolioStore,
