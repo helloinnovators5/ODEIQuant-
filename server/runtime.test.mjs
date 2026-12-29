@@ -382,6 +382,7 @@ describe("server runtime wiring", () => {
             if (!collections.has(collectionName)) {
               collections.set(collectionName, {
                 createIndex: async () => "index-created",
+                bulkWrite: async () => ({ upsertedCount: 0 }),
                 updateMany: async () => ({ modifiedCount: 0 }),
                 updateOne: async () => ({}),
                 findOne: async () => null,
@@ -427,6 +428,8 @@ describe("server runtime wiring", () => {
     expect(mongo.webhookReplay).toBeDefined();
     expect(mongo.webhookInbox).toBeDefined();
     expect(mongo.workerLeases).toBeDefined();
+    expect(mongo.marketData).toBeDefined();
+    expect(await runtime.marketDataStore).toBe(mongo.marketData);
     expect(await runtime.webhookInbox).toBe(mongo.webhookInbox);
     expect(runtime.processWebhookInboxOnce).toEqual(expect.any(Function));
     await expect(
