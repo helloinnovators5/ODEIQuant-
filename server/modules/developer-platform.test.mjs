@@ -334,11 +334,13 @@ describe("OQ-22 API quota window evaluation", () => {
     expect(() => evaluateApiQuota({ ...base, used: -1 })).toThrow(/used/);
     expect(() => evaluateApiQuota({ ...base, limit: 0 })).toThrow(/limit/);
     expect(() => evaluateApiQuota({ ...base, nowMs: 999 })).toThrow(/nowMs/);
+    expect(() => evaluateApiQuota({ ...base, windowDurationMs: 999 })).toThrow(/1000 and 86400000/);
+    expect(() => evaluateApiQuota({ ...base, windowDurationMs: 86_400_001 })).toThrow(/1000 and 86400000/);
     expect(() =>
       evaluateApiQuota({
         ...base,
         windowStartMs: Number.MAX_SAFE_INTEGER,
-        windowDurationMs: 2,
+        windowDurationMs: 1_000,
         nowMs: Number.MAX_SAFE_INTEGER,
       }),
     ).toThrow(/safe timestamp/);
