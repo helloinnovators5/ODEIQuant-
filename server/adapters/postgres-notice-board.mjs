@@ -508,7 +508,15 @@ export function createPostgresNoticeBoardStore(pool) {
       );
     },
 
-    async getFeed({ tenantId, workspaceId, userId, roles = [], now = new Date(), limit = 100, search = "" } = {}) {
+    async getFeed({
+      tenantId,
+      workspaceId,
+      userId,
+      roles = [],
+      now = new Date(),
+      limit = 100,
+      search = "",
+    } = {}) {
       const tenant = requiredScope(tenantId, "tenantId");
       const workspace = requiredScope(workspaceId, "workspaceId");
       const user = requiredUuid(userId, "userId");
