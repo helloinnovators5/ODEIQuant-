@@ -108,6 +108,9 @@ export function createPostgresDemoMarketDataFixtureStore(pool) {
       if (!Array.isArray(result.rows) || result.rows.length > limit) {
         throw new RangeError("Synthetic market-data fixture series exceeds the requested limit.");
       }
+      if (result.rows.length === 0) {
+        throw new Error("No enabled synthetic market-data fixtures were found for this dataset and scope.");
+      }
       const bars = result.rows.map((row) => {
         if (
           row.provider_id !== "ODEI-SYNTHETIC" ||
