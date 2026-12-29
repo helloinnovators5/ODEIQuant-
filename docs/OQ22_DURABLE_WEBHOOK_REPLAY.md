@@ -31,3 +31,12 @@ The accompanying Vitest suite uses a collection contract fake to verify index de
 ## Status
 
 **Partially operational — adapter and contract tests added; production MongoDB provisioning, runtime injection, receiver integration, and live database acceptance remain open.**
+
+
+## Durable inbox worker lease renewal
+
+The MongoDB durable inbox adapter now exposes `renewLease()` and the configured `leaseMs`. Renewal is conditional on the same provider/event identity, processing state, worker owner and lease ID, and the lease must still be unexpired. A stale or expired owner receives `lease_lost` and cannot extend another worker's lease.
+
+The worker renews ownership periodically while a provider dispatcher remains in flight. A failed or lost heartbeat prevents acknowledgement; the event is left for lease expiry/reclaim and downstream dispatchers must continue using the stable idempotency key. This reduces overlapping delivery during long-running dispatch but does not make an external side effect exactly-once: a process can still crash after the downstream effect and before acknowledgement.
+
+The change remains a worker/adapter capability, not a fully operational provider integration. Production worker scheduling, provider-specific dispatchers, MongoDB deployment/replica-set acceptance, monitoring and operational runbooks remain required.
