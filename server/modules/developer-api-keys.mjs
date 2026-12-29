@@ -325,7 +325,9 @@ export function createDeveloperApiKeyService({
         "Developer API quota authorization",
         new Set(["token", "requiredScope", "environment", "tenantId", "workspaceId", "nowMs"]),
       );
-      const authorization = await service.authorize(options);
+      const authorizationOptions = { ...options };
+      delete authorizationOptions.nowMs;
+      const authorization = await service.authorize(authorizationOptions);
       if (!authorization.allowed) {
         return Object.freeze({ ...authorization, quota: null });
       }
@@ -395,7 +397,8 @@ export function createDeveloperApiKeyService({
         typeof quota.allowed !== "boolean" ||
         !Number.isSafeInteger(quota.used) ||
         quota.used < 0 ||
-        quota.used > policy.limit ||
+        quota.used > 1_000_000_000 ||
+        (quota.allowed && quota.used > policy.limit) ||
         quota.limit !== policy.limit ||
         !Number.isSafeInteger(quota.remaining) ||
         quota.remaining !== Math.max(0, policy.limit - quota.used) ||

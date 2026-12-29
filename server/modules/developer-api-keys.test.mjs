@@ -337,6 +337,55 @@ describe("developer API key lifecycle", () => {
     });
   });
 
+  it("returns a quota denial when the trusted limit is reduced below usage already recorded in the current window", async () => {
+    const issuedRepository = createMemoryRepository();
+    const issuedService = createDeveloperApiKeyService({
+      repository: issuedRepository,
+      allowedScopes,
+    });
+    const issued = await issuedService.issue({
+      environment: "sandbox",
+      tenantId: "tenant-a",
+      workspaceId: "workspace-a",
+      scopes: ["orders:read"],
+      actorId: "admin-1",
+    });
+    const repository = {
+      ...createMemoryRepository(),
+      findByPrefix: issuedRepository.findByPrefix.bind(issuedRepository),
+      async consumeQuota() {
+        return {
+          allowed: false,
+          reason: "quota_exceeded",
+          used: 8,
+          limit: 5,
+          remaining: 0,
+          windowStartMs: 120_000,
+          resetAtMs: 180_000,
+          retryAfterMs: 60_000,
+        };
+      },
+    };
+    const service = createDeveloperApiKeyService({
+      repository,
+      allowedScopes,
+      clock: () => new Date(120_000),
+      resolveQuota: async () => ({ limit: 5, windowDurationMs: 60_000 }),
+    });
+    await expect(
+      service.authorizeAndConsume({
+        token: issued.secret,
+        requiredScope: "orders:read",
+        environment: "sandbox",
+        nowMs: 120_000,
+      }),
+    ).resolves.toMatchObject({
+      allowed: false,
+      reason: "quota_exceeded",
+      quota: { used: 8, limit: 5, remaining: 0, retryAfterMs: 60_000 },
+    });
+  });
+
   it("fails closed when the durable quota repository returns unsafe or inconsistent data", async () => {
     const issuedRepository = createMemoryRepository();
     const issuedService = createDeveloperApiKeyService({
