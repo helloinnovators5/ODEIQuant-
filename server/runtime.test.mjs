@@ -456,8 +456,12 @@ describe("server runtime wiring", () => {
     expect(mongo.coreDomainEvents).toBeDefined();
     expect(mongo.webhookReplay).toBeDefined();
     expect(mongo.webhookInbox).toBeDefined();
+    expect(mongo.marketData).toBeDefined();
+    expect(mongo.paperPortfolios).toBeDefined();
     expect(mongo.workerLeases).toBeDefined();
     expect(await runtime.webhookInbox).toBe(mongo.webhookInbox);
+    expect(await runtime.marketDataStore).toBe(mongo.marketData);
+    expect(await runtime.paperPortfolioStore).toBe(mongo.paperPortfolios);
     expect(runtime.processWebhookInboxOnce).toEqual(expect.any(Function));
     expect(runtime.webhookProviderIds).toEqual(["woocommerce"]);
     const rawBody = Buffer.from('{"id":42,"status":"processing"}');
