@@ -405,6 +405,7 @@ export function createPostgresDemoDataRegistry(pool, options = {}) {
             scopeId: row.scope_id,
             synthetic: true,
             providerKey: row.provider_key,
+            supportedActions: Object.freeze(Object.keys(providers[row.provider_key] ?? {})),
             state: row.state,
             createdAt: new Date(row.created_at).toISOString(),
           };
