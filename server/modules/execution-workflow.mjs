@@ -532,6 +532,7 @@ export async function executePaperWorkflow({
       fill: { instrument, side, quantity, priceMinor: limitPriceMinor, feeMinor },
     });
   }
+  const updatedPortfolio = paperPortfolioStore ? fillResult.portfolio : fillResult;
   if (fillResult.rejected || fillResult.status === "rejected") {
     await releaseAccountReservation();
     const rejected = await advanceOrder({ order: submitted, nextStatus: "rejected" });
