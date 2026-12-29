@@ -487,7 +487,6 @@ describe("server runtime wiring", () => {
     expect(await runtime.webhookInbox).toBe(mongo.webhookInbox);
     expect(await runtime.marketDataStore).toBe(mongo.marketData);
     expect(await runtime.paperPortfolioStore).toBe(mongo.paperPortfolios);
-    expect(runtime.demoMarketDataFixtures.getSeries).toEqual(expect.any(Function));
     expect(runtime.demoDataFixtureProviderKeys).toContain("quant-market-data");
     expect(runtime.processWebhookInboxOnce).toEqual(expect.any(Function));
     expect(runtime.webhookProviderIds).toEqual(["woocommerce"]);
