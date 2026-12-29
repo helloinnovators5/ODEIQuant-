@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { normalizeOhlcvBar } from "../modules/market-data.mjs";
+import { assessOhlcvSeriesIntegrity } from "../modules/market-data.mjs";
 
 const IDENTIFIER = /^[A-Z0-9][A-Z0-9._:/-]{0,63}$/;
 const MAX_BATCH = 1_000;
@@ -124,7 +124,7 @@ export function createMongoMarketDataStore({ collection, now = () => new Date() 
     if (!descriptor?.enumerable || !Object.hasOwn(descriptor, "value")) {
       throw new TypeError("Market-data append request must contain own data properties.");
     }
-    const bars = readDenseBars(descriptor.value).map(normalizeOhlcvBar);
+    const bars = assessOhlcvSeriesIntegrity({ bars: readDenseBars(descriptor.value) }).bars;
     const identities = new Set();
     for (const bar of bars) {
       const identity = [bar.providerId, bar.instrumentId, bar.interval, bar.timestamp].join("|");
