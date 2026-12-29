@@ -375,6 +375,7 @@ export function createPostgresDemoDataRegistry(pool, options = {}) {
                   scope_id,
                   synthetic,
                   state,
+                  provider_key,
                   created_at
              FROM demo_data.datasets
             WHERE removed_at IS NULL
