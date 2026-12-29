@@ -91,6 +91,38 @@ describe("MongoDB durable webhook inbox", () => {
     });
   });
 
+  it("rejects accessor-backed and non-JSON payload values without invoking user code", async () => {
+    const inbox = createMongoWebhookInbox({ collection: collection() });
+    let getterCalled = false;
+    const accessorPayload = { id: 1 };
+    Object.defineProperty(accessorPayload, "private", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return "must-not-run";
+      },
+    });
+    await expect(inbox.enqueue({ ...event, payload: accessorPayload })).rejects.toThrow(/own data properties/);
+    expect(getterCalled).toBe(false);
+
+    let toJsonCalled = false;
+    const customPayload = {
+      id: 2,
+      toJSON() {
+        toJsonCalled = true;
+        return { id: 2 };
+      },
+    };
+    await expect(inbox.enqueue({ ...event, payload: customPayload })).rejects.toThrow(/JSON data values/);
+    expect(toJsonCalled).toBe(false);
+    await expect(inbox.enqueue({ ...event, payload: { value: Number.NaN } })).rejects.toThrow(/finite/);
+    await expect(inbox.enqueue({ ...event, payload: { value: new Date() } })).rejects.toThrow(/plain JSON/);
+
+    const sparse = [];
+    sparse.length = 1;
+    await expect(inbox.enqueue({ ...event, payload: { values: sparse } })).rejects.toThrow(/sparse/);
+  });
+
   it("claims once, requires the lease owner to acknowledge, then marks delivered", async () => {
     const inbox = createMongoWebhookInbox({ collection: collection() });
     await inbox.enqueue({ ...event, nowMs: 10_000 });
