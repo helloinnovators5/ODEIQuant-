@@ -22,7 +22,7 @@ function readDenseBars(value) {
     keys.length !== value.length + 1 ||
     keys.some((key) => key !== "length" && (
       typeof key !== "string" ||
-      !/^(0|[1-9]\\d*)$/.test(key) ||
+      !/^(0|[1-9]\d*)$/.test(key) ||
       Number(key) >= value.length ||
       !Object.hasOwn(descriptors[key], "value") ||
       !descriptors[key].enumerable
@@ -40,7 +40,18 @@ function readDenseBars(value) {
 }
 
 function digest(bar) {
-  return createHash("sha256").update(JSON.stringify(bar)).digest("hex");
+  const identity = {
+    providerId: bar.providerId,
+    instrumentId: bar.instrumentId,
+    interval: bar.interval,
+    timestamp: bar.timestamp,
+    open: bar.open,
+    high: bar.high,
+    low: bar.low,
+    close: bar.close,
+    volume: bar.volume,
+  };
+  return createHash("sha256").update(JSON.stringify(identity)).digest("hex");
 }
 
 function readStored(record, scope) {
@@ -51,6 +62,9 @@ function readStored(record, scope) {
     "providerId", "instrumentId", "interval", "timestamp", "receivedAt",
     "open", "high", "low", "close", "volume", "provenance", "recordDigest", "createdAt", "_id",
   ]);
+  if (![Object.prototype, null].includes(Object.getPrototypeOf(record))) {
+    throw new Error("Stored market-data record prototype is invalid.");
+  }
   const keys = Reflect.ownKeys(record);
   if (keys.some((key) => typeof key !== "string" || !allowed.has(key))) {
     throw new Error("Stored market-data record contains unsupported fields.");
@@ -64,7 +78,15 @@ function readStored(record, scope) {
     if (key !== "recordDigest" && key !== "createdAt" && key !== "_id") copy[key] = descriptor.value;
   }
   const normalized = normalizeOhlcvBar(copy);
+  const provenance = record.provenance;
   if (
+    !provenance ||
+    typeof provenance !== "object" ||
+    Array.isArray(provenance) ||
+    ![Object.prototype, null].includes(Object.getPrototypeOf(provenance)) ||
+    provenance.providerId !== normalized.providerId ||
+    provenance.sourceTimestamp !== normalized.timestamp ||
+    provenance.receivedAt !== normalized.receivedAt ||
     normalized.providerId !== scope.providerId ||
     normalized.instrumentId !== scope.instrumentId ||
     normalized.interval !== scope.interval ||
