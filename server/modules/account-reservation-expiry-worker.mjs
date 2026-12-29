@@ -50,7 +50,7 @@ export function createAccountReservationExpiryWorker({
       if (active) return Object.freeze({ status: "already_running", processedCount: 0 });
       const operation = (async () => {
         const now = clock();
-        if (!(now instanceof Date) || !Number.isFinite(now.getTime())) {
+        if (!(now instanceof Date) || !Number.isFinite(Date.prototype.getTime.call(now))) {
           throw new TypeError("Expiry worker clock must return a valid Date.");
         }
         const results = await expireDue({ now, limit });

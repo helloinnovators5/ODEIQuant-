@@ -105,6 +105,23 @@ describe("paper account reservation expiry worker", () => {
     await expect(accessorWorker.runOnce()).rejects.toThrow(/accessor-backed/);
   });
 
+  it("validates clock Dates without invoking overridden instance getTime properties", async () => {
+    let getterCalled = false;
+    const now = new Date("2026-12-29T12:00:00.000Z");
+    Object.defineProperty(now, "getTime", {
+      configurable: true,
+      get() {
+        getterCalled = true;
+        throw new Error("overridden Date getTime getter executed");
+      },
+    });
+    const expireDue = vi.fn().mockResolvedValue([]);
+    const worker = createAccountReservationExpiryWorker({ expireDue, clock: () => now });
+    await expect(worker.runOnce()).resolves.toMatchObject({ status: "completed", processedCount: 0 });
+    expect(expireDue).toHaveBeenCalledWith({ now, limit: 100 });
+    expect(getterCalled).toBe(false);
+  });
+
   it("validates dependencies, batch bounds and clock output", async () => {
     expect(() => createAccountReservationExpiryWorker()).toThrow(/expireDue/);
     expect(() => createAccountReservationExpiryWorker({ expireDue: vi.fn(), limit: 501 })).toThrow(/limit/);
