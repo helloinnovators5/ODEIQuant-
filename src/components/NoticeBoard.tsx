@@ -304,34 +304,39 @@ export function NoticeBoard({ canManageNotices = false }: { canManageNotices?: b
             </div>
             <span className="subtle-tag">{feed.length} notices</span>
           </div>
-          <form
-            className="notice-search-form"
-            role="search"
-            onSubmit={(event) => {
-              event.preventDefault();
-              setAppliedSearch(searchText.trim());
-            }}
-          >
-            <label htmlFor="notice-board-search">Search notices</label>
-            <input
-              id="notice-board-search"
-              type="search"
-              value={searchText}
-              onChange={(event) => setSearchText(event.target.value)}
-              maxLength={120}
-              placeholder="Search title, message, summary or category"
-            />
-            <button type="submit" disabled={loading}>Search</button>
-            {appliedSearch && (
-              <button
-                type="button"
-                onClick={() => { setSearchText(""); setAppliedSearch(""); }}
-                disabled={loading}
-              >
-                Clear
+          <search className="notice-search-form">
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                setAppliedSearch(searchText.trim());
+              }}
+            >
+              <label htmlFor="notice-board-search">Search notices</label>
+              <input
+                id="notice-board-search"
+                type="search"
+                value={searchText}
+                onChange={(event) => setSearchText(event.target.value)}
+                maxLength={120}
+                placeholder="Search title, message, summary or category"
+              />
+              <button type="submit" disabled={loading}>
+                Search
               </button>
-            )}
-          </form>
+              {appliedSearch && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchText("");
+                    setAppliedSearch("");
+                  }}
+                  disabled={loading}
+                >
+                  Clear
+                </button>
+              )}
+            </form>
+          </search>
           {loading && feed.length === 0 ? (
             <div className="empty-state compact">
               <strong>Loading workspace notices…</strong>
