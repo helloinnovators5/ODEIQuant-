@@ -82,6 +82,9 @@ export function createExecutionIntent({
  * expired approval or an anonymous approver all refuse.
  */
 export function authorizeLiveExecution({ approval, nowMs = Date.now() } = {}) {
+  if (!Number.isSafeInteger(nowMs) || nowMs < 0) {
+    throw new TypeError("Live execution authorization requires a valid epoch-millisecond clock.");
+  }
   if (!approval || typeof approval !== "object" || Array.isArray(approval)) {
     throw new Error("Live execution requires an explicit approval record.");
   }
