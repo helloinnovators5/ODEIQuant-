@@ -1,8 +1,9 @@
-# Latest parallel engineering checkpoint — 29 December 2026 (main ac906ca6)
+# Latest parallel engineering checkpoint — 29 December 2026 (main 7279d8ae)
 
 This checkpoint supersedes earlier dated summaries below; historical entries are retained for audit context.
 
-- **Canonical main at checkpoint:** `ac906ca681e095e00f51e2275bfb0a40a11f5516`.
+- **Canonical main at checkpoint:** `7279d8ae13d483edd3870759459ddefec0d2b846`.
+- **PR #715 merged — documentation checkpoint:** refreshed this implementation register after PR #713 (webhook inbox JSON-array validation), PR #712 (MAC/Vercel worker batch integration), and PR #711 (bounded batch processing). This commit is the current documentation baseline; the source changes and acceptance boundaries below remain unchanged.
 - **PR #713 merged — durable webhook inbox JSON arrays:** corrected the over-escaped numeric array-index validator so dense non-empty JSON arrays, nested arrays and arrays of objects are accepted as valid JSON webhook payload data. Sparse arrays, custom array properties, symbols, accessors and malformed values remain rejected. Exact-head Vite CI, MongoDB replica-set integration, PostgreSQL control-plane migration tests, Browser E2E and CodeQL all passed before merge. This is a shared inbox correctness fix, not completion of Telegram/WooCommerce provider dispatch or production webhook operations.
 - **PR #712 merged — MAC/Vercel supervised polling integration:** the existing polling executable now consumes the bounded batch API from PR #711 instead of duplicating request polling and per-request execution. Vite CI, Browser E2E and CodeQL passed on the exact PR head before merge. This is worker-script integration only; production process supervision, actual ODEI project binding, credentials, secret-provider approval and verified end-to-end environment sync remain outstanding.
 - **PR #711 merged — MAC/Vercel bounded batch execution:** the worker polls approved request IDs within the configured project allowlist, validates bounded batch input, processes requests sequentially and isolates per-request failures with sanitized results. Vite CI, Browser E2E, PostgreSQL control-plane migration tests and CodeQL passed on the exact PR head.
