@@ -314,11 +314,14 @@ export const issueDeveloperApiKey = async (input: {
 
 export const rotateDeveloperApiKey = async (keyId: string) => {
   if (!CHANGE_REQUEST_UUID.test(keyId)) throw new Error("The API-key identifier is invalid.");
-  const response = await apiRequest<{ item: DeveloperApiKeyIssue }>(`/v1/admin/developer-api-keys/${keyId}/rotate`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({}),
-  });
+  const response = await apiRequest<{ item: DeveloperApiKeyIssue }>(
+    `/v1/admin/developer-api-keys/${keyId}/rotate`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({}),
+    },
+  );
   return response.item;
 };
 
