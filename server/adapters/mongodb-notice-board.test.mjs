@@ -106,6 +106,79 @@ describe("MongoDB-native Notice Board store", () => {
     expect(h.auditWriter.appendInTransaction).not.toHaveBeenCalled();
   });
 
+  it("returns only published, in-scope, audience-visible feed items and applies bounded search", async () => {
+    const published = (id, overrides = {}) => ({
+      noticeId: id,
+      tenantId,
+      workspaceId,
+      title: "Operations maintenance",
+      body: "Planned maintenance window",
+      summary: "Service update",
+      category: "operations",
+      audience: { type: "all", ids: [] },
+      publishAt: null,
+      expiresAt: null,
+      pinned: false,
+      requiresAcknowledgement: false,
+      status: "published",
+      createdBy: actorId,
+      createdAt: new Date("2026-12-28T00:00:00.000Z"),
+      updatedAt: new Date("2026-12-28T00:00:00.000Z"),
+      version: 1,
+      ...overrides,
+    });
+    const h = harness([
+      published(noticeId),
+      published("55555555-5555-4555-8555-555555555555", {
+        title: "Private announcement",
+        audience: { type: "users", ids: ["66666666-6666-4666-8666-666666666666"] },
+      }),
+      published("77777777-7777-4777-8777-777777777777", {
+        title: "Expired maintenance",
+        expiresAt: new Date("2026-12-28T00:00:00.000Z"),
+      }),
+      published("88888888-8888-4888-8888-888888888888", {
+        tenantId: "other-tenant",
+      }),
+    ]);
+    h.notices.find.mockImplementation((filter) => ({
+      sort: vi.fn().mockReturnThis(),
+      limit: vi.fn().mockReturnThis(),
+      async toArray() {
+        expect(filter).toMatchObject({
+          tenantId,
+          workspaceId,
+          status: { $in: ["scheduled", "published"] },
+        });
+        expect(filter.$and).toHaveLength(3);
+        return [h.records.get(noticeId)];
+      },
+    }));
+    const result = await h.store.getFeed({
+      tenantId,
+      workspaceId,
+      userId: actorId,
+      roles: ["operator"],
+      now: new Date("2026-12-29T00:00:00.000Z"),
+      search: "maintenance",
+      limit: 20,
+    });
+    expect(result).toHaveLength(1);
+    expect(result[0]).toMatchObject({ id: noticeId, title: "Operations maintenance" });
+    expect(h.notices.find).toHaveBeenCalledOnce();
+  });
+
+  it("rejects malformed feed search and viewer input before querying MongoDB", async () => {
+    const h = harness();
+    await expect(
+      h.store.getFeed({ tenantId, workspaceId, userId: actorId, search: " " }),
+    ).rejects.toThrow(/search/);
+    await expect(
+      h.store.getFeed({ tenantId, workspaceId, userId: actorId, roles: [""] }),
+    ).rejects.toThrow(/roles/);
+    expect(h.notices.find).not.toHaveBeenCalled();
+  });
+
   it("lists drafts only inside the requested tenant and workspace", async () => {
     const h = harness();
     const result = await h.store.listDrafts({ tenantId, workspaceId, actorId, limit: 10 });
