@@ -284,7 +284,10 @@ describe("PostgreSQL synthetic demo-data lifecycle operations", () => {
 
   it("rejects malformed or accessor-backed fixture provider registries", () => {
     expect(() =>
-      createPostgresDemoDataRegistry({ query: vi.fn() }, { fixtureProviders: { "Bad Key": { remove: vi.fn() } } }),
+      createPostgresDemoDataRegistry(
+        { query: vi.fn() },
+        { fixtureProviders: { "Bad Key": { remove: vi.fn() } } },
+      ),
     ).toThrow(/fixtureProviders/);
     let getterCalled = false;
     const unsafe = {};
