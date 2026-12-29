@@ -278,10 +278,10 @@ test("PostgreSQL control-plane adapters enforce registry, OIDC, RBAC, audit and 
   assert.equal(Object.hasOwn(ciVariable, "secretValue"), false);
 
   await pool.query(
-    `INSERT INTO demo_data.datasets (id, scope_id, synthetic, state)
+    `INSERT INTO demo_data.datasets (id, scope_id, synthetic, state, provider_key)
      VALUES
-       ($1, 'ci-synthetic-ready', TRUE, 'ready'),
-       ($2, 'ci-synthetic-disabled', TRUE, 'disabled')
+       ($1, 'ci-synthetic-ready', TRUE, 'ready', 'test-fixtures'),
+       ($2, 'ci-synthetic-disabled', TRUE, 'disabled', 'test-fixtures')
      ON CONFLICT (id) DO NOTHING`,
     ["00000000-0000-4000-8000-000000000082", "00000000-0000-4000-8000-000000000083"],
   );
