@@ -79,8 +79,28 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
           { id: actorId, active: true },
           session ? { session } : undefined,
         );
-        if (!admin || typeof admin.externalSubject !== "string") return false;
-        const principal = { subject: admin.externalSubject };
+        if (
+          !admin ||
+          typeof admin !== "object" ||
+          Array.isArray(admin) ||
+          Object.getPrototypeOf(admin) !== Object.prototype
+        ) return false;
+        const adminDescriptors = Object.getOwnPropertyDescriptors(admin);
+        const subjectDescriptor = adminDescriptors.externalSubject;
+        const idDescriptor = adminDescriptors.id;
+        const activeDescriptor = adminDescriptors.active;
+        if (
+          !subjectDescriptor ||
+          !Object.hasOwn(subjectDescriptor, "value") ||
+          typeof subjectDescriptor.value !== "string" ||
+          !idDescriptor ||
+          !Object.hasOwn(idDescriptor, "value") ||
+          idDescriptor.value !== actorId ||
+          !activeDescriptor ||
+          !Object.hasOwn(activeDescriptor, "value") ||
+          activeDescriptor.value !== true
+        ) return false;
+        const principal = { subject: subjectDescriptor.value };
         const membership = await tenantWorkspaceResolver(principal, workspaceId, { session });
         if (
           !membership ||
