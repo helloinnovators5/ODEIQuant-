@@ -67,9 +67,24 @@ test("replica-set Notice Board feed enforces tenant, workspace, audience, lifecy
   };
   const docs = [
     { ...base, noticeId: randomUUID(), title: "Maintenance notice", audience: { type: "all", ids: [] } },
-    { ...base, noticeId: randomUUID(), title: "User-only notice", audience: { type: "users", ids: [viewerId] } },
-    { ...base, noticeId: randomUUID(), title: "Role-only notice", audience: { type: "roles", ids: ["operator"] } },
-    { ...base, noticeId: randomUUID(), title: "Other-user notice", audience: { type: "users", ids: [otherUserId] } },
+    {
+      ...base,
+      noticeId: randomUUID(),
+      title: "User-only notice",
+      audience: { type: "users", ids: [viewerId] },
+    },
+    {
+      ...base,
+      noticeId: randomUUID(),
+      title: "Role-only notice",
+      audience: { type: "roles", ids: ["operator"] },
+    },
+    {
+      ...base,
+      noticeId: randomUUID(),
+      title: "Other-user notice",
+      audience: { type: "users", ids: [otherUserId] },
+    },
     {
       ...base,
       noticeId: randomUUID(),
