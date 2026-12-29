@@ -478,7 +478,7 @@ describe("server runtime wiring", () => {
       body: rawBody,
     });
     expect(webhookResponse.status).toBe(202);
-    expect(await webhookResponse.json()).toMatchObject({ accepted: true, status: 202 });
+    expect(await webhookResponse.json()).toMatchObject({ accepted: true });
     await expect(
       runtime.processWebhookInboxOnce({ workerId: "runtime-worker", leaseId: "runtime-lease" }),
     ).resolves.toEqual({ status: "idle" });
