@@ -1,4 +1,5 @@
 import { createMongoExecutionIdempotencyStore } from "./mongodb-execution-idempotency.mjs";
+import { createMongoAuditWriter } from "./mongodb-audit.mjs";
 import { createMongoResearchExperimentStore } from "./mongodb-research-experiments.mjs";
 import { createMongoCoreDomainEventStore } from "./mongodb-core-domain-events.mjs";
 import { createMongoWebhookReplayGuard } from "./mongodb-webhook-replay.mjs";
@@ -47,6 +48,9 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
     }
 
     await database.command({ ping: 1 });
+    const audit = createMongoAuditWriter({
+      collection: database.collection("audit_events"),
+    });
     const executionIdempotency = createMongoExecutionIdempotencyStore({
       collection: database.collection("execution_idempotency_v2"),
     });
@@ -94,6 +98,7 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
       fillsCollection: database.collection("paper_portfolio_fills"),
     });
     await Promise.all([
+      audit.ensureIndexes(),
       executionIdempotency.ensureIndexes(),
       researchExperiments.ensureIndexes(),
       coreDomainEvents.ensureIndexes(),
@@ -112,6 +117,7 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
 
     return Object.freeze({
       database,
+      audit,
       executionIdempotency,
       researchExperiments,
       coreDomainEvents,
