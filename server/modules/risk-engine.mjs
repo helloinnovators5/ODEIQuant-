@@ -177,11 +177,13 @@ export function evaluateAutonomousRiskGate(input) {
     input.currentExposure !== 0 &&
     input.proposedExposure !== 0 &&
     Math.sign(input.currentExposure) !== Math.sign(input.proposedExposure);
-  // A net-exposure sign flip closes one direction and opens another. It is not
-  // a risk-reducing exit: the new directional exposure still needs an open
-  // position slot and an attached protective stop.
+  const opensNewPosition =
+    input.proposedExposure !== 0 && (input.currentExposure === 0 || exposureDirectionReversal);
+  // Position capacity counts newly opened directional positions, not additions
+  // to an already-open position. Exposure increases still require a protective
+  // stop, and a direction reversal consumes a new position slot.
   const opensOrIncreasesRisk = absoluteExposureIncrease || exposureDirectionReversal;
-  if (openPositions >= maxOpenPositions && opensOrIncreasesRisk) reasons.push("open_position_limit");
+  if (openPositions >= maxOpenPositions && opensNewPosition) reasons.push("open_position_limit");
   if (opensOrIncreasesRisk && !input.stopAttached) reasons.push("protective_stop_missing");
   if (input.emergencyStopLatched) reasons.push("emergency_stop_latched");
   return Object.freeze({
