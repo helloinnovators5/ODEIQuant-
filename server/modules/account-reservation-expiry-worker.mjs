@@ -1,5 +1,6 @@
 const EXPIRY_RESULT_STATUSES = new Set([
   "expired",
+  "not_due",
   "recovery_required",
   "not_found",
   "replay",
