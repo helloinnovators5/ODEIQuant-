@@ -304,10 +304,7 @@ describe("PostgreSQL synthetic demo-data lifecycle operations", () => {
       },
     });
     expect(() =>
-      createPostgresDemoDataRegistry(
-        { query: vi.fn() },
-        { fixtureProviders: { "test-fixtures": unsafe } },
-      ),
+      createPostgresDemoDataRegistry({ query: vi.fn() }, { fixtureProviders: { "test-fixtures": unsafe } }),
     ).toThrow(/own data properties/);
     expect(getterCalled).toBe(false);
   });
