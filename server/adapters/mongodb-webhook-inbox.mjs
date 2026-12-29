@@ -37,7 +37,7 @@ function cloneJsonValue(value, ancestors, depth = 0) {
       }
       const descriptors = Object.getOwnPropertyDescriptors(value);
       const keys = Reflect.ownKeys(descriptors);
-      if (keys.some((key) => typeof key !== "string" || (key !== "length" && !/^(0|[1-9]\\d*)$/.test(key)))) {
+      if (keys.some((key) => typeof key !== "string" || (key !== "length" && !/^(0|[1-9]\d*)$/.test(key)))) {
         throw new TypeError("Webhook payload arrays must not contain custom or symbol properties.");
       }
       const result = new Array(value.length);
