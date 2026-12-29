@@ -12,6 +12,35 @@ const TRANSITIONS = Object.freeze({
   cancelled: Object.freeze([]),
 });
 
+function readOwnDataRecord(value, label, { optional = false } = {}) {
+  if (optional && value == null) return null;
+  try {
+    if (
+      !value ||
+      typeof value !== "object" ||
+      Array.isArray(value) ||
+      ![Object.prototype, null].includes(Object.getPrototypeOf(value))
+    ) {
+      throw new TypeError(`${label} must be a plain own-data record.`);
+    }
+    const descriptors = Object.getOwnPropertyDescriptors(value);
+    const entries = [];
+    for (const key of Reflect.ownKeys(descriptors)) {
+      const descriptor = descriptors[key];
+      if (typeof key !== "string" || !Object.hasOwn(descriptor, "value")) {
+        throw new TypeError(`${label} must contain only own data properties.`);
+      }
+      entries.push([key, descriptor.value]);
+    }
+    return Object.fromEntries(entries);
+  } catch (error) {
+    if (error instanceof TypeError && /plain own-data record|own data properties/.test(error.message)) {
+      throw error;
+    }
+    throw new TypeError(`${label} must be a safe plain own-data record.`);
+  }
+}
+
 export function listSettlementStates() {
   return SETTLEMENT_STATES;
 }
@@ -21,8 +50,12 @@ export function listSettlementStates() {
  * approval with the settlement:approve scope, so neither a provider callback nor
  * an anonymous approval can move cash into a settled state.
  */
-export function advanceSettlement({ settlement, event, approval, evidence, nowMs = Date.now() } = {}) {
-  if (!settlement || typeof settlement !== "object") throw new TypeError("A settlement is required.");
+export function advanceSettlement(input = {}) {
+  const args = readOwnDataRecord(input, "settlement transition");
+  const settlement = readOwnDataRecord(args.settlement, "settlement");
+  const approval = readOwnDataRecord(args.approval, "settlement approval", { optional: true });
+  const { event, evidence } = args;
+  const nowMs = args.nowMs === undefined ? Date.now() : args.nowMs;
   if (!SETTLEMENT_STATES.includes(settlement.state)) {
     throw new RangeError("Settlement state is not a known lifecycle state.");
   }
@@ -54,7 +87,11 @@ export function advanceSettlement({ settlement, event, approval, evidence, nowMs
  * Compare the instruction with the provider-confirmed amount. A difference
  * inside tolerance is reported as reconciled but still surfaced.
  */
-export function reconcileSettlement({ expectedMinor, confirmedMinor, toleranceMinor = 0 } = {}) {
+export function reconcileSettlement(input = {}) {
+  const args = readOwnDataRecord(input, "settlement reconciliation");
+  const expectedMinor = args.expectedMinor;
+  const confirmedMinor = args.confirmedMinor;
+  const toleranceMinor = args.toleranceMinor === undefined ? 0 : args.toleranceMinor;
   for (const [label, value] of Object.entries({ expectedMinor, confirmedMinor, toleranceMinor })) {
     if (!Number.isSafeInteger(value) || value < 0) {
       throw new RangeError(`${label} must be a non-negative safe integer.`);
@@ -83,11 +120,12 @@ export function validateSettlementEvidence(evidence) {
   if (!evidence || typeof evidence !== "object" || Array.isArray(evidence)) {
     return Object.freeze({ valid: false, reasons: Object.freeze(["settlement_evidence_missing"]) });
   }
+  const record = readOwnDataRecord(evidence, "settlement evidence");
   const reasons = [];
   for (const [field, value] of Object.entries({
-    providerReference: evidence.providerReference,
-    approvalReference: evidence.approvalReference,
-    reconciliationReference: evidence.reconciliationReference,
+    providerReference: record.providerReference,
+    approvalReference: record.approvalReference,
+    reconciliationReference: record.reconciliationReference,
   })) {
     if (
       typeof value !== "string" ||
@@ -97,13 +135,13 @@ export function validateSettlementEvidence(evidence) {
     )
       reasons.push(`${field}_invalid`);
   }
-  if (!Number.isSafeInteger(evidence.confirmedAmountMinor) || evidence.confirmedAmountMinor <= 0) {
+  if (!Number.isSafeInteger(record.confirmedAmountMinor) || record.confirmedAmountMinor <= 0) {
     reasons.push("confirmed_amount_invalid");
   }
   if (
-    typeof evidence.valueTimestamp !== "string" ||
-    !Number.isFinite(Date.parse(evidence.valueTimestamp)) ||
-    new Date(evidence.valueTimestamp).toISOString() !== evidence.valueTimestamp
+    typeof record.valueTimestamp !== "string" ||
+    !Number.isFinite(Date.parse(record.valueTimestamp)) ||
+    new Date(record.valueTimestamp).toISOString() !== record.valueTimestamp
   )
     reasons.push("value_timestamp_invalid");
   return Object.freeze({ valid: reasons.length === 0, reasons: Object.freeze(reasons) });
