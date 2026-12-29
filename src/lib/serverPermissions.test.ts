@@ -43,6 +43,13 @@ describe("server-authoritative frontend permissions", () => {
     expect(role.permissions).not.toContain("member:manage");
   });
 
+  it("opens integrations only with an explicit Developer Platform or WooCommerce read/manage grant", () => {
+    expect(hasPageAccess("integrations", USER_ROLES[0], true, ["admin:developer-api-keys:read"])).toBe(true);
+    expect(hasPageAccess("integrations", USER_ROLES[0], true, ["admin:woocommerce:manage"])).toBe(true);
+    expect(hasPageAccess("integrations", USER_ROLES[0], true, ["admin:configuration:read"])).toBe(false);
+    expect(hasPageAccess("integrations", USER_ROLES[0], true, [])).toBe(false);
+  });
+
   it("maps only explicit decision and write grants into the role summary", () => {
     const role = roleFromServerPermissions([
       "admin:read",

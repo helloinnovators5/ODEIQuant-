@@ -1,6 +1,7 @@
 # Latest cross-layer checkpoint — 29 December 2026
 
-The frontend readiness view now separates the MAC Vercel environment-sync foundation from the still-missing synthetic fixture seed/reset provider. The supervised Vault-to-Vercel worker exists for Development and Preview, but this does not establish a deployed worker, linked Vercel project, production sync, or live credentials. Demo-data lifecycle metadata controls do not seed or reset fixture records. This is a readiness-label correction, not a frontend completion claim. The OQ catalog remains 24 workstreams in progress / 0 Verified Built; authenticated production deployment remains unverified.
+PR #604 is merged with OQ-12 arbitrage input-boundary hardening; Vite CI, Browser E2E, PostgreSQL migration tests and CodeQL passed on its exact final head. PR #605 is merged with a readiness-label correction that distinguishes the MAC Vault-to-Vercel worker foundation from the still-missing synthetic fixture seed/reset provider; Vite CI, Browser E2E and CodeQL passed on its exact head. PR #606 is open and adds a first-class authenticated Developer Platform & Commerce frontend workspace connected to existing API-key and WooCommerce store-registry endpoints. Its exact-head CI is pending. This is not whole-frontend completion: WooCommerce product/order synchronization, webhook operations, real provider certification, authenticated production deployment and the remaining frontend/module acceptance gates are still outstanding. The OQ catalog remains 24 workstreams in progress / 0 Verified Built.
+
 
 # Latest cross-layer checkpoint — 28 December 2026
 

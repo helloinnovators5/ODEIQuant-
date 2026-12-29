@@ -261,6 +261,106 @@ export const requestDemoDataOperation = (request: DemoDataOperationRequest, idem
   });
 };
 
+export interface DeveloperApiKey {
+  id: string;
+  prefix: string;
+  environment: "sandbox" | "production";
+  tenantId: string;
+  workspaceId: string;
+  scopes: string[];
+  createdAt: string;
+  expiresAt: string | null;
+  revokedAt: string | null;
+  createdBy: string;
+}
+
+export interface DeveloperApiKeyIssue {
+  key: DeveloperApiKey;
+  /** Returned once by issue/rotate. The UI must never persist this value. */
+  secret: string;
+}
+
+export interface WooCommerceStore {
+  id: string;
+  tenantId: string;
+  workspaceId: string;
+  storeUrl: string;
+  consumerKeyReference: string;
+  consumerSecretReference: string;
+  webhookSecretReference: string;
+  status: "active" | "suspended" | "disconnected";
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Tenant/workspace-scoped Developer Platform API-key inventory. */
+export const getDeveloperApiKeys = () =>
+  apiRequest<{ items: DeveloperApiKey[] }>("/v1/admin/developer-api-keys");
+
+export const issueDeveloperApiKey = async (input: {
+  environment: DeveloperApiKey["environment"];
+  scopes: string[];
+  expiresAt: string | null;
+}) => {
+  const response = await apiRequest<{ item: DeveloperApiKeyIssue }>("/v1/admin/developer-api-keys", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  return response.item;
+};
+
+export const rotateDeveloperApiKey = async (keyId: string) => {
+  if (!CHANGE_REQUEST_UUID.test(keyId)) throw new Error("The API-key identifier is invalid.");
+  const response = await apiRequest<{ item: DeveloperApiKeyIssue }>(
+    `/v1/admin/developer-api-keys/${keyId}/rotate`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({}),
+    },
+  );
+  return response.item;
+};
+
+export const revokeDeveloperApiKey = (keyId: string) => {
+  if (!CHANGE_REQUEST_UUID.test(keyId)) throw new Error("The API-key identifier is invalid.");
+  return apiRequest<{ item: { revoked: boolean } }>(`/v1/admin/developer-api-keys/${keyId}/revoke`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({}),
+  });
+};
+
+/** WooCommerce registration accepts secret-manager references only, never raw credentials. */
+export const getWooCommerceStores = () =>
+  apiRequest<{ items: WooCommerceStore[] }>("/v1/admin/woocommerce/stores");
+
+export const registerWooCommerceStore = (input: {
+  storeUrl: string;
+  consumerKeyReference: string;
+  consumerSecretReference: string;
+  webhookSecretReference: string;
+}) =>
+  apiRequest<{ item: WooCommerceStore }>("/v1/admin/woocommerce/stores", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  }).then((response) => response.item);
+
+export const setWooCommerceStoreStatus = (
+  storeId: string,
+  status: Extract<WooCommerceStore["status"], "active" | "suspended">,
+) => {
+  if (!CHANGE_REQUEST_UUID.test(storeId)) throw new Error("The WooCommerce store identifier is invalid.");
+  return apiRequest<{ item: WooCommerceStore }>(`/v1/admin/woocommerce/stores/${storeId}/status`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ status }),
+  }).then((response) => response.item);
+};
+
 const CHANGE_REQUEST_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export interface CreateChangeRequestInput {

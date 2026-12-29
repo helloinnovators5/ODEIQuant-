@@ -14,6 +14,7 @@ const PAGE_IDS = new Set<DestinationId>([
   "approvals",
   "configuration",
   "demo",
+  "integrations",
 ]);
 
 /** Parse a stable hash route without accepting unknown pages or module identifiers. */
