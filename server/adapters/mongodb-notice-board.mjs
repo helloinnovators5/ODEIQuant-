@@ -1,5 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { canViewNotice, createNoticeDraft, sortNoticesForFeed } from "../modules/notice-board.mjs";
+import {
+  canViewNotice,
+  createNoticeAcknowledgement,
+  createNoticeDraft,
+  sortNoticesForFeed,
+} from "../modules/notice-board.mjs";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -98,7 +103,14 @@ function auditEvent({ actorId, action, noticeId, tenantId, workspaceId }) {
  * platform's canonical identity/membership collections. Every mutation and
  * its append-only audit event share one MongoDB transaction.
  */
-export function createMongoNoticeBoardStore({ client, notices, auditWriter, authorizeAdmin } = {}) {
+export function createMongoNoticeBoardStore({
+  client,
+  notices,
+  acknowledgements,
+  auditWriter,
+  authorizeAdmin,
+  resolveViewer,
+} = {}) {
   if (
     !client ||
     typeof client.startSession !== "function" ||
@@ -108,8 +120,13 @@ export function createMongoNoticeBoardStore({ client, notices, auditWriter, auth
     typeof notices.find !== "function" ||
     typeof notices.findOne !== "function" ||
     typeof notices.updateOne !== "function" ||
+    !acknowledgements ||
+    typeof acknowledgements.createIndex !== "function" ||
+    typeof acknowledgements.updateOne !== "function" ||
+    typeof acknowledgements.findOne !== "function" ||
     typeof auditWriter?.appendInTransaction !== "function" ||
-    typeof authorizeAdmin !== "function"
+    typeof authorizeAdmin !== "function" ||
+    typeof resolveViewer !== "function"
   ) {
     throw new TypeError(
       "MongoDB Notice Board requires a client, notices collection, transactional audit writer and admin authorizer.",
@@ -127,6 +144,14 @@ export function createMongoNoticeBoardStore({ client, notices, auditWriter, auth
         { name: "ix_notice_scope_lifecycle" },
       ),
       notices.createIndex({ noticeId: 1 }, { unique: true, name: "uq_notice_id" }),
+      acknowledgements.createIndex(
+        { noticeId: 1, userId: 1 },
+        { unique: true, name: "uq_notice_acknowledgement_user" },
+      ),
+      acknowledgements.createIndex(
+        { tenantId: 1, workspaceId: 1, acknowledgedAt: -1 },
+        { name: "ix_notice_acknowledgement_scope_time" },
+      ),
     ]);
   }
 
@@ -270,6 +295,101 @@ export function createMongoNoticeBoardStore({ client, notices, auditWriter, auth
       const viewer = { tenantId: tenant, workspaceId: workspace, userId: user, roles: viewerRoles };
       const visible = rows.map(noticeView).filter((notice) => canViewNotice(notice, viewer, instant));
       return Object.freeze(sortNoticesForFeed(visible));
+    },
+
+    async acknowledge({ noticeId, tenantId, workspaceId, userId, now = new Date() } = {}) {
+      const id = uuid(noticeId, "noticeId");
+      const tenant = scope(tenantId, "tenantId");
+      const workspace = scope(workspaceId, "workspaceId");
+      const user = uuid(userId, "userId");
+      const instant = date(now, "now");
+      return transaction(async (session) => {
+        const stored = await notices.findOne(
+          { noticeId: id, tenantId: tenant, workspaceId: workspace },
+          { session },
+        );
+        const notice = stored ? noticeView(stored) : null;
+        const viewer = await resolveViewer({
+          userId: user,
+          tenantId: tenant,
+          workspaceId: workspace,
+          session,
+        });
+        if (
+          !viewer ||
+          !Array.isArray(viewer.roles) ||
+          viewer.roles.length > 100 ||
+          viewer.roles.some(
+            (role) => typeof role !== "string" || role.trim().length === 0 || role.length > 128,
+          ) ||
+          !notice?.requiresAcknowledgement ||
+          !canViewNotice(
+            notice,
+            {
+              tenantId: tenant,
+              workspaceId: workspace,
+              userId: user,
+              roles: [...new Set(viewer.roles.map((role) => role.trim()))],
+            },
+            instant,
+          )
+        ) {
+          return Object.freeze({ acknowledged: false, reason: "notice_not_acknowledgeable" });
+        }
+        const receipt = createNoticeAcknowledgement({
+          noticeId: id,
+          tenantId: tenant,
+          workspaceId: workspace,
+          userId: user,
+          acknowledgedAt: instant.toISOString(),
+        });
+        const persistedAt = date(receipt.acknowledgedAt, "acknowledgedAt");
+        const result = await acknowledgements.updateOne(
+          { noticeId: id, userId: user },
+          {
+            $setOnInsert: {
+              noticeId: receipt.noticeId,
+              tenantId: receipt.tenantId,
+              workspaceId: receipt.workspaceId,
+              userId: receipt.userId,
+              acknowledgedAt: persistedAt,
+              schemaVersion: 1,
+            },
+          },
+          { upsert: true, session },
+        );
+        if (result?.acknowledged !== true) throw new Error("Notice acknowledgement was not acknowledged.");
+        const persisted = await acknowledgements.findOne({ noticeId: id, userId: user }, { session });
+        if (
+          !persisted ||
+          persisted.tenantId !== tenant ||
+          persisted.workspaceId !== workspace ||
+          persisted.userId !== user ||
+          persisted.noticeId !== id
+        ) {
+          throw new Error("Notice acknowledgement scope could not be verified.");
+        }
+        const acknowledgedAt = date(persisted.acknowledgedAt, "acknowledgedAt");
+        const inserted =
+          result.upsertedCount === 1 || result.upsertedId != null || result.matchedCount === 0;
+        if (inserted) {
+          await appendAudit(
+            auditEvent({
+              actorId: user,
+              action: "notice.acknowledged",
+              noticeId: id,
+              tenantId: tenant,
+              workspaceId: workspace,
+            }),
+            session,
+          );
+        }
+        return Object.freeze({
+          acknowledged: true,
+          replayed: !inserted,
+          acknowledgedAt: acknowledgedAt.toISOString(),
+        });
+      });
     },
 
     async listDrafts({ tenantId, workspaceId, actorId, limit = 50 } = {}) {
