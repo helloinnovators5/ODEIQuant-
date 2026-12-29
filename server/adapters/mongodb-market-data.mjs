@@ -63,7 +63,24 @@ function readDenseBars(value) {
 }
 
 function digest(bar) {
-  return createHash("sha256").update(JSON.stringify(bar)).digest("hex");
+  const marketObservation = {
+    providerId: bar.providerId,
+    instrumentId: bar.instrumentId,
+    interval: bar.interval,
+    timestamp: bar.timestamp,
+    open: bar.open,
+    high: bar.high,
+    low: bar.low,
+    close: bar.close,
+    volume: bar.volume,
+  };
+  return createHash("sha256").update(JSON.stringify(marketObservation)).digest("hex");
+}
+
+function provenanceDigest(bar) {
+  return createHash("sha256")
+    .update(JSON.stringify({ receivedAt: bar.receivedAt, provenance: bar.provenance }))
+    .digest("hex");
 }
 
 function readStored(record, scope) {
@@ -83,6 +100,7 @@ function readStored(record, scope) {
     "volume",
     "provenance",
     "recordDigest",
+    "provenanceDigest",
     "createdAt",
     "_id",
   ]);
@@ -116,6 +134,8 @@ function readStored(record, scope) {
     normalized.interval !== scope.interval ||
     typeof record.recordDigest !== "string" ||
     record.recordDigest !== digest(normalized) ||
+    typeof record.provenanceDigest !== "string" ||
+    record.provenanceDigest !== provenanceDigest(normalized) ||
     !(record.createdAt instanceof Date) ||
     !Number.isFinite(record.createdAt.getTime())
   ) {
@@ -185,7 +205,12 @@ export function createMongoMarketDataStore({ collection, now = () => new Date() 
         throw new TypeError("Market-data ledger clock must return a valid Date.");
       }
       try {
-        await collection.insertOne({ ...bar, recordDigest, createdAt });
+        await collection.insertOne({
+          ...bar,
+          recordDigest,
+          provenanceDigest: provenanceDigest(bar),
+          createdAt,
+        });
         results.push({ status: "created", timestamp: bar.timestamp });
       } catch (error) {
         if (error?.code !== 11000) throw new Error("Market-data persistence failed.");
