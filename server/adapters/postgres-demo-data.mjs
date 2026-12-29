@@ -284,8 +284,6 @@ export function createPostgresDemoDataRegistry(pool, options = {}) {
             );
           }
           nextState = "hidden";
-        } else if (request.action === "seed" || request.action === "reset") {
-          nextState = "ready";
         } else if (request.action === "remove") {
           nextState = "removing";
           remove = true;
