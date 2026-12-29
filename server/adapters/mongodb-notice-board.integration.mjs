@@ -175,13 +175,8 @@ test("replica-set Notice Board feed enforces tenant, workspace, audience, lifecy
   ]);
   assert.equal(concurrentResults.length, 2);
   assert.ok(concurrentResults.every((result) => result.acknowledged === true));
-  assert.deepEqual(
-    concurrentResults.map((result) => result.replayed).sort(),
-    [false, true],
-  );
-  assert.ok(
-    concurrentResults.every((result) => result.acknowledgedAt === concurrentTime.toISOString()),
-  );
+  assert.deepEqual(concurrentResults.map((result) => result.replayed).sort(), [false, true]);
+  assert.ok(concurrentResults.every((result) => result.acknowledgedAt === concurrentTime.toISOString()));
   assert.equal(
     await auditCollection.countDocuments({ action: "notice.acknowledged", actorId: viewerId }),
     2,
