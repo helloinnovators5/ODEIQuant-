@@ -635,6 +635,7 @@ export function createServerRuntime({
             idempotencyStore: mongo.executionIdempotency,
             emergencyStopStore: mongo.emergencyStop,
             orderStore: mongo.simulatedOrders,
+            paperPortfolioStore: mongo.paperPortfolios,
             accountReservations: mongo.accountReservations,
           });
         }
