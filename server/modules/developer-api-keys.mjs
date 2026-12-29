@@ -163,6 +163,42 @@ function publicRecord(input) {
   });
 }
 
+function publicQuotaUsage(input) {
+  const record = readOwnDataRecord(
+    input,
+    "Developer API quota usage",
+    new Set(["keyId", "used", "limit", "windowStartMs", "windowDurationMs", "lastRequestAllowed"]),
+  );
+  const keyId = requiredString(record.keyId, "quotaUsage.keyId");
+  if (
+    !Number.isSafeInteger(record.used) ||
+    record.used < 0 ||
+    record.used > 1_000_000_000 ||
+    !Number.isSafeInteger(record.limit) ||
+    record.limit < 1 ||
+    record.limit > 1_000_000_000 ||
+    !Number.isSafeInteger(record.windowStartMs) ||
+    record.windowStartMs < 0 ||
+    !Number.isSafeInteger(record.windowDurationMs) ||
+    record.windowDurationMs < 1_000 ||
+    record.windowDurationMs > 86_400_000 ||
+    !Number.isSafeInteger(record.windowStartMs + record.windowDurationMs) ||
+    record.windowStartMs + record.windowDurationMs > 8_640_000_000_000_000 ||
+    typeof record.lastRequestAllowed !== "boolean"
+  ) {
+    throw new TypeError("Developer API quota usage metadata is invalid.");
+  }
+  return Object.freeze({
+    keyId,
+    used: record.used,
+    limit: record.limit,
+    remaining: Math.max(0, record.limit - record.used),
+    windowStartMs: record.windowStartMs,
+    resetAtMs: record.windowStartMs + record.windowDurationMs,
+    lastRequestAllowed: record.lastRequestAllowed,
+  });
+}
+
 function assertRepository(repository) {
   for (const method of ["create", "findByPrefix", "findById", "revoke", "rotate"]) {
     if (typeof repository?.[method] !== "function") {
@@ -309,7 +345,31 @@ export function createDeveloperApiKeyService({
       if (!Array.isArray(records) || records.length > limit) {
         throw new Error("Workspace API-key listing returned an invalid result.");
       }
-      return Object.freeze(records.map(publicRecord));
+      const quotaRecords =
+        typeof repository.listQuotaUsageForWorkspace === "function"
+          ? await repository.listQuotaUsageForWorkspace({
+              tenantId: tenant,
+              workspaceId: workspace,
+              limit,
+            })
+          : [];
+      if (!Array.isArray(quotaRecords) || quotaRecords.length > limit) {
+        throw new Error("Workspace API quota usage returned an invalid result.");
+      }
+      const quotaByKey = new Map();
+      for (const rawUsage of quotaRecords) {
+        const usage = publicQuotaUsage(rawUsage);
+        if (quotaByKey.has(usage.keyId)) {
+          throw new Error("Workspace API quota usage contains duplicate key identities.");
+        }
+        quotaByKey.set(usage.keyId, usage);
+      }
+      return Object.freeze(
+        records.map((record) => {
+          const key = publicRecord(record);
+          return Object.freeze({ ...key, quotaUsage: quotaByKey.get(key.id) ?? null });
+        }),
+      );
     },
 
     async consumeQuota(input = {}) {

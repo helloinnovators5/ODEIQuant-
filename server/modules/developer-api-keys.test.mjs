@@ -716,6 +716,41 @@ describe("developer API key lifecycle", () => {
     expect(getterCalled).toBe(false);
   });
 
+  it("includes validated current-window quota usage without exposing credential material", async () => {
+    const repository = createMemoryRepository();
+    const service = createDeveloperApiKeyService({ repository, allowedScopes });
+    const issued = await service.issue({
+      environment: "sandbox",
+      tenantId: "tenant-a",
+      workspaceId: "workspace-a",
+      scopes: ["orders:read"],
+      actorId: "admin-1",
+    });
+    repository.listForWorkspace = async () => [repository.records.get(issued.key.id)];
+    repository.listQuotaUsageForWorkspace = async () => [
+      {
+        keyId: issued.key.id,
+        used: 12,
+        limit: 25,
+        windowStartMs: 120_000,
+        windowDurationMs: 60_000,
+        lastRequestAllowed: true,
+      },
+    ];
+    const listed = await service.list({ tenantId: "tenant-a", workspaceId: "workspace-a" });
+    expect(listed[0].quotaUsage).toEqual({
+      keyId: issued.key.id,
+      used: 12,
+      limit: 25,
+      remaining: 13,
+      windowStartMs: 120_000,
+      resetAtMs: 180_000,
+      lastRequestAllowed: true,
+    });
+    expect(listed[0]).not.toHaveProperty("tokenHash");
+    expect(listed[0]).not.toHaveProperty("secret");
+  });
+
   it("rejects accessor-backed durable API-key listing records without invoking getters", async () => {
     const repository = createMemoryRepository();
     const service = createDeveloperApiKeyService({ repository, allowedScopes });
