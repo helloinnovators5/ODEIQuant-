@@ -37,6 +37,36 @@ function plainRecord(value, label) {
   return Object.fromEntries(keys.map((key) => [key, descriptors[key].value]));
 }
 
+function validatedRoleList(values, label = "roles") {
+  if (!Array.isArray(values) || values.length > 100) {
+    throw new TypeError(`${label} must contain at most 100 valid role names.`);
+  }
+  const descriptors = Object.getOwnPropertyDescriptors(values);
+  const keys = Reflect.ownKeys(descriptors);
+  if (
+    keys.length !== values.length + 1 ||
+    keys.some(
+      (key) =>
+        key !== "length" &&
+        (typeof key !== "string" ||
+          !/^(0|[1-9]\\d*)$/.test(key) ||
+          Number(key) >= values.length ||
+          !Object.hasOwn(descriptors[key], "value")),
+    )
+  ) {
+    throw new TypeError(`${label} must be a dense data array without accessors or custom properties.`);
+  }
+  const normalized = [];
+  for (let index = 0; index < values.length; index += 1) {
+    const role = descriptors[String(index)]?.value;
+    if (typeof role !== "string" || role.trim().length === 0 || role.length > 128) {
+      throw new TypeError(`${label} must contain valid role names.`);
+    }
+    normalized.push(role.trim());
+  }
+  return Object.freeze([...new Set(normalized)]);
+}
+
 function date(value, label) {
   let parsed;
   if (typeof value === "string" || typeof value === "number") parsed = new Date(value);
@@ -246,14 +276,7 @@ export function createMongoNoticeBoardStore({
       const tenant = scope(tenantId, "tenantId");
       const workspace = scope(workspaceId, "workspaceId");
       const user = uuid(userId, "userId");
-      if (
-        !Array.isArray(roles) ||
-        roles.length > 100 ||
-        roles.some((role) => typeof role !== "string" || role.trim().length === 0 || role.length > 128)
-      ) {
-        throw new TypeError("roles must contain at most 100 valid role names.");
-      }
-      const viewerRoles = [...new Set(roles.map((role) => role.trim()))];
+      const viewerRoles = validatedRoleList(roles);
       if (!Number.isSafeInteger(limit) || limit < 1 || limit > 200) {
         throw new RangeError("limit must be an integer from 1 to 200.");
       }
@@ -322,13 +345,13 @@ export function createMongoNoticeBoardStore({
           workspaceId: workspace,
           session,
         });
+        let viewerRoles;
+        try {
+          viewerRoles = validatedRoleList(plainRecord(viewer, "notice viewer").roles, "viewer.roles");
+        } catch {
+          return Object.freeze({ acknowledged: false, reason: "notice_not_acknowledgeable" });
+        }
         if (
-          !viewer ||
-          !Array.isArray(viewer.roles) ||
-          viewer.roles.length > 100 ||
-          viewer.roles.some(
-            (role) => typeof role !== "string" || role.trim().length === 0 || role.length > 128,
-          ) ||
           !notice?.requiresAcknowledgement ||
           !canViewNotice(
             notice,
@@ -336,7 +359,7 @@ export function createMongoNoticeBoardStore({
               tenantId: tenant,
               workspaceId: workspace,
               userId: user,
-              roles: [...new Set(viewer.roles.map((role) => role.trim()))],
+              roles: viewerRoles,
             },
             instant,
           )

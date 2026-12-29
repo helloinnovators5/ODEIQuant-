@@ -236,6 +236,61 @@ describe("MongoDB-native Notice Board store", () => {
     expect(h.notices.find).not.toHaveBeenCalled();
   });
 
+  it("rejects sparse and accessor-backed viewer roles without invoking getters", async () => {
+    const sparse = [];
+    sparse.length = 1;
+    const h = harness();
+    await expect(h.store.getFeed({ tenantId, workspaceId, userId: actorId, roles: sparse })).rejects.toThrow(
+      /dense data array/,
+    );
+    expect(h.notices.find).not.toHaveBeenCalled();
+
+    const accessor = [];
+    const getter = vi.fn(() => "operator");
+    Object.defineProperty(accessor, "0", { enumerable: true, get: getter });
+    accessor.length = 1;
+    await expect(
+      h.store.getFeed({ tenantId, workspaceId, userId: actorId, roles: accessor }),
+    ).rejects.toThrow(/dense data array/);
+    expect(getter).not.toHaveBeenCalled();
+  });
+
+  it("fails closed for accessor-backed roles returned by the membership resolver", async () => {
+    const h = harness([
+      {
+        noticeId,
+        tenantId,
+        workspaceId,
+        title: "Required policy update",
+        body: "Please acknowledge this policy.",
+        summary: "",
+        category: "policy",
+        audience: { type: "roles", ids: ["operator"] },
+        publishAt: new Date("2026-12-28T00:00:00.000Z"),
+        expiresAt: null,
+        pinned: false,
+        requiresAcknowledgement: true,
+        status: "published",
+        createdBy: actorId,
+        createdAt: new Date("2026-12-28T00:00:00.000Z"),
+        updatedAt: new Date("2026-12-28T00:00:00.000Z"),
+        version: 1,
+      },
+    ]);
+    const roles = [];
+    const getter = vi.fn(() => "operator");
+    Object.defineProperty(roles, "0", { enumerable: true, get: getter });
+    roles.length = 1;
+    h.resolveViewer.mockResolvedValue({ roles });
+    await expect(h.store.acknowledge({ noticeId, tenantId, workspaceId, userId: actorId })).resolves.toEqual({
+      acknowledged: false,
+      reason: "notice_not_acknowledgeable",
+    });
+    expect(getter).not.toHaveBeenCalled();
+    expect(h.acknowledgements.updateOne).not.toHaveBeenCalled();
+    expect(h.auditWriter.appendInTransaction).not.toHaveBeenCalled();
+  });
+
   it("persists an acknowledgement once and returns the original receipt on replay", async () => {
     const createdAt = new Date("2026-12-28T00:00:00.000Z");
     const h = harness([
