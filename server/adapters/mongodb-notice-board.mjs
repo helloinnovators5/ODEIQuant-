@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { createNoticeDraft } from "../modules/notice-board.mjs";
+import { canViewNotice, createNoticeDraft, sortNoticesForFeed } from "../modules/notice-board.mjs";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -200,6 +200,76 @@ export function createMongoNoticeBoardStore({ client, notices, auditWriter, auth
         );
         return noticeView(document);
       });
+    },
+
+    async getFeed({
+      tenantId,
+      workspaceId,
+      userId,
+      roles = [],
+      now = new Date(),
+      limit = 100,
+      search = "",
+    } = {}) {
+      const tenant = scope(tenantId, "tenantId");
+      const workspace = scope(workspaceId, "workspaceId");
+      const user = uuid(userId, "userId");
+      if (
+        !Array.isArray(roles) ||
+        roles.length > 100 ||
+        roles.some((role) => typeof role !== "string" || role.trim().length === 0 || role.length > 128)
+      ) {
+        throw new TypeError("roles must contain at most 100 valid role names.");
+      }
+      const viewerRoles = [...new Set(roles.map((role) => role.trim()))];
+      if (!Number.isSafeInteger(limit) || limit < 1 || limit > 200) {
+        throw new RangeError("limit must be an integer from 1 to 200.");
+      }
+      if (typeof search !== "string" || search.length > 120 || search.trim() !== search) {
+        throw new TypeError("search must be a trimmed string of at most 120 characters.");
+      }
+      const instant = date(now, "now");
+      const audienceClauses = [
+        { audience: { $exists: false } },
+        { "audience.type": "all" },
+        { "audience.type": "users", "audience.ids": user },
+        { "audience.type": "workspaces", "audience.ids": workspace },
+      ];
+      if (viewerRoles.length > 0) {
+        audienceClauses.push({
+          "audience.type": "roles",
+          "audience.ids": { $in: viewerRoles },
+        });
+      }
+      const filter = {
+        tenantId: tenant,
+        workspaceId: workspace,
+        status: { $in: ["scheduled", "published"] },
+        $and: [
+          { $or: [{ publishAt: null }, { publishAt: { $lte: instant } }] },
+          { $or: [{ expiresAt: null }, { expiresAt: { $gt: instant } }] },
+          { $or: audienceClauses },
+        ],
+      };
+      if (search) {
+        const escaped = search.replace(/[.*+?^${}()|[\]\\]/g, (match) => String.fromCharCode(92) + match);
+        filter.$and.push({
+          $or: ["title", "body", "summary", "category"].map((field) => ({
+            [field]: { $regex: escaped, $options: "i" },
+          })),
+        });
+      }
+      const rows = await notices
+        .find(filter)
+        .sort({ pinned: -1, publishAt: -1, createdAt: -1, noticeId: -1 })
+        .limit(limit)
+        .toArray();
+      if (!Array.isArray(rows) || rows.length > limit) {
+        throw new TypeError("MongoDB returned an invalid notice feed.");
+      }
+      const viewer = { tenantId: tenant, workspaceId: workspace, userId: user, roles: viewerRoles };
+      const visible = rows.map(noticeView).filter((notice) => canViewNotice(notice, viewer, instant));
+      return Object.freeze(sortNoticesForFeed(visible));
     },
 
     async listDrafts({ tenantId, workspaceId, actorId, limit = 50 } = {}) {
