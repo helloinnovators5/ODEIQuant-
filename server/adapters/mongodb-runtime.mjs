@@ -10,6 +10,7 @@ import { createMongoLedgerStore } from "./mongodb-ledger.mjs";
 import { createMongoSettlementStore } from "./mongodb-settlements.mjs";
 import { createMongoAccountReservationStore } from "./mongodb-account-reservations.mjs";
 import { createMongoWorkerLeaseStore } from "./mongodb-worker-leases.mjs";
+import { createMongoMarketDataStore } from "./mongodb-market-data.mjs";
 import { createMongoPaperPortfolioStore } from "./mongodb-paper-portfolios.mjs";
 
 const DATABASE_NAME = /^[A-Za-z0-9_-]{1,63}$/;
@@ -84,6 +85,9 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
     const workerLeases = createMongoWorkerLeaseStore({
       collection: database.collection("worker_leases"),
     });
+    const marketData = createMongoMarketDataStore({
+      collection: database.collection("market_data_observations"),
+    });
     const paperPortfolios = createMongoPaperPortfolioStore({
       client,
       portfoliosCollection: database.collection("paper_portfolios"),
@@ -102,6 +106,7 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
       settlements.ensureIndexes(),
       accountReservations.ensureIndexes(),
       workerLeases.ensureIndexes(),
+      marketData.ensureIndexes(),
       paperPortfolios.ensureIndexes(),
     ]);
 
@@ -119,6 +124,7 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
       settlements,
       accountReservations,
       workerLeases,
+      marketData,
       paperPortfolios,
       async ping() {
         await database.command({ ping: 1 });
