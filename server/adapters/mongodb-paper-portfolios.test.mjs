@@ -1,8 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import {
-  createMongoPaperPortfolioStore,
-  PaperPortfolioStoreError,
-} from "./mongodb-paper-portfolios.mjs";
+import { createMongoPaperPortfolioStore, PaperPortfolioStoreError } from "./mongodb-paper-portfolios.mjs";
 
 const tenantId = "00000000-0000-4000-8000-000000000101";
 const workspaceId = "00000000-0000-4000-8000-000000000102";
@@ -197,9 +194,9 @@ describe("MongoDB transactional paper portfolio store", () => {
 
   it("fails closed when a transactional portfolio dependency is missing", () => {
     expect(() => createMongoPaperPortfolioStore()).toThrow(/MongoDB client/);
-    expect(() => createMongoPaperPortfolioStore({ client: {}, portfoliosCollection: {}, fillsCollection: {} })).toThrow(
-      /MongoDB client/,
-    );
+    expect(() =>
+      createMongoPaperPortfolioStore({ client: {}, portfoliosCollection: {}, fillsCollection: {} }),
+    ).toThrow(/MongoDB client/);
   });
 
   it("sanitizes persistence failures and always closes sessions", async () => {
