@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   createServerRuntime,
@@ -44,6 +45,26 @@ class FakePool {
     if (sql.includes("FROM control_plane.environment_config")) return { rows: [] };
     if (sql.includes("FROM demo_data.datasets")) return { rows: [] };
     if (sql.includes("FROM control_plane.change_requests")) return { rows: [] };
+    if (sql.includes("FROM control_plane.woocommerce_stores")) {
+      const now = new Date("2026-12-29T00:00:00.000Z");
+      return {
+        rows: [
+          {
+            id: "00000000-0000-4000-8000-000000000074",
+            tenant_id: "tenant-a",
+            workspace_id: "workspace-a",
+            store_url: "https://shop.example.com",
+            consumer_key_reference: "vault://odei/shop/key",
+            consumer_secret_reference: "vault://odei/shop/secret",
+            webhook_secret_reference: "vault://odei/shop/webhook",
+            status: "active",
+            created_by: "00000000-0000-4000-8000-000000000061",
+            created_at: now,
+            updated_at: now,
+          },
+        ],
+      };
+    }
     throw new Error("Unexpected pool query");
   }
 
@@ -101,6 +122,7 @@ describe("server runtime wiring", () => {
       PoolClass: FakePool,
     });
 
+    expect(runtime.webhookProviderIds).toEqual([]);
     expect(runtime.sessionBootstrap).toBeDefined();
     expect(runtime.vercelEnvironmentSyncStore).toBeDefined();
     expect(runtime.billingStore).toBeDefined();
@@ -411,9 +433,17 @@ describe("server runtime wiring", () => {
         DATABASE_URL: "postgres://odei:server-only-secret@127.0.0.1:5432/odei",
         MONGODB_URI: "mongodb://127.0.0.1:27017",
         MONGODB_DATABASE: "odei_runtime_test",
+        WOOCOMMERCE_ALLOWED_STORE_HOSTS: "shop.example.com",
       },
       PoolClass: FakePool,
       MongoClientClass: FakeMongoClient,
+      woocommerceWebhookSecretResolver: {
+        resolve: async (reference) => {
+          expect(reference).toBe("vault://odei/shop/webhook");
+          return "runtime-woocommerce-webhook-secret-with-sufficient-length";
+        },
+      },
+      woocommerceWebhookDispatch: vi.fn(async () => undefined),
       authenticate: async () => ({
         subject: "runtime-test-subject",
         adminUserId: "00000000-0000-4000-8000-000000000061",
@@ -429,6 +459,26 @@ describe("server runtime wiring", () => {
     expect(mongo.workerLeases).toBeDefined();
     expect(await runtime.webhookInbox).toBe(mongo.webhookInbox);
     expect(runtime.processWebhookInboxOnce).toEqual(expect.any(Function));
+    expect(runtime.webhookProviderIds).toEqual(["woocommerce"]);
+    const rawBody = Buffer.from('{"id":42,"status":"processing"}');
+    const signature = createHmac("sha256", "runtime-woocommerce-webhook-secret-with-sufficient-length")
+      .update(rawBody)
+      .digest("base64");
+    const webhookResponse = await fetch(`${baseUrl}/v1/webhooks/woocommerce`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-wc-webhook-signature": signature,
+        "x-wc-webhook-delivery-id": "f6a5c4d3-1234-4abc-8def-1234567890ab",
+        "x-wc-webhook-topic": "order.updated",
+        "x-wc-webhook-resource": "order",
+        "x-wc-webhook-event": "updated",
+        "x-wc-webhook-source": "https://shop.example.com",
+      },
+      body: rawBody,
+    });
+    expect(webhookResponse.status).toBe(202);
+    expect(await webhookResponse.json()).toMatchObject({ accepted: true });
     await expect(
       runtime.processWebhookInboxOnce({ workerId: "runtime-worker", leaseId: "runtime-lease" }),
     ).resolves.toEqual({ status: "idle" });
