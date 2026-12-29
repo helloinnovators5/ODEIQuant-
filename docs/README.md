@@ -64,3 +64,4 @@ A UI surface, placeholder, route, API type, mock, documentation entry or passing
 - [Demo-data registry schema](./DEMO_DATA_REGISTRY_SCHEMA.md) — durable synthetic dataset metadata and idempotent operation tables; explicitly separate from fixture record generation.
 - [WooCommerce Durable Webhook Provider](./WOOCOMMERCE_DURABLE_WEBHOOK_PROVIDER.md) — active-store resolution, Vault-backed signature verification and idempotent dispatcher contract.
 - [WooCommerce REST read client](./WOOCOMMERCE_DURABLE_WEBHOOK_PROVIDER.md#scoped-woocommerce-rest-read-client) — tenant-scoped, allowlisted read-only product/order API access.
+- [OQ-14 durable paper portfolio state](./OQ14_DURABLE_PAPER_PORTFOLIO.md) — transactional, versioned and idempotent MongoDB paper portfolio fills.
