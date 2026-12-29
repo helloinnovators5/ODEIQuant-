@@ -40,3 +40,9 @@ const orders = await commerceApi.listOrders({ storeId, tenantId, workspaceId, pa
 ```
 
 This is a read-only API capability, not automatic synchronization. It does not create/update/delete WooCommerce resources, map WooCommerce data into ODEI domain records, schedule incremental syncs, or provide cursor checkpoints/reconciliation. Those remain separate acceptance work.
+
+## Server runtime composition
+
+The server runtime can now compose this provider directly when both `woocommerceWebhookSecretResolver` and `woocommerceWebhookDispatch` are injected into `createServerRuntime`. The runtime requires PostgreSQL, MongoDB, and a non-empty `WOOCOMMERCE_ALLOWED_STORE_HOSTS` allowlist; it rejects partial configuration and duplicate registration of the `woocommerce` provider. Verified HTTP deliveries are persisted through the existing durable webhook inbox, and the injected dispatcher is registered with the lease-based inbox worker.
+
+This removes the need for a separately exported provider module for this integration path, but it does not remove the need to supply a server-side secret resolver and a correctly idempotent application dispatcher. The runtime exposes configured provider IDs for diagnostics. A successful ingress response means the verified delivery was queued, not that downstream order/product processing completed.
