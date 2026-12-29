@@ -15,7 +15,11 @@ function collection() {
       }
       records.set(key(record), structuredClone(record));
     },
-    findOne: vi.fn(async (filter) => records.get(key(filter)) ?? null),
+    findOne: vi.fn(async (filter) => {
+      const record = records.get(key(filter));
+      if (filter.leaseUntil?.$gt && record?.leaseUntil <= filter.leaseUntil.$gt) return null;
+      return record ?? null;
+    }),
     async findOneAndUpdate(filter, update) {
       if (filter.status === "processing" && filter.attempts?.$gte !== undefined) {
         const record = [...records.values()].find(
@@ -98,6 +102,31 @@ describe("MongoDB durable webhook inbox", () => {
     await expect(inbox.acknowledge({ ...event, workerId: "worker-a", leaseId: "lease-a" })).resolves.toEqual({
       status: "delivered",
     });
+  });
+
+  it("rejects acknowledgement and retry after the worker lease expires", async () => {
+    const db = collection();
+    const inbox = createMongoWebhookInbox({ collection: db, leaseMs: 1_000 });
+    await inbox.enqueue({ ...event, nowMs: 50_000 });
+    await inbox.claim({ workerId: "worker-a", leaseId: "lease-a", nowMs: 50_001 });
+
+    await expect(
+      inbox.acknowledge({
+        ...event,
+        workerId: "worker-a",
+        leaseId: "lease-a",
+        nowMs: 51_001,
+      }),
+    ).resolves.toEqual({ status: "lease_lost" });
+    await expect(
+      inbox.retry({
+        ...event,
+        workerId: "worker-a",
+        leaseId: "lease-a",
+        nowMs: 51_001,
+      }),
+    ).resolves.toEqual({ status: "lease_lost" });
+    expect(db.records.get("telegram:update-42").status).toBe("processing");
   });
 
   it("renews only the current unexpired lease owner", async () => {
