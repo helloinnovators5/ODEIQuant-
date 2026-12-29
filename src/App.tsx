@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { ModuleScreen } from "./components/ModuleScreen";
 import { NoticeBoard } from "./components/NoticeBoard";
+import { Integrations } from "./components/Integrations";
 import { AcceptanceEvidenceCell } from "./components/AcceptanceEvidenceCell";
 import { ApprovalQueue } from "./components/ApprovalQueue";
 import { DemoDataControls } from "./components/DemoDataControls";
@@ -70,6 +71,7 @@ const PAGE_TAB_DEFAULTS: Record<Page, string> = {
   approvals: "queue",
   configuration: "inventory",
   demo: "datasets",
+  integrations: "developer",
 };
 
 const MODULE_STATUS_ORDER: readonly ModuleStatus[] = [
@@ -783,7 +785,9 @@ function App() {
             ? "Master Admin Console"
             : page === "demo"
               ? "Demo Data Manager"
-              : openModule
+              : page === "integrations"
+                ? "Developer Platform & Commerce"
+                : openModule
                 ? `Module Registry / ${openModule.id}`
                 : "Module Registry";
 
@@ -804,6 +808,10 @@ function App() {
   const canSyncConfiguration = hasServerGrant("admin:configuration:sync");
   const canManageDemoData = hasServerGrant("admin:demo-data:manage");
   const canRemoveDemoData = hasServerGrant("admin:demo-data:remove");
+  const canReadDeveloperKeys = hasServerGrant("admin:developer-api-keys:read") || hasServerGrant("admin:developer-api-keys:manage");
+  const canManageDeveloperKeys = hasServerGrant("admin:developer-api-keys:manage");
+  const canReadWooCommerce = hasServerGrant("admin:woocommerce:read") || hasServerGrant("admin:woocommerce:manage");
+  const canManageWooCommerce = hasServerGrant("admin:woocommerce:manage");
 
   // The first MAC destination the role can open is where the menu labels the group, so a role
   // without approvals still sees configuration and demo data grouped under MAC.
@@ -1660,6 +1668,15 @@ function App() {
 
         {page === "notices" && (
           <NoticeBoard canManageNotices={serverPermissionKeys?.includes("admin:notice:manage") === true} />
+        )}
+
+        {page === "integrations" && (
+          <Integrations
+            canReadDeveloperKeys={canReadDeveloperKeys}
+            canManageDeveloperKeys={canManageDeveloperKeys}
+            canReadWooCommerce={canReadWooCommerce}
+            canManageWooCommerce={canManageWooCommerce}
+          />
         )}
 
         {page === "demo" && (
