@@ -93,6 +93,33 @@ export function DemoDataControls({ rows, canManage, canRemove, onChanged }: Demo
     }
   }
 
+  async function runFixtureAction(action: "seed" | "reset", row: DemoDataset) {
+    if (reason.trim().length < 10) {
+      setError("Enter a change reason of at least 10 characters.");
+      return;
+    }
+    setBusy(`${action}:${row.id}`);
+    setError("");
+    setNotice("");
+    try {
+      const result = await requestDemoDataOperation(
+        {
+          action,
+          scopeId: row.scopeId,
+          datasetId: row.id,
+          changeReason: reason,
+        },
+        newIdempotencyKey(),
+      );
+      setNotice(`Dataset ${action} request accepted. Operation ${result.operationId} state: ${result.state}.`);
+      await onChanged();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : `Dataset ${action} failed.`);
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function removeDataset(row: DemoDataset) {
     if (reason.trim().length < 10) {
       setError("Enter a change reason of at least 10 characters.");
@@ -183,10 +210,14 @@ export function DemoDataControls({ rows, canManage, canRemove, onChanged }: Demo
           This session has read-only demo-data access. No lifecycle mutation permission is assigned.
         </div>
       )}
-      <div className="notice" role="note">
-        Seed and reset remain unavailable until a synthetic fixture provider is configured. These controls
-        will not claim that test records were created or reset when no fixture engine exists.
-      </div>
+      {rows.every(
+        (row) => !row.supportedActions.includes("seed") && !row.supportedActions.includes("reset"),
+      ) && (
+        <div className="notice" role="note">
+          Seed and reset remain unavailable until a synthetic fixture provider is configured. These controls
+          will not claim that test records were created or reset when no fixture engine exists.
+        </div>
+      )}
       {error && (
         <div className="notice notice-error" role="alert">
           {error}
@@ -204,6 +235,7 @@ export function DemoDataControls({ rows, canManage, canRemove, onChanged }: Demo
               <th>DATASET</th>
               <th>SCOPE</th>
               <th>STATE</th>
+              {canManage && <th>FIXTURE DATA</th>}
               {canRemove && <th>REMOVE</th>}
             </tr>
           </thead>
@@ -227,6 +259,30 @@ export function DemoDataControls({ rows, canManage, canRemove, onChanged }: Demo
                       : `Fixture provider: ${row.providerKey}`}
                   </small>
                 </td>
+                {canManage && (
+                  <td>
+                    <div className="demo-remove-control">
+                      {row.supportedActions.includes("seed") && (
+                        <button
+                          type="button"
+                          onClick={() => void runFixtureAction("seed", row)}
+                          disabled={busy !== null || ["seeding", "resetting", "removing"].includes(row.state)}
+                        >
+                          {busy === `seed:${row.id}` ? "Seeding…" : "Seed"}
+                        </button>
+                      )}
+                      {row.supportedActions.includes("reset") && (
+                        <button
+                          type="button"
+                          onClick={() => void runFixtureAction("reset", row)}
+                          disabled={busy !== null || ["seeding", "resetting", "removing"].includes(row.state)}
+                        >
+                          {busy === `reset:${row.id}` ? "Resetting…" : "Reset"}
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                )}
                 {canRemove && (
                   <td>
                     <div className="demo-remove-control">
@@ -244,7 +300,7 @@ export function DemoDataControls({ rows, canManage, canRemove, onChanged }: Demo
                         onClick={() => void removeDataset(row)}
                         disabled={
                           busy !== null ||
-                          row.providerKey === "unconfigured" ||
+                          !row.supportedActions.includes("remove") ||
                           ["seeding", "resetting", "removing"].includes(row.state) ||
                           confirmations[row.id] !== `REMOVE ${row.id}`
                         }
