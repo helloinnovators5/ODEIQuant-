@@ -127,7 +127,30 @@ export function createMongoMarketDataStore({ collection } = {}) {
       if (!Array.isArray(bars) || bars.length < 1 || bars.length > MAX_BATCH) {
         throw new RangeError(`bars must contain between 1 and ${MAX_BATCH} observations.`);
       }
-      const normalized = bars.map((bar) => normalizeOhlcvBar(bar));
+      const descriptors = Object.getOwnPropertyDescriptors(bars);
+      const keys = Reflect.ownKeys(descriptors);
+      if (
+        keys.length !== bars.length + 1 ||
+        keys.some(
+          (key) =>
+            key !== "length" &&
+            (typeof key !== "string" ||
+              !/^(0|[1-9]\\d*)$/.test(key) ||
+              Number(key) >= bars.length ||
+              !Object.hasOwn(descriptors[key], "value") ||
+              !descriptors[key].enumerable),
+        )
+      ) {
+        throw new TypeError("bars must be a dense array of own data entries without extra properties.");
+      }
+      const normalized = [];
+      for (let index = 0; index < bars.length; index += 1) {
+        const descriptor = descriptors[String(index)];
+        if (!descriptor || !Object.hasOwn(descriptor, "value") || !descriptor.enumerable) {
+          throw new TypeError("bars cannot contain sparse entries or accessors.");
+        }
+        normalized.push(normalizeOhlcvBar(descriptor.value));
+      }
       const first = normalized[0];
       if (
         normalized.some(
