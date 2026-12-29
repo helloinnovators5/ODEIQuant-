@@ -100,7 +100,8 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
           !activeDescriptor ||
           !Object.hasOwn(activeDescriptor, "value") ||
           activeDescriptor.value !== true
-        ) return false;
+        )
+          return false;
         const principal = { subject: subjectDescriptor.value };
         const membership = await tenantWorkspaceResolver(principal, workspaceId, { session });
         if (
@@ -108,7 +109,8 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
           membership.adminUserId !== actorId ||
           membership.tenantId !== tenantId ||
           membership.workspaceId !== workspaceId
-        ) return false;
+        )
+          return false;
         return authorizer(principal, "admin:notice:manage", { session });
       },
     });
