@@ -24,3 +24,9 @@ The gap report is deliberately observational. A multi-interval gap may be a week
 - Verify retention, redistribution and derived-data rights before serving downstream clients.
 
 This batch validator is a deterministic data-quality foundation, not a live feed, data warehouse, licensed data service or complete OQ-05 acceptance.
+
+## Durable MongoDB OHLCV persistence
+
+The MongoDB runtime now prepares a native `market_data_ohlcv` collection and exposes `marketDataStore`. The adapter stores normalized provider observations under a unique provider/instrument/interval/source-timestamp key, preserves decimal strings and provenance, and treats the first accepted candle as immutable. Exact replays are idempotent; a second payload with changed OHLCV values for the same source identity raises a conflict instead of overwriting history. Series reads are bounded and verify stored content fingerprints before returning data.
+
+This adds durable storage, not a licensed market-data feed, provider failover, exchange-calendar-aware gap classification, point-in-time entitlement enforcement or autonomous ingestion scheduling. Those remain separate OQ-05 acceptance items.
