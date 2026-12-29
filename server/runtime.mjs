@@ -493,6 +493,7 @@ export function createServerRuntime({
       : null,
     webhookReplay: mongoRuntimePromise ? mongoRuntimePromise.then((mongo) => mongo.webhookReplay) : null,
     webhookInbox: mongoRuntimePromise ? mongoRuntimePromise.then((mongo) => mongo.webhookInbox) : null,
+    paperPortfolioStore: mongoRuntimePromise ? mongoRuntimePromise.then((mongo) => mongo.paperPortfolios) : null,
     processNoticeBoardLifecycleOnce: noticeBoardStore
       ? async ({ now, limit } = {}) =>
           noticeBoardStore.processLifecycleBatch({
