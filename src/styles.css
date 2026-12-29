@@ -471,3 +471,29 @@
 .notice-inbox-actions small{color:#8092ab;font-size:9px}
 .notice-board-page .notice-error button{margin-top:8px;padding:7px 10px;border:1px solid #704047;border-radius:5px;background:#2b1c25;color:#f1b6bb;font:inherit;font-size:10px;cursor:pointer}
 @media(max-width:900px){.notice-board-grid{grid-template-columns:1fr}}
+
+
+/* Ecosystem integrations workspace */
+.integrations-page .integration-panel{margin-bottom:18px}
+.integrations-page .integration-form{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-items:end;padding:14px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);margin-bottom:16px}
+.integrations-page .integration-form label{display:grid;gap:6px;color:#aab8cd;font-size:10px}
+.integrations-page .integration-form input,.integrations-page .integration-form select{width:100%;min-width:0;border:1px solid #30415b;border-radius:6px;background:#0b1423;color:var(--text);padding:10px;font-size:11px}
+.integrations-page .integration-form input:focus,.integrations-page .integration-form select:focus{outline:2px solid #6b9cff;outline-offset:1px}
+.integrations-page .primary-button,.integrations-page .secondary-button,.integrations-page .danger-button{border:1px solid #405b80;border-radius:6px;padding:9px 12px;background:#24416a;color:#eaf1ff;font-size:10px;font-weight:700;cursor:pointer}
+.integrations-page .secondary-button{background:#17263d;color:#c5d5ec;border-color:#344967}
+.integrations-page .danger-button{background:#3a2028;color:#ffc5cc;border-color:#75404a}
+.integrations-page button:disabled{opacity:.5;cursor:not-allowed}
+.integrations-page .table-wrap{overflow-x:auto}
+.integrations-page table{width:100%;border-collapse:collapse;font-size:10px}
+.integrations-page th,.integrations-page td{padding:10px 9px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;overflow-wrap:anywhere}
+.integrations-page th{color:#8fa4c2;font-size:9px;text-transform:uppercase;letter-spacing:.7px}
+.integrations-page td{color:#c3cee0}
+.integrations-page td small{display:block;margin-top:4px}
+.integrations-page .integration-actions{display:flex;gap:6px}
+.integrations-page .integration-actions button{padding:6px 8px}
+.integrations-page .muted-copy{color:#8596af;font-size:10px;line-height:1.6}
+.integrations-page .one-time-secret{display:grid;gap:12px;margin-bottom:18px;border-color:#3e6b62}
+.integrations-page .one-time-secret code{display:block;padding:12px;background:#09131d;border:1px solid #31534d;border-radius:6px;color:#9ce3c8;overflow-wrap:anywhere;user-select:all}
+.integrations-page .one-time-secret>p{margin:0;color:#9db6b0;font-size:10px}
+@media(max-width:1050px){.integrations-page .integration-form{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){.integrations-page .integration-form{grid-template-columns:1fr}.integrations-page .page-heading{align-items:flex-start;gap:12px}.integrations-page .integration-actions{flex-wrap:wrap}}
