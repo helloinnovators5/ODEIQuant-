@@ -118,11 +118,11 @@ export function createSettlementLedgerReconciliationWorker(reconcile, options = 
       const workspaceId = uuid(scope.workspaceId, "workspaceId");
       if (active) return Object.freeze({ status: "already_running", processedCount: 0 });
 
-      const operation = (async () => {
+      const operation = Promise.resolve().then(async () => {
         const results = await reconcile({ tenantId, workspaceId, resolveAccounts, limit });
         const batch = validatedBatch(results, limit);
         return Object.freeze({ status: "completed", ...batch });
-      })();
+      });
       active = operation;
       try {
         return await operation;
