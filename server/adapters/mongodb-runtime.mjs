@@ -51,6 +51,16 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
     }
 
     await database.command({ ping: 1 });
+    const topology = await database.command({ hello: 1 });
+    const transactionCapableTopology =
+      (typeof topology?.setName === "string" && topology.setName.length > 0) || topology?.msg === "isdbgrid";
+    if (
+      !transactionCapableTopology ||
+      !Number.isSafeInteger(topology?.logicalSessionTimeoutMinutes) ||
+      topology.logicalSessionTimeoutMinutes < 1
+    ) {
+      throw new Error("MongoDB must be a replica set or sharded cluster with logical sessions enabled.");
+    }
     const audit = createMongoAuditWriter({
       collection: database.collection("audit_events"),
     });

@@ -424,7 +424,10 @@ describe("server runtime wiring", () => {
       db(name) {
         expect(name).toBe("odei_runtime_test");
         return {
-          command: async () => ({ ok: 1 }),
+          command: async (command) =>
+            command.hello === 1
+              ? { setName: "odei-runtime-test-rs", logicalSessionTimeoutMinutes: 30 }
+              : { ok: 1 },
           collection: (collectionName) => {
             if (!collections.has(collectionName)) {
               collections.set(collectionName, {

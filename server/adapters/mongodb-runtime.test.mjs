@@ -15,7 +15,11 @@ function makeCollection() {
   };
 }
 
-function makeClient({ failPing = false, failIndex = false } = {}) {
+function makeClient({
+  failPing = false,
+  failIndex = false,
+  topology = { setName: "odei-rs", logicalSessionTimeoutMinutes: 30 },
+} = {}) {
   const collections = new Map([
     ["audit_events", makeCollection()],
     ["admin_users", makeCollection()],
@@ -46,8 +50,9 @@ function makeClient({ failPing = false, failIndex = false } = {}) {
   ]);
   const database = {
     collection: (name) => collections.get(name),
-    command: vi.fn(async () => {
+    command: vi.fn(async (command) => {
       if (failPing) throw new Error("private connection detail");
+      if (command.hello === 1) return topology;
       return { ok: 1 };
     }),
   };
@@ -133,6 +138,32 @@ describe("MongoDB runtime lifecycle", () => {
     await runtime.ping();
     await runtime.close();
     expect(fake.client.close).toHaveBeenCalledOnce();
+  });
+
+  it("rejects standalone MongoDB because transaction-backed stores require a replica set or sharded cluster", async () => {
+    const fake = makeClient({
+      topology: { isWritablePrimary: true, logicalSessionTimeoutMinutes: 30 },
+    });
+    await expect(
+      createMongoRuntime({
+        uri: "mongodb://localhost:27017",
+        databaseName: "odei",
+        MongoClientClass: fake.MongoClient,
+      }),
+    ).rejects.toThrow("MongoDB runtime initialization failed");
+    expect(fake.client.close).toHaveBeenCalledOnce();
+  });
+
+  it("accepts a sharded MongoDB cluster when logical sessions are enabled", async () => {
+    const fake = makeClient({
+      topology: { msg: "isdbgrid", logicalSessionTimeoutMinutes: 30 },
+    });
+    const runtime = await createMongoRuntime({
+      uri: "mongodb://mongos.example.test:27017",
+      databaseName: "odei",
+      MongoClientClass: fake.MongoClient,
+    });
+    await runtime.close();
   });
 
   it("supports MongoDB SRV URIs", async () => {
