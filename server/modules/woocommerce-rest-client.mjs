@@ -26,11 +26,7 @@ function readOwnDataRecord(value, label, allowedKeys) {
   const record = Object.create(null);
   for (const key of Reflect.ownKeys(descriptors)) {
     const descriptor = descriptors[key];
-    if (
-      typeof key !== "string" ||
-      !allowedKeys.has(key) ||
-      !Object.hasOwn(descriptor, "value")
-    ) {
+    if (typeof key !== "string" || !allowedKeys.has(key) || !Object.hasOwn(descriptor, "value")) {
       throw new TypeError(`${label} must contain only supported own data properties.`);
     }
     record[key] = descriptor.value;
