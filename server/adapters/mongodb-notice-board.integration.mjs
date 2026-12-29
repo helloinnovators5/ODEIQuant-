@@ -111,6 +111,39 @@ test("replica-set Notice Board feed enforces tenant, workspace, audience, lifecy
     },
   ];
   await notices.insertMany(docs);
+  const acknowledgeableNoticeId = docs[0].noticeId;
+  await notices.updateOne(
+    { noticeId: acknowledgeableNoticeId },
+    { $set: { requiresAcknowledgement: true } },
+  );
+  const acknowledgementTime = new Date("2026-12-29T12:30:00.000Z");
+  const firstAcknowledgement = await store.acknowledge({
+    noticeId: acknowledgeableNoticeId,
+    tenantId,
+    workspaceId,
+    userId: viewerId,
+    now: acknowledgementTime,
+  });
+  const replayedAcknowledgement = await store.acknowledge({
+    noticeId: acknowledgeableNoticeId,
+    tenantId,
+    workspaceId,
+    userId: viewerId,
+    now: new Date(acknowledgementTime.getTime() + 60_000),
+  });
+  assert.deepEqual(firstAcknowledgement, {
+    acknowledged: true,
+    replayed: false,
+    acknowledgedAt: acknowledgementTime.toISOString(),
+  });
+  assert.deepEqual(replayedAcknowledgement, firstAcknowledgement);
+  const persistedReceipt = await acknowledgements.findOne({
+    noticeId: acknowledgeableNoticeId,
+    userId: viewerId,
+  });
+  assert.equal(persistedReceipt.tenantId, tenantId);
+  assert.equal(persistedReceipt.workspaceId, workspaceId);
+  assert.equal(persistedReceipt.acknowledgedAt.toISOString(), acknowledgementTime.toISOString());
 
   const feed = await store.getFeed({
     tenantId,
