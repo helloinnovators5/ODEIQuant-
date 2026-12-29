@@ -41,6 +41,8 @@ test("replica-set Notice Board feed enforces tenant, workspace, audience, lifecy
 
   const notices = database.collection("notices");
   const acknowledgements = database.collection("notice_acknowledgements");
+  const memberships = database.collection("tenant_workspace_memberships");
+  const adminUsers = database.collection("admin_users");
   const auditCollection = database.collection("audit_events");
   const auditWriter = createMongoAuditWriter({ collection: auditCollection });
   await auditWriter.ensureIndexes();
@@ -51,6 +53,42 @@ test("replica-set Notice Board feed enforces tenant, workspace, audience, lifecy
     auditWriter,
     authorizeAdmin: async () => true,
     resolveViewer: async () => ({ roles: ["operator"] }),
+    countActiveAudienceMembers: async ({
+      tenantId: scopedTenant,
+      workspaceId: scopedWorkspace,
+      audience,
+      session,
+    }) => {
+      const audienceFilter = {
+        tenantId: scopedTenant,
+        workspaceId: scopedWorkspace,
+        state: "active",
+      };
+      if (audience.type === "roles") audienceFilter.roleKey = { $in: audience.ids };
+      else if (audience.type === "users") audienceFilter.adminUserId = { $in: audience.ids };
+      else if (audience.type === "workspaces") audienceFilter.workspaceId = { $in: audience.ids };
+      const rows = await memberships
+        .aggregate(
+          [
+            { $match: audienceFilter },
+            {
+              $lookup: {
+                from: "admin_users",
+                localField: "adminUserId",
+                foreignField: "id",
+                as: "memberAdmin",
+              },
+            },
+            { $unwind: "$memberAdmin" },
+            { $match: { "memberAdmin.active": true } },
+            { $group: { _id: "$adminUserId" } },
+            { $count: "audienceCount" },
+          ],
+          session ? { session } : undefined,
+        )
+        .toArray();
+      return Number(rows[0]?.audienceCount ?? 0);
+    },
   });
   await store.ensureIndexes();
 
@@ -115,6 +153,16 @@ test("replica-set Notice Board feed enforces tenant, workspace, audience, lifecy
     },
   ];
   await notices.insertMany(docs);
+  await adminUsers.insertMany([
+    { id: viewerId, active: true },
+    { id: otherUserId, active: true },
+    { id: authorId, active: false },
+  ]);
+  await memberships.insertMany([
+    { adminUserId: viewerId, tenantId, workspaceId, state: "active", roleKey: "operator" },
+    { adminUserId: otherUserId, tenantId, workspaceId, state: "active", roleKey: "workspace_member" },
+    { adminUserId: authorId, tenantId, workspaceId, state: "active", roleKey: "operator" },
+  ]);
   const acknowledgeableNoticeId = docs[0].noticeId;
   await notices.updateOne({ noticeId: acknowledgeableNoticeId }, { $set: { requiresAcknowledgement: true } });
   const acknowledgementTime = new Date("2026-12-29T12:30:00.000Z");
@@ -150,6 +198,22 @@ test("replica-set Notice Board feed enforces tenant, workspace, audience, lifecy
   assert.equal(persistedReceipt.workspaceId, workspaceId);
   assert.equal(persistedReceipt.acknowledgedAt.toISOString(), acknowledgementTime.toISOString());
   assert.equal(await auditCollection.countDocuments({ action: "notice.acknowledged", actorId: viewerId }), 1);
+  const summary = await store.getAcknowledgementSummary({
+    noticeId: acknowledgeableNoticeId,
+    tenantId,
+    workspaceId,
+    actorId: viewerId,
+  });
+  assert.deepEqual(summary, {
+    found: true,
+    requiresAcknowledgement: true,
+    acknowledgedCount: 1,
+    audienceCount: 2,
+    acknowledgementCoveragePercent: 50,
+    audienceCountBasis: "current_active_membership",
+    firstAcknowledgedAt: acknowledgementTime.toISOString(),
+    lastAcknowledgedAt: acknowledgementTime.toISOString(),
+  });
 
   const concurrentNoticeId = docs[1].noticeId;
   await notices.updateOne({ noticeId: concurrentNoticeId }, { $set: { requiresAcknowledgement: true } });

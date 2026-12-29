@@ -432,6 +432,7 @@ describe("server runtime wiring", () => {
                 updateMany: async () => ({ modifiedCount: 0 }),
                 updateOne: async () => ({}),
                 findOne: async () => null,
+                countDocuments: async () => 0,
                 findOneAndUpdate: async () => ({ value: null }),
                 insertOne: async () => ({}),
                 deleteOne: async () => ({}),
