@@ -40,11 +40,17 @@ test("replica-set Notice Board feed enforces tenant, workspace, audience, lifecy
 
   const notices = database.collection("notices");
   const acknowledgements = database.collection("notice_acknowledgements");
+  const auditEvents = [];
   const store = createMongoNoticeBoardStore({
     client,
     notices,
     acknowledgements,
-    auditWriter: { appendInTransaction: async () => ({ auditEventId: randomUUID() }) },
+    auditWriter: {
+      appendInTransaction: async ({ event }) => {
+        auditEvents.push(event);
+        return { auditEventId: randomUUID() };
+      },
+    },
     authorizeAdmin: async () => true,
     resolveViewer: async () => ({ roles: ["operator"] }),
   });
@@ -145,6 +151,37 @@ test("replica-set Notice Board feed enforces tenant, workspace, audience, lifecy
   assert.equal(persistedReceipt.tenantId, tenantId);
   assert.equal(persistedReceipt.workspaceId, workspaceId);
   assert.equal(persistedReceipt.acknowledgedAt.toISOString(), acknowledgementTime.toISOString());
+  assert.equal(auditEvents.length, 1);
+
+  const concurrentNoticeId = docs[1].noticeId;
+  await notices.updateOne({ noticeId: concurrentNoticeId }, { $set: { requiresAcknowledgement: true } });
+  const concurrentTime = new Date("2026-12-29T12:45:00.000Z");
+  const concurrentResults = await Promise.all([
+    store.acknowledge({
+      noticeId: concurrentNoticeId,
+      tenantId,
+      workspaceId,
+      userId: viewerId,
+      now: concurrentTime,
+    }),
+    store.acknowledge({
+      noticeId: concurrentNoticeId,
+      tenantId,
+      workspaceId,
+      userId: viewerId,
+      now: concurrentTime,
+    }),
+  ]);
+  assert.equal(concurrentResults.length, 2);
+  assert.ok(concurrentResults.every((result) => result.acknowledged === true));
+  assert.deepEqual(
+    concurrentResults.map((result) => result.replayed).sort(),
+    [false, true],
+  );
+  assert.ok(
+    concurrentResults.every((result) => result.acknowledgedAt === concurrentTime.toISOString()),
+  );
+  assert.equal(auditEvents.length, 2);
 
   const feed = await store.getFeed({
     tenantId,
