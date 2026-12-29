@@ -158,6 +158,23 @@ describe("OQ-22 developer platform", () => {
       valid: false,
       reason: "timestamp_outside_tolerance",
     });
+    expect(() => verifyWebhook({ body, secret: SECRET, header, nowMs: -1 })).toThrow(/non-negative/);
+    expect(
+      verifyWebhook({
+        body,
+        secret: SECRET,
+        header: `t=0,v1=${header.split("v1=")[1]}`,
+        nowMs: timestampMs,
+      }),
+    ).toEqual({ valid: false, reason: "malformed_header" });
+    expect(
+      verifyWebhook({
+        body,
+        secret: SECRET,
+        header: `t=1e6,v1=${header.split("v1=")[1]}`,
+        nowMs: timestampMs,
+      }),
+    ).toEqual({ valid: false, reason: "malformed_header" });
     expect(verifyWebhook({ body, secret: SECRET, header: "v1=abc", nowMs: timestampMs })).toEqual({
       valid: false,
       reason: "malformed_header",
