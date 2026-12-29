@@ -53,7 +53,7 @@ function ownArrayValues(value, label) {
       (key) =>
         key !== "length" &&
         (typeof key !== "string" ||
-          !/^(0|[1-9]\\d*)$/.test(key) ||
+          !/^(0|[1-9]\d*)$/.test(key) ||
           Number(key) >= value.length ||
           !descriptors[key].enumerable ||
           !Object.hasOwn(descriptors[key], "value")),
@@ -109,7 +109,7 @@ function validateEvent(event) {
     typeof targetReference !== "string" ||
     targetReference.length < 1 ||
     targetReference.length > 500 ||
-    /[\\u0000-\\u001f]/.test(targetReference)
+    /[\u0000-\u001f]/.test(targetReference)
   ) {
     throw new TypeError("Audit target reference is invalid.");
   }
