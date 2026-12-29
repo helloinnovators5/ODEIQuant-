@@ -185,8 +185,9 @@ export function createMongoMarketDataStore({ collection } = {}) {
           upsert: true,
         },
       }));
+      let writeResult;
       try {
-        await collection.bulkWrite(operations, { ordered: false });
+        writeResult = await collection.bulkWrite(operations, { ordered: false });
       } catch (error) {
         if (error?.code !== 11000 && error?.code !== 11001) {
           throw new MarketDataStoreError("MARKET_DATA_WRITE_FAILED");
@@ -211,8 +212,8 @@ export function createMongoMarketDataStore({ collection } = {}) {
           throw new MarketDataStoreError("MARKET_DATA_CONFLICT");
         }
       }
-      const insertedCount = Number.isSafeInteger(arguments[0]?.insertedCount)
-        ? arguments[0].insertedCount
+      const insertedCount = Number.isSafeInteger(writeResult?.upsertedCount)
+        ? writeResult.upsertedCount
         : null;
       return Object.freeze({
         providerId: first.providerId,
