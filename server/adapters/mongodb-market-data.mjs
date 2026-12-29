@@ -102,7 +102,7 @@ function readStored(record, scope) {
     }
     if (key !== "recordDigest" && key !== "createdAt" && key !== "_id") copy[key] = descriptor.value;
   }
-  const normalized = normalizeOhlcvBar(copy);
+  const normalized = assessOhlcvSeriesIntegrity({ bars: [copy] }).bars[0];
   const provenance = readOwnDataRecord(
     record.provenance,
     "Stored market-data provenance",
