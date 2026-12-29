@@ -398,6 +398,26 @@ describe("OQ-11/OQ-14/OQ-15/OQ-16 cross-module paper execution workflow", () => 
       }),
     ).rejects.toThrow(/accountId/);
   });
+  it("blocks sell-side account execution before reading or reserving buy-side capacity", async () => {
+    const accountReservations = {
+      getAccount: vi.fn(),
+      reserveEntry: vi.fn(),
+      commitEntry: vi.fn(),
+      release: vi.fn(),
+    };
+    await expect(
+      executePaperWorkflow({
+        ...base,
+        side: "sell",
+        idempotencyStore: createIdempotencyStore(),
+        accountReservations,
+      }),
+    ).rejects.toThrow(/buy-side paper entries only; sell execution is blocked/);
+    expect(accountReservations.getAccount).not.toHaveBeenCalled();
+    expect(accountReservations.reserveEntry).not.toHaveBeenCalled();
+    expect(accountReservations.commitEntry).not.toHaveBeenCalled();
+  });
+
   it("reserves and commits a paper entry against authoritative account capacity", async () => {
     const accountReservations = {
       getAccount: vi.fn(async () => ({
