@@ -503,7 +503,7 @@ describe("PostgreSQL Notice Board persistence", () => {
       });
       expect(result.audienceCount).toBe(audienceCount);
       expect(result.acknowledgementCoveragePercent).toBeNull();
-      expect(result.audienceCountBasis).toBe("current_active_membership");
+      expect(result.audienceCountBasis).toBe("publication_snapshot");
     }
   });
 
