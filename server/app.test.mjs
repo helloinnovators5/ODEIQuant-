@@ -561,17 +561,22 @@ describe("administrative HTTP foundation", () => {
     });
     const getFeed = vi.fn(async () => []);
     await start({
-      authenticate: async (request) => { request.coreContext = context; return principal; },
+      authenticate: async (request) => {
+        request.coreContext = context;
+        return principal;
+      },
       authorize: async () => true,
       noticeBoardStore: { getFeed },
     });
     const response = await fetch(`${baseUrl}/v1/admin/notices?q=maintenance`);
     expect(response.status).toBe(200);
-    expect(getFeed).toHaveBeenCalledWith(expect.objectContaining({
-      tenantId: principal.tenantId,
-      workspaceId: principal.workspaceId,
-      search: "maintenance",
-    }));
+    expect(getFeed).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tenantId: principal.tenantId,
+        workspaceId: principal.workspaceId,
+        search: "maintenance",
+      }),
+    );
   });
 
   it("rejects duplicate and oversized Notice Board search terms before querying storage", async () => {
