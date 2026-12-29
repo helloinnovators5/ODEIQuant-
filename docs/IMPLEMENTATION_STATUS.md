@@ -2,6 +2,7 @@
 
 This checkpoint reconciles the latest merged implementation and active parallel workstreams. Historical entries below are retained for audit context and do not override this checkpoint.
 
+- **PR #637 open**: adds real MongoDB replica-set crash-recovery coverage for the OQ-14/OQ-15 paper execution integration. It injects an interruption between durable order fill and portfolio projection, then retries and verifies exactly-once portfolio application. The test requires `MONGODB_REPLICA_SET_TEST_URI`; skip status must be checked before claiming execution. Exact-head CI pending.
 - **OQ-14 workflow reconciliation opened in PR #633**: `executePaperWorkflow` uses the durable portfolio snapshot, persists deterministic fill IDs, returns `recovery_required` on projection failure and repairs missing projections by replaying the durable order's fill events. The order and portfolio writes are separate transactions; cross-aggregate atomicity and real crash-injection evidence remain outstanding.
 
 - **PR #628 merged** as `e84d033c59dc2a92931ff6a27b4468d04471eff2`: hardens MAC synthetic demo-data operation inputs, including strict identifiers, inherited/accessor rejection and valid audit request IDs. Exact-head Vite CI, PostgreSQL migration tests, Browser E2E and CodeQL passed before merge. This is input hardening; fixture seed/reset execution remains outstanding.
