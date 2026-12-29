@@ -1469,3 +1469,16 @@ This checkpoint records the exact scope of three merged engineering increments a
 - **PR #664 merged** as `6f3383b4dc04472ea443e98ccb3b4cbb73658ea4`: the workspace-scoped Developer API-key administration listing now includes validated current-window quota usage where present: used, limit, remaining, window start/reset and last-request decision. Keys with no usage row explicitly return `quotaUsage: null`. The query is scoped by tenant/workspace and exposes neither API tokens nor token digests.
 - **Exact-head verification**: Vite CI, Browser E2E, CodeQL and PostgreSQL control-plane migration tests all passed.
 - **Acceptance boundary**: this provides current-window usage visibility only. Historical analytics, billing-grade metering, plan entitlements, broader route enforcement, SDKs and a complete Developer Portal remain outstanding.
+
+## Verified MongoDB Notice Board acknowledgement analytics checkpoint — 29 December 2026
+
+- **PR #669 merged** as `f3bb4bd4380c0233cc1eb76123f392f839ac61b5`: MongoDB Notice Board now supports acknowledgement-summary reads with active admin authorization, scoped receipt count and first/last timestamps, plus current eligible audience counts computed from active tenant/workspace memberships joined to active admin users. Audience filters support all/users/roles/workspaces.
+- **Summary semantics**: the denominator is explicitly `current_active_membership`, a point-in-time count rather than a reconstruction of membership at publication time. Coverage is null when acknowledgement is not required, the audience is empty, or receipt count exceeds the current audience. A dedicated compound index supports notice-scoped time ordering; inconsistent receipt history fails closed.
+- **Exact-head checks**: Vite CI, Browser E2E, CodeQL, PostgreSQL control-plane migration tests and MongoDB replica-set integration tests all passed.
+- **Acceptance boundary**: this is MongoDB adapter parity only. Production routes remain PostgreSQL-backed. Notification inbox/read-receipt parity, canonical identity/membership migration reconciliation, route cutover, attachments, moderation, export and supervised delivery operations remain open. No dual-write or production cutover was introduced.
+
+## Verified WooCommerce read-credential validation checkpoint — 29 December 2026
+
+- **PR #668 merged** as `5d8c29552f2c8c5162cfca7ac3bf9731dba1f483`: adds a tenant/workspace-scoped, read-only store credential validation operation using the server-side secret resolver and a bounded `GET /products?page=1&per_page=1` request. It returns a minimal structured result and sanitizes invalid-credential/upstream failures.
+- **Exact-head checks**: Vite CI, Browser E2E, CodeQL and PostgreSQL control-plane migration tests all passed.
+- **Acceptance boundary**: this verifies product-read API access only. It does not establish write permissions, order/customer/refund access, webhook registration, full store onboarding, product/order synchronization, retries or reconciliation.
