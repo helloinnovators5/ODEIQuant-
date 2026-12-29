@@ -1,4 +1,7 @@
 import { createMongoExecutionIdempotencyStore } from "./mongodb-execution-idempotency.mjs";
+import { createMongoAuthorizer } from "./mongodb-authorization.mjs";
+import { createMongoTenantWorkspaceResolver } from "./mongodb-tenant-workspaces.mjs";
+import { createMongoNoticeBoardStore } from "./mongodb-notice-board.mjs";
 import { createMongoAuditWriter } from "./mongodb-audit.mjs";
 import { createMongoResearchExperimentStore } from "./mongodb-research-experiments.mjs";
 import { createMongoCoreDomainEventStore } from "./mongodb-core-domain-events.mjs";
@@ -51,6 +54,43 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
     const audit = createMongoAuditWriter({
       collection: database.collection("audit_events"),
     });
+    const adminUsers = database.collection("admin_users");
+    const memberships = database.collection("tenant_memberships");
+    const tenants = database.collection("tenants");
+    const workspaces = database.collection("workspaces");
+    const authorizer = createMongoAuthorizer({
+      adminUsers,
+      roleAssignments: database.collection("role_assignments"),
+      rolePermissions: database.collection("role_permissions"),
+      permissions: database.collection("permissions"),
+    });
+    const tenantWorkspaceResolver = createMongoTenantWorkspaceResolver({
+      adminUsers,
+      memberships,
+      tenants,
+      workspaces,
+    });
+    const noticeBoard = createMongoNoticeBoardStore({
+      client,
+      notices: database.collection("notices"),
+      auditWriter: audit,
+      authorizeAdmin: async ({ actorId, tenantId, workspaceId, session }) => {
+        const admin = await adminUsers.findOne(
+          { id: actorId, active: true },
+          session ? { session } : undefined,
+        );
+        if (!admin || typeof admin.externalSubject !== "string") return false;
+        const principal = { subject: admin.externalSubject };
+        const membership = await tenantWorkspaceResolver(principal, workspaceId, { session });
+        if (
+          !membership ||
+          membership.adminUserId !== actorId ||
+          membership.tenantId !== tenantId ||
+          membership.workspaceId !== workspaceId
+        ) return false;
+        return authorizer(principal, "admin:notice:manage", { session });
+      },
+    });
     const executionIdempotency = createMongoExecutionIdempotencyStore({
       collection: database.collection("execution_idempotency_v2"),
     });
@@ -99,6 +139,9 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
     });
     await Promise.all([
       audit.ensureIndexes(),
+      authorizer.ensureIndexes(),
+      tenantWorkspaceResolver.ensureIndexes(),
+      noticeBoard.ensureIndexes(),
       executionIdempotency.ensureIndexes(),
       researchExperiments.ensureIndexes(),
       coreDomainEvents.ensureIndexes(),
@@ -118,6 +161,9 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
     return Object.freeze({
       database,
       audit,
+      authorizer,
+      tenantWorkspaceResolver,
+      noticeBoard,
       executionIdempotency,
       researchExperiments,
       coreDomainEvents,
