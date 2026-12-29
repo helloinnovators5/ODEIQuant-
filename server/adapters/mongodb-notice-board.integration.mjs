@@ -149,10 +149,7 @@ test("replica-set Notice Board feed enforces tenant, workspace, audience, lifecy
   assert.equal(persistedReceipt.tenantId, tenantId);
   assert.equal(persistedReceipt.workspaceId, workspaceId);
   assert.equal(persistedReceipt.acknowledgedAt.toISOString(), acknowledgementTime.toISOString());
-  assert.equal(
-    await auditCollection.countDocuments({ action: "notice.acknowledged", actorId: viewerId }),
-    1,
-  );
+  assert.equal(await auditCollection.countDocuments({ action: "notice.acknowledged", actorId: viewerId }), 1);
 
   const concurrentNoticeId = docs[1].noticeId;
   await notices.updateOne({ noticeId: concurrentNoticeId }, { $set: { requiresAcknowledgement: true } });
@@ -177,10 +174,7 @@ test("replica-set Notice Board feed enforces tenant, workspace, audience, lifecy
   assert.ok(concurrentResults.every((result) => result.acknowledged === true));
   assert.deepEqual(concurrentResults.map((result) => result.replayed).sort(), [false, true]);
   assert.ok(concurrentResults.every((result) => result.acknowledgedAt === concurrentTime.toISOString()));
-  assert.equal(
-    await auditCollection.countDocuments({ action: "notice.acknowledged", actorId: viewerId }),
-    2,
-  );
+  assert.equal(await auditCollection.countDocuments({ action: "notice.acknowledged", actorId: viewerId }), 2);
 
   const feed = await store.getFeed({
     tenantId,
