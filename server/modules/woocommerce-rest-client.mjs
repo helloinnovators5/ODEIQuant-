@@ -201,7 +201,7 @@ export function createWooCommerceRestClient(options = {}) {
     const { storeId, tenantId, workspaceId } = readOwnDataRecord(
       input,
       "WooCommerce API request",
-      new Set(["storeId", "tenantId", "workspaceId", "page", "perPage", "status"]),
+      new Set(["storeId", "tenantId", "workspaceId", "page", "perPage", "status", "productId", "orderId"]),
     );
     const { baseUrl, consumerKey, consumerSecret } = await resolveStore({ storeId, tenantId, workspaceId });
     const path = id === undefined ? resource : `${resource}/${resourceId(id)}`;
