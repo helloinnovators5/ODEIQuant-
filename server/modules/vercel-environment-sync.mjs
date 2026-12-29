@@ -225,7 +225,7 @@ export function createVercelEnvironmentSyncWorker({
         }
       }
       return Object.freeze({
-        status: "completed",
+        status: results.some((result) => result.status === "error") ? "partial" : "completed",
         polled: requestIds.length,
         results: Object.freeze(results),
       });
