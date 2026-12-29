@@ -18,6 +18,9 @@ This checkpoint reconciles the merged implementation and frontend work with the 
 
 - **Demo-data registry schema opened in PR #616**: migration 027 creates synthetic dataset metadata and idempotent operation tables required by the existing PostgreSQL adapter. This does not seed domain records; a fixture provider and explicit reset/cleanup contract remain required.
 
+- **PR #616 merged** as `dc15ee9353f9a60b09fa3bb5ebfddecc9f43ce21`: migration 027 creates the synthetic demo-data dataset metadata and idempotent operation tables required by the existing PostgreSQL adapter. Vite CI, PostgreSQL migration tests, Browser E2E and CodeQL passed. Domain fixture generation and safe reset/cleanup remain outstanding.
+- **WooCommerce active-store webhook composition opened in PR #617**: resolves a signed source URL only when exactly one active tenant/workspace store matches; resolves the opaque webhook-secret reference server-side; verifies exact raw bytes; attaches tenant/workspace identity to the durable inbox event; delegates side effects to an injected idempotent dispatcher. Product/order synchronization and production provider operations remain outside this slice.
+
 ---
 
 # Latest parallel engineering checkpoint — 29 December 2026
