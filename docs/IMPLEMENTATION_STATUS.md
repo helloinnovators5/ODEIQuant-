@@ -1,11 +1,11 @@
-# Latest parallel engineering checkpoint — 29 December 2026 (main 5d18751f)
+# Latest parallel engineering checkpoint — 29 December 2026 (main 0a5848b5)
 
 This checkpoint supersedes earlier dated summaries below; historical entries are retained for audit context.
 
-- **Canonical main:** `5d18751f646c3258f3632a96fef7d6aef1c83d24`.
+- **Canonical main:** `0a5848b5827f4812f4ce008654c7068f382b30fe`.
 - **PR #707 merged — OQ-20 persisted settlement Date validation:** ledger-posting timestamps are checked with the intrinsic `Date.prototype.getTime.call`, avoiding an instance-overridable property. Regression coverage verifies a hostile own getter is not invoked. Exact-head Vite CI, Browser E2E, PostgreSQL migration, MongoDB replica-set integration and CodeQL checks all passed before merge. This is targeted input hardening, not completion of OQ-19/OQ-20 or provider reconciliation.
 - **PR #706 merged — implementation-status checkpoint:** records PR #705 reservation Date hardening, the deployment/governance evidence and current parallel workstreams.
-- **PR #708 open — OQ-15 expiry-worker clock validation:** uses the intrinsic Date operation and adds an overridden-getter regression test. PostgreSQL migration and Vite CI have passed; Browser E2E passed; CodeQL was still running at this checkpoint.
+- **PR #708 merged — OQ-15 expiry-worker clock validation:** uses the intrinsic Date operation and adds an overridden-getter regression test. Exact-head PostgreSQL migration, Vite CI, Browser E2E and CodeQL checks all passed before merge.
 - **PR #709 open — OQ-05 market-data freshness clock validation:** caches the intrinsic Date epoch for all freshness comparisons and adds an overridden-getter regression test. Its first Vite run caught formatting-only issues, which were corrected; checks for the updated head are pending.
 - **Other recent targeted increments:** #705 reservation Date validation; #703 settlement input validation; #701/#702 MongoDB transaction topology and status checkpoint; #700 strict UTF-8 WooCommerce webhook parsing; #697 partial cryptographic inventory; #695/#694 MAC/Vercel lease fencing; #692 safe webhook snapshots; #690 canonical Developer Platform webhook timestamps; #689 Notice Board fail-closed visibility; #687 treasury clock validation; #684 reservation expiry compare-and-set; #682/#686 Telegram adapter/runtime reconciliation; #680 market-data normalization/freshness.
 - **Global OQ acceptance:** the evidence-based register still classifies all 24 OQ modules as In Progress and 0 as Verified Built. Focused changes and passing CI do not establish whole-module completion.
