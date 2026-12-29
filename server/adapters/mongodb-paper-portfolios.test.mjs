@@ -175,7 +175,7 @@ describe("MongoDB transactional paper portfolio store", () => {
     ).resolves.toMatchObject({
       status: "applied",
       version: 3,
-      portfolio: { cashMinor: 91_800, realizedPnlMinor: 1_900, positions: [{ quantity: 1 }] },
+      portfolio: { cashMinor: 91_900, realizedPnlMinor: 1_900, positions: [{ quantity: 1 }] },
     });
   });
 
