@@ -95,8 +95,8 @@ export function createMongoAuthorizer({ adminUsers, roleAssignments, rolePermiss
     ]);
   }
 
-  async function resolvePermissionKeys(subject) {
-    const admin = await adminUsers.findOne({ externalSubject: subject, active: true });
+  async function resolvePermissionKeys(subject, session) {
+    const admin = await adminUsers.findOne({ externalSubject: subject, active: true }, session ? { session } : undefined);
     if (!admin) return [];
     const trustedAdmin = readOwnDataRecord(
       admin,
@@ -112,7 +112,7 @@ export function createMongoAuthorizer({ adminUsers, roleAssignments, rolePermiss
       throw new TypeError("MongoDB active administrator identity is inconsistent.");
     }
     const assignments = readBoundedDataRows(
-      await roleAssignments.find({ userId: trustedAdmin.id }).limit(257).toArray(),
+      await roleAssignments.find({ userId: trustedAdmin.id }, session ? { session } : undefined).limit(257).toArray(),
       "role assignment",
       256,
       new Set(["userId", "roleId"]),
@@ -127,7 +127,7 @@ export function createMongoAuthorizer({ adminUsers, roleAssignments, rolePermiss
     if (roleIds.length === 0) return [];
     const grants = readBoundedDataRows(
       await rolePermissions
-        .find({ roleId: { $in: roleIds } })
+        .find({ roleId: { $in: roleIds } }, session ? { session } : undefined)
         .limit(2_049)
         .toArray(),
       "role permission",
@@ -144,7 +144,7 @@ export function createMongoAuthorizer({ adminUsers, roleAssignments, rolePermiss
     if (permissionIds.length === 0) return [];
     const catalog = readBoundedDataRows(
       await permissions
-        .find({ id: { $in: permissionIds } })
+        .find({ id: { $in: permissionIds } }, session ? { session } : undefined)
         .limit(2_049)
         .toArray(),
       "permission catalog",
@@ -161,23 +161,23 @@ export function createMongoAuthorizer({ adminUsers, roleAssignments, rolePermiss
     return [...new Set(keys)].sort();
   }
 
-  const authorize = async function authorize(principal, permissionKey) {
+  const authorize = async function authorize(principal, permissionKey, { session } = {}) {
     const subject = subjectOf(principal);
     if (!subject || typeof permissionKey !== "string" || !PERMISSION_KEY.test(permissionKey)) {
       return false;
     }
     try {
-      return (await resolvePermissionKeys(subject)).includes(permissionKey);
+      return (await resolvePermissionKeys(subject, session)).includes(permissionKey);
     } catch {
       throw new Error("Administrative permission lookup failed.");
     }
   };
 
-  authorize.listPermissions = async function listPermissions(principal) {
+  authorize.listPermissions = async function listPermissions(principal, { session } = {}) {
     const subject = subjectOf(principal);
     if (!subject) return Object.freeze([]);
     try {
-      return Object.freeze(await resolvePermissionKeys(subject));
+      return Object.freeze(await resolvePermissionKeys(subject, session));
     } catch {
       throw new Error("Administrative permission lookup failed.");
     }
