@@ -91,6 +91,19 @@ describe("MongoDB durable webhook inbox", () => {
     });
   });
 
+  it("accepts dense non-empty JSON arrays and preserves nested array values", async () => {
+    const db = collection();
+    const inbox = createMongoWebhookInbox({ collection: db });
+    const payload = {
+      events: ["created", "updated"],
+      nested: [{ id: 1 }, { id: 2 }],
+      matrix: [[1, 2], [3, 4]],
+    };
+
+    await expect(inbox.enqueue({ ...event, payload })).resolves.toEqual({ status: "queued" });
+    expect(db.records.get("telegram:update-42").payload).toEqual(payload);
+  });
+
   it("rejects accessor-backed and non-JSON payload values without invoking user code", async () => {
     const inbox = createMongoWebhookInbox({ collection: collection() });
     let getterCalled = false;
