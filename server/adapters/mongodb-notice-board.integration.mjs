@@ -53,7 +53,12 @@ test("replica-set Notice Board feed enforces tenant, workspace, audience, lifecy
     auditWriter,
     authorizeAdmin: async () => true,
     resolveViewer: async () => ({ roles: ["operator"] }),
-    countActiveAudienceMembers: async ({ tenantId: scopedTenant, workspaceId: scopedWorkspace, audience, session }) => {
+    countActiveAudienceMembers: async ({
+      tenantId: scopedTenant,
+      workspaceId: scopedWorkspace,
+      audience,
+      session,
+    }) => {
       const audienceFilter = {
         tenantId: scopedTenant,
         workspaceId: scopedWorkspace,
@@ -62,21 +67,26 @@ test("replica-set Notice Board feed enforces tenant, workspace, audience, lifecy
       if (audience.type === "roles") audienceFilter.roleKey = { $in: audience.ids };
       else if (audience.type === "users") audienceFilter.adminUserId = { $in: audience.ids };
       else if (audience.type === "workspaces") audienceFilter.workspaceId = { $in: audience.ids };
-      const rows = await memberships.aggregate([
-        { $match: audienceFilter },
-        {
-          $lookup: {
-            from: "admin_users",
-            localField: "adminUserId",
-            foreignField: "id",
-            as: "memberAdmin",
-          },
-        },
-        { $unwind: "$memberAdmin" },
-        { $match: { "memberAdmin.active": true } },
-        { $group: { _id: "$adminUserId" } },
-        { $count: "audienceCount" },
-      ], session ? { session } : undefined).toArray();
+      const rows = await memberships
+        .aggregate(
+          [
+            { $match: audienceFilter },
+            {
+              $lookup: {
+                from: "admin_users",
+                localField: "adminUserId",
+                foreignField: "id",
+                as: "memberAdmin",
+              },
+            },
+            { $unwind: "$memberAdmin" },
+            { $match: { "memberAdmin.active": true } },
+            { $group: { _id: "$adminUserId" } },
+            { $count: "audienceCount" },
+          ],
+          session ? { session } : undefined,
+        )
+        .toArray();
       return Number(rows[0]?.audienceCount ?? 0);
     },
   });
