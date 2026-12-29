@@ -119,10 +119,7 @@ function fakePool({ activeAdmin = true, failAudit = false, quotaRowOverride = nu
         if (sql.includes("JOIN control_plane.developer_api_quota_usage")) {
           const rows = [...quotaUsage.values()]
             .map((usage) => ({ usage, key: records.get(usage.key_id) }))
-            .filter(
-              ({ key }) =>
-                key?.tenant_id === values[0] && key?.workspace_id === values[1],
-            )
+            .filter(({ key }) => key?.tenant_id === values[0] && key?.workspace_id === values[1])
             .slice(0, values[2])
             .map(({ usage }) => ({
               key_id: usage.key_id,
