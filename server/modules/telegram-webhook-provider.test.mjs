@@ -34,6 +34,8 @@ describe("Telegram webhook provider composition", () => {
     const dispatch = vi.fn(async () => {});
     const provider = createTelegramWebhookProvider({ secretToken: SECRET, dispatch });
     const inbox = {
+      leaseMs: 1_200,
+      renewLease: vi.fn(async () => ({ status: "renewed" })),
       claim: vi.fn(async () => ({
         providerId: "telegram",
         eventId: "update:51",
