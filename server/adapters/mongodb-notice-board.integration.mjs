@@ -1,0 +1,132 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { after, test } from "node:test";
+import { MongoClient } from "mongodb";
+import { createMongoNoticeBoardStore } from "./mongodb-notice-board.mjs";
+
+const uri = process.env.MONGODB_REPLICA_SET_TEST_URI;
+const databaseName = `odei_notice_feed_${randomUUID().replaceAll("-", "").slice(0, 20)}`;
+const tenantId = randomUUID();
+const workspaceId = randomUUID();
+const viewerId = randomUUID();
+const otherUserId = randomUUID();
+const authorId = randomUUID();
+let client;
+let database;
+
+after(async () => {
+  if (database) {
+    try {
+      await database.dropDatabase();
+    } catch {
+      // Preserve the assertion or connection failure.
+    }
+  }
+  if (client) await client.close();
+});
+
+test("replica-set Notice Board feed enforces tenant, workspace, audience, lifecycle and literal search", {
+  skip: !uri,
+}, async () => {
+  client = new MongoClient(uri, {
+    serverSelectionTimeoutMS: 5_000,
+    connectTimeoutMS: 5_000,
+    maxPoolSize: 5,
+    retryWrites: true,
+  });
+  await client.connect();
+  database = client.db(databaseName);
+  await database.command({ ping: 1 });
+
+  const notices = database.collection("notices");
+  const store = createMongoNoticeBoardStore({
+    client,
+    notices,
+    auditWriter: { appendInTransaction: async () => ({ auditEventId: randomUUID() }) },
+    authorizeAdmin: async () => true,
+  });
+  await store.ensureIndexes();
+
+  const now = new Date("2026-12-29T12:00:00.000Z");
+  const base = {
+    tenantId,
+    workspaceId,
+    body: "Planned maintenance window",
+    summary: "Service update",
+    category: "operations",
+    publishAt: new Date("2026-12-29T10:00:00.000Z"),
+    expiresAt: null,
+    pinned: false,
+    requiresAcknowledgement: false,
+    status: "published",
+    createdBy: authorId,
+    createdAt: new Date("2026-12-29T09:00:00.000Z"),
+    updatedAt: new Date("2026-12-29T09:00:00.000Z"),
+    version: 1,
+    schemaVersion: 1,
+  };
+  const docs = [
+    { ...base, noticeId: randomUUID(), title: "Maintenance notice", audience: { type: "all", ids: [] } },
+    { ...base, noticeId: randomUUID(), title: "User-only notice", audience: { type: "users", ids: [viewerId] } },
+    { ...base, noticeId: randomUUID(), title: "Role-only notice", audience: { type: "roles", ids: ["operator"] } },
+    { ...base, noticeId: randomUUID(), title: "Other-user notice", audience: { type: "users", ids: [otherUserId] } },
+    {
+      ...base,
+      noticeId: randomUUID(),
+      title: "Expired maintenance",
+      expiresAt: new Date("2026-12-29T11:59:59.999Z"),
+      audience: { type: "all", ids: [] },
+    },
+    {
+      ...base,
+      noticeId: randomUUID(),
+      tenantId: randomUUID(),
+      title: "Other tenant maintenance",
+      audience: { type: "all", ids: [] },
+    },
+    {
+      ...base,
+      noticeId: randomUUID(),
+      workspaceId: randomUUID(),
+      title: "Other workspace maintenance",
+      audience: { type: "all", ids: [] },
+    },
+  ];
+  await notices.insertMany(docs);
+
+  const feed = await store.getFeed({
+    tenantId,
+    workspaceId,
+    userId: viewerId,
+    roles: ["operator"],
+    now,
+    search: "maintenance",
+    limit: 20,
+  });
+  assert.deepEqual(
+    feed.map((notice) => notice.title).sort(),
+    ["Maintenance notice", "Role-only notice", "User-only notice"].sort(),
+  );
+  assert.ok(feed.every((notice) => notice.tenantId === tenantId && notice.workspaceId === workspaceId));
+
+  const literalSearch = await store.getFeed({
+    tenantId,
+    workspaceId,
+    userId: viewerId,
+    roles: ["operator"],
+    now,
+    search: "maint.*",
+    limit: 20,
+  });
+  assert.deepEqual(literalSearch, []);
+
+  const bounded = await store.getFeed({
+    tenantId,
+    workspaceId,
+    userId: viewerId,
+    roles: ["operator"],
+    now,
+    limit: 2,
+  });
+  assert.equal(bounded.length, 2);
+});
