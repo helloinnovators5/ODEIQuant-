@@ -60,3 +60,4 @@ evidence of completion. Where it appears to conflict with the blueprint or with
 ## Status rule
 
 A UI surface, placeholder, route, API type, mock, documentation entry or passing frontend build does not by itself prove a backend capability or completed quant module. A module is Verified built only after working functionality, integration tests, security review and acceptance evidence pass. See the master traceability register and current implementation status.
+- [OQ-22 Durable Webhook Inbox Worker](./OQ22_WEBHOOK_INBOX_WORKER.md) — supervised worker process, configuration and operational acceptance boundary.
