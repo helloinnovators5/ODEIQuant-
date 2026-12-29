@@ -3,7 +3,7 @@ import { createWebhookInboxWorker } from "./webhook-inbox-worker.mjs";
 
 function setup() {
   const inbox = {
-    leaseMs: 900,
+    leaseMs: 1_200,
     renewLease: vi.fn(async () => ({ status: "renewed" })),
     claim: vi.fn(async () => ({
       providerId: "provider-a",
@@ -54,7 +54,7 @@ describe("OQ-22 durable webhook inbox worker", () => {
       );
       const worker = createWebhookInboxWorker({ inbox, dispatchers: { "provider-a": dispatch } });
       const processing = worker.processOnce({ workerId: "worker-a", leaseId: "lease-a" });
-      await vi.advanceTimersByTimeAsync(900);
+      await vi.advanceTimersByTimeAsync(1_200);
       expect(inbox.renewLease).toHaveBeenCalledTimes(3);
       finishDispatch();
       await expect(processing).resolves.toEqual({ status: "delivered" });
@@ -75,7 +75,7 @@ describe("OQ-22 durable webhook inbox worker", () => {
       );
       const worker = createWebhookInboxWorker({ inbox, dispatchers: { "provider-a": dispatch } });
       const processing = worker.processOnce({ workerId: "worker-a", leaseId: "lease-a", nowMs: 1_000 });
-      await vi.advanceTimersByTimeAsync(300);
+      await vi.advanceTimersByTimeAsync(400);
       expect(inbox.claim).toHaveBeenCalledWith({ workerId: "worker-a", leaseId: "lease-a", nowMs: 1_000 });
       expect(inbox.renewLease).toHaveBeenCalledWith({
         providerId: "provider-a",
