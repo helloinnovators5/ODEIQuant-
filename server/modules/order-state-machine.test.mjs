@@ -129,7 +129,7 @@ describe("OQ-15 simulation-only order state machine", () => {
       /supported own data properties/,
     );
     const draft = createSimulatedOrder(input);
-    expect(
+    await expect(
       transitionSimulatedOrder({ order: draft, nextStatus: "pending_risk", ignored: true }),
     ).rejects.toThrow(/supported own data properties/);
   });
