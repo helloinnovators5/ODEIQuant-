@@ -84,6 +84,7 @@ export function createWebhookInboxWorker(input = {}) {
   }
   const claimEvent = readInboxMethod(inbox, "claim");
   const acknowledge = readInboxMethod(inbox, "acknowledge");
+  const renewLease = readInboxMethod(inbox, "renewLease");
   const retry = readInboxMethod(inbox, "retry");
 
   const suppliedDispatchers = options.dispatchers;
@@ -176,6 +177,16 @@ export function createWebhookInboxWorker(input = {}) {
         });
       }
 
+      const renewCurrentLease = async () => {
+        const renewal = readWorkerResult(
+          await renewLease(identity),
+          "inbox.renewLease result",
+          new Set(["renewed", "lease_lost"]),
+          new Set(["status"]),
+        );
+        return Object.freeze({ status: renewal.status });
+      };
+
       try {
         await dispatch(
           Object.freeze({
@@ -184,6 +195,7 @@ export function createWebhookInboxWorker(input = {}) {
             payload,
             idempotencyKey: `webhook:${providerId}:${eventId}`,
           }),
+          Object.freeze({ renewLease: renewCurrentLease }),
         );
       } catch {
         const result = readWorkerResult(
