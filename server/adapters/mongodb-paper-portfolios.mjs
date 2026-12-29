@@ -138,11 +138,16 @@ function readStored(record, scope) {
     throw new PaperPortfolioStoreError("PORTFOLIO_SCOPE_MISMATCH");
   }
   const version = integer(value.version, "Stored portfolio version", { minimum: 1 });
+  const portfolio = normalizePortfolio(value.portfolio, scope);
+  if (version !== portfolio.fillCount + 1) {
+    throw new PaperPortfolioStoreError("PORTFOLIO_VERSION_FILL_COUNT_MISMATCH");
+  }
   if (
     !(value.createdAt instanceof Date) ||
     !Number.isFinite(value.createdAt.getTime()) ||
     !(value.updatedAt instanceof Date) ||
-    !Number.isFinite(value.updatedAt.getTime())
+    !Number.isFinite(value.updatedAt.getTime()) ||
+    value.updatedAt.getTime() < value.createdAt.getTime()
   ) {
     throw new PaperPortfolioStoreError("PORTFOLIO_CORRUPT");
   }
@@ -151,7 +156,7 @@ function readStored(record, scope) {
     workspaceId: scope.workspaceId,
     portfolioId: scope.portfolioId,
     version,
-    portfolio: normalizePortfolio(value.portfolio, scope),
+    portfolio,
     createdAt: new Date(value.createdAt.getTime()),
     updatedAt: new Date(value.updatedAt.getTime()),
   });
