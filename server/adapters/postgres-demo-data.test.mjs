@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createPostgresDemoDataRegistry } from "./postgres-demo-data.mjs";
 
 const datasetId = "00000000-0000-4000-8000-000000000071";
@@ -120,7 +120,15 @@ describe("PostgreSQL synthetic demo-data adapter", () => {
 });
 
 function operationPool({
-  datasetRows = [{ id: datasetId, scope_id: "integration-test", synthetic: true, state: "ready" }],
+  datasetRows = [
+    {
+      id: datasetId,
+      scope_id: "integration-test",
+      synthetic: true,
+      state: "ready",
+      provider_key: "unconfigured",
+    },
+  ],
   replayRows = [],
 } = {}) {
   const calls = [];
@@ -218,7 +226,7 @@ describe("PostgreSQL synthetic demo-data lifecycle operations", () => {
     expect(mock.calls.at(-1).sql).toBe("COMMIT");
   });
 
-  it("requires exact removal confirmation and soft-removes only the selected dataset", async () => {
+  it("requires exact removal confirmation and a cleanup provider before removing a dataset", async () => {
     const mock = operationPool();
     const registry = createPostgresDemoDataRegistry(mock.pool);
     await expect(
@@ -230,12 +238,40 @@ describe("PostgreSQL synthetic demo-data lifecycle operations", () => {
     ).rejects.toMatchObject({ status: 400, code: "CONFIRMATION_REQUIRED" });
     expect(mock.calls).toHaveLength(0);
 
-    await registry.requestOperation({
+    await expect(
+      registry.requestOperation({
+        ...operationInput,
+        action: "remove",
+        confirmation: `REMOVE ${datasetId}`,
+      }),
+    ).rejects.toMatchObject({ status: 409, code: "FIXTURE_PROVIDER_UNAVAILABLE" });
+    expect(mock.calls.some((call) => call.sql.includes("UPDATE demo_data.datasets"))).toBe(false);
+
+    const configured = operationPool({
+      datasetRows: [
+        {
+          id: datasetId,
+          scope_id: "integration-test",
+          synthetic: true,
+          state: "ready",
+          provider_key: "test-fixtures",
+        },
+      ],
+    });
+    const remove = vi.fn(async () => {});
+    const configuredRegistry = createPostgresDemoDataRegistry(configured.pool, {
+      fixtureProviders: { "test-fixtures": { remove } },
+    });
+    await configuredRegistry.requestOperation({
       ...operationInput,
       action: "remove",
       confirmation: `REMOVE ${datasetId}`,
     });
-    const update = mock.calls.find((call) => call.sql.includes("UPDATE demo_data.datasets"));
+    expect(remove).toHaveBeenCalledWith(
+      expect.any(Object),
+      expect.objectContaining({ datasetId, scopeId: "integration-test", action: "remove" }),
+    );
+    const update = configured.calls.find((call) => call.sql.includes("UPDATE demo_data.datasets"));
     expect(update.values).toEqual([datasetId, "removing", true]);
   });
 
@@ -255,8 +291,8 @@ describe("PostgreSQL synthetic demo-data lifecycle operations", () => {
         ...operationInput,
         action: "seed",
       }),
-    ).rejects.toMatchObject({ status: 400, code: "BAD_REQUEST" });
-    expect(fixture.calls).toHaveLength(0);
+    ).rejects.toMatchObject({ status: 409, code: "FIXTURE_PROVIDER_UNAVAILABLE" });
+    expect(fixture.calls.some((call) => call.sql.includes("UPDATE demo_data.datasets"))).toBe(false);
 
     const conflict = operationPool({
       replayRows: [
