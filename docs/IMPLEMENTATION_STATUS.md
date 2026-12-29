@@ -1463,3 +1463,9 @@ This checkpoint records the exact scope of three merged engineering increments a
 - **Idempotency and concurrency evidence**: a real MongoDB replica-set test proves sequential replay returns the original timestamp and two simultaneous acknowledgement requests produce exactly one new receipt and one audit event, with the other request returning a replay result.
 - **Exact-head checks**: Vite CI, Browser E2E, CodeQL, PostgreSQL control-plane migration tests and MongoDB replica-set integration tests all passed before merge.
 - **Acceptance boundary**: this is MongoDB adapter parity only. Production Notice Board routes remain PostgreSQL-backed. MongoDB notification/read-receipt parity, canonical identity/membership migration reconciliation, runtime route cutover, attachments, moderation, export and supervised delivery operations remain outstanding. No dual-write or production cutover was introduced.
+
+## Verified Developer Platform quota visibility checkpoint — 29 December 2026
+
+- **PR #664 merged** as `6f3383b4dc04472ea443e98ccb3b4cbb73658ea4`: the workspace-scoped Developer API-key administration listing now includes validated current-window quota usage where present: used, limit, remaining, window start/reset and last-request decision. Keys with no usage row explicitly return `quotaUsage: null`. The query is scoped by tenant/workspace and exposes neither API tokens nor token digests.
+- **Exact-head verification**: Vite CI, Browser E2E, CodeQL and PostgreSQL control-plane migration tests all passed.
+- **Acceptance boundary**: this provides current-window usage visibility only. Historical analytics, billing-grade metering, plan entitlements, broader route enforcement, SDKs and a complete Developer Portal remain outstanding.
