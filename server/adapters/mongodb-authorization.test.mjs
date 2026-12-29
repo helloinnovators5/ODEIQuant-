@@ -47,7 +47,7 @@ describe("MongoDB-native RBAC authorizer", () => {
     const h = harness();
     await expect(h.authorize({ subject }, "admin:notice:manage")).resolves.toBe(true);
     await expect(h.authorize.listPermissions({ subject })).resolves.toEqual(["admin:notice:manage"]);
-    expect(h.adminUsers.findOne).toHaveBeenCalledWith({ externalSubject: subject, active: true });
+    expect(h.adminUsers.findOne).toHaveBeenCalledWith({ externalSubject: subject, active: true }, undefined);
   });
 
   it("denies inactive administrators and unknown permissions", async () => {
