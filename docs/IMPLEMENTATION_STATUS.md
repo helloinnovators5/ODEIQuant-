@@ -1,15 +1,14 @@
-# Latest parallel engineering checkpoint — 29 December 2026 (main ed4d9d95)
+# Latest parallel engineering checkpoint — 29 December 2026 (main 8118e2a8)
 
 This checkpoint supersedes earlier dated summaries below; historical entries are retained for audit context.
 
-- **Canonical main:** `ed4d9d957168dbd3f61d10977e463b23b9bb1060`.
-- **PR #695 merged:** MAC/Vercel environment-sync failure persistence now requires the same execution ID to own an unexpired lease at the supplied failure timestamp. An expired worker cannot mark the sync request failed or transition the parent configuration change request. Regression coverage proves the expired-lease path rolls back without changing parent state. Exact-head Vite CI, Browser E2E, PostgreSQL migration tests and CodeQL all passed.
-- **PR #694 merged:** MAC/Vercel environment-sync completion is persisted only while the execution lease remains owned and unexpired. This complements failure-path fencing in #695.
-- **PR #693 merged:** refreshed the preceding parallel implementation checkpoint.
-- **PR #692 merged:** OQ-22 durable webhook inbox enqueue snapshots payloads as bounded-depth inert JSON data and rejects unsafe accessors, custom serialization callbacks and unsupported object structures.
-- **Acceptance boundary:** #694/#695 are targeted worker concurrency-safety increments. They do not establish worker supervision, production Vercel credentials, correct ODEI project binding, secret-provider readiness, desired/applied drift reconciliation or MAD operational telemetry.
-- **Global OQ acceptance:** the evidence-based implementation register still classifies all 24 OQ modules as In Progress and 0 as Verified Built. Targeted fixes and passing CI do not establish whole-module completion.
-- **Open pull requests:** 0 at this checkpoint.
+- **Canonical main:** `8118e2a8e741c2713ed51ec74c388a9f3d28be18`.
+- **PR #697 merged:** adds a source-derived partial cryptographic inventory for OIDC RS256, administrative session tokens, Developer API credential hashing, WooCommerce/Telegram webhook authentication, reservation intent digests and Vault transport policy. It separates public-key signature risks from symmetric/hash mechanisms and records provider/deployment unknowns. Exact-head Vite CI, Browser E2E and CodeQL passed. No production cryptographic algorithm was changed; no PQC deployment or Solana signing integration is claimed.
+- **PR #698 open:** WooCommerce webhook parsing now rejects malformed UTF-8 after HMAC verification rather than permissively replacement-decoding raw signed bytes before JSON parsing. A regression test signs a malformed UTF-8 payload. Exact-head Vite CI, Browser E2E, PostgreSQL migration tests and CodeQL were in progress at this checkpoint; mergeability must be rechecked after CI.
+- **MAC/Vercel lease integrity:** PRs #694 and #695 remain merged. Both successful and failed sync state transitions are fenced by active, unexpired execution lease ownership. This does not establish worker supervision or production activation.
+- **PQC acceptance boundary:** source inventory is partial and not exhaustive. Actual OIDC issuer/JWKS algorithms, TLS negotiation, key custody, HSM/KMS profiles, provider capabilities and full dependency/infrastructure inventory remain unverified. No cryptographic migration is enabled.
+- **Global OQ acceptance:** the latest evidence-based implementation register classifies all 24 OQ modules as In Progress and 0 as Verified Built. Targeted fixes and passing CI do not establish whole-module completion.
+- **Open pull requests:** #698.
 - **Open parallel workstreams (16):** #352 WordPress; #350 WooCommerce; #349 Developer Platform; #348 Notice Board; #329 whole-ecosystem audit; #327 Telegram; #318 repository governance; #314 ledger/settlement/treasury; #313 PQC/Solana; #312 market-data/AI provenance; #311 authenticated frontend; #309 execution reservations/reconciliation; #308 MAC/Vercel worker; #307 MongoDB replica-set operations; #163 frontend/backend integration; #115 VT Markets production execution.
 - **Production target:** `https://odeiquant.vercel.app`. Authenticated production deployment remains unverified. MAC-to-Vercel environment sync remains partially operational until the correct ODEI Vercel project/account binding, approved secret resolution and non-production end-to-end reconciliation are evidenced.
 - **Repository governance:** issue #318 remains open; branch protection and required checks are not claimed as enforced without repository ruleset evidence.
