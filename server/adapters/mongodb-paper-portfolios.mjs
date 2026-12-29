@@ -266,7 +266,11 @@ export function createMongoPaperPortfolioStore({ client, portfoliosCollection, f
       "Paper portfolio fill",
       new Set(["tenantId", "workspaceId", "portfolioId", "fillId", "expectedVersion", "fill"]),
     );
-    const scope = scopeInput(value);
+    const scope = scopeInput({
+      tenantId: value.tenantId,
+      workspaceId: value.workspaceId,
+      portfolioId: value.portfolioId,
+    });
     const fillId = uuid(value.fillId, "fillId");
     const expectedVersion = integer(value.expectedVersion, "expectedVersion", { minimum: 1 });
     const fill = readOwnDataRecord(
