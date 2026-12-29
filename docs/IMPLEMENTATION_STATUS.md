@@ -1,3 +1,27 @@
+# Latest parallel engineering checkpoint — 29 December 2026 (main 355fc888)
+
+This checkpoint supersedes earlier dated summaries below; historical entries are retained for audit context.
+
+- **Observed canonical main:** `355fc888b94408616b6fd49eef093d072216f7b1` — `fix: fail closed on invalid live approval clocks (#681)` (21:37:12 UTC).
+- **Newly merged safety fixes since the previous checkpoint:** PR #674 rejects finalization with expired webhook-inbox leases; PR #675 rejects unsafe MongoDB Notice Board viewer-role arrays; PR #676 rejects unbounded non-streaming WooCommerce response bodies; PR #677 anchors Notice Board acknowledgement coverage to the publication-time audience snapshot; PR #678 enforces OQ-18 controls on exposure-direction reversals; PR #680 fails closed on malformed or future-received market data; PR #681 fails closed on invalid trusted clocks for live-approval expiry. PR #679 reconciles the preceding parallel-engineering documentation through PR #678.
+- These are targeted hardening increments, not completion of their owning modules. They do not establish live broker execution, production provider licensing, profitability, or authenticated production deployment.
+- **Repository governance blocker:** GitHub reports `main` as unprotected, with branch-protection enforcement off and no required status checks. Issue #318 remains open. PR-based workflow discipline is being followed, but server-enforced branch protection is not yet active.
+- **Open PR snapshot:** no open pull requests were returned in the repository's open-PR listing at this checkpoint. Continue creating small, reviewable PRs for subsequent work rather than pushing routine engineering changes directly to `main`.
+- **Global OQ acceptance:** the current committed catalogue/status evidence still classifies all 24 OQ modules as In Progress and 0 as Verified Built. A targeted fix or passing focused test must not be promoted into a whole-module completion claim.
+- **Active parallel issue lanes:** #307 MongoDB operational acceptance; #308 MAC/Vercel worker lifecycle; #309 OQ-15/OQ-18 reservations and reconciliation; #311 authenticated frontend production lifecycle; #312 market-data/AI-provider provenance; #313 PQC/Solana readiness; #314 ledger/settlement/treasury; #318 repository governance; #327 Telegram; #348 Notice Board; #349 Developer Platform; #350 WooCommerce; #352 WordPress; #115 VT Markets; #163 frontend/backend integration; #329 whole-ecosystem register.
+- **Production target:** `https://odeiquant.vercel.app`. Authenticated production deployment remains unverified. MAC-to-Vercel environment sync remains partially operational and deployment-blocked until the linked ODEI project, approved secret resolution and non-production end-to-end reconciliation are evidenced.
+- **Live execution boundary:** implementation and test work may continue, but real-money order transmission remains disabled until provider/entity, jurisdiction, account, security, market-data, persistence, risk, reconciliation, operational and explicit release gates are evidenced.
+
+## Next parallel engineering priorities
+
+1. Continue #309: account-scoped exposure reservations, direction reversal and close/reduce semantics, fresh trusted state, partial-fill/cancel races, and order/fill/position/cash/exposure/ledger convergence.
+2. Continue #312: implement provider-neutral ingestion and provenance contracts; use only providers with verified licensing and access; keep synthetic fixtures explicitly separate from production market history.
+3. Continue #308/#163/#311: complete durable MAC worker supervision and reconciliation, connect the actual Vercel project through the required account integration, then test authenticated frontend lifecycle on a real preview deployment.
+4. Continue #307/#318: replica-set operations and enforceable branch protection with required checks; do not treat CI workflow definitions as branch protection.
+5. Continue #314 and ecosystem lanes #327/#348/#349/#350/#352/#313/#115 in parallel, respecting their documented external dependencies and production gates.
+
+---
+
 # Latest parallel engineering checkpoint — 29 December 2026 (PR #647)
 
 This checkpoint reconciles the MongoDB control-plane composition work and preserves the remaining production acceptance boundaries. Historical entries below are retained for audit context and do not override this checkpoint.
