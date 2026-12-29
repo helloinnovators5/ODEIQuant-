@@ -101,7 +101,7 @@ export function createPostgresDemoMarketDataFixtureStore(pool) {
             AND dataset.synthetic IS TRUE
             AND dataset.provider_key = 'quant-market-data'
             AND dataset.removed_at IS NULL
-            AND dataset.state IN ('ready', 'hidden')
+            AND dataset.state = 'ready'
             AND bars.instrument_id = $3
             AND bars.interval = $4${range}
           ORDER BY bars.timestamp ASC
