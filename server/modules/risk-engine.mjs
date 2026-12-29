@@ -171,6 +171,7 @@ export function evaluateAutonomousRiskGate(input) {
     maxMarketDataAgeMs: input.maxMarketDataAgeMs,
   });
   const reasons = [...base.reasons];
+  if (dailyLossFraction >= maxDailyLossFraction) reasons.push("autonomous_daily_loss_limit");
   const absoluteExposureIncrease = Math.abs(input.proposedExposure) > Math.abs(input.currentExposure);
   const exposureDirectionReversal =
     input.currentExposure !== 0 &&
