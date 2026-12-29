@@ -158,7 +158,11 @@ export function createWooCommerceWebhookVerifier(options = {}) {
 
       let data;
       try {
-        data = JSON.parse(bytes.toString("utf8"));
+        // Reject malformed UTF-8 rather than silently replacing invalid byte
+        // sequences before JSON parsing. The HMAC authenticates bytes, while
+        // downstream consumers act on the decoded JSON value.
+        const decodedBody = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+        data = JSON.parse(decodedBody);
       } catch {
         return Object.freeze({ verified: false });
       }
