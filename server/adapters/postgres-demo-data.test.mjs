@@ -207,7 +207,7 @@ describe("PostgreSQL synthetic demo-data lifecycle operations", () => {
     expect(mock.wasReleased()).toBe(true);
   });
 
-  it("runs seed and reset providers in the same transaction before publishing the ready state", async () => {
+  it("runs seed and reset providers without changing dataset enablement or visibility", async () => {
     const mock = operationPool({
       datasetRows: [
         {
@@ -231,7 +231,7 @@ describe("PostgreSQL synthetic demo-data lifecycle operations", () => {
     );
     expect(mock.calls.find((call) => call.sql.includes("UPDATE demo_data.datasets")).values).toEqual([
       datasetId,
-      "ready",
+      "disabled",
       false,
     ]);
 
@@ -241,7 +241,7 @@ describe("PostgreSQL synthetic demo-data lifecycle operations", () => {
           id: datasetId,
           scope_id: "integration-test",
           synthetic: true,
-          state: "ready",
+          state: "hidden",
           provider_key: "test-fixtures",
         },
       ],
@@ -254,6 +254,11 @@ describe("PostgreSQL synthetic demo-data lifecycle operations", () => {
       expect.any(Object),
       expect.objectContaining({ datasetId, scopeId: "integration-test", action: "reset" }),
     );
+    expect(resetMock.calls.find((call) => call.sql.includes("UPDATE demo_data.datasets")).values).toEqual([
+      datasetId,
+      "hidden",
+      false,
+    ]);
   });
 
   it("rolls back metadata when a trusted fixture provider fails", async () => {
