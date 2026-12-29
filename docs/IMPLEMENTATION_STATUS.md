@@ -1514,3 +1514,11 @@ This checkpoint records the exact scope of three merged engineering increments a
 - **Regression coverage**: the test changes the persisted reservation deadline after the sweep candidate was selected and proves the reservation remains `reserved` and all account reservation counters/version remain unchanged.
 - **Exact-head checks**: validation, TypeScript/JavaScript analysis, MongoDB replica-set, Chromium browser, migration and CodeQL checks all passed before merge.
 - **Acceptance boundary**: this closes a specific expiry race only. It does not complete OQ-15/OQ-18 entry/exit semantics, sell/close/reduce inventory authority, full broker reconciliation or live execution acceptance. Real-money execution remains gated.
+
+
+## Verified Telegram provider documentation reconciliation — 29 December 2026
+
+- **PR #682 merged** as `c289787a1b652f181a3fe1db33951f0adb58f8a4`: `docs/TELEGRAM_WEBHOOK_IMPLEMENTATION_STATUS.md` now records that the Telegram-specific provider adapter from merged PR #407 exists, while the default server entrypoint does not register it.
+- **Exact-head checks**: `validate`, `chromium`, TypeScript/JavaScript analysis and CodeQL all passed before merge.
+- **Remaining operational gaps**: deployed provider registration, server-only secret resolution, trusted idempotent dispatcher, supervised worker and monitoring, BotFather credential/webhook verification, account linking, tenant authorization, command catalogue and Mini App identity/session exchange remain unverified or incomplete.
+- **Acceptance boundary**: this is a documentation reconciliation only. It does not activate a production Telegram bot or establish production delivery.
