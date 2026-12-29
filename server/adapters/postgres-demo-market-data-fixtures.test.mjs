@@ -53,7 +53,7 @@ describe("PostgreSQL synthetic market-data fixture reader", () => {
       },
     });
     expect(pool.query.mock.calls[0][0]).toContain("dataset.scope_id = $2");
-    expect(pool.query.mock.calls[0][0]).toContain("dataset.state IN ('ready', 'hidden')");
+    expect(pool.query.mock.calls[0][0]).toContain("dataset.state = 'ready'");
     expect(pool.query.mock.calls[0][1]).toEqual([datasetId, scopeId, "BTC-USD", "1d", 10_001]);
   });
 
