@@ -217,7 +217,12 @@ describe("MAC approved Vercel environment sync worker", () => {
   });
 
   it("stops before provider mutation when approval expires during secret resolution", async () => {
-    const clock = vi.fn().mockReturnValueOnce(2_000).mockReturnValueOnce(2_000).mockReturnValueOnce(10_000).mockReturnValue(10_000);
+    const clock = vi
+      .fn()
+      .mockReturnValueOnce(2_000)
+      .mockReturnValueOnce(2_000)
+      .mockReturnValueOnce(10_000)
+      .mockReturnValue(10_000);
     const dependencies = setup({ clock });
 
     const result = await dependencies.worker.execute({
