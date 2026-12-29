@@ -93,7 +93,48 @@ export function DemoDataControls({ rows, canManage, canRemove, onChanged }: Demo
     }
   }
 
+  async function runFixtureAction(action: "seed" | "reset", row: DemoDataset) {
+    if (!row.supportedActions.includes(action)) {
+      setError(`The registered fixture provider does not support ${action} for this dataset.`);
+      return;
+    }
+    if (reason.trim().length < 10) {
+      setError("Enter a change reason of at least 10 characters.");
+      return;
+    }
+    setBusy(`${action}:${row.id}`);
+    setError("");
+    setNotice("");
+    try {
+      const result = await requestDemoDataOperation(
+        {
+          action,
+          scopeId: row.scopeId,
+          datasetId: row.id,
+          changeReason: reason,
+        },
+        newIdempotencyKey(),
+      );
+      setNotice(`Dataset ${action} request accepted. Operation ${result.operationId} state: ${result.state}.`);
+      try {
+        await onChanged();
+      } catch {
+        setNotice(
+          `Dataset ${action} request accepted. Operation ${result.operationId} state: ${result.state}. The inventory refresh failed; refresh the page before retrying.`,
+        );
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : `Dataset ${action} failed.`);
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function removeDataset(row: DemoDataset) {
+    if (!row.supportedActions.includes("remove")) {
+      setError("A trusted cleanup provider is required before this dataset can be removed.");
+      return;
+    }
     if (reason.trim().length < 10) {
       setError("Enter a change reason of at least 10 characters.");
       return;
@@ -183,10 +224,14 @@ export function DemoDataControls({ rows, canManage, canRemove, onChanged }: Demo
           This session has read-only demo-data access. No lifecycle mutation permission is assigned.
         </div>
       )}
-      <div className="notice" role="note">
-        Seed and reset remain unavailable until a synthetic fixture provider is configured. These controls
-        will not claim that test records were created or reset when no fixture engine exists.
-      </div>
+      {rows.every(
+        (row) => !row.supportedActions.includes("seed") && !row.supportedActions.includes("reset"),
+      ) && (
+        <div className="notice" role="note">
+          Seed and reset remain unavailable until a synthetic fixture provider is configured. These controls
+          will not claim that test records were created or reset when no fixture engine exists.
+        </div>
+      )}
       {error && (
         <div className="notice notice-error" role="alert">
           {error}
@@ -204,6 +249,7 @@ export function DemoDataControls({ rows, canManage, canRemove, onChanged }: Demo
               <th>DATASET</th>
               <th>SCOPE</th>
               <th>STATE</th>
+              {canManage && <th>FIXTURE DATA</th>}
               {canRemove && <th>REMOVE</th>}
             </tr>
           </thead>
@@ -219,7 +265,38 @@ export function DemoDataControls({ rows, canManage, canRemove, onChanged }: Demo
                   </small>
                 </td>
                 <td>{row.scopeId}</td>
-                <td>{row.state}</td>
+                <td>
+                  {row.state}
+                  <small>
+                    {row.providerKey === "unconfigured"
+                      ? "Cleanup provider not configured"
+                      : `Fixture provider: ${row.providerKey}`}
+                  </small>
+                </td>
+                {canManage && (
+                  <td>
+                    <div className="demo-remove-control">
+                      {row.supportedActions.includes("seed") && (
+                        <button
+                          type="button"
+                          onClick={() => void runFixtureAction("seed", row)}
+                          disabled={busy !== null || ["seeding", "resetting", "removing"].includes(row.state)}
+                        >
+                          {busy === `seed:${row.id}` ? "Seeding…" : "Seed"}
+                        </button>
+                      )}
+                      {row.supportedActions.includes("reset") && (
+                        <button
+                          type="button"
+                          onClick={() => void runFixtureAction("reset", row)}
+                          disabled={busy !== null || ["seeding", "resetting", "removing"].includes(row.state)}
+                        >
+                          {busy === `reset:${row.id}` ? "Resetting…" : "Reset"}
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                )}
                 {canRemove && (
                   <td>
                     <div className="demo-remove-control">
@@ -237,6 +314,7 @@ export function DemoDataControls({ rows, canManage, canRemove, onChanged }: Demo
                         onClick={() => void removeDataset(row)}
                         disabled={
                           busy !== null ||
+                          !row.supportedActions.includes("remove") ||
                           ["seeding", "resetting", "removing"].includes(row.state) ||
                           confirmations[row.id] !== `REMOVE ${row.id}`
                         }
