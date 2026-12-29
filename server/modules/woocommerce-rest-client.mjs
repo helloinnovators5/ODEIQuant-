@@ -278,7 +278,9 @@ export function createWooCommerceRestClient(options = {}) {
       throw new WooCommerceApiError("INVALID_JSON_RESPONSE", response.status);
     }
     if (resource === "products" || resource === "orders") {
-      if (id === undefined ? !Array.isArray(data) : !data || typeof data !== "object" || Array.isArray(data)) {
+      if (
+        id === undefined ? !Array.isArray(data) : !data || typeof data !== "object" || Array.isArray(data)
+      ) {
         throw new WooCommerceApiError("INVALID_RESPONSE_SHAPE", response.status);
       }
     }
