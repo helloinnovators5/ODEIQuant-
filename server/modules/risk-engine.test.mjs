@@ -90,9 +90,14 @@ describe("OQ-18 autonomous emergency risk gate", () => {
     expect(evaluateAutonomousRiskGate({ ...autonomous, dailyLossFraction: 0.03 }).reasons).toContain(
       "autonomous_daily_loss_limit",
     );
-    expect(evaluateAutonomousRiskGate({ ...autonomous, openPositions: 3 }).reasons).toContain(
-      "open_position_limit",
-    );
+    expect(
+      evaluateAutonomousRiskGate({
+        ...autonomous,
+        currentExposure: 0,
+        proposedExposure: 0.3,
+        openPositions: 3,
+      }).reasons,
+    ).toContain("open_position_limit");
   });
   it("allows adding exposure to an existing position when all position slots are occupied", () => {
     const result = evaluateAutonomousRiskGate({
