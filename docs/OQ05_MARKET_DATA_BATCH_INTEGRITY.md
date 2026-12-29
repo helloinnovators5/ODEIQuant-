@@ -24,3 +24,12 @@ The gap report is deliberately observational. A multi-interval gap may be a week
 - Verify retention, redistribution and derived-data rights before serving downstream clients.
 
 This batch validator is a deterministic data-quality foundation, not a live feed, data warehouse, licensed data service or complete OQ-05 acceptance.
+## Durable immutable observation ledger
+
+The MongoDB runtime now composes an append-only market-data observation store for OQ-05. It persists normalized OHLCV bars with provider, instrument, interval, source timestamp, receive timestamp and provenance. A unique index on `(providerId, instrumentId, interval, timestamp)` prevents a later provider response from silently overwriting an earlier source observation.
+
+`appendBars({ bars })` accepts bounded batches, rejects duplicate identities within one batch, records exact replays idempotently and reports changed payloads for an existing source identity as conflicts. The store does not update or delete existing observations. `getSeries({ providerId, instrumentId, interval, from, to, limit })` returns a bounded chronological series and revalidates stored OHLCV structure and SHA-256 payload digest before returning records.
+
+This ledger is an immutable persistence foundation, not a licensed market-data feed. Provider sequence/cursor capture, exchange-calendar-aware gap classification, adjustment/corporate-action policy, retention and redistribution rights, provider failover and real-provider parity tests remain required before full OQ-05 acceptance.
+
+The append API applies the canonical ordered-series validator before writing: each batch must be dense, chronological and homogeneous to one provider/instrument/interval. A caller ingests separate series in separate batches. Observation gaps are preserved as diagnostics; no candles are synthesized.
