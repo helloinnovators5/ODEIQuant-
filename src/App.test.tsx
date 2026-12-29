@@ -888,7 +888,7 @@ describe("Role dashboards and menus", () => {
 
     expect(screen.getByRole("heading", { level: 2, name: "Tenant Owner dashboard" })).toBeInTheDocument();
     expect(screen.getByText("8 permissions")).toBeInTheDocument();
-    expect(sidebarNav().getAllByRole("button")).toHaveLength(6);
+    expect(sidebarNav().getAllByRole("button")).toHaveLength(7);
 
     await user.selectOptions(roleSelect(), "workspace_viewer");
 
