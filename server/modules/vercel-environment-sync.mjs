@@ -168,6 +168,7 @@ export function createVercelEnvironmentSyncWorker({
 } = {}) {
   if (
     !requestStore ||
+    typeof requestStore.listApprovedSyncRequestIds !== "function" ||
     typeof requestStore.claimApprovedSyncRequest !== "function" ||
     typeof requestStore.renewSyncRequestLease !== "function" ||
     typeof requestStore.completeSyncRequest !== "function" ||
@@ -187,6 +188,48 @@ export function createVercelEnvironmentSyncWorker({
   }
 
   return Object.freeze({
+    async runBatch({ workerId, limit = 25, nowMs = clock() } = {}) {
+      if (typeof workerId !== "string" || !WORKER_ID.test(workerId)) {
+        throw new TypeError("A bounded sync worker identity is required.");
+      }
+      if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
+        throw new RangeError("Vercel sync batch limit must be between 1 and 100.");
+      }
+      if (!Number.isSafeInteger(nowMs) || nowMs < 0) {
+        throw new TypeError("Vercel sync batch timestamp is invalid.");
+      }
+      const requestIds = await requestStore.listApprovedSyncRequestIds({
+        limit,
+        nowMs,
+        allowedProjectIds: [...allowlist],
+      });
+      if (
+        !Array.isArray(requestIds) ||
+        requestIds.length > limit ||
+        Reflect.ownKeys(requestIds).length !== requestIds.length + 1
+      ) {
+        throw new TypeError("Vercel sync poll returned an invalid request ID batch.");
+      }
+      const results = [];
+      for (let index = 0; index < requestIds.length; index += 1) {
+        const descriptor = Object.getOwnPropertyDescriptor(requestIds, String(index));
+        if (!descriptor || !Object.hasOwn(descriptor, "value")) {
+          throw new TypeError("Vercel sync poll returned an unsafe request ID batch.");
+        }
+        const requestId = uuid(descriptor.value, "polled request ID");
+        try {
+          const result = await this.execute({ requestId, workerId });
+          results.push(Object.freeze({ requestId, status: result.status }));
+        } catch {
+          results.push(Object.freeze({ requestId, status: "error", errorCode: "worker_execution_error" }));
+        }
+      }
+      return Object.freeze({
+        status: results.some((result) => result.status === "error") ? "partial" : "completed",
+        polled: requestIds.length,
+        results: Object.freeze(results),
+      });
+    },
     async execute({ requestId, workerId } = {}) {
       const id = uuid(requestId, "requestId");
       if (typeof workerId !== "string" || !WORKER_ID.test(workerId)) {
