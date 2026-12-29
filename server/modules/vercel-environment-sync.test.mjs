@@ -98,13 +98,11 @@ describe("MAC approved Vercel environment sync worker", () => {
 
   it("rejects invalid batch bounds and unsafe polled IDs before executing", async () => {
     const dependencies = setup();
-    await expect(
-      dependencies.worker.runBatch({ workerId: "odei-sync-worker", limit: 101 }),
-    ).rejects.toThrow(/batch limit/);
+    await expect(dependencies.worker.runBatch({ workerId: "odei-sync-worker", limit: 101 })).rejects.toThrow(
+      /batch limit/,
+    );
     dependencies.requestStore.listApprovedSyncRequestIds.mockResolvedValue(["not-a-uuid"]);
-    await expect(
-      dependencies.worker.runBatch({ workerId: "odei-sync-worker" }),
-    ).rejects.toThrow(/UUID/);
+    await expect(dependencies.worker.runBatch({ workerId: "odei-sync-worker" })).rejects.toThrow(/UUID/);
     expect(dependencies.requestStore.claimApprovedSyncRequest).not.toHaveBeenCalled();
   });
 
