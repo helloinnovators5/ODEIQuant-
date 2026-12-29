@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { executePaperWorkflow } from "./execution-workflow.mjs";
-import { createVirtualPortfolio } from "./paper-trading.mjs";
+import { applyFill as applyVirtualFill, createVirtualPortfolio } from "./paper-trading.mjs";
 
 const base = {
   tenantId: "00000000-0000-4000-8000-000000000301",
@@ -50,6 +50,57 @@ function createIdempotencyStore() {
       }
       records.set(key, intent);
       return { status: "created" };
+    }),
+  };
+}
+
+function createDurablePaperPortfolioStore({ failFirstApply = false } = {}) {
+  let state = null;
+  let shouldFail = failFirstApply;
+  const fills = new Map();
+  return {
+    fills,
+    get: vi.fn(async (scope) =>
+      state
+        ? Object.freeze({
+            ...scope,
+            version: state.version,
+            portfolio: state.portfolio,
+          })
+        : null,
+    ),
+    create: vi.fn(async ({ tenantId, workspaceId, portfolioId, startingCashMinor }) => {
+      if (state) return { status: "replay", version: state.version, portfolio: state.portfolio };
+      state = {
+        version: 1,
+        portfolio: createVirtualPortfolio({ portfolioId, startingCashMinor }),
+      };
+      return { status: "created", version: state.version, portfolio: state.portfolio };
+    }),
+    applyFill: vi.fn(async ({ fillId, expectedVersion, fill }) => {
+      if (shouldFail) {
+        shouldFail = false;
+        throw new Error("simulated crash before portfolio projection");
+      }
+      const prior = fills.get(fillId);
+      if (prior) {
+        return {
+          status: JSON.stringify(prior) === JSON.stringify(fill) ? "replay" : "conflict",
+          version: state.version,
+          portfolio: state.portfolio,
+        };
+      }
+      if (!state) return { status: "not_found" };
+      if (state.version !== expectedVersion) {
+        return { status: "version_conflict", version: state.version, portfolio: state.portfolio };
+      }
+      const result = applyVirtualFill({ portfolio: state.portfolio, fill });
+      if (result.rejected) {
+        return { status: "rejected", version: state.version, portfolio: state.portfolio };
+      }
+      state = { version: expectedVersion + 1, portfolio: result };
+      fills.set(fillId, fill);
+      return { status: "applied", version: state.version, portfolio: state.portfolio };
     }),
   };
 }
@@ -161,6 +212,71 @@ describe("OQ-11/OQ-14/OQ-15/OQ-16 cross-module paper execution workflow", () => 
     expect(orderStore.create).not.toHaveBeenCalled();
     expect(orderStore.transition).not.toHaveBeenCalled();
     expect(replay.liveExecutionAllowed).toBe(false);
+  });
+
+  it("persists the paper portfolio alongside the durable order and reconciles idempotent replays", async () => {
+    const idempotencyStore = createIdempotencyStore();
+    const orderStore = createOrderStore();
+    const paperPortfolioStore = createDurablePaperPortfolioStore();
+    const first = await executePaperWorkflow({
+      ...base,
+      idempotencyStore,
+      orderStore,
+      paperPortfolioStore,
+    });
+
+    expect(first.outcome).toBe("paper_filled");
+    expect(first.order.status).toBe("filled");
+    expect(first.portfolio).toMatchObject({
+      fillCount: 1,
+      cashMinor: 89_995,
+      positions: [{ instrument: "AAPL", quantity: 10, averageCostMinor: 1_000 }],
+    });
+    expect(paperPortfolioStore.create).toHaveBeenCalledTimes(1);
+    expect(paperPortfolioStore.applyFill).toHaveBeenCalledTimes(1);
+
+    const replay = await executePaperWorkflow({
+      ...base,
+      idempotencyStore,
+      orderStore,
+      paperPortfolioStore,
+      portfolio: first.portfolio,
+    });
+    expect(replay.outcome).toBe("idempotent_replay");
+    expect(replay.order).toMatchObject({ status: "filled", version: 5 });
+    expect(replay.portfolio).toMatchObject({ fillCount: 1, cashMinor: 89_995 });
+    expect(paperPortfolioStore.applyFill).toHaveBeenCalledTimes(2);
+  });
+
+  it("recovers a crash after the durable order fill but before the portfolio projection", async () => {
+    const idempotencyStore = createIdempotencyStore();
+    const orderStore = createOrderStore();
+    const paperPortfolioStore = createDurablePaperPortfolioStore({ failFirstApply: true });
+    const first = await executePaperWorkflow({
+      ...base,
+      idempotencyStore,
+      orderStore,
+      paperPortfolioStore,
+    });
+
+    expect(first.outcome).toBe("recovery_required");
+    expect(first.recoveryReason).toBe("durable_paper_portfolio_fill_failed");
+    expect(first.order).toMatchObject({ status: "filled", version: 5 });
+
+    const recovered = await executePaperWorkflow({
+      ...base,
+      idempotencyStore,
+      orderStore,
+      paperPortfolioStore,
+      portfolio: first.portfolio,
+    });
+    expect(recovered.outcome).toBe("idempotent_replay");
+    expect(recovered.portfolio).toMatchObject({
+      fillCount: 1,
+      cashMinor: 89_995,
+      positions: [{ instrument: "AAPL", quantity: 10 }],
+    });
+    expect(paperPortfolioStore.applyFill).toHaveBeenCalledTimes(2);
   });
 
   it("fails closed when a durable order transition conflicts", async () => {
