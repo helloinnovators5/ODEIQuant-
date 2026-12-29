@@ -255,7 +255,16 @@ describe("PostgreSQL WooCommerce store registry", () => {
     expect(mock.calls.at(-1).sql).toContain("status = 'active'");
     expect(mock.calls.at(-1).sql).toContain("LIMIT 2");
 
-    const ambiguous = mockPool({ rows: [storeRow(), storeRow({ id: "00000000-0000-4000-8000-000000000099", tenant_id: "tenant-other", workspace_id: "workspace-other" })] });
+    const ambiguous = mockPool({
+      rows: [
+        storeRow(),
+        storeRow({
+          id: "00000000-0000-4000-8000-000000000099",
+          tenant_id: "tenant-other",
+          workspace_id: "workspace-other",
+        }),
+      ],
+    });
     const ambiguousRegistry = createPostgresWooCommerceStoreRegistry(ambiguous.pool, {
       allowedHosts: ["shop.example.com"],
     });
