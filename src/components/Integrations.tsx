@@ -279,9 +279,7 @@ export function Integrations({
                 Environment
                 <select
                   value={environment}
-                  onChange={(event) =>
-                    setEnvironment(event.target.value as "sandbox" | "production")
-                  }
+                  onChange={(event) => setEnvironment(event.target.value as "sandbox" | "production")}
                 >
                   <option value="sandbox">Sandbox</option>
                   <option value="production">Production</option>
