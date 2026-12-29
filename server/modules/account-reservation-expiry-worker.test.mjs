@@ -47,6 +47,19 @@ describe("paper account reservation expiry worker", () => {
     await expect(worker.runOnce()).resolves.toEqual({ status: "completed", processedCount: 0, counts: {} });
   });
 
+  it("counts a reservation that became not-due after the worker selected its expiry candidate", async () => {
+    const worker = createAccountReservationExpiryWorker({
+      expireDue: vi
+        .fn()
+        .mockResolvedValue([{ status: "not_due", reservation: { reservationId: "private" } }]),
+    });
+    await expect(worker.runOnce()).resolves.toEqual({
+      status: "completed",
+      processedCount: 1,
+      counts: { not_due: 1 },
+    });
+  });
+
   it("rejects unknown expiry statuses and unsupported persisted result fields", async () => {
     const unknownWorker = createAccountReservationExpiryWorker({
       expireDue: vi.fn().mockResolvedValue([{ status: "completed" }]),
