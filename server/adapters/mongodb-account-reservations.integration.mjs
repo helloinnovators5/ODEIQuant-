@@ -3,9 +3,13 @@ import { randomUUID } from "node:crypto";
 import { after, test } from "node:test";
 import { MongoClient } from "mongodb";
 import { createMongoAccountReservationStore } from "./mongodb-account-reservations.mjs";
+import { createMongoExecutionIdempotencyStore } from "./mongodb-execution-idempotency.mjs";
+import { createMongoPaperPortfolioStore } from "./mongodb-paper-portfolios.mjs";
 import { createMongoSimulatedOrderStore } from "./mongodb-simulated-orders.mjs";
 import { createMongoWorkerLeaseStore } from "./mongodb-worker-leases.mjs";
 import { createMongoWebhookInbox } from "./mongodb-webhook-inbox.mjs";
+import { executePaperWorkflow } from "../modules/execution-workflow.mjs";
+import { createVirtualPortfolio } from "../modules/paper-trading.mjs";
 
 const uri = process.env.MONGODB_REPLICA_SET_TEST_URI;
 const databaseName = `odei_replica_test_${randomUUID().replaceAll("-", "").slice(0, 20)}`;
@@ -334,4 +338,133 @@ test("replica-set simulated orders serialize concurrent fills and replay duplica
   assert.equal(stale.status, "version_conflict");
   assert.equal(stale.order.status, "filled");
   assert.equal(await store.get({ ...scope, tenantId: randomUUID() }), null);
+});
+
+test("replica-set paper execution recovers a durable order fill before portfolio projection without double-applying", {
+  skip: !uri,
+}, async () => {
+  if (!client) {
+    client = new MongoClient(uri, {
+      serverSelectionTimeoutMS: 5_000,
+      connectTimeoutMS: 5_000,
+      maxPoolSize: 10,
+      retryWrites: true,
+    });
+    await client.connect();
+    database = client.db(databaseName);
+    await database.command({ ping: 1 });
+  }
+
+  const scope = {
+    tenantId: randomUUID(),
+    workspaceId: randomUUID(),
+    portfolioId: randomUUID(),
+  };
+  const orderId = randomUUID();
+  const accountId = randomUUID();
+  const orderStore = createMongoSimulatedOrderStore({
+    collection: database.collection("simulated_orders"),
+  });
+  const paperPortfolioStore = createMongoPaperPortfolioStore({
+    client,
+    portfoliosCollection: database.collection("paper_portfolios"),
+    fillsCollection: database.collection("paper_portfolio_fills"),
+  });
+  const idempotencyStore = createMongoExecutionIdempotencyStore({
+    collection: database.collection("execution_idempotency_v2"),
+  });
+  await Promise.all([
+    orderStore.ensureIndexes(),
+    paperPortfolioStore.ensureIndexes(),
+    idempotencyStore.ensureIndexes(),
+  ]);
+
+  const input = {
+    ...scope,
+    orderId,
+    accountId,
+    strategyVersion: "replica-set-recovery-v1",
+    instrument: "BTC-USD",
+    side: "buy",
+    quantity: 2,
+    limitPriceMinor: 125,
+    feeMinor: 2,
+    idempotencyKey: `replica-set-paper-${randomUUID()}`,
+    riskPolicy: {
+      policyVersion: "risk-replica-set-v1",
+      accountEnabled: true,
+      strategyEnabled: true,
+      killSwitchActive: false,
+      currentExposure: 0,
+      maxAbsoluteExposure: 100_000,
+      dailyLoss: 0,
+      maxDailyLoss: 10_000,
+      dailyLossFraction: 0,
+      drawdown: 0,
+      maxDrawdown: 0.15,
+      openPositions: 0,
+      maxOpenPositions: 3,
+      stopAttached: true,
+      emergencyStopLatched: false,
+      marketDataAgeMs: 100,
+      maxMarketDataAgeMs: 2_000,
+    },
+    portfolio: createVirtualPortfolio({
+      portfolioId: scope.portfolioId,
+      startingCashMinor: 100_000,
+    }),
+    nowMs: Date.now(),
+    idempotencyStore,
+    orderStore,
+  };
+
+  let failOnce = true;
+  const interruptedPortfolioStore = {
+    ...paperPortfolioStore,
+    applyFill: async (request) => {
+      if (failOnce) {
+        failOnce = false;
+        throw new Error("Injected interruption before portfolio projection.");
+      }
+      return paperPortfolioStore.applyFill(request);
+    },
+  };
+  const interrupted = await executePaperWorkflow({
+    ...input,
+    paperPortfolioStore: interruptedPortfolioStore,
+  });
+  assert.equal(interrupted.outcome, "recovery_required");
+  assert.equal(interrupted.recoveryReason, "durable_paper_portfolio_fill_failed");
+  assert.equal(interrupted.order.status, "filled");
+
+  const beforeRecovery = await paperPortfolioStore.get(scope);
+  assert.equal(beforeRecovery.version, 1);
+  assert.equal(beforeRecovery.portfolio.fillCount, 0);
+
+  const recovered = await executePaperWorkflow({
+    ...input,
+    paperPortfolioStore,
+  });
+  assert.equal(recovered.outcome, "idempotent_replay");
+  assert.equal(recovered.order.status, "filled");
+  assert.equal(recovered.portfolio.fillCount, 1);
+  assert.equal(recovered.portfolio.cashMinor, 99_748);
+  assert.deepEqual(recovered.portfolio.positions, [
+    { instrument: "BTC-USD", quantity: 2, averageCostMinor: 125 },
+  ]);
+
+  const replay = await executePaperWorkflow({
+    ...input,
+    paperPortfolioStore,
+  });
+  assert.equal(replay.outcome, "idempotent_replay");
+  assert.equal(replay.portfolio.fillCount, 1);
+  assert.equal(
+    await database.collection("paper_portfolio_fills").countDocuments(scope),
+    1,
+  );
+  assert.equal(
+    await database.collection("simulated_orders").countDocuments(scope),
+    1,
+  );
 });
