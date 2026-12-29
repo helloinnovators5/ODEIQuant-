@@ -73,6 +73,7 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
     const noticeBoard = createMongoNoticeBoardStore({
       client,
       notices: database.collection("notices"),
+      acknowledgements: database.collection("notice_acknowledgements"),
       auditWriter: audit,
       authorizeAdmin: async ({ actorId, tenantId, workspaceId, session }) => {
         const admin = await adminUsers.findOne(
@@ -112,6 +113,49 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
         )
           return false;
         return authorizer(principal, "admin:notice:manage", { session });
+      },
+      resolveViewer: async ({ userId, tenantId, workspaceId, session }) => {
+        const admin = await adminUsers.findOne(
+          { id: userId, active: true },
+          session ? { session } : undefined,
+        );
+        if (
+          !admin ||
+          typeof admin !== "object" ||
+          Array.isArray(admin) ||
+          Object.getPrototypeOf(admin) !== Object.prototype
+        ) {
+          return null;
+        }
+        const descriptors = Object.getOwnPropertyDescriptors(admin);
+        const subject = descriptors.externalSubject;
+        const id = descriptors.id;
+        const active = descriptors.active;
+        if (
+          !subject ||
+          !Object.hasOwn(subject, "value") ||
+          typeof subject.value !== "string" ||
+          !id ||
+          !Object.hasOwn(id, "value") ||
+          id.value !== userId ||
+          !active ||
+          !Object.hasOwn(active, "value") ||
+          active.value !== true
+        ) {
+          return null;
+        }
+        const membership = await tenantWorkspaceResolver({ subject: subject.value }, workspaceId, {
+          session,
+        });
+        if (
+          !membership ||
+          membership.adminUserId !== userId ||
+          membership.tenantId !== tenantId ||
+          membership.workspaceId !== workspaceId
+        ) {
+          return null;
+        }
+        return Object.freeze({ roles: Object.freeze([membership.role]) });
       },
     });
     const executionIdempotency = createMongoExecutionIdempotencyStore({
