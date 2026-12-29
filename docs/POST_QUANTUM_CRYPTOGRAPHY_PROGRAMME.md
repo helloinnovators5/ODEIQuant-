@@ -276,6 +276,29 @@ All metrics must distinguish **discovered**, **vendor-claimed**, **configured**,
 ### OQ-01–OQ-24 coverage
 Every OQ module must declare its cryptographic dependencies and data/signature lifetime, even if it does not directly call a crypto library. Shared services (identity, API gateway, data layer, audit, CI/CD, cloud, secrets, backup and vendor integrations) must be represented as shared inventory assets and linked to all dependent modules. No OQ module should be marked PQC-assessed without evidence, and no module should be marked PQC-ready without applicable interoperability, security, performance and operational evidence.
 
+## 7A. Initial code-derived cryptographic inventory (29 December 2026)
+
+This is a **partial source-code inventory**, not the complete inventory acceptance gate. It was checked against repository main commit `f194bf1e93d2509a13303d9ffdb0a4a055212af1`. It records mechanisms directly visible in reviewed source and separates cryptographic primitives from deployment-level dependencies that remain unknown.
+
+| Surface | Observed implementation | Quantum-transition relevance | Evidence / status |
+|---|---|---|---|
+| Administrative OIDC bearer verification | `jose` JWT verification is restricted to `RS256`; issuer and JWKS must share a trusted HTTPS origin. | RSA signatures are quantum-vulnerable under Shor's algorithm. This is a material identity-signature migration dependency; issuer/JWKS provider support and negotiated TLS remain unknown. | `server/adapters/oidc-authentication.mjs`; source-confirmed, provider configuration unverified. |
+| Administrative browser sessions | Session and CSRF material must be canonical 32-byte base64url tokens; the browser cookie is HttpOnly, Secure and SameSite=Lax. | Opaque random session tokens are not public-key signatures. Assess entropy, lifecycle, server-side storage and TLS separately; cookie encoding is not itself a cryptographic algorithm. | `server/adapters/admin-session-bootstrap.mjs`, `server/adapters/admin-session-cookies.mjs`; validation confirmed, generator/storage implementation requires linked review. |
+| Developer API credentials | 32-byte random secret material; SHA-256 digest stored for credential lookup; digest comparisons use constant-time equality. | SHA-256 and random-token construction are not threatened in the same way as RSA/ECC. Preserve strong entropy and protocol/domain separation; review hashing and storage independently. | `server/modules/developer-api-keys.mjs`; source-confirmed. |
+| WooCommerce webhook authentication | HMAC-SHA-256 over exact raw request bytes, verified with constant-time comparison. | Symmetric MAC construction is not directly broken by Shor; assess secret entropy, rotation, provider support and the surrounding TLS channel. | `server/modules/woocommerce-webhook-verifier.mjs`; source-confirmed. |
+| Telegram webhook authentication | Constant-time comparison of the configured shared-secret token. | Shared-secret authentication is not a public-key signature scheme. Assess secret generation, rotation, delivery channel and storage. | `server/modules/telegram-webhook-verifier.mjs`; source-confirmed. |
+| Durable execution reservation intent | SHA-256 digest of normalized intent fields. | This is an integrity/idempotency fingerprint, not a public-key signature or key exchange. Preserve canonicalization and account-scoped identity. | `server/adapters/mongodb-account-reservations.mjs`; source-confirmed. |
+| Vault secret resolution | Vault API calls require HTTPS, with HTTP permitted only for explicit loopback development endpoints. | Application code enforces transport URL policy, but actual TLS version, cipher suite, certificate chain, KMS/HSM backing, key wrapping and Vault deployment profile are not visible here. | `server/adapters/vault-secret-resolver.mjs`; source policy confirmed, deployed negotiation unknown. |
+| Solana-facing cryptography | No Solana transaction-signing or PQC implementation was found in the repository path inventory at this checkpoint. | Treat Solana's published migration work as an external dependency; do not infer wallet, transaction-v2 or recovery-key support from research documents. | Repository path scan; no integration claimed. |
+
+### Inventory gaps that remain open
+
+- This is a targeted scan of identified identity, session, API-key, webhook, reservation and Vault files; it is **not exhaustive** across all source, dependencies, build artifacts, infrastructure, browser/edge TLS, PostgreSQL, MongoDB, backups, CI signing, package provenance, broker integrations or third-party providers.
+- The exact OIDC issuer, key type/size, JWKS rotation policy, signing-key custody and post-quantum roadmap must be obtained from the configured identity provider. The application currently accepts only RS256 in this adapter; no hybrid/PQ JWT profile is implemented here.
+- TLS termination and negotiated protocol/cipher suites for Vercel, database services, Vault, browsers and partner APIs must be measured from authorised deployed environments. Source URL validation alone is not evidence of negotiated cryptographic protection.
+- Source confirms shared-secret HMAC and token hashing, but does not establish secret-manager key generation, rotation history, HSM protection or backup/recovery properties.
+- No algorithm change is proposed by this inventory. It creates traceable discovery entries and explicit unknowns for the programme asset register.
+
 ## 8. Proposed programme schedule for ODEI Quant
 
 These are internal target milestones proposed for planning, not legal deadlines.
