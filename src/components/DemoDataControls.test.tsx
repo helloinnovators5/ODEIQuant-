@@ -14,7 +14,7 @@ const rows = [
     scopeId: "integration-test",
     synthetic: true as const,
     providerKey: "test-fixtures",
-    supportedActions: ["seed", "reset", "remove"],
+    supportedActions: ["seed", "reset", "remove"] as const,
     state: "ready" as const,
     createdAt: "2026-12-12T00:00:00.000Z",
   },
