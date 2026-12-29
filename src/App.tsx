@@ -808,9 +808,11 @@ function App() {
   const canSyncConfiguration = hasServerGrant("admin:configuration:sync");
   const canManageDemoData = hasServerGrant("admin:demo-data:manage");
   const canRemoveDemoData = hasServerGrant("admin:demo-data:remove");
-  const canReadDeveloperKeys = hasServerGrant("admin:developer-api-keys:read") || hasServerGrant("admin:developer-api-keys:manage");
+  const canReadDeveloperKeys =
+    hasServerGrant("admin:developer-api-keys:read") || hasServerGrant("admin:developer-api-keys:manage");
   const canManageDeveloperKeys = hasServerGrant("admin:developer-api-keys:manage");
-  const canReadWooCommerce = hasServerGrant("admin:woocommerce:read") || hasServerGrant("admin:woocommerce:manage");
+  const canReadWooCommerce =
+    hasServerGrant("admin:woocommerce:read") || hasServerGrant("admin:woocommerce:manage");
   const canManageWooCommerce = hasServerGrant("admin:woocommerce:manage");
 
   // The first MAC destination the role can open is where the menu labels the group, so a role
