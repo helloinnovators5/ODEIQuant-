@@ -98,14 +98,7 @@ function normalizePortfolio(input, scope) {
   const value = readOwnDataRecord(
     input,
     "Paper portfolio",
-    new Set([
-      "portfolioId",
-      "startingCashMinor",
-      "cashMinor",
-      "realizedPnlMinor",
-      "fillCount",
-      "positions",
-    ]),
+    new Set(["portfolioId", "startingCashMinor", "cashMinor", "realizedPnlMinor", "fillCount", "positions"]),
   );
   const portfolioId = uuid(value.portfolioId, "portfolioId");
   if (portfolioId !== scope.portfolioId) throw new PaperPortfolioStoreError("PORTFOLIO_SCOPE_MISMATCH");
@@ -128,7 +121,16 @@ function readStored(record, scope) {
   const value = readOwnDataRecord(
     record,
     "Stored paper portfolio document",
-    new Set(["tenantId", "workspaceId", "portfolioId", "version", "portfolio", "createdAt", "updatedAt", "_id"]),
+    new Set([
+      "tenantId",
+      "workspaceId",
+      "portfolioId",
+      "version",
+      "portfolio",
+      "createdAt",
+      "updatedAt",
+      "_id",
+    ]),
   );
   if (
     value.tenantId !== scope.tenantId ||
@@ -167,11 +169,7 @@ function fillFingerprint(fill) {
 }
 
 function scopeInput(input, label = "Paper portfolio scope") {
-  const value = readOwnDataRecord(
-    input,
-    label,
-    new Set(["tenantId", "workspaceId", "portfolioId"]),
-  );
+  const value = readOwnDataRecord(input, label, new Set(["tenantId", "workspaceId", "portfolioId"]));
   return Object.freeze({
     tenantId: uuid(value.tenantId, "tenantId"),
     workspaceId: uuid(value.workspaceId, "workspaceId"),
