@@ -1,3 +1,26 @@
+# Latest parallel engineering checkpoint — 29 December 2026 (main 27c46577)
+
+This checkpoint supersedes earlier dated summaries below; historical entries are retained for audit context.
+
+- **Canonical main:** `27c465771014307e6da1ba96bdf861e6c031a421`.
+- **PR #729 merged — OQ-21 Notice Board clock validation:** the PostgreSQL Notice Board feed, lifecycle batch and acknowledgement paths now validate caller-supplied clocks without invoking arbitrary object coercion hooks. Strings and numeric timestamps are converted as primitives; genuine Date instances are read through `Date.prototype.getTime.call`; invalid objects and dates are rejected before database access. Regression tests prove `valueOf` and `Symbol.toPrimitive` are not invoked. Exact-head Vite CI, PostgreSQL control-plane migration tests, Browser E2E and CodeQL all passed. This is targeted input-hardening, not completion of the Notice Board platform or production lifecycle supervision.
+- **Global OQ acceptance:** the evidence-based register remains 24 modules In Progress and 0 Verified Built; this targeted increment does not change module-level acceptance.
+- **Parallel workstreams remain open (16 tracked at prior checkpoint):** #352 WordPress; #350 WooCommerce; #349 Developer Platform; #348 Notice Board; #329 whole-ecosystem audit; #327 Telegram; #318 repository governance; #314 ledger/settlement/treasury; #313 PQC/Solana; #312 market-data/AI provenance; #311 authenticated frontend; #309 execution reservations/reconciliation; #308 MAC/Vercel worker; #307 MongoDB operations; #163 frontend/backend integration; #115 VT Markets production execution.
+- **Production target:** `https://odeiquant.vercel.app`. Authenticated production deployment remains unverified. MAC-to-Vercel sync is partially operational in repository/CI scope, but actual ODEI project binding, authorized GitHub Login Connection, approved production secret resolution and non-production end-to-end reconciliation remain blocked/unverified.
+- **Governance:** branch-protection enforcement remains unverified.
+- **Live execution:** real-money order transmission remains gated on provider/entity, jurisdiction, account, security, market-data, persistence, risk, reconciliation, operational and release evidence. No profitable autonomous-trading claim is made.
+
+## Next parallel engineering priorities
+
+1. **OQ-15/OQ-18 (#309):** authoritative account inventory, close/reduce-position reservations, fill projection and reconciliation for partial fills, rejects, cancels and interrupted transitions.
+2. **OQ-19/OQ-20 (#314):** provider statement matching, durable scheduling, ledger reconciliation and exception recovery.
+3. **OQ-05/OQ-06/OQ-09/OQ-10/OQ-13 (#312):** licensed data access, provenance, revision-aware point-in-time history and reproducible research/forecasting.
+4. **Frontend/auth/MAC (#308/#311/#163):** authenticated preview lifecycle, actual Vercel project binding, durable supervision and deployment smoke/recovery evidence.
+5. **Platform and advanced lanes (#327/#348/#349/#350/#352/#313/#115):** continue independent, narrow implementation increments with explicit external dependencies.
+6. **Operations/governance (#307/#318):** replica-set failover/restore/restart evidence and enforceable repository rulesets.
+
+---
+
 # Latest parallel engineering checkpoint — 29 December 2026 (main 1f1d5635)
 
 This checkpoint supersedes earlier dated summaries below; historical entries are retained for audit context.
