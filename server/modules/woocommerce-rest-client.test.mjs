@@ -150,6 +150,23 @@ describe("read-only WooCommerce REST client", () => {
     });
   });
 
+  it("rejects non-streaming response bodies before buffering unbounded text", async () => {
+    const text = vi.fn(async () => "[]");
+    const { client } = setup({
+      fetchImpl: vi.fn(async () => ({
+        status: 200,
+        ok: true,
+        headers: new Headers(),
+        body: null,
+        text,
+      })),
+    });
+    await expect(client.listProducts(scope)).rejects.toMatchObject({
+      code: "RESPONSE_STREAM_REQUIRED",
+    });
+    expect(text).not.toHaveBeenCalled();
+  });
+
   it("rejects incomplete dependencies and invalid allowlists", () => {
     expect(() => createWooCommerceRestClient()).toThrow(/store registry/);
     expect(() =>
