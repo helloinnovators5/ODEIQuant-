@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { normalizeOhlcvBar } from "../modules/market-data.mjs";
+import { assessOhlcvSeriesIntegrity } from "../modules/market-data.mjs";
 
 const INTERVALS = new Set(["1m", "5m", "15m", "30m", "1h", "4h", "1d", "1w"]);
 const IDENTIFIER = /^[A-Z0-9][A-Z0-9._:/-]{0,63}$/;
@@ -63,18 +63,28 @@ function validateStoredRow(row) {
   if (!row || typeof row !== "object" || Array.isArray(row)) {
     throw new MarketDataStoreError("MARKET_DATA_CORRUPT");
   }
-  const normalized = normalizeOhlcvBar({
-    providerId: row.providerId,
-    instrumentId: row.instrumentId,
-    interval: row.interval,
-    timestamp: row.timestamp,
-    receivedAt: row.receivedAt,
-    open: row.open,
-    high: row.high,
-    low: row.low,
-    close: row.close,
-    volume: row.volume,
-  });
+  let normalized;
+  try {
+    normalized = assessOhlcvSeriesIntegrity({
+      bars: [
+        {
+          providerId: row.providerId,
+          instrumentId: row.instrumentId,
+          interval: row.interval,
+          timestamp: row.timestamp,
+          receivedAt: row.receivedAt,
+          open: row.open,
+          high: row.high,
+          low: row.low,
+          close: row.close,
+          volume: row.volume,
+          provenance: row.provenance,
+        },
+      ],
+    }).bars[0];
+  } catch {
+    throw new MarketDataStoreError("MARKET_DATA_CORRUPT");
+  }
   if (typeof row.contentHash !== "string" || row.contentHash !== fingerprint(normalized)) {
     throw new MarketDataStoreError("MARKET_DATA_CORRUPT");
   }
@@ -143,30 +153,8 @@ export function createMongoMarketDataStore({ collection } = {}) {
       ) {
         throw new TypeError("bars must be a dense array of own data entries without extra properties.");
       }
-      const normalized = [];
-      for (let index = 0; index < bars.length; index += 1) {
-        const descriptor = descriptors[String(index)];
-        if (!descriptor || !Object.hasOwn(descriptor, "value") || !descriptor.enumerable) {
-          throw new TypeError("bars cannot contain sparse entries or accessors.");
-        }
-        normalized.push(normalizeOhlcvBar(descriptor.value));
-      }
+      const normalized = assessOhlcvSeriesIntegrity({ bars }).bars;
       const first = normalized[0];
-      if (
-        normalized.some(
-          (bar) =>
-            bar.providerId !== first.providerId ||
-            bar.instrumentId !== first.instrumentId ||
-            bar.interval !== first.interval,
-        )
-      ) {
-        throw new TypeError("A stored batch must contain one provider, instrument and interval.");
-      }
-      for (let index = 1; index < normalized.length; index += 1) {
-        if (Date.parse(normalized[index].timestamp) <= Date.parse(normalized[index - 1].timestamp)) {
-          throw new RangeError("Stored batch timestamps must be strictly increasing.");
-        }
-      }
 
       const timestamps = normalized.map((bar) => bar.timestamp);
       const filter = {
