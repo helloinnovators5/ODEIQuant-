@@ -66,3 +66,4 @@ A UI surface, placeholder, route, API type, mock, documentation entry or passing
 - [WooCommerce REST read client](./WOOCOMMERCE_DURABLE_WEBHOOK_PROVIDER.md#scoped-woocommerce-rest-read-client) — tenant-scoped, allowlisted read-only product/order API access.
 - [OQ-05 immutable market-data ledger](OQ05_MARKET_DATA_BATCH_INTEGRITY.md#durable-immutable-observation-ledger) — append-only MongoDB OHLCV persistence with unique source identity, replay/conflict detection and digest verification.
 - [WooCommerce webhook runtime composition](./WOOCOMMERCE_DURABLE_WEBHOOK_PROVIDER.md#server-runtime-composition) — first-class runtime wiring into the durable inbox and supervised dispatcher worker.
+- [OQ-14 durable paper portfolio state](./OQ14_DURABLE_PAPER_PORTFOLIO.md) — transactional, versioned and idempotent MongoDB paper portfolio fills.
