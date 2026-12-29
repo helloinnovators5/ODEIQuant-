@@ -312,7 +312,7 @@ export const issueDeveloperApiKey = async (input: {
   return response.item;
 };
 
-export const rotateDeveloperApiKey = (keyId: string) => {
+export const rotateDeveloperApiKey = async (keyId: string) => {
   if (!CHANGE_REQUEST_UUID.test(keyId)) throw new Error("The API-key identifier is invalid.");
   const response = await apiRequest<{ item: DeveloperApiKeyIssue }>(`/v1/admin/developer-api-keys/${keyId}/rotate`, {
     method: "POST",
@@ -341,11 +341,11 @@ export const registerWooCommerceStore = (input: {
   consumerSecretReference: string;
   webhookSecretReference: string;
 }) =>
-  apiRequest<WooCommerceStore>("/v1/admin/woocommerce/stores", {
+  apiRequest<{ item: WooCommerceStore }>("/v1/admin/woocommerce/stores", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
-  });
+  }).then((response) => response.item);
 
 export const setWooCommerceStoreStatus = (
   storeId: string,
