@@ -137,12 +137,7 @@ export function assessMarketDataFreshness(input = {}) {
   } catch {
     nowMs = Number.NaN;
   }
-  if (
-    !Number.isFinite(nowMs) ||
-    !Number.isSafeInteger(maxAgeMs) ||
-    maxAgeMs < 0 ||
-    maxAgeMs > 86_400_000
-  ) {
+  if (!Number.isFinite(nowMs) || !Number.isSafeInteger(maxAgeMs) || maxAgeMs < 0 || maxAgeMs > 86_400_000) {
     throw new TypeError("A valid clock and bounded freshness threshold are required.");
   }
   const canonicalBar = normalizeOhlcvBar(bar);
