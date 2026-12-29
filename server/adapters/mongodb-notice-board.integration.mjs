@@ -39,11 +39,14 @@ test("replica-set Notice Board feed enforces tenant, workspace, audience, lifecy
   await database.command({ ping: 1 });
 
   const notices = database.collection("notices");
+  const acknowledgements = database.collection("notice_acknowledgements");
   const store = createMongoNoticeBoardStore({
     client,
     notices,
+    acknowledgements,
     auditWriter: { appendInTransaction: async () => ({ auditEventId: randomUUID() }) },
     authorizeAdmin: async () => true,
+    resolveViewer: async () => ({ roles: ["operator"] }),
   });
   await store.ensureIndexes();
 
