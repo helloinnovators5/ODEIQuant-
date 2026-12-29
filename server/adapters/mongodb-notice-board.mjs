@@ -110,6 +110,7 @@ export function createMongoNoticeBoardStore({
   auditWriter,
   authorizeAdmin,
   resolveViewer,
+  countActiveAudienceMembers,
 } = {}) {
   if (
     !client ||
@@ -126,7 +127,9 @@ export function createMongoNoticeBoardStore({
     typeof acknowledgements.findOne !== "function" ||
     typeof auditWriter?.appendInTransaction !== "function" ||
     typeof authorizeAdmin !== "function" ||
-    typeof resolveViewer !== "function"
+    typeof resolveViewer !== "function" ||
+    typeof countActiveAudienceMembers !== "function" ||
+    typeof acknowledgements.countDocuments !== "function"
   ) {
     throw new TypeError(
       "MongoDB Notice Board requires a client, notices collection, transactional audit writer and admin authorizer.",
@@ -387,6 +390,60 @@ export function createMongoNoticeBoardStore({
           acknowledged: true,
           replayed: !inserted,
           acknowledgedAt: acknowledgedAt.toISOString(),
+        });
+      });
+    },
+
+    async getAcknowledgementSummary({ noticeId, tenantId, workspaceId, actorId } = {}) {
+      const id = uuid(noticeId, "noticeId");
+      const tenant = scope(tenantId, "tenantId");
+      const workspace = scope(workspaceId, "workspaceId");
+      const actor = uuid(actorId, "actorId");
+      return transaction(async (session) => {
+        await authorize({ actorId: actor, tenantId: tenant, workspaceId: workspace, session });
+        const stored = await notices.findOne(
+          { noticeId: id, tenantId: tenant, workspaceId: workspace },
+          { session },
+        );
+        if (!stored) return Object.freeze({ found: false });
+        const notice = noticeView(stored);
+        const acknowledgementScope = { noticeId: id, tenantId: tenant, workspaceId: workspace };
+        const acknowledgedCount = await acknowledgements.countDocuments(acknowledgementScope, { session });
+        if (!Number.isSafeInteger(acknowledgedCount) || acknowledgedCount < 0) {
+          throw new Error("Notice acknowledgement count is invalid.");
+        }
+        const audienceCount = await countActiveAudienceMembers({
+          tenantId: tenant,
+          workspaceId: workspace,
+          audience: notice.audience,
+          session,
+        });
+        if (!Number.isSafeInteger(audienceCount) || audienceCount < 0) {
+          throw new Error("Notice acknowledgement audience count is invalid.");
+        }
+        const first = await acknowledgements.findOne(acknowledgementScope, {
+          session,
+          sort: { acknowledgedAt: 1 },
+        });
+        const last = await acknowledgements.findOne(acknowledgementScope, {
+          session,
+          sort: { acknowledgedAt: -1 },
+        });
+        const firstAcknowledgedAt = first ? date(first.acknowledgedAt, "firstAcknowledgedAt").toISOString() : null;
+        const lastAcknowledgedAt = last ? date(last.acknowledgedAt, "lastAcknowledgedAt").toISOString() : null;
+        const acknowledgementCoveragePercent =
+          notice.requiresAcknowledgement && audienceCount > 0 && acknowledgedCount <= audienceCount
+            ? Math.round((acknowledgedCount / audienceCount) * 10_000) / 100
+            : null;
+        return Object.freeze({
+          found: true,
+          requiresAcknowledgement: notice.requiresAcknowledgement,
+          acknowledgedCount,
+          audienceCount,
+          acknowledgementCoveragePercent,
+          audienceCountBasis: "current_active_membership",
+          firstAcknowledgedAt,
+          lastAcknowledgedAt,
         });
       });
     },
