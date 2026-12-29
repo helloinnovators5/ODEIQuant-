@@ -26,11 +26,7 @@ function readOwnDataRecord(value, label, allowedKeys) {
   const record = Object.create(null);
   for (const key of Reflect.ownKeys(descriptors)) {
     const descriptor = descriptors[key];
-    if (
-      typeof key !== "string" ||
-      !allowedKeys.has(key) ||
-      !Object.hasOwn(descriptor, "value")
-    ) {
+    if (typeof key !== "string" || !allowedKeys.has(key) || !Object.hasOwn(descriptor, "value")) {
       throw new DemoDataOperationError(
         400,
         "BAD_REQUEST",
@@ -68,7 +64,11 @@ function validateOperationInput(input) {
   if (!MUTABLE_ACTIONS.has(request.action)) {
     throw new DemoDataOperationError(400, "BAD_REQUEST", "Demo-data operation action is invalid.");
   }
-  if (typeof request.scopeId !== "string" || request.scopeId.trim().length < 1 || request.scopeId.length > 100) {
+  if (
+    typeof request.scopeId !== "string" ||
+    request.scopeId.trim().length < 1 ||
+    request.scopeId.length > 100
+  ) {
     throw new DemoDataOperationError(400, "BAD_REQUEST", "A valid demo-data scope is required.");
   }
   if (
