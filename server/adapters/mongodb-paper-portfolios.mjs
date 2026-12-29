@@ -184,7 +184,12 @@ function scopeInput(input, label = "Paper portfolio scope") {
  * A fill event and its portfolio projection are committed in the same MongoDB
  * transaction; the adapter requires a replica-set or sharded deployment.
  */
-export function createMongoPaperPortfolioStore({ client, portfoliosCollection, fillsCollection, now = () => new Date() } = {}) {
+export function createMongoPaperPortfolioStore({
+  client,
+  portfoliosCollection,
+  fillsCollection,
+  now = () => new Date(),
+} = {}) {
   if (
     !client ||
     typeof client.startSession !== "function" ||
