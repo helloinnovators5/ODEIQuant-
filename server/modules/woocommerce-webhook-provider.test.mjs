@@ -76,9 +76,7 @@ describe("WooCommerce durable webhook provider", () => {
       secretResolver: { resolve: async () => secret },
       dispatch: vi.fn(),
     });
-    expect(
-      await provider.verifyRequest(signedRequest({ "x-wc-webhook-signature": "A".repeat(44) })),
-    ).toEqual(
+    expect(await provider.verifyRequest(signedRequest({ "x-wc-webhook-signature": "A".repeat(44) }))).toEqual(
       { verified: false },
     );
   });
