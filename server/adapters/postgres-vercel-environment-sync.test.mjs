@@ -416,10 +416,33 @@ describe("PostgreSQL Vercel environment sync store", () => {
       reconciliationRequired: true,
     });
     const update = fake.calls.find((call) => call.sql.includes("SET state = CASE"));
+    expect(update.sql).toContain("lease_expires_at > to_timestamp($6 / 1000.0)");
     expect(update.values[3]).toBe("vercel_environment_sync_failed");
     expect(update.values[4]).toBe(true);
     expect(JSON.stringify(fake.calls)).not.toContain("market-secret-value");
     expect(fake.calls.at(-1).sql).toBe("COMMIT");
+  });
+
+  it("refuses to persist failure after the execution lease has expired", async () => {
+    const fake = fakePool((sql) => {
+      if (sql.includes("SET state = CASE")) return { rows: [] };
+      return { rows: [] };
+    });
+    const store = createPostgresVercelEnvironmentSyncStore(fake.pool);
+    await expect(
+      store.failSyncRequest({
+        requestId,
+        executionId,
+        failedAtMs: nowMs,
+        errorCode: "vercel_environment_sync_failed",
+        appliedResults: [],
+        reconciliationRequired: false,
+      }),
+    ).rejects.toThrow("Vercel sync failure state could not be persisted.");
+    const failure = fake.calls.find((call) => call.sql.includes("SET state = CASE"));
+    expect(failure.sql).toContain("lease_expires_at > to_timestamp($6 / 1000.0)");
+    expect(fake.calls.some((call) => call.sql.includes("UPDATE control_plane.change_requests"))).toBe(false);
+    expect(fake.calls.at(-1).sql).toBe("ROLLBACK");
   });
 
   it("rejects inconsistent reconciliation metadata", async () => {
