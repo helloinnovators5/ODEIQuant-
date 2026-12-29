@@ -105,11 +105,7 @@ export class WooCommerceApiError extends Error {
 
 async function readBoundedResponse(response) {
   if (typeof response.body?.getReader !== "function") {
-    const text = await response.text();
-    if (Buffer.byteLength(text, "utf8") > MAX_RESPONSE_BYTES) {
-      throw new WooCommerceApiError("RESPONSE_TOO_LARGE", response.status);
-    }
-    return text;
+    throw new WooCommerceApiError("RESPONSE_STREAM_REQUIRED", response.status);
   }
   const reader = response.body.getReader();
   const chunks = [];
