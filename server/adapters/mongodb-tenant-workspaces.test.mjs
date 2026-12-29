@@ -71,7 +71,7 @@ describe("MongoDB-native tenant/workspace resolver", () => {
       membershipId,
       role: "workspace_admin",
     });
-    expect(h.adminUsers.findOne).toHaveBeenCalledWith({ externalSubject: subject, active: true });
+    expect(h.adminUsers.findOne).toHaveBeenCalledWith({ externalSubject: subject, active: true }, undefined);
   });
 
   it("rejects inactive users, tenants, workspaces and missing memberships", async () => {
