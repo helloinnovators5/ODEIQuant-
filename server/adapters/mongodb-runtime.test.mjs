@@ -21,7 +21,7 @@ function makeClient({ failPing = false, failIndex = false } = {}) {
     ["role_assignments", makeCollection()],
     ["role_permissions", makeCollection()],
     ["permissions", makeCollection()],
-    ["tenant_memberships", makeCollection()],
+    ["tenant_workspace_memberships", makeCollection()],
     ["tenants", makeCollection()],
     ["workspaces", makeCollection()],
     ["notices", makeCollection()],
