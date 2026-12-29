@@ -1,3 +1,32 @@
+# Latest parallel engineering checkpoint — 29 December 2026 (main 58561a1a)
+
+This checkpoint supersedes earlier dated summaries below; historical entries are retained for audit context.
+
+- **Canonical main:** `58561a1aa35b9e70ddd84c72afda6d47cef77d32` — `fix: require canonical timestamps for developer webhooks (#690)`.
+- **PR #690 merged:** OQ-22 webhook verification now rejects negative verification clocks and requires canonical positive decimal epoch-millisecond timestamp notation. Zero and scientific-notation encodings are rejected before signature comparison. Regression tests cover the invalid clock and non-canonical timestamp forms. Exact-head validation, Chromium, migration, TypeScript/JavaScript analysis and CodeQL all passed.
+- **PR #689 merged:** Notice Board `canViewNotice` fails closed when persisted lifecycle dates, lifecycle state or the supplied visibility clock are malformed. Regression coverage verifies invalid publish/expiry dates and clocks do not grant visibility. Exact-head validation, Chromium, migration, TypeScript/JavaScript analysis and CodeQL all passed.
+- **PR #688 merged:** refreshed this implementation checkpoint after PR #687.
+- **PR #687 merged:** OQ-20 settlement transitions reject invalid trusted clock inputs (non-finite, fractional, negative or otherwise unsafe epoch timestamps) before settlement approval evaluation. Regression tests and exact-head validation, migration, Chromium, TypeScript/JavaScript analysis and CodeQL passed.
+- **PR #684 merged:** OQ-15/OQ-18 reservation expiry rechecks the persisted deadline at transition time and uses an expiry compare-and-set, preventing stale sweep candidates from expiring a reservation whose deadline was extended.
+- **PR #682 and #686 merged:** Telegram provider documentation reconciles an existing provider adapter with runtime registration status. The adapter exists, but the default server entrypoint does not register it; production provider activation remains incomplete.
+- **Acceptance boundary:** these are targeted safety/documentation increments, not completion of their owning modules. They do not establish production provider licensing, live broker execution, trading profitability, complete treasury reconciliation or authenticated production deployment.
+- **Global OQ acceptance:** the committed catalogue/status evidence still classifies all 24 OQ modules as In Progress and 0 as Verified Built. Focused changes and passing CI must not be promoted into whole-module completion claims.
+- **Open pull requests:** 0 at this checkpoint.
+- **Open parallel workstreams (16):** #352 WordPress plugin/integration platform; #350 WooCommerce integration platform; #349 Developer Platform and portal; #348 Notice Board platform; #329 whole-ecosystem audit; #327 Telegram operating system; #318 repository governance; #314 ledger/settlement/treasury; #313 PQC/Solana readiness; #312 market-data/AI provenance; #311 authenticated frontend lifecycle; #309 execution reservations/reconciliation; #308 MAC/Vercel worker; #307 MongoDB replica-set operations; #163 frontend/backend integration; #115 VT Markets production execution.
+- **Production target:** `https://odeiquant.vercel.app`. Authenticated production deployment remains unverified. MAC-to-Vercel environment sync remains partially operational until the correct ODEI Vercel project/account binding, approved secret resolution and non-production end-to-end reconciliation are evidenced.
+- **Repository governance:** issue #318 remains open. The connected GitHub integration could not read the branch-protection endpoint in this run, so server-enforced required checks are not claimed as active.
+- **Live execution boundary:** implementation and test work may continue, but real-money order transmission remains disabled until provider/entity, jurisdiction, account, security, market-data, persistence, risk, reconciliation, operational and explicit release gates are evidenced.
+
+## Next parallel engineering priorities
+
+1. Continue #309: account-scoped exposure reservations, direction reversal and close/reduce semantics, fresh trusted state, partial-fill/cancel races, and order/fill/position/cash/exposure/ledger convergence.
+2. Continue #312: provider-neutral ingestion and provenance contracts; use only providers with verified licensing and access; keep synthetic fixtures explicitly separate from production market history.
+3. Continue #308/#163/#311: complete durable MAC worker supervision and reconciliation, connect the actual Vercel project through the required account integration, then test authenticated frontend lifecycle on a real preview deployment.
+4. Continue #307/#318: replica-set operations and enforceable branch protection with required checks; do not treat workflow definitions as branch protection.
+5. Continue #314 and ecosystem lanes #327/#348/#349/#350/#352/#313/#115 in parallel, respecting documented external dependencies and production gates.
+
+---
+
 # Latest parallel engineering checkpoint — 29 December 2026 (main dc269a4f)
 
 This checkpoint supersedes the older dated summaries below; historical entries are retained for audit context.
