@@ -140,7 +140,6 @@ describe("OQ-05 normalized market data and provenance", () => {
     ).toMatchObject({ fresh: false, reason: "stale" });
     expect(
       assessMarketDataFreshness({
-        bar,
         bar: normalizeOhlcvBar({
           ...base,
           timestamp: "2026-12-05T11:59:45.000Z",
