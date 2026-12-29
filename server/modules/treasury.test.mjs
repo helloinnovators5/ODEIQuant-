@@ -120,7 +120,6 @@ describe("OQ-20 treasury and settlement", () => {
   });
 });
 
-
 describe("OQ-20 settlement own-data boundary", () => {
   it("rejects accessor-backed settlement state without executing the getter", () => {
     let getterCalled = false;
