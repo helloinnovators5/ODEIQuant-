@@ -66,6 +66,21 @@ function nullableTimestamp(value, label) {
   return date.toISOString();
 }
 
+function requiredDate(value, label) {
+  let timestamp;
+  if (typeof value === "string" || typeof value === "number") {
+    timestamp = new Date(value).getTime();
+  } else {
+    try {
+      timestamp = Date.prototype.getTime.call(value);
+    } catch {
+      throw new TypeError(`${label} must be a string, numeric timestamp or Date instance.`);
+    }
+  }
+  if (!Number.isFinite(timestamp)) throw new TypeError(`${label} must be a valid date.`);
+  return new Date(timestamp);
+}
+
 function validatedViewerRoles(roles) {
   if (!Array.isArray(roles) || roles.length > 100) {
     throw new TypeError("roles is invalid.");
@@ -526,8 +541,7 @@ export function createPostgresNoticeBoardStore(pool) {
       if (typeof search !== "string" || search.length > 120 || search.trim() !== search) {
         throw new TypeError("search must be a trimmed string of at most 120 characters.");
       }
-      const instant = new Date(now);
-      if (!Number.isFinite(instant.getTime())) throw new TypeError("now must be a valid date.");
+      const instant = requiredDate(now, "now");
       try {
         const result = await pool.query(
           `SELECT id, tenant_id, workspace_id, title, body, summary, category, audience,
@@ -561,8 +575,7 @@ export function createPostgresNoticeBoardStore(pool) {
     },
 
     async processLifecycleBatch({ now = new Date(), limit = 100 } = {}) {
-      const instant = new Date(now);
-      if (!Number.isFinite(instant.getTime())) throw new TypeError("now must be a valid date.");
+      const instant = requiredDate(now, "now");
       if (!Number.isSafeInteger(limit) || limit < 1 || limit > 500) {
         throw new RangeError("limit must be 1 to 500.");
       }
@@ -719,8 +732,7 @@ export function createPostgresNoticeBoardStore(pool) {
       const workspace = requiredScope(workspaceId, "workspaceId");
       const user = requiredUuid(userId, "userId");
       const viewerRoles = validatedViewerRoles(roles);
-      const instant = new Date(now);
-      if (!Number.isFinite(instant.getTime())) throw new TypeError("now must be a valid date.");
+      const instant = requiredDate(now, "now");
       let client;
       let open = false;
       try {

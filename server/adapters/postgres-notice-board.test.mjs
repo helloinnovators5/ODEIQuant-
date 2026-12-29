@@ -560,4 +560,33 @@ describe("PostgreSQL Notice Board persistence", () => {
       mock.calls.some((call) => call.sql.includes("INSERT INTO control_plane.notice_acknowledgements")),
     ).toBe(false);
   });
+
+  it("rejects object-coercive clocks before Notice Board database access", async () => {
+    let coercionCalls = 0;
+    const unsafeClock = {
+      valueOf() {
+        coercionCalls += 1;
+        throw new Error("untrusted valueOf executed");
+      },
+      [Symbol.toPrimitive]() {
+        coercionCalls += 1;
+        throw new Error("untrusted primitive conversion executed");
+      },
+    };
+    const mock = mockPool();
+    const store = createPostgresNoticeBoardStore(mock.pool);
+
+    await expect(store.getFeed({ tenantId, workspaceId, userId, now: unsafeClock })).rejects.toThrow(
+      /string, numeric timestamp or Date instance/,
+    );
+    await expect(store.processLifecycleBatch({ now: unsafeClock })).rejects.toThrow(
+      /string, numeric timestamp or Date instance/,
+    );
+    await expect(
+      store.acknowledge({ noticeId, tenantId, workspaceId, userId, now: unsafeClock }),
+    ).rejects.toThrow(/string, numeric timestamp or Date instance/);
+
+    expect(coercionCalls).toBe(0);
+    expect(mock.calls).toHaveLength(0);
+  });
 });
