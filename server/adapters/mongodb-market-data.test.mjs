@@ -175,6 +175,25 @@ describe("MongoDB immutable OQ-05 market-data store", () => {
     ).rejects.toThrow(/limit/);
   });
 
+  it("rejects sparse and accessor-backed bar arrays without invoking getters", async () => {
+    const store = createMongoMarketDataStore({ collection: createCollection().collection });
+    const sparse = [];
+    sparse.length = 1;
+    await expect(store.upsertBatch({ bars: sparse })).rejects.toThrow(/dense/);
+    let getterCalled = false;
+    const unsafeBars = [];
+    Object.defineProperty(unsafeBars, "0", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return barAt("2026-12-05T12:00:00.000Z");
+      },
+    });
+    unsafeBars.length = 1;
+    await expect(store.upsertBatch({ bars: unsafeBars })).rejects.toThrow(/dense array/);
+    expect(getterCalled).toBe(false);
+  });
+
   it("rejects accessor-backed store options and batch records without invoking getters", async () => {
     let getterCalled = false;
     const unsafe = {};
