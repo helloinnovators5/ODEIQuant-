@@ -50,3 +50,8 @@ Removal requires the exact dataset-specific confirmation phrase and a registered
 ## Acceptance boundary
 
 The built-in quant fixture lifecycle is operational as an isolated synthetic test-data source, including deterministic seed, reset, scoped read and cleanup. It is not a licensed market-data connector, exchange calendar, live feed, historical corporate-action dataset or production trading source. Additional module-specific fixtures still require their own provider and tests.
+
+
+## CI checkpoint — 29 December 2026
+
+The initial validation run identified a formatting-only failure in `server/runtime.mjs` (the `paperPortfolioStore` conditional layout). The current PR head has the formatter-compliant layout. The branch was rebased onto the latest mainline paper-execution recovery work; rerun exact-head CI before merge. The fixture-provider implementation remains isolated to synthetic data and does not enable a production market-data provider or live trading.
