@@ -3,7 +3,7 @@ import { insertPostgresAuditEvent } from "./postgres-audit.mjs";
 
 const DATASET_STATES = new Set(["ready", "hidden", "disabled", "seeding", "resetting", "removing", "failed"]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const MUTABLE_ACTIONS = new Set(["enable", "disable", "show", "hide", "remove"]);
+const MUTABLE_ACTIONS = new Set(["enable", "disable", "show", "hide", "seed", "reset", "remove"]);
 
 class DemoDataOperationError extends Error {
   constructor(status, code, message) {
@@ -122,10 +122,49 @@ function toIso(value) {
   return date.toISOString();
 }
 
-export function createPostgresDemoDataRegistry(pool) {
+function normalizeFixtureProviders(value) {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    ![Object.prototype, null].includes(Object.getPrototypeOf(value))
+  ) {
+    throw new TypeError("fixtureProviders must be a plain provider registry.");
+  }
+  const descriptors = Object.getOwnPropertyDescriptors(value);
+  const providers = Object.create(null);
+  for (const key of Reflect.ownKeys(descriptors)) {
+    const descriptor = descriptors[key];
+    if (
+      typeof key !== "string" ||
+      !/^[a-z][a-z0-9._-]{1,63}$/.test(key) ||
+      !Object.hasOwn(descriptor, "value")
+    ) {
+      throw new TypeError("fixtureProviders must contain valid own provider records.");
+    }
+    const provider = readOwnDataRecord(
+      descriptor.value,
+      "Demo-data fixture provider",
+      new Set(["seed", "reset", "remove"]),
+    );
+    if (Object.keys(provider).some((action) => typeof provider[action] !== "function")) {
+      throw new TypeError("Fixture provider lifecycle methods must be functions.");
+    }
+    providers[key] = Object.freeze(provider);
+  }
+  return Object.freeze(providers);
+}
+
+export function createPostgresDemoDataRegistry(pool, options = {}) {
   if (!pool || typeof pool.query !== "function") {
     throw new Error("A PostgreSQL pool with query() is required.");
   }
+  const { fixtureProviders = {} } = readOwnDataRecord(
+    options,
+    "Demo-data registry options",
+    new Set(["fixtureProviders"]),
+  );
+  const providers = normalizeFixtureProviders(fixtureProviders);
 
   return {
     async requestOperation(input) {
@@ -185,7 +224,7 @@ export function createPostgresDemoDataRegistry(pool) {
         }
 
         const datasetResult = await client.query(
-          "SELECT id::text AS id, scope_id, synthetic, state FROM demo_data.datasets " +
+          "SELECT id::text AS id, scope_id, synthetic, state, provider_key FROM demo_data.datasets " +
             "WHERE id = $1 AND scope_id = $2 AND synthetic IS TRUE AND removed_at IS NULL FOR UPDATE",
           [request.datasetId, request.scopeId],
         );
@@ -210,6 +249,19 @@ export function createPostgresDemoDataRegistry(pool) {
 
         let nextState = dataset.state;
         let remove = false;
+        let fixtureOperation = null;
+        if (["seed", "reset", "remove"].includes(request.action)) {
+          const provider = providers[dataset.provider_key];
+          const method = provider?.[request.action];
+          if (typeof method !== "function") {
+            throw new DemoDataOperationError(
+              409,
+              "FIXTURE_PROVIDER_UNAVAILABLE",
+              "The dataset's trusted fixture provider does not implement this lifecycle action.",
+            );
+          }
+          fixtureOperation = method;
+        }
         if (request.action === "enable") {
           if (dataset.state === "disabled" || dataset.state === "failed") nextState = "ready";
         } else if (request.action === "disable") {
@@ -232,9 +284,33 @@ export function createPostgresDemoDataRegistry(pool) {
             );
           }
           nextState = "hidden";
+        } else if (request.action === "seed" || request.action === "reset") {
+          nextState = "ready";
         } else if (request.action === "remove") {
           nextState = "removing";
           remove = true;
+        }
+
+        if (fixtureOperation) {
+          try {
+            await fixtureOperation(
+              client,
+              Object.freeze({
+                datasetId: request.datasetId,
+                scopeId: request.scopeId,
+                providerKey: dataset.provider_key,
+                actorId: request.actorId,
+                action: request.action,
+                changeReason: request.changeReason,
+              }),
+            );
+          } catch {
+            throw new DemoDataOperationError(
+              503,
+              "FIXTURE_OPERATION_FAILED",
+              "The synthetic fixture lifecycle operation failed and was rolled back.",
+            );
+          }
         }
 
         await client.query(
@@ -314,6 +390,8 @@ export function createPostgresDemoDataRegistry(pool) {
             typeof row.scope_id !== "string" ||
             row.scope_id.length < 1 ||
             row.scope_id.length > 200 ||
+            typeof row.provider_key !== "string" ||
+            !/^[a-z][a-z0-9._-]{1,63}$/.test(row.provider_key) ||
             row.synthetic !== true ||
             !DATASET_STATES.has(row.state) ||
             !row.created_at ||
@@ -326,6 +404,8 @@ export function createPostgresDemoDataRegistry(pool) {
             id: row.id,
             scopeId: row.scope_id,
             synthetic: true,
+            providerKey: row.provider_key,
+            supportedActions: Object.freeze(Object.keys(providers[row.provider_key] ?? {})),
             state: row.state,
             createdAt: new Date(row.created_at).toISOString(),
           };
