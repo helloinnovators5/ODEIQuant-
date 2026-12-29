@@ -398,14 +398,19 @@ export async function executePaperWorkflow({
       }
       const filledVersion = existingOrder.status === "filled" ? existingOrder.version : existingOrder.version + 1;
       const expectedVersion = existingOrder.status === "filled" ? existingOrder.version - 1 : existingOrder.version;
-      const recoveredOrder = await orderStore.recordFill({
-        tenantId,
-        workspaceId,
-        orderId: existingOrder.orderId,
-        expectedVersion,
-        eventId: transitionEventId(existingOrder.orderId, filledVersion),
-        fill: { quantity, priceMinor: limitPriceMinor, feeMinor },
-      });
+      let recoveredOrder;
+      try {
+        recoveredOrder = await orderStore.recordFill({
+          tenantId,
+          workspaceId,
+          orderId: existingOrder.orderId,
+          expectedVersion,
+          eventId: transitionEventId(existingOrder.orderId, filledVersion),
+          fill: { quantity, priceMinor: limitPriceMinor, feeMinor },
+        });
+      } catch {
+        recoveredOrder = null;
+      }
       if (
         !recoveredOrder ||
         !["recorded", "replay"].includes(recoveredOrder.status) ||
@@ -544,7 +549,7 @@ export async function executePaperWorkflow({
       portfolio: effectivePortfolio,
       fill: fillResult.rejection ?? fillResult.rejected,
       liveExecutionAllowed: false,
-      reasons: Object.freeze([fillResult.rejected.reason]),
+      reasons: Object.freeze([(fillResult.rejection ?? fillResult.rejected).reason]),
     });
   }
 
@@ -563,7 +568,7 @@ export async function executePaperWorkflow({
         intent: intentResult.intent,
         risk: fillRisk,
         order: submitted,
-        portfolio: effectivePortfolio,
+        portfolio: updatedPortfolio,
         fill: null,
         liveExecutionAllowed: false,
         recoveryReason: "account_reservation_commit_failed",
@@ -574,18 +579,19 @@ export async function executePaperWorkflow({
 
   let filled;
   if (orderStore) {
-    const persistedFill = await orderStore.recordFill({
-      tenantId,
-      workspaceId,
-      orderId: submitted.orderId,
-      expectedVersion: submitted.version,
-      eventId: transitionEventId(submitted.orderId, submitted.version + 1),
-      fill: {
-        quantity,
-        priceMinor: limitPriceMinor,
-        feeMinor,
-      },
-    });
+    let persistedFill;
+    try {
+      persistedFill = await orderStore.recordFill({
+        tenantId,
+        workspaceId,
+        orderId: submitted.orderId,
+        expectedVersion: submitted.version,
+        eventId: transitionEventId(submitted.orderId, submitted.version + 1),
+        fill: { quantity, priceMinor: limitPriceMinor, feeMinor },
+      });
+    } catch {
+      persistedFill = null;
+    }
     if (
       !persistedFill ||
       !["recorded", "replay"].includes(persistedFill.status) ||
@@ -597,7 +603,7 @@ export async function executePaperWorkflow({
         intent: intentResult.intent,
         risk: fillRisk,
         order: persistedFill?.order ?? submitted,
-        portfolio: effectivePortfolio,
+        portfolio: updatedPortfolio,
         fill: null,
         liveExecutionAllowed: false,
         recoveryReason: "durable_fill_recording_failed",
