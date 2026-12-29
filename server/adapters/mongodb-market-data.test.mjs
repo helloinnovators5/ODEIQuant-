@@ -21,15 +21,18 @@ function fakeCollection() {
     find: vi.fn((query) => ({
       sort: () => ({
         limit: (limit) => ({
-          toArray: async () => [...rows.values()]
-            .filter((row) =>
-              row.providerId === query.providerId &&
-              row.instrumentId === query.instrumentId &&
-              row.interval === query.interval &&
-              (!query.timestamp?.$gte || row.timestamp >= query.timestamp.$gte) &&
-              (!query.timestamp?.$lte || row.timestamp <= query.timestamp.$lte))
-            .sort((a, b) => a.timestamp.localeCompare(b.timestamp))
-            .slice(0, limit),
+          toArray: async () =>
+            [...rows.values()]
+              .filter(
+                (row) =>
+                  row.providerId === query.providerId &&
+                  row.instrumentId === query.instrumentId &&
+                  row.interval === query.interval &&
+                  (!query.timestamp?.$gte || row.timestamp >= query.timestamp.$gte) &&
+                  (!query.timestamp?.$lte || row.timestamp <= query.timestamp.$lte),
+              )
+              .sort((a, b) => a.timestamp.localeCompare(b.timestamp))
+              .slice(0, limit),
         }),
       }),
     })),
@@ -69,7 +72,11 @@ describe("MongoDB append-only market-data ledger", () => {
     const first = bar();
     const second = bar({ timestamp: "2026-12-29T10:01:00.000Z", receivedAt: "2026-12-29T10:01:01.000Z" });
     await expect(store.appendBars({ bars: [first, second] })).resolves.toMatchObject({ created: 2, replayed: 0 });
-    const series = await store.getSeries({ providerId: "PROVIDER-A", instrumentId: "BTC-USD", interval: "1m" });
+    const series = await store.getSeries({
+      providerId: "PROVIDER-A",
+      instrumentId: "BTC-USD",
+      interval: "1m",
+    });
     expect(series.map((item) => item.timestamp)).toEqual([first.timestamp, second.timestamp]);
     expect(series[0].createdAt.toISOString()).toBe("2026-12-29T10:00:02.000Z");
   });
