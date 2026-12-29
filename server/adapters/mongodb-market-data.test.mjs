@@ -39,19 +39,29 @@ function fakeCollection() {
   };
 }
 
-const bar = (overrides = {}) => ({
-  providerId: "PROVIDER-A",
-  instrumentId: "BTC-USD",
-  interval: "1m",
-  timestamp: "2026-12-29T10:00:00.000Z",
-  receivedAt: "2026-12-29T10:00:01.000Z",
-  open: "100",
-  high: "102",
-  low: "99",
-  close: "101",
-  volume: "10",
-  ...overrides,
-});
+const bar = (overrides = {}) => {
+  const value = {
+    providerId: "PROVIDER-A",
+    instrumentId: "BTC-USD",
+    interval: "1m",
+    timestamp: "2026-12-29T10:00:00.000Z",
+    receivedAt: "2026-12-29T10:00:01.000Z",
+    open: "100",
+    high: "102",
+    low: "99",
+    close: "101",
+    volume: "10",
+    ...overrides,
+  };
+  return {
+    ...value,
+    provenance: {
+      providerId: value.providerId,
+      sourceTimestamp: value.timestamp,
+      receivedAt: value.receivedAt,
+    },
+  };
+};
 
 describe("MongoDB append-only market-data ledger", () => {
   it("creates a unique source observation index", async () => {
