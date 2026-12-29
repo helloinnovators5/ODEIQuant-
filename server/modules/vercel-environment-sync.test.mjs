@@ -216,6 +216,29 @@ describe("MAC approved Vercel environment sync worker", () => {
     expect(JSON.stringify(result)).not.toContain("secret resolver unavailable");
   });
 
+  it("stops before provider mutation when approval expires during secret resolution", async () => {
+    const clock = vi
+      .fn()
+      .mockReturnValueOnce(2_000)
+      .mockReturnValueOnce(2_000)
+      .mockReturnValueOnce(10_000);
+    const dependencies = setup({ clock });
+
+    const result = await dependencies.worker.execute({
+      requestId: ids.requestId,
+      workerId: "odei-sync-worker",
+    });
+
+    expect(result).toMatchObject({
+      status: "failed",
+      errorCode: "vercel_environment_sync_failed",
+      reconciliationRequired: false,
+    });
+    expect(dependencies.secretResolver.resolve).toHaveBeenCalledTimes(1);
+    expect(dependencies.vercelClient.upsertEnvironmentVariable).not.toHaveBeenCalled();
+    expect(dependencies.requestStore.failSyncRequest).toHaveBeenCalledTimes(1);
+  });
+
   it("keeps a durably completed sync successful when the completion audit sink is unavailable", async () => {
     const dependencies = setup();
     dependencies.audit
