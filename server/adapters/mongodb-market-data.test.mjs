@@ -186,7 +186,7 @@ describe("MongoDB append-only market-data ledger", () => {
     const store = createMongoMarketDataStore({ collection });
     await store.appendBars({ bars: [bar()] });
     const stored = collection.rows.get("PROVIDER-A|BTC-USD|1m|2026-12-29T10:00:00.000Z");
-    stored.close = "999";
+    stored.close = "100.5";
     collection.rows.set("PROVIDER-A|BTC-USD|1m|2026-12-29T10:00:00.000Z", stored);
     await expect(
       store.getSeries({ providerId: "PROVIDER-A", instrumentId: "BTC-USD", interval: "1m" }),
