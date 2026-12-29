@@ -200,15 +200,65 @@ test("replica-set webhook inbox renews active leases and rejects expired or stal
   assert.deepEqual(await inbox.enqueue({ ...event, nowMs: 50_000 }), { status: "queued" });
   const first = await inbox.claim({ workerId: "worker-a", leaseId: "lease-a", nowMs: 50_001 });
   assert.equal(first.leaseOwner, "worker-a");
-  assert.equal((await inbox.renewLease({ ...event, workerId: "worker-a", leaseId: "lease-a", nowMs: 50_500 })).status, "renewed");
-  assert.equal((await inbox.renewLease({ ...event, workerId: "worker-b", leaseId: "lease-a", nowMs: 50_600 })).status, "lease_lost");
-  assert.equal((await inbox.renewLease({ ...event, workerId: "worker-a", leaseId: "lease-a", nowMs: 51_501 })).status, "lease_lost");
+  assert.equal(
+    (
+      await inbox.renewLease({
+        ...event,
+        workerId: "worker-a",
+        leaseId: "lease-a",
+        nowMs: 50_500,
+      })
+    ).status,
+    "renewed",
+  );
+  assert.equal(
+    (
+      await inbox.renewLease({
+        ...event,
+        workerId: "worker-b",
+        leaseId: "lease-a",
+        nowMs: 50_600,
+      })
+    ).status,
+    "lease_lost",
+  );
+  assert.equal(
+    (
+      await inbox.renewLease({
+        ...event,
+        workerId: "worker-a",
+        leaseId: "lease-a",
+        nowMs: 51_501,
+      })
+    ).status,
+    "lease_lost",
+  );
 
   const successor = await inbox.claim({ workerId: "worker-b", leaseId: "lease-b", nowMs: 51_502 });
   assert.equal(successor.leaseOwner, "worker-b");
   assert.equal(successor.attempts, 2);
-  assert.equal((await inbox.renewLease({ ...event, workerId: "worker-a", leaseId: "lease-a", nowMs: 51_503 })).status, "lease_lost");
-  assert.equal((await inbox.acknowledge({ ...event, workerId: "worker-b", leaseId: "lease-b", nowMs: 51_504 })).status, "delivered");
+  assert.equal(
+    (
+      await inbox.renewLease({
+        ...event,
+        workerId: "worker-a",
+        leaseId: "lease-a",
+        nowMs: 51_503,
+      })
+    ).status,
+    "lease_lost",
+  );
+  assert.equal(
+    (
+      await inbox.acknowledge({
+        ...event,
+        workerId: "worker-b",
+        leaseId: "lease-b",
+        nowMs: 51_504,
+      })
+    ).status,
+    "delivered",
+  );
 });
 
 test("replica-set simulated orders serialize concurrent fills and replay duplicate fill events", {
