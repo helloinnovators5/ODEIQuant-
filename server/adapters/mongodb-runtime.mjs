@@ -55,7 +55,7 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
       collection: database.collection("audit_events"),
     });
     const adminUsers = database.collection("admin_users");
-    const memberships = database.collection("tenant_memberships");
+    const memberships = database.collection("tenant_workspace_memberships");
     const tenants = database.collection("tenants");
     const workspaces = database.collection("workspaces");
     const authorizer = createMongoAuthorizer({
