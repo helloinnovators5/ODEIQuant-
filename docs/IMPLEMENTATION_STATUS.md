@@ -1,3 +1,29 @@
+# Latest parallel engineering checkpoint — 29 December 2026 (main bad0cf65)
+
+This checkpoint supersedes earlier dated summaries below; historical entries are retained for audit context.
+
+- **Canonical main:** `bad0cf65f73b77b567bbd18c16096c282567682a`.
+- **PR #703 merged — OQ-20 settlement input hardening:** transition envelopes, settlement records, approvals, provider evidence and reconciliation inputs now require safe own-data records; inherited, symbol-keyed and accessor-backed fields are rejected without invoking getters. Regression coverage includes each boundary. Exact-head Vite CI, Browser E2E, PostgreSQL migration tests and CodeQL passed before merge. This is a targeted validation fix, not completion of OQ-19/OQ-20 or production treasury operations.
+- **PR #702 merged — implementation checkpoint:** refreshed the global workstream record after MongoDB topology readiness PR #701 and corrected the superseded WooCommerce PR #698 status.
+- **PR #701 merged — MongoDB transaction topology guard:** runtime checks require a replica set or sharded topology with logical sessions. This does not prove production replica-set failover, backup, restore or restart acceptance.
+- **Other recent targeted increments:** PR #700 (strict UTF-8 WooCommerce webhook parsing), #697 (partial cryptographic inventory), #695/#694 (MAC/Vercel lease fencing), #692 (safe webhook payload snapshots), #690 (canonical Developer Platform webhook timestamps), #689 (Notice Board fail-closed visibility), #687 (settlement trusted-clock validation), #684 (reservation expiry compare-and-set), #682/#686 (Telegram adapter/runtime reconciliation), and #680 (market-data freshness/normalization).
+- **Global OQ acceptance:** the evidence-based implementation register still classifies all 24 OQ modules as In Progress and 0 as Verified Built. Focused changes and passing CI do not establish whole-module completion.
+- **Open PRs:** 0 at this checkpoint.
+- **Open parallel workstreams (16):** #352 WordPress; #350 WooCommerce; #349 Developer Platform; #348 Notice Board; #329 whole-ecosystem audit; #327 Telegram; #318 repository governance; #314 ledger/settlement/treasury; #313 PQC/Solana; #312 market-data/AI provenance; #311 authenticated frontend; #309 execution reservations/reconciliation; #308 MAC/Vercel worker; #307 MongoDB replica-set operations; #163 frontend/backend integration; #115 VT Markets production execution.
+- **Production target:** `https://odeiquant.vercel.app`. Authenticated production deployment remains unverified. MAC-to-Vercel environment sync remains partially operational until the correct ODEI Vercel project/account binding, approved secret resolution and non-production end-to-end reconciliation are evidenced.
+- **Repository governance:** issue #318 remains open; branch protection and required checks are not claimed as enforced without repository ruleset evidence.
+- **Live execution boundary:** real-money order transmission remains disabled until provider/entity, jurisdiction, account, security, market-data, persistence, risk, reconciliation, operational and explicit release gates are evidenced.
+
+## Next parallel engineering priorities
+
+1. Continue #309: sell/close/reduce-position reservations, reversal handling, partial-fill/cancel races, and order/fill/position/cash/exposure/ledger convergence. The current MongoDB reservation adapter explicitly supports buy-side entry reservations only.
+2. Continue #312: provider-neutral ingestion and provenance contracts; use only providers with verified licensing and access; keep synthetic fixtures separate from production market history.
+3. Continue #308/#163/#311: complete durable MAC worker supervision and reconciliation, connect the actual Vercel project through the required account integration, then test authenticated frontend lifecycle on a real preview deployment.
+4. Continue #307/#318: replica-set operations and enforceable branch protection with required checks; do not treat workflow definitions as branch protection.
+5. Continue #314 and ecosystem lanes #327/#348/#349/#350/#352/#313/#115 in parallel, respecting documented external dependencies and production gates.
+
+---
+
 # Latest parallel engineering checkpoint — 29 December 2026 (main 393d1c77)
 
 This checkpoint supersedes earlier dated summaries below; historical entries are retained for audit context.
