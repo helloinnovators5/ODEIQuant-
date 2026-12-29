@@ -464,7 +464,11 @@ test("replica-set paper execution recovers a durable order fill before portfolio
     1,
   );
   assert.equal(
-    await database.collection("simulated_orders").countDocuments(scope),
+    await database.collection("simulated_orders").countDocuments({
+      tenantId: scope.tenantId,
+      workspaceId: scope.workspaceId,
+      orderId,
+    }),
     1,
   );
 });
