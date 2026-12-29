@@ -12,7 +12,12 @@ export const SERVER_DESTINATION_GRANTS: Record<DestinationId, readonly string[]>
   ],
   configuration: ["admin:configuration:read", "admin:configuration:sync", "admin:configuration:manage"],
   demo: ["admin:demo-data:read", "admin:demo-data:manage", "admin:demo-data:remove"],
-  integrations: ["admin:developer-api-keys:read", "admin:developer-api-keys:manage", "admin:woocommerce:read", "admin:woocommerce:manage"],
+  integrations: [
+    "admin:developer-api-keys:read",
+    "admin:developer-api-keys:manage",
+    "admin:woocommerce:read",
+    "admin:woocommerce:manage",
+  ],
 };
 
 export function hasPageAccess(
@@ -45,7 +50,15 @@ export function hasPageAccess(
     );
   }
   if (page === "demo") return permissionKeys.includes("admin:demo-data:read");
-  if (page === "integrations") return permissionKeys.some((key) => ["admin:developer-api-keys:read", "admin:developer-api-keys:manage", "admin:woocommerce:read", "admin:woocommerce:manage"].includes(key));
+  if (page === "integrations")
+    return permissionKeys.some((key) =>
+      [
+        "admin:developer-api-keys:read",
+        "admin:developer-api-keys:manage",
+        "admin:woocommerce:read",
+        "admin:woocommerce:manage",
+      ].includes(key),
+    );
   return false;
 }
 
