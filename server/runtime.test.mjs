@@ -427,7 +427,11 @@ describe("server runtime wiring", () => {
     expect(mongo.webhookReplay).toBeDefined();
     expect(mongo.webhookInbox).toBeDefined();
     expect(mongo.workerLeases).toBeDefined();
+    expect(mongo.marketData).toBeDefined();
+    expect(mongo.paperPortfolios).toBeDefined();
     expect(await runtime.webhookInbox).toBe(mongo.webhookInbox);
+    expect(await runtime.marketDataStore).toBe(mongo.marketData);
+    expect(await runtime.paperPortfolioStore).toBe(mongo.paperPortfolios);
     expect(runtime.processWebhookInboxOnce).toEqual(expect.any(Function));
     await expect(
       runtime.processWebhookInboxOnce({ workerId: "runtime-worker", leaseId: "runtime-lease" }),
