@@ -57,10 +57,12 @@ function validateOperationInput(input) {
       "confirmation",
     ]),
   );
-  if (!input || typeof input !== "object" || Array.isArray(input)) {
-    throw new DemoDataOperationError(400, "BAD_REQUEST", "Demo-data operation request is invalid.");
-  }
-  if (!UUID.test(request.actorId || "") || !UUID.test(request.datasetId || "")) {
+  if (
+    typeof request.actorId !== "string" ||
+    !UUID.test(request.actorId) ||
+    typeof request.datasetId !== "string" ||
+    !UUID.test(request.datasetId)
+  ) {
     throw new DemoDataOperationError(400, "BAD_REQUEST", "A valid administrator and dataset are required.");
   }
   if (!MUTABLE_ACTIONS.has(request.action)) {
@@ -89,7 +91,11 @@ function validateOperationInput(input) {
   ) {
     throw new DemoDataOperationError(400, "BAD_REQUEST", "A valid idempotency key is required.");
   }
-  if (request.requestId !== undefined && request.requestId !== null && !UUID.test(request.requestId)) {
+  if (
+    request.requestId !== undefined &&
+    request.requestId !== null &&
+    (typeof request.requestId !== "string" || !UUID.test(request.requestId))
+  ) {
     throw new DemoDataOperationError(400, "BAD_REQUEST", "A valid request ID is required.");
   }
   if (request.action === "remove" && request.confirmation !== `REMOVE ${request.datasetId}`) {
