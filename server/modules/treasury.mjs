@@ -27,6 +27,9 @@ export function advanceSettlement({ settlement, event, approval, evidence, nowMs
     throw new RangeError("Settlement state is not a known lifecycle state.");
   }
   if (!SETTLEMENT_STATES.includes(event)) throw new RangeError("event is not a known settlement state.");
+  if (!Number.isSafeInteger(nowMs) || nowMs < 0) {
+    throw new RangeError("nowMs must be a non-negative safe integer epoch timestamp.");
+  }
   const reasons = [];
   if (!TRANSITIONS[settlement.state].includes(event)) reasons.push("illegal_transition");
   if (event === "settled") {
