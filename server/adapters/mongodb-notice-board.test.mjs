@@ -172,12 +172,12 @@ describe("MongoDB-native Notice Board store", () => {
 
   it("rejects malformed feed search and viewer input before querying MongoDB", async () => {
     const h = harness();
-    await expect(
-      h.store.getFeed({ tenantId, workspaceId, userId: actorId, search: " " }),
-    ).rejects.toThrow(/search/);
-    await expect(
-      h.store.getFeed({ tenantId, workspaceId, userId: actorId, roles: [""] }),
-    ).rejects.toThrow(/roles/);
+    await expect(h.store.getFeed({ tenantId, workspaceId, userId: actorId, search: " " })).rejects.toThrow(
+      /search/,
+    );
+    await expect(h.store.getFeed({ tenantId, workspaceId, userId: actorId, roles: [""] })).rejects.toThrow(
+      /roles/,
+    );
     expect(h.notices.find).not.toHaveBeenCalled();
   });
 
