@@ -78,7 +78,9 @@ describe("WooCommerce durable webhook provider", () => {
     });
     expect(
       await provider.verifyRequest(signedRequest({ "x-wc-webhook-signature": "A".repeat(44) })),
-    ).toEqual({ verified: false });
+    ).toEqual(
+      { verified: false },
+    );
   });
 
   it("delegates dispatch with the durable worker's stable idempotency envelope", async () => {
