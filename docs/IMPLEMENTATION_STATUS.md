@@ -1,5 +1,6 @@
 # Latest parallel engineering checkpoint — 29 December 2026
 
+- **OQ-05 MongoDB market-data persistence opened in PR #621**: adds the immutable `market_data_ohlcv` collection, unique provider/instrument/interval/timestamp identity, content-fingerprint conflict detection, idempotent upserts, bounded chronological series reads and MongoDB runtime wiring. Licensed feeds, provider failover, calendar-aware gap classification and autonomous ingestion remain outstanding.
 This checkpoint reconciles the latest merged implementation and active parallel workstreams. Historical entries below are retained for audit context and do not override this checkpoint.
 
 - **PR #617 merged** as `7806b9ff9867dc8519b11a33b1f0103219ac8120`: WooCommerce inbound webhook provider composition. The PostgreSQL store registry resolves a source URL only when exactly one active tenant/workspace store matches; the provider resolves the opaque webhook-secret reference server-side, verifies the exact raw body and binds the verified event to store/tenant/workspace identity. Downstream effects remain an injected idempotent dispatcher. Exact-head Vite CI, Browser E2E, PostgreSQL migration tests and CodeQL all passed. Product/order synchronization, webhook provisioning and production deployment remain outstanding.
