@@ -2706,7 +2706,12 @@ export function createAdminServer({
           sendJson(
             response,
             400,
-            { error: { code: "INVALID_SEARCH", message: "Notice search must be a single term of at most 120 characters." } },
+            {
+              error: {
+                code: "INVALID_SEARCH",
+                message: "Notice search must be a single term of at most 120 characters.",
+              },
+            },
             requestId,
             corsHeaders,
           );
