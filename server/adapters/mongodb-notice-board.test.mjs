@@ -249,9 +249,9 @@ describe("MongoDB-native Notice Board store", () => {
     const getter = vi.fn(() => "operator");
     Object.defineProperty(accessor, "0", { enumerable: true, get: getter });
     accessor.length = 1;
-    await expect(h.store.getFeed({ tenantId, workspaceId, userId: actorId, roles: accessor })).rejects.toThrow(
-      /dense data array/,
-    );
+    await expect(
+      h.store.getFeed({ tenantId, workspaceId, userId: actorId, roles: accessor }),
+    ).rejects.toThrow(/dense data array/);
     expect(getter).not.toHaveBeenCalled();
   });
 
@@ -282,9 +282,10 @@ describe("MongoDB-native Notice Board store", () => {
     Object.defineProperty(roles, "0", { enumerable: true, get: getter });
     roles.length = 1;
     h.resolveViewer.mockResolvedValue({ roles });
-    await expect(
-      h.store.acknowledge({ noticeId, tenantId, workspaceId, userId: actorId }),
-    ).resolves.toEqual({ acknowledged: false, reason: "notice_not_acknowledgeable" });
+    await expect(h.store.acknowledge({ noticeId, tenantId, workspaceId, userId: actorId })).resolves.toEqual({
+      acknowledged: false,
+      reason: "notice_not_acknowledgeable",
+    });
     expect(getter).not.toHaveBeenCalled();
     expect(h.acknowledgements.updateOne).not.toHaveBeenCalled();
     expect(h.auditWriter.appendInTransaction).not.toHaveBeenCalled();
