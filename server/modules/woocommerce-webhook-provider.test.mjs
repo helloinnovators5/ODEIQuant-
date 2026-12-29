@@ -98,6 +98,35 @@ describe("WooCommerce durable webhook provider", () => {
     expect(dispatch).toHaveBeenCalledWith(input);
   });
 
+  it("rejects accessor-backed provider options and requests without invoking getters", async () => {
+    let getterCalled = false;
+    const unsafeOptions = {};
+    Object.defineProperty(unsafeOptions, "storeRegistry", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return { resolveActiveStoreForWebhook: vi.fn() };
+      },
+    });
+    expect(() => createWooCommerceWebhookProvider(unsafeOptions)).toThrow(/own data properties/);
+
+    const provider = createWooCommerceWebhookProvider({
+      storeRegistry: { resolveActiveStoreForWebhook: vi.fn() },
+      secretResolver: { resolve: vi.fn() },
+      dispatch: vi.fn(),
+    });
+    const unsafeRequest = {};
+    Object.defineProperty(unsafeRequest, "headers", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return signedRequest().headers;
+      },
+    });
+    await expect(provider.verifyRequest(unsafeRequest)).rejects.toThrow(/own data properties/);
+    expect(getterCalled).toBe(false);
+  });
+
   it("rejects incomplete provider dependencies", () => {
     expect(() => createWooCommerceWebhookProvider({})).toThrow(/store registry/);
     expect(() =>
