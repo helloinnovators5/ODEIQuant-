@@ -63,3 +63,4 @@ A UI surface, placeholder, route, API type, mock, documentation entry or passing
 - [OQ-22 Durable Webhook Inbox Worker](./OQ22_WEBHOOK_INBOX_WORKER.md) — supervised worker process, configuration and operational acceptance boundary.
 - [Demo-data registry schema](./DEMO_DATA_REGISTRY_SCHEMA.md) — durable synthetic dataset metadata and idempotent operation tables; explicitly separate from fixture record generation.
 - [WooCommerce Durable Webhook Provider](./WOOCOMMERCE_DURABLE_WEBHOOK_PROVIDER.md) — active-store resolution, Vault-backed signature verification and idempotent dispatcher contract.
+- [OQ-05 durable MongoDB OHLCV store](./OQ05_MARKET_DATA_BATCH_INTEGRITY.md#durable-mongodb-ohlcv-persistence) — immutable, provenance-preserving candle storage and bounded series reads.
