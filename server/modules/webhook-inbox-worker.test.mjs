@@ -51,9 +51,9 @@ describe("OQ-22 durable webhook inbox worker", () => {
       dispatchers: { "provider-a": dispatch },
     });
 
-    await expect(
-      renewingWorker.processOnce({ workerId: "worker-a", leaseId: "lease-a" }),
-    ).resolves.toEqual({ status: "delivered" });
+    await expect(renewingWorker.processOnce({ workerId: "worker-a", leaseId: "lease-a" })).resolves.toEqual({
+      status: "delivered",
+    });
     expect(inbox.renewLease).toHaveBeenCalledWith({
       providerId: "provider-a",
       eventId: "evt-123",
@@ -74,9 +74,9 @@ describe("OQ-22 durable webhook inbox worker", () => {
       dispatchers: { "provider-a": dispatch },
     });
 
-    await expect(
-      worker.processOnce({ workerId: "worker-a", leaseId: "lease-a" }),
-    ).resolves.toEqual({ status: "lease_lost" });
+    await expect(worker.processOnce({ workerId: "worker-a", leaseId: "lease-a" })).resolves.toEqual({
+      status: "lease_lost",
+    });
     expect(inbox.acknowledge).not.toHaveBeenCalled();
     expect(dispatch).toHaveBeenCalledOnce();
   });
