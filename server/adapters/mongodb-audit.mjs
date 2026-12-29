@@ -88,7 +88,12 @@ function sanitizeValue(value, depth, seen) {
   const result = {};
   for (const [key, nested] of Object.entries(properties).slice(0, 25)) {
     if (!/^[a-zA-Z0-9_.:-]{1,80}$/.test(key)) continue;
-    result[key] = SENSITIVE_KEY.test(key) ? "[REDACTED]" : sanitizeValue(nested, depth + 1, seen);
+    Object.defineProperty(result, key, {
+      value: SENSITIVE_KEY.test(key) ? "[REDACTED]" : sanitizeValue(nested, depth + 1, seen),
+      enumerable: true,
+      configurable: true,
+      writable: true,
+    });
   }
   seen.delete(value);
   return result;
