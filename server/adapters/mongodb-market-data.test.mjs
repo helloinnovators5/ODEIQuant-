@@ -78,8 +78,16 @@ describe("MongoDB append-only market-data ledger", () => {
     const collection = fakeCollection();
     const store = createMongoMarketDataStore({ collection });
     await store.appendBars({ bars: [bar()] });
-    await expect(store.appendBars({ bars: [bar()] })).resolves.toMatchObject({ created: 0, replayed: 1, conflicts: 0 });
-    await expect(store.appendBars({ bars: [bar({ close: "100.5" })] })).resolves.toMatchObject({ created: 0, replayed: 0, conflicts: 1 });
+    await expect(store.appendBars({ bars: [bar()] })).resolves.toMatchObject({
+      created: 0,
+      replayed: 1,
+      conflicts: 0,
+    });
+    await expect(store.appendBars({ bars: [bar({ close: "100.5" })] })).resolves.toMatchObject({
+      created: 0,
+      replayed: 0,
+      conflicts: 1,
+    });
     expect(collection.insertOne).toHaveBeenCalledTimes(3);
   });
 
@@ -87,8 +95,12 @@ describe("MongoDB append-only market-data ledger", () => {
     const collection = fakeCollection();
     const store = createMongoMarketDataStore({ collection });
     await store.appendBars({ bars: [bar(), bar({ instrumentId: "ETH-USD" })] });
-    expect(await store.getSeries({ providerId: "PROVIDER-A", instrumentId: "ETH-USD", interval: "1m" })).toHaveLength(1);
-    await expect(store.getSeries({ providerId: "PROVIDER-A", instrumentId: "BTC-USD", interval: "1m", limit: 0 })).rejects.toThrow(/between 1/);
+    expect(
+      await store.getSeries({ providerId: "PROVIDER-A", instrumentId: "ETH-USD", interval: "1m" }),
+    ).toHaveLength(1);
+    await expect(
+      store.getSeries({ providerId: "PROVIDER-A", instrumentId: "BTC-USD", interval: "1m", limit: 0 }),
+    ).rejects.toThrow(/between 1/);
   });
 
   it("rejects malformed, hostile and duplicate batch input without persistence", async () => {
@@ -113,7 +125,11 @@ describe("MongoDB append-only market-data ledger", () => {
     const stored = collection.rows.get("PROVIDER-A|BTC-USD|1m|2026-12-29T10:00:00.000Z");
     stored.close = "999";
     collection.rows.set("PROVIDER-A|BTC-USD|1m|2026-12-29T10:00:00.000Z", stored);
-    await expect(store.getSeries({ providerId: "PROVIDER-A", instrumentId: "BTC-USD", interval: "1m" })).rejects.toThrow(/digest/);
-    await expect(store.getSeries({ providerId: "PROVIDER-A", instrumentId: "BTC-USD", interval: "1m", from: "bad" })).rejects.toThrow(/from/);
+    await expect(
+      store.getSeries({ providerId: "PROVIDER-A", instrumentId: "BTC-USD", interval: "1m" }),
+    ).rejects.toThrow(/digest/);
+    await expect(
+      store.getSeries({ providerId: "PROVIDER-A", instrumentId: "BTC-USD", interval: "1m", from: "bad" }),
+    ).rejects.toThrow(/from/);
   });
 });
