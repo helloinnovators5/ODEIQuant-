@@ -55,10 +55,7 @@ runtime = createServerRuntime({
   vercelSyncAudit,
 });
 
-if (
-  typeof runtime.processVercelEnvironmentSyncRequest !== "function" ||
-  typeof runtime.listApprovedVercelEnvironmentSyncRequestIds !== "function"
-) {
+if (typeof runtime.processVercelEnvironmentSyncBatch !== "function") {
   await runtime.close();
   throw new Error("MAC Vercel sync worker requires PostgreSQL and an approved project allowlist.");
 }
@@ -98,29 +95,25 @@ process.once("SIGTERM", () => void stop("SIGTERM"));
 process.once("SIGINT", () => void stop("SIGINT"));
 
 async function processBatch() {
-  const requestIds = await runtime.listApprovedVercelEnvironmentSyncRequestIds({ limit: batchSize });
-  let completed = 0;
-  let partial = 0;
-  let failed = 0;
-  let notClaimed = 0;
-  for (const requestId of requestIds) {
-    if (stopping) break;
-    try {
-      const result = await runtime.processVercelEnvironmentSyncRequest({ requestId, workerId });
-      if (result.status === "completed") completed += 1;
-      else if (result.status === "partial") partial += 1;
-      else if (result.status === "failed") failed += 1;
-      else notClaimed += 1;
-    } catch {
-      failed += 1;
-      process.stderr.write(
-        "MAC Vercel sync request failed safely; it will be reconsidered on a later poll.\n",
-      );
-    }
+  const batch = await runtime.processVercelEnvironmentSyncBatch({
+    workerId,
+    limit: batchSize,
+  });
+  const totals = {
+    completed: 0,
+    partial: 0,
+    failed: 0,
+    notClaimed: 0,
+  };
+  for (const result of batch.results) {
+    if (result.status === "completed") totals.completed += 1;
+    else if (result.status === "partial") totals.partial += 1;
+    else if (result.status === "failed" || result.status === "error") totals.failed += 1;
+    else totals.notClaimed += 1;
   }
-  if (requestIds.length > 0) {
+  if (batch.polled > 0) {
     process.stdout.write(
-      `MAC Vercel sync batch: ${completed} completed, ${partial} partial, ${failed} failed, ${notClaimed} not claimed.\n`,
+      `MAC Vercel sync batch: ${totals.completed} completed, ${totals.partial} partial, ${totals.failed} failed, ${totals.notClaimed} not claimed.\n`,
     );
   }
 }
