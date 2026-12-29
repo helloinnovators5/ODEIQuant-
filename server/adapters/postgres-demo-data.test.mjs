@@ -104,9 +104,10 @@ describe("PostgreSQL synthetic demo-data adapter", () => {
       status: 400,
       code: "BAD_REQUEST",
     });
-    await expect(
-      registry.requestOperation({ ...operationInput, unsupported: true }),
-    ).rejects.toMatchObject({ status: 400, code: "BAD_REQUEST" });
+    await expect(registry.requestOperation({ ...operationInput, unsupported: true })).rejects.toMatchObject({
+      status: 400,
+      code: "BAD_REQUEST",
+    });
     expect(getterCalled).toBe(false);
   });
 
