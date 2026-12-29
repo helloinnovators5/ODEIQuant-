@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, test } from "node:test";
 import { MongoClient } from "mongodb";
+import { createMongoAuditWriter } from "./mongodb-audit.mjs";
 import { createMongoNoticeBoardStore } from "./mongodb-notice-board.mjs";
 
 const uri = process.env.MONGODB_REPLICA_SET_TEST_URI;
@@ -40,17 +41,14 @@ test("replica-set Notice Board feed enforces tenant, workspace, audience, lifecy
 
   const notices = database.collection("notices");
   const acknowledgements = database.collection("notice_acknowledgements");
-  const auditEvents = [];
+  const auditCollection = database.collection("audit_events");
+  const auditWriter = createMongoAuditWriter({ collection: auditCollection });
+  await auditWriter.ensureIndexes();
   const store = createMongoNoticeBoardStore({
     client,
     notices,
     acknowledgements,
-    auditWriter: {
-      appendInTransaction: async ({ event }) => {
-        auditEvents.push(event);
-        return { auditEventId: randomUUID() };
-      },
-    },
+    auditWriter,
     authorizeAdmin: async () => true,
     resolveViewer: async () => ({ roles: ["operator"] }),
   });
@@ -151,7 +149,10 @@ test("replica-set Notice Board feed enforces tenant, workspace, audience, lifecy
   assert.equal(persistedReceipt.tenantId, tenantId);
   assert.equal(persistedReceipt.workspaceId, workspaceId);
   assert.equal(persistedReceipt.acknowledgedAt.toISOString(), acknowledgementTime.toISOString());
-  assert.equal(auditEvents.length, 1);
+  assert.equal(
+    await auditCollection.countDocuments({ action: "notice.acknowledged", actorId: viewerId }),
+    1,
+  );
 
   const concurrentNoticeId = docs[1].noticeId;
   await notices.updateOne({ noticeId: concurrentNoticeId }, { $set: { requiresAcknowledgement: true } });
@@ -181,7 +182,10 @@ test("replica-set Notice Board feed enforces tenant, workspace, audience, lifecy
   assert.ok(
     concurrentResults.every((result) => result.acknowledgedAt === concurrentTime.toISOString()),
   );
-  assert.equal(auditEvents.length, 2);
+  assert.equal(
+    await auditCollection.countDocuments({ action: "notice.acknowledged", actorId: viewerId }),
+    2,
+  );
 
   const feed = await store.getFeed({
     tenantId,
