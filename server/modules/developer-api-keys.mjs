@@ -395,7 +395,8 @@ export function createDeveloperApiKeyService({
         typeof quota.allowed !== "boolean" ||
         !Number.isSafeInteger(quota.used) ||
         quota.used < 0 ||
-        quota.used > policy.limit ||
+        quota.used > 1_000_000_000 ||
+        (quota.allowed && quota.used > policy.limit) ||
         quota.limit !== policy.limit ||
         !Number.isSafeInteger(quota.remaining) ||
         quota.remaining !== Math.max(0, policy.limit - quota.used) ||
