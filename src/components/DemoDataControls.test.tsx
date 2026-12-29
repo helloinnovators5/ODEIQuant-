@@ -118,14 +118,12 @@ describe("DemoDataControls", () => {
     );
   });
 
-
   it("disables removal until the dataset has a registered cleanup provider", () => {
     const unconfigured = { ...rows[0], providerKey: "unconfigured" };
     render(<DemoDataControls rows={[unconfigured]} canManage canRemove onChanged={vi.fn()} />);
     expect(screen.getByRole("button", { name: "Remove" })).toBeDisabled();
     expect(screen.getByText("Cleanup provider not configured")).toBeInTheDocument();
   });
-
 
   it("exposes seed and reset only when the registered fixture provider supports them", async () => {
     const user = userEvent.setup();
