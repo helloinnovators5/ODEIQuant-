@@ -576,12 +576,12 @@ describe("PostgreSQL Notice Board persistence", () => {
     const mock = mockPool();
     const store = createPostgresNoticeBoardStore(mock.pool);
 
-    await expect(
-      store.getFeed({ tenantId, workspaceId, userId, now: unsafeClock }),
-    ).rejects.toThrow(/string, numeric timestamp or Date instance/);
-    await expect(
-      store.processLifecycleBatch({ now: unsafeClock }),
-    ).rejects.toThrow(/string, numeric timestamp or Date instance/);
+    await expect(store.getFeed({ tenantId, workspaceId, userId, now: unsafeClock })).rejects.toThrow(
+      /string, numeric timestamp or Date instance/,
+    );
+    await expect(store.processLifecycleBatch({ now: unsafeClock })).rejects.toThrow(
+      /string, numeric timestamp or Date instance/,
+    );
     await expect(
       store.acknowledge({ noticeId, tenantId, workspaceId, userId, now: unsafeClock }),
     ).rejects.toThrow(/string, numeric timestamp or Date instance/);
@@ -589,5 +589,4 @@ describe("PostgreSQL Notice Board persistence", () => {
     expect(coercionCalls).toBe(0);
     expect(mock.calls).toHaveLength(0);
   });
-
 });
