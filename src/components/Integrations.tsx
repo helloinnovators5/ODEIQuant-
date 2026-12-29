@@ -52,8 +52,16 @@ export function Integrations({ canReadDeveloperKeys, canManageDeveloperKeys, can
 
   const handleIssueKey = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const scopes = scopesText.split(",").map((scope) => scope.trim()).filter(Boolean);
+    const scopes = [...new Set(scopesText.split(",").map((scope) => scope.trim()).filter(Boolean))];
     if (!scopes.length) { setError("Enter at least one API scope."); return; }
+    if (scopes.some((scope) => !/^[a-z][a-z0-9:._-]{1,95}$/.test(scope))) {
+      setError("Scopes must use lowercase letters, numbers, colon, period, underscore or hyphen.");
+      return;
+    }
+    if (expiresAt && (!Number.isFinite(new Date(expiresAt).getTime()) || new Date(expiresAt).getTime() <= Date.now())) {
+      setError("The API-key expiry must be a valid future date.");
+      return;
+    }
     setBusy("issue"); setError(""); setNotice(""); setOneTimeSecret("");
     try {
       const issued = await issueDeveloperApiKey({ environment, scopes, expiresAt: expiresAt ? new Date(expiresAt).toISOString() : null });
