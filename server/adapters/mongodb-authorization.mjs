@@ -96,7 +96,10 @@ export function createMongoAuthorizer({ adminUsers, roleAssignments, rolePermiss
   }
 
   async function resolvePermissionKeys(subject, session) {
-    const admin = await adminUsers.findOne({ externalSubject: subject, active: true }, session ? { session } : undefined);
+    const admin = await adminUsers.findOne(
+      { externalSubject: subject, active: true },
+      session ? { session } : undefined,
+    );
     if (!admin) return [];
     const trustedAdmin = readOwnDataRecord(
       admin,
@@ -112,7 +115,10 @@ export function createMongoAuthorizer({ adminUsers, roleAssignments, rolePermiss
       throw new TypeError("MongoDB active administrator identity is inconsistent.");
     }
     const assignments = readBoundedDataRows(
-      await roleAssignments.find({ userId: trustedAdmin.id }, session ? { session } : undefined).limit(257).toArray(),
+      await roleAssignments
+        .find({ userId: trustedAdmin.id }, session ? { session } : undefined)
+        .limit(257)
+        .toArray(),
       "role assignment",
       256,
       new Set(["userId", "roleId"]),
