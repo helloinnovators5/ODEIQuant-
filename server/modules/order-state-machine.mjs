@@ -1,6 +1,6 @@
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const INSTRUMENT = /^[A-Z0-9][A-Z0-9._:/-]{0,63}$/;
-const QUANTITY = /^(?:0|[1-9]\\d{0,17})(?:\\.\\d{1,12})?$/;
+const QUANTITY = /^(?:0|[1-9]\d{0,17})(?:\.\d{1,12})?$/;
 const TERMINAL = new Set(["filled", "cancelled", "rejected", "expired", "failed"]);
 const TRANSITIONS = Object.freeze({
   draft: new Set(["pending_risk"]),
@@ -102,7 +102,7 @@ export function createSimulatedOrder(input) {
     (input.executionMode !== undefined && input.executionMode !== "simulation") ||
     typeof input.quantity !== "string" ||
     !QUANTITY.test(input.quantity) ||
-    /^0(?:\\.0+)?$/.test(input.quantity)
+    /^0(?:\.0+)?$/.test(input.quantity)
   ) {
     throw new TypeError("Simulation order identity or order terms are invalid.");
   }
