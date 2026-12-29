@@ -533,7 +533,9 @@ export function createServerRuntime({
     webhookReplay: mongoRuntimePromise ? mongoRuntimePromise.then((mongo) => mongo.webhookReplay) : null,
     webhookInbox: mongoRuntimePromise ? mongoRuntimePromise.then((mongo) => mongo.webhookInbox) : null,
     marketDataStore: mongoRuntimePromise ? mongoRuntimePromise.then((mongo) => mongo.marketData) : null,
-    paperPortfolioStore: mongoRuntimePromise ? mongoRuntimePromise.then((mongo) => mongo.paperPortfolios) : null,
+    paperPortfolioStore: mongoRuntimePromise
+      ? mongoRuntimePromise.then((mongo) => mongo.paperPortfolios)
+      : null,
     webhookProviderIds: Object.freeze(runtimeWebhookProviders.map(({ providerId }) => providerId)),
     processNoticeBoardLifecycleOnce: noticeBoardStore
       ? async ({ now, limit } = {}) =>
