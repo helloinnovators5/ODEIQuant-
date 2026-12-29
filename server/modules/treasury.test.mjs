@@ -119,3 +119,93 @@ describe("OQ-20 treasury and settlement", () => {
     expect(SETTLEMENT_EVIDENCE).toContain("provider_reference");
   });
 });
+
+describe("OQ-20 settlement own-data boundary", () => {
+  it("rejects accessor-backed settlement state without executing the getter", () => {
+    let getterCalled = false;
+    const settlement = {};
+    Object.defineProperty(settlement, "state", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return "confirmed";
+      },
+    });
+    expect(() => advanceSettlement({ settlement, event: "settled" })).toThrow(/own data properties/);
+    expect(getterCalled).toBe(false);
+  });
+
+  it("rejects accessor-backed approval fields before evaluating settlement authority", () => {
+    let getterCalled = false;
+    const approval = { expiresAtMs: 5_000, approvedBy: "admin-1" };
+    Object.defineProperty(approval, "scope", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return "settlement:approve";
+      },
+    });
+    expect(() =>
+      advanceSettlement({
+        settlement: { state: "confirmed" },
+        event: "settled",
+        approval,
+        nowMs: 1_000,
+      }),
+    ).toThrow(/own data properties/);
+    expect(getterCalled).toBe(false);
+  });
+
+  it("rejects accessor-backed provider evidence without invoking getters", () => {
+    let getterCalled = false;
+    const evidence = {
+      providerReference: "provider-1",
+      confirmedAmountMinor: 100,
+      valueTimestamp: "2026-12-20T12:00:00.000Z",
+      approvalReference: "approval-1",
+      reconciliationReference: "recon-1",
+    };
+    Object.defineProperty(evidence, "confirmedAmountMinor", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return 100;
+      },
+    });
+    expect(() => validateSettlementEvidence(evidence)).toThrow(/own data properties/);
+    expect(getterCalled).toBe(false);
+  });
+
+  it("rejects unsafe reconciliation input and inherited records", () => {
+    let getterCalled = false;
+    const input = { expectedMinor: 100, toleranceMinor: 0 };
+    Object.defineProperty(input, "confirmedMinor", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return 100;
+      },
+    });
+    expect(() => reconcileSettlement(input)).toThrow(/own data properties/);
+    expect(getterCalled).toBe(false);
+
+    const inherited = Object.assign(Object.create({ state: "confirmed" }), {});
+    expect(() => advanceSettlement({ settlement: inherited, event: "settled" })).toThrow(
+      /plain own-data record/,
+    );
+  });
+
+  it("rejects accessor-backed transition envelopes before destructuring fields", () => {
+    let getterCalled = false;
+    const input = { event: "confirmed" };
+    Object.defineProperty(input, "settlement", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return { state: "instructed" };
+      },
+    });
+    expect(() => advanceSettlement(input)).toThrow(/own data properties/);
+    expect(getterCalled).toBe(false);
+  });
+});
