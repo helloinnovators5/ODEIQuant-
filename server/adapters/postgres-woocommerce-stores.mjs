@@ -279,6 +279,36 @@ export function createPostgresWooCommerceStoreRegistry(pool, options = {}) {
       }
     },
 
+    /**
+     * Resolve an inbound webhook source only when exactly one active workspace
+     * owns the canonical store URL. Ambiguous cross-tenant registrations fail
+     * closed; callers must resolve the returned opaque secret reference server-side.
+     */
+    async resolveActiveStoreForWebhook(input = {}) {
+      const { storeUrl } = readOwnDataRecord(
+        input,
+        "WooCommerce webhook source options",
+        new Set(["storeUrl"]),
+      );
+      const url = normalizeStoreUrl(storeUrl, hostAllowlist);
+      try {
+        const result = await pool.query(
+          `SELECT id, tenant_id, workspace_id, store_url, consumer_key_reference,
+                  consumer_secret_reference, webhook_secret_reference, status,
+                  created_by, created_at, updated_at
+             FROM control_plane.woocommerce_stores
+            WHERE store_url = $1 AND status = 'active'
+            ORDER BY id
+            LIMIT 2`,
+          [url],
+        );
+        if (!Array.isArray(result.rows) || result.rows.length !== 1) return null;
+        return mapRow(result.rows[0], hostAllowlist);
+      } catch {
+        throw new Error("WooCommerce webhook store resolution failed.");
+      }
+    },
+
     async getById(input = {}) {
       const { storeId, tenantId, workspaceId } = readOwnDataRecord(
         input,
