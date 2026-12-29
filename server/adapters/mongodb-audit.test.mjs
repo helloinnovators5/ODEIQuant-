@@ -97,6 +97,17 @@ describe("MongoDB append-only audit adapter", () => {
     expect(getter).not.toHaveBeenCalled();
   });
 
+  it("preserves __proto__ metadata as an own data field without changing the sanitizer prototype", async () => {
+    const store = collection();
+    const writer = createMongoAuditWriter({ collection: store });
+    const metadata = JSON.parse('{"__proto__":{"polluted":true}}');
+    await writer.write({ ...event, metadata });
+    const safe = store.inserted[0].document.metadata;
+    expect(Object.getPrototypeOf(safe)).toBe(Object.prototype);
+    expect(Object.hasOwn(safe, "__proto__")).toBe(true);
+    expect(Object.getOwnPropertyDescriptor(safe, "__proto__").value).toEqual({ polluted: true });
+  });
+
   it("bounds nested metadata containers before sanitization", async () => {
     const writer = createMongoAuditWriter({ collection: collection() });
     const oversized = Object.fromEntries(Array.from({ length: 101 }, (_, index) => [`key${index}`, index]));
