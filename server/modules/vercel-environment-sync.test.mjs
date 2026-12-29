@@ -34,6 +34,7 @@ const claim = { status: "claimed", executionId: ids.executionId, request };
 
 function setup(overrides = {}) {
   const requestStore = {
+    listApprovedSyncRequestIds: vi.fn(async () => []),
     claimApprovedSyncRequest: vi.fn(async () => claim),
     renewSyncRequestLease: vi.fn(async () => ({ status: "renewed" })),
     completeSyncRequest: vi.fn(async () => ({ state: "completed" })),
@@ -61,6 +62,52 @@ function setup(overrides = {}) {
 }
 
 describe("MAC approved Vercel environment sync worker", () => {
+  it("processes a bounded batch of approved request IDs in order and isolates per-request failures", async () => {
+    const dependencies = setup();
+    dependencies.requestStore.listApprovedSyncRequestIds.mockResolvedValue([
+      ids.requestId,
+      "00000000-0000-4000-8000-000000000303",
+    ]);
+    dependencies.requestStore.claimApprovedSyncRequest
+      .mockResolvedValueOnce({ status: "not_claimed" })
+      .mockRejectedValueOnce(new Error("database details must not escape"));
+    const result = await dependencies.worker.runBatch({
+      workerId: "odei-sync-worker",
+      limit: 2,
+      nowMs: 2_000,
+    });
+    expect(dependencies.requestStore.listApprovedSyncRequestIds).toHaveBeenCalledWith({
+      limit: 2,
+      nowMs: 2_000,
+      allowedProjectIds: ["odei-preview"],
+    });
+    expect(result).toEqual({
+      status: "completed",
+      polled: 2,
+      results: [
+        { requestId: ids.requestId, status: "not_claimed" },
+        {
+          requestId: "00000000-0000-4000-8000-000000000303",
+          status: "error",
+          errorCode: "worker_execution_error",
+        },
+      ],
+    });
+    expect(JSON.stringify(result)).not.toContain("database details");
+  });
+
+  it("rejects invalid batch bounds and unsafe polled IDs before executing", async () => {
+    const dependencies = setup();
+    await expect(
+      dependencies.worker.runBatch({ workerId: "odei-sync-worker", limit: 101 }),
+    ).rejects.toThrow(/batch limit/);
+    dependencies.requestStore.listApprovedSyncRequestIds.mockResolvedValue(["not-a-uuid"]);
+    await expect(
+      dependencies.worker.runBatch({ workerId: "odei-sync-worker" }),
+    ).rejects.toThrow(/UUID/);
+    expect(dependencies.requestStore.claimApprovedSyncRequest).not.toHaveBeenCalled();
+  });
+
   it("resolves opaque references server-side and applies only approved preview variables", async () => {
     const dependencies = setup();
     const result = await dependencies.worker.execute({
