@@ -518,7 +518,7 @@ describe("MongoDB-native Notice Board store", () => {
     const h = harness();
     await h.store.ensureIndexes();
     expect(h.notices.createIndex).toHaveBeenCalledTimes(3);
-    expect(h.acknowledgements.createIndex).toHaveBeenCalledTimes(2);
+    expect(h.acknowledgements.createIndex).toHaveBeenCalledTimes(3);
     expect(h.notices.createIndex).toHaveBeenCalledWith(
       { tenantId: 1, workspaceId: 1, status: 1, updatedAt: -1, noticeId: -1 },
       { name: "ix_notice_scope_drafts" },
