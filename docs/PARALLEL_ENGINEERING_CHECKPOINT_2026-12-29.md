@@ -67,3 +67,50 @@ Continue all open workstreams, not only the most recently merged MAC/OQ-05 slice
 - The global catalogue remains **24 active OQ workstreams / 24 In Progress / 0 Verified Built** until complete end-to-end acceptance evidence is recorded.
 - Do not claim autonomous profitability without repeatable positive risk-adjusted net returns after fees, slippage and losses on unseen data and realistic forward/live testing.
 - Do not claim authenticated production deployment until the actual deployment at `https://odeiquant.vercel.app` is exercised with authenticated end-to-end tests.
+
+
+---
+
+## Continuation update — 29 December 2026 (mainline through PR #670)
+
+**New verified merges on the current mainline:**
+- PR #668: tenant/workspace-scoped, server-side WooCommerce credential validation using a bounded product read. This validates read access only.
+- PR #669: MongoDB Notice Board acknowledgement-summary parity, including active membership aggregation, audience filters, a scoped index and fail-closed consistency checks. Production Notice Board routes remain PostgreSQL-backed.
+- PR #670: implementation-status documentation checkpoint.
+
+**Do not duplicate existing foundations:**
+- MAC/Vercel has a bounded executable worker, allowlisted project checks, server-side Vault resolution, durable claims/leases and graceful shutdown. Remaining blockers are the Vercel GitHub Login Connection/project binding, approved credentials, supervised process/health telemetry, measured MAD metrics, drift reconciliation and Development/Preview end-to-end verification.
+- Telegram has durable MongoDB inbox enqueue and runtime-callable worker composition with leases, heartbeat, stable idempotency keys, bounded retries and dead-letter behavior. Remaining work includes secure provider registration/configuration, account linking, tenant/role authorization, supervised scheduling/monitoring, Mini App identity and actual bot workflows.
+- Paper execution has buy-side reservation and portfolio/fill projection foundations. The sell-side rejection guard is intentional until authoritative instrument-level inventory and position quantity state exist. Do not remove it to simulate sell/close/reduce support.
+- WooCommerce has store registry, signed webhook ingress, durable inbox composition, server-side secret resolution, bounded product/order reads and read-credential validation. Full write lifecycle, synchronization, retry/dead-letter/replay and reconciliation remain.
+- Developer Platform has API-key lifecycle and current-window quota visibility. Durable atomic shared usage enforcement, entitlements, historical analytics, SDKs, onboarding and full webhook operations remain.
+- Notice Board has publication/receipt and acknowledgement analytics foundations. Member/admin UX, notification delivery, moderation, attachment lifecycle, export, supervised operations and publication-time audience snapshots remain.
+
+## Dependency-aware next implementation slices
+
+1. **OQ-15/OQ-18 execution integrity:** define durable instrument-level inventory/position quantities and versions; add sell/close/reduce reservations against authoritative available quantity; reject oversell and stale versions; make order/fill/position/cash/exposure/ledger transitions idempotent and recoverable; test concurrent reservations, partial fills, cancel/replace, duplicate fills and crash/restart. Use outbox/reconciliation where cross-store atomicity is unavailable. Keep live broker submission disabled until full release gates pass.
+2. **MongoDB operations:** ensure replica-set tests actually execute rather than skip; test readiness, shutdown, index creation, transaction retry, timeouts, failover, tenant isolation and restart recovery; document backup/restore and operational ownership.
+3. **MAC/MAD/Vercel:** establish the required account GitHub Login Connection and ODEI project binding; verify Development/Preview sync in a dedicated non-production project; supervise the worker; report measured queue depth, last success, failures, lease expiry and reconciliation health in MAD. Production environment mutation remains disabled pending separate release controls.
+4. **Authenticated frontend:** verify deployment-backed OIDC, session store, trusted origins, KMS/secret provider, workspace switching/revocation, CSRF, logout and expired-session recovery; complete browser E2E, responsive/accessibility QA and rollback evidence at the canonical URL. The URL is not proof of deployment.
+5. **Market data and AI research:** add licensed provider adapters, rights/retention metadata, source cursors, calendar-aware gap detection and point-in-time provenance; benchmark forecasts against simple baselines; preserve multi-agent disagreement and reproducible experiment history; use walk-forward unseen data with fees/slippage. Synthetic fixtures remain test-only.
+6. **Ledger/settlement/treasury:** verify immutable journal balancing, tenant isolation, external statement reconciliation, exception handling, reversals, duplicate events, partial settlement and restart-safe replay.
+7. **Notice Board:** complete member/admin UX, publication-time audience snapshots, notification outbox with retries/dead letters, moderation, attachments, export and end-to-end role/tenant acceptance.
+8. **Developer Platform:** implement durable atomic usage counters and concurrent quota enforcement, plans/entitlements, historical analytics, portal onboarding, OpenAPI/catalog, SDKs and full webhook delivery/replay operations.
+9. **WooCommerce/WordPress:** complete scoped write capability validation, credential overlap/rollback, bounded product/inventory/customer/order/refund sync, idempotent checkpoints, webhook replay/retry, conflict resolution, reconciliation, privacy/consent and production sandbox acceptance. WordPress must not bypass ODEI broker approval/risk controls.
+10. **Telegram:** complete credential provisioning, webhook registration, account linking, tenant/role-scoped commands, alerts, Mini App identity and supervised worker operations.
+11. **PQC/Solana:** inventory algorithms/keys/certificates/signing/KEX, plan crypto agility and recovery, prototype version-aware transaction-v2 parsing/signing on a supported test cluster only, and test wallet/SDK/indexer compatibility. No mainnet PQC claim without protocol acceptance.
+12. **VT Markets:** complete legal/entity/jurisdiction and provider API review, sandbox order lifecycle and account reconciliation; keep live orders behind explicit compliance, account, risk, approval, kill-switch and operations gates.
+
+## Shared execution rules
+
+- Work independent lanes in parallel; sequence only real dependency edges.
+- Make small, reviewable changes with exact-head tests and source evidence.
+- Keep the implementation status and this register synchronized after material merges.
+- Never commit credentials or enable production environment mutation, live broker orders or destructive data operations solely under routine engineering authorization.
+- Report fully operational, partially operational, blocked and not verified separately.
+- A module becomes Verified Built only after its published end-to-end acceptance criteria pass with durable evidence.
+
+## External blockers
+
+- Vercel Git project linking requires an account-level GitHub Login Connection not available through the connected automation surface. No ODEI project or authenticated deployment is claimed.
+- Provider credentials, licensed data agreements, broker legal approvals and live account permissions must come through approved secure integrations; do not fabricate them.
