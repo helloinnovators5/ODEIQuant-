@@ -115,7 +115,9 @@ export function DemoDataControls({ rows, canManage, canRemove, onChanged }: Demo
         },
         newIdempotencyKey(),
       );
-      setNotice(`Dataset ${action} request accepted. Operation ${result.operationId} state: ${result.state}.`);
+      setNotice(
+        `Dataset ${action} request accepted. Operation ${result.operationId} state: ${result.state}.`,
+      );
       try {
         await onChanged();
       } catch {
