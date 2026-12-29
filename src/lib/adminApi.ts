@@ -82,6 +82,7 @@ export interface DemoDataset {
   scopeId: string;
   synthetic: true;
   providerKey: string;
+  supportedActions: Array<"seed" | "reset" | "remove">;
   state: "ready" | "hidden" | "disabled" | "seeding" | "resetting" | "removing" | "failed";
   createdAt?: string;
 }
@@ -157,7 +158,7 @@ export interface ConfigurationVariableChangeRequest {
   changeReason: string;
 }
 
-export type DemoDataAction = "enable" | "disable" | "show" | "hide" | "remove";
+export type DemoDataAction = "enable" | "disable" | "show" | "hide" | "seed" | "reset" | "remove";
 
 type DemoDataOperationRequest =
   | {
