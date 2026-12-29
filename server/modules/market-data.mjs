@@ -147,12 +147,12 @@ export function assessMarketDataFreshness(input = {}) {
     }
   }
   const sourceTime = validTimestamp(bar.timestamp, "bar.timestamp").getTime();
+  const ageMs = now.getTime() - sourceTime;
+  if (ageMs < -30_000) return Object.freeze({ fresh: false, reason: "future_timestamp", ageMs });
   const receivedTime = validTimestamp(bar.receivedAt, "bar.receivedAt").getTime();
   if (receivedTime > now.getTime() + 30_000) {
     return Object.freeze({ fresh: false, reason: "future_received_at", ageMs: now.getTime() - receivedTime });
   }
-  const ageMs = now.getTime() - sourceTime;
-  if (ageMs < -30_000) return Object.freeze({ fresh: false, reason: "future_timestamp", ageMs });
   if (ageMs > maxAgeMs) return Object.freeze({ fresh: false, reason: "stale", ageMs });
   return Object.freeze({ fresh: true, reason: "within_threshold", ageMs: Math.max(0, ageMs) });
 }
