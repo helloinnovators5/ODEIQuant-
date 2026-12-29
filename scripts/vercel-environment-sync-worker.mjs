@@ -113,7 +113,7 @@ async function processBatch() {
   }
   if (batch.polled > 0) {
     process.stdout.write(
-      `MAC Vercel sync batch: ${totals.completed} completed, ${totals.partial} partial, ${totals.failed} failed, ${totals.notClaimed} not claimed.\\n`,
+      `MAC Vercel sync batch: ${totals.completed} completed, ${totals.partial} partial, ${totals.failed} failed, ${totals.notClaimed} not claimed.\n`,
     );
   }
 }
