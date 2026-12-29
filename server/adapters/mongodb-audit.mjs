@@ -6,6 +6,63 @@ const OUTCOMES = new Set(["success", "denied", "failure", "accepted"]);
 const SENSITIVE_KEY =
   /(pass(word)?|secret|token|authorization|credential|private.?key|api.?key|cookie|session|dsn|connection.?string)/i;
 const MAX_METADATA_BYTES = 8_192;
+const MAX_CONTAINER_ENTRIES = 100;
+
+function ownDataProperties(value, label, allowedKeys) {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    ![Object.prototype, null].includes(Object.getPrototypeOf(value))
+  ) {
+    throw new TypeError(`${label} must be a plain data object.`);
+  }
+  const descriptors = Object.getOwnPropertyDescriptors(value);
+  const keys = Reflect.ownKeys(descriptors);
+  if (keys.length > MAX_CONTAINER_ENTRIES) {
+    throw new RangeError(`${label} contains too many properties.`);
+  }
+  const result = Object.create(null);
+  for (const key of keys) {
+    const descriptor = descriptors[key];
+    if (
+      typeof key !== "string" ||
+      !descriptor.enumerable ||
+      !Object.hasOwn(descriptor, "value") ||
+      (allowedKeys && !allowedKeys.has(key))
+    ) {
+      throw new TypeError(`${label} must contain supported enumerable own data properties only.`);
+    }
+    result[key] = descriptor.value;
+  }
+  return result;
+}
+
+function ownArrayValues(value, label) {
+  if (!Array.isArray(value) || value.length > MAX_CONTAINER_ENTRIES) {
+    throw new TypeError(`${label} must be a bounded array.`);
+  }
+  const descriptors = Object.getOwnPropertyDescriptors(value);
+  const keys = Reflect.ownKeys(descriptors);
+  if (
+    keys.length !== value.length + 1 ||
+    !Object.hasOwn(descriptors, "length") ||
+    descriptors.length.enumerable ||
+    !Object.hasOwn(descriptors.length, "value") ||
+    keys.some(
+      (key) =>
+        key !== "length" &&
+        (typeof key !== "string" ||
+          !/^(0|[1-9]\d*)$/.test(key) ||
+          Number(key) >= value.length ||
+          !descriptors[key].enumerable ||
+          !Object.hasOwn(descriptors[key], "value")),
+    )
+  ) {
+    throw new TypeError(`${label} must be dense and contain own data entries only.`);
+  }
+  return Array.from({ length: value.length }, (_, index) => descriptors[String(index)].value);
+}
 
 function sanitizeValue(value, depth, seen) {
   if (value === null || typeof value === "boolean") return value;
@@ -16,8 +73,9 @@ function sanitizeValue(value, depth, seen) {
   if (seen.has(value)) return "[CIRCULAR]";
 
   if (Array.isArray(value)) {
+    const values = ownArrayValues(value, "Audit metadata array");
     seen.add(value);
-    const result = value.slice(0, 25).map((item) => sanitizeValue(item, depth + 1, seen));
+    const result = values.slice(0, 25).map((item) => sanitizeValue(item, depth + 1, seen));
     seen.delete(value);
     return result;
   }
@@ -25,21 +83,29 @@ function sanitizeValue(value, depth, seen) {
   const prototype = Object.getPrototypeOf(value);
   if (prototype !== Object.prototype && prototype !== null) return "[UNSUPPORTED]";
 
+  const properties = ownDataProperties(value, "Audit metadata object");
   seen.add(value);
   const result = {};
-  for (const [key, nested] of Object.entries(value).slice(0, 25)) {
+  for (const [key, nested] of Object.entries(properties).slice(0, 25)) {
     if (!/^[a-zA-Z0-9_.:-]{1,80}$/.test(key)) continue;
-    result[key] = SENSITIVE_KEY.test(key) ? "[REDACTED]" : sanitizeValue(nested, depth + 1, seen);
+    Object.defineProperty(result, key, {
+      value: SENSITIVE_KEY.test(key) ? "[REDACTED]" : sanitizeValue(nested, depth + 1, seen),
+      enumerable: true,
+      configurable: true,
+      writable: true,
+    });
   }
   seen.delete(value);
   return result;
 }
 
 function validateEvent(event) {
-  if (!event || typeof event !== "object" || Array.isArray(event)) {
-    throw new TypeError("Audit event input must be an object.");
-  }
-  const { actorId = null, action, targetReference, outcome, requestId = null, metadata = {} } = event;
+  const input = ownDataProperties(
+    event,
+    "Audit event",
+    new Set(["actorId", "action", "targetReference", "outcome", "requestId", "metadata"]),
+  );
+  const { actorId = null, action, targetReference, outcome, requestId = null, metadata = {} } = input;
   if (actorId !== null && (typeof actorId !== "string" || !UUID.test(actorId))) {
     throw new TypeError("Audit actor ID must be a UUID or null.");
   }
@@ -62,8 +128,13 @@ function validateEvent(event) {
   ) {
     throw new TypeError("Audit request ID is invalid.");
   }
-  if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) {
-    throw new TypeError("Audit metadata must be an object.");
+  if (
+    !metadata ||
+    typeof metadata !== "object" ||
+    Array.isArray(metadata) ||
+    ![Object.prototype, null].includes(Object.getPrototypeOf(metadata))
+  ) {
+    throw new TypeError("Audit metadata must be a plain object.");
   }
   const safeMetadata = sanitizeValue(metadata, 0, new WeakSet());
   if (Buffer.byteLength(JSON.stringify(safeMetadata), "utf8") > MAX_METADATA_BYTES) {
