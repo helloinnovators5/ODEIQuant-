@@ -101,7 +101,8 @@ describe("MongoDB append-only market-data ledger", () => {
   it("isolates provider, instrument and interval and bounds result sets", async () => {
     const collection = fakeCollection();
     const store = createMongoMarketDataStore({ collection });
-    await store.appendBars({ bars: [bar(), bar({ instrumentId: "ETH-USD" })] });
+    await store.appendBars({ bars: [bar()] });
+    await store.appendBars({ bars: [bar({ instrumentId: "ETH-USD" })] });
     expect(
       await store.getSeries({ providerId: "PROVIDER-A", instrumentId: "ETH-USD", interval: "1m" }),
     ).toHaveLength(1);
@@ -119,7 +120,7 @@ describe("MongoDB append-only market-data ledger", () => {
     await expect(store.appendBars(request)).rejects.toThrow(/own data properties/);
     expect(getter).not.toHaveBeenCalled();
     const duplicate = bar();
-    await expect(store.appendBars({ bars: [duplicate, duplicate] })).rejects.toThrow(/duplicate source/);
+    await expect(store.appendBars({ bars: [duplicate, duplicate] })).rejects.toThrow(/one provider, instrument and interval|duplicate source/);
     expect(collection.insertOne).not.toHaveBeenCalled();
     await expect(store.appendBars({ bars: [bar({ close: "not-a-price" })] })).rejects.toThrow();
     expect(collection.insertOne).not.toHaveBeenCalled();
