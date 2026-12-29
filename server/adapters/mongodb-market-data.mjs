@@ -83,6 +83,14 @@ function provenanceDigest(bar) {
     .digest("hex");
 }
 
+function dateMilliseconds(value) {
+  try {
+    return Date.prototype.getTime.call(value);
+  } catch {
+    return Number.NaN;
+  }
+}
+
 function readStored(record, scope) {
   if (!record || typeof record !== "object" || Array.isArray(record)) {
     throw new Error("Stored market-data record is invalid.");
@@ -119,6 +127,7 @@ function readStored(record, scope) {
     }
     if (key !== "recordDigest" && key !== "createdAt" && key !== "_id") copy[key] = descriptor.value;
   }
+  const createdAtMs = dateMilliseconds(record.createdAt);
   const normalized = assessOhlcvSeriesIntegrity({ bars: [copy] }).bars[0];
   const provenance = readOwnDataRecord(
     record.provenance,
@@ -136,15 +145,14 @@ function readStored(record, scope) {
     record.recordDigest !== digest(normalized) ||
     typeof record.provenanceDigest !== "string" ||
     record.provenanceDigest !== provenanceDigest(normalized) ||
-    !(record.createdAt instanceof Date) ||
-    !Number.isFinite(record.createdAt.getTime())
+    !Number.isFinite(createdAtMs)
   ) {
     throw new Error("Stored market-data scope or digest is invalid.");
   }
   return Object.freeze({
     ...normalized,
     recordDigest: record.recordDigest,
-    createdAt: new Date(record.createdAt.getTime()),
+    createdAt: new Date(createdAtMs),
   });
 }
 
@@ -200,10 +208,12 @@ export function createMongoMarketDataStore({ collection, now = () => new Date() 
     const results = [];
     for (const bar of bars) {
       const recordDigest = digest(bar);
-      const createdAt = now();
-      if (!(createdAt instanceof Date) || !Number.isFinite(createdAt.getTime())) {
+      const clockValue = now();
+      const createdAtMs = dateMilliseconds(clockValue);
+      if (!Number.isFinite(createdAtMs)) {
         throw new TypeError("Market-data ledger clock must return a valid Date.");
       }
+      const createdAt = new Date(createdAtMs);
       try {
         await collection.insertOne({
           ...bar,
