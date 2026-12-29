@@ -176,9 +176,9 @@ describe("OQ-15 simulation-only order state machine", () => {
     const getter = vi.fn(() => "draft");
     const unsafe = { ...draft };
     Object.defineProperty(unsafe, "status", { enumerable: true, get: getter });
-    await expect(
-      transitionSimulatedOrder({ order: unsafe, nextStatus: "pending_risk" }),
-    ).rejects.toThrow(/own data properties/);
+    await expect(transitionSimulatedOrder({ order: unsafe, nextStatus: "pending_risk" })).rejects.toThrow(
+      /own data properties/,
+    );
     expect(getter).not.toHaveBeenCalled();
   });
 
