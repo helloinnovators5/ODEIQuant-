@@ -161,9 +161,10 @@ export function ConfigurationSyncRequest({ rows, onSubmitted }: ConfigurationSyn
         </button>
       </div>
       <div className="notice" role="note">
-        The project ID must be present in the server-side VERCEL_ALLOWED_PROJECT_IDS allowlist. This creates
-        an approval request only; automatic Vercel execution still requires the Vercel worker and secret
-        resolver.
+        The project ID must be present in the server-side VERCEL_ALLOWED_PROJECT_IDS allowlist. The supervised
+        Vault-to-Vercel worker and KV v2 resolver are implemented, but actual execution requires a linked
+        project, configured credentials and a deployed worker. Production and KMS references remain
+        unsupported.
       </div>
       {error && (
         <div className="notice notice-error" role="alert">

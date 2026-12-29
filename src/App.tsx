@@ -6,6 +6,7 @@ import { AcceptanceEvidenceCell } from "./components/AcceptanceEvidenceCell";
 import { ApprovalQueue } from "./components/ApprovalQueue";
 import { DemoDataControls } from "./components/DemoDataControls";
 import { ConfigurationSyncRequest } from "./components/ConfigurationSyncRequest";
+import { EnvironmentTable } from "./components/EnvironmentTable";
 import { ConfigurationVariableRequest } from "./components/ConfigurationVariableRequest";
 import { WorkspaceSelector } from "./components/WorkspaceSelector";
 import { RoleDashboard } from "./components/RoleDashboard";
@@ -1929,37 +1930,6 @@ function HealthRow({
       <span className={`status-pill ${tone}`} aria-live="polite">
         <i /> {statusLabel}
       </span>
-    </div>
-  );
-}
-function EnvironmentTable({ rows }: { rows: EnvironmentVariableMetadata[] }) {
-  return (
-    <div className="table-scroll">
-      <table>
-        <thead>
-          <tr>
-            <th>VARIABLE</th>
-            <th>CLASSIFICATION</th>
-            <th>SCOPE / ENVIRONMENT</th>
-            <th>SYNC STATE</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((item) => (
-            <tr key={`${item.name}:${item.scope}:${item.environment}`}>
-              <td>
-                <span className="module-id">{item.name}</span>
-                <strong>Opaque reference</strong>
-              </td>
-              <td>{item.classification}</td>
-              <td>
-                {item.scope} · {item.environment}
-              </td>
-              <td>{item.syncState}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
     </div>
   );
 }
