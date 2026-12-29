@@ -142,6 +142,7 @@ function validateClaim(claim, { allowedProjectIds, nowMs }) {
   return Object.freeze({
     executionId,
     requestId: uuid(request.id, "request ID"),
+    approvalExpiresAtMs: approval.expiresAtMs,
     projectId: target.projectId,
     environment: target.environment,
     variables,
@@ -223,6 +224,9 @@ export function createVercelEnvironmentSyncWorker({
           const renewalTimeMs = clock();
           if (!Number.isSafeInteger(renewalTimeMs) || renewalTimeMs < 0) {
             throw new TypeError("Worker clock is invalid.");
+          }
+          if (renewalTimeMs >= normalized.approvalExpiresAtMs) {
+            throw new Error("Vercel sync approval expired before execution completed.");
           }
           const renewal = await requestStore.renewSyncRequestLease({
             requestId: normalized.requestId,
