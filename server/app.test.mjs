@@ -542,6 +542,69 @@ describe("administrative HTTP foundation", () => {
     expect(getFeed).not.toHaveBeenCalled();
   });
 
+  it("passes a bounded Notice Board search term alongside verified workspace scope", async () => {
+    const principal = {
+      subject: "oidc|notice-admin",
+      adminUserId: "00000000-0000-4000-8000-000000000061",
+      tenantId: "00000000-0000-4000-8000-000000000062",
+      workspaceId: "00000000-0000-4000-8000-000000000063",
+    };
+    const context = createCoreRequestContext({
+      principal,
+      membership: {
+        membershipId: "00000000-0000-4000-8000-000000000064",
+        adminUserId: principal.adminUserId,
+        tenantId: principal.tenantId,
+        workspaceId: principal.workspaceId,
+        role: "workspace_admin",
+      },
+    });
+    const getFeed = vi.fn(async () => []);
+    await start({
+      authenticate: async (request) => { request.coreContext = context; return principal; },
+      authorize: async () => true,
+      noticeBoardStore: { getFeed },
+    });
+    const response = await fetch(`${baseUrl}/v1/admin/notices?q=maintenance`);
+    expect(response.status).toBe(200);
+    expect(getFeed).toHaveBeenCalledWith(expect.objectContaining({
+      tenantId: principal.tenantId,
+      workspaceId: principal.workspaceId,
+      search: "maintenance",
+    }));
+  });
+
+  it("rejects duplicate and oversized Notice Board search terms before querying storage", async () => {
+    const principal = {
+      subject: "oidc|notice-admin",
+      adminUserId: "00000000-0000-4000-8000-000000000061",
+      tenantId: "00000000-0000-4000-8000-000000000062",
+      workspaceId: "00000000-0000-4000-8000-000000000063",
+    };
+    const context = createCoreRequestContext({
+      principal,
+      membership: {
+        membershipId: "00000000-0000-4000-8000-000000000064",
+        adminUserId: principal.adminUserId,
+        tenantId: principal.tenantId,
+        workspaceId: principal.workspaceId,
+        role: "workspace_admin",
+      },
+    });
+    const getFeed = vi.fn();
+    await start({
+      authenticate: async (request) => { request.coreContext = context; return principal; },
+      authorize: async () => true,
+      noticeBoardStore: { getFeed },
+    });
+    for (const query of ["?q=one&q=two", `?q=${"x".repeat(121)}`]) {
+      const response = await fetch(`${baseUrl}/v1/admin/notices${query}`);
+      expect(response.status).toBe(400);
+      expect((await response.json()).error.code).toBe("INVALID_LIMIT");
+    }
+    expect(getFeed).not.toHaveBeenCalled();
+  });
+
   it("overrides client-supplied Notice Board scope with verified context and requires CSRF", async () => {
     const principal = {
       subject: "oidc|notice-admin",
