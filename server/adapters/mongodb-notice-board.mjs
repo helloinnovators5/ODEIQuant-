@@ -429,16 +429,15 @@ export function createMongoNoticeBoardStore({
           session,
           sort: { acknowledgedAt: -1 },
         });
-        if (
-          (acknowledgedCount === 0 && (first || last)) ||
-          (acknowledgedCount > 0 && (!first || !last))
-        ) {
+        if ((acknowledgedCount === 0 && (first || last)) || (acknowledgedCount > 0 && (!first || !last))) {
           throw new Error("Notice acknowledgement history is inconsistent.");
         }
         const firstAcknowledgedAt = first
           ? date(first.acknowledgedAt, "firstAcknowledgedAt").toISOString()
           : null;
-        const lastAcknowledgedAt = last ? date(last.acknowledgedAt, "lastAcknowledgedAt").toISOString() : null;
+        const lastAcknowledgedAt = last
+          ? date(last.acknowledgedAt, "lastAcknowledgedAt").toISOString()
+          : null;
         const acknowledgementCoveragePercent =
           notice.requiresAcknowledgement && audienceCount > 0 && acknowledgedCount <= audienceCount
             ? Math.round((acknowledgedCount / audienceCount) * 10_000) / 100
