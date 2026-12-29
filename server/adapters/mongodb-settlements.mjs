@@ -142,7 +142,8 @@ function validateStoredSettlement(record, scope) {
       !Number.isSafeInteger(reconciliation.toleranceMinor) ||
       reconciliation.toleranceMinor < 0 ||
       reconciliation.reconciled !== reconciliation.withinTolerance ||
-      reconciliation.reconciled !== (Math.abs(reconciliation.differenceMinor) <= reconciliation.toleranceMinor)
+      reconciliation.reconciled !==
+        (Math.abs(reconciliation.differenceMinor) <= reconciliation.toleranceMinor)
     ) {
       throw new Error("Stored settlement reconciliation evidence is invalid.");
     }
