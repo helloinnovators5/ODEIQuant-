@@ -497,3 +497,12 @@
 .integrations-page .one-time-secret>p{margin:0;color:#9db6b0;font-size:10px}
 @media(max-width:1050px){.integrations-page .integration-form{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){.integrations-page .integration-form{grid-template-columns:1fr}.integrations-page .page-heading{align-items:flex-start;gap:12px}.integrations-page .integration-actions{flex-wrap:wrap}}
+
+
+/* MAC environment sync evidence */
+.sync-state{display:inline-flex;align-items:center;border:1px solid #40516a;border-radius:999px;padding:4px 8px;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.4px}
+.sync-state-synced{background:#12352c;color:#a6e8ce;border-color:#286b56}
+.sync-state-queued{background:#172d4a;color:#b8d7ff;border-color:#355e91}
+.sync-state-drifted{background:#42331b;color:#f5d69a;border-color:#84652f}
+.sync-state-failed{background:#421f2a;color:#ffc0c9;border-color:#854351}
+.sync-state-not-synced{background:#222d3b;color:#c3cedd;border-color:#46556a}
