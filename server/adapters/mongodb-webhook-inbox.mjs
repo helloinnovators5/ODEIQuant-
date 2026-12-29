@@ -18,13 +18,75 @@ function identifier(value, pattern, label) {
   return value;
 }
 
+function cloneJsonValue(value, ancestors, depth = 0) {
+  if (depth > 64) throw new TypeError("Webhook payload exceeds the maximum JSON nesting depth.");
+  if (value === null || typeof value === "string" || typeof value === "boolean") return value;
+  if (typeof value === "number") {
+    if (!Number.isFinite(value)) throw new TypeError("Webhook payload numbers must be finite.");
+    return value;
+  }
+  if (!value || typeof value !== "object") {
+    throw new TypeError("Webhook payload must contain only JSON data values.");
+  }
+  if (ancestors.has(value)) throw new TypeError("Webhook payload must not contain circular references.");
+  ancestors.add(value);
+  try {
+    if (Array.isArray(value)) {
+      if (Object.getPrototypeOf(value) !== Array.prototype || value.length > MAX_PAYLOAD_BYTES) {
+        throw new TypeError("Webhook payload arrays must be ordinary bounded arrays.");
+      }
+      const descriptors = Object.getOwnPropertyDescriptors(value);
+      const keys = Reflect.ownKeys(descriptors);
+      if (keys.some((key) => typeof key !== "string" || (key !== "length" && !/^(0|[1-9]\\d*)$/.test(key)))) {
+        throw new TypeError("Webhook payload arrays must not contain custom or symbol properties.");
+      }
+      const result = new Array(value.length);
+      let count = 0;
+      for (const key of keys) {
+        if (key === "length") continue;
+        const index = Number(key);
+        const descriptor = descriptors[key];
+        if (
+          !Number.isSafeInteger(index) ||
+          index >= value.length ||
+          !descriptor.enumerable ||
+          !Object.hasOwn(descriptor, "value")
+        ) {
+          throw new TypeError("Webhook payload arrays must be dense own data arrays.");
+        }
+        result[index] = cloneJsonValue(descriptor.value, ancestors, depth + 1);
+        count += 1;
+      }
+      if (count !== value.length) throw new TypeError("Webhook payload arrays must not be sparse.");
+      return result;
+    }
+    const prototype = Object.getPrototypeOf(value);
+    if (prototype !== Object.prototype && prototype !== null) {
+      throw new TypeError("Webhook payload objects must be plain JSON records.");
+    }
+    const descriptors = Object.getOwnPropertyDescriptors(value);
+    const result = Object.create(null);
+    for (const key of Reflect.ownKeys(descriptors)) {
+      const descriptor = descriptors[key];
+      if (typeof key !== "string" || !descriptor.enumerable || !Object.hasOwn(descriptor, "value")) {
+        throw new TypeError("Webhook payload objects must contain only enumerable own data properties.");
+      }
+      result[key] = cloneJsonValue(descriptor.value, ancestors, depth + 1);
+    }
+    return result;
+  } finally {
+    ancestors.delete(value);
+  }
+}
+
 function payloadBytes(payload) {
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
     throw new TypeError("Webhook payload must be a JSON object.");
   }
+  const snapshot = cloneJsonValue(payload, new WeakSet());
   let serialized;
   try {
-    serialized = JSON.stringify(payload);
+    serialized = JSON.stringify(snapshot);
   } catch {
     throw new TypeError("Webhook payload must be JSON serializable.");
   }
