@@ -82,7 +82,7 @@ export interface DemoDataset {
   scopeId: string;
   synthetic: true;
   providerKey: string;
-  supportedActions: Array<"seed" | "reset" | "remove">;
+  supportedActions: readonly ("seed" | "reset" | "remove")[];
   state: "ready" | "hidden" | "disabled" | "seeding" | "resetting" | "removing" | "failed";
   createdAt?: string;
 }
