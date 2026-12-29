@@ -177,6 +177,7 @@ export function createWebhookInboxWorker(input = {}) {
         });
       }
 
+      let leaseLost = false;
       const renewCurrentLease = async () => {
         const renewal = readWorkerResult(
           await renewLease(identity),
@@ -184,6 +185,7 @@ export function createWebhookInboxWorker(input = {}) {
           new Set(["renewed", "lease_lost"]),
           new Set(["status"]),
         );
+        if (renewal.status === "lease_lost") leaseLost = true;
         return Object.freeze({ status: renewal.status });
       };
 
@@ -213,6 +215,8 @@ export function createWebhookInboxWorker(input = {}) {
                 : "retry_scheduled",
         });
       }
+
+      if (leaseLost) return Object.freeze({ status: "lease_lost" });
 
       const result = readWorkerResult(
         await acknowledge(identity),
