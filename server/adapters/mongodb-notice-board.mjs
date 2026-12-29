@@ -309,12 +309,19 @@ export function createMongoNoticeBoardStore({
           { session },
         );
         const notice = stored ? noticeView(stored) : null;
-        const viewer = await resolveViewer({ userId: user, tenantId: tenant, workspaceId: workspace, session });
+        const viewer = await resolveViewer({
+          userId: user,
+          tenantId: tenant,
+          workspaceId: workspace,
+          session,
+        });
         if (
           !viewer ||
           !Array.isArray(viewer.roles) ||
           viewer.roles.length > 100 ||
-          viewer.roles.some((role) => typeof role !== "string" || role.trim().length === 0 || role.length > 128) ||
+          viewer.roles.some(
+            (role) => typeof role !== "string" || role.trim().length === 0 || role.length > 128,
+          ) ||
           !notice?.requiresAcknowledgement ||
           !canViewNotice(
             notice,
@@ -352,10 +359,7 @@ export function createMongoNoticeBoardStore({
           { upsert: true, session },
         );
         if (result?.acknowledged !== true) throw new Error("Notice acknowledgement was not acknowledged.");
-        const persisted = await acknowledgements.findOne(
-          { noticeId: id, userId: user },
-          { session },
-        );
+        const persisted = await acknowledgements.findOne({ noticeId: id, userId: user }, { session });
         if (
           !persisted ||
           persisted.tenantId !== tenant ||
