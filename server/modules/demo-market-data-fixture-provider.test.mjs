@@ -11,13 +11,19 @@ const context = Object.freeze({
   changeReason: "Provision deterministic quant research fixtures.",
 });
 
-function clientWithCount(count = 2_193) {
+function clientWithCount(...countValues) {
   const calls = [];
+  const counts = countValues.length > 0 ? countValues : [2_193];
+  let countIndex = 0;
   return {
     calls,
     query: vi.fn(async (sql, values) => {
       calls.push({ sql, values });
-      if (sql.includes("SELECT count(*)")) return { rows: [{ count }] };
+      if (sql.includes("SELECT count(*)")) {
+        const count = counts[Math.min(countIndex, counts.length - 1)];
+        countIndex += 1;
+        return { rows: [{ count }] };
+      }
       return { rows: [] };
     }),
   };
@@ -25,7 +31,7 @@ function clientWithCount(count = 2_193) {
 
 describe("deterministic quant market-data fixture provider", () => {
   it("seeds six years of daily synthetic OHLCV bars into the isolated fixture table", async () => {
-    const client = clientWithCount();
+    const client = clientWithCount(0, 2_193);
     const provider = createQuantMarketDataFixtureProvider();
     await expect(provider.seed(client, context)).resolves.toBeUndefined();
     expect(client.query).toHaveBeenCalledTimes(3);
@@ -89,7 +95,7 @@ describe("deterministic quant market-data fixture provider", () => {
   });
 
   it("fails and lets the surrounding registry transaction roll back if the generated row count is incomplete", async () => {
-    const client = clientWithCount(2_192);
+    const client = clientWithCount(0, 2_192);
     await expect(createQuantMarketDataFixtureProvider().seed(client, context)).rejects.toThrow(
       /row count does not match/,
     );
