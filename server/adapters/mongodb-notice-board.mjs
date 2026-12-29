@@ -252,7 +252,7 @@ export function createMongoNoticeBoardStore({ client, notices, auditWriter, auth
         ],
       };
       if (search) {
-        const escaped = search.replace(/[.*+?^${}()|[\]\\]/g, "\\    async listDrafts({ tenantId, workspaceId, actorId, limit = 50 } = {}) {");
+        const escaped = search.replace(/[.*+?^${}()|[\]\\]/g, (match) => String.fromCharCode(92) + match);
         filter.$and.push({
           $or: ["title", "body", "summary", "category"].map((field) => ({
             [field]: { $regex: escaped, $options: "i" },
