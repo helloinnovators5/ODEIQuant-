@@ -4,9 +4,7 @@ import { parseWebhookWorkerConfig } from "./webhook-worker-config.mjs";
 describe("durable webhook worker configuration", () => {
   it("requires an explicit provider module and applies safe defaults", () => {
     expect(() => parseWebhookWorkerConfig({})).toThrow(/ODEI_WEBHOOK_PROVIDER_MODULE/);
-    expect(
-      parseWebhookWorkerConfig({ ODEI_WEBHOOK_PROVIDER_MODULE: "./providers/webhooks.mjs" }),
-    ).toEqual({
+    expect(parseWebhookWorkerConfig({ ODEI_WEBHOOK_PROVIDER_MODULE: "./providers/webhooks.mjs" })).toEqual({
       workerId: "odei-webhook-worker",
       providerModule: "./providers/webhooks.mjs",
       intervalMs: 1_000,
