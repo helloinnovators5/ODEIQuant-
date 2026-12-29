@@ -82,7 +82,7 @@ describe("MAC approved Vercel environment sync worker", () => {
       allowedProjectIds: ["odei-preview"],
     });
     expect(result).toEqual({
-      status: "completed",
+      status: "partial",
       polled: 2,
       results: [
         { requestId: ids.requestId, status: "not_claimed" },
