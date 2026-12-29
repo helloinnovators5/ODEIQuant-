@@ -1,5 +1,7 @@
 # Latest parallel engineering checkpoint — 29 December 2026
 
+- **OQ-14 durable paper portfolio state in active PR #629**: tenant/workspace-scoped MongoDB portfolio and immutable fill-idempotency records, transactional fill application, optimistic version checks, replay/conflict handling and runtime exposure. The execution workflow still needs fill-by-fill integration and crash-recovery proof.
+
 This checkpoint reconciles the latest merged implementation and active parallel workstreams. Historical entries below are retained for audit context and do not override this checkpoint.
 
 - **PR #626 open**: wires the WooCommerce webhook provider into `createServerRuntime` when the server-side secret resolver and idempotent dispatcher are both supplied. It requires PostgreSQL, MongoDB and an explicit host allowlist, registers the provider with the durable inbox worker, and adds an HTTP ingress integration test. A 202 response means queued, not downstream processing completed; product/order synchronization remains outstanding.
