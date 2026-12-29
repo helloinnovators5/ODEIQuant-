@@ -197,7 +197,7 @@ export function createWebhookInboxWorker(input = {}) {
         heartbeatPromise = (async () => {
           try {
             const renewal = readWorkerResult(
-              await renewLease(identity),
+              await renewLease({ providerId, eventId, workerId, leaseId }),
               "inbox.renewLease result",
               new Set(["renewed", "lease_lost"]),
               new Set(["status"]),
