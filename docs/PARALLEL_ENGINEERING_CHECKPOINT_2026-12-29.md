@@ -2,7 +2,7 @@
 
 **Repository:** `helloinnovators5/ODEIQuant-`  
 **Canonical branch:** `main`  
-**Observed main commit:** `c760d027179569bbcefa74036609134325bc9230`  
+**Observed main commit:** `4105409ef7f95ae41cc51502f5fab92d280383ad`  
 **Production target:** `https://odeiquant.vercel.app`
 
 This checkpoint records verified repository state and keeps implementation status distinct from module acceptance. Work continues across independent lanes; a merged PR or passing focused test is not a full-module completion claim.
@@ -24,7 +24,7 @@ This checkpoint records verified repository state and keeps implementation statu
 | OQ-14 paper portfolio recovery | **Partially operational** | Durable fill/portfolio replay and replica-set crash-recovery slice exist; cross-aggregate atomicity, full account/ledger reconciliation and broker execution remain. |
 | MAC → Vercel environment sync | **Partially operational / deployment-blocked** | Worker and visibility foundations exist; Vercel reports no Git-linked projects for the connected team, so ODEI project sync is not verified. |
 | Authenticated production frontend | **Not verified** | No linked Vercel project or authenticated production lifecycle evidence. |
-| Notice Board | **Partially operational** | Draft/inbox and MongoDB adapter foundations exist; canonical identity/RBAC migration, production runtime cutover, moderation and delivery remain. |
+| Notice Board | **Partially operational** | PostgreSQL publication/receipt and publication-time audience snapshot analytics, plus MongoDB-native adapter hardening, are merged. Production routes remain PostgreSQL-backed; member/admin UX, notification delivery operations, moderation, attachment lifecycle and export remain. |
 | Developer Platform | **Partially operational** | API-key and quota foundations exist; portal, public SDKs, entitlements, analytics and broad resource coverage remain. |
 | WooCommerce / WordPress | **Partially operational / incomplete** | Store registry, webhook ingress and scoped read foundations exist; full sync, reconciliation, plugin and production operations remain. |
 | Telegram OS | **In progress** | Secure identity, account linking, command authorization, Mini App and supervised operational lifecycle remain. |
@@ -84,7 +84,7 @@ Continue all open workstreams, not only the most recently merged MAC/OQ-05 slice
 - Paper execution has buy-side reservation and portfolio/fill projection foundations. The sell-side rejection guard is intentional until authoritative instrument-level inventory and position quantity state exist. Do not remove it to simulate sell/close/reduce support.
 - WooCommerce has store registry, signed webhook ingress, durable inbox composition, server-side secret resolution, bounded product/order reads and read-credential validation. Full write lifecycle, synchronization, retry/dead-letter/replay and reconciliation remain.
 - Developer Platform has API-key lifecycle and current-window quota visibility. Durable atomic shared usage enforcement, entitlements, historical analytics, SDKs, onboarding and full webhook operations remain.
-- Notice Board has publication/receipt and acknowledgement analytics foundations. Member/admin UX, notification delivery, moderation, attachment lifecycle, export, supervised operations and publication-time audience snapshots remain.
+- Notice Board has PostgreSQL publication/receipt, notification inbox/read receipts, acknowledgement analytics using the durable publication-time recipient snapshot, and MongoDB-native acknowledgement/feed foundations. Member/admin UX, delivery operations, moderation, attachment lifecycle, export and supervised operations remain.
 
 ## Dependency-aware next implementation slices
 
@@ -114,3 +114,36 @@ Continue all open workstreams, not only the most recently merged MAC/OQ-05 slice
 
 - Vercel Git project linking requires an account-level GitHub Login Connection not available through the connected automation surface. No ODEI project or authenticated deployment is claimed.
 - Provider credentials, licensed data agreements, broker legal approvals and live account permissions must come through approved secure integrations; do not fabricate them.
+
+
+---
+
+## Continuation update — 29 December 2026 (mainline through PR #678)
+
+**Observed main commit:** `4105409ef7f95ae41cc51502f5fab92d280383ad`
+
+**Additional verified merges:**
+
+- **PR #671** — parallel engineering checkpoint documentation and correction of existing ecosystem foundations.
+- **PR #672** — Developer Platform quota evaluator now enforces the same 1,000–86,400,000 ms fixed-window bounds as the durable PostgreSQL schema.
+- **PR #673** — MAC Vercel sync revalidates the original administrator approval expiry on every lease renewal; worker lease validity cannot extend approval authority.
+- **PR #674** — MongoDB webhook inbox acknowledgement and retry now require an unexpired lease; retry checks expiry in both the preliminary read and atomic update.
+- **PR #675** — MongoDB Notice Board feed and acknowledgement membership roles are validated as dense own-data arrays; sparse/accessor-backed values fail closed without invoking getters or persisting acknowledgements.
+- **PR #676** — WooCommerce REST requires a streaming response reader so the configured 2 MiB response cap is enforced while reading, before complete-body allocation.
+- **PR #677** — PostgreSQL Notice Board acknowledgement coverage uses the immutable publication-time recipient snapshot rather than current active membership.
+- **PR #678** — OQ-18 treats non-zero exposure direction reversals as new directional risk, enforcing the position ceiling and protective-stop requirement even if absolute net exposure decreases. Same-direction risk-reducing exits toward zero remain permitted.
+
+All listed PRs were merged after exact-head checks passed. For #678, the first Vite CI attempt caught an accidentally omitted daily-loss guard during editing; the guard was restored and the corrected exact-head Vite CI, Browser E2E, PostgreSQL migration tests and CodeQL all passed before merge.
+
+**Updated capability boundaries:**
+
+| Workstream | Newly verified increment | Still not established |
+|---|---|---|
+| OQ-18 risk gate | Direction-reversal position-cap and protective-stop checks; existing 3% daily-loss and 15% drawdown checks retained | Durable production kill-switch state, broker-side protective orders, full account/instrument exposure reconciliation and live execution |
+| MongoDB webhook inbox | Expired lease owners cannot acknowledge or reschedule after lease expiry | Full provider onboarding, supervised operations, production recovery and end-to-end provider acceptance |
+| Notice Board | Publication-time audience denominator and MongoDB role-array validation | Full production UI, moderation, attachment/export lifecycle, notification delivery operations and production cutover |
+| Developer Platform | Fixed-window evaluator/schema contract alignment | Shared atomic metering acceptance under concurrency, entitlements, historical analytics, portal, SDKs and full webhook operations |
+| WooCommerce | Bounded streaming response enforcement in addition to tenant-scoped read-credential validation | Write scopes, product/inventory/order synchronization, reconciliation, conflict handling and production sandbox acceptance |
+| MAC / Vercel | Approval expiry is rechecked through execution lease renewals | Actual GitHub Login Connection/project binding, credentials, supervised worker, measured health and Development/Preview end-to-end sync |
+
+**Repository status:** no open pull requests remained immediately after PR #678 merged and the existing #675/#676 work was reconciled. The 24 OQ catalogue remains **24 In Progress / 0 Verified Built** under the end-to-end acceptance rules. These merged slices do not change the module-level acceptance count and do not establish live trading or profitability.
