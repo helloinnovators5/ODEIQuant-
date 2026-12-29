@@ -106,8 +106,8 @@ describe("PostgreSQL synthetic market-data fixture reader", () => {
     const rows = fixtureRows().reverse();
     const pool = { query: vi.fn(async () => ({ rows })) };
     const store = createPostgresDemoMarketDataFixtureStore(pool);
-    await expect(store.getSeries({ datasetId, scopeId, instrumentId: "BTC-USD", interval: "1d" })).rejects.toThrow(
-      /strictly increasing/,
-    );
+    await expect(
+      store.getSeries({ datasetId, scopeId, instrumentId: "BTC-USD", interval: "1d" }),
+    ).rejects.toThrow(/strictly increasing/);
   });
 });
