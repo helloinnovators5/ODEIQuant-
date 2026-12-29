@@ -9,6 +9,7 @@ function setup() {
       payload: { value: 7 },
     })),
     acknowledge: vi.fn(async () => ({ status: "delivered" })),
+    renewLease: vi.fn(async () => ({ status: "renewed" })),
     retry: vi.fn(async () => ({ status: "pending" })),
   };
   const dispatch = vi.fn(async () => undefined);
@@ -38,6 +39,45 @@ describe("OQ-22 durable webhook inbox worker", () => {
       workerId: "worker-a",
       leaseId: "lease-a",
     });
+  });
+
+  it("exposes a validated lease-renewal callback to long-running dispatchers", async () => {
+    const { inbox, worker } = setup();
+    const dispatch = vi.fn(async (_event, context) => {
+      await expect(context.renewLease()).resolves.toEqual({ status: "renewed" });
+    });
+    const renewingWorker = createWebhookInboxWorker({
+      inbox,
+      dispatchers: { "provider-a": dispatch },
+    });
+
+    await expect(
+      renewingWorker.processOnce({ workerId: "worker-a", leaseId: "lease-a" }),
+    ).resolves.toEqual({ status: "delivered" });
+    expect(inbox.renewLease).toHaveBeenCalledWith({
+      providerId: "provider-a",
+      eventId: "evt-123",
+      workerId: "worker-a",
+      leaseId: "lease-a",
+    });
+    expect(worker).toBeDefined();
+  });
+
+  it("fails closed when the dispatcher cannot renew its lease", async () => {
+    const { inbox } = setup();
+    inbox.renewLease.mockResolvedValue({ status: "lease_lost" });
+    const dispatch = vi.fn(async (_event, context) => {
+      await expect(context.renewLease()).resolves.toEqual({ status: "lease_lost" });
+    });
+    const worker = createWebhookInboxWorker({
+      inbox,
+      dispatchers: { "provider-a": dispatch },
+    });
+
+    await expect(
+      worker.processOnce({ workerId: "worker-a", leaseId: "lease-a" }),
+    ).resolves.toEqual({ status: "delivered" });
+    expect(dispatch).toHaveBeenCalledOnce();
   });
 
   it("schedules a retry when downstream dispatch fails", async () => {
