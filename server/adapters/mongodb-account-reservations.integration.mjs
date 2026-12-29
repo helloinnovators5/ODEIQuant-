@@ -237,6 +237,28 @@ test("replica-set webhook inbox renews active leases and rejects expired or stal
     ).status,
     "lease_lost",
   );
+  assert.equal(
+    (
+      await inbox.acknowledge({
+        ...event,
+        workerId: "worker-a",
+        leaseId: "lease-a",
+        nowMs: 51_501,
+      })
+    ).status,
+    "lease_lost",
+  );
+  assert.equal(
+    (
+      await inbox.retry({
+        ...event,
+        workerId: "worker-a",
+        leaseId: "lease-a",
+        nowMs: 51_501,
+      })
+    ).status,
+    "lease_lost",
+  );
 
   const successor = await inbox.claim({ workerId: "worker-b", leaseId: "lease-b", nowMs: 51_502 });
   assert.equal(successor.leaseOwner, "worker-b");
