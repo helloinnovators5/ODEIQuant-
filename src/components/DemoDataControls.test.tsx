@@ -13,6 +13,7 @@ const rows = [
     id: "00000000-0000-4000-8000-000000000071",
     scopeId: "integration-test",
     synthetic: true as const,
+    providerKey: "test-fixtures",
     state: "ready" as const,
     createdAt: "2026-12-12T00:00:00.000Z",
   },
@@ -20,6 +21,7 @@ const rows = [
     id: "00000000-0000-4000-8000-000000000072",
     scopeId: "backtest-fixtures",
     synthetic: true as const,
+    providerKey: "test-fixtures",
     state: "hidden" as const,
     createdAt: "2026-12-11T00:00:00.000Z",
   },
@@ -112,6 +114,14 @@ describe("DemoDataControls", () => {
     expect(await screen.findByRole("status")).toHaveTextContent(
       "Dataset removal request accepted. Operation 00000000-0000-4000-8000-000000000074 state: awaiting-approval.",
     );
+  });
+
+
+  it("disables removal until the dataset has a registered cleanup provider", () => {
+    const unconfigured = { ...rows[0], providerKey: "unconfigured" };
+    render(<DemoDataControls rows={[unconfigured]} canManage canRemove onChanged={vi.fn()} />);
+    expect(screen.getByRole("button", { name: "Remove" })).toBeDisabled();
+    expect(screen.getByText("Cleanup provider not configured")).toBeInTheDocument();
   });
 
   it("keeps removal separate from bulk lifecycle management", () => {
