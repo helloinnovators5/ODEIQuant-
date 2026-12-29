@@ -80,8 +80,14 @@ describe("MongoDB append-only market-data ledger", () => {
       now: () => new Date("2026-12-29T10:00:02.000Z"),
     });
     const first = bar();
-    const second = bar({ timestamp: "2026-12-29T10:01:00.000Z", receivedAt: "2026-12-29T10:01:01.000Z" });
-    await expect(store.appendBars({ bars: [first, second] })).resolves.toMatchObject({ created: 2, replayed: 0 });
+    const second = bar({
+      timestamp: "2026-12-29T10:01:00.000Z",
+      receivedAt: "2026-12-29T10:01:01.000Z",
+    });
+    await expect(store.appendBars({ bars: [first, second] })).resolves.toMatchObject({
+      created: 2,
+      replayed: 0,
+    });
     const series = await store.getSeries({
       providerId: "PROVIDER-A",
       instrumentId: "BTC-USD",
@@ -167,7 +173,9 @@ describe("MongoDB append-only market-data ledger", () => {
     await expect(store.appendBars(request)).rejects.toThrow(/own data properties/);
     expect(getter).not.toHaveBeenCalled();
     const duplicate = bar();
-    await expect(store.appendBars({ bars: [duplicate, duplicate] })).rejects.toThrow(/one provider, instrument and interval|duplicate source/);
+    await expect(store.appendBars({ bars: [duplicate, duplicate] })).rejects.toThrow(
+      /one provider, instrument and interval|duplicate source/,
+    );
     expect(collection.insertOne).not.toHaveBeenCalled();
     await expect(store.appendBars({ bars: [bar({ close: "not-a-price" })] })).rejects.toThrow();
     expect(collection.insertOne).not.toHaveBeenCalled();
