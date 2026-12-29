@@ -559,4 +559,34 @@ describe("MongoDB account-wide OQ-15/OQ-18 entry reservations", () => {
       }),
     ).rejects.toThrow(/future/);
   });
+  it("normalizes Date inputs using the built-in Date brand method without invoking overrides", async () => {
+    const h = makeHarness();
+    let getterCalled = false;
+    const unsafeNow = new Date(now);
+    const unsafeExpiry = new Date(input.expiresAt);
+    Object.defineProperty(unsafeNow, "getTime", {
+      configurable: true,
+      get() {
+        getterCalled = true;
+        throw new Error("overridden Date getTime getter executed");
+      },
+    });
+    Object.defineProperty(unsafeExpiry, "getTime", {
+      configurable: true,
+      value() {
+        getterCalled = true;
+        throw new Error("overridden Date getTime method executed");
+      },
+    });
+
+    const result = await h.store.reserveEntry({
+      ...input,
+      now: unsafeNow,
+      expiresAt: unsafeExpiry,
+    });
+
+    expect(result.status).toBe("created");
+    expect(getterCalled).toBe(false);
+    expect(h.account.reservedCashMinor).toBe(20_100);
+  });
 });

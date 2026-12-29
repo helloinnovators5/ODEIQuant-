@@ -29,7 +29,7 @@ function validDate(value, label) {
   if (!(value instanceof Date) && typeof value !== "string" && typeof value !== "number") {
     throw new TypeError(`${label} must be a Date, string or numeric timestamp.`);
   }
-  const date = value instanceof Date ? new Date(value.getTime()) : new Date(value);
+  const date = value instanceof Date ? new Date(Date.prototype.getTime.call(value)) : new Date(value);
   if (!Number.isFinite(date.getTime())) throw new TypeError(`${label} must be a valid date.`);
   return date;
 }
