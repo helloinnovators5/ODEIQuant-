@@ -55,10 +55,12 @@ describe("read-only WooCommerce REST client", () => {
     );
   });
 
-  it("reads a single order by a validated positive ID", async () => {
+  it("reads individual products and orders by validated positive IDs", async () => {
     const { client, fetcher } = setup({ response: '{"id":42,"status":"processing"}' });
     await expect(client.getOrder({ ...scope, orderId: 42 })).resolves.toMatchObject({ id: 42 });
     expect(fetcher.mock.calls[0][0].pathname).toBe("/wp/wp-json/wc/v3/orders/42");
+    await client.getProduct({ ...scope, productId: 84 });
+    expect(fetcher.mock.calls[1][0].pathname).toBe("/wp/wp-json/wc/v3/products/84");
     await expect(client.getOrder({ ...scope, orderId: 0 })).rejects.toThrow(/positive safe integer/);
   });
 
