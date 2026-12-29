@@ -299,29 +299,32 @@ export interface WooCommerceStore {
 export const getDeveloperApiKeys = () =>
   apiRequest<{ items: DeveloperApiKey[] }>("/v1/admin/developer-api-keys");
 
-export const issueDeveloperApiKey = (input: {
+export const issueDeveloperApiKey = async (input: {
   environment: DeveloperApiKey["environment"];
   scopes: string[];
   expiresAt: string | null;
-}) =>
-  apiRequest<DeveloperApiKeyIssue>("/v1/admin/developer-api-keys", {
+}) => {
+  const response = await apiRequest<{ item: DeveloperApiKeyIssue }>("/v1/admin/developer-api-keys", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
   });
+  return response.item;
+};
 
 export const rotateDeveloperApiKey = (keyId: string) => {
   if (!CHANGE_REQUEST_UUID.test(keyId)) throw new Error("The API-key identifier is invalid.");
-  return apiRequest<DeveloperApiKeyIssue>(`/v1/admin/developer-api-keys/${keyId}/rotate`, {
+  const response = await apiRequest<{ item: DeveloperApiKeyIssue }>(`/v1/admin/developer-api-keys/${keyId}/rotate`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({}),
   });
+  return response.item;
 };
 
 export const revokeDeveloperApiKey = (keyId: string) => {
   if (!CHANGE_REQUEST_UUID.test(keyId)) throw new Error("The API-key identifier is invalid.");
-  return apiRequest<{ key: DeveloperApiKey }>(`/v1/admin/developer-api-keys/${keyId}/revoke`, {
+  return apiRequest<{ item: { revoked: boolean } }>(`/v1/admin/developer-api-keys/${keyId}/revoke`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({}),
@@ -349,11 +352,11 @@ export const setWooCommerceStoreStatus = (
   status: Extract<WooCommerceStore["status"], "active" | "suspended">,
 ) => {
   if (!CHANGE_REQUEST_UUID.test(storeId)) throw new Error("The WooCommerce store identifier is invalid.");
-  return apiRequest<WooCommerceStore>(`/v1/admin/woocommerce/stores/${storeId}/status`, {
+  return apiRequest<{ item: WooCommerceStore }>(`/v1/admin/woocommerce/stores/${storeId}/status`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ status }),
-  });
+  }).then((response) => response.item);
 };
 
 const CHANGE_REQUEST_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
