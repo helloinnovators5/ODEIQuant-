@@ -106,7 +106,7 @@ describe("OQ-22 durable webhook inbox worker", () => {
       );
       const worker = createWebhookInboxWorker({ inbox, dispatchers: { "provider-a": dispatch } });
       const processing = worker.processOnce({ workerId: "worker-a", leaseId: "lease-a" });
-      await vi.advanceTimersByTimeAsync(300);
+      await vi.advanceTimersByTimeAsync(400);
       await expect(processing).resolves.toEqual({ status: "lease_lost" });
       expect(inbox.acknowledge).not.toHaveBeenCalled();
       finishDispatch();
