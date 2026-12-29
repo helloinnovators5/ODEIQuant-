@@ -1,3 +1,31 @@
+# Latest parallel engineering checkpoint — 29 December 2026 (main dc269a4f)
+
+This checkpoint supersedes the older dated summaries below; historical entries are retained for audit context.
+
+- **Canonical main:** `dc269a4f8c38ff9742ae0a2f15803e529c132e93` — `fix: fail closed on invalid treasury settlement clocks (#687)`.
+- **PR #687 merged:** OQ-20 treasury settlement transitions now reject invalid trusted clock inputs (non-finite, fractional, negative or otherwise unsafe epoch timestamps) before settlement approval evaluation. Regression tests cover invalid values. Exact-head `validate`, `migration`, `chromium`, TypeScript/JavaScript analysis and CodeQL all passed before merge.
+- **PR #684 merged:** OQ-15/OQ-18 reservation expiry rechecks the persisted deadline at transition time and uses an expiry compare-and-set, preventing stale sweep candidates from expiring a reservation whose deadline was extended.
+- **PR #685 merged:** implementation status documentation records the PR #684 scope and explicitly preserves the incomplete OQ-15/OQ-18 acceptance boundary.
+- **PR #682 merged:** Telegram provider documentation reconciles the existing provider adapter with runtime registration status. The adapter exists, but the default server entrypoint does not register it; production provider activation remains incomplete.
+- **PR #686 merged:** adds the Telegram status reconciliation and lists the remaining operational gaps. This is documentation, not production bot activation.
+- **Acceptance boundary:** these are targeted safety/documentation increments, not completion of their owning modules. They do not establish production provider licensing, live broker execution, trading profitability, treasury reconciliation or authenticated production deployment.
+- **Global OQ acceptance:** the committed catalogue/status evidence still classifies all 24 OQ modules as In Progress and 0 as Verified Built. Focused changes and passing CI must not be promoted into whole-module completion claims.
+- **Open PR snapshot:** 0 open pull request(s) were returned by GitHub at this checkpoint.
+- **Active parallel issue lanes:** #352 Build official ODEI Quant WordPress plugin and integration platform; #350 Build production-grade WooCommerce integration platform; #349 Build full-fledged Developer Platform and portal; #348 Build full-fledged Notice Board platform; #329 Whole-ecosystem audit and parallel autonomous engineering; #327 Build the complete ODEI Quant Telegram operating system; #318 [Repository governance] Protect main and require CI/security checks before merge; #314 [OQ-19/OQ-20] Complete financial ledger, settlement and treasury reconciliation; #313 [PQC] Implement cryptographic inventory and Solana transaction-v2 readiness assessment; #312 [OQ-05/OQ-06/OQ-09] Complete market-data and AI provider ingestion with provenance; #311 [Frontend] Verify the complete authenticated production lifecycle; #309 [OQ-15/OQ-18] Complete account-scoped execution reservations, risk checkpoints and portfolio reconciliation; #308 [MAC] Complete durable Vercel environment-sync worker lifecycle and reconciliation; #307 [Infrastructure] Complete MongoDB replica-set operational acceptance; #163 Complete frontend-to-backend integration for workspace, approvals, MAC sync and demo lifecycle; #115 Implement VT Markets production execution programme with gated live-order activation.
+- **Production target:** `https://odeiquant.vercel.app`. Authenticated production deployment remains unverified. MAC-to-Vercel environment sync remains partially operational until the correct ODEI Vercel project/account binding, approved secret resolution and non-production end-to-end reconciliation are evidenced.
+- **Repository governance:** issue #318 remains open. The connected GitHub integration could not read the branch-protection endpoint in this run, so server-enforced required checks are not claimed as active.
+- **Live execution boundary:** implementation and test work may continue, but real-money order transmission remains disabled until provider/entity, jurisdiction, account, security, market-data, persistence, risk, reconciliation, operational and explicit release gates are evidenced.
+
+## Next parallel engineering priorities
+
+1. Continue #309: account-scoped exposure reservations, direction reversal and close/reduce semantics, fresh trusted state, partial-fill/cancel races, and order/fill/position/cash/exposure/ledger convergence.
+2. Continue #312: provider-neutral ingestion and provenance contracts; use only providers with verified licensing and access; keep synthetic fixtures explicitly separate from production market history.
+3. Continue #308/#163/#311: complete durable MAC worker supervision and reconciliation, connect the actual Vercel project through the required account integration, then test authenticated frontend lifecycle on a real preview deployment.
+4. Continue #307/#318: replica-set operations and enforceable branch protection with required checks; do not treat workflow definitions as branch protection.
+5. Continue #314 and ecosystem lanes #327/#348/#349/#350/#352/#313/#115 in parallel, respecting documented external dependencies and production gates.
+
+---
+
 # Latest parallel engineering checkpoint — 29 December 2026 (main 355fc888)
 
 This checkpoint supersedes earlier dated summaries below; historical entries are retained for audit context.
