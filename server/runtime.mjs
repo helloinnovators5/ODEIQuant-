@@ -183,6 +183,7 @@ export function createServerRuntime({
   vercelSecretResolver,
   vercelClient,
   vercelSyncAudit,
+  demoDataFixtureProviders = {},
 } = {}) {
   const allowedOrigins = parseAllowedOrigins(env.ADMIN_ALLOWED_ORIGINS ?? "");
   const allowedVercelTargets = parseAllowedVercelTargets(env.VERCEL_ALLOWED_PROJECT_IDS ?? "");
@@ -254,7 +255,9 @@ export function createServerRuntime({
 
   const registry = pool ? createPostgresRegistry(pool) : undefined;
   const configurationRegistry = pool ? createPostgresConfigurationRegistry(pool) : undefined;
-  const demoDataRegistry = pool ? createPostgresDemoDataRegistry(pool) : undefined;
+  const demoDataRegistry = pool
+    ? createPostgresDemoDataRegistry(pool, { fixtureProviders: demoDataFixtureProviders })
+    : undefined;
   const noticeBoardStore = pool ? createPostgresNoticeBoardStore(pool) : undefined;
   const woocommerceStoreRegistry = pool
     ? createPostgresWooCommerceStoreRegistry(pool, { allowedHosts: allowedWooCommerceStoreHosts })
