@@ -100,6 +100,13 @@ describe("MongoDB append-only market-data ledger", () => {
       replayed: 1,
       conflicts: 0,
     });
+    await expect(
+      store.appendBars({ bars: [bar({ receivedAt: "2026-12-29T10:05:00.000Z" })] }),
+    ).resolves.toMatchObject({
+      created: 0,
+      replayed: 1,
+      conflicts: 0,
+    });
     await expect(store.appendBars({ bars: [bar({ close: "100.5" })] })).resolves.toMatchObject({
       created: 0,
       replayed: 0,
@@ -119,6 +126,36 @@ describe("MongoDB append-only market-data ledger", () => {
     await expect(
       store.getSeries({ providerId: "PROVIDER-A", instrumentId: "BTC-USD", interval: "1m", limit: 0 }),
     ).rejects.toThrow(/between 1/);
+  });
+
+  it("rejects sparse/accessor-backed arrays and series option getters without invoking them", async () => {
+    const collection = fakeCollection();
+    const store = createMongoMarketDataStore({ collection });
+    const sparse = [];
+    sparse.length = 1;
+    await expect(store.appendBars({ bars: sparse })).rejects.toThrow(/dense array/);
+
+    let getterCalled = false;
+    const unsafeBars = [];
+    Object.defineProperty(unsafeBars, "0", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return bar();
+      },
+    });
+    unsafeBars.length = 1;
+    await expect(store.appendBars({ bars: unsafeBars })).rejects.toThrow(/dense array/);
+    const unsafeQuery = {};
+    Object.defineProperty(unsafeQuery, "limit", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return 10;
+      },
+    });
+    await expect(store.getSeries(unsafeQuery)).rejects.toThrow(/own data properties/);
+    expect(getterCalled).toBe(false);
   });
 
   it("rejects malformed, hostile and duplicate batch input without persistence", async () => {
