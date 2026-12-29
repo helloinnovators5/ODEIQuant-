@@ -219,7 +219,14 @@ export function DemoDataControls({ rows, canManage, canRemove, onChanged }: Demo
                   </small>
                 </td>
                 <td>{row.scopeId}</td>
-                <td>{row.state}</td>
+                <td>
+                  {row.state}
+                  <small>
+                    {row.providerKey === "unconfigured"
+                      ? "Cleanup provider not configured"
+                      : `Fixture provider: ${row.providerKey}`}
+                  </small>
+                </td>
                 {canRemove && (
                   <td>
                     <div className="demo-remove-control">
@@ -237,6 +244,7 @@ export function DemoDataControls({ rows, canManage, canRemove, onChanged }: Demo
                         onClick={() => void removeDataset(row)}
                         disabled={
                           busy !== null ||
+                          row.providerKey === "unconfigured" ||
                           ["seeding", "resetting", "removing"].includes(row.state) ||
                           confirmations[row.id] !== `REMOVE ${row.id}`
                         }
