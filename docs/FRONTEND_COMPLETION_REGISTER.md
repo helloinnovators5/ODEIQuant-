@@ -1,7 +1,8 @@
 # Latest cross-layer checkpoint — 29 December 2026
 
-PR #604 is merged with OQ-12 arbitrage input-boundary hardening; Vite CI, Browser E2E, PostgreSQL migration tests and CodeQL passed on its exact final head. PR #605 is merged with a readiness-label correction that distinguishes the MAC Vault-to-Vercel worker foundation from the still-missing synthetic fixture seed/reset provider; Vite CI, Browser E2E and CodeQL passed on its exact head. PR #606 is open and adds a first-class authenticated Developer Platform & Commerce frontend workspace connected to existing API-key and WooCommerce store-registry endpoints. Its exact-head CI is pending. This is not whole-frontend completion: WooCommerce product/order synchronization, webhook operations, real provider certification, authenticated production deployment and the remaining frontend/module acceptance gates are still outstanding. The OQ catalog remains 24 workstreams in progress / 0 Verified Built.
+PR #606 is merged as `9c8e89a022c2e226044a124292001ca2994b5b8a`. It adds a first-class, permission-gated Developer Platform & Commerce workspace, connected to the existing workspace-scoped Developer API-key lifecycle and WooCommerce store-registry endpoints. The final PR head passed Vite CI (format, lint, type-check, all tests and production build), Browser E2E and CodeQL. The new frontend supports API-key listing, issue, rotate and revoke; one-time secret display; WooCommerce store registration using opaque secret-manager references; store inventory and active/suspended controls. It does not implement product/order synchronization, webhook delivery/retry operations, reconciliation, live provider certification or complete commerce acceptance.
 
+The application shell now has seven primary destinations. This is an incremental frontend integration, not whole-ecosystem completion. The OQ catalog remains 24 workstreams in progress / 0 Verified Built; authenticated production deployment remains unverified.
 
 # Latest cross-layer checkpoint — 28 December 2026
 
@@ -9,7 +10,7 @@ PR #599 is merged with OQ-05 OHLCV batch integrity and non-fabricating gap diagn
 
 # ODEI Quant — Whole-Frontend Completion Register
 
-**Baseline:** `main` at `b93fb7f7dcb9b90839a5f313a46fc8fa9537cd46` (21 December 2026)  
+**Baseline:** `main` at `9c8e89a022c2e226044a124292001ca2994b5b8a` (29 December 2026)  
 **Scope:** the complete Vite/React/TypeScript frontend, including every OQ-01–OQ-24 screen and the MAC/MAD control-plane surfaces.  
 **Purpose:** an evidence-based work register. This document does not mark a feature complete merely because a screen, route, button, mock, or API contract exists.
 
@@ -17,14 +18,14 @@ PR #599 is merged with OQ-05 OHLCV batch integrity and non-fabricating gap diagn
 
 | Surface | Verified repository evidence | State |
 |---|---|---|
-| Application shell | Vite, React and TypeScript app; five primary destinations | Implemented |
+| Application shell | Vite, React and TypeScript app; seven primary destinations | Implemented |
 | Responsive navigation | Sidebar rail/drawer, mobile bottom navigation, persisted collapse preference | Implemented; browser/device QA still required |
 | Routing | Validated hash routes, direct module links, history and role-aware redirects | Implemented |
 | Module registry | All 24 OQ entries, filtering/status views and module drill-down | Implemented as frontend surface |
 | Module screens | OQ-01 through OQ-24 share evidence and workbench presentation; authenticated detail screens show server-persisted status, owner, runtime health and acceptance evidence references, linking only safe HTTPS references (PRs #185, #188) | Screens implemented; module acceptance remains separate; evidence provenance and the contents of external references still require independent verification |
 | Workbenches | Deterministic read-only request interface, validation, abort-on-unmount and stale-result protection; UI explicitly states that no provider is called (PR #186); all 24 UI default payloads are now executed against their matching server calculation engines in integration tests (PR #195) | Frontend forms and server calculation contracts are verified together; external provider capability remains separate and must be evidenced per module |
 | MAD | Delivery overview, evidence-backed totals, five-state overall module distribution and health surface | UI implemented; status distribution uses authenticated registry data when connected and is explicitly labelled local baseline otherwise (PR #191); authoritative totals require authenticated API |
-| MAC | Approval queue, configuration inventory and demo-data controls | Approval submission/decision/cancellation, synthetic dataset enable/disable/show/hide/remove, MAC variable metadata approval and Vercel sync-approval requests are connected to audited server operations (merged PR #173); Vercel execution and fixture seeding/reset remain outstanding |
+| MAC | Approval queue, configuration inventory and demo-data controls | Approval submission/decision/cancellation, synthetic dataset enable/disable/show/hide/remove, MAC variable metadata approval and Vercel sync-approval requests are connected to audited server operations (merged PR #173); Vercel execution and fixture seeding/reset remain outstanding |\n| Developer Platform | Permission-gated API-key inventory, issue, rotate and revoke controls; one-time secret display, tenant/workspace-scoped APIs (merged PR #606) | Frontend lifecycle connected to existing audited endpoints; server scope allowlists, external SDK/docs, usage analytics and live client acceptance remain separate work |\n| WooCommerce | Workspace-scoped store inventory, registration using opaque secret-manager references, active/suspended controls (merged PR #606) | Store-registry frontend integrated; product/order sync, webhook dispatch/retry, reconciliation, and provider certification remain outstanding |
 | OIDC | Server-managed authorization-code start/callback, opaque HttpOnly session and CSRF cookie contract, session restoration and logout UI | Frontend/session contract integrated (merged PR #175); deployment remains gated on PostgreSQL session storage, trusted origins, OIDC adapter, KMS and client-secret providers plus live issuer acceptance |
 | Role/workspace UI | Authenticated navigation and role summary consume `/v1/admin/permissions`; MAC actions are independently gated by server grants, and page access checks require the relevant queue/inventory prerequisites. Local role preview is available only before authentication. Workspace discovery/selection uses session-bound PostgreSQL memberships | Global MAC permission snapshot and per-action gates integrated (merged PRs #171, #180, #181); selected workspace membership role now drives module/dashboard access and workbench capability (merged PR #183). Deployed forbidden-route acceptance and deeper tenant-scoped MAC grant resolution remain outstanding |
 | Demo-data preview | Local bundle is explicitly labelled preview-only when no server snapshot exists; authenticated inventory and governed lifecycle controls are used when available | Implemented safeguard |
