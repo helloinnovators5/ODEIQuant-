@@ -508,13 +508,16 @@ export function createPostgresNoticeBoardStore(pool) {
       );
     },
 
-    async getFeed({ tenantId, workspaceId, userId, roles = [], now = new Date(), limit = 100 } = {}) {
+    async getFeed({ tenantId, workspaceId, userId, roles = [], now = new Date(), limit = 100, search = "" } = {}) {
       const tenant = requiredScope(tenantId, "tenantId");
       const workspace = requiredScope(workspaceId, "workspaceId");
       const user = requiredUuid(userId, "userId");
       const viewerRoles = validatedViewerRoles(roles);
       if (!Number.isSafeInteger(limit) || limit < 1 || limit > 200)
         throw new RangeError("limit must be 1 to 200.");
+      if (typeof search !== "string" || search.length > 120 || search.trim() !== search) {
+        throw new TypeError("search must be a trimmed string of at most 120 characters.");
+      }
       const instant = new Date(now);
       if (!Number.isFinite(instant.getTime())) throw new TypeError("now must be a valid date.");
       try {
@@ -527,9 +530,16 @@ export function createPostgresNoticeBoardStore(pool) {
               AND status IN ('scheduled', 'published')
               AND (publish_at IS NULL OR publish_at <= $3)
               AND (expires_at IS NULL OR expires_at > $3)
+              AND (
+                $4 = ''
+                OR POSITION(LOWER($4) IN LOWER(title)) > 0
+                OR POSITION(LOWER($4) IN LOWER(body)) > 0
+                OR POSITION(LOWER($4) IN LOWER(COALESCE(summary, ''))) > 0
+                OR POSITION(LOWER($4) IN LOWER(category)) > 0
+              )
             ORDER BY pinned DESC, COALESCE(publish_at, created_at) DESC, id DESC
-            LIMIT $4`,
-          [tenant, workspace, instant, limit],
+            LIMIT $5`,
+          [tenant, workspace, instant, search, limit],
         );
         const viewer = { tenantId: tenant, workspaceId: workspace, userId: user, roles: viewerRoles };
         return Object.freeze(
