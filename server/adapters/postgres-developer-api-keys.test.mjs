@@ -116,6 +116,24 @@ function fakePool({ activeAdmin = true, failAudit = false, quotaRowOverride = nu
           row = [...records.values()].find((record) => record.prefix === values[0]);
           return { rows: row ? [row] : [] };
         }
+        if (sql.includes("JOIN control_plane.developer_api_quota_usage")) {
+          const rows = [...quotaUsage.values()]
+            .map((usage) => ({ usage, key: records.get(usage.key_id) }))
+            .filter(
+              ({ key }) =>
+                key?.tenant_id === values[0] && key?.workspace_id === values[1],
+            )
+            .slice(0, values[2])
+            .map(({ usage }) => ({
+              key_id: usage.key_id,
+              used: usage.used,
+              quota_limit: usage.quota_limit,
+              window_start_ms: usage.window_start_ms,
+              window_duration_ms: usage.window_duration_ms,
+              last_request_allowed: usage.last_request_allowed,
+            }));
+          return { rows };
+        }
         if (sql.includes("WHERE tenant_id = $1 AND workspace_id = $2")) {
           const rows = [...records.values()]
             .filter((record) => record.tenant_id === values[0] && record.workspace_id === values[1])
@@ -223,6 +241,45 @@ describe("PostgreSQL Developer Platform API-key repository", () => {
     });
     expect(listed[0]).not.toHaveProperty("tokenHash");
     expect(listed[0]).not.toHaveProperty("secret");
+  });
+
+  it("lists current quota usage for workspace keys without exposing key digests", async () => {
+    const mock = fakePool();
+    const repository = createPostgresDeveloperApiKeyRepository(mock.pool);
+    const service = createDeveloperApiKeyService({
+      repository,
+      allowedScopes,
+      clock: () => now,
+      resolveQuota: async () => ({ limit: 25, windowDurationMs: 60_000 }),
+    });
+    const issued = await service.issue({
+      environment: "sandbox",
+      tenantId: "tenant-a",
+      workspaceId: "workspace-a",
+      scopes: ["notices:read"],
+      actorId: adminId,
+    });
+    await service.authorizeAndConsume({
+      token: issued.secret,
+      requiredScope: "notices:read",
+      tenantId: "tenant-a",
+      workspaceId: "workspace-a",
+      environment: "sandbox",
+    });
+    const listed = await service.list({ tenantId: "tenant-a", workspaceId: "workspace-a" });
+    expect(listed[0].quotaUsage).toMatchObject({
+      keyId: issued.key.id,
+      used: 1,
+      limit: 25,
+      remaining: 24,
+      windowStartMs: Math.floor(now.getTime() / 60_000) * 60_000,
+      resetAtMs: Math.floor(now.getTime() / 60_000) * 60_000 + 60_000,
+      lastRequestAllowed: true,
+    });
+    expect(listed[0]).not.toHaveProperty("tokenHash");
+    expect(mock.calls.some((call) => call.sql.includes("JOIN control_plane.developer_api_quota_usage"))).toBe(
+      true,
+    );
   });
 
   it("revokes keys immediately and records the lifecycle audit event", async () => {
