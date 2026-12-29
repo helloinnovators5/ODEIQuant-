@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { executePaperWorkflow } from "./execution-workflow.mjs";
-import { createVirtualPortfolio } from "./paper-trading.mjs";
+import { applyFill as applyPaperFill, createVirtualPortfolio } from "./paper-trading.mjs";
+
+const portfolioId = "00000000-0000-4000-8000-000000000398";
 
 const base = {
   tenantId: "00000000-0000-4000-8000-000000000301",
@@ -50,6 +52,42 @@ function createIdempotencyStore() {
       }
       records.set(key, intent);
       return { status: "created" };
+    }),
+  };
+}
+
+
+function createDurablePaperPortfolioStore(initialPortfolio = base.portfolio) {
+  const record = { version: 1, portfolio: initialPortfolio };
+  const fills = new Map();
+  return {
+    record,
+    fills,
+    get: vi.fn(async () => ({
+      version: record.version,
+      portfolio: record.portfolio,
+    })),
+    applyFill: vi.fn(async ({ fillId, expectedVersion, fill }) => {
+      const fingerprint = JSON.stringify(fill);
+      const prior = fills.get(fillId);
+      if (prior !== undefined) {
+        return {
+          status: prior === fingerprint ? "replay" : "conflict",
+          version: record.version,
+          portfolio: record.portfolio,
+        };
+      }
+      if (expectedVersion !== record.version) {
+        return { status: "version_conflict", version: record.version, portfolio: record.portfolio };
+      }
+      const next = applyPaperFill({ portfolio: record.portfolio, fill });
+      if (next.rejected) {
+        return { status: "rejected", rejection: next.rejected, version: record.version, portfolio: record.portfolio };
+      }
+      record.portfolio = next;
+      record.version += 1;
+      fills.set(fillId, fingerprint);
+      return { status: "applied", version: record.version, portfolio: record.portfolio };
     }),
   };
 }
@@ -176,6 +214,68 @@ describe("OQ-11/OQ-14/OQ-15/OQ-16 cross-module paper execution workflow", () => 
         orderStore,
       }),
     ).rejects.toThrow(/Durable simulation order transition conflicted/);
+  });
+
+
+  it("uses the durable paper portfolio for fills and returns an idempotent replay", async () => {
+    const idempotencyStore = createIdempotencyStore();
+    const orderStore = createOrderStore();
+    const paperPortfolioStore = createDurablePaperPortfolioStore();
+    const input = {
+      ...base,
+      portfolio: undefined,
+      portfolioId,
+      paperPortfolioStore,
+      idempotencyStore,
+      orderStore,
+    };
+    const first = await executePaperWorkflow(input);
+    expect(first.outcome).toBe("paper_filled");
+    expect(first.portfolio).toMatchObject({
+      cashMinor: 89_995,
+      fillCount: 1,
+      positions: [{ instrument: "AAPL", quantity: 10 }],
+    });
+    expect(paperPortfolioStore.applyFill).toHaveBeenCalledOnce();
+
+    const replay = await executePaperWorkflow(input);
+    expect(replay.outcome).toBe("idempotent_replay");
+    expect(replay.order).toMatchObject({ status: "filled", version: 5 });
+    expect(replay.portfolio).toMatchObject({ fillCount: 1, cashMinor: 89_995 });
+    expect(paperPortfolioStore.applyFill).toHaveBeenCalledTimes(2);
+    expect(paperPortfolioStore.record).toMatchObject({ version: 2 });
+  });
+
+  it("recovers a crash after durable portfolio fill but before the OMS fill event", async () => {
+    const idempotencyStore = createIdempotencyStore();
+    const orderStore = createOrderStore();
+    const paperPortfolioStore = createDurablePaperPortfolioStore();
+    orderStore.recordFill.mockImplementationOnce(async ({ orderId }) => ({
+      status: "version_conflict",
+      order: structuredClone(orderStore.records.get(orderId)),
+    }));
+    const input = {
+      ...base,
+      portfolio: undefined,
+      portfolioId,
+      paperPortfolioStore,
+      idempotencyStore,
+      orderStore,
+    };
+
+    const interrupted = await executePaperWorkflow(input);
+    expect(interrupted.outcome).toBe("recovery_required");
+    expect(interrupted.recoveryReason).toBe("durable_fill_recording_failed");
+    expect(paperPortfolioStore.record).toMatchObject({ version: 2, portfolio: { fillCount: 1 } });
+    expect(orderStore.records.get(base.orderId)).toMatchObject({ status: "submitted", version: 4 });
+
+    const recovered = await executePaperWorkflow(input);
+    expect(recovered.outcome).toBe("idempotent_replay");
+    expect(recovered.order).toMatchObject({ status: "filled", version: 5 });
+    expect(recovered.portfolio).toMatchObject({ fillCount: 1, cashMinor: 89_995 });
+    expect(paperPortfolioStore.record.version).toBe(2);
+    expect(paperPortfolioStore.applyFill).toHaveBeenCalledTimes(2);
+    expect(orderStore.recordFill).toHaveBeenCalledTimes(2);
   });
 
   it("runs risk, intent, order lifecycle and virtual fill as one simulation path", async () => {
