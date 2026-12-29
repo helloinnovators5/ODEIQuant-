@@ -1,17 +1,18 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createPostgresDemoDataRegistry } from "./postgres-demo-data.mjs";
 
 const datasetId = "00000000-0000-4000-8000-000000000071";
 
 describe("PostgreSQL synthetic demo-data adapter", () => {
   it("returns only active synthetic datasets and derives enablement and visibility", async () => {
-    const registry = createPostgresDemoDataRegistry({
-      query: async () => ({
+    const pool = {
+      query: vi.fn(async () => ({
         rows: [
           {
             id: datasetId,
             scope_id: "integration-test",
             synthetic: true,
+            provider_key: "test-fixtures",
             state: "hidden",
             created_at: new Date("2026-12-04T00:00:00.000Z"),
           },
@@ -19,12 +20,14 @@ describe("PostgreSQL synthetic demo-data adapter", () => {
             id: "00000000-0000-4000-8000-000000000072",
             scope_id: "backtest-fixtures",
             synthetic: true,
+            provider_key: "unconfigured",
             state: "disabled",
             created_at: new Date("2026-12-03T00:00:00.000Z"),
           },
         ],
-      }),
-    });
+      })),
+    };
+    const registry = createPostgresDemoDataRegistry(pool);
 
     await expect(registry.getSnapshot()).resolves.toEqual({
       enabled: true,
@@ -34,6 +37,8 @@ describe("PostgreSQL synthetic demo-data adapter", () => {
           id: datasetId,
           scopeId: "integration-test",
           synthetic: true,
+          providerKey: "test-fixtures",
+          supportedActions: [],
           state: "hidden",
           createdAt: "2026-12-04T00:00:00.000Z",
         },
@@ -41,11 +46,14 @@ describe("PostgreSQL synthetic demo-data adapter", () => {
           id: "00000000-0000-4000-8000-000000000072",
           scopeId: "backtest-fixtures",
           synthetic: true,
+          providerKey: "unconfigured",
+          supportedActions: [],
           state: "disabled",
           createdAt: "2026-12-03T00:00:00.000Z",
         },
       ],
     });
+    expect(pool.query.mock.calls[0][0]).toContain("provider_key");
   });
 
   it("reports demo data OFF and hidden when no active datasets exist", async () => {
@@ -120,7 +128,15 @@ describe("PostgreSQL synthetic demo-data adapter", () => {
 });
 
 function operationPool({
-  datasetRows = [{ id: datasetId, scope_id: "integration-test", synthetic: true, state: "ready" }],
+  datasetRows = [
+    {
+      id: datasetId,
+      scope_id: "integration-test",
+      synthetic: true,
+      state: "ready",
+      provider_key: "unconfigured",
+    },
+  ],
   replayRows = [],
 } = {}) {
   const calls = [];
@@ -193,6 +209,108 @@ describe("PostgreSQL synthetic demo-data lifecycle operations", () => {
     expect(mock.wasReleased()).toBe(true);
   });
 
+  it("runs seed and reset providers without changing dataset enablement or visibility", async () => {
+    const mock = operationPool({
+      datasetRows: [
+        {
+          id: datasetId,
+          scope_id: "integration-test",
+          synthetic: true,
+          state: "disabled",
+          provider_key: "test-fixtures",
+        },
+      ],
+    });
+    const seed = vi.fn(async () => {});
+    const reset = vi.fn(async () => {});
+    const registry = createPostgresDemoDataRegistry(mock.pool, {
+      fixtureProviders: { "test-fixtures": { seed, reset } },
+    });
+    await registry.requestOperation({ ...operationInput, action: "seed" });
+    expect(seed).toHaveBeenCalledWith(
+      expect.any(Object),
+      expect.objectContaining({ datasetId, scopeId: "integration-test", action: "seed" }),
+    );
+    expect(mock.calls.find((call) => call.sql.includes("UPDATE demo_data.datasets")).values).toEqual([
+      datasetId,
+      "disabled",
+      false,
+    ]);
+
+    const resetMock = operationPool({
+      datasetRows: [
+        {
+          id: datasetId,
+          scope_id: "integration-test",
+          synthetic: true,
+          state: "hidden",
+          provider_key: "test-fixtures",
+        },
+      ],
+    });
+    const resetRegistry = createPostgresDemoDataRegistry(resetMock.pool, {
+      fixtureProviders: { "test-fixtures": { reset } },
+    });
+    await resetRegistry.requestOperation({ ...operationInput, action: "reset" });
+    expect(reset).toHaveBeenCalledWith(
+      expect.any(Object),
+      expect.objectContaining({ datasetId, scopeId: "integration-test", action: "reset" }),
+    );
+    expect(resetMock.calls.find((call) => call.sql.includes("UPDATE demo_data.datasets")).values).toEqual([
+      datasetId,
+      "hidden",
+      false,
+    ]);
+  });
+
+  it("rolls back metadata when a trusted fixture provider fails", async () => {
+    const mock = operationPool({
+      datasetRows: [
+        {
+          id: datasetId,
+          scope_id: "integration-test",
+          synthetic: true,
+          state: "ready",
+          provider_key: "test-fixtures",
+        },
+      ],
+    });
+    const reset = vi.fn(async () => {
+      throw new Error("private fixture failure");
+    });
+    const registry = createPostgresDemoDataRegistry(mock.pool, {
+      fixtureProviders: { "test-fixtures": { reset } },
+    });
+    await expect(registry.requestOperation({ ...operationInput, action: "reset" })).rejects.toMatchObject({
+      status: 503,
+      code: "FIXTURE_OPERATION_FAILED",
+    });
+    expect(mock.calls.some((call) => call.sql.includes("UPDATE demo_data.datasets"))).toBe(false);
+    expect(mock.calls.at(-1).sql).toBe("ROLLBACK");
+  });
+
+  it("rejects malformed or accessor-backed fixture provider registries", () => {
+    expect(() =>
+      createPostgresDemoDataRegistry(
+        { query: vi.fn() },
+        { fixtureProviders: { "Bad Key": { remove: vi.fn() } } },
+      ),
+    ).toThrow(/fixtureProviders/);
+    let getterCalled = false;
+    const unsafe = {};
+    Object.defineProperty(unsafe, "remove", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return vi.fn();
+      },
+    });
+    expect(() =>
+      createPostgresDemoDataRegistry({ query: vi.fn() }, { fixtureProviders: { "test-fixtures": unsafe } }),
+    ).toThrow(/own data properties/);
+    expect(getterCalled).toBe(false);
+  });
+
   it("replays the same operation without applying or auditing it twice", async () => {
     const mock = operationPool({
       replayRows: [
@@ -218,7 +336,7 @@ describe("PostgreSQL synthetic demo-data lifecycle operations", () => {
     expect(mock.calls.at(-1).sql).toBe("COMMIT");
   });
 
-  it("requires exact removal confirmation and soft-removes only the selected dataset", async () => {
+  it("requires exact removal confirmation and a cleanup provider before removing a dataset", async () => {
     const mock = operationPool();
     const registry = createPostgresDemoDataRegistry(mock.pool);
     await expect(
@@ -230,12 +348,40 @@ describe("PostgreSQL synthetic demo-data lifecycle operations", () => {
     ).rejects.toMatchObject({ status: 400, code: "CONFIRMATION_REQUIRED" });
     expect(mock.calls).toHaveLength(0);
 
-    await registry.requestOperation({
+    await expect(
+      registry.requestOperation({
+        ...operationInput,
+        action: "remove",
+        confirmation: `REMOVE ${datasetId}`,
+      }),
+    ).rejects.toMatchObject({ status: 409, code: "FIXTURE_PROVIDER_UNAVAILABLE" });
+    expect(mock.calls.some((call) => call.sql.includes("UPDATE demo_data.datasets"))).toBe(false);
+
+    const configured = operationPool({
+      datasetRows: [
+        {
+          id: datasetId,
+          scope_id: "integration-test",
+          synthetic: true,
+          state: "ready",
+          provider_key: "test-fixtures",
+        },
+      ],
+    });
+    const remove = vi.fn(async () => {});
+    const configuredRegistry = createPostgresDemoDataRegistry(configured.pool, {
+      fixtureProviders: { "test-fixtures": { remove } },
+    });
+    await configuredRegistry.requestOperation({
       ...operationInput,
       action: "remove",
       confirmation: `REMOVE ${datasetId}`,
     });
-    const update = mock.calls.find((call) => call.sql.includes("UPDATE demo_data.datasets"));
+    expect(remove).toHaveBeenCalledWith(
+      expect.any(Object),
+      expect.objectContaining({ datasetId, scopeId: "integration-test", action: "remove" }),
+    );
+    const update = configured.calls.find((call) => call.sql.includes("UPDATE demo_data.datasets"));
     expect(update.values).toEqual([datasetId, "removing", true]);
   });
 
@@ -255,8 +401,8 @@ describe("PostgreSQL synthetic demo-data lifecycle operations", () => {
         ...operationInput,
         action: "seed",
       }),
-    ).rejects.toMatchObject({ status: 400, code: "BAD_REQUEST" });
-    expect(fixture.calls).toHaveLength(0);
+    ).rejects.toMatchObject({ status: 409, code: "FIXTURE_PROVIDER_UNAVAILABLE" });
+    expect(fixture.calls.some((call) => call.sql.includes("UPDATE demo_data.datasets"))).toBe(false);
 
     const conflict = operationPool({
       replayRows: [
