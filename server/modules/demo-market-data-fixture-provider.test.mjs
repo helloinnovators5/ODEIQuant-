@@ -11,13 +11,17 @@ const context = Object.freeze({
   changeReason: "Provision deterministic quant research fixtures.",
 });
 
-function clientWithCount(count = 2_193) {
+function clientWithCount(finalCount = 2_193, existingCount = 0) {
   const calls = [];
+  let countQueries = 0;
   return {
     calls,
     query: vi.fn(async (sql, values) => {
       calls.push({ sql, values });
-      if (sql.includes("SELECT count(*)")) return { rows: [{ count }] };
+      if (sql.includes("SELECT count(*)")) {
+        countQueries += 1;
+        return { rows: [{ count: countQueries === 1 && calls.length === 1 ? existingCount : finalCount }] };
+      }
       return { rows: [] };
     }),
   };
@@ -38,7 +42,7 @@ describe("deterministic quant market-data fixture provider", () => {
   });
 
   it("refuses to seed over existing rows and directs operators to reset", async () => {
-    const client = clientWithCount(1);
+    const client = clientWithCount(2_193, 1);
     await expect(createQuantMarketDataFixtureProvider().seed(client, context)).rejects.toThrow(
       /already exist; use reset/,
     );
