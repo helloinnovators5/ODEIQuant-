@@ -25,7 +25,8 @@
     "worker:account-reservation-expiry": "node scripts/account-reservation-expiry-worker.mjs",
     "test:mongodb-replica-set": "node --test server/adapters/mongodb-account-reservations.integration.mjs",
     "worker:settlement-ledger-reconciliation": "node scripts/settlement-ledger-reconciliation-worker.mjs",
-    "worker:vercel-environment-sync": "node scripts/vercel-environment-sync-worker.mjs"
+    "worker:vercel-environment-sync": "node scripts/vercel-environment-sync-worker.mjs",
+    "worker:webhook-inbox": "node scripts/webhook-inbox-worker.mjs"
   },
   "dependencies": {
     "jose": "^6.3.1",
