@@ -27,3 +27,5 @@ The order aggregate and portfolio projection are separate MongoDB transactions, 
 ## Acceptance boundary
 
 The paper execution workflow now wires the durable portfolio store to OQ-15 fill history and performs deterministic replay recovery. The two aggregates are still committed in separate transactions; cross-collection atomicity is not claimed. Real MongoDB replica-set crash injection, multi-order concurrent recovery, and account-reservation/ledger/settlement reconciliation remain required for full OQ-14/OQ-15 acceptance. Broker/exchange execution remains separate and no live execution is enabled.
+
+A MongoDB replica-set integration test now exercises the full paper execution path against real MongoDB collections: it injects a failure after the durable order fill and before the portfolio projection, verifies the workflow returns `recovery_required`, retries the same idempotent request, and asserts that the fill is applied exactly once. The test is gated by `MONGODB_REPLICA_SET_TEST_URI`; a passing workflow is not evidence that the test executed unless the job logs confirm the variable was configured and the test was not skipped.
