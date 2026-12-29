@@ -157,6 +157,40 @@ function mapRow(row) {
   });
 }
 
+function mapQuotaUsageRow(row) {
+  const keyId = requireUuid(row.key_id, "quota usage key ID");
+  const used = Number(row.used);
+  const limit = Number(row.quota_limit);
+  const windowStartMs = Number(row.window_start_ms);
+  const windowDurationMs = Number(row.window_duration_ms);
+  if (
+    !Number.isSafeInteger(used) ||
+    used < 0 ||
+    used > 1_000_000_000 ||
+    !Number.isSafeInteger(limit) ||
+    limit < 1 ||
+    limit > 1_000_000_000 ||
+    !Number.isSafeInteger(windowStartMs) ||
+    windowStartMs < 0 ||
+    !Number.isSafeInteger(windowDurationMs) ||
+    windowDurationMs < 1_000 ||
+    windowDurationMs > 86_400_000 ||
+    !Number.isSafeInteger(windowStartMs + windowDurationMs) ||
+    windowStartMs + windowDurationMs > 8_640_000_000_000_000 ||
+    typeof row.last_request_allowed !== "boolean"
+  ) {
+    throw new Error("Developer API quota usage row is invalid.");
+  }
+  return Object.freeze({
+    keyId,
+    used,
+    limit,
+    windowStartMs,
+    windowDurationMs,
+    lastRequestAllowed: row.last_request_allowed,
+  });
+}
+
 async function rollbackQuietly(client, open) {
   if (!open || !client) return;
   try {
@@ -307,6 +341,50 @@ export function createPostgresDeveloperApiKeyRepository(pool) {
         return Object.freeze(result.rows.map(mapRow));
       } catch {
         throw new Error("Workspace API-key listing failed.");
+      }
+    },
+
+    async listQuotaUsageForWorkspace(input = {}) {
+      const { tenantId, workspaceId, limit = 50 } = readOwnDataRecord(
+        input,
+        "Developer API quota usage listing options",
+        new Set(["tenantId", "workspaceId", "limit"]),
+      );
+      if (
+        typeof tenantId !== "string" ||
+        tenantId.trim().length < 1 ||
+        tenantId.length > 128 ||
+        typeof workspaceId !== "string" ||
+        workspaceId.trim().length < 1 ||
+        workspaceId.length > 128 ||
+        !Number.isSafeInteger(limit) ||
+        limit < 1 ||
+        limit > 100
+      ) {
+        throw new TypeError("Workspace API quota usage scope is invalid.");
+      }
+      try {
+        const result = await pool.query(
+          `SELECT api_key.id::text AS key_id,
+                  quota_usage.used,
+                  quota_usage.quota_limit,
+                  quota_usage.window_start_ms,
+                  quota_usage.window_duration_ms,
+                  quota_usage.last_request_allowed
+             FROM control_plane.developer_api_keys AS api_key
+             JOIN control_plane.developer_api_quota_usage AS quota_usage
+               ON quota_usage.key_id = api_key.id
+            WHERE api_key.tenant_id = $1 AND api_key.workspace_id = $2
+            ORDER BY api_key.created_at DESC, api_key.id DESC
+            LIMIT $3`,
+          [tenantId.trim(), workspaceId.trim(), limit],
+        );
+        if (!Array.isArray(result.rows) || result.rows.length > limit) {
+          throw new Error("Developer API quota usage query returned an invalid row set.");
+        }
+        return Object.freeze(result.rows.map(mapQuotaUsageRow));
+      } catch {
+        throw new Error("Workspace API quota usage listing failed.");
       }
     },
 
