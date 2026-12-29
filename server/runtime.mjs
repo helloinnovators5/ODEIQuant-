@@ -636,6 +636,7 @@ export function createServerRuntime({
             emergencyStopStore: mongo.emergencyStop,
             orderStore: mongo.simulatedOrders,
             accountReservations: mongo.accountReservations,
+            paperPortfolioStore: mongo.paperPortfolios,
           });
         }
       : null,

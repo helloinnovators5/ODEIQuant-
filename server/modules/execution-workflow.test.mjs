@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { executePaperWorkflow } from "./execution-workflow.mjs";
-import { createVirtualPortfolio } from "./paper-trading.mjs";
+import { applyFill as applyPaperFill, createVirtualPortfolio } from "./paper-trading.mjs";
 
 const base = {
   tenantId: "00000000-0000-4000-8000-000000000301",
@@ -112,6 +112,59 @@ function createOrderStore() {
     }),
   };
 }
+
+function createPaperPortfolioStore({ failFirstApply = false } = {}) {
+  let snapshot = null;
+  const fills = new Map();
+  return {
+    fills,
+    get: vi.fn(async () => (snapshot ? structuredClone(snapshot) : null)),
+    create: vi.fn(async ({ tenantId, workspaceId, portfolioId, startingCashMinor }) => {
+      if (snapshot) return { status: "replay" };
+      snapshot = {
+        tenantId,
+        workspaceId,
+        portfolioId,
+        version: 1,
+        portfolio: createVirtualPortfolio({ portfolioId, startingCashMinor }),
+      };
+      return { status: "created" };
+    }),
+    applyFill: vi.fn(async ({ fillId, expectedVersion, fill }) => {
+      if (failFirstApply) {
+        failFirstApply = false;
+        throw new Error("simulated portfolio persistence interruption");
+      }
+      const fingerprint = JSON.stringify(fill);
+      if (fills.has(fillId)) {
+        return {
+          status: fills.get(fillId) === fingerprint ? "replay" : "conflict",
+          version: snapshot.version,
+          portfolio: structuredClone(snapshot.portfolio),
+        };
+      }
+      if (!snapshot || snapshot.version !== expectedVersion) {
+        return { status: "version_conflict" };
+      }
+      const next = applyPaperFill({ portfolio: snapshot.portfolio, fill });
+      if (next.rejected) {
+        return { status: "rejected", rejection: next.rejected };
+      }
+      snapshot = { ...snapshot, version: snapshot.version + 1, portfolio: next };
+      fills.set(fillId, fingerprint);
+      return {
+        status: "applied",
+        version: snapshot.version,
+        portfolio: structuredClone(snapshot.portfolio),
+      };
+    }),
+  };
+}
+
+const durablePortfolio = createVirtualPortfolio({
+  portfolioId: "00000000-0000-4000-8000-000000000398",
+  startingCashMinor: 100_000,
+});
 
 describe("OQ-11/OQ-14/OQ-15/OQ-16 cross-module paper execution workflow", () => {
   it("persists every paper order transition and returns the durable order on replay", async () => {
@@ -524,5 +577,57 @@ describe("OQ-11/OQ-14/OQ-15/OQ-16 cross-module paper execution workflow", () => 
     expect(result.order).toMatchObject({ status: "submitted", version: 4 });
     expect(orderStore.recordFill).toHaveBeenCalledOnce();
     expect(orderStore.records.get(base.orderId)).toMatchObject({ status: "submitted", version: 4 });
+  });
+
+  it("persists the paper portfolio projection and reconciles it on idempotent replay", async () => {
+    const idempotencyStore = createIdempotencyStore();
+    const orderStore = createOrderStore();
+    const paperPortfolioStore = createPaperPortfolioStore();
+    const durableBase = { ...base, portfolio: durablePortfolio };
+    const first = await executePaperWorkflow({
+      ...durableBase,
+      idempotencyStore,
+      orderStore,
+      paperPortfolioStore,
+    });
+    expect(first.outcome).toBe("paper_filled");
+    expect(first.portfolio.fillCount).toBe(1);
+    expect(paperPortfolioStore.create).toHaveBeenCalledOnce();
+    expect(paperPortfolioStore.applyFill).toHaveBeenCalledOnce();
+
+    const replay = await executePaperWorkflow({
+      ...durableBase,
+      idempotencyStore,
+      orderStore,
+      paperPortfolioStore,
+    });
+    expect(replay.outcome).toBe("paper_reconciled");
+    expect(replay.portfolio.fillCount).toBe(1);
+    expect(paperPortfolioStore.applyFill).toHaveBeenCalledTimes(2);
+  });
+
+  it("reports recovery-required after a durable order fill if portfolio projection fails, then reconciles on replay", async () => {
+    const idempotencyStore = createIdempotencyStore();
+    const orderStore = createOrderStore();
+    const paperPortfolioStore = createPaperPortfolioStore({ failFirstApply: true });
+    const durableBase = { ...base, portfolio: durablePortfolio };
+    const first = await executePaperWorkflow({
+      ...durableBase,
+      idempotencyStore,
+      orderStore,
+      paperPortfolioStore,
+    });
+    expect(first.outcome).toBe("recovery_required");
+    expect(first.recoveryReason).toBe("durable_paper_portfolio_reconciliation_failed");
+    expect(orderStore.records.get(base.orderId)).toMatchObject({ status: "filled" });
+
+    const replay = await executePaperWorkflow({
+      ...durableBase,
+      idempotencyStore,
+      orderStore,
+      paperPortfolioStore,
+    });
+    expect(replay.outcome).toBe("paper_reconciled");
+    expect(replay.portfolio.fillCount).toBe(1);
   });
 });
