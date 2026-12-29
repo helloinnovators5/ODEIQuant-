@@ -76,7 +76,8 @@ describe("OQ-22 durable webhook inbox worker", () => {
 
     await expect(
       worker.processOnce({ workerId: "worker-a", leaseId: "lease-a" }),
-    ).resolves.toEqual({ status: "delivered" });
+    ).resolves.toEqual({ status: "lease_lost" });
+    expect(inbox.acknowledge).not.toHaveBeenCalled();
     expect(dispatch).toHaveBeenCalledOnce();
   });
 
