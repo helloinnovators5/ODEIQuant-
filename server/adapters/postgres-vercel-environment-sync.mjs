@@ -414,6 +414,7 @@ export function createPostgresVercelEnvironmentSyncStore(pool, { leaseMs = 120_0
                   lease_expires_at = NULL, completed_at = to_timestamp($4 / 1000.0),
                   error_code = NULL, reconciliation_required = false, updated_at = clock_timestamp()
             WHERE request_id = $1 AND execution_id = $2 AND state = 'running'
+              AND lease_expires_at > to_timestamp($4 / 1000.0)
             RETURNING request_id`,
           [id, execution, JSON.stringify(applied), completedAtMs],
         );

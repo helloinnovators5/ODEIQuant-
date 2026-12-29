@@ -361,7 +361,35 @@ describe("PostgreSQL Vercel environment sync store", () => {
     });
     expect(fake.calls.some((call) => call.sql.includes("state = 'completed'"))).toBe(true);
     expect(fake.calls.some((call) => call.sql.includes("SET state = 'completed'"))).toBe(true);
+    const completionUpdate = fake.calls.find((call) => call.sql.includes("SET state = 'completed'"));
+    expect(completionUpdate.sql).toContain("lease_expires_at > to_timestamp($4 / 1000.0)");
     expect(fake.calls.at(-1).sql).toBe("COMMIT");
+  });
+
+  it("refuses completion after the execution lease has expired", async () => {
+    const fake = fakePool((sql) => {
+      if (sql.includes("SET state = 'completed'")) return { rows: [] };
+      return { rows: [] };
+    });
+    const store = createPostgresVercelEnvironmentSyncStore(fake.pool);
+    await expect(
+      store.completeSyncRequest({
+        requestId,
+        executionId,
+        completedAtMs: nowMs,
+        results: [
+          {
+            variableName: "MARKET_DATA_KEY",
+            vercelVariableId: "vercel-var-123",
+            classification: "secret",
+          },
+        ],
+      }),
+    ).rejects.toThrow("Vercel sync completion could not be persisted.");
+    const completion = fake.calls.find((call) => call.sql.includes("SET state = 'completed'"));
+    expect(completion.sql).toContain("lease_expires_at > to_timestamp($4 / 1000.0)");
+    expect(fake.calls.some((call) => call.sql.includes("UPDATE control_plane.change_requests"))).toBe(false);
+    expect(fake.calls.at(-1).sql).toBe("ROLLBACK");
   });
 
   it("persists partial mutation evidence and requires reconciliation after provider failure", async () => {
