@@ -102,7 +102,9 @@ describe("MongoDB durable webhook inbox", () => {
         return "must-not-run";
       },
     });
-    await expect(inbox.enqueue({ ...event, payload: accessorPayload })).rejects.toThrow(/own data properties/);
+    await expect(inbox.enqueue({ ...event, payload: accessorPayload })).rejects.toThrow(
+      /own data properties/,
+    );
     expect(getterCalled).toBe(false);
 
     let toJsonCalled = false;
