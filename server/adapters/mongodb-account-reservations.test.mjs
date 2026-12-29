@@ -589,5 +589,4 @@ describe("MongoDB account-wide OQ-15/OQ-18 entry reservations", () => {
     expect(getterCalled).toBe(false);
     expect(h.account.reservedCashMinor).toBe(20_100);
   });
-
 });
