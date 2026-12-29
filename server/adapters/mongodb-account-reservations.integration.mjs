@@ -5,6 +5,7 @@ import { MongoClient } from "mongodb";
 import { createMongoAccountReservationStore } from "./mongodb-account-reservations.mjs";
 import { createMongoSimulatedOrderStore } from "./mongodb-simulated-orders.mjs";
 import { createMongoWorkerLeaseStore } from "./mongodb-worker-leases.mjs";
+import { createMongoWebhookInbox } from "./mongodb-webhook-inbox.mjs";
 
 const uri = process.env.MONGODB_REPLICA_SET_TEST_URI;
 const databaseName = `odei_replica_test_${randomUUID().replaceAll("-", "").slice(0, 20)}`;
@@ -170,6 +171,44 @@ test("replica-set worker leases serialize owners, renew and reject stale fencing
   const takeover = await store.acquire({ leaseKey: expiryKey, ownerId: "worker-successor", nowMs: 21_001 });
   assert.equal(takeover.status, "acquired");
   assert.equal(takeover.lease.fence, expiring.lease.fence + 1);
+});
+
+test("replica-set webhook inbox renews active leases and rejects expired or stale owners", {
+  skip: !uri,
+}, async () => {
+  if (!client) {
+    client = new MongoClient(uri, {
+      serverSelectionTimeoutMS: 5_000,
+      connectTimeoutMS: 5_000,
+      maxPoolSize: 10,
+      retryWrites: true,
+    });
+    await client.connect();
+    database = client.db(databaseName);
+    await database.command({ ping: 1 });
+  }
+  const inbox = createMongoWebhookInbox({
+    collection: database.collection("webhook_inbox"),
+    leaseMs: 1_000,
+  });
+  await inbox.ensureIndexes();
+  const event = {
+    providerId: "integration-provider",
+    eventId: "lease-renewal-event",
+    payload: { sequence: 1 },
+  };
+  assert.deepEqual(await inbox.enqueue({ ...event, nowMs: 50_000 }), { status: "queued" });
+  const first = await inbox.claim({ workerId: "worker-a", leaseId: "lease-a", nowMs: 50_001 });
+  assert.equal(first.leaseOwner, "worker-a");
+  assert.equal((await inbox.renewLease({ ...event, workerId: "worker-a", leaseId: "lease-a", nowMs: 50_500 })).status, "renewed");
+  assert.equal((await inbox.renewLease({ ...event, workerId: "worker-b", leaseId: "lease-a", nowMs: 50_600 })).status, "lease_lost");
+  assert.equal((await inbox.renewLease({ ...event, workerId: "worker-a", leaseId: "lease-a", nowMs: 51_501 })).status, "lease_lost");
+
+  const successor = await inbox.claim({ workerId: "worker-b", leaseId: "lease-b", nowMs: 51_502 });
+  assert.equal(successor.leaseOwner, "worker-b");
+  assert.equal(successor.attempts, 2);
+  assert.equal((await inbox.renewLease({ ...event, workerId: "worker-a", leaseId: "lease-a", nowMs: 51_503 })).status, "lease_lost");
+  assert.equal((await inbox.acknowledge({ ...event, workerId: "worker-b", leaseId: "lease-b", nowMs: 51_504 })).status, "delivered");
 });
 
 test("replica-set simulated orders serialize concurrent fills and replay duplicate fill events", {
