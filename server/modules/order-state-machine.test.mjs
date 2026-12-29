@@ -102,4 +102,83 @@ describe("OQ-15 simulation-only order state machine", () => {
       }),
     ).rejects.toThrow(/simulation-only/);
   });
+
+  it("rejects accessor-backed and inherited order inputs without executing getters", async () => {
+    const getter = vi.fn(() => "buy");
+    const unsafe = { ...input };
+    Object.defineProperty(unsafe, "side", { enumerable: true, get: getter });
+    expect(() => createSimulatedOrder(unsafe)).toThrow(/own data properties/);
+    expect(getter).not.toHaveBeenCalled();
+
+    const inherited = Object.create({ side: "buy" });
+    Object.assign(inherited, {
+      orderId: input.orderId,
+      tenantId: input.tenantId,
+      workspaceId: input.workspaceId,
+      instrumentId: input.instrumentId,
+      orderType: input.orderType,
+      quantity: input.quantity,
+    });
+    expect(() => createSimulatedOrder(inherited)).toThrow(/plain data record/);
+  });
+
+  it("rejects symbols and unsupported fields on order and transition records", async () => {
+    const withSymbol = { ...input, [Symbol("unexpected")]: true };
+    expect(() => createSimulatedOrder(withSymbol)).toThrow(/own data properties/);
+    expect(() => createSimulatedOrder({ ...input, providerToken: "secret" })).toThrow(
+      /supported own data properties/,
+    );
+    const draft = createSimulatedOrder(input);
+    await expect(
+      transitionSimulatedOrder({ order: draft, nextStatus: "pending_risk", ignored: true }),
+    ).rejects.toThrow(/supported own data properties/);
+  });
+
+  it("rejects accessor-backed risk and simulator results without executing getters", async () => {
+    const draft = createSimulatedOrder(input);
+    const pending = await transitionSimulatedOrder({ order: draft, nextStatus: "pending_risk" });
+    const getter = vi.fn(() => true);
+    const riskDecision = {};
+    Object.defineProperty(riskDecision, "allowed", { enumerable: true, get: getter });
+    await expect(
+      transitionSimulatedOrder({
+        order: pending,
+        nextStatus: "risk_approved",
+        authorizeRisk: async () => riskDecision,
+      }),
+    ).rejects.toThrow(/own data properties/);
+    expect(getter).not.toHaveBeenCalled();
+
+    const submitted = await transitionSimulatedOrder({
+      order: await transitionSimulatedOrder({
+        order: pending,
+        nextStatus: "risk_approved",
+        authorizeRisk: async () => ({ allowed: true, policyVersion: "risk-v1" }),
+      }),
+      nextStatus: "submitted",
+      authorizeRisk: async () => ({ allowed: true, policyVersion: "risk-v1" }),
+    });
+    const outcomeGetter = vi.fn(() => true);
+    const outcome = {};
+    Object.defineProperty(outcome, "accepted", { enumerable: true, get: outcomeGetter });
+    await expect(
+      transitionSimulatedOrder({
+        order: submitted,
+        nextStatus: "filled",
+        simulateOutcome: async () => outcome,
+      }),
+    ).rejects.toThrow(/own data properties/);
+    expect(outcomeGetter).not.toHaveBeenCalled();
+  });
+
+  it("rejects accessor-backed persisted order aggregates without executing getters", async () => {
+    const draft = createSimulatedOrder(input);
+    const getter = vi.fn(() => "draft");
+    const unsafe = { ...draft };
+    Object.defineProperty(unsafe, "status", { enumerable: true, get: getter });
+    await expect(transitionSimulatedOrder({ order: unsafe, nextStatus: "pending_risk" })).rejects.toThrow(
+      /own data properties/,
+    );
+    expect(getter).not.toHaveBeenCalled();
+  });
 });

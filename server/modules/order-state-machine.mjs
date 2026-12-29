@@ -15,23 +15,65 @@ const TRANSITIONS = Object.freeze({
   failed: new Set(),
 });
 
+function readOwnDataRecord(value, label, allowedKeys) {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    ![Object.prototype, null].includes(Object.getPrototypeOf(value))
+  ) {
+    throw new TypeError(`${label} must be a plain data record.`);
+  }
+  const descriptors = Object.getOwnPropertyDescriptors(value);
+  const keys = Reflect.ownKeys(descriptors);
+  if (
+    keys.some((key) => typeof key !== "string" || !Object.hasOwn(descriptors[key], "value")) ||
+    (allowedKeys && keys.some((key) => !allowedKeys.includes(key)))
+  ) {
+    throw new TypeError(`${label} must contain only supported own data properties.`);
+  }
+  return Object.fromEntries(keys.map((key) => [key, descriptors[key].value]));
+}
+
+const ORDER_FIELDS = [
+  "orderId",
+  "tenantId",
+  "workspaceId",
+  "synthetic",
+  "executionMode",
+  "side",
+  "instrumentId",
+  "orderType",
+  "quantity",
+  "status",
+  "version",
+  "riskPolicyVersion",
+];
+
 function validOrder(order) {
+  let safe;
+  try {
+    safe = readOwnDataRecord(order, "Simulation order", ORDER_FIELDS);
+  } catch {
+    return false;
+  }
   return (
-    order &&
-    typeof order === "object" &&
-    UUID.test(order.orderId ?? "") &&
-    UUID.test(order.tenantId ?? "") &&
-    UUID.test(order.workspaceId ?? "") &&
-    order.synthetic === true &&
-    order.executionMode === "simulation" &&
-    ["buy", "sell"].includes(order.side) &&
-    INSTRUMENT.test(order.instrumentId ?? "") &&
-    ["market", "limit"].includes(order.orderType) &&
-    typeof order.quantity === "string" &&
-    QUANTITY.test(order.quantity) &&
-    Number.isSafeInteger(order.version) &&
-    order.version >= 1 &&
-    TRANSITIONS[order.status] instanceof Set
+    UUID.test(safe.orderId ?? "") &&
+    UUID.test(safe.tenantId ?? "") &&
+    UUID.test(safe.workspaceId ?? "") &&
+    safe.synthetic === true &&
+    safe.executionMode === "simulation" &&
+    ["buy", "sell"].includes(safe.side) &&
+    INSTRUMENT.test(safe.instrumentId ?? "") &&
+    ["market", "limit"].includes(safe.orderType) &&
+    typeof safe.quantity === "string" &&
+    QUANTITY.test(safe.quantity) &&
+    Number.isSafeInteger(safe.version) &&
+    safe.version >= 1 &&
+    safe.version < Number.MAX_SAFE_INTEGER &&
+    TRANSITIONS[safe.status] instanceof Set &&
+    (safe.riskPolicyVersion === undefined ||
+      (typeof safe.riskPolicyVersion === "string" && safe.riskPolicyVersion.length > 0))
   );
 }
 
@@ -40,9 +82,17 @@ function validOrder(order) {
  * broker, exchange, wallet or network adapter and cannot create live orders.
  */
 export function createSimulatedOrder(input) {
+  input = readOwnDataRecord(input, "Simulation order input", [
+    "orderId",
+    "tenantId",
+    "workspaceId",
+    "side",
+    "instrumentId",
+    "orderType",
+    "quantity",
+    "executionMode",
+  ]);
   if (
-    !input ||
-    typeof input !== "object" ||
     !UUID.test(input.orderId ?? "") ||
     !UUID.test(input.tenantId ?? "") ||
     !UUID.test(input.workspaceId ?? "") ||
@@ -76,8 +126,16 @@ export function createSimulatedOrder(input) {
  * approval and simulated submission boundaries. Fill/cancel outcomes require
  * an injected simulator; no external execution path is available.
  */
-export async function transitionSimulatedOrder({ order, nextStatus, authorizeRisk, simulateOutcome } = {}) {
+export async function transitionSimulatedOrder(input) {
+  const options = readOwnDataRecord(input, "Simulation transition input", [
+    "order",
+    "nextStatus",
+    "authorizeRisk",
+    "simulateOutcome",
+  ]);
+  const order = readOwnDataRecord(options.order, "Simulation order", ORDER_FIELDS);
   if (!validOrder(order)) throw new TypeError("A valid simulation-only order is required.");
+  const { nextStatus, authorizeRisk, simulateOutcome } = options;
   if (typeof nextStatus !== "string" || !TRANSITIONS[order.status].has(nextStatus)) {
     throw new Error("Order state transition is not permitted.");
   }
@@ -87,9 +145,13 @@ export async function transitionSimulatedOrder({ order, nextStatus, authorizeRis
     if (typeof authorizeRisk !== "function") {
       throw new Error("Independent risk authorization is required.");
     }
-    const decision = await authorizeRisk(order);
+    const decision = readOwnDataRecord(
+      await authorizeRisk(Object.freeze({ ...order })),
+      "Independent risk decision",
+      ["allowed", "policyVersion", "reasons", "observed", "limits"],
+    );
     if (
-      decision?.allowed !== true ||
+      decision.allowed !== true ||
       typeof decision.policyVersion !== "string" ||
       decision.policyVersion.length < 1
     ) {
@@ -102,8 +164,12 @@ export async function transitionSimulatedOrder({ order, nextStatus, authorizeRis
     if (typeof simulateOutcome !== "function") {
       throw new Error("A simulation outcome adapter is required for this transition.");
     }
-    const result = await simulateOutcome(Object.freeze({ ...order }), nextStatus);
-    if (result?.accepted !== true) {
+    const result = readOwnDataRecord(
+      await simulateOutcome(Object.freeze({ ...order }), nextStatus),
+      "Simulation outcome",
+      ["accepted"],
+    );
+    if (result.accepted !== true) {
       throw new Error("Simulation outcome was not accepted.");
     }
   }
