@@ -1,3 +1,27 @@
+# Latest parallel engineering checkpoint — 29 December 2026 (main 325b2fba)
+
+This checkpoint supersedes earlier dated summaries below; historical entries are retained for audit context.
+
+- **Canonical main:** `325b2fba1e974331b8e0bb82fb93118a3fbf733e`.
+- **PR #711 merged — MAC/Vercel bounded batch execution:** the worker now exposes a bounded batch operation that polls only approved request IDs within the configured project allowlist, validates batch bounds and request IDs, processes requests sequentially, isolates per-request failures and returns sanitized partial-failure results. Exact-head Vite CI, Browser E2E, PostgreSQL control-plane migration tests and CodeQL all passed before merge. This is a callable batch primitive; the scheduler still needs to consume it, and production project binding/credentials remain external blockers.
+- **PR #709 merged — OQ-05 market-data freshness clock validation:** freshness evaluation uses the intrinsic Date operation and cached epoch value, with regression coverage for hostile own getters. Exact-head Vite CI, Browser E2E, PostgreSQL migration tests and CodeQL all passed before merge. This is targeted input hardening, not completion of market-data ingestion/provenance.
+- **Previous implementation evidence retained:** PRs #707/#708 (settlement and expiry-worker Date hardening), #710 (checkpoint), #701/#702 (MongoDB transaction topology and checkpoint), #700 (strict UTF-8 WooCommerce webhook parsing), #697 (partial cryptographic inventory), #695/#694 (MAC/Vercel lease fencing), #692 (safe webhook snapshots), #690 (Developer Platform webhook timestamp canonicalization), #689 (Notice Board fail-closed visibility), #687 (treasury clock validation), #684 (reservation expiry compare-and-set), #682/#686 (Telegram provider/runtime reconciliation), and #680 (market-data normalization/freshness) remain targeted increments, not whole-module completion.
+- **Global OQ acceptance:** the evidence-based register still classifies all 24 OQ modules as In Progress and 0 as Verified Built. Focused changes and passing CI do not establish whole-module completion.
+- **Open workstreams (16):** #352 WordPress; #350 WooCommerce; #349 Developer Platform; #348 Notice Board; #329 whole-ecosystem audit; #327 Telegram; #318 repository governance; #314 ledger/settlement/treasury; #313 PQC/Solana; #312 market-data/AI provenance; #311 authenticated frontend; #309 execution reservations/reconciliation; #308 MAC/Vercel worker; #307 MongoDB operations; #163 frontend/backend integration; #115 VT Markets production execution.
+- **Production target:** `https://odeiquant.vercel.app`. Authenticated production deployment remains unverified. MAC-to-Vercel environment sync remains partially operational; the bounded worker is now callable, but scheduler activation, actual ODEI project binding, approved production secret resolution, provider drift/deployment health reconciliation and non-production end-to-end evidence remain outstanding. The connected Vercel team previously exposed no ODEI project and no Git-linked projects; an authorized project-link attempt was rejected because the account lacked a GitHub Login Connection. No project or deployment was created and no environment values were changed.
+- **Governance:** branch-protection details remain inaccessible to the connected GitHub integration and the visible ruleset listing was empty; enforcement remains unverified.
+- **Live execution:** real-money order transmission remains gated on provider/entity, jurisdiction, account, security, market-data, persistence, risk, reconciliation, operational and explicit release evidence.
+
+## Next parallel engineering priorities
+
+1. **OQ-15/OQ-18 (#309):** add close/reduce-position reservations and account-wide reconciliation for partial fills, rejects, cancels and interrupted transitions; preserve trusted authoritative account state.
+2. **OQ-05/OQ-09/OQ-10/OQ-13 (#312):** complete provider-neutral market data provenance, revision-aware point-in-time history, licensed provider access and reproducible research/forecasting evidence.
+3. **Frontend/auth/MAC (#308/#311/#163):** integrate the bounded batch primitive into the supervised worker, finish durable worker supervision, actual Vercel project binding, authenticated preview lifecycle and deployment smoke/recovery evidence.
+4. **Finance and platform lanes (#314/#327/#348/#349/#350/#352/#313/#115):** advance independently with narrow, testable changes and documented external dependencies.
+5. **Operations/governance (#307/#318):** establish real replica-set failover/restore/restart evidence and enforceable repository rulesets.
+
+---
+
 # Latest parallel engineering checkpoint — 29 December 2026 (main 0a5848b5)
 
 This checkpoint supersedes earlier dated summaries below; historical entries are retained for audit context.
