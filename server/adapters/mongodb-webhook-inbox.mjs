@@ -221,7 +221,14 @@ export function createMongoWebhookInbox({
     identifier(leaseId, WORKER, "leaseId");
     validateNowMs(nowMs);
     const result = await collection.updateOne(
-      { providerId, eventId, status: "processing", leaseOwner: workerId, leaseId },
+      {
+        providerId,
+        eventId,
+        status: "processing",
+        leaseOwner: workerId,
+        leaseId,
+        leaseUntil: { $gt: new Date(nowMs) },
+      },
       {
         $set: { status: "delivered", deliveredAt: new Date(nowMs), updatedAt: new Date(nowMs) },
         $unset: { leaseId: "", leaseOwner: "", leaseUntil: "" },
@@ -252,13 +259,21 @@ export function createMongoWebhookInbox({
       status: "processing",
       leaseOwner: workerId,
       leaseId,
+      leaseUntil: { $gt: new Date(nowMs) },
     });
     if (!current) return Object.freeze({ status: "lease_lost" });
     const dead = current.attempts >= maxAttempts;
     const nextStatus = dead ? "dead_letter" : "pending";
     const nextAt = new Date(nowMs + backoffMs(current.attempts, baseRetryMs, maxRetryMs));
     const result = await collection.updateOne(
-      { providerId, eventId, status: "processing", leaseOwner: workerId, leaseId },
+      {
+        providerId,
+        eventId,
+        status: "processing",
+        leaseOwner: workerId,
+        leaseId,
+        leaseUntil: { $gt: new Date(nowMs) },
+      },
       {
         $set: {
           status: nextStatus,
