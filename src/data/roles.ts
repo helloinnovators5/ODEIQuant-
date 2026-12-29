@@ -18,7 +18,7 @@ export type Permission =
   | "approval:decide"
   | "billing:manage";
 
-export type DestinationId = "dashboard" | "modules" | "notices" | "approvals" | "configuration" | "demo";
+export type DestinationId = "dashboard" | "modules" | "notices" | "approvals" | "configuration" | "demo" | "integrations";
 
 export type KpiKey =
   "modules" | "built" | "checks" | "seams" | "exports" | "approvals" | "permissions" | "remaining";
@@ -79,6 +79,15 @@ export const DESTINATIONS: readonly Destination[] = Object.freeze([
     icon: "⚙",
     permission: "config:write",
     description: "Environment inventory and change requests",
+    mac: true,
+  },
+  {
+    id: "integrations",
+    label: "Developer & commerce",
+    short: "Integrations",
+    icon: "⌘",
+    permission: "config:write",
+    description: "Developer API credentials and WooCommerce store connections",
     mac: true,
   },
   {
