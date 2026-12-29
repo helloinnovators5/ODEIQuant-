@@ -48,9 +48,10 @@ describe("OQ-22 durable webhook inbox worker", () => {
       let finishDispatch;
       const { inbox } = setup();
       const dispatch = vi.fn(
-        () => new Promise((resolve) => {
-          finishDispatch = resolve;
-        }),
+        () =>
+          new Promise((resolve) => {
+            finishDispatch = resolve;
+          }),
       );
       const worker = createWebhookInboxWorker({ inbox, dispatchers: { "provider-a": dispatch } });
       const processing = worker.processOnce({ workerId: "worker-a", leaseId: "lease-a" });
@@ -69,9 +70,10 @@ describe("OQ-22 durable webhook inbox worker", () => {
       let finishDispatch;
       const { inbox } = setup();
       const dispatch = vi.fn(
-        () => new Promise((resolve) => {
-          finishDispatch = resolve;
-        }),
+        () =>
+          new Promise((resolve) => {
+            finishDispatch = resolve;
+          }),
       );
       const worker = createWebhookInboxWorker({ inbox, dispatchers: { "provider-a": dispatch } });
       const processing = worker.processOnce({ workerId: "worker-a", leaseId: "lease-a", nowMs: 1_000 });
@@ -97,9 +99,10 @@ describe("OQ-22 durable webhook inbox worker", () => {
       const { inbox } = setup();
       inbox.renewLease.mockResolvedValue({ status: "lease_lost" });
       const dispatch = vi.fn(
-        () => new Promise((resolve) => {
-          finishDispatch = resolve;
-        }),
+        () =>
+          new Promise((resolve) => {
+            finishDispatch = resolve;
+          }),
       );
       const worker = createWebhookInboxWorker({ inbox, dispatchers: { "provider-a": dispatch } });
       const processing = worker.processOnce({ workerId: "worker-a", leaseId: "lease-a" });
