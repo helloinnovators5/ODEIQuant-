@@ -185,6 +185,31 @@ describe("Telegram account-linking service", () => {
     ).rejects.toThrow(/inconsistent Telegram user/);
   });
 
+  it("validates the injected Date clock without invoking an overridden instance method", async () => {
+    let getterCalled = false;
+    const clockValue = new Date("2026-12-27T00:00:00.000Z");
+    Object.defineProperty(clockValue, "getTime", {
+      get() {
+        getterCalled = true;
+        throw new Error("untrusted Date getter executed");
+      },
+    });
+    const createChallenge = vi.fn(async () => ({ created: true }));
+    const service = createTelegramAccountLinkService({
+      store: { createChallenge, consumeChallenge: vi.fn() },
+      clock: () => clockValue,
+    });
+
+    await expect(service.createChallenge({ tenantId, workspaceId, adminUserId })).resolves.toMatchObject({
+      created: true,
+      expiresAt: "2026-12-27T00:10:00.000Z",
+    });
+    expect(createChallenge).toHaveBeenCalledWith(
+      expect.objectContaining({ createdAtMs: Date.parse("2026-12-27T00:00:00.000Z") }),
+    );
+    expect(getterCalled).toBe(false);
+  });
+
   it("fails closed when the injected clock is invalid", async () => {
     const service = createTelegramAccountLinkService({
       store: { createChallenge: vi.fn(), consumeChallenge: vi.fn() },
