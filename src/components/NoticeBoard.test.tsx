@@ -65,6 +65,16 @@ describe("workspace Notice Board", () => {
     expect(api.getNoticeNotifications).toHaveBeenCalledOnce();
   });
 
+  it("searches the published feed and clears the active search", async () => {
+    render(<NoticeBoard />);
+    const search = await screen.findByRole("searchbox", { name: "Search notices" });
+    fireEvent.change(search, { target: { value: "maintenance" } });
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    await waitFor(() => expect(api.getNoticeFeed).toHaveBeenLastCalledWith(100, "maintenance"));
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    await waitFor(() => expect(api.getNoticeFeed).toHaveBeenLastCalledWith(100, ""));
+  });
+
   it("records read receipts and refreshes the inbox", async () => {
     render(<NoticeBoard />);
     fireEvent.click(await screen.findByRole("button", { name: "Mark as read" }));
