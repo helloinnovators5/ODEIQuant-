@@ -26,7 +26,10 @@ function readOwnDataRecord(value, label, allowedKeys) {
 }
 
 function iso(value, label) {
-  const date = value instanceof Date ? value : new Date(value);
+  if (!(typeof value === "string" || value instanceof Date)) {
+    throw new TypeError(`${label} must be an ISO timestamp or Date.`);
+  }
+  const date = value instanceof Date ? new Date(value.getTime()) : new Date(value);
   if (!Number.isFinite(date.getTime())) throw new TypeError(`${label} is invalid.`);
   return date.toISOString();
 }
