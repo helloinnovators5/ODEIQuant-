@@ -2,11 +2,11 @@
 
 This checkpoint supersedes earlier snapshots below; historical entries are retained for audit context.
 
-- **PR #606 open — whole-ecosystem integrations frontend:** adds a first-class authenticated Developer Platform & Commerce workspace, connected to the existing workspace-scoped API-key and WooCommerce store-registry endpoints. It adds server-grant route gates, one-time API-secret display, opaque secret references, responsive layout and component/route/permission tests. Exact-head validation is pending; not merged or accepted yet. This does not add WooCommerce product/order sync, webhook operations, or live provider certification.
-- **PR #604 merged** as `86787494cad6b1974466ec7660c57bce283ebcce`: OQ-12 arbitrage input-boundary hardening; Vite CI, Browser E2E, PostgreSQL migration tests and CodeQL all passed on the exact final PR head.
+- **PR #606 merged** as `9c8e89a022c2e226044a124292001ca2994b5b8a`: added a first-class authenticated Developer Platform & Commerce frontend workspace. Vite CI (format, lint, type-check, all tests and production build), Browser E2E and CodeQL passed on the exact final PR head. API-key list/issue/rotate/revoke and WooCommerce store registry/status controls are connected to existing workspace-scoped endpoints. Product/order synchronization, webhook delivery/retry, reconciliation and live provider certification are not implemented by this PR.
+- **PR #604 merged** as `86787494cad6b1974466ec7660c57bce283ebcce`: OQ-12 arbitrage input-boundary hardening; Vite CI, Browser E2E, PostgreSQL migration tests and CodeQL passed on the exact final PR head.
 - **PR #605 merged** as `c72b6cd3df2ce48c19302d6b2e09be38b524f88d`: corrected frontend readiness milestones to distinguish the MAC Vercel sync foundation from the still-missing synthetic fixture seed/reset provider; Vite CI, Browser E2E and CodeQL passed on the exact PR head.
 - **Acceptance:** 24 OQ modules remain in progress; 0 are verified fully built. Passing focused CI is not full-module acceptance or proof of trading profitability.
-- **Deployment:** Vercel linking and authenticated production deployment remain unverified. Intended URL: `https://odeiquant.vercel.app`.
+- **Deployment:** project creation/linking was attempted but Vercel rejected GitHub linking because no GitHub Login Connection is configured; the Vercel GitHub namespace list is empty. No `odeiquant` project was created. Intended URL: `https://odeiquant.vercel.app`.
 
 ---
 
