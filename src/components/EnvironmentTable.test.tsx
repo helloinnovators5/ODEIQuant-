@@ -39,11 +39,7 @@ describe("EnvironmentTable", () => {
   });
 
   it("labels malformed sync timestamps without throwing", () => {
-    render(
-      <EnvironmentTable
-        rows={[{ ...rows[0], lastSyncedAt: "not-a-timestamp" }]}
-      />,
-    );
+    render(<EnvironmentTable rows={[{ ...rows[0], lastSyncedAt: "not-a-timestamp" }]} />);
     expect(screen.getByText("Invalid timestamp")).toBeInTheDocument();
   });
 });
