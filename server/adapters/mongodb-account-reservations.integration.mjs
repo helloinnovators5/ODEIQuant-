@@ -434,7 +434,7 @@ test("replica-set paper execution recovers a durable order fill before portfolio
     paperPortfolioStore: interruptedPortfolioStore,
   });
   assert.equal(interrupted.outcome, "recovery_required");
-  assert.equal(interrupted.recoveryReason, "durable_paper_portfolio_fill_failed");
+  assert.equal(interrupted.recoveryReason, "durable_paper_portfolio_reconciliation_failed");
   assert.equal(interrupted.order.status, "filled");
 
   const beforeRecovery = await paperPortfolioStore.get(scope);
@@ -459,10 +459,7 @@ test("replica-set paper execution recovers a durable order fill before portfolio
   });
   assert.equal(replay.outcome, "idempotent_replay");
   assert.equal(replay.portfolio.fillCount, 1);
-  assert.equal(
-    await database.collection("paper_portfolio_fills").countDocuments(scope),
-    1,
-  );
+  assert.equal(await database.collection("paper_portfolio_fills").countDocuments(scope), 1);
   assert.equal(
     await database.collection("simulated_orders").countDocuments({
       tenantId: scope.tenantId,
