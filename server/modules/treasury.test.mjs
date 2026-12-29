@@ -58,6 +58,19 @@ describe("OQ-20 treasury and settlement", () => {
     ).toBe(true);
   });
 
+  it("fails closed when the trusted settlement clock is invalid", () => {
+    for (const nowMs of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, 1_000.5, -1]) {
+      expect(() =>
+        advanceSettlement({
+          settlement: { state: "confirmed" },
+          event: "settled",
+          approval: { scope: "settlement:approve", expiresAtMs: 5_000, approvedBy: "admin-1" },
+          nowMs,
+        }),
+      ).toThrow(/non-negative safe integer epoch timestamp/);
+    }
+  });
+
   it("reconciles confirmed amounts separately from payment success", () => {
     expect(reconcileSettlement({ expectedMinor: 100_000, confirmedMinor: 100_000 })).toEqual({
       reconciled: true,
