@@ -4,6 +4,7 @@ import { createMongoRuntime } from "./mongodb-runtime.mjs";
 function makeCollection() {
   return {
     createIndex: vi.fn(async () => "index-created"),
+    bulkWrite: vi.fn(async () => ({ upsertedCount: 0 })),
     updateMany: vi.fn(async () => ({ modifiedCount: 0 })),
     updateOne: vi.fn(),
     findOne: vi.fn(),
