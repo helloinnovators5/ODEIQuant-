@@ -54,6 +54,24 @@ function harness(seed = []) {
       return { acknowledged: true, matchedCount: 1, modifiedCount: 1 };
     }),
   };
+  const acknowledgementRecords = new Map();
+  const acknowledgements = {
+    createIndex: vi.fn(async () => "ok"),
+    updateOne: vi.fn(async (filter, update, options) => {
+      const key = `${filter.noticeId}:${filter.userId}`;
+      const existing = acknowledgementRecords.get(key);
+      if (existing) return { acknowledged: true, matchedCount: 1, upsertedCount: 0 };
+      if (options?.upsert) {
+        acknowledgementRecords.set(key, structuredClone(update.$setOnInsert));
+        return { acknowledged: true, matchedCount: 0, upsertedCount: 1, upsertedId: key };
+      }
+      return { acknowledged: true, matchedCount: 0, upsertedCount: 0 };
+    }),
+    findOne: vi.fn(async (filter) => {
+      const item = acknowledgementRecords.get(`${filter.noticeId}:${filter.userId}`);
+      return item ? structuredClone(item) : null;
+    }),
+  };
   const session = {
     withTransaction: vi.fn(async (callback) => callback()),
     endSession: vi.fn(async () => {}),
@@ -61,8 +79,27 @@ function harness(seed = []) {
   const client = { startSession: vi.fn(() => session) };
   const auditWriter = { appendInTransaction: vi.fn(async () => ({ auditEventId: "audit-1" })) };
   const authorizeAdmin = vi.fn(async () => true);
-  const store = createMongoNoticeBoardStore({ client, notices, auditWriter, authorizeAdmin });
-  return { store, notices, records, session, client, auditWriter, authorizeAdmin };
+  const resolveViewer = vi.fn(async () => ({ roles: ["operator"] }));
+  const store = createMongoNoticeBoardStore({
+    client,
+    notices,
+    acknowledgements,
+    auditWriter,
+    authorizeAdmin,
+    resolveViewer,
+  });
+  return {
+    store,
+    notices,
+    acknowledgements,
+    acknowledgementRecords,
+    records,
+    session,
+    client,
+    auditWriter,
+    authorizeAdmin,
+    resolveViewer,
+  };
 }
 
 const actorId = "11111111-1111-4111-8111-111111111111";
@@ -179,6 +216,88 @@ describe("MongoDB-native Notice Board store", () => {
       /roles/,
     );
     expect(h.notices.find).not.toHaveBeenCalled();
+  });
+
+  it("persists an acknowledgement once and returns the original receipt on replay", async () => {
+    const createdAt = new Date("2026-12-28T00:00:00.000Z");
+    const h = harness([
+      {
+        noticeId,
+        tenantId,
+        workspaceId,
+        title: "Required policy update",
+        body: "Please acknowledge this policy.",
+        summary: "",
+        category: "policy",
+        audience: { type: "roles", ids: ["operator"] },
+        publishAt: new Date("2026-12-28T00:00:00.000Z"),
+        expiresAt: null,
+        pinned: false,
+        requiresAcknowledgement: true,
+        status: "published",
+        createdBy: actorId,
+        createdAt,
+        updatedAt: createdAt,
+        version: 1,
+      },
+    ]);
+    const now = new Date("2026-12-29T12:00:00.000Z");
+    const first = await h.store.acknowledge({ noticeId, tenantId, workspaceId, userId: actorId, now });
+    const replay = await h.store.acknowledge({ noticeId, tenantId, workspaceId, userId: actorId, now: new Date(now.getTime() + 5000) });
+    expect(first).toEqual({ acknowledged: true, replayed: false, acknowledgedAt: now.toISOString() });
+    expect(replay).toEqual(first);
+    expect(h.acknowledgements.updateOne).toHaveBeenCalledTimes(2);
+    expect(h.auditWriter.appendInTransaction).toHaveBeenCalledOnce();
+    expect(h.auditWriter.appendInTransaction).toHaveBeenCalledWith({
+      event: expect.objectContaining({ action: "notice.acknowledged", actorId, outcome: "success" }),
+      session: h.session,
+    });
+  });
+
+  it("refuses acknowledgements without active membership or audience visibility", async () => {
+    const createdAt = new Date("2026-12-28T00:00:00.000Z");
+    const h = harness([
+      {
+        noticeId,
+        tenantId,
+        workspaceId,
+        title: "Restricted policy",
+        body: "Restricted.",
+        summary: "",
+        category: "policy",
+        audience: { type: "roles", ids: ["tenant_admin"] },
+        publishAt: new Date("2026-12-28T00:00:00.000Z"),
+        expiresAt: null,
+        pinned: false,
+        requiresAcknowledgement: true,
+        status: "published",
+        createdBy: actorId,
+        createdAt,
+        updatedAt: createdAt,
+        version: 1,
+      },
+    ]);
+    await expect(
+      h.store.acknowledge({
+        noticeId,
+        tenantId,
+        workspaceId,
+        userId: actorId,
+        now: new Date("2026-12-29T12:00:00.000Z"),
+      }),
+    ).resolves.toEqual({ acknowledged: false, reason: "notice_not_acknowledgeable" });
+    h.resolveViewer.mockResolvedValue(null);
+    await expect(
+      h.store.acknowledge({
+        noticeId,
+        tenantId,
+        workspaceId,
+        userId: actorId,
+        now: new Date("2026-12-29T12:00:00.000Z"),
+      }),
+    ).resolves.toEqual({ acknowledged: false, reason: "notice_not_acknowledgeable" });
+    expect(h.acknowledgements.updateOne).not.toHaveBeenCalled();
+    expect(h.auditWriter.appendInTransaction).not.toHaveBeenCalled();
   });
 
   it("lists drafts only inside the requested tenant and workspace", async () => {
@@ -316,6 +435,7 @@ describe("MongoDB-native Notice Board store", () => {
     const h = harness();
     await h.store.ensureIndexes();
     expect(h.notices.createIndex).toHaveBeenCalledTimes(3);
+    expect(h.acknowledgements.createIndex).toHaveBeenCalledTimes(2);
     expect(h.notices.createIndex).toHaveBeenCalledWith(
       { tenantId: 1, workspaceId: 1, status: 1, updatedAt: -1, noticeId: -1 },
       { name: "ix_notice_scope_drafts" },
