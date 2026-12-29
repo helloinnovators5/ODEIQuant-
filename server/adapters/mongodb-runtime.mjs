@@ -53,8 +53,7 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
     await database.command({ ping: 1 });
     const topology = await database.command({ hello: 1 });
     const transactionCapableTopology =
-      (typeof topology?.setName === "string" && topology.setName.length > 0) ||
-      topology?.msg === "isdbgrid";
+      (typeof topology?.setName === "string" && topology.setName.length > 0) || topology?.msg === "isdbgrid";
     if (
       !transactionCapableTopology ||
       !Number.isSafeInteger(topology?.logicalSessionTimeoutMinutes) ||
