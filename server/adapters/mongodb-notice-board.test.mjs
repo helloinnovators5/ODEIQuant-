@@ -77,13 +77,14 @@ function harness(seed = []) {
       );
       return item ? structuredClone(item) : null;
     }),
-    countDocuments: vi.fn(async (filter) =>
-      [...acknowledgementRecords.values()].filter(
-        (record) =>
-          record.noticeId === filter.noticeId &&
-          record.tenantId === filter.tenantId &&
-          record.workspaceId === filter.workspaceId,
-      ).length,
+    countDocuments: vi.fn(
+      async (filter) =>
+        [...acknowledgementRecords.values()].filter(
+          (record) =>
+            record.noticeId === filter.noticeId &&
+            record.tenantId === filter.tenantId &&
+            record.workspaceId === filter.workspaceId,
+        ).length,
     ),
   };
   const session = {
