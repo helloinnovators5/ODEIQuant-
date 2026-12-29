@@ -508,6 +508,28 @@ describe("MongoDB account-wide OQ-15/OQ-18 entry reservations", () => {
     expect(sparse.accountsCollection.findOne).not.toHaveBeenCalled();
   });
 
+  it("rechecks the current reservation deadline inside the transaction before expiring", async () => {
+    const h = makeHarness();
+    await h.store.reserveEntry(input);
+    const staleSweepCandidate = structuredClone([...h.reservations.values()][0]);
+    const currentRecord = [...h.reservations.values()][0];
+    currentRecord.expiresAt = new Date("2026-12-25T10:10:00.000Z");
+    h.reservationsCollection.find.mockReturnValue({
+      sort: () => ({ limit: () => ({ toArray: async () => [staleSweepCandidate] }) }),
+    });
+
+    const result = await h.store.expireDue({ now: new Date("2026-12-25T10:06:00.000Z") });
+
+    expect(result[0].status).toBe("not_due");
+    expect(currentRecord.status).toBe("reserved");
+    expect(h.account).toMatchObject({
+      reservedCashMinor: 20_100,
+      reservedExposureMinor: 20_000,
+      reservedOpenPositions: 1,
+      version: 8,
+    });
+  });
+
   it("does not commit an expired reservation or accept an expired deadline", async () => {
     const h = makeHarness();
     await h.store.reserveEntry(input);
