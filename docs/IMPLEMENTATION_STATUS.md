@@ -2,6 +2,7 @@
 
 This checkpoint supersedes earlier snapshots below; historical entries are retained for audit context.
 
+- **PR #607 merged** as `4e49b292a570c66f6edd8e8934aad94ffece3ff7`: MAC environment inventory now shows Vercel target IDs, sync state and last-synced timestamps without exposing secret references. Vite CI, Browser E2E and CodeQL passed on the exact final PR head. The existing Vault KV v2 sync worker is implemented but not deployed/configured against a linked ODEI project.
 - **PR #606 merged** as `9c8e89a022c2e226044a124292001ca2994b5b8a`: added a first-class authenticated Developer Platform & Commerce frontend workspace. Vite CI (format, lint, type-check, all tests and production build), Browser E2E and CodeQL passed on the exact final PR head. API-key list/issue/rotate/revoke and WooCommerce store registry/status controls are connected to existing workspace-scoped endpoints. Product/order synchronization, webhook delivery/retry, reconciliation and live provider certification are not implemented by this PR.
 - **PR #604 merged** as `86787494cad6b1974466ec7660c57bce283ebcce`: OQ-12 arbitrage input-boundary hardening; Vite CI, Browser E2E, PostgreSQL migration tests and CodeQL passed on the exact final PR head.
 - **PR #605 merged** as `c72b6cd3df2ce48c19302d6b2e09be38b524f88d`: corrected frontend readiness milestones to distinguish the MAC Vercel sync foundation from the still-missing synthetic fixture seed/reset provider; Vite CI, Browser E2E and CodeQL passed on the exact PR head.
