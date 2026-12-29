@@ -68,3 +68,4 @@ A UI surface, placeholder, route, API type, mock, documentation entry or passing
 - [WooCommerce webhook runtime composition](./WOOCOMMERCE_DURABLE_WEBHOOK_PROVIDER.md#server-runtime-composition) — first-class runtime wiring into the durable inbox and supervised dispatcher worker.
 - [OQ-14 durable paper portfolio state](./OQ14_DURABLE_PAPER_PORTFOLIO.md) — transactional, versioned and idempotent MongoDB paper portfolio fills.
 - [MAC synthetic demo-data fixture providers](MAC_DEMO_DATA_FIXTURE_PROVIDERS.md) — transactional built-in six-year synthetic quant OHLCV fixtures, governed seed/reset/cleanup and scope-checked reads.
+- [29 December 2026 parallel engineering checkpoint](./PARALLEL_ENGINEERING_CHECKPOINT_2026-12-29.md) — verified merges, capability classification, active workstreams, blockers and acceptance boundaries.
