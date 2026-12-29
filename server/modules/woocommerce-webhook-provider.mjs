@@ -1,5 +1,30 @@
 import { createWooCommerceWebhookVerifier } from "./woocommerce-webhook-verifier.mjs";
 
+function readOwnDataRecord(value, label, allowedFields) {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    ![Object.prototype, null].includes(Object.getPrototypeOf(value))
+  ) {
+    throw new TypeError(`${label} must be a plain data record.`);
+  }
+  const record = Object.create(null);
+  for (const key of Reflect.ownKeys(value)) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, key);
+    if (
+      typeof key !== "string" ||
+      !allowedFields.has(key) ||
+      !descriptor ||
+      !Object.hasOwn(descriptor, "value")
+    ) {
+      throw new TypeError(`${label} must contain only supported own data properties.`);
+    }
+    record[key] = descriptor.value;
+  }
+  return record;
+}
+
 function readSourceHeader(headers) {
   if (!headers || typeof headers !== "object" || Array.isArray(headers)) return null;
   for (const key of Object.keys(headers)) {
@@ -17,11 +42,17 @@ function readSourceHeader(headers) {
  * No credentials are persisted or logged by this adapter.
  */
 export function createWooCommerceWebhookProvider(options = {}) {
-  const { storeRegistry, secretResolver, dispatch } = options;
-  if (typeof storeRegistry?.resolveActiveStoreForWebhook !== "function") {
+  const { storeRegistry, secretResolver, dispatch } = readOwnDataRecord(
+    options,
+    "WooCommerce provider options",
+    new Set(["storeRegistry", "secretResolver", "dispatch"]),
+  );
+  const storeLookup = storeRegistry?.resolveActiveStoreForWebhook;
+  const resolveSecret = secretResolver?.resolve;
+  if (typeof storeLookup !== "function") {
     throw new TypeError("An active WooCommerce store registry is required.");
   }
-  if (typeof secretResolver?.resolve !== "function") {
+  if (typeof resolveSecret !== "function") {
     throw new TypeError("A server-side WooCommerce webhook secret resolver is required.");
   }
   if (typeof dispatch !== "function") {
@@ -30,12 +61,17 @@ export function createWooCommerceWebhookProvider(options = {}) {
 
   return Object.freeze({
     providerId: "woocommerce",
-    async verifyRequest({ headers, rawBody } = {}) {
+    async verifyRequest(input = {}) {
+      const { headers, rawBody } = readOwnDataRecord(
+        input,
+        "WooCommerce webhook request",
+        new Set(["headers", "rawBody"]),
+      );
       const source = readSourceHeader(headers);
       if (!source) return Object.freeze({ verified: false });
       let store;
       try {
-        store = await storeRegistry.resolveActiveStoreForWebhook({ storeUrl: source });
+        store = await storeLookup.call(storeRegistry, { storeUrl: source });
       } catch {
         return Object.freeze({ verified: false });
       }
@@ -43,7 +79,7 @@ export function createWooCommerceWebhookProvider(options = {}) {
 
       let secret;
       try {
-        secret = await secretResolver.resolve(store.webhookSecretReference);
+        secret = await resolveSecret.call(secretResolver, store.webhookSecretReference);
       } catch {
         return Object.freeze({ verified: false });
       }
