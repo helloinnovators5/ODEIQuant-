@@ -84,7 +84,8 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
           typeof admin !== "object" ||
           Array.isArray(admin) ||
           Object.getPrototypeOf(admin) !== Object.prototype
-        ) return false;
+        )
+          return false;
         const adminDescriptors = Object.getOwnPropertyDescriptors(admin);
         const subjectDescriptor = adminDescriptors.externalSubject;
         const idDescriptor = adminDescriptors.id;
