@@ -2689,12 +2689,29 @@ export function createAdminServer({
 
       if (request.method === "GET" && pathname === NOTICE_BOARD_PATH) {
         const limitValues = searchParams.getAll("limit");
+        const searchValues = searchParams.getAll("q");
         const limit = limitValues.length === 0 ? 100 : Number(limitValues[0]);
+        const search = searchValues.length === 0 ? "" : searchValues[0].trim();
         if (limitValues.length > 1 || !Number.isSafeInteger(limit) || limit < 1 || limit > 200) {
           sendJson(
             response,
             400,
             { error: { code: "INVALID_LIMIT", message: "Notice feed limit must be between 1 and 200." } },
+            requestId,
+            corsHeaders,
+          );
+          return;
+        }
+        if (searchValues.length > 1 || search.length > 120) {
+          sendJson(
+            response,
+            400,
+            {
+              error: {
+                code: "INVALID_SEARCH",
+                message: "Notice search must be a single term of at most 120 characters.",
+              },
+            },
             requestId,
             corsHeaders,
           );
@@ -2707,6 +2724,7 @@ export function createAdminServer({
             userId: context.actorId,
             roles: context.role ? [context.role] : [],
             limit,
+            search,
           });
           const recorded = await recordAdminAttempt(
             auditWriter,

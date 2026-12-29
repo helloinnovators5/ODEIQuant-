@@ -21,6 +21,8 @@ function formatNoticeDate(value: string | null): string {
 /** Authenticated workspace Notice Board with permission-gated authoring and durable receipts. */
 export function NoticeBoard({ canManageNotices = false }: { canManageNotices?: boolean }) {
   const [feed, setFeed] = useState<NoticeFeedItem[]>([]);
+  const [searchText, setSearchText] = useState("");
+  const [appliedSearch, setAppliedSearch] = useState("");
   const [drafts, setDrafts] = useState<NoticeDraftItem[]>([]);
   const [notifications, setNotifications] = useState<NoticeNotificationItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -42,7 +44,7 @@ export function NoticeBoard({ canManageNotices = false }: { canManageNotices?: b
     setError("");
     try {
       const [feedResult, inboxResult, draftResult] = await Promise.all([
-        getNoticeFeed(),
+        getNoticeFeed(100, appliedSearch),
         getNoticeNotifications(),
         canManageNotices ? getNoticeDrafts() : Promise.resolve({ items: [] as NoticeDraftItem[] }),
       ]);
@@ -63,7 +65,7 @@ export function NoticeBoard({ canManageNotices = false }: { canManageNotices?: b
     } finally {
       setLoading(false);
     }
-  }, [canManageNotices]);
+  }, [appliedSearch, canManageNotices]);
 
   useEffect(() => {
     void refresh();
@@ -302,14 +304,51 @@ export function NoticeBoard({ canManageNotices = false }: { canManageNotices?: b
             </div>
             <span className="subtle-tag">{feed.length} notices</span>
           </div>
+          <search className="notice-search-form">
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                setAppliedSearch(searchText.trim());
+              }}
+            >
+              <label htmlFor="notice-board-search">Search notices</label>
+              <input
+                id="notice-board-search"
+                type="search"
+                value={searchText}
+                onChange={(event) => setSearchText(event.target.value)}
+                maxLength={120}
+                placeholder="Search title, message, summary or category"
+              />
+              <button type="submit" disabled={loading}>
+                Search
+              </button>
+              {appliedSearch && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchText("");
+                    setAppliedSearch("");
+                  }}
+                  disabled={loading}
+                >
+                  Clear
+                </button>
+              )}
+            </form>
+          </search>
           {loading && feed.length === 0 ? (
             <div className="empty-state compact">
               <strong>Loading workspace notices…</strong>
             </div>
           ) : feed.length === 0 ? (
             <div className="empty-state compact">
-              <strong>No published notices</strong>
-              <p>New announcements will appear here when published for this workspace.</p>
+              <strong>{appliedSearch ? "No matching notices" : "No published notices"}</strong>
+              <p>
+                {appliedSearch
+                  ? "Try a different search term or clear the search."
+                  : "New announcements will appear here when published for this workspace."}
+              </p>
             </div>
           ) : (
             <div className="notice-feed-list">

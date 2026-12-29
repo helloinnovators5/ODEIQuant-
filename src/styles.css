@@ -506,3 +506,12 @@
 .sync-state-drifted{background:#42331b;color:#f5d69a;border-color:#84652f}
 .sync-state-failed{background:#421f2a;color:#ffc0c9;border-color:#854351}
 .sync-state-not-synced{background:#222d3b;color:#c3cedd;border-color:#46556a}
+
+/* Notice Board feed search */
+.notice-search-form{margin:0 0 16px}.notice-search-form form{display:flex;align-items:end;gap:8px;flex-wrap:wrap;width:100%}
+.notice-search-form label{display:grid;gap:5px;color:#aab8cd;font-size:10px;font-weight:700}
+.notice-search-form input{min-width:min(280px,100%);border:1px solid #30415b;border-radius:6px;background:#0b1423;color:var(--text);padding:9px 10px;font-size:11px}
+.notice-search-form button{border:1px solid #405b80;border-radius:6px;padding:9px 12px;background:#24416a;color:#eaf1ff;font-size:10px;font-weight:700;cursor:pointer}
+.notice-search-form button[type=button]{background:#17263d;color:#c5d5ec;border-color:#344967}
+.notice-search-form button:disabled{opacity:.5;cursor:not-allowed}
+@media(max-width:620px){.notice-search-form form{align-items:stretch}.notice-search-form label{width:100%}.notice-search-form input{width:100%;min-width:0}}
