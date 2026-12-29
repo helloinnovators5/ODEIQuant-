@@ -582,13 +582,14 @@ describe("Mobile bottom navigation", () => {
     render(<App />);
 
     const items = bottomNav().getAllByRole("button");
-    expect(items).toHaveLength(6);
+    expect(items).toHaveLength(7);
     expect(items.map((item) => item.textContent)).toEqual([
       "◫Overview",
       "▦Modules",
       "▤Notices",
       "✓Approvals",
       "⚙Config",
+      "⌘Integrations",
       "◇Demo",
     ]);
   });
@@ -687,7 +688,7 @@ describe("Module registry drill-down", () => {
  * labels leaves both the glyph and the accessible name of every destination intact.
  */
 describe("Collapsible sidebar", () => {
-  const labels = ["Overview", "Module registry", "Notice Board", "Approvals", "Configuration", "Demo data"];
+  const labels = [\n    "Overview",\n    "Module registry",\n    "Notice Board",\n    "Approvals",\n    "Configuration",\n    "Developer & commerce",\n    "Demo data",\n  ];
   const collapseToggle = () => screen.getByRole("button", { name: "Collapse sidebar" });
   const expandToggle = () => screen.getByRole("button", { name: "Expand sidebar" });
   const sidebar = () => document.getElementById("app-sidebar");
@@ -804,7 +805,7 @@ describe("Phone sidebar", () => {
     expect(screen.getByRole("button", { name: "Expand sidebar" })).toHaveAttribute("aria-expanded", "false");
     expect(sidebar()).toHaveClass("is-collapsed");
     expect(screen.getByRole("heading", { level: 1, name: "Platform overview" })).toBeInTheDocument();
-    expect(sidebarNav().getAllByRole("button")).toHaveLength(6);
+    expect(sidebarNav().getAllByRole("button")).toHaveLength(7);
   });
 
   it("closes the drawer once a destination is chosen", async () => {
