@@ -1432,3 +1432,18 @@ This checkpoint records the exact scope of three merged engineering increments a
 - The new integration test verifies real MongoDB query behavior for tenant/workspace isolation, user and role audience matching, expiry exclusion, case-insensitive search, literal regex escaping and bounded result counts.
 - All five exact-head workflows passed: Vite CI, Browser E2E, CodeQL, PostgreSQL control-plane migration tests and MongoDB replica-set integration tests.
 - **Acceptance boundary:** this validates the MongoDB feed adapter against a replica set. Production Notice Board routes remain PostgreSQL-backed. Canonical identity/membership migration, notification/read-receipt parity, production runtime route integration, reconciliation and cutover gates remain outstanding. No dual-write is introduced.
+
+## Verified MAC / Vercel worker source-audit correction — 29 December 2026
+
+- **The Vercel sync worker is not merely injectable or unscheduled.** The repository already contains `scripts/vercel-environment-sync-worker.mjs`, a polling process with bounded batch size and interval, repeated approved-request discovery, per-request processing, SIGTERM/SIGINT handling, in-flight batch draining and runtime shutdown.
+- **Runtime composition exists when configured.** `server/runtime.mjs` composes the PostgreSQL approved-sync store and `createVercelEnvironmentSyncWorker`, exposing request processing and bounded approved-request listing.
+- **Secret resolution foundation exists.** `server/adapters/vault-secret-resolver.mjs` resolves opaque Vault KV v2 references over HTTPS with path validation, timeouts, redacted errors and no secret values in returned audit/result metadata. KMS references are not supported by this Vault resolver.
+- **Provider mutation foundation exists.** The server-only Vercel API client supports only development/preview environments. The worker validates independent approval, expiry, project allowlist and environment, resolves the full secret set before mutation, renews leases, records applied-variable metadata and requires reconciliation after partial provider mutation.
+- **What remains unverified/open:** no ODEI Vercel project is linked to the connected Vercel team; the required GitHub Login Connection is still missing. Therefore no real project ID/allowlist or production service credentials have been verified, no non-production end-to-end sync has been executed, and no production environment mutation is enabled. Worker health/queue/reconciliation metrics are not yet exposed in MAD. Operational runbook, deployment verification and drift/recovery dashboard remain outstanding.
+- **Status correction:** MAC Vercel sync is **partially operational in repository/CI scope** (durable request store, worker, polling script, Vault resolver and development/preview Vercel API client). It is **not operationally accepted against a real Vercel project** and is not production-enabled. The external GitHub Login Connection remains a genuine blocker.
+
+## Verified OQ-15/OQ-18 execution guard regression — 29 December 2026
+
+- **PR #657 merged** as `bd34536cca1c04c00ea2f3795030001575b3acab`. It adds a regression test proving sell-side account execution is rejected before the authoritative account snapshot is read or any buy-entry reservation is created/committed.
+- Exact-head Vite CI, Browser E2E, PostgreSQL control-plane migration tests and CodeQL passed.
+- This is a fail-closed guardrail, not sell/close/reduce implementation. The account reservation aggregate remains buy-entry-only and does not yet maintain authoritative instrument-level inventory/position quantities. Do not remove the guard until transactional, idempotent close/reduce semantics and position reconciliation are implemented and tested.
