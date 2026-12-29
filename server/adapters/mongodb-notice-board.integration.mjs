@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, test } from "node:test";
 import { MongoClient } from "mongodb";
+import { createMongoAuditWriter } from "./mongodb-audit.mjs";
 import { createMongoNoticeBoardStore } from "./mongodb-notice-board.mjs";
 
 const uri = process.env.MONGODB_REPLICA_SET_TEST_URI;
@@ -39,11 +40,17 @@ test("replica-set Notice Board feed enforces tenant, workspace, audience, lifecy
   await database.command({ ping: 1 });
 
   const notices = database.collection("notices");
+  const acknowledgements = database.collection("notice_acknowledgements");
+  const auditCollection = database.collection("audit_events");
+  const auditWriter = createMongoAuditWriter({ collection: auditCollection });
+  await auditWriter.ensureIndexes();
   const store = createMongoNoticeBoardStore({
     client,
     notices,
-    auditWriter: { appendInTransaction: async () => ({ auditEventId: randomUUID() }) },
+    acknowledgements,
+    auditWriter,
     authorizeAdmin: async () => true,
+    resolveViewer: async () => ({ roles: ["operator"] }),
   });
   await store.ensureIndexes();
 
@@ -108,6 +115,66 @@ test("replica-set Notice Board feed enforces tenant, workspace, audience, lifecy
     },
   ];
   await notices.insertMany(docs);
+  const acknowledgeableNoticeId = docs[0].noticeId;
+  await notices.updateOne({ noticeId: acknowledgeableNoticeId }, { $set: { requiresAcknowledgement: true } });
+  const acknowledgementTime = new Date("2026-12-29T12:30:00.000Z");
+  const firstAcknowledgement = await store.acknowledge({
+    noticeId: acknowledgeableNoticeId,
+    tenantId,
+    workspaceId,
+    userId: viewerId,
+    now: acknowledgementTime,
+  });
+  const replayedAcknowledgement = await store.acknowledge({
+    noticeId: acknowledgeableNoticeId,
+    tenantId,
+    workspaceId,
+    userId: viewerId,
+    now: new Date(acknowledgementTime.getTime() + 60_000),
+  });
+  assert.deepEqual(firstAcknowledgement, {
+    acknowledged: true,
+    replayed: false,
+    acknowledgedAt: acknowledgementTime.toISOString(),
+  });
+  assert.deepEqual(replayedAcknowledgement, {
+    acknowledged: true,
+    replayed: true,
+    acknowledgedAt: acknowledgementTime.toISOString(),
+  });
+  const persistedReceipt = await acknowledgements.findOne({
+    noticeId: acknowledgeableNoticeId,
+    userId: viewerId,
+  });
+  assert.equal(persistedReceipt.tenantId, tenantId);
+  assert.equal(persistedReceipt.workspaceId, workspaceId);
+  assert.equal(persistedReceipt.acknowledgedAt.toISOString(), acknowledgementTime.toISOString());
+  assert.equal(await auditCollection.countDocuments({ action: "notice.acknowledged", actorId: viewerId }), 1);
+
+  const concurrentNoticeId = docs[1].noticeId;
+  await notices.updateOne({ noticeId: concurrentNoticeId }, { $set: { requiresAcknowledgement: true } });
+  const concurrentTime = new Date("2026-12-29T12:45:00.000Z");
+  const concurrentResults = await Promise.all([
+    store.acknowledge({
+      noticeId: concurrentNoticeId,
+      tenantId,
+      workspaceId,
+      userId: viewerId,
+      now: concurrentTime,
+    }),
+    store.acknowledge({
+      noticeId: concurrentNoticeId,
+      tenantId,
+      workspaceId,
+      userId: viewerId,
+      now: concurrentTime,
+    }),
+  ]);
+  assert.equal(concurrentResults.length, 2);
+  assert.ok(concurrentResults.every((result) => result.acknowledged === true));
+  assert.deepEqual(concurrentResults.map((result) => result.replayed).sort(), [false, true]);
+  assert.ok(concurrentResults.every((result) => result.acknowledgedAt === concurrentTime.toISOString()));
+  assert.equal(await auditCollection.countDocuments({ action: "notice.acknowledged", actorId: viewerId }), 2);
 
   const feed = await store.getFeed({
     tenantId,
