@@ -2,6 +2,7 @@
 
 This checkpoint reconciles the latest merged implementation and active parallel workstreams. Historical entries below are retained for audit context and do not override this checkpoint.
 
+- **PR #625 open**: wires the WooCommerce webhook provider into `createServerRuntime` when the server-side secret resolver and idempotent dispatcher are both supplied. It requires PostgreSQL, MongoDB and an explicit host allowlist, registers the provider with the durable inbox worker, and adds an HTTP ingress integration test. A 202 response means queued, not downstream processing completed; product/order synchronization remains outstanding.
 - **PR #611 closed as superseded, not merged**: its callback-only OQ-22 lease-renewal implementation is superseded by the newer main-branch worker, which already performs bounded automatic lease heartbeats and lease-loss handling.
 - **PR #610 merged**: OQ-15 simulation order-state inputs now reject accessor-backed, inherited, symbol-bearing and unsupported state records; validate risk-authorizer/simulator outcomes and prevent version overflow. Simulation-only; no live broker path.
 - **PR #620 merged** as `a973bc4502f8d9abab1318a77a76efe01979bd81`: tenant/workspace-scoped, active-store-only WooCommerce REST product/order read client with explicit hostname allowlist, server-side credential resolution, HTTPS-only requests, redirect rejection, bounded pagination and streaming response-size limits. This is read-only and does not implement synchronization.
