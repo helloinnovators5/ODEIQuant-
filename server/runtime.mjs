@@ -551,6 +551,14 @@ export function createServerRuntime({
     developerApiKeyRepository,
     developerApiKeyService,
     allowedDeveloperApiScopes: Object.freeze([...allowedDeveloperApiScopes]),
+    processVercelEnvironmentSyncBatch: vercelEnvironmentSyncWorker
+      ? async ({ workerId, limit, nowMs } = {}) =>
+          vercelEnvironmentSyncWorker.runBatch({
+            workerId,
+            ...(limit === undefined ? {} : { limit }),
+            ...(nowMs === undefined ? {} : { nowMs }),
+          })
+      : null,
     processVercelEnvironmentSyncRequest: vercelEnvironmentSyncWorker
       ? async ({ requestId, workerId } = {}) => vercelEnvironmentSyncWorker.execute({ requestId, workerId })
       : null,
