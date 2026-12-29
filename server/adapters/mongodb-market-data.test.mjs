@@ -181,6 +181,43 @@ describe("MongoDB append-only market-data ledger", () => {
     expect(collection.insertOne).not.toHaveBeenCalled();
   });
 
+  it("uses intrinsic Date validation for persisted timestamps and injected clock values", async () => {
+    let getterCalled = false;
+    const collection = fakeCollection();
+    const store = createMongoMarketDataStore({
+      collection,
+      now: () => {
+        const value = new Date("2026-12-29T10:00:02.000Z");
+        Object.defineProperty(value, "getTime", {
+          get() {
+            getterCalled = true;
+            throw new Error("untrusted Date getter executed");
+          },
+        });
+        return value;
+      },
+    });
+    await expect(store.appendBars({ bars: [bar()] })).resolves.toMatchObject({ created: 1 });
+    expect(getterCalled).toBe(false);
+
+    const key = "PROVIDER-A|BTC-USD|1m|2026-12-29T10:00:00.000Z";
+    const stored = collection.rows.get(key);
+    Object.defineProperty(stored.createdAt, "getTime", {
+      get() {
+        getterCalled = true;
+        throw new Error("untrusted persisted Date getter executed");
+      },
+    });
+    collection.rows.set(key, stored);
+    const series = await store.getSeries({
+      providerId: "PROVIDER-A",
+      instrumentId: "BTC-USD",
+      interval: "1m",
+    });
+    expect(series[0].createdAt.toISOString()).toBe("2026-12-29T10:00:02.000Z");
+    expect(getterCalled).toBe(false);
+  });
+
   it("rejects tampered stored observations and invalid timestamps", async () => {
     const collection = fakeCollection();
     const store = createMongoMarketDataStore({ collection });
