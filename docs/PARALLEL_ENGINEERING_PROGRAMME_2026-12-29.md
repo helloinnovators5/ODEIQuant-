@@ -7,10 +7,10 @@
 
 ## Repository snapshot
 
-- Latest observed `main` commit: `489eda8669a94760a96bdf6d3368a6f841c3e01b` — `feat(oq14): add transactional durable paper portfolio state (#632)`.
-- No open pull requests were present at the snapshot.
-- The latest MongoDB replica-set integration workflow on that commit completed successfully.
-- Recent merged commits also hardened MAC synthetic demo-data operation inputs (`e84d033`) and wired the WooCommerce webhook provider into the server runtime (`ba0bbd2`).
+- Latest observed `main` commit: `1298a667ed73345d49ec3bc90ea99b24149b67a5` — `feat(oq14): reconcile durable paper fills with order history (#633)`.
+- Active parallel pull requests at this checkpoint: #638 (MAC synthetic fixture-provider lifecycle) and #639 (MongoDB replica-set paper-execution crash recovery).
+- PR #632 added transactional paper-portfolio state; PR #633 wired it into the paper execution workflow with deterministic fill IDs and replay reconciliation. Their exact-head Vite, Browser E2E, PostgreSQL and CodeQL checks passed; PR #632's MongoDB replica-set workflow also passed its then-current integration scope.
+- Recent merged commits also hardened MAC demo-data operation inputs (`e84d033`) and wired the WooCommerce webhook provider into the server runtime (`ba0bbd2`). The new MAC fixture-provider contract has no production fixture provider registered by default.
 - The latest committed global catalogue checkpoint still reports 24 active OQ workstreams, all In Progress, and zero Verified Built. The recent targeted merges do not supersede that acceptance status.
 
 ## Parallel workstreams and next engineering targets
@@ -21,14 +21,14 @@
 | OQ-05/06/07 market data and analytics | Market-data and indicator foundations are partial. | Provider ingestion, licensed point-in-time provenance, normalization, indicator parity and failure/drift tests. |
 | OQ-09/10/13 research and strategy discovery | Research/experiment lineage foundations exist; no verified out-of-sample profitability. | Multi-agent evidence lineage, frozen datasets, walk-forward tests, baselines, calibration and controlled promotion. |
 | OQ-11/12 execution intent and synchronization | Reservation/idempotency and synchronization safeguards are partial. | Atomic order/fill/position/cash/exposure/ledger lifecycle; crash recovery and cancellation/partial-fill race tests. |
-| OQ-14 portfolio | Latest main commit adds transactional durable paper-portfolio state; latest replica-set CI passed. | Validate fill-to-position/cash/exposure projection, tenant isolation, restart recovery and ledger reconciliation. |
+| OQ-14 portfolio | Durable paper-portfolio state is wired into `executePaperWorkflow`; order-fill and portfolio writes are separate transactions with replay reconciliation. | Verify real replica-set crash recovery, concurrent fill races, account/ledger reconciliation and operational recovery monitoring. |
 | OQ-15/18 risk and account reservations | Simulation/paper reservations and risk checkpoints only; broker execution and full reconciliation are not established. | Account-scoped sell/close/reduce flows, attached stops, daily-loss/drawdown enforcement, partial-fill/cancel recovery and portfolio reconciliation. |
 | OQ-19/20 ledger and settlement | Persistence and bounded worker foundations exist; complete provider settlement and treasury reconciliation remain open. | Append-only posting, reversal integrity, provider/bank reconciliation, distributed leases and operational supervision. |
-| MAC/MAD and demo lifecycle | Demo input validation has recent hardening; environment sync remains supervised and non-production scoped in current design. | Complete durable toggle/hide/remove lifecycle, worker reconciliation and audit; implement Vercel target policy and MAD evidence-backed module reporting. |
+| MAC/MAD and demo lifecycle | Demo input validation is hardened; PR #638 adds transactional provider orchestration for seed/reset/remove, but no production fixture provider is registered. Environment sync remains supervised and non-production scoped in current design. | Implement and test domain-specific synthetic fixture providers; complete Vercel target policy and MAD evidence-backed module reporting. |
 | MongoDB-native control plane | MongoDB is the intended ecosystem datastore; PostgreSQL control-plane adapters remain transitional. | Migrate canonical identity/RBAC/membership and remaining control-plane domains; wire adapters without dual writes; add replica-set, migration, backup/restore and failover acceptance. |
 | Notice Board | Authenticated feed/inbox and draft lifecycle foundations exist; complete production-grade delivery and moderation are not accepted. | Finish MongoDB runtime cutover, edit/moderation, preferences, attachments/export, provider fan-out, retry/dead-letter supervision and analytics. |
 | Developer Platform | Read-only versioned workbench/API foundation exists; full platform is partial. | Complete portal/catalogue, production entitlement/quota policy, usage analytics, webhooks, SDKs and broader scoped resources. |
-| WooCommerce | Webhook provider is now composed in server runtime; full connector remains partial. | Credential lifecycle, signed/replay-safe webhook ingestion, HPOS/multisite, durable retries, reconciliation and operational health. |
+| WooCommerce | Signed webhook ingress is composed into server runtime and feeds the durable inbox; REST product/order reads are scoped and allowlisted. Full connector remains partial. | Product/order synchronization, HPOS/multisite, durable retries, reconciliation and operational health. |
 | WordPress plugin | Tracked as a separate first-class ecosystem deliverable. | Secure scoped site linking, admin integration hub, Notice Board blocks/shortcodes, multisite, consent/privacy, audit and WooCommerce interoperability. |
 | Telegram operating system | Tracked as a separate ecosystem deliverable. | Implement secure bot identity, scoped commands, approvals, notifications, audit and operational controls. |
 | PQC / Solana | Research/readiness work remains separate from production cryptographic migration. | Cryptographic inventory, algorithm agility, dependency/key lifecycle review and Solana transaction-v2 readiness assessment; no unsupported readiness claims. |
