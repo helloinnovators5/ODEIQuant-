@@ -122,6 +122,27 @@ describe("notice board domain", () => {
     expect(canViewNotice({ ...published, status: "draft" }, viewer)).toBe(false);
   });
 
+  it("fails closed for malformed lifecycle dates and invalid visibility clocks", () => {
+    const viewer = {
+      tenantId: "tenant-a",
+      workspaceId: "workspace-a",
+      userId: "u-1",
+      roles: [],
+    };
+    const validNotice = {
+      tenantId: "tenant-a",
+      workspaceId: "workspace-a",
+      status: "published",
+      publishAt: null,
+      expiresAt: null,
+      audience: { type: "all", ids: [] },
+    };
+    expect(canViewNotice({ ...validNotice, publishAt: "not-a-date" }, viewer)).toBe(false);
+    expect(canViewNotice({ ...validNotice, expiresAt: "not-a-date" }, viewer)).toBe(false);
+    expect(canViewNotice(validNotice, viewer, "not-a-date")).toBe(false);
+    expect(canViewNotice({ ...validNotice, status: "unknown" }, viewer)).toBe(false);
+  });
+
   it("rejects unsafe audience arrays without invoking accessor properties", () => {
     const sparse = [];
     sparse.length = 1;

@@ -168,7 +168,12 @@ export function canViewNotice(notice, viewer, now = Date.now()) {
   } catch {
     return false;
   }
-  if (resolveNoticeStatus(notice, now) !== "published") return false;
+  try {
+    if (resolveNoticeStatus(notice, now) !== "published") return false;
+  } catch {
+    // Malformed persisted lifecycle fields or an invalid clock must never grant visibility.
+    return false;
+  }
   if (notice.tenantId !== viewer.tenantId || notice.workspaceId !== viewer.workspaceId) {
     return false;
   }
