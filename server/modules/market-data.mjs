@@ -131,13 +131,13 @@ export function assessMarketDataFreshness(input = {}) {
   ) {
     throw new TypeError("Normalized market-data identity or provenance is inconsistent.");
   }
-  if (
-    !(now instanceof Date) ||
-    !Number.isFinite(now.getTime()) ||
-    !Number.isSafeInteger(maxAgeMs) ||
-    maxAgeMs < 0 ||
-    maxAgeMs > 86_400_000
-  ) {
+  let nowMs;
+  try {
+    nowMs = Date.prototype.getTime.call(now);
+  } catch {
+    nowMs = Number.NaN;
+  }
+  if (!Number.isFinite(nowMs) || !Number.isSafeInteger(maxAgeMs) || maxAgeMs < 0 || maxAgeMs > 86_400_000) {
     throw new TypeError("A valid clock and bounded freshness threshold are required.");
   }
   const canonicalBar = normalizeOhlcvBar(bar);
@@ -147,11 +147,11 @@ export function assessMarketDataFreshness(input = {}) {
     }
   }
   const sourceTime = validTimestamp(bar.timestamp, "bar.timestamp").getTime();
-  const ageMs = now.getTime() - sourceTime;
+  const ageMs = nowMs - sourceTime;
   if (ageMs < -30_000) return Object.freeze({ fresh: false, reason: "future_timestamp", ageMs });
   const receivedTime = validTimestamp(bar.receivedAt, "bar.receivedAt").getTime();
-  if (receivedTime > now.getTime() + 30_000) {
-    return Object.freeze({ fresh: false, reason: "future_received_at", ageMs: now.getTime() - receivedTime });
+  if (receivedTime > nowMs + 30_000) {
+    return Object.freeze({ fresh: false, reason: "future_received_at", ageMs: nowMs - receivedTime });
   }
   if (ageMs > maxAgeMs) return Object.freeze({ fresh: false, reason: "stale", ageMs });
   return Object.freeze({ fresh: true, reason: "within_threshold", ageMs: Math.max(0, ageMs) });

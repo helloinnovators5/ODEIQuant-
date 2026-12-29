@@ -91,6 +91,24 @@ describe("OQ-05 normalized market data and provenance", () => {
     ).toMatchObject({ fresh: false, reason: "future_received_at" });
   });
 
+  it("validates freshness clock Dates without invoking overridden getTime properties", () => {
+    const bar = normalizeOhlcvBar(base);
+    let getterCalled = false;
+    const now = new Date(base.receivedAt);
+    Object.defineProperty(now, "getTime", {
+      configurable: true,
+      get() {
+        getterCalled = true;
+        throw new Error("overridden Date getTime getter executed");
+      },
+    });
+    expect(assessMarketDataFreshness({ bar, now, maxAgeMs: 60_000 })).toMatchObject({
+      fresh: true,
+      reason: "within_threshold",
+    });
+    expect(getterCalled).toBe(false);
+  });
+
   it("rejects accessor-backed freshness options without invoking getters", () => {
     const bar = normalizeOhlcvBar(base);
     let getterCalled = false;
