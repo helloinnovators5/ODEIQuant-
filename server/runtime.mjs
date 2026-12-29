@@ -25,6 +25,7 @@ import { evaluateWalkForwardBacktest } from "./modules/walk-forward-backtesting.
 import { evaluateAndRecordWalkForwardBacktest as evaluateAndRecordWalkForwardBacktestModule } from "./modules/walk-forward-experiment.mjs";
 import { createWebhookIngress } from "./modules/webhook-ingress.mjs";
 import { createWebhookInboxWorker } from "./modules/webhook-inbox-worker.mjs";
+import { createWooCommerceWebhookProvider } from "./modules/woocommerce-webhook-provider.mjs";
 import { executePaperWorkflow } from "./modules/execution-workflow.mjs";
 import { createAccountReservationExpiryWorker as createAccountReservationExpiryWorkerModule } from "./modules/account-reservation-expiry-worker.mjs";
 import {
@@ -177,6 +178,8 @@ export function createServerRuntime({
   oidcLogin,
   oidcLoginFactory,
   webhookProviders = [],
+  woocommerceWebhookSecretResolver,
+  woocommerceWebhookDispatch,
   vercelSecretResolver,
   vercelClient,
   vercelSyncAudit,
@@ -207,6 +210,29 @@ export function createServerRuntime({
   if (!Array.isArray(webhookProviders) || webhookProviders.length > 20) {
     throw new TypeError("webhookProviders must be an array containing at most 20 provider adapters.");
   }
+  const hasWooCommerceWebhookSecretResolver = woocommerceWebhookSecretResolver !== undefined;
+  const hasWooCommerceWebhookDispatch = woocommerceWebhookDispatch !== undefined;
+  if (hasWooCommerceWebhookSecretResolver !== hasWooCommerceWebhookDispatch) {
+    throw new TypeError(
+      "WooCommerce webhook runtime wiring requires both a server-side secret resolver and an idempotent dispatcher.",
+    );
+  }
+  if (hasWooCommerceWebhookSecretResolver) {
+    if (
+      typeof woocommerceWebhookSecretResolver?.resolve !== "function" ||
+      typeof woocommerceWebhookDispatch !== "function"
+    ) {
+      throw new TypeError("WooCommerce webhook runtime dependencies are invalid.");
+    }
+    if (!pool || !mongoConfigured || allowedWooCommerceStoreHosts.length === 0) {
+      throw new Error(
+        "WooCommerce webhook runtime wiring requires PostgreSQL, MongoDB and an explicit store-host allowlist.",
+      );
+    }
+    if (webhookProviders.length >= 20) {
+      throw new RangeError("The combined webhook provider limit is 20.");
+    }
+  }
   const providerIds = new Set();
   for (const provider of webhookProviders) {
     if (
@@ -233,6 +259,19 @@ export function createServerRuntime({
   const woocommerceStoreRegistry = pool
     ? createPostgresWooCommerceStoreRegistry(pool, { allowedHosts: allowedWooCommerceStoreHosts })
     : undefined;
+  const runtimeWebhookProviders = [...webhookProviders];
+  if (hasWooCommerceWebhookSecretResolver) {
+    if (providerIds.has("woocommerce")) {
+      throw new Error("The WooCommerce webhook provider is already registered.");
+    }
+    runtimeWebhookProviders.push(
+      createWooCommerceWebhookProvider({
+        storeRegistry: woocommerceStoreRegistry,
+        secretResolver: woocommerceWebhookSecretResolver,
+        dispatch: woocommerceWebhookDispatch,
+      }),
+    );
+  }
   const developerApiKeyRepository = pool ? createPostgresDeveloperApiKeyRepository(pool) : undefined;
   const developerApiKeyService = pool
     ? createDeveloperApiKeyService({
@@ -426,7 +465,7 @@ export function createServerRuntime({
   };
 
   const webhookHandlers = Object.fromEntries(
-    webhookProviders.map(({ providerId, verifyRequest }) => [
+    runtimeWebhookProviders.map(({ providerId, verifyRequest }) => [
       providerId,
       {
         receive: async ({ headers, rawBody }) => {
@@ -493,7 +532,9 @@ export function createServerRuntime({
       : null,
     webhookReplay: mongoRuntimePromise ? mongoRuntimePromise.then((mongo) => mongo.webhookReplay) : null,
     webhookInbox: mongoRuntimePromise ? mongoRuntimePromise.then((mongo) => mongo.webhookInbox) : null,
+    marketDataStore: mongoRuntimePromise ? mongoRuntimePromise.then((mongo) => mongo.marketData) : null,
     paperPortfolioStore: mongoRuntimePromise ? mongoRuntimePromise.then((mongo) => mongo.paperPortfolios) : null,
+    webhookProviderIds: Object.freeze(runtimeWebhookProviders.map(({ providerId }) => providerId)),
     processNoticeBoardLifecycleOnce: noticeBoardStore
       ? async ({ now, limit } = {}) =>
           noticeBoardStore.processLifecycleBatch({
@@ -517,7 +558,7 @@ export function createServerRuntime({
           const worker = createWebhookInboxWorker({
             inbox: mongo.webhookInbox,
             dispatchers: Object.fromEntries(
-              webhookProviders.map(({ providerId, dispatch }) => [providerId, dispatch]),
+              runtimeWebhookProviders.map(({ providerId, dispatch }) => [providerId, dispatch]),
             ),
           });
           return worker.processOnce({ workerId, leaseId, ...(nowMs === undefined ? {} : { nowMs }) });
