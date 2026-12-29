@@ -117,6 +117,19 @@ describe("OQ-18 autonomous emergency risk gate", () => {
     });
     expect(result.reasons).toContain("protective_stop_missing");
   });
+  it("treats a net-exposure direction reversal as a new position requiring a stop and capacity", () => {
+    const result = evaluateAutonomousRiskGate({
+      ...autonomous,
+      currentExposure: -0.2,
+      proposedExposure: 0.1,
+      openPositions: 3,
+      stopAttached: false,
+    });
+    expect(result.allowed).toBe(false);
+    expect(result.reasons).toEqual(
+      expect.arrayContaining(["open_position_limit", "protective_stop_missing"]),
+    );
+  });
   it("latches after breach and restarts only with explicit manual confirmation after recovery", () => {
     const latch = createEmergencyStopLatch();
     expect(latch.observe({ drawdown: 0.15, dailyLossFraction: 0 }).latched).toBe(true);
