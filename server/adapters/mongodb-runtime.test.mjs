@@ -17,6 +17,14 @@ function makeCollection() {
 function makeClient({ failPing = false, failIndex = false } = {}) {
   const collections = new Map([
     ["audit_events", makeCollection()],
+    ["admin_users", makeCollection()],
+    ["role_assignments", makeCollection()],
+    ["role_permissions", makeCollection()],
+    ["permissions", makeCollection()],
+    ["tenant_memberships", makeCollection()],
+    ["tenants", makeCollection()],
+    ["workspaces", makeCollection()],
+    ["notices", makeCollection()],
     ["execution_idempotency_v2", makeCollection()],
     ["research_experiments", makeCollection()],
     ["core_domain_events", makeCollection()],
@@ -83,6 +91,11 @@ describe("MongoDB runtime lifecycle", () => {
     expect(runtime.audit).toBeDefined();
     expect(runtime.audit.update).toBeUndefined();
     expect(runtime.audit.delete).toBeUndefined();
+    expect(runtime.authorizer).toBeTypeOf("function");
+    expect(runtime.tenantWorkspaceResolver).toBeTypeOf("function");
+    expect(runtime.noticeBoard).toBeDefined();
+    expect(fake.collections.get("notices").createIndex).toHaveBeenCalledTimes(3);
+    expect(fake.collections.get("admin_users").createIndex).toHaveBeenCalledTimes(2);
     expect(fake.collections.get("execution_idempotency_v2").createIndex).toHaveBeenCalledOnce();
     expect(fake.collections.get("research_experiments").createIndex).toHaveBeenCalledOnce();
     expect(fake.collections.get("core_domain_events").createIndex).toHaveBeenCalledTimes(2);
