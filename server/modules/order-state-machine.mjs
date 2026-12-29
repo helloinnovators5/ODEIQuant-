@@ -70,6 +70,7 @@ function validOrder(order) {
     QUANTITY.test(safe.quantity) &&
     Number.isSafeInteger(safe.version) &&
     safe.version >= 1 &&
+    safe.version < Number.MAX_SAFE_INTEGER &&
     TRANSITIONS[safe.status] instanceof Set &&
     (safe.riskPolicyVersion === undefined ||
       (typeof safe.riskPolicyVersion === "string" && safe.riskPolicyVersion.length > 0))
