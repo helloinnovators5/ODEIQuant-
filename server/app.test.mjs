@@ -488,7 +488,7 @@ describe("administrative HTTP foundation", () => {
 
     const response = await fetch(`${baseUrl}/v1/admin/notice-notifications?limit=101`);
     expect(response.status).toBe(400);
-    expect((await response.json()).error.code).toBe("INVALID_LIMIT");
+    expect((await response.json()).error.code).toBe("INVALID_SEARCH");
     expect(getNotificationInbox).not.toHaveBeenCalled();
   });
 
@@ -538,7 +538,7 @@ describe("administrative HTTP foundation", () => {
 
     const response = await fetch(`${baseUrl}/v1/admin/notices?limit=201`);
     expect(response.status).toBe(400);
-    expect((await response.json()).error.code).toBe("INVALID_LIMIT");
+    expect((await response.json()).error.code).toBe("INVALID_SEARCH");
     expect(getFeed).not.toHaveBeenCalled();
   });
 
@@ -600,7 +600,7 @@ describe("administrative HTTP foundation", () => {
     for (const query of ["?q=one&q=two", `?q=${"x".repeat(121)}`]) {
       const response = await fetch(`${baseUrl}/v1/admin/notices${query}`);
       expect(response.status).toBe(400);
-      expect((await response.json()).error.code).toBe("INVALID_LIMIT");
+      expect((await response.json()).error.code).toBe("INVALID_SEARCH");
     }
     expect(getFeed).not.toHaveBeenCalled();
   });
