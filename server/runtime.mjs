@@ -6,6 +6,8 @@ import { createPostgresRegistry } from "./adapters/postgres-registry.mjs";
 import { createOidcBearerAuthenticator } from "./adapters/oidc-authentication.mjs";
 import { createPostgresConfigurationRegistry } from "./adapters/postgres-configuration.mjs";
 import { createPostgresDemoDataRegistry } from "./adapters/postgres-demo-data.mjs";
+import { createPostgresDemoMarketDataFixtureStore } from "./adapters/postgres-demo-market-data-fixtures.mjs";
+import { createQuantMarketDataFixtureProvider } from "./modules/demo-market-data-fixture-provider.mjs";
 import { createPostgresNoticeBoardStore } from "./adapters/postgres-notice-board.mjs";
 import { createPostgresWooCommerceStoreRegistry } from "./adapters/postgres-woocommerce-stores.mjs";
 import { createPostgresDeveloperApiKeyRepository } from "./adapters/postgres-developer-api-keys.mjs";
@@ -33,6 +35,35 @@ import {
   reconcileSettledLedgerPostings,
 } from "./modules/settlement-ledger-posting.mjs";
 import { createSettlementLedgerReconciliationWorker as createSettlementLedgerReconciliationWorkerModule } from "./modules/settlement-ledger-reconciliation-worker.mjs";
+
+function mergeDemoDataFixtureProviders(additional = {}) {
+  if (
+    !additional ||
+    typeof additional !== "object" ||
+    Array.isArray(additional) ||
+    ![Object.prototype, null].includes(Object.getPrototypeOf(additional))
+  ) {
+    throw new TypeError("demoDataFixtureProviders must be a plain provider registry.");
+  }
+  const providers = Object.create(null);
+  providers["quant-market-data"] = createQuantMarketDataFixtureProvider();
+  const descriptors = Object.getOwnPropertyDescriptors(additional);
+  for (const key of Reflect.ownKeys(descriptors)) {
+    const descriptor = descriptors[key];
+    if (
+      typeof key !== "string" ||
+      !/^[a-z][a-z0-9._-]{1,63}$/.test(key) ||
+      !Object.hasOwn(descriptor, "value")
+    ) {
+      throw new TypeError("demoDataFixtureProviders must contain valid own provider records.");
+    }
+    if (Object.hasOwn(providers, key)) {
+      throw new TypeError("A built-in demo-data fixture provider cannot be replaced.");
+    }
+    providers[key] = descriptor.value;
+  }
+  return Object.freeze(providers);
+}
 
 export function parseAllowedWooCommerceStoreHosts(value = "") {
   if (typeof value !== "string") {
@@ -183,6 +214,7 @@ export function createServerRuntime({
   vercelSecretResolver,
   vercelClient,
   vercelSyncAudit,
+  demoDataFixtureProviders = {},
 } = {}) {
   const allowedOrigins = parseAllowedOrigins(env.ADMIN_ALLOWED_ORIGINS ?? "");
   const allowedVercelTargets = parseAllowedVercelTargets(env.VERCEL_ALLOWED_PROJECT_IDS ?? "");
@@ -191,6 +223,7 @@ export function createServerRuntime({
   const allowedWooCommerceStoreHosts = parseAllowedWooCommerceStoreHosts(
     env.WOOCOMMERCE_ALLOWED_STORE_HOSTS ?? "",
   );
+  const resolvedDemoDataFixtureProviders = mergeDemoDataFixtureProviders(demoDataFixtureProviders);
   const pool = env.DATABASE_URL ? createPostgresPool({ env, PoolClass }) : null;
   const mongoConfigured = typeof env.MONGODB_URI === "string" && env.MONGODB_URI.trim().length > 0;
   if (mongoConfigured && typeof MongoClientClass !== "function") {
@@ -254,7 +287,10 @@ export function createServerRuntime({
 
   const registry = pool ? createPostgresRegistry(pool) : undefined;
   const configurationRegistry = pool ? createPostgresConfigurationRegistry(pool) : undefined;
-  const demoDataRegistry = pool ? createPostgresDemoDataRegistry(pool) : undefined;
+  const demoDataRegistry = pool
+    ? createPostgresDemoDataRegistry(pool, { fixtureProviders: resolvedDemoDataFixtureProviders })
+    : undefined;
+  const demoMarketDataFixtures = pool ? createPostgresDemoMarketDataFixtureStore(pool) : undefined;
   const noticeBoardStore = pool ? createPostgresNoticeBoardStore(pool) : undefined;
   const woocommerceStoreRegistry = pool
     ? createPostgresWooCommerceStoreRegistry(pool, { allowedHosts: allowedWooCommerceStoreHosts })
@@ -510,6 +546,8 @@ export function createServerRuntime({
     billingStore,
     woocommerceStoreRegistry,
     noticeBoardStore,
+    demoMarketDataFixtures,
+    demoDataFixtureProviderKeys: Object.freeze(Object.keys(resolvedDemoDataFixtureProviders)),
     developerApiKeyRepository,
     developerApiKeyService,
     allowedDeveloperApiScopes: Object.freeze([...allowedDeveloperApiScopes]),
@@ -527,15 +565,15 @@ export function createServerRuntime({
     workspaceSelectionService,
     tenantWorkspaceResolver,
     mongoRuntime: mongoRuntimePromise,
+    marketDataStore: mongoRuntimePromise ? mongoRuntimePromise.then((mongo) => mongo.marketData) : null,
+    paperPortfolioStore: mongoRuntimePromise
+      ? mongoRuntimePromise.then((mongo) => mongo.paperPortfolios)
+      : null,
     coreDomainEvents: mongoRuntimePromise
       ? mongoRuntimePromise.then((mongo) => mongo.coreDomainEvents)
       : null,
     webhookReplay: mongoRuntimePromise ? mongoRuntimePromise.then((mongo) => mongo.webhookReplay) : null,
     webhookInbox: mongoRuntimePromise ? mongoRuntimePromise.then((mongo) => mongo.webhookInbox) : null,
-    marketDataStore: mongoRuntimePromise ? mongoRuntimePromise.then((mongo) => mongo.marketData) : null,
-    paperPortfolioStore: mongoRuntimePromise
-      ? mongoRuntimePromise.then((mongo) => mongo.paperPortfolios)
-      : null,
     webhookProviderIds: Object.freeze(runtimeWebhookProviders.map(({ providerId }) => providerId)),
     processNoticeBoardLifecycleOnce: noticeBoardStore
       ? async ({ now, limit } = {}) =>
@@ -636,7 +674,6 @@ export function createServerRuntime({
             emergencyStopStore: mongo.emergencyStop,
             orderStore: mongo.simulatedOrders,
             accountReservations: mongo.accountReservations,
-            paperPortfolioStore: mongo.paperPortfolios,
           });
         }
       : null,

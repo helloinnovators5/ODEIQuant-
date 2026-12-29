@@ -374,6 +374,31 @@ describe("server runtime wiring", () => {
     expect(await ready.json()).toEqual({ status: "ready" });
   });
 
+  it("does not allow caller configuration to replace the built-in synthetic market fixture provider", () => {
+    expect(() =>
+      createServerRuntime({
+        env: {},
+        demoDataFixtureProviders: {
+          "quant-market-data": { seed: async () => undefined },
+        },
+      }),
+    ).toThrow(/built-in demo-data fixture provider cannot be replaced/);
+
+    let getterCalled = false;
+    const unsafe = {};
+    Object.defineProperty(unsafe, "external-fixtures", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return {};
+      },
+    });
+    expect(() => createServerRuntime({ env: {}, demoDataFixtureProviders: unsafe })).toThrow(
+      /valid own provider records/,
+    );
+    expect(getterCalled).toBe(false);
+  });
+
   it("requires an explicitly injected OIDC login adapter to have database-backed browser session security", () => {
     expect(() =>
       createServerRuntime({
@@ -462,6 +487,8 @@ describe("server runtime wiring", () => {
     expect(await runtime.webhookInbox).toBe(mongo.webhookInbox);
     expect(await runtime.marketDataStore).toBe(mongo.marketData);
     expect(await runtime.paperPortfolioStore).toBe(mongo.paperPortfolios);
+    expect(runtime.demoMarketDataFixtures.getSeries).toEqual(expect.any(Function));
+    expect(runtime.demoDataFixtureProviderKeys).toContain("quant-market-data");
     expect(runtime.processWebhookInboxOnce).toEqual(expect.any(Function));
     expect(runtime.webhookProviderIds).toEqual(["woocommerce"]);
     const rawBody = Buffer.from('{"id":42,"status":"processing"}');
