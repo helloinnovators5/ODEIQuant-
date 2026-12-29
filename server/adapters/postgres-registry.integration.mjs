@@ -282,7 +282,12 @@ test("PostgreSQL control-plane adapters enforce registry, OIDC, RBAC, audit and 
      VALUES
        ($1, 'ci-synthetic-ready', TRUE, 'ready', 'test-fixtures'),
        ($2, 'ci-synthetic-disabled', TRUE, 'disabled', 'unconfigured')
-     ON CONFLICT (id) DO NOTHING`,
+     ON CONFLICT (id) DO UPDATE
+       SET scope_id = EXCLUDED.scope_id,
+           synthetic = TRUE,
+           state = EXCLUDED.state,
+           provider_key = EXCLUDED.provider_key,
+           removed_at = NULL`,
     ["00000000-0000-4000-8000-000000000082", "00000000-0000-4000-8000-000000000083"],
   );
   const demoDataRegistry = createPostgresDemoDataRegistry(pool, {
