@@ -566,7 +566,9 @@ export function createServerRuntime({
     tenantWorkspaceResolver,
     mongoRuntime: mongoRuntimePromise,
     marketDataStore: mongoRuntimePromise ? mongoRuntimePromise.then((mongo) => mongo.marketData) : null,
-    paperPortfolioStore: mongoRuntimePromise ? mongoRuntimePromise.then((mongo) => mongo.paperPortfolios) : null,
+    paperPortfolioStore: mongoRuntimePromise
+      ? mongoRuntimePromise.then((mongo) => mongo.paperPortfolios)
+      : null,
     coreDomainEvents: mongoRuntimePromise
       ? mongoRuntimePromise.then((mongo) => mongo.coreDomainEvents)
       : null,
