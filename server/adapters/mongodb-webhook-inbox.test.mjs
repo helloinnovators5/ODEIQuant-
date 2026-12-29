@@ -45,7 +45,8 @@ function collection() {
         !record ||
         record.status !== filter.status ||
         record.leaseOwner !== filter.leaseOwner ||
-        record.leaseId !== filter.leaseId
+        record.leaseId !== filter.leaseId ||
+        (filter.leaseUntil?.$gt && record.leaseUntil <= filter.leaseUntil.$gt)
       ) {
         return { matchedCount: 0 };
       }
@@ -97,6 +98,39 @@ describe("MongoDB durable webhook inbox", () => {
     await expect(inbox.acknowledge({ ...event, workerId: "worker-a", leaseId: "lease-a" })).resolves.toEqual({
       status: "delivered",
     });
+  });
+
+  it("renews only an unexpired lease owned by the requesting worker", async () => {
+    const inbox = createMongoWebhookInbox({ collection: collection(), leaseMs: 1_000 });
+    await inbox.enqueue({ ...event, nowMs: 10_000 });
+    await inbox.claim({ workerId: "worker-a", leaseId: "lease-a", nowMs: 10_001 });
+
+    await expect(
+      inbox.renewLease({
+        ...event,
+        workerId: "worker-a",
+        leaseId: "lease-a",
+        nowMs: 10_500,
+      }),
+    ).resolves.toEqual({ status: "renewed" });
+
+    await expect(
+      inbox.renewLease({
+        ...event,
+        workerId: "worker-b",
+        leaseId: "lease-a",
+        nowMs: 10_600,
+      }),
+    ).resolves.toEqual({ status: "lease_lost" });
+
+    await expect(
+      inbox.renewLease({
+        ...event,
+        workerId: "worker-a",
+        leaseId: "lease-a",
+        nowMs: 11_501,
+      }),
+    ).resolves.toEqual({ status: "lease_lost" });
   });
 
   it("reclaims expired leases and schedules bounded retry", async () => {
