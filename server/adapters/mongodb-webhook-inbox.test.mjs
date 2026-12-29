@@ -230,6 +230,37 @@ describe("MongoDB durable webhook inbox", () => {
     await expect(inbox.listDeadLetters()).resolves.toHaveLength(1);
   });
 
+  it("bounds expired exhausted-record cleanup per claim to avoid unbounded polling work", async () => {
+    const db = collection();
+    const originalFindOneAndUpdate = db.findOneAndUpdate.bind(db);
+    db.findOneAndUpdate = vi.fn(originalFindOneAndUpdate);
+    for (let index = 0; index < 101; index += 1) {
+      const eventId = `expired-${index}`;
+      db.records.set(`provider-a:${eventId}`, {
+        providerId: "provider-a",
+        eventId,
+        status: "processing",
+        attempts: 1,
+        availableAt: new Date(0),
+        leaseUntil: new Date(1),
+        createdAt: new Date(0),
+        updatedAt: new Date(0),
+        leaseId: "lease-a",
+        leaseOwner: "worker-a",
+      });
+    }
+    const inbox = createMongoWebhookInbox({ collection: db, maxAttempts: 1, leaseMs: 1_000 });
+
+    await expect(
+      inbox.claim({ workerId: "worker-b", leaseId: "lease-b", nowMs: 10_000 }),
+    ).resolves.toBeNull();
+
+    const records = [...db.records.values()];
+    expect(records.filter((record) => record.status === "dead_letter")).toHaveLength(100);
+    expect(records.filter((record) => record.status === "processing")).toHaveLength(1);
+    expect(db.findOneAndUpdate).toHaveBeenCalledTimes(101);
+  });
+
   it("dead-letters an expired lease after the final attempt instead of stranding it in processing", async () => {
     const db = collection();
     const inbox = createMongoWebhookInbox({ collection: db, maxAttempts: 1, leaseMs: 1_000 });

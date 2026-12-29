@@ -10,6 +10,7 @@ const EVENT = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,199}$/;
 const WORKER = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 const MAX_PAYLOAD_BYTES = 256 * 1024;
 const MAX_DATE_MS = 8_640_000_000_000_000;
+const EXPIRED_DEAD_LETTER_SWEEP_LIMIT = 100;
 
 function identifier(value, pattern, label) {
   if (typeof value !== "string" || !pattern.test(value)) {
@@ -198,7 +199,7 @@ export function createMongoWebhookInbox({
     // A worker can crash during its final permitted attempt. Once that lease
     // expires, no retry call exists to move the record to dead-letter. Reap
     // those records atomically before looking for another delivery.
-    while (true) {
+    for (let swept = 0; swept < EXPIRED_DEAD_LETTER_SWEEP_LIMIT; swept += 1) {
       const result = await collection.findOneAndUpdate(
         {
           status: "processing",
