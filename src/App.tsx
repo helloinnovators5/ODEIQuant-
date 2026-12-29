@@ -788,8 +788,8 @@ function App() {
               : page === "integrations"
                 ? "Developer Platform & Commerce"
                 : openModule
-                ? `Module Registry / ${openModule.id}`
-                : "Module Registry";
+                  ? `Module Registry / ${openModule.id}`
+                  : "Module Registry";
 
   // The sidebar is the menu this role holds. Filtering here is a convenience, not a control: the
   // API enforces the same grants, so a destination a role cannot use is never offered at all.
