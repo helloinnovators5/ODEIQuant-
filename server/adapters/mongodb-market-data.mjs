@@ -12,6 +12,31 @@ function requiredIdentifier(value, label) {
   return value;
 }
 
+function readOwnDataRecord(value, label, allowedKeys) {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    ![Object.prototype, null].includes(Object.getPrototypeOf(value))
+  ) {
+    throw new TypeError(`${label} must be a plain data record.`);
+  }
+  const descriptors = Object.getOwnPropertyDescriptors(value);
+  const record = Object.create(null);
+  for (const key of Reflect.ownKeys(descriptors)) {
+    const descriptor = descriptors[key];
+    if (
+      typeof key !== "string" ||
+      !allowedKeys.has(key) ||
+      !Object.hasOwn(descriptor, "value")
+    ) {
+      throw new TypeError(`${label} must contain only supported own data properties.`);
+    }
+    record[key] = descriptor.value;
+  }
+  return record;
+}
+
 function readDenseBars(value) {
   if (!Array.isArray(value) || value.length < 1 || value.length > MAX_BATCH) {
     throw new RangeError(`bars must contain between 1 and ${MAX_BATCH} observations.`);
@@ -78,12 +103,12 @@ function readStored(record, scope) {
     if (key !== "recordDigest" && key !== "createdAt" && key !== "_id") copy[key] = descriptor.value;
   }
   const normalized = normalizeOhlcvBar(copy);
-  const provenance = record.provenance;
+  const provenance = readOwnDataRecord(
+    record.provenance,
+    "Stored market-data provenance",
+    new Set(["providerId", "sourceTimestamp", "receivedAt"]),
+  );
   if (
-    !provenance ||
-    typeof provenance !== "object" ||
-    Array.isArray(provenance) ||
-    ![Object.prototype, null].includes(Object.getPrototypeOf(provenance)) ||
     provenance.providerId !== normalized.providerId ||
     provenance.sourceTimestamp !== normalized.timestamp ||
     provenance.receivedAt !== normalized.receivedAt ||
@@ -187,7 +212,12 @@ export function createMongoMarketDataStore({ collection, now = () => new Date() 
     });
   }
 
-  async function getSeries({ providerId, instrumentId, interval, from, to, limit = 10_000 } = {}) {
+  async function getSeries(input = {}) {
+    const { providerId, instrumentId, interval, from, to, limit = 10_000 } = readOwnDataRecord(
+      input,
+      "Market-data series options",
+      new Set(["providerId", "instrumentId", "interval", "from", "to", "limit"]),
+    );
     const scope = {
       providerId: requiredIdentifier(providerId, "providerId"),
       instrumentId: requiredIdentifier(instrumentId, "instrumentId"),
