@@ -301,7 +301,9 @@ test("PostgreSQL control-plane adapters enforce registry, OIDC, RBAC, audit and 
     true,
   );
   assert.ok(demoSnapshot.datasets.some((dataset) => dataset.scopeId === "ci-synthetic-ready"));
-  const configuredDemoDataset = demoSnapshot.datasets.find((dataset) => dataset.id === "00000000-0000-4000-8000-000000000082");
+  const configuredDemoDataset = demoSnapshot.datasets.find(
+    (dataset) => dataset.id === "00000000-0000-4000-8000-000000000082",
+  );
   assert.equal(configuredDemoDataset?.providerKey, "test-fixtures");
   assert.deepEqual(configuredDemoDataset?.supportedActions, ["remove"]);
 
