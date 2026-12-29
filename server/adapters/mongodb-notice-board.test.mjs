@@ -243,9 +243,19 @@ describe("MongoDB-native Notice Board store", () => {
     ]);
     const now = new Date("2026-12-29T12:00:00.000Z");
     const first = await h.store.acknowledge({ noticeId, tenantId, workspaceId, userId: actorId, now });
-    const replay = await h.store.acknowledge({ noticeId, tenantId, workspaceId, userId: actorId, now: new Date(now.getTime() + 5000) });
+    const replay = await h.store.acknowledge({
+      noticeId,
+      tenantId,
+      workspaceId,
+      userId: actorId,
+      now: new Date(now.getTime() + 5000),
+    });
     expect(first).toEqual({ acknowledged: true, replayed: false, acknowledgedAt: now.toISOString() });
-    expect(replay).toEqual(first);
+    expect(replay).toEqual({
+      acknowledged: true,
+      replayed: true,
+      acknowledgedAt: now.toISOString(),
+    });
     expect(h.acknowledgements.updateOne).toHaveBeenCalledTimes(2);
     expect(h.auditWriter.appendInTransaction).toHaveBeenCalledOnce();
     expect(h.auditWriter.appendInTransaction).toHaveBeenCalledWith({
