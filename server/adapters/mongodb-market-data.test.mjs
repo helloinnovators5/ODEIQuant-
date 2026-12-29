@@ -186,5 +186,16 @@ describe("MongoDB append-only market-data ledger", () => {
     await expect(
       store.getSeries({ providerId: "PROVIDER-A", instrumentId: "BTC-USD", interval: "1m", from: "bad" }),
     ).rejects.toThrow(/from/);
+
+    const provenanceCollection = fakeCollection();
+    const provenanceStore = createMongoMarketDataStore({ collection: provenanceCollection });
+    await provenanceStore.appendBars({ bars: [bar()] });
+    const provenanceKey = "PROVIDER-A|BTC-USD|1m|2026-12-29T10:00:00.000Z";
+    const provenanceRow = provenanceCollection.rows.get(provenanceKey);
+    provenanceRow.provenance.sourceTimestamp = "2026-12-29T10:01:00.000Z";
+    provenanceCollection.rows.set(provenanceKey, provenanceRow);
+    await expect(
+      provenanceStore.getSeries({ providerId: "PROVIDER-A", instrumentId: "BTC-USD", interval: "1m" }),
+    ).rejects.toThrow(/inconsistent provider provenance/);
   });
 });
