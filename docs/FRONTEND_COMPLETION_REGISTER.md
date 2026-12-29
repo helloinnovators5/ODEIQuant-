@@ -12,7 +12,7 @@ PR #599 is merged with OQ-05 OHLCV batch integrity and non-fabricating gap diagn
 
 # ODEI Quant — Whole-Frontend Completion Register
 
-**Baseline:** `main` at `e390a121ec3acc1ff7c43b05a92476b586f3c1e5` (29 December 2026)  
+**Baseline:** `main` at `0c2672c6e26493a2be8fcd68fcfe2d1ff4d11318` (28 December 2026)  
 **Scope:** the complete Vite/React/TypeScript frontend, including every OQ-01–OQ-24 screen and the MAC/MAD control-plane surfaces.  
 **Purpose:** an evidence-based work register. This document does not mark a feature complete merely because a screen, route, button, mock, or API contract exists.
 
