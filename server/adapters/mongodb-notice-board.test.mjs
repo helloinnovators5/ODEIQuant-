@@ -150,7 +150,9 @@ describe("MongoDB-native Notice Board store", () => {
           workspaceId,
           status: { $in: ["scheduled", "published"] },
         });
-        expect(filter.$and).toHaveLength(3);
+        expect(filter.$and).toHaveLength(4);
+        expect(filter.$and[2].$or).toHaveLength(4);
+        expect(filter.$and[3].$or[0].title.$options).toBe("i");
         return [h.records.get(noticeId)];
       },
     }));
