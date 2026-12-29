@@ -156,7 +156,7 @@ function validateStoredSettlement(record, scope) {
       typeof ledgerPosting.entryId !== "string" ||
       !/^[a-f0-9]{64}$/.test(ledgerPosting.entryId) ||
       !(ledgerPosting.postedAt instanceof Date) ||
-      !Number.isFinite(ledgerPosting.postedAt.getTime())
+      !Number.isFinite(Date.prototype.getTime.call(ledgerPosting.postedAt))
     ) {
       throw new Error("Stored settlement ledger posting marker is invalid.");
     }
