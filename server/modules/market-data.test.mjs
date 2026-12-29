@@ -141,6 +141,11 @@ describe("OQ-05 normalized market data and provenance", () => {
     expect(
       assessMarketDataFreshness({
         bar,
+        bar: normalizeOhlcvBar({
+          ...base,
+          timestamp: "2026-12-05T11:59:45.000Z",
+          receivedAt: "2026-12-05T11:59:20.000Z",
+        }),
         now: new Date("2026-12-05T11:59:00.000Z"),
         maxAgeMs: 60_000,
       }),
