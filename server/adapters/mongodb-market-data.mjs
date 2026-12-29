@@ -1,0 +1,194 @@
+import { createHash } from "node:crypto";
+import { normalizeOhlcvBar } from "../modules/market-data.mjs";
+
+const IDENTIFIER = /^[A-Z0-9][A-Z0-9._:/-]{0,63}$/;
+const MAX_BATCH = 1_000;
+const MAX_QUERY = 50_000;
+
+function requiredIdentifier(value, label) {
+  if (typeof value !== "string" || !IDENTIFIER.test(value)) {
+    throw new TypeError(`${label} must be a valid market-data identifier.`);
+  }
+  return value;
+}
+
+function readDenseBars(value) {
+  if (!Array.isArray(value) || value.length < 1 || value.length > MAX_BATCH) {
+    throw new RangeError(`bars must contain between 1 and ${MAX_BATCH} observations.`);
+  }
+  const descriptors = Object.getOwnPropertyDescriptors(value);
+  const keys = Reflect.ownKeys(descriptors);
+  if (
+    keys.length !== value.length + 1 ||
+    keys.some((key) => key !== "length" && (
+      typeof key !== "string" ||
+      !/^(0|[1-9]\\d*)$/.test(key) ||
+      Number(key) >= value.length ||
+      !Object.hasOwn(descriptors[key], "value") ||
+      !descriptors[key].enumerable
+    ))
+  ) {
+    throw new TypeError("bars must be a dense array of own data entries.");
+  }
+  return Array.from({ length: value.length }, (_, index) => {
+    const descriptor = descriptors[String(index)];
+    if (!descriptor || !Object.hasOwn(descriptor, "value") || !descriptor.enumerable) {
+      throw new TypeError("bars cannot contain sparse entries or accessors.");
+    }
+    return descriptor.value;
+  });
+}
+
+function digest(bar) {
+  return createHash("sha256").update(JSON.stringify(bar)).digest("hex");
+}
+
+function readStored(record, scope) {
+  if (!record || typeof record !== "object" || Array.isArray(record)) {
+    throw new Error("Stored market-data record is invalid.");
+  }
+  const allowed = new Set([
+    "providerId", "instrumentId", "interval", "timestamp", "receivedAt",
+    "open", "high", "low", "close", "volume", "provenance", "recordDigest", "createdAt", "_id",
+  ]);
+  const keys = Reflect.ownKeys(record);
+  if (keys.some((key) => typeof key !== "string" || !allowed.has(key))) {
+    throw new Error("Stored market-data record contains unsupported fields.");
+  }
+  const copy = {};
+  for (const key of keys) {
+    const descriptor = Object.getOwnPropertyDescriptor(record, key);
+    if (!descriptor?.enumerable || !Object.hasOwn(descriptor, "value")) {
+      throw new Error("Stored market-data record must contain data properties only.");
+    }
+    if (key !== "recordDigest" && key !== "createdAt" && key !== "_id") copy[key] = descriptor.value;
+  }
+  const normalized = normalizeOhlcvBar(copy);
+  if (
+    normalized.providerId !== scope.providerId ||
+    normalized.instrumentId !== scope.instrumentId ||
+    normalized.interval !== scope.interval ||
+    typeof record.recordDigest !== "string" ||
+    record.recordDigest !== digest(normalized) ||
+    !(record.createdAt instanceof Date) ||
+    !Number.isFinite(record.createdAt.getTime())
+  ) {
+    throw new Error("Stored market-data scope or digest is invalid.");
+  }
+  return Object.freeze({ ...normalized, createdAt: new Date(record.createdAt.getTime()) });
+}
+
+/**
+ * Append-only market-data observation ledger for OQ-05.
+ * Unique source identity prevents a later provider response from silently
+ * overwriting an earlier candle. Exact replays are idempotent; changed payloads
+ * for an existing source timestamp are reported as conflicts.
+ */
+export function createMongoMarketDataStore({ collection, now = () => new Date() } = {}) {
+  if (
+    !collection ||
+    typeof collection.createIndex !== "function" ||
+    typeof collection.insertOne !== "function" ||
+    typeof collection.findOne !== "function" ||
+    typeof collection.find !== "function"
+  ) {
+    throw new TypeError("A MongoDB collection with createIndex, insertOne, findOne and find is required.");
+  }
+  if (typeof now !== "function") throw new TypeError("now must be a function.");
+
+  async function ensureIndexes() {
+    return collection.createIndex(
+      { providerId: 1, instrumentId: 1, interval: 1, timestamp: 1 },
+      { unique: true, name: "uq_market_data_source_observation" },
+    );
+  }
+
+  async function appendBars(input = {}) {
+    if (!input || typeof input !== "object" || Array.isArray(input)) {
+      throw new TypeError("Market-data append request must be a plain data record.");
+    }
+    const keys = Reflect.ownKeys(input);
+    if (keys.some((key) => typeof key !== "string" || !["bars"].includes(key))) {
+      throw new TypeError("Market-data append request contains unsupported fields.");
+    }
+    const descriptor = Object.getOwnPropertyDescriptor(input, "bars");
+    if (!descriptor?.enumerable || !Object.hasOwn(descriptor, "value")) {
+      throw new TypeError("Market-data append request must contain own data properties.");
+    }
+    const bars = readDenseBars(descriptor.value).map(normalizeOhlcvBar);
+    const identities = new Set();
+    for (const bar of bars) {
+      const identity = [bar.providerId, bar.instrumentId, bar.interval, bar.timestamp].join("|");
+      if (identities.has(identity)) throw new Error("A batch cannot contain duplicate source observations.");
+      identities.add(identity);
+    }
+    const results = [];
+    for (const bar of bars) {
+      const recordDigest = digest(bar);
+      const createdAt = now();
+      if (!(createdAt instanceof Date) || !Number.isFinite(createdAt.getTime())) {
+        throw new TypeError("Market-data ledger clock must return a valid Date.");
+      }
+      try {
+        await collection.insertOne({ ...bar, recordDigest, createdAt });
+        results.push({ status: "created", timestamp: bar.timestamp });
+      } catch (error) {
+        if (error?.code !== 11000) throw new Error("Market-data persistence failed.");
+        const existing = await collection.findOne({
+          providerId: bar.providerId,
+          instrumentId: bar.instrumentId,
+          interval: bar.interval,
+          timestamp: bar.timestamp,
+        });
+        if (!existing) throw new Error("Duplicate market-data winner could not be read.");
+        const stored = readStored(existing, bar);
+        results.push({
+          status: stored.recordDigest === recordDigest ? "replay" : "conflict",
+          timestamp: bar.timestamp,
+        });
+      }
+    }
+    return Object.freeze({
+      created: results.filter((item) => item.status === "created").length,
+      replayed: results.filter((item) => item.status === "replay").length,
+      conflicts: results.filter((item) => item.status === "conflict").length,
+      results: Object.freeze(results.map((item) => Object.freeze(item))),
+    });
+  }
+
+  async function getSeries({ providerId, instrumentId, interval, from, to, limit = 10_000 } = {}) {
+    const scope = {
+      providerId: requiredIdentifier(providerId, "providerId"),
+      instrumentId: requiredIdentifier(instrumentId, "instrumentId"),
+      interval,
+    };
+    if (!["1m", "5m", "15m", "30m", "1h", "4h", "1d", "1w"].includes(interval)) {
+      throw new TypeError("interval must be a supported market-data interval.");
+    }
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_QUERY) {
+      throw new RangeError(`limit must be between 1 and ${MAX_QUERY}.`);
+    }
+    const query = { ...scope };
+    if (from !== undefined || to !== undefined) {
+      query.timestamp = {};
+      if (from !== undefined) {
+        if (typeof from !== "string" || Number.isNaN(Date.parse(from))) throw new TypeError("from must be a valid timestamp.");
+        query.timestamp.$gte = new Date(from).toISOString();
+      }
+      if (to !== undefined) {
+        if (typeof to !== "string" || Number.isNaN(Date.parse(to))) throw new TypeError("to must be a valid timestamp.");
+        query.timestamp.$lte = new Date(to).toISOString();
+      }
+      if (query.timestamp.$gte && query.timestamp.$lte && query.timestamp.$gte > query.timestamp.$lte) {
+        throw new RangeError("from must not be later than to.");
+      }
+    }
+    const rows = await collection.find(query).sort({ timestamp: 1 }).limit(limit + 1).toArray();
+    if (!Array.isArray(rows) || rows.length > limit) {
+      throw new RangeError("Market-data series exceeds the requested result limit.");
+    }
+    return Object.freeze(rows.map((row) => readStored(row, scope)));
+  }
+
+  return Object.freeze({ ensureIndexes, appendBars, getSeries });
+}
