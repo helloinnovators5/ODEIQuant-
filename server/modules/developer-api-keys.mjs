@@ -325,7 +325,9 @@ export function createDeveloperApiKeyService({
         "Developer API quota authorization",
         new Set(["token", "requiredScope", "environment", "tenantId", "workspaceId", "nowMs"]),
       );
-      const authorization = await service.authorize(options);
+      const authorizationOptions = { ...options };
+      delete authorizationOptions.nowMs;
+      const authorization = await service.authorize(authorizationOptions);
       if (!authorization.allowed) {
         return Object.freeze({ ...authorization, quota: null });
       }
