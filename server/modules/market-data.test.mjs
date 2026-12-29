@@ -102,9 +102,10 @@ describe("OQ-05 normalized market data and provenance", () => {
         throw new Error("overridden Date getTime getter executed");
       },
     });
-    expect(
-      assessMarketDataFreshness({ bar, now, maxAgeMs: 60_000 }),
-    ).toMatchObject({ fresh: true, reason: "within_threshold" });
+    expect(assessMarketDataFreshness({ bar, now, maxAgeMs: 60_000 })).toMatchObject({
+      fresh: true,
+      reason: "within_threshold",
+    });
     expect(getterCalled).toBe(false);
   });
 
