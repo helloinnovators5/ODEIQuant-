@@ -67,6 +67,7 @@ describe("deterministic quant market-data fixture provider", () => {
     const provider = createQuantMarketDataFixtureProvider();
     await expect(provider.seed(client, { ...context, scopeId: "workspace:other" })).rejects.toThrow(/scope or provider/);
     await expect(provider.reset(client, { ...context, providerKey: "untrusted" })).rejects.toThrow(/scope or provider/);
+    await expect(provider.seed(client, { ...context, action: "reset" })).rejects.toThrow(/scope, provider or action/);
     let getterCalled = false;
     const unsafe = { ...context };
     Object.defineProperty(unsafe, "datasetId", {
