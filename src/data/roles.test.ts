@@ -31,9 +31,9 @@ const EXPECTED_GRANTS: Readonly<Record<string, readonly Permission[]>> = {
 };
 
 const EXPECTED_MENU: Readonly<Record<string, readonly string[]>> = {
-  tenant_owner: ["dashboard", "modules", "notices", "approvals", "configuration", "demo"],
-  tenant_admin: ["dashboard", "modules", "notices", "approvals", "configuration", "demo"],
-  workspace_admin: ["dashboard", "modules", "notices", "configuration", "demo"],
+  tenant_owner: ["dashboard", "modules", "notices", "approvals", "configuration", "integrations", "demo"],
+  tenant_admin: ["dashboard", "modules", "notices", "approvals", "configuration", "integrations", "demo"],
+  workspace_admin: ["dashboard", "modules", "notices", "configuration", "integrations", "demo"],
   workspace_member: ["dashboard", "modules", "notices"],
   workspace_viewer: ["dashboard", "modules", "notices"],
 };
@@ -85,7 +85,7 @@ describe("user categories", () => {
 
   it("keeps demo-data management inside the Master Admin Console", () => {
     const macDestinations = DESTINATIONS.filter((destination) => destination.mac).map((item) => item.id);
-    expect(macDestinations).toEqual(["approvals", "configuration", "demo"]);
+    expect(macDestinations).toEqual(["approvals", "configuration", "integrations", "demo"]);
     expect(DESTINATIONS.find((destination) => destination.id === "demo")?.description).toContain("MAC");
   });
 
