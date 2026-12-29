@@ -345,7 +345,11 @@ export function createPostgresDeveloperApiKeyRepository(pool) {
     },
 
     async listQuotaUsageForWorkspace(input = {}) {
-      const { tenantId, workspaceId, limit = 50 } = readOwnDataRecord(
+      const {
+        tenantId,
+        workspaceId,
+        limit = 50,
+      } = readOwnDataRecord(
         input,
         "Developer API quota usage listing options",
         new Set(["tenantId", "workspaceId", "limit"]),
