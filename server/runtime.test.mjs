@@ -48,19 +48,21 @@ class FakePool {
     if (sql.includes("FROM control_plane.woocommerce_stores")) {
       const now = new Date("2026-12-29T00:00:00.000Z");
       return {
-        rows: [{
-          id: "00000000-0000-4000-8000-000000000074",
-          tenant_id: "tenant-a",
-          workspace_id: "workspace-a",
-          store_url: "https://shop.example.com",
-          consumer_key_reference: "vault://odei/shop/key",
-          consumer_secret_reference: "vault://odei/shop/secret",
-          webhook_secret_reference: "vault://odei/shop/webhook",
-          status: "active",
-          created_by: "00000000-0000-4000-8000-000000000061",
-          created_at: now,
-          updated_at: now,
-        }],
+        rows: [
+          {
+            id: "00000000-0000-4000-8000-000000000074",
+            tenant_id: "tenant-a",
+            workspace_id: "workspace-a",
+            store_url: "https://shop.example.com",
+            consumer_key_reference: "vault://odei/shop/key",
+            consumer_secret_reference: "vault://odei/shop/secret",
+            webhook_secret_reference: "vault://odei/shop/webhook",
+            status: "active",
+            created_by: "00000000-0000-4000-8000-000000000061",
+            created_at: now,
+            updated_at: now,
+          },
+        ],
       };
     }
     throw new Error("Unexpected pool query");
@@ -459,10 +461,9 @@ describe("server runtime wiring", () => {
     expect(runtime.processWebhookInboxOnce).toEqual(expect.any(Function));
     expect(runtime.webhookProviderIds).toEqual(["woocommerce"]);
     const rawBody = Buffer.from('{"id":42,"status":"processing"}');
-    const signature = createHmac(
-      "sha256",
-      "runtime-woocommerce-webhook-secret-with-sufficient-length",
-    ).update(rawBody).digest("base64");
+    const signature = createHmac("sha256", "runtime-woocommerce-webhook-secret-with-sufficient-length")
+      .update(rawBody)
+      .digest("base64");
     const webhookResponse = await fetch(`${baseUrl}/v1/webhooks/woocommerce`, {
       method: "POST",
       headers: {
