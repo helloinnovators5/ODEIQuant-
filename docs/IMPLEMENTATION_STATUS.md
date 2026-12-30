@@ -1,3 +1,29 @@
+# Latest parallel engineering checkpoint — 30 December 2026 (main 04c36a13)
+
+This checkpoint supersedes earlier dated summaries below; historical entries are retained for audit context.
+
+- **Canonical main at checkpoint:** `04c36a1374e41aa70fb190094963b4718ffba8b8`.
+- **PR #736 merged — OQ-21 Notice Board active-membership authorization:** Notice Board acknowledgement writes now require active tenant/workspace membership and an active administrator account inside the same transaction. The membership and account rows are locked for the receipt transaction, preventing concurrent deactivation from racing acknowledgement. Feed queries also enforce active membership in SQL rather than relying solely on caller context. Regression tests cover inactive-member rejection and database-level feed scoping. Exact-head Vite CI, Browser E2E, PostgreSQL control-plane migration tests and CodeQL all passed. This is targeted authorization hardening only; it does not complete the Notice Board UI, notification delivery lifecycle, moderation, attachment handling or production operations.
+- **PR #735 merged — central status checkpoint refresh:** recorded PR #734 and the current evidence boundary. Exact-head Vite CI, Browser E2E and CodeQL passed; post-merge Vite CI, Browser E2E and CodeQL also passed.
+- **PR #734 merged — OQ-22 Developer API key clock validation:** injected service clocks are read through `Date.prototype.getTime.call` and a bounded epoch range. Key issuance, expiry authorization and quota-window calculation avoid instance-overridable `getTime` access; invalid clocks fail closed. Regression coverage exercises issuance, authorization and durable quota consumption with hostile own getters. Exact-head Vite CI, Browser E2E, PostgreSQL control-plane migration tests and CodeQL all passed; all four post-merge workflows also passed. This is targeted API-key clock hardening only; the Developer Platform portal, API catalog, SDKs and full durable quota enforcement remain incomplete.
+- **PR #731 remains merged — OQ-20 worker-lease expiry validation:** persisted lease expiry timestamps are copied through the intrinsic Date operation, with explicit fail-closed renewal validation. Exact-head Vite CI, Browser E2E, PostgreSQL migration, MongoDB replica-set integration and CodeQL passed; post-merge workflows also passed.
+- **Global OQ acceptance:** the evidence-based register remains 24 modules In Progress and 0 Verified Built. These targeted increments do not change module-level acceptance.
+- **Parallel workstreams remain open (16 tracked):** #352 WordPress; #350 WooCommerce; #349 Developer Platform; #348 Notice Board; #329 whole-ecosystem audit; #327 Telegram; #318 repository governance; #314 ledger/settlement/treasury; #313 PQC/Solana; #312 market-data/AI provenance; #311 authenticated frontend; #309 execution reservations/reconciliation; #308 MAC/Vercel worker; #307 MongoDB operations; #163 frontend/backend integration; #115 VT Markets production execution.
+- **Production target:** `https://odeiquant.vercel.app`. Authenticated production deployment remains unverified. MAC-to-Vercel sync is partially operational in repository/CI scope, but actual ODEI project binding, authorized GitHub Login Connection, approved production secret resolution and non-production end-to-end reconciliation remain blocked/unverified.
+- **Governance:** branch-protection enforcement remains unverified.
+- **Live execution:** real-money order transmission remains gated on provider/entity, jurisdiction, account, security, market-data, persistence, risk, reconciliation, operational and release evidence. No profitable autonomous-trading claim is made.
+
+## Next parallel engineering priorities
+
+1. **OQ-15/OQ-18 (#309):** authoritative account inventory, close/reduce-position reservations and fill/reconciliation for partial fills, rejects, cancels and interrupted transitions.
+2. **OQ-19/OQ-20 (#314):** provider statement matching, durable scheduling, ledger reconciliation and exception recovery.
+3. **OQ-05/OQ-06/OQ-09/OQ-10/OQ-13 (#312):** licensed data access, provenance, revision-aware point-in-time history and reproducible research/forecasting.
+4. **Frontend/auth/MAC (#308/#311/#163):** actual Vercel project binding, authenticated preview lifecycle, durable supervision and deployment smoke/recovery evidence.
+5. **Platform and advanced lanes (#327/#348/#349/#350/#352/#313/#115):** continue independent, narrow implementation increments with explicit external dependencies.
+6. **Operations/governance (#307/#318):** replica-set failover/restore/restart evidence and enforceable repository rulesets.
+
+---
+
 # Latest parallel engineering checkpoint — 30 December 2026 (main 0df4d53b)
 
 This checkpoint supersedes earlier dated summaries below; historical entries are retained for audit context.
