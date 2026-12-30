@@ -386,6 +386,67 @@ describe("developer API key lifecycle", () => {
     });
   });
 
+  it("does not invoke overridden getTime getters on injected clocks across issuance, authorization and quota", async () => {
+    let getterCalls = 0;
+    const clock = () => {
+      const value = new Date("2026-12-27T00:00:00.000Z");
+      Object.defineProperty(value, "getTime", {
+        configurable: true,
+        get() {
+          getterCalls += 1;
+          throw new Error("overridden Date getTime getter executed");
+        },
+      });
+      return value;
+    };
+    const repository = createMemoryRepository();
+    repository.consumeQuota = async (input) => ({
+      allowed: true,
+      used: 1,
+      limit: input.limit,
+      remaining: input.limit - 1,
+      windowStartMs: input.nowMs,
+      resetAtMs: input.nowMs + input.windowDurationMs,
+      retryAfterMs: 0,
+      reason: null,
+    });
+    const service = createDeveloperApiKeyService({
+      repository,
+      allowedScopes,
+      clock,
+      resolveQuota: async () => ({ limit: 5, windowDurationMs: 60_000 }),
+    });
+    const issued = await service.issue({
+      environment: "sandbox",
+      tenantId: "tenant-a",
+      workspaceId: "workspace-a",
+      scopes: ["orders:read"],
+      actorId: "admin-1",
+      expiresAt: "2026-12-27T01:00:00.000Z",
+    });
+
+    await expect(
+      service.authorize({
+        token: issued.secret,
+        requiredScope: "orders:read",
+        tenantId: "tenant-a",
+        workspaceId: "workspace-a",
+      }),
+    ).resolves.toMatchObject({ allowed: true });
+
+    await expect(
+      service.authorizeAndConsume({
+        token: issued.secret,
+        requiredScope: "orders:read",
+        environment: "sandbox",
+      }),
+    ).resolves.toMatchObject({
+      allowed: true,
+      quota: { used: 1, limit: 5, remaining: 4, retryAfterMs: 0 },
+    });
+    expect(getterCalls).toBe(0);
+  });
+
   it("fails closed when the durable quota repository returns unsafe or inconsistent data", async () => {
     const issuedRepository = createMemoryRepository();
     const issuedService = createDeveloperApiKeyService({
