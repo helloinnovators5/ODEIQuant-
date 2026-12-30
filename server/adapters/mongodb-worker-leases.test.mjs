@@ -98,6 +98,34 @@ describe("MongoDB distributed worker leases", () => {
     });
   });
 
+  it("uses intrinsic Date validation for persisted lease expiries during acquire and renewal", async () => {
+    const db = makeCollection();
+    const originalFindOneAndUpdate = db.findOneAndUpdate.bind(db);
+    let getterCalls = 0;
+    db.findOneAndUpdate = async (...args) => {
+      const result = await originalFindOneAndUpdate(...args);
+      if (result?.value?.leaseExpiresAt instanceof Date) {
+        Object.defineProperty(result.value.leaseExpiresAt, "getTime", {
+          configurable: true,
+          get() {
+            getterCalls += 1;
+            throw new Error("must not execute");
+          },
+        });
+      }
+      return result;
+    };
+    const store = createMongoWorkerLeaseStore({ collection: db });
+    const acquired = await store.acquire({ leaseKey, ownerId: "worker-a", nowMs: 10_000 });
+    expect(acquired.status).toBe("acquired");
+    expect(acquired.leaseExpiresAt).toEqual(new Date(130_000));
+
+    const renewed = await store.renew({ lease: acquired.lease, nowMs: 20_000 });
+    expect(renewed.status).toBe("renewed");
+    expect(renewed.leaseExpiresAt).toEqual(new Date(140_000));
+    expect(getterCalls).toBe(0);
+  });
+
   it("validates hostile inputs and refuses invalid durations without executing getters", async () => {
     const store = createMongoWorkerLeaseStore({ collection: makeCollection() });
     let getterCalled = false;
