@@ -36,6 +36,7 @@ function mockPool({
   lifecycleTransitions = [],
   audienceCount = 5,
   notificationRows = [],
+  activeMembership = true,
 } = {}) {
   const calls = [];
   let released = false;
@@ -43,6 +44,9 @@ function mockPool({
     async query(sql, values = []) {
       calls.push({ sql, values });
       if (["BEGIN", "COMMIT", "ROLLBACK"].includes(sql)) return { rows: [] };
+      if (sql.includes("FROM control_plane.tenant_workspace_memberships AS membership")) {
+        return { rows: activeMembership ? [{ admin_user_id: userId }] : [] };
+      }
       if (sql.includes("FROM control_plane.admin_users")) return { rows: [{ id: adminId }] };
       if (sql.includes("INSERT INTO control_plane.notices")) {
         return {
@@ -546,6 +550,21 @@ describe("PostgreSQL Notice Board persistence", () => {
       true,
     );
     expect(mock.calls.some((call) => call.sql.includes("INSERT INTO control_plane.audit_events"))).toBe(true);
+    expect(mock.calls.at(-1).sql).toBe("COMMIT");
+  });
+
+  it("does not acknowledge notices for users without an active workspace membership", async () => {
+    const mock = mockPool({ activeMembership: false });
+    const store = createPostgresNoticeBoardStore(mock.pool);
+    await expect(
+      store.acknowledge({ noticeId, tenantId, workspaceId, userId, now: createdAt }),
+    ).resolves.toEqual({ acknowledged: false, reason: "notice_not_acknowledgeable" });
+    expect(
+      mock.calls.some((call) => call.sql.includes("FROM control_plane.notices")),
+    ).toBe(false);
+    expect(
+      mock.calls.some((call) => call.sql.includes("INSERT INTO control_plane.notice_acknowledgements")),
+    ).toBe(false);
     expect(mock.calls.at(-1).sql).toBe("COMMIT");
   });
 
