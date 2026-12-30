@@ -111,6 +111,7 @@ function readDenseRecords(value, label, maximum) {
           !Object.hasOwn(descriptors[key], "value") ||
           !descriptors[key].enumerable
         ),
+    ),
   ) {
     throw new TypeError(`${label} must be a dense own-data array.`);
   }
