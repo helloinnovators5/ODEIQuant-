@@ -263,4 +263,31 @@ describe("MongoDB append-only quant ledger", () => {
     const store = createMongoLedgerStore({ collection });
     await expect(store.create({ ...ids, entry })).rejects.toThrow("Ledger entry persistence failed.");
   });
+  it("rejects custom-prototype and overridden-method posting arrays without executing them", async () => {
+    const collection = fakeCollection();
+    const store = createMongoLedgerStore({ collection });
+    let mapCalled = false;
+    const customPrototype = Object.create(Array.prototype);
+    const hostile = [...entry.postings];
+    Object.setPrototypeOf(hostile, customPrototype);
+    hostile.map = () => {
+      mapCalled = true;
+      throw new Error("untrusted map executed");
+    };
+    await expect(store.create({ ...ids, entry: { ...entry, postings: hostile } })).rejects.toThrow();
+    expect(mapCalled).toBe(false);
+    expect(collection.insertOne).not.toHaveBeenCalled();
+
+    const overridden = [...entry.postings];
+    Object.defineProperty(overridden, "map", {
+      enumerable: false,
+      value() {
+        mapCalled = true;
+        throw new Error("untrusted map executed");
+      },
+    });
+    await expect(store.create({ ...ids, entry: { ...entry, postings: overridden } })).rejects.toThrow();
+    expect(mapCalled).toBe(false);
+    expect(collection.insertOne).not.toHaveBeenCalled();
+  });
 });

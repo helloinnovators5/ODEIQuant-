@@ -30,28 +30,19 @@ function plainDataObject(value, label) {
 
 function normalizeEntry(input) {
   plainDataObject(input, "Journal entry");
-  if (!Array.isArray(input.postings) || input.postings.length < 2 || input.postings.length > 1_000) {
+  const postings = readDenseRecords(input.postings, "Journal postings", 1_000);
+  if (postings.length < 2) {
     throw new TypeError("A journal entry needs between 2 and 1000 postings.");
   }
-  const keys = Reflect.ownKeys(input.postings);
-  if (keys.length !== input.postings.length + 1 || keys.some((key) => typeof key !== "string")) {
-    throw new TypeError("Journal postings must be a dense array without extra properties.");
-  }
-  for (let index = 0; index < input.postings.length; index += 1) {
-    const descriptor = Object.getOwnPropertyDescriptor(input.postings, String(index));
-    if (!descriptor || !Object.hasOwn(descriptor, "value")) {
-      throw new TypeError("Journal postings cannot contain accessors or sparse entries.");
-    }
-    plainDataObject(descriptor.value, `Posting ${index}`);
-  }
+  const normalizedPostings = postings.map((posting, index) => {
+    const data = plainDataObject(posting, `Posting ${index}`);
+    return { account: data.account, amountMinor: data.amountMinor };
+  });
   const entry = createJournalEntry({
     entryId: input.entryId,
     postedAt: input.postedAt,
     reason: input.reason,
-    postings: input.postings.map((posting) => ({
-      account: posting.account,
-      amountMinor: posting.amountMinor,
-    })),
+    postings: normalizedPostings,
   });
   if (input.reversal === true) {
     if (typeof input.reversesEntryId !== "string" || !ENTRY_ID.test(input.reversesEntryId)) {
@@ -104,7 +95,7 @@ function readStoredLedgerRecord(record, scope) {
 }
 
 function readDenseRecords(value, label, maximum) {
-  if (!Array.isArray(value) || value.length > maximum) {
+  if (!Array.isArray(value) || value.length > maximum || Object.getPrototypeOf(value) !== Array.prototype) {
     throw new Error(`${label} returned an invalid or oversized result set.`);
   }
   const descriptors = Object.getOwnPropertyDescriptors(value);
@@ -117,7 +108,8 @@ function readDenseRecords(value, label, maximum) {
         (typeof key !== "string" ||
           !/^(0|[1-9]\d*)$/.test(key) ||
           Number(key) >= value.length ||
-          !Object.hasOwn(descriptors[key], "value")),
+          !Object.hasOwn(descriptors[key], "value") ||
+          !descriptors[key].enumerable),
     )
   ) {
     throw new TypeError(`${label} must be a dense own-data array.`);
@@ -125,7 +117,7 @@ function readDenseRecords(value, label, maximum) {
   const records = [];
   for (let index = 0; index < value.length; index += 1) {
     const descriptor = descriptors[String(index)];
-    if (!descriptor || !Object.hasOwn(descriptor, "value")) {
+    if (!descriptor || !Object.hasOwn(descriptor, "value") || !descriptor.enumerable) {
       throw new TypeError(`${label} cannot contain sparse entries.`);
     }
     records.push(descriptor.value);
