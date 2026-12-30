@@ -550,6 +550,17 @@ export function createPostgresNoticeBoardStore(pool) {
              FROM control_plane.notices
             WHERE tenant_id = $1 AND workspace_id = $2
               AND status IN ('scheduled', 'published')
+              AND EXISTS (
+                SELECT 1
+                  FROM control_plane.tenant_workspace_memberships AS membership
+                  JOIN control_plane.admin_users AS member
+                    ON member.id = membership.admin_user_id
+                 WHERE membership.tenant_id::text = $1
+                   AND membership.workspace_id::text = $2
+                   AND membership.admin_user_id = $6
+                   AND membership.state = 'active'
+                   AND member.active = TRUE
+              )
               AND (publish_at IS NULL OR publish_at <= $3)
               AND (expires_at IS NULL OR expires_at > $3)
               AND (
@@ -561,7 +572,7 @@ export function createPostgresNoticeBoardStore(pool) {
               )
             ORDER BY pinned DESC, COALESCE(publish_at, created_at) DESC, id DESC
             LIMIT $5`,
-          [tenant, workspace, instant, search, limit],
+          [tenant, workspace, instant, search, limit, user],
         );
         const viewer = { tenantId: tenant, workspaceId: workspace, userId: user, roles: viewerRoles };
         return Object.freeze(
