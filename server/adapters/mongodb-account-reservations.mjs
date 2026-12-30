@@ -535,7 +535,10 @@ export function createMongoAccountReservationStore({
       // expired to free their cash/exposure reservation, but must never commit
       // into a position without consuming a reserved position slot.
       if (nextStatus === "committed" && !reservation.opensPosition) {
-        return Object.freeze({ status: "position_inventory_required", reservation: Object.freeze(reservation) });
+        return Object.freeze({
+          status: "position_inventory_required",
+          reservation: Object.freeze(reservation),
+        });
       }
       // The expiry sweep is only a candidate selector. Re-check the current
       // transactional record so a stale sweep result cannot release capacity
