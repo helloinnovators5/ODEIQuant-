@@ -9,6 +9,89 @@ const IDENTIFIER = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 const PROVIDER = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 const EVENT = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,199}$/;
 
+const MAX_PAYLOAD_BYTES = 256 * 1024;
+const MAX_PAYLOAD_DEPTH = 64;
+
+function snapshotJsonValue(value, ancestors, depth = 0) {
+  if (depth > MAX_PAYLOAD_DEPTH) {
+    throw new TypeError("Claim payload exceeds the maximum JSON nesting depth.");
+  }
+  if (value === null || typeof value === "string" || typeof value === "boolean") return value;
+  if (typeof value === "number") {
+    if (!Number.isFinite(value)) throw new TypeError("Claim payload numbers must be finite.");
+    return value;
+  }
+  if (!value || typeof value !== "object") {
+    throw new TypeError("Claim payload must contain only JSON data values.");
+  }
+  if (ancestors.has(value)) throw new TypeError("Claim payload must not contain circular references.");
+  ancestors.add(value);
+  try {
+    if (Array.isArray(value)) {
+      if (Object.getPrototypeOf(value) !== Array.prototype || value.length > MAX_PAYLOAD_BYTES) {
+        throw new TypeError("Claim payload arrays must be ordinary bounded arrays.");
+      }
+      const descriptors = Object.getOwnPropertyDescriptors(value);
+      const keys = Reflect.ownKeys(descriptors);
+      if (keys.some((key) => typeof key !== "string" || (key !== "length" && !/^(0|[1-9]\\d*)$/.test(key)))) {
+        throw new TypeError("Claim payload arrays must not contain custom or symbol properties.");
+      }
+      const result = new Array(value.length);
+      let count = 0;
+      for (const key of keys) {
+        if (key === "length") continue;
+        const index = Number(key);
+        const descriptor = descriptors[key];
+        if (
+          !Number.isSafeInteger(index) ||
+          index >= value.length ||
+          !descriptor.enumerable ||
+          !Object.hasOwn(descriptor, "value")
+        ) {
+          throw new TypeError("Claim payload arrays must be dense own data arrays.");
+        }
+        result[index] = snapshotJsonValue(descriptor.value, ancestors, depth + 1);
+        count += 1;
+      }
+      if (count !== value.length) throw new TypeError("Claim payload arrays must not be sparse.");
+      return Object.freeze(result);
+    }
+    const prototype = Object.getPrototypeOf(value);
+    if (prototype !== Object.prototype && prototype !== null) {
+      throw new TypeError("Claim payload objects must be plain JSON records.");
+    }
+    const descriptors = Object.getOwnPropertyDescriptors(value);
+    const result = Object.create(null);
+    for (const key of Reflect.ownKeys(descriptors)) {
+      const descriptor = descriptors[key];
+      if (typeof key !== "string" || !descriptor.enumerable || !Object.hasOwn(descriptor, "value")) {
+        throw new TypeError("Claim payload objects must contain only enumerable own data properties.");
+      }
+      result[key] = snapshotJsonValue(descriptor.value, ancestors, depth + 1);
+    }
+    return Object.freeze(result);
+  } finally {
+    ancestors.delete(value);
+  }
+}
+
+function snapshotClaimPayload(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new TypeError("Claim payload must be a JSON object.");
+  }
+  const snapshot = snapshotJsonValue(value, new WeakSet());
+  let serialized;
+  try {
+    serialized = JSON.stringify(snapshot);
+  } catch {
+    throw new TypeError("Claim payload must be JSON serializable.");
+  }
+  if (typeof serialized !== "string" || Buffer.byteLength(serialized, "utf8") > MAX_PAYLOAD_BYTES) {
+    throw new RangeError("Claim payload exceeds the 256 KiB limit.");
+  }
+  return snapshot;
+}
+
 function readOwnDataRecord(value, label, allowedKeys) {
   if (
     !value ||
@@ -153,7 +236,7 @@ export function createWebhookInboxWorker(input = {}) {
 
       const providerId = readClaimField(claim, "providerId");
       const eventId = readClaimField(claim, "eventId");
-      const payload = readClaimField(claim, "payload");
+      const payload = snapshotClaimPayload(readClaimField(claim, "payload"));
       if (typeof providerId !== "string" || !PROVIDER.test(providerId)) {
         throw new TypeError("Claim providerId is invalid.");
       }
