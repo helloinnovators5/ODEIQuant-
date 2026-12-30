@@ -95,7 +95,7 @@ function readDenseRows(value, maximum) {
       (key) =>
         key !== "length" &&
         (typeof key !== "string" ||
-          !/^(0|[1-9]\\d*)$/.test(key) ||
+          !/^(0|[1-9]\d*)$/.test(key) ||
           Number(key) >= value.length ||
           !Object.hasOwn(descriptors[key], "value") ||
           !descriptors[key].enumerable),
