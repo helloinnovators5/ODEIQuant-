@@ -136,10 +136,11 @@ export function createMongoWorkerLeaseStore({ collection, defaultLeaseMs = 120_0
       ) {
         throw new Error("Worker lease acquisition returned an invalid record.");
       }
+      const leaseExpiresAtMs = Date.prototype.getTime.call(record.leaseExpiresAt);
       return Object.freeze({
         status: "acquired",
         lease: Object.freeze({ leaseKey, ownerId, fence: record.fence }),
-        leaseExpiresAt: new Date(record.leaseExpiresAt.getTime()),
+        leaseExpiresAt: new Date(leaseExpiresAtMs),
       });
     } catch (error) {
       if (error?.code === 11000) return Object.freeze({ status: "busy", lease: null });
@@ -169,10 +170,17 @@ export function createMongoWorkerLeaseStore({ collection, defaultLeaseMs = 120_0
       );
       const record = unwrap(result);
       if (!record) return Object.freeze({ status: "lease_lost", lease: null });
+      if (
+        !(record.leaseExpiresAt instanceof Date) ||
+        !Number.isFinite(Date.prototype.getTime.call(record.leaseExpiresAt))
+      ) {
+        throw new Error("Worker lease renewal returned an invalid expiry timestamp.");
+      }
+      const leaseExpiresAtMs = Date.prototype.getTime.call(record.leaseExpiresAt);
       return Object.freeze({
         status: "renewed",
         lease: Object.freeze({ ...lease }),
-        leaseExpiresAt: new Date(record.leaseExpiresAt.getTime()),
+        leaseExpiresAt: new Date(leaseExpiresAtMs),
       });
     } catch {
       throw new Error("Worker lease renewal failed.");
