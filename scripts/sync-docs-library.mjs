@@ -6,8 +6,7 @@ import { dirname, relative, resolve, sep } from "node:path";
 
 const source = resolve("docs"),
   destination = resolve("dist/docs");
-if (!(await stat(source).catch(() => null))?.isDirectory())
-  throw new Error("docs/ source directory missing");
+if (!(await stat(source).catch(() => null))?.isDirectory()) throw new Error("docs/ source directory missing");
 await mkdir(resolve("dist"), { recursive: true });
 await cp(source, destination, { recursive: true, force: true });
 
