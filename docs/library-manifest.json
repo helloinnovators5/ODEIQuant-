@@ -1,0 +1,505 @@
+{
+  "schemaVersion": 1,
+  "generatedFrom": "GitHub main branch docs/ tree",
+  "documentCount": 83,
+  "documents": [
+    {
+      "path": "docs/AUTONOMOUS_TRADING_PROFITABILITY_ACCEPTANCE.md",
+      "title": "AUTONOMOUS TRADING PROFITABILITY ACCEPTANCE",
+      "category": "Quant & Trading",
+      "format": "MD"
+    },
+    {
+      "path": "docs/BLUEPRINT_SOURCE_TEXT.md",
+      "title": "BLUEPRINT SOURCE TEXT",
+      "category": "Architecture",
+      "format": "MD"
+    },
+    {
+      "path": "docs/DEMO_DATA_REGISTRY_SCHEMA.md",
+      "title": "DEMO DATA REGISTRY SCHEMA",
+      "category": "Implementation",
+      "format": "MD"
+    },
+    {
+      "path": "docs/ENGINEERING_CONTINUATION_2026-12-25.md",
+      "title": "ENGINEERING CONTINUATION 2026 12 25",
+      "category": "Operations",
+      "format": "MD"
+    },
+    {
+      "path": "docs/FRONTEND_COMPLETION_REGISTER.md",
+      "title": "FRONTEND COMPLETION REGISTER",
+      "category": "Reference",
+      "format": "MD"
+    },
+    {
+      "path": "docs/FULL_FLEDGED_PLATFORM_EXPANSION.md",
+      "title": "FULL FLEDGED PLATFORM EXPANSION",
+      "category": "Reference",
+      "format": "MD"
+    },
+    {
+      "path": "docs/IMPLEMENTATION_STATUS.md",
+      "title": "IMPLEMENTATION STATUS",
+      "category": "Reference",
+      "format": "MD"
+    },
+    {
+      "path": "docs/MAC_DEMO_DATA_FIXTURE_PROVIDERS.md",
+      "title": "MAC DEMO DATA FIXTURE PROVIDERS",
+      "category": "Implementation",
+      "format": "MD"
+    },
+    {
+      "path": "docs/MAC_VERCEL_ENVIRONMENT_SYNC_WORKER.md",
+      "title": "MAC VERCEL ENVIRONMENT SYNC WORKER",
+      "category": "Implementation",
+      "format": "MD"
+    },
+    {
+      "path": "docs/MONGODB_PRODUCTION_RUNTIME.md",
+      "title": "MONGODB PRODUCTION RUNTIME",
+      "category": "Implementation",
+      "format": "MD"
+    },
+    {
+      "path": "docs/NOTICE_BOARD_LIFECYCLE_WORKER.md",
+      "title": "NOTICE BOARD LIFECYCLE WORKER",
+      "category": "Implementation",
+      "format": "MD"
+    },
+    {
+      "path": "docs/ODEI_QUANT_PARTNER_SUPPORT_ROI_MANAGEMENT_SYSTEM.md",
+      "title": "ODEI QUANT PARTNER SUPPORT ROI MANAGEMENT SYSTEM",
+      "category": "Economics & Integrations",
+      "format": "MD"
+    },
+    {
+      "path": "docs/OPEN_SOURCE_TRADING_STACK_ASSESSMENT.md",
+      "title": "OPEN SOURCE TRADING STACK ASSESSMENT",
+      "category": "Quant & Trading",
+      "format": "MD"
+    },
+    {
+      "path": "docs/OQ01_CORE_CONTEXT_TRUST_BOUNDARY.md",
+      "title": "OQ01 CORE CONTEXT TRUST BOUNDARY",
+      "category": "Implementation",
+      "format": "MD"
+    },
+    {
+      "path": "docs/OQ01_TENANT_WORKSPACE_MEMBERSHIP.md",
+      "title": "OQ01 TENANT WORKSPACE MEMBERSHIP",
+      "category": "Implementation",
+      "format": "MD"
+    },
+    {
+      "path": "docs/OQ02_HTTP_LOGIN_SESSION_ROUTES.md",
+      "title": "OQ02 HTTP LOGIN SESSION ROUTES",
+      "category": "Implementation",
+      "format": "MD"
+    },
+    {
+      "path": "docs/OQ02_OIDC_CALLBACK_BOUNDARY.md",
+      "title": "OQ02 OIDC CALLBACK BOUNDARY",
+      "category": "Implementation",
+      "format": "MD"
+    },
+    {
+      "path": "docs/OQ02_OIDC_CODE_EXCHANGE.md",
+      "title": "OQ02 OIDC CODE EXCHANGE",
+      "category": "Implementation",
+      "format": "MD"
+    },
+    {
+      "path": "docs/OQ02_PERSISTENT_OIDC_TRANSACTIONS.md",
+      "title": "OQ02 PERSISTENT OIDC TRANSACTIONS",
+      "category": "Implementation",
+      "format": "MD"
+    },
+    {
+      "path": "docs/OQ02_SESSION_BOUND_WORKSPACE_SELECTION.md",
+      "title": "OQ02 SESSION BOUND WORKSPACE SELECTION",
+      "category": "Implementation",
+      "format": "MD"
+    },
+    {
+      "path": "docs/OQ05_MARKET_DATA_BATCH_INTEGRITY.md",
+      "title": "OQ05 MARKET DATA BATCH INTEGRITY",
+      "category": "Implementation",
+      "format": "MD"
+    },
+    {
+      "path": "docs/OQ09_MULTI_MODEL_RESEARCH_COUNCIL.md",
+      "title": "OQ09 MULTI MODEL RESEARCH COUNCIL",
+      "category": "Quant & Trading",
+      "format": "MD"
+    },
+    {
+      "path": "docs/OQ09_NIGHTLY_RESEARCH_REVIEW.md",
+      "title": "OQ09 NIGHTLY RESEARCH REVIEW",
+      "category": "Quant & Trading",
+      "format": "MD"
+    },
+    {
+      "path": "docs/OQ11_OQ16_CROSS_MODULE_EXECUTION_WORKFLOW.md",
+      "title": "OQ11 OQ16 CROSS MODULE EXECUTION WORKFLOW",
+      "category": "Implementation",
+      "format": "MD"
+    },
+    {
+      "path": "docs/OQ11_OQ16_TRADING_EXECUTION_IMPLEMENTATION.md",
+      "title": "OQ11 OQ16 TRADING EXECUTION IMPLEMENTATION",
+      "category": "Quant & Trading",
+      "format": "MD"
+    },
+    {
+      "path": "docs/OQ13_OHLC_CANDLE_BACKTESTING.md",
+      "title": "OQ13 OHLC CANDLE BACKTESTING",
+      "category": "Quant & Trading",
+      "format": "MD"
+    },
+    {
+      "path": "docs/OQ13_WALK_FORWARD_VALIDATION.md",
+      "title": "OQ13 WALK FORWARD VALIDATION",
+      "category": "Implementation",
+      "format": "MD"
+    },
+    {
+      "path": "docs/OQ14_DURABLE_PAPER_PORTFOLIO.md",
+      "title": "OQ14 DURABLE PAPER PORTFOLIO",
+      "category": "Implementation",
+      "format": "MD"
+    },
+    {
+      "path": "docs/OQ14_OQ15_PENDING_LIMIT_ORDERS.md",
+      "title": "OQ14 OQ15 PENDING LIMIT ORDERS",
+      "category": "Implementation",
+      "format": "MD"
+    },
+    {
+      "path": "docs/OQ14_PAPER_RELEASE_QUALIFICATION.md",
+      "title": "OQ14 PAPER RELEASE QUALIFICATION",
+      "category": "Implementation",
+      "format": "MD"
+    },
+    {
+      "path": "docs/OQ15_PENDING_LIMIT_SIMULATOR.md",
+      "title": "OQ15 PENDING LIMIT SIMULATOR",
+      "category": "Implementation",
+      "format": "MD"
+    },
+    {
+      "path": "docs/OQ17_PORTFOLIO_ARITHMETIC_GUARDS.md",
+      "title": "OQ17 PORTFOLIO ARITHMETIC GUARDS",
+      "category": "Implementation",
+      "format": "MD"
+    },
+    {
+      "path": "docs/OQ18_PERSISTENT_RISK_POLICY_FOUNDATION.md",
+      "title": "OQ18 PERSISTENT RISK POLICY FOUNDATION",
+      "category": "Implementation",
+      "format": "MD"
+    },
+    {
+      "path": "docs/OQ22_DURABLE_WEBHOOK_REPLAY.md",
+      "title": "OQ22 DURABLE WEBHOOK REPLAY",
+      "category": "Implementation",
+      "format": "MD"
+    },
+    {
+      "path": "docs/OQ22_WEBHOOK_INBOX_WORKER.md",
+      "title": "OQ22 WEBHOOK INBOX WORKER",
+      "category": "Implementation",
+      "format": "MD"
+    },
+    {
+      "path": "docs/OQ23_PERSISTENT_BILLING_STORE.md",
+      "title": "OQ23 PERSISTENT BILLING STORE",
+      "category": "Economics & Integrations",
+      "format": "MD"
+    },
+    {
+      "path": "docs/OQ_ADVANCED_STRATEGY_TEMPLATES.md",
+      "title": "OQ ADVANCED STRATEGY TEMPLATES",
+      "category": "Quant & Trading",
+      "format": "MD"
+    },
+    {
+      "path": "docs/OQ_CLASSIC_STRATEGY_TEMPLATES.md",
+      "title": "OQ CLASSIC STRATEGY TEMPLATES",
+      "category": "Quant & Trading",
+      "format": "MD"
+    },
+    {
+      "path": "docs/OQ_MODULE_IMPLEMENTATION_KICKOFF.md",
+      "title": "OQ MODULE IMPLEMENTATION KICKOFF",
+      "category": "Reference",
+      "format": "MD"
+    },
+    {
+      "path": "docs/OQ_REGIME_AWARE_AUTONOMOUS_TRADING.md",
+      "title": "OQ REGIME AWARE AUTONOMOUS TRADING",
+      "category": "Quant & Trading",
+      "format": "MD"
+    },
+    {
+      "path": "docs/PARALLEL_ENGINEERING_CHECKPOINT_2026-12-29.md",
+      "title": "PARALLEL ENGINEERING CHECKPOINT 2026 12 29",
+      "category": "Operations",
+      "format": "MD"
+    },
+    {
+      "path": "docs/PARALLEL_ENGINEERING_PROGRAMME.md",
+      "title": "PARALLEL ENGINEERING PROGRAMME",
+      "category": "Reference",
+      "format": "MD"
+    },
+    {
+      "path": "docs/PARALLEL_ENGINEERING_PROGRAMME_2026-12-29.md",
+      "title": "PARALLEL ENGINEERING PROGRAMME 2026 12 29",
+      "category": "Reference",
+      "format": "MD"
+    },
+    {
+      "path": "docs/POST_QUANTUM_CRYPTOGRAPHY_PROGRAMME.md",
+      "title": "POST QUANTUM CRYPTOGRAPHY PROGRAMME",
+      "category": "Quant & Trading",
+      "format": "MD"
+    },
+    {
+      "path": "docs/QUANT_RESEARCH_CAPABILITY_IMPLEMENTATION.md",
+      "title": "QUANT RESEARCH CAPABILITY IMPLEMENTATION",
+      "category": "Quant & Trading",
+      "format": "MD"
+    },
+    {
+      "path": "docs/README.md",
+      "title": "README",
+      "category": "Reference",
+      "format": "MD"
+    },
+    {
+      "path": "docs/REQUIREMENTS_TRACEABILITY_MASTER.md",
+      "title": "REQUIREMENTS TRACEABILITY MASTER",
+      "category": "Implementation",
+      "format": "MD"
+    },
+    {
+      "path": "docs/SETTLEMENT_LEDGER_RECONCILIATION_WORKER.md",
+      "title": "SETTLEMENT LEDGER RECONCILIATION WORKER",
+      "category": "Economics & Integrations",
+      "format": "MD"
+    },
+    {
+      "path": "docs/SOCIAL_PRESENCE_AND_DEVELOPMENT_COMMUNICATIONS.md",
+      "title": "SOCIAL PRESENCE AND DEVELOPMENT COMMUNICATIONS",
+      "category": "Reference",
+      "format": "MD"
+    },
+    {
+      "path": "docs/SOLANA_POST_QUANTUM_ASSESSMENT.md",
+      "title": "SOLANA POST QUANTUM ASSESSMENT",
+      "category": "Quant & Trading",
+      "format": "MD"
+    },
+    {
+      "path": "docs/TELEGRAM_AUTONOMOUS_TRADING_RESEARCH.md",
+      "title": "TELEGRAM AUTONOMOUS TRADING RESEARCH",
+      "category": "Quant & Trading",
+      "format": "MD"
+    },
+    {
+      "path": "docs/TELEGRAM_BOT_CONFIGURATION_RUNBOOK.md",
+      "title": "TELEGRAM BOT CONFIGURATION RUNBOOK",
+      "category": "Operations",
+      "format": "MD"
+    },
+    {
+      "path": "docs/TELEGRAM_OPERATING_SYSTEM_GLOBAL_RESEARCH.md",
+      "title": "TELEGRAM OPERATING SYSTEM GLOBAL RESEARCH",
+      "category": "Quant & Trading",
+      "format": "MD"
+    },
+    {
+      "path": "docs/TELEGRAM_WEBHOOK_IMPLEMENTATION_STATUS.md",
+      "title": "TELEGRAM WEBHOOK IMPLEMENTATION STATUS",
+      "category": "Quant & Trading",
+      "format": "MD"
+    },
+    {
+      "path": "docs/VT_MARKETS_PRODUCTION_EXECUTION_PROGRAMME.md",
+      "title": "VT MARKETS PRODUCTION EXECUTION PROGRAMME",
+      "category": "Quant & Trading",
+      "format": "MD"
+    },
+    {
+      "path": "docs/WHOLE_ECOSYSTEM_GLOBAL_RESEARCH_AND_AUDIT_2026-12-25.md",
+      "title": "WHOLE ECOSYSTEM GLOBAL RESEARCH AND AUDIT 2026 12 25",
+      "category": "Quant & Trading",
+      "format": "MD"
+    },
+    {
+      "path": "docs/WHOLE_ECOSYSTEM_GLOBAL_RESEARCH_AND_REMEDIATION.md",
+      "title": "WHOLE ECOSYSTEM GLOBAL RESEARCH AND REMEDIATION",
+      "category": "Quant & Trading",
+      "format": "MD"
+    },
+    {
+      "path": "docs/WHOLE_ECOSYSTEM_GLOBAL_RESEARCH_REFRESH_2026-12-24.md",
+      "title": "WHOLE ECOSYSTEM GLOBAL RESEARCH REFRESH 2026 12 24",
+      "category": "Quant & Trading",
+      "format": "MD"
+    },
+    {
+      "path": "docs/WOOCOMMERCE_DURABLE_WEBHOOK_PROVIDER.md",
+      "title": "WOOCOMMERCE DURABLE WEBHOOK PROVIDER",
+      "category": "Economics & Integrations",
+      "format": "MD"
+    },
+    {
+      "path": "docs/WORDPRESS_PLUGIN_GLOBAL_RESEARCH.md",
+      "title": "WORDPRESS PLUGIN GLOBAL RESEARCH",
+      "category": "Economics & Integrations",
+      "format": "MD"
+    },
+    {
+      "path": "docs/admin-api.openapi.yaml",
+      "title": "Admin Api.Openapi",
+      "category": "Architecture",
+      "format": "YAML"
+    },
+    {
+      "path": "docs/architecture.md",
+      "title": "Architecture",
+      "category": "Architecture",
+      "format": "MD"
+    },
+    {
+      "path": "docs/architecture/ADMIN_SESSION_AND_CSRF.md",
+      "title": "ADMIN SESSION AND CSRF",
+      "category": "Architecture",
+      "format": "MD"
+    },
+    {
+      "path": "docs/architecture/CHANGE_REQUEST_HTTP_API.md",
+      "title": "CHANGE REQUEST HTTP API",
+      "category": "Architecture",
+      "format": "MD"
+    },
+    {
+      "path": "docs/architecture/CHANGE_REQUEST_SERVICE.md",
+      "title": "CHANGE REQUEST SERVICE",
+      "category": "Architecture",
+      "format": "MD"
+    },
+    {
+      "path": "docs/architecture/DATABASE_PLATFORM_DECISION.md",
+      "title": "DATABASE PLATFORM DECISION",
+      "category": "Architecture",
+      "format": "MD"
+    },
+    {
+      "path": "docs/architecture/FRONTEND_FRAMEWORK_DECISION.md",
+      "title": "FRONTEND FRAMEWORK DECISION",
+      "category": "Architecture",
+      "format": "MD"
+    },
+    {
+      "path": "docs/architecture/HTTP_SERVICE_FOUNDATION.md",
+      "title": "HTTP SERVICE FOUNDATION",
+      "category": "Architecture",
+      "format": "MD"
+    },
+    {
+      "path": "docs/architecture/MONGODB_AUDIT_ADAPTER.md",
+      "title": "MONGODB AUDIT ADAPTER",
+      "category": "Architecture",
+      "format": "MD"
+    },
+    {
+      "path": "docs/architecture/MONGODB_EXECUTION_IDEMPOTENCY.md",
+      "title": "MONGODB EXECUTION IDEMPOTENCY",
+      "category": "Architecture",
+      "format": "MD"
+    },
+    {
+      "path": "docs/architecture/MONGODB_NATIVE_DATASTORE.md",
+      "title": "MONGODB NATIVE DATASTORE",
+      "category": "Architecture",
+      "format": "MD"
+    },
+    {
+      "path": "docs/architecture/MONGODB_NOTICE_BOARD_RUNTIME_CUTOVER.md",
+      "title": "MONGODB NOTICE BOARD RUNTIME CUTOVER",
+      "category": "Architecture",
+      "format": "MD"
+    },
+    {
+      "path": "docs/architecture/OQ15_PENDING_LIMIT_SIMULATOR.md",
+      "title": "OQ15 PENDING LIMIT SIMULATOR",
+      "category": "Architecture",
+      "format": "MD"
+    },
+    {
+      "path": "docs/architecture/README.md",
+      "title": "README",
+      "category": "Architecture",
+      "format": "MD"
+    },
+    {
+      "path": "docs/architecture/SERVER_SIDE_ADMIN_FOUNDATION.md",
+      "title": "SERVER SIDE ADMIN FOUNDATION",
+      "category": "Architecture",
+      "format": "MD"
+    },
+    {
+      "path": "docs/marketing/SEVEN_DAY_EDITORIAL_CALENDAR.md",
+      "title": "SEVEN DAY EDITORIAL CALENDAR",
+      "category": "Marketing",
+      "format": "MD"
+    },
+    {
+      "path": "docs/marketing/YOUTUBE_EPISODE_01_MEET_ODEI_QUANT.md",
+      "title": "YOUTUBE EPISODE 01 MEET ODEI QUANT",
+      "category": "Marketing",
+      "format": "MD"
+    },
+    {
+      "path": "docs/operations/BRANCH_PRUNE_RECORD_2026-12-07.md",
+      "title": "BRANCH PRUNE RECORD 2026 12 07",
+      "category": "Operations",
+      "format": "MD"
+    },
+    {
+      "path": "docs/operations/BRANCH_PRUNE_RUNBOOK.md",
+      "title": "BRANCH PRUNE RUNBOOK",
+      "category": "Operations",
+      "format": "MD"
+    },
+    {
+      "path": "docs/operations/LIVE_AUTHENTICATED_DEPLOYMENT_GATES.md",
+      "title": "LIVE AUTHENTICATED DEPLOYMENT GATES",
+      "category": "Operations",
+      "format": "MD"
+    },
+    {
+      "path": "docs/operations/OIDC_ADMIN_SIGNIN_SETUP.md",
+      "title": "OIDC ADMIN SIGNIN SETUP",
+      "category": "Operations",
+      "format": "MD"
+    },
+    {
+      "path": "docs/operations/VERCEL_ENVIRONMENT_SYNC_SETUP.md",
+      "title": "VERCEL ENVIRONMENT SYNC SETUP",
+      "category": "Operations",
+      "format": "MD"
+    },
+    {
+      "path": "docs/requirements-traceability.md",
+      "title": "Requirements Traceability",
+      "category": "Implementation",
+      "format": "MD"
+    }
+  ]
+}
