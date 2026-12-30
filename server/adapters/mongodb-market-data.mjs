@@ -84,11 +84,7 @@ function provenanceDigest(bar) {
 }
 
 function readDenseRows(value, maximum) {
-  if (
-    !Array.isArray(value) ||
-    value.length > maximum ||
-    Object.getPrototypeOf(value) !== Array.prototype
-  ) {
+  if (!Array.isArray(value) || value.length > maximum || Object.getPrototypeOf(value) !== Array.prototype) {
     throw new TypeError("Market-data query must return a bounded plain array.");
   }
   const descriptors = Object.getOwnPropertyDescriptors(value);
@@ -323,7 +319,11 @@ export function createMongoMarketDataStore({ collection, now = () => new Date() 
       }
     }
     const rows = readDenseRows(
-      await collection.find(query).sort({ timestamp: 1 }).limit(limit + 1).toArray(),
+      await collection
+        .find(query)
+        .sort({ timestamp: 1 })
+        .limit(limit + 1)
+        .toArray(),
       limit + 1,
     );
     if (rows.length > limit) {
