@@ -264,7 +264,7 @@
     {
       "path": "docs/POST_QUANTUM_CRYPTOGRAPHY_PROGRAMME.md",
       "title": "POST QUANTUM CRYPTOGRAPHY PROGRAMME",
-      "category": "Quant & Trading",
+      "category": "Security & PQC",
       "format": "MD"
     },
     {
@@ -300,7 +300,7 @@
     {
       "path": "docs/SOLANA_POST_QUANTUM_ASSESSMENT.md",
       "title": "SOLANA POST QUANTUM ASSESSMENT",
-      "category": "Quant & Trading",
+      "category": "Security & PQC",
       "format": "MD"
     },
     {
