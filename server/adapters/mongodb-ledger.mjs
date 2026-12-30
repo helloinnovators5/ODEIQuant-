@@ -109,8 +109,8 @@ function readDenseRecords(value, label, maximum) {
           !/^(0|[1-9]\d*)$/.test(key) ||
           Number(key) >= value.length ||
           !Object.hasOwn(descriptors[key], "value") ||
-          !descriptors[key].enumerable,
-    )
+          !descriptors[key].enumerable
+        ),
   ) {
     throw new TypeError(`${label} must be a dense own-data array.`);
   }
