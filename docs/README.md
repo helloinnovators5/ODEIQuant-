@@ -81,3 +81,11 @@ A UI surface, placeholder, route, API type, mock, documentation entry or passing
 ## HTML-only library presentation — complete coverage
 
 Every documentation source in this folder is published as a standalone, printer-friendly HTML page by the production build. The generator recursively covers Markdown and YAML sources in the root and every nested documentation folder, preserving their relative folder structure. Each generated page has a return link to the library and its own print control. The interactive index links to the HTML edition for all catalogue entries. The original Markdown/YAML files remain as canonical editable source records so existing repository references, diffs and engineering workflows are not broken; the user-facing documentation library is HTML throughout.
+
+## Public documentation
+
+- [Public Documentation Handbook](PUBLIC_DOCUMENTATION_HANDBOOK.md) — customer, partner and developer-facing guide covering onboarding, workspaces, research, data provenance, backtesting, paper trading, risk, execution, integrations, APIs, billing, security, privacy, PQC readiness and troubleshooting. This document is generated as a standalone HTML edition during the Vite build.
+
+## Private/internal documentation boundary
+
+The GitHub repository is currently **public**. Do not place confidential architecture details, production runbooks, threat models, incident records, access-control matrices, environment values, credentials, private customer data or unreleased security findings in this repository. Private/internal documentation must be hosted in a separately access-controlled private repository or approved private document store. The internal documentation pack is delivered separately and is not committed here. Before treating this repository as a public release, perform a complete review of existing documentation and repository history for internal-only material and exposed secrets.
