@@ -409,7 +409,13 @@ export function createMongoAccountReservationStore({
     if (!Number.isSafeInteger(notionalMinor + feeMinor)) {
       throw new RangeError("Reserved cash exceeds the safe integer range.");
     }
-    const opensPosition = input.opensPosition !== false;
+    // Instrument-level broker inventory is not yet authoritative in this adapter.
+    // Until it is, every new entry must reserve a fresh position slot; callers may
+    // not self-classify an add-to-position to bypass the account-wide position cap.
+    if (input.opensPosition === false) {
+      throw new Error("Existing-position adds require authoritative instrument inventory; entry is blocked.");
+    }
+    const opensPosition = true;
     const expectedAccountVersion = input.expectedAccountVersion;
     if (!Number.isSafeInteger(expectedAccountVersion) || expectedAccountVersion < 0) {
       throw new TypeError("A current expectedAccountVersion is required.");
@@ -523,6 +529,16 @@ export function createMongoAccountReservationStore({
       }
       if (reservation.status !== "reserved") {
         return Object.freeze({ status: "state_conflict", reservation: Object.freeze(reservation) });
+      }
+      // Legacy reservations may have been caller-classified as adds before
+      // authoritative instrument inventory existed. They can be released or
+      // expired to free their cash/exposure reservation, but must never commit
+      // into a position without consuming a reserved position slot.
+      if (nextStatus === "committed" && !reservation.opensPosition) {
+        return Object.freeze({
+          status: "position_inventory_required",
+          reservation: Object.freeze(reservation),
+        });
       }
       // The expiry sweep is only a candidate selector. Re-check the current
       // transactional record so a stale sweep result cannot release capacity
