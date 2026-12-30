@@ -95,11 +95,7 @@ function readStoredLedgerRecord(record, scope) {
 }
 
 function readDenseRecords(value, label, maximum) {
-  if (
-    !Array.isArray(value) ||
-    value.length > maximum ||
-    Object.getPrototypeOf(value) !== Array.prototype
-  ) {
+  if (!Array.isArray(value) || value.length > maximum || Object.getPrototypeOf(value) !== Array.prototype) {
     throw new Error(`${label} returned an invalid or oversized result set.`);
   }
   const descriptors = Object.getOwnPropertyDescriptors(value);
@@ -112,7 +108,8 @@ function readDenseRecords(value, label, maximum) {
         (typeof key !== "string" ||
           !/^(0|[1-9]\d*)$/.test(key) ||
           Number(key) >= value.length ||
-          (!Object.hasOwn(descriptors[key], "value") || !descriptors[key].enumerable)),
+          !Object.hasOwn(descriptors[key], "value") ||
+          !descriptors[key].enumerable,
     )
   ) {
     throw new TypeError(`${label} must be a dense own-data array.`);
