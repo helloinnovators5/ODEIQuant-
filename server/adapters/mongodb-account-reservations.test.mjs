@@ -236,6 +236,37 @@ describe("MongoDB account-wide OQ-15/OQ-18 entry reservations", () => {
     await expect(h.store.getAccount(scope)).rejects.toThrow(/invalid availableCashMinor/);
   });
 
+  it("rejects caller-classified adds before reading account state or opening a transaction", async () => {
+    const h = makeHarness();
+    await expect(h.store.reserveEntry({ ...input, opensPosition: false })).rejects.toThrow(
+      /authoritative instrument inventory/,
+    );
+    expect(h.accountsCollection.findOne).not.toHaveBeenCalled();
+    expect(h.session.withTransaction).not.toHaveBeenCalled();
+    expect(h.reservationsCollection.insertOne).not.toHaveBeenCalled();
+  });
+
+  it("refuses to commit a legacy add reservation without authoritative instrument inventory", async () => {
+    const h = makeHarness();
+    await h.store.reserveEntry(input);
+    const stored = [...h.reservations.values()][0];
+    stored.opensPosition = false;
+    const result = await h.store.commitEntry({
+      ...scope,
+      reservationId: input.reservationId,
+      expectedAccountVersion: 8,
+      now,
+    });
+    expect(result.status).toBe("position_inventory_required");
+    expect(h.account).toMatchObject({
+      reservedCashMinor: 20_100,
+      reservedExposureMinor: 20_000,
+      reservedOpenPositions: 1,
+      version: 8,
+    });
+    expect(stored.status).toBe("reserved");
+  });
+
   it("reserves cash, exposure and position capacity in one transaction", async () => {
     const h = makeHarness();
     const result = await h.store.reserveEntry(input);
