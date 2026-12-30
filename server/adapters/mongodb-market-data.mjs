@@ -84,7 +84,11 @@ function provenanceDigest(bar) {
 }
 
 function readDenseRows(value, maximum) {
-  if (!Array.isArray(value) || value.length > maximum || Object.getPrototypeOf(value) !== Array.prototype) {
+  if (
+    !Array.isArray(value) ||
+    value.length > maximum ||
+    Object.getPrototypeOf(value) !== Array.prototype
+  ) {
     throw new TypeError("Market-data query must return a bounded plain array.");
   }
   const descriptors = Object.getOwnPropertyDescriptors(value);
