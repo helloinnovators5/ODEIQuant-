@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "dev:oidc": "node scripts/dev-oidc-issuer.mjs",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && node scripts/sync-docs-library.mjs",
     "preview": "vite preview --host 0.0.0.0",
     "typecheck": "tsc -b",
     "verify:blueprint": "node scripts/check-blueprint-text.mjs",
