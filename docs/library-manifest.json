@@ -1,8 +1,29 @@
 {
   "schemaVersion": 1,
   "generatedFrom": "GitHub main branch docs/ tree",
-  "documentCount": 83,
+  "documentCount": 84,
   "documents": [
+    {
+      "path": "docs/admin-api.openapi.yaml",
+      "title": "Admin Api.Openapi",
+      "category": "Architecture",
+      "format": "YAML",
+      "htmlPath": "admin-api.openapi.html"
+    },
+    {
+      "path": "docs/architecture/ADMIN_SESSION_AND_CSRF.md",
+      "title": "ADMIN SESSION AND CSRF",
+      "category": "Architecture",
+      "format": "MD",
+      "htmlPath": "architecture/ADMIN_SESSION_AND_CSRF.html"
+    },
+    {
+      "path": "docs/architecture.md",
+      "title": "Architecture",
+      "category": "Architecture",
+      "format": "MD",
+      "htmlPath": "architecture.html"
+    },
     {
       "path": "docs/AUTONOMOUS_TRADING_PROFITABILITY_ACCEPTANCE.md",
       "title": "AUTONOMOUS TRADING PROFITABILITY ACCEPTANCE",
@@ -16,6 +37,41 @@
       "category": "Architecture",
       "format": "MD",
       "htmlPath": "BLUEPRINT_SOURCE_TEXT.html"
+    },
+    {
+      "path": "docs/operations/BRANCH_PRUNE_RECORD_2026-12-07.md",
+      "title": "BRANCH PRUNE RECORD 2026 12 07",
+      "category": "Operations",
+      "format": "MD",
+      "htmlPath": "operations/BRANCH_PRUNE_RECORD_2026-12-07.html"
+    },
+    {
+      "path": "docs/operations/BRANCH_PRUNE_RUNBOOK.md",
+      "title": "BRANCH PRUNE RUNBOOK",
+      "category": "Operations",
+      "format": "MD",
+      "htmlPath": "operations/BRANCH_PRUNE_RUNBOOK.html"
+    },
+    {
+      "path": "docs/architecture/CHANGE_REQUEST_HTTP_API.md",
+      "title": "CHANGE REQUEST HTTP API",
+      "category": "Architecture",
+      "format": "MD",
+      "htmlPath": "architecture/CHANGE_REQUEST_HTTP_API.html"
+    },
+    {
+      "path": "docs/architecture/CHANGE_REQUEST_SERVICE.md",
+      "title": "CHANGE REQUEST SERVICE",
+      "category": "Architecture",
+      "format": "MD",
+      "htmlPath": "architecture/CHANGE_REQUEST_SERVICE.html"
+    },
+    {
+      "path": "docs/architecture/DATABASE_PLATFORM_DECISION.md",
+      "title": "DATABASE PLATFORM DECISION",
+      "category": "Architecture",
+      "format": "MD",
+      "htmlPath": "architecture/DATABASE_PLATFORM_DECISION.html"
     },
     {
       "path": "docs/DEMO_DATA_REGISTRY_SCHEMA.md",
@@ -39,6 +95,13 @@
       "htmlPath": "FRONTEND_COMPLETION_REGISTER.html"
     },
     {
+      "path": "docs/architecture/FRONTEND_FRAMEWORK_DECISION.md",
+      "title": "FRONTEND FRAMEWORK DECISION",
+      "category": "Architecture",
+      "format": "MD",
+      "htmlPath": "architecture/FRONTEND_FRAMEWORK_DECISION.html"
+    },
+    {
       "path": "docs/FULL_FLEDGED_PLATFORM_EXPANSION.md",
       "title": "FULL FLEDGED PLATFORM EXPANSION",
       "category": "Reference",
@@ -46,11 +109,25 @@
       "htmlPath": "FULL_FLEDGED_PLATFORM_EXPANSION.html"
     },
     {
+      "path": "docs/architecture/HTTP_SERVICE_FOUNDATION.md",
+      "title": "HTTP SERVICE FOUNDATION",
+      "category": "Architecture",
+      "format": "MD",
+      "htmlPath": "architecture/HTTP_SERVICE_FOUNDATION.html"
+    },
+    {
       "path": "docs/IMPLEMENTATION_STATUS.md",
       "title": "IMPLEMENTATION STATUS",
       "category": "Reference",
       "format": "MD",
       "htmlPath": "IMPLEMENTATION_STATUS.html"
+    },
+    {
+      "path": "docs/operations/LIVE_AUTHENTICATED_DEPLOYMENT_GATES.md",
+      "title": "LIVE AUTHENTICATED DEPLOYMENT GATES",
+      "category": "Operations",
+      "format": "MD",
+      "htmlPath": "operations/LIVE_AUTHENTICATED_DEPLOYMENT_GATES.html"
     },
     {
       "path": "docs/MAC_DEMO_DATA_FIXTURE_PROVIDERS.md",
@@ -65,6 +142,34 @@
       "category": "Implementation",
       "format": "MD",
       "htmlPath": "MAC_VERCEL_ENVIRONMENT_SYNC_WORKER.html"
+    },
+    {
+      "path": "docs/architecture/MONGODB_AUDIT_ADAPTER.md",
+      "title": "MONGODB AUDIT ADAPTER",
+      "category": "Architecture",
+      "format": "MD",
+      "htmlPath": "architecture/MONGODB_AUDIT_ADAPTER.html"
+    },
+    {
+      "path": "docs/architecture/MONGODB_EXECUTION_IDEMPOTENCY.md",
+      "title": "MONGODB EXECUTION IDEMPOTENCY",
+      "category": "Architecture",
+      "format": "MD",
+      "htmlPath": "architecture/MONGODB_EXECUTION_IDEMPOTENCY.html"
+    },
+    {
+      "path": "docs/architecture/MONGODB_NATIVE_DATASTORE.md",
+      "title": "MONGODB NATIVE DATASTORE",
+      "category": "Architecture",
+      "format": "MD",
+      "htmlPath": "architecture/MONGODB_NATIVE_DATASTORE.html"
+    },
+    {
+      "path": "docs/architecture/MONGODB_NOTICE_BOARD_RUNTIME_CUTOVER.md",
+      "title": "MONGODB NOTICE BOARD RUNTIME CUTOVER",
+      "category": "Architecture",
+      "format": "MD",
+      "htmlPath": "architecture/MONGODB_NOTICE_BOARD_RUNTIME_CUTOVER.html"
     },
     {
       "path": "docs/MONGODB_PRODUCTION_RUNTIME.md",
@@ -88,11 +193,46 @@
       "htmlPath": "ODEI_QUANT_PARTNER_SUPPORT_ROI_MANAGEMENT_SYSTEM.html"
     },
     {
+      "path": "docs/operations/OIDC_ADMIN_SIGNIN_SETUP.md",
+      "title": "OIDC ADMIN SIGNIN SETUP",
+      "category": "Operations",
+      "format": "MD",
+      "htmlPath": "operations/OIDC_ADMIN_SIGNIN_SETUP.html"
+    },
+    {
       "path": "docs/OPEN_SOURCE_TRADING_STACK_ASSESSMENT.md",
       "title": "OPEN SOURCE TRADING STACK ASSESSMENT",
       "category": "Quant & Trading",
       "format": "MD",
       "htmlPath": "OPEN_SOURCE_TRADING_STACK_ASSESSMENT.html"
+    },
+    {
+      "path": "docs/OQ_ADVANCED_STRATEGY_TEMPLATES.md",
+      "title": "OQ ADVANCED STRATEGY TEMPLATES",
+      "category": "Quant & Trading",
+      "format": "MD",
+      "htmlPath": "OQ_ADVANCED_STRATEGY_TEMPLATES.html"
+    },
+    {
+      "path": "docs/OQ_CLASSIC_STRATEGY_TEMPLATES.md",
+      "title": "OQ CLASSIC STRATEGY TEMPLATES",
+      "category": "Quant & Trading",
+      "format": "MD",
+      "htmlPath": "OQ_CLASSIC_STRATEGY_TEMPLATES.html"
+    },
+    {
+      "path": "docs/OQ_MODULE_IMPLEMENTATION_KICKOFF.md",
+      "title": "OQ MODULE IMPLEMENTATION KICKOFF",
+      "category": "Reference",
+      "format": "MD",
+      "htmlPath": "OQ_MODULE_IMPLEMENTATION_KICKOFF.html"
+    },
+    {
+      "path": "docs/OQ_REGIME_AWARE_AUTONOMOUS_TRADING.md",
+      "title": "OQ REGIME AWARE AUTONOMOUS TRADING",
+      "category": "Quant & Trading",
+      "format": "MD",
+      "htmlPath": "OQ_REGIME_AWARE_AUTONOMOUS_TRADING.html"
     },
     {
       "path": "docs/OQ01_CORE_CONTEXT_TRUST_BOUNDARY.md",
@@ -221,6 +361,13 @@
       "htmlPath": "OQ15_PENDING_LIMIT_SIMULATOR.html"
     },
     {
+      "path": "docs/architecture/OQ15_PENDING_LIMIT_SIMULATOR.md",
+      "title": "OQ15 PENDING LIMIT SIMULATOR",
+      "category": "Architecture",
+      "format": "MD",
+      "htmlPath": "architecture/OQ15_PENDING_LIMIT_SIMULATOR.html"
+    },
+    {
       "path": "docs/OQ17_PORTFOLIO_ARITHMETIC_GUARDS.md",
       "title": "OQ17 PORTFOLIO ARITHMETIC GUARDS",
       "category": "Implementation",
@@ -256,34 +403,6 @@
       "htmlPath": "OQ23_PERSISTENT_BILLING_STORE.html"
     },
     {
-      "path": "docs/OQ_ADVANCED_STRATEGY_TEMPLATES.md",
-      "title": "OQ ADVANCED STRATEGY TEMPLATES",
-      "category": "Quant & Trading",
-      "format": "MD",
-      "htmlPath": "OQ_ADVANCED_STRATEGY_TEMPLATES.html"
-    },
-    {
-      "path": "docs/OQ_CLASSIC_STRATEGY_TEMPLATES.md",
-      "title": "OQ CLASSIC STRATEGY TEMPLATES",
-      "category": "Quant & Trading",
-      "format": "MD",
-      "htmlPath": "OQ_CLASSIC_STRATEGY_TEMPLATES.html"
-    },
-    {
-      "path": "docs/OQ_MODULE_IMPLEMENTATION_KICKOFF.md",
-      "title": "OQ MODULE IMPLEMENTATION KICKOFF",
-      "category": "Reference",
-      "format": "MD",
-      "htmlPath": "OQ_MODULE_IMPLEMENTATION_KICKOFF.html"
-    },
-    {
-      "path": "docs/OQ_REGIME_AWARE_AUTONOMOUS_TRADING.md",
-      "title": "OQ REGIME AWARE AUTONOMOUS TRADING",
-      "category": "Quant & Trading",
-      "format": "MD",
-      "htmlPath": "OQ_REGIME_AWARE_AUTONOMOUS_TRADING.html"
-    },
-    {
       "path": "docs/PARALLEL_ENGINEERING_CHECKPOINT_2026-12-29.md",
       "title": "PARALLEL ENGINEERING CHECKPOINT 2026 12 29",
       "category": "Operations",
@@ -312,6 +431,13 @@
       "htmlPath": "POST_QUANTUM_CRYPTOGRAPHY_PROGRAMME.html"
     },
     {
+      "path": "docs/PUBLIC_DOCUMENTATION_HANDBOOK.md",
+      "title": "PUBLIC DOCUMENTATION HANDBOOK",
+      "category": "Public Documentation",
+      "format": "MD",
+      "htmlPath": "PUBLIC_DOCUMENTATION_HANDBOOK.html"
+    },
+    {
       "path": "docs/QUANT_RESEARCH_CAPABILITY_IMPLEMENTATION.md",
       "title": "QUANT RESEARCH CAPABILITY IMPLEMENTATION",
       "category": "Quant & Trading",
@@ -326,6 +452,20 @@
       "htmlPath": "README.html"
     },
     {
+      "path": "docs/architecture/README.md",
+      "title": "README",
+      "category": "Architecture",
+      "format": "MD",
+      "htmlPath": "architecture/README.html"
+    },
+    {
+      "path": "docs/requirements-traceability.md",
+      "title": "Requirements Traceability",
+      "category": "Implementation",
+      "format": "MD",
+      "htmlPath": "requirements-traceability.html"
+    },
+    {
       "path": "docs/REQUIREMENTS_TRACEABILITY_MASTER.md",
       "title": "REQUIREMENTS TRACEABILITY MASTER",
       "category": "Implementation",
@@ -333,11 +473,25 @@
       "htmlPath": "REQUIREMENTS_TRACEABILITY_MASTER.html"
     },
     {
+      "path": "docs/architecture/SERVER_SIDE_ADMIN_FOUNDATION.md",
+      "title": "SERVER SIDE ADMIN FOUNDATION",
+      "category": "Architecture",
+      "format": "MD",
+      "htmlPath": "architecture/SERVER_SIDE_ADMIN_FOUNDATION.html"
+    },
+    {
       "path": "docs/SETTLEMENT_LEDGER_RECONCILIATION_WORKER.md",
       "title": "SETTLEMENT LEDGER RECONCILIATION WORKER",
       "category": "Economics & Integrations",
       "format": "MD",
       "htmlPath": "SETTLEMENT_LEDGER_RECONCILIATION_WORKER.html"
+    },
+    {
+      "path": "docs/marketing/SEVEN_DAY_EDITORIAL_CALENDAR.md",
+      "title": "SEVEN DAY EDITORIAL CALENDAR",
+      "category": "Marketing",
+      "format": "MD",
+      "htmlPath": "marketing/SEVEN_DAY_EDITORIAL_CALENDAR.html"
     },
     {
       "path": "docs/SOCIAL_PRESENCE_AND_DEVELOPMENT_COMMUNICATIONS.md",
@@ -382,6 +536,13 @@
       "htmlPath": "TELEGRAM_WEBHOOK_IMPLEMENTATION_STATUS.html"
     },
     {
+      "path": "docs/operations/VERCEL_ENVIRONMENT_SYNC_SETUP.md",
+      "title": "VERCEL ENVIRONMENT SYNC SETUP",
+      "category": "Operations",
+      "format": "MD",
+      "htmlPath": "operations/VERCEL_ENVIRONMENT_SYNC_SETUP.html"
+    },
+    {
       "path": "docs/VT_MARKETS_PRODUCTION_EXECUTION_PROGRAMME.md",
       "title": "VT MARKETS PRODUCTION EXECUTION PROGRAMME",
       "category": "Quant & Trading",
@@ -424,165 +585,11 @@
       "htmlPath": "WORDPRESS_PLUGIN_GLOBAL_RESEARCH.html"
     },
     {
-      "path": "docs/admin-api.openapi.yaml",
-      "title": "Admin Api.Openapi",
-      "category": "Architecture",
-      "format": "YAML",
-      "htmlPath": "admin-api.openapi.html"
-    },
-    {
-      "path": "docs/architecture.md",
-      "title": "Architecture",
-      "category": "Architecture",
-      "format": "MD",
-      "htmlPath": "architecture.html"
-    },
-    {
-      "path": "docs/architecture/ADMIN_SESSION_AND_CSRF.md",
-      "title": "ADMIN SESSION AND CSRF",
-      "category": "Architecture",
-      "format": "MD",
-      "htmlPath": "architecture/ADMIN_SESSION_AND_CSRF.html"
-    },
-    {
-      "path": "docs/architecture/CHANGE_REQUEST_HTTP_API.md",
-      "title": "CHANGE REQUEST HTTP API",
-      "category": "Architecture",
-      "format": "MD",
-      "htmlPath": "architecture/CHANGE_REQUEST_HTTP_API.html"
-    },
-    {
-      "path": "docs/architecture/CHANGE_REQUEST_SERVICE.md",
-      "title": "CHANGE REQUEST SERVICE",
-      "category": "Architecture",
-      "format": "MD",
-      "htmlPath": "architecture/CHANGE_REQUEST_SERVICE.html"
-    },
-    {
-      "path": "docs/architecture/DATABASE_PLATFORM_DECISION.md",
-      "title": "DATABASE PLATFORM DECISION",
-      "category": "Architecture",
-      "format": "MD",
-      "htmlPath": "architecture/DATABASE_PLATFORM_DECISION.html"
-    },
-    {
-      "path": "docs/architecture/FRONTEND_FRAMEWORK_DECISION.md",
-      "title": "FRONTEND FRAMEWORK DECISION",
-      "category": "Architecture",
-      "format": "MD",
-      "htmlPath": "architecture/FRONTEND_FRAMEWORK_DECISION.html"
-    },
-    {
-      "path": "docs/architecture/HTTP_SERVICE_FOUNDATION.md",
-      "title": "HTTP SERVICE FOUNDATION",
-      "category": "Architecture",
-      "format": "MD",
-      "htmlPath": "architecture/HTTP_SERVICE_FOUNDATION.html"
-    },
-    {
-      "path": "docs/architecture/MONGODB_AUDIT_ADAPTER.md",
-      "title": "MONGODB AUDIT ADAPTER",
-      "category": "Architecture",
-      "format": "MD",
-      "htmlPath": "architecture/MONGODB_AUDIT_ADAPTER.html"
-    },
-    {
-      "path": "docs/architecture/MONGODB_EXECUTION_IDEMPOTENCY.md",
-      "title": "MONGODB EXECUTION IDEMPOTENCY",
-      "category": "Architecture",
-      "format": "MD",
-      "htmlPath": "architecture/MONGODB_EXECUTION_IDEMPOTENCY.html"
-    },
-    {
-      "path": "docs/architecture/MONGODB_NATIVE_DATASTORE.md",
-      "title": "MONGODB NATIVE DATASTORE",
-      "category": "Architecture",
-      "format": "MD",
-      "htmlPath": "architecture/MONGODB_NATIVE_DATASTORE.html"
-    },
-    {
-      "path": "docs/architecture/MONGODB_NOTICE_BOARD_RUNTIME_CUTOVER.md",
-      "title": "MONGODB NOTICE BOARD RUNTIME CUTOVER",
-      "category": "Architecture",
-      "format": "MD",
-      "htmlPath": "architecture/MONGODB_NOTICE_BOARD_RUNTIME_CUTOVER.html"
-    },
-    {
-      "path": "docs/architecture/OQ15_PENDING_LIMIT_SIMULATOR.md",
-      "title": "OQ15 PENDING LIMIT SIMULATOR",
-      "category": "Architecture",
-      "format": "MD",
-      "htmlPath": "architecture/OQ15_PENDING_LIMIT_SIMULATOR.html"
-    },
-    {
-      "path": "docs/architecture/README.md",
-      "title": "README",
-      "category": "Architecture",
-      "format": "MD",
-      "htmlPath": "architecture/README.html"
-    },
-    {
-      "path": "docs/architecture/SERVER_SIDE_ADMIN_FOUNDATION.md",
-      "title": "SERVER SIDE ADMIN FOUNDATION",
-      "category": "Architecture",
-      "format": "MD",
-      "htmlPath": "architecture/SERVER_SIDE_ADMIN_FOUNDATION.html"
-    },
-    {
-      "path": "docs/marketing/SEVEN_DAY_EDITORIAL_CALENDAR.md",
-      "title": "SEVEN DAY EDITORIAL CALENDAR",
-      "category": "Marketing",
-      "format": "MD",
-      "htmlPath": "marketing/SEVEN_DAY_EDITORIAL_CALENDAR.html"
-    },
-    {
       "path": "docs/marketing/YOUTUBE_EPISODE_01_MEET_ODEI_QUANT.md",
       "title": "YOUTUBE EPISODE 01 MEET ODEI QUANT",
       "category": "Marketing",
       "format": "MD",
       "htmlPath": "marketing/YOUTUBE_EPISODE_01_MEET_ODEI_QUANT.html"
-    },
-    {
-      "path": "docs/operations/BRANCH_PRUNE_RECORD_2026-12-07.md",
-      "title": "BRANCH PRUNE RECORD 2026 12 07",
-      "category": "Operations",
-      "format": "MD",
-      "htmlPath": "operations/BRANCH_PRUNE_RECORD_2026-12-07.html"
-    },
-    {
-      "path": "docs/operations/BRANCH_PRUNE_RUNBOOK.md",
-      "title": "BRANCH PRUNE RUNBOOK",
-      "category": "Operations",
-      "format": "MD",
-      "htmlPath": "operations/BRANCH_PRUNE_RUNBOOK.html"
-    },
-    {
-      "path": "docs/operations/LIVE_AUTHENTICATED_DEPLOYMENT_GATES.md",
-      "title": "LIVE AUTHENTICATED DEPLOYMENT GATES",
-      "category": "Operations",
-      "format": "MD",
-      "htmlPath": "operations/LIVE_AUTHENTICATED_DEPLOYMENT_GATES.html"
-    },
-    {
-      "path": "docs/operations/OIDC_ADMIN_SIGNIN_SETUP.md",
-      "title": "OIDC ADMIN SIGNIN SETUP",
-      "category": "Operations",
-      "format": "MD",
-      "htmlPath": "operations/OIDC_ADMIN_SIGNIN_SETUP.html"
-    },
-    {
-      "path": "docs/operations/VERCEL_ENVIRONMENT_SYNC_SETUP.md",
-      "title": "VERCEL ENVIRONMENT SYNC SETUP",
-      "category": "Operations",
-      "format": "MD",
-      "htmlPath": "operations/VERCEL_ENVIRONMENT_SYNC_SETUP.html"
-    },
-    {
-      "path": "docs/requirements-traceability.md",
-      "title": "Requirements Traceability",
-      "category": "Implementation",
-      "format": "MD",
-      "htmlPath": "requirements-traceability.html"
     }
   ]
 }
