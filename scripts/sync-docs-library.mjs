@@ -1,3 +1,6 @@
+// biome-ignore-all lint/style/useTemplate: HTML output templates are intentionally composed from escaped source fragments.
+// biome-ignore-all lint/suspicious/noAssignInExpressions: parser match assignments keep the line-oriented Markdown parser compact.
+// biome-ignore-all lint/suspicious/noConsole: build summary is intentionally emitted to CI logs.
 import { cp, mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { dirname, relative, resolve, sep } from 'node:path';
 const source=resolve('docs'),destination=resolve('dist/docs');
