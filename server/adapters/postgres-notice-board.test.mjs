@@ -576,9 +576,7 @@ describe("PostgreSQL Notice Board persistence", () => {
     await expect(
       store.acknowledge({ noticeId, tenantId, workspaceId, userId, now: createdAt }),
     ).resolves.toEqual({ acknowledged: false, reason: "notice_not_acknowledgeable" });
-    expect(
-      mock.calls.some((call) => call.sql.includes("FROM control_plane.notices")),
-    ).toBe(false);
+    expect(mock.calls.some((call) => call.sql.includes("FROM control_plane.notices"))).toBe(false);
     expect(
       mock.calls.some((call) => call.sql.includes("INSERT INTO control_plane.notice_acknowledgements")),
     ).toBe(false);
