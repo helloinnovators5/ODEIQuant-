@@ -198,6 +198,73 @@ describe("OQ-22 durable webhook inbox worker", () => {
     expect(getterCalled).toBe(false);
   });
 
+  it("rejects nested accessor-backed payloads without invoking getters or dispatching", async () => {
+    const { inbox, dispatch, worker } = setup();
+    let getterCalled = false;
+    const nested = {};
+    Object.defineProperty(nested, "secret", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return "must-not-run";
+      },
+    });
+    inbox.claim.mockResolvedValue({
+      providerId: "provider-a",
+      eventId: "evt-123",
+      payload: { nested },
+    });
+    await expect(worker.processOnce({ workerId: "worker-a", leaseId: "lease-a" })).rejects.toThrow(
+      /own data properties/,
+    );
+    expect(getterCalled).toBe(false);
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(inbox.acknowledge).not.toHaveBeenCalled();
+  });
+
+  it("dispatches a bounded immutable JSON snapshot instead of the mutable claimed object", async () => {
+    const { inbox, dispatch, worker } = setup();
+    const claimedPayload = { nested: { value: 7 }, values: [1, 2] };
+    inbox.claim.mockResolvedValue({
+      providerId: "provider-a",
+      eventId: "evt-123",
+      payload: claimedPayload,
+    });
+    await worker.processOnce({ workerId: "worker-a", leaseId: "lease-a" });
+    const dispatched = dispatch.mock.calls[0][0].payload;
+    expect(dispatched).toEqual({ nested: { value: 7 }, values: [1, 2] });
+    expect(Object.isFrozen(dispatched)).toBe(true);
+    expect(Object.isFrozen(dispatched.nested)).toBe(true);
+    expect(Object.isFrozen(dispatched.values)).toBe(true);
+    expect(dispatched).not.toBe(claimedPayload);
+    expect(() => {
+      dispatched.nested.value = 99;
+    }).toThrow();
+    expect(claimedPayload.nested.value).toBe(7);
+  });
+
+  it("rejects sparse, custom-prototype, circular and oversized claimed payloads", async () => {
+    const { inbox, dispatch, worker } = setup();
+    const sparse = [];
+    sparse.length = 1;
+    const invalidPayloads = [
+      { values: sparse },
+      Object.assign(Object.create({ inherited: true }), { value: 1 }),
+      (() => {
+        const circular = {};
+        circular.self = circular;
+        return circular;
+      })(),
+      { value: "x".repeat(256 * 1024) },
+    ];
+    for (const payload of invalidPayloads) {
+      inbox.claim.mockResolvedValue({ providerId: "provider-a", eventId: "evt-123", payload });
+      await expect(worker.processOnce({ workerId: "worker-a", leaseId: "lease-a" })).rejects.toThrow();
+    }
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(inbox.acknowledge).not.toHaveBeenCalled();
+  });
+
   it("rejects accessor-backed claim identity without invoking getters or dispatching", async () => {
     const { inbox, dispatch, worker } = setup();
     let getterCalled = false;
