@@ -1,5 +1,12 @@
 # ODEI Quant documentation
 
+## Interactive documentation library
+
+Open the [ODEI Quant Documentation Library](index.html) in a browser for the searchable, category-filtered, mobile-first documentation hub. The library includes a collapsible icon sidebar, modular document cards, category tabs, live search, direct links to every indexed source and a print action on every document. Its catalogue is maintained in [library-manifest.json](library-manifest.json).
+
+The current catalogue indexes **83 documentation source files** under `docs/`, including the existing `architecture/`, `marketing/` and `operations/` subfolders. The library classifies documents by subject without moving or renaming canonical files, so existing relative links and history remain intact. Print actions create a clean print view from the source file; the browser interface is available whenever the repository's docs folder is accessible (for example, through a deployed static site or local checkout).
+
+
 This folder contains the source blueprint, requirement baselines and engineering records for ODEI Quant.
 
 ## Start here
