@@ -37,6 +37,21 @@ function validateEnvironment(environment) {
   return environment;
 }
 
+function readClockMilliseconds(clock, label) {
+  const value = clock();
+  let nowMs;
+  try {
+    if (!(value instanceof Date)) throw new TypeError();
+    nowMs = Date.prototype.getTime.call(value);
+  } catch {
+    throw new TypeError(`${label} must return a valid Date.`);
+  }
+  if (!Number.isSafeInteger(nowMs) || nowMs < 0 || nowMs > 8_640_000_000_000_000) {
+    throw new TypeError(`${label} must return a valid Date.`);
+  }
+  return nowMs;
+}
+
 function readDenseStringArray(value, name, maxEntries, allowEmpty = false) {
   if (!Array.isArray(value) || value.length > maxEntries || (!allowEmpty && value.length === 0)) {
     throw new TypeError(`${name} must be a bounded array of strings.`);
@@ -238,10 +253,7 @@ export function createDeveloperApiKeyService({
     const safeWorkspaceId = requiredString(workspaceId, "workspaceId");
     const safeScopes = normalizeScopes(scopes, allowedScopes);
     const createdBy = requiredString(actorId, "actorId");
-    const now = clock();
-    if (!(now instanceof Date) || !Number.isFinite(now.getTime())) {
-      throw new TypeError("clock must return a valid Date.");
-    }
+    const nowMs = readClockMilliseconds(clock, "clock");
     let expiry = null;
     if (expiresAt != null) {
       if (!(expiresAt instanceof Date) && typeof expiresAt !== "string" && typeof expiresAt !== "number") {
@@ -249,7 +261,7 @@ export function createDeveloperApiKeyService({
       }
       const parsed =
         expiresAt instanceof Date ? new Date(Date.prototype.getTime.call(expiresAt)) : new Date(expiresAt);
-      if (!Number.isFinite(parsed.getTime()) || parsed <= now) {
+      if (!Number.isFinite(parsed.getTime()) || parsed.getTime() <= nowMs) {
         throw new RangeError("expiresAt must be a valid future date.");
       }
       expiry = parsed.toISOString();
@@ -425,11 +437,7 @@ export function createDeveloperApiKeyService({
       }
       let nowMs = options.nowMs;
       if (nowMs === undefined) {
-        const now = clock();
-        if (!(now instanceof Date) || !Number.isFinite(now.getTime())) {
-          throw new TypeError("clock must return a valid Date for quota authorization.");
-        }
-        nowMs = now.getTime();
+        nowMs = readClockMilliseconds(clock, "clock for quota authorization");
       }
       if (!Number.isSafeInteger(nowMs) || nowMs < 0 || nowMs > 8_640_000_000_000_000) {
         throw new RangeError("nowMs must be a valid non-negative timestamp.");
@@ -548,11 +556,13 @@ export function createDeveloperApiKeyService({
         if (!Number.isFinite(expiresAt.getTime())) {
           return Object.freeze({ allowed: false, reason: "credential_expiry_invalid" });
         }
-        const now = clock();
-        if (!(now instanceof Date) || !Number.isFinite(now.getTime())) {
+        let nowMs;
+        try {
+          nowMs = readClockMilliseconds(clock, "authorization clock");
+        } catch {
           return Object.freeze({ allowed: false, reason: "authorization_clock_unavailable" });
         }
-        if (expiresAt <= now) {
+        if (expiresAt.getTime() <= nowMs) {
           return Object.freeze({ allowed: false, reason: "credential_expired" });
         }
       }
