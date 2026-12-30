@@ -279,5 +279,4 @@ describe("MongoDB append-only market-data ledger", () => {
       store.getSeries({ providerId: "PROVIDER-A", instrumentId: "BTC-USD", interval: "1m" }),
     ).rejects.toThrow(/dense own-data arrays/);
   });
-
 });
