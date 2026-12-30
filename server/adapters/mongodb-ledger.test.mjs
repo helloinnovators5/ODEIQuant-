@@ -290,5 +290,4 @@ describe("MongoDB append-only quant ledger", () => {
     expect(mapCalled).toBe(false);
     expect(collection.insertOne).not.toHaveBeenCalled();
   });
-
 });
