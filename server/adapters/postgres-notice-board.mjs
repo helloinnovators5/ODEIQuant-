@@ -739,6 +739,24 @@ export function createPostgresNoticeBoardStore(pool) {
         client = await pool.connect();
         await client.query("BEGIN");
         open = true;
+        const membership = await client.query(
+          `SELECT membership.admin_user_id
+             FROM control_plane.tenant_workspace_memberships AS membership
+             JOIN control_plane.admin_users AS member
+               ON member.id = membership.admin_user_id
+            WHERE membership.tenant_id::text = $1
+              AND membership.workspace_id::text = $2
+              AND membership.admin_user_id = $3
+              AND membership.state = 'active'
+              AND member.active = TRUE
+            FOR SHARE OF membership, member`,
+          [tenant, workspace, user],
+        );
+        if (!membership.rows[0]) {
+          await client.query("COMMIT");
+          open = false;
+          return Object.freeze({ acknowledged: false, reason: "notice_not_acknowledgeable" });
+        }
         const selected = await client.query(
           `SELECT id, tenant_id, workspace_id, title, body, summary, category, audience,
                   publish_at, expires_at, pinned, requires_acknowledgement, status,
