@@ -1,3 +1,31 @@
+# Latest parallel engineering checkpoint — 30 December 2026 (main e47ebe44)
+
+This checkpoint supersedes earlier dated summaries below; historical entries are retained for audit context.
+
+- **Canonical main at checkpoint:** `e47ebe445312fe685a81b1d4f8a703c2d4114e6c`.
+- **PR #738 merged — OQ-22 durable webhook dispatch payload snapshots:** the webhook worker now treats a claimed payload as untrusted at the dispatch boundary. It builds a bounded 256 KiB / 64-level JSON snapshot, rejects accessors, symbols, sparse/custom arrays, custom prototypes, cycles, non-finite numbers and non-JSON values without invoking getters or serialization hooks, and deep-freezes the snapshot before dispatch. Regression tests cover nested getters, immutable snapshots, invalid shapes and size limits. Exact-head Vite CI, Browser E2E, PostgreSQL control-plane migration tests and CodeQL all passed. This is targeted worker-boundary hardening only; production provider supervision, delivery observability, production credentials and full Telegram/WooCommerce activation remain incomplete.
+- **PR #737 merged — global status checkpoint after #736:** refreshed the central implementation register. Exact-head Vite CI, Browser E2E and CodeQL passed; post-merge Vite CI, Browser E2E and CodeQL passed.
+- **PR #736 merged — OQ-21 Notice Board active-membership authorization:** acknowledgement writes require active tenant/workspace membership and an active administrator account inside the same transaction, with membership/account rows locked through receipt persistence. Feed SQL also enforces active membership. Exact-head Vite CI, Browser E2E, PostgreSQL migration and CodeQL passed; post-merge Vite CI, Browser E2E and PostgreSQL migration passed (post-merge CodeQL passed in the prior checkpoint).
+- **PR #735 merged — central status checkpoint refresh:** exact-head and post-merge Vite CI, Browser E2E and CodeQL passed.
+- **PR #734 merged — OQ-22 Developer API key clock validation:** key issuance, expiry authorization and quota-window calculation use intrinsic Date validation and bounded timestamps; exact-head and post-merge Vite CI, Browser E2E, PostgreSQL migration and CodeQL passed.
+- **PR #731 merged — OQ-20 worker-lease expiry validation:** persisted lease expiry timestamps are intrinsically validated; exact-head and post-merge workflows passed.
+- **Global OQ acceptance:** the evidence-based register remains 24 modules In Progress and 0 Verified Built. These targeted increments do not change module-level acceptance.
+- **Parallel workstreams remain open (16 tracked):** #352 WordPress; #350 WooCommerce; #349 Developer Platform; #348 Notice Board; #329 whole-ecosystem audit; #327 Telegram; #318 repository governance; #314 ledger/settlement/treasury; #313 PQC/Solana; #312 market-data/AI provenance; #311 authenticated frontend; #309 execution reservations/reconciliation; #308 MAC/Vercel worker; #307 MongoDB operations; #163 frontend/backend integration; #115 VT Markets production execution.
+- **Production target:** `https://odeiquant.vercel.app`. Authenticated production deployment remains unverified. MAC-to-Vercel sync is partially operational in repository/CI scope, but actual ODEI project binding, authorized GitHub Login Connection, approved production secret resolution and non-production end-to-end reconciliation remain blocked/unverified.
+- **Governance:** branch-protection enforcement remains unverified.
+- **Live execution:** real-money order transmission remains gated on provider/entity, jurisdiction, account, security, market-data, persistence, risk, reconciliation, operational and release evidence. No profitable autonomous-trading claim is made.
+
+## Next parallel engineering priorities
+
+1. **OQ-15/OQ-18 (#309):** authoritative account inventory, close/reduce-position reservations and fill/reconciliation for partial fills, rejects, cancels and interrupted transitions.
+2. **OQ-19/OQ-20 (#314):** provider statement matching, durable scheduling, ledger reconciliation and exception recovery.
+3. **OQ-05/OQ-06/OQ-09/OQ-10/OQ-13 (#312):** licensed data access, provenance, revision-aware point-in-time history and reproducible research/forecasting.
+4. **Frontend/auth/MAC (#308/#311/#163):** actual Vercel project binding, authenticated preview lifecycle, durable supervision and deployment smoke/recovery evidence.
+5. **Platform and advanced lanes (#327/#348/#349/#350/#352/#313/#115):** continue independent, narrow implementation increments with explicit external dependencies.
+6. **Operations/governance (#307/#318):** replica-set failover/restore/restart evidence and enforceable repository rulesets.
+
+---
+
 # Latest parallel engineering checkpoint — 30 December 2026 (main 04c36a13)
 
 This checkpoint supersedes earlier dated summaries below; historical entries are retained for audit context.
