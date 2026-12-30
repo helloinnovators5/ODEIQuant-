@@ -222,7 +222,24 @@ describe("PostgreSQL Notice Board persistence", () => {
     });
     expect(feed.map((notice) => notice.id)).toEqual([noticeId]);
     const query = mock.calls.find((call) => call.sql.includes("POSITION(LOWER($4)"));
-    expect(query.values).toEqual([tenantId, workspaceId, createdAt, "maintenance", 100]);
+    expect(query.values).toEqual([tenantId, workspaceId, createdAt, "maintenance", 100, userId]);
+  });
+
+  it("scopes Notice Board feeds to active tenant/workspace members in SQL", async () => {
+    const mock = mockPool();
+    let captured;
+    mock.pool.query = async (sql, values) => {
+      captured = { sql, values };
+      return { rows: [] };
+    };
+    const store = createPostgresNoticeBoardStore(mock.pool);
+    await expect(
+      store.getFeed({ tenantId, workspaceId, userId, roles: ["viewer"], now: createdAt }),
+    ).resolves.toEqual([]);
+    expect(captured.sql).toContain("FROM control_plane.tenant_workspace_memberships AS membership");
+    expect(captured.sql).toContain("AND membership.admin_user_id = $6");
+    expect(captured.sql).toContain("AND member.active = TRUE");
+    expect(captured.values).toEqual([tenantId, workspaceId, createdAt, "", 100, userId]);
   });
 
   it("rejects untrimmed or oversized Notice Board searches before querying", async () => {
