@@ -243,4 +243,40 @@ describe("MongoDB append-only market-data ledger", () => {
       provenanceStore.getSeries({ providerId: "PROVIDER-A", instrumentId: "BTC-USD", interval: "1m" }),
     ).rejects.toThrow(/inconsistent provider provenance/);
   });
+  it("rejects hostile database cursor result arrays without invoking accessors", async () => {
+    const collection = fakeCollection();
+    const store = createMongoMarketDataStore({ collection });
+    await store.appendBars({ bars: [bar()] });
+    const stored = [...collection.rows.values()][0];
+    let getterCalled = false;
+    const unsafeRows = [];
+    Object.defineProperty(unsafeRows, "0", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        throw new Error("untrusted cursor getter executed");
+      },
+    });
+    unsafeRows.length = 1;
+    collection.find = vi.fn(() => ({
+      sort: () => ({
+        limit: () => ({ toArray: async () => unsafeRows }),
+      }),
+    }));
+    await expect(
+      store.getSeries({ providerId: "PROVIDER-A", instrumentId: "BTC-USD", interval: "1m" }),
+    ).rejects.toThrow(/dense own-data arrays|accessors/);
+    expect(getterCalled).toBe(false);
+
+    const extraPropertyRows = [stored];
+    extraPropertyRows.unexpected = true;
+    collection.find = vi.fn(() => ({
+      sort: () => ({
+        limit: () => ({ toArray: async () => extraPropertyRows }),
+      }),
+    }));
+    await expect(
+      store.getSeries({ providerId: "PROVIDER-A", instrumentId: "BTC-USD", interval: "1m" }),
+    ).rejects.toThrow(/dense own-data arrays/);
+  });
 });

@@ -83,6 +83,37 @@ function provenanceDigest(bar) {
     .digest("hex");
 }
 
+function readDenseRows(value, maximum) {
+  if (!Array.isArray(value) || value.length > maximum || Object.getPrototypeOf(value) !== Array.prototype) {
+    throw new TypeError("Market-data query must return a bounded plain array.");
+  }
+  const descriptors = Object.getOwnPropertyDescriptors(value);
+  const keys = Reflect.ownKeys(descriptors);
+  if (
+    keys.length !== value.length + 1 ||
+    keys.some(
+      (key) =>
+        key !== "length" &&
+        (typeof key !== "string" ||
+          !/^(0|[1-9]\d*)$/.test(key) ||
+          Number(key) >= value.length ||
+          !Object.hasOwn(descriptors[key], "value") ||
+          !descriptors[key].enumerable),
+    )
+  ) {
+    throw new TypeError("Market-data query results must be dense own-data arrays without extra properties.");
+  }
+  const rows = [];
+  for (let index = 0; index < value.length; index += 1) {
+    const descriptor = descriptors[String(index)];
+    if (!descriptor || !Object.hasOwn(descriptor, "value") || !descriptor.enumerable) {
+      throw new TypeError("Market-data query results cannot contain sparse entries or accessors.");
+    }
+    rows.push(descriptor.value);
+  }
+  return rows;
+}
+
 function dateMilliseconds(value) {
   try {
     return Date.prototype.getTime.call(value);
@@ -287,12 +318,15 @@ export function createMongoMarketDataStore({ collection, now = () => new Date() 
         throw new RangeError("from must not be later than to.");
       }
     }
-    const rows = await collection
-      .find(query)
-      .sort({ timestamp: 1 })
-      .limit(limit + 1)
-      .toArray();
-    if (!Array.isArray(rows) || rows.length > limit) {
+    const rows = readDenseRows(
+      await collection
+        .find(query)
+        .sort({ timestamp: 1 })
+        .limit(limit + 1)
+        .toArray(),
+      limit + 1,
+    );
+    if (rows.length > limit) {
       throw new RangeError("Market-data series exceeds the requested result limit.");
     }
     return Object.freeze(rows.map((row) => readStored(row, scope)));
