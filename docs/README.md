@@ -76,3 +76,8 @@ A UI surface, placeholder, route, API type, mock, documentation entry or passing
 - [OQ-14 durable paper portfolio state](./OQ14_DURABLE_PAPER_PORTFOLIO.md) — transactional, versioned and idempotent MongoDB paper portfolio fills.
 - [MAC synthetic demo-data fixture providers](MAC_DEMO_DATA_FIXTURE_PROVIDERS.md) — transactional built-in six-year synthetic quant OHLCV fixtures, governed seed/reset/cleanup and scope-checked reads.
 - [29 December 2026 parallel engineering checkpoint](./PARALLEL_ENGINEERING_CHECKPOINT_2026-12-29.md) — verified merges, capability classification, active workstreams, blockers and acceptance boundaries.
+
+
+## HTML-only library presentation — complete coverage
+
+Every documentation source in this folder is published as a standalone, printer-friendly HTML page by the production build. The generator recursively covers Markdown and YAML sources in the root and every nested documentation folder, preserving their relative folder structure. Each generated page has a return link to the library and its own print control. The interactive index links to the HTML edition for all catalogue entries. The original Markdown/YAML files remain as canonical editable source records so existing repository references, diffs and engineering workflows are not broken; the user-facing documentation library is HTML throughout.
