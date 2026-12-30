@@ -36,6 +36,7 @@ function mockPool({
   lifecycleTransitions = [],
   audienceCount = 5,
   notificationRows = [],
+  activeMembership = true,
 } = {}) {
   const calls = [];
   let released = false;
@@ -43,6 +44,9 @@ function mockPool({
     async query(sql, values = []) {
       calls.push({ sql, values });
       if (["BEGIN", "COMMIT", "ROLLBACK"].includes(sql)) return { rows: [] };
+      if (sql.includes("FROM control_plane.tenant_workspace_memberships AS membership")) {
+        return { rows: activeMembership ? [{ admin_user_id: userId }] : [] };
+      }
       if (sql.includes("FROM control_plane.admin_users")) return { rows: [{ id: adminId }] };
       if (sql.includes("INSERT INTO control_plane.notices")) {
         return {
@@ -218,7 +222,24 @@ describe("PostgreSQL Notice Board persistence", () => {
     });
     expect(feed.map((notice) => notice.id)).toEqual([noticeId]);
     const query = mock.calls.find((call) => call.sql.includes("POSITION(LOWER($4)"));
-    expect(query.values).toEqual([tenantId, workspaceId, createdAt, "maintenance", 100]);
+    expect(query.values).toEqual([tenantId, workspaceId, createdAt, "maintenance", 100, userId]);
+  });
+
+  it("scopes Notice Board feeds to active tenant/workspace members in SQL", async () => {
+    const mock = mockPool();
+    let captured;
+    mock.pool.query = async (sql, values) => {
+      captured = { sql, values };
+      return { rows: [] };
+    };
+    const store = createPostgresNoticeBoardStore(mock.pool);
+    await expect(
+      store.getFeed({ tenantId, workspaceId, userId, roles: ["viewer"], now: createdAt }),
+    ).resolves.toEqual([]);
+    expect(captured.sql).toContain("FROM control_plane.tenant_workspace_memberships AS membership");
+    expect(captured.sql).toContain("AND membership.admin_user_id = $6");
+    expect(captured.sql).toContain("AND member.active = TRUE");
+    expect(captured.values).toEqual([tenantId, workspaceId, createdAt, "", 100, userId]);
   });
 
   it("rejects untrimmed or oversized Notice Board searches before querying", async () => {
@@ -546,6 +567,19 @@ describe("PostgreSQL Notice Board persistence", () => {
       true,
     );
     expect(mock.calls.some((call) => call.sql.includes("INSERT INTO control_plane.audit_events"))).toBe(true);
+    expect(mock.calls.at(-1).sql).toBe("COMMIT");
+  });
+
+  it("does not acknowledge notices for users without an active workspace membership", async () => {
+    const mock = mockPool({ activeMembership: false });
+    const store = createPostgresNoticeBoardStore(mock.pool);
+    await expect(
+      store.acknowledge({ noticeId, tenantId, workspaceId, userId, now: createdAt }),
+    ).resolves.toEqual({ acknowledged: false, reason: "notice_not_acknowledgeable" });
+    expect(mock.calls.some((call) => call.sql.includes("FROM control_plane.notices"))).toBe(false);
+    expect(
+      mock.calls.some((call) => call.sql.includes("INSERT INTO control_plane.notice_acknowledgements")),
+    ).toBe(false);
     expect(mock.calls.at(-1).sql).toBe("COMMIT");
   });
 
