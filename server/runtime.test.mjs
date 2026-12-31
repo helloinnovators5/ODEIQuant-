@@ -429,7 +429,7 @@ describe("server runtime wiring", () => {
           authorizationOrigins: ["https://identity.example.test"],
         },
       }),
-    ).toThrow(/requires PostgreSQL, session security/);
+    ).toThrow(/configured native datastore, session security/);
   });
 
   it("connects configured MongoDB collections and includes MongoDB ping in readiness", async () => {
