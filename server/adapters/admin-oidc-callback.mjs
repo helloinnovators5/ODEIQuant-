@@ -52,6 +52,7 @@ export function createAdminOidcCallback({
   transactionStore,
   oidcClient,
   sessionBootstrap,
+  workspaceInvitations,
   allowedOrigins = [],
   trustedIssuers = [],
   redirectUri,
@@ -197,9 +198,34 @@ export function createAdminOidcCallback({
         return Object.freeze({ status: 401, headers: { "cache-control": "no-store" } });
       }
 
+      let identityForSession = verifiedIdentity;
+      if (transaction.invitationTokenHash !== null && transaction.invitationTokenHash !== undefined) {
+        if (
+          typeof transaction.invitationTokenHash !== "string" ||
+          !/^[0-9a-f]{64}$/i.test(transaction.invitationTokenHash) ||
+          typeof workspaceInvitations?.accept !== "function"
+        ) {
+          return Object.freeze({ status: 503, headers: { "cache-control": "no-store" } });
+        }
+        try {
+          const accepted = await workspaceInvitations.accept({
+            tokenHash: transaction.invitationTokenHash,
+            verifiedIdentity,
+          });
+          if (typeof accepted?.adminUserId !== "string") {
+            return Object.freeze({ status: 401, headers: { "cache-control": "no-store" } });
+          }
+          identityForSession = Object.freeze({ ...verifiedIdentity, adminUserId: accepted.adminUserId });
+        } catch {
+          return Object.freeze({ status: 401, headers: { "cache-control": "no-store" } });
+        }
+      } else if (typeof verifiedIdentity.adminUserId !== "string") {
+        return Object.freeze({ status: 401, headers: { "cache-control": "no-store" } });
+      }
+
       let established;
       try {
-        established = await sessionBootstrap.establish(verifiedIdentity);
+        established = await sessionBootstrap.establish(identityForSession);
       } catch {
         return Object.freeze({ status: 503, headers: { "cache-control": "no-store" } });
       }
