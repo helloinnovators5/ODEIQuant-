@@ -49,7 +49,7 @@ function validatedRoleList(values, label = "roles") {
       (key) =>
         key !== "length" &&
         (typeof key !== "string" ||
-          !/^(0|[1-9]\\d*)$/.test(key) ||
+          !/^(0|[1-9]\d*)$/.test(key) ||
           Number(key) >= values.length ||
           !Object.hasOwn(descriptors[key], "value")),
     )

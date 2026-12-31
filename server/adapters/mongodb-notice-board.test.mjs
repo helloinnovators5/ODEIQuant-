@@ -236,6 +236,42 @@ describe("MongoDB-native Notice Board store", () => {
     expect(h.notices.find).not.toHaveBeenCalled();
   });
 
+  it("accepts viewer role arrays with two-digit indexes up to the documented bound", async () => {
+    const roles = Array.from({ length: 12 }, (_, index) => `role-${index}`);
+    const h = harness([
+      {
+        noticeId,
+        tenantId,
+        workspaceId,
+        title: "Role-targeted notice",
+        body: "Visible to role ten.",
+        summary: "",
+        category: "operations",
+        audience: { type: "roles", ids: ["role-10"] },
+        publishAt: new Date("2026-12-28T00:00:00.000Z"),
+        expiresAt: null,
+        pinned: false,
+        requiresAcknowledgement: false,
+        status: "published",
+        createdBy: actorId,
+        createdAt: new Date("2026-12-28T00:00:00.000Z"),
+        updatedAt: new Date("2026-12-28T00:00:00.000Z"),
+        version: 1,
+      },
+    ]);
+
+    const result = await h.store.getFeed({
+      tenantId,
+      workspaceId,
+      userId: actorId,
+      roles,
+      now: new Date("2026-12-29T00:00:00.000Z"),
+    });
+
+    expect(result).toHaveLength(1);
+    expect(result[0].id).toBe(noticeId);
+  });
+
   it("rejects sparse and accessor-backed viewer roles without invoking getters", async () => {
     const sparse = [];
     sparse.length = 1;
