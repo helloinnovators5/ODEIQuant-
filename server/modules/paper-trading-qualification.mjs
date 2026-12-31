@@ -359,11 +359,13 @@ export function evaluatePaperTradingQualification(input = {}, options = {}) {
     if (typeof liveRequest.actorId !== "string" || liveRequest.actorId.trim() === "")
       reasons.push("live_request_actor_missing");
     if (liveRequest.mfaVerified !== true) reasons.push("live_request_mfa_missing");
+    const approverIds = Array.isArray(liveRequest.approverIds)
+      ? denseDataArray(liveRequest.approverIds, "liveRequest.approverIds", 10)
+      : null;
     if (
-      !Array.isArray(liveRequest.approverIds) ||
-      liveRequest.approverIds.length > 10 ||
-      new Set(liveRequest.approverIds).size < 2 ||
-      liveRequest.approverIds.some((id) => typeof id !== "string" || id.trim() === "" || id.length > 128 || id === liveRequest.actorId)
+      !approverIds ||
+      new Set(approverIds).size < 2 ||
+      approverIds.some((id) => typeof id !== "string" || id.trim() === "" || id.length > 128 || id === liveRequest.actorId)
     ) reasons.push("independent_live_approvers_missing");
     if (!Array.isArray(liveRequest.approvalIds)) {
       reasons.push("independent_live_approvals_missing");
@@ -379,7 +381,15 @@ export function evaluatePaperTradingQualification(input = {}, options = {}) {
     if (typeof liveRequest.riskPolicyVersion !== "string" || liveRequest.riskPolicyVersion.trim() === "")
       reasons.push("live_risk_policy_version_missing");
     if (liveRequest.scopedLiveCredentialsReady !== true) reasons.push("scoped_live_credentials_not_ready");
-    if (!Array.isArray(liveRequest.liveCredentialScopes) || !liveRequest.liveCredentialScopes.includes("live:execute") || liveRequest.liveCredentialScopes.includes("withdraw:funds")) {
+    const liveCredentialScopes = Array.isArray(liveRequest.liveCredentialScopes)
+      ? denseDataArray(liveRequest.liveCredentialScopes, "liveRequest.liveCredentialScopes", 10)
+      : null;
+    if (
+      !liveCredentialScopes ||
+      liveCredentialScopes.some((scope) => typeof scope !== "string" || scope.trim() === "" || scope.length > 128) ||
+      !liveCredentialScopes.includes("live:execute") ||
+      liveCredentialScopes.includes("withdraw:funds")
+    ) {
       reasons.push("scoped_live_execution_credential_missing");
     }
     if (typeof liveRequest.brokerSandboxCertificationId !== "string" || liveRequest.brokerSandboxCertificationId.trim() === "") reasons.push("broker_sandbox_certification_missing");
