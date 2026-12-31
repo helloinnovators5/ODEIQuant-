@@ -226,3 +226,10 @@ The OQ and ecosystem register remains active across identity, MongoDB, MAC/MAD, 
 3. Finish MongoDB app-database provisioning, least-privilege runtime principal, replica-set operational acceptance, backup/restore and failover evidence.
 4. Complete OQ-15/OQ-18 close/reduce and authoritative inventory; OQ-19/OQ-20 settlement exception reconciliation; licensed data/research provenance; MAC worker supervision; and all ecosystem integration lanes.
 5. Keep public-repository classification review owner-led. This audit records classification risk; it does not infer a secret exposure or silently remove historical material.
+
+
+## Repository governance evidence correction — 30 December 2026
+
+A fresh read of the central governance tracker (#318) records the current GitHub branch metadata for `main` as `protected: false`, with no required status-check contexts. This supersedes older audit language that described branch protection as merely unverified because an earlier integration read returned 403. Treat the current finding as **main branch protection is not enabled** until the repository owner applies and verifies a ruleset or branch-protection policy.
+
+Required controls remain: PR-only changes, required Vite CI, Browser E2E, CodeQL and applicable database integration checks on the exact PR head, no force-push or branch deletion, and a documented emergency bypass. The connected GitHub toolset in this session exposes no branch-protection/ruleset mutation action, so this policy cannot be safely enabled through the available integration. No workaround or direct API call was attempted. Track owner-authorized configuration in issue #318.
