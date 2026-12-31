@@ -536,7 +536,10 @@ describe("server runtime wiring", () => {
     expect(runtime.sessionBootstrap).toBeDefined();
     expect(runtime.sessionSecurity).toBeDefined();
     expect(runtime.workspaceSelectionService).toEqual(
-      expect.objectContaining({ listWorkspaces: expect.any(Function), selectWorkspace: expect.any(Function) }),
+      expect.objectContaining({
+        listWorkspaces: expect.any(Function),
+        selectWorkspace: expect.any(Function),
+      }),
     );
     expect(runtime.tenantWorkspaceResolver).toEqual(expect.any(Function));
     expect(mongo.adminSessions).toBeDefined();
