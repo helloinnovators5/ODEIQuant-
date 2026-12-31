@@ -1,6 +1,6 @@
 # OQ-02 — session-bound workspace selection foundation
 
-**Status:** PostgreSQL session persistence, database-enforced workspace selection, session security adapters and OIDC browser login foundations are implemented on the OQ-02 feature branch. The workspace-selection HTTP operation and per-request OQ-01 context refresh are now implemented; configured identity-provider acceptance remains outstanding.
+**Status:** PostgreSQL session persistence, database-enforced workspace selection, session security adapters and OIDC browser login foundations are implemented in the repository's main branch. The workspace-selection HTTP operation and per-request OQ-01 context refresh are now implemented; configured identity-provider acceptance remains outstanding.
 
 ## Persistence model
 

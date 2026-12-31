@@ -1,6 +1,6 @@
 # OQ-01 Quant Core — trusted in-process context boundary
 
-**Status:** Partially integrated. The branded context constructor, tenant/workspace membership resolver, authenticated browser-session middleware and MongoDB core-domain-event ledger exist and are covered by tests. OQ-01 is not accepted: tenant-scoped business workflows have not yet adopted durable event persistence, and the production MongoDB driver is not provisioned by the server entrypoint.
+**Status:** Partially integrated. The branded context constructor, tenant/workspace membership resolver, authenticated browser-session middleware and MongoDB core-domain-event ledger exist and are covered by tests. OQ-01 is not accepted: tenant-scoped business workflows have not yet adopted durable event persistence, and the production server entrypoint now injects the official MongoDB driver. OQ-01 remains incomplete because tenant-scoped business workflows have not yet adopted durable event persistence, the control plane still uses PostgreSQL, and a configured production MongoDB connection and operational acceptance are not evidenced.
 
 ## Trust contract
 
@@ -18,7 +18,7 @@ Runtime branding prevents structural forgery and accidental substitution at this
 
 The authenticated session middleware re-resolves membership for browser-session requests with a selected workspace. Permission-sensitive mutations must still revalidate current membership and authorization policy inside the transaction that performs the operation; the role in a context is an authorization input snapshot, not a durable grant. Tenant or workspace identity must never be accepted from a request body, query parameter or unverified header.
 
-The MongoDB event adapter is not yet a complete transactional event-sourcing implementation. The production `server/index.mjs` entrypoint does not yet provision the official MongoDB driver, and all tenant-scoped business mutations have not yet adopted the durable event path. The current control plane still uses PostgreSQL. Cross-store atomicity, outbox delivery, replay/recovery across business workflows and end-to-end tenant-scoped mutation tests remain outstanding.
+The MongoDB event adapter is not yet a complete transactional event-sourcing implementation. The production `server/index.mjs` entrypoint injects the official MongoDB driver, but this does not by itself configure a production MongoDB connection or migrate the control plane. All tenant-scoped business mutations have not yet adopted the durable event path. The current control plane still uses PostgreSQL. Cross-store atomicity, outbox delivery, replay/recovery across business workflows and end-to-end tenant-scoped mutation tests remain outstanding.
 
 This package does not authorize trading, broker access, custody, payments or any financial action. It cannot enable live execution.
 
