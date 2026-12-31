@@ -361,12 +361,9 @@ describe("server runtime wiring", () => {
       env: {
         NODE_ENV: "production",
         DATABASE_URL: "postgres://odei:server-only-secret@127.0.0.1:5432/odei",
-        MONGODB_URI: "mongodb://127.0.0.1:27017",
-        MONGODB_DATABASE: "odei_runtime_test",
         ADMIN_ALLOWED_ORIGINS: "https://admin.odeiquant.example",
       },
       PoolClass: FakePool,
-      MongoClientClass: ReadyMongoClient,
       oidcLoginFactory: () => oidcLogin,
     });
 
@@ -413,9 +410,12 @@ describe("server runtime wiring", () => {
       env: {
         NODE_ENV: "production",
         DATABASE_URL: "postgres://odei:server-only-secret@127.0.0.1:5432/odei",
+        MONGODB_URI: "mongodb://127.0.0.1:27017",
+        MONGODB_DATABASE: "odei_runtime_test",
         ADMIN_ALLOWED_ORIGINS: "https://admin.odeiquant.example",
       },
       PoolClass: FakePool,
+      MongoClientClass: ReadyMongoClient,
       oidcLoginFactory: () => oidcLogin,
     });
 
