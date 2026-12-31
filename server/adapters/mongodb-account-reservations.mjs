@@ -53,7 +53,7 @@ function readOwnDataRecord(value, label, allowedKeys) {
       !Object.hasOwn(descriptor, "value")
     ) {
       throw new TypeError(
-        `${label} must contain only supported own data properties; accessors are forbidden.`,
+        `${label} must contain only supported own data properties; accessor-backed properties are forbidden.`,
       );
     }
   }
