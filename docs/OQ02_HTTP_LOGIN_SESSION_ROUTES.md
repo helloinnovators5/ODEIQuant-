@@ -1,6 +1,6 @@
 # OQ-02 — browser login, session cookies, CSRF and logout routes
 
-**Status:** HTTP route and browser-CSRF integration foundation implemented on a feature branch. It requires explicitly injected provider/KMS adapters and trusted deployment configuration. OQ-02 remains incomplete.
+**Status:** HTTP route and browser-CSRF integration foundation implemented in the repository's main branch. It requires explicitly injected provider/KMS adapters and trusted deployment configuration. OQ-02 remains incomplete.
 
 ## Routes
 
