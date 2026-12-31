@@ -115,6 +115,18 @@ function setup() {
 }
 
 describe("MongoDB workspace invitations", () => {
+  it("uses a partial unique token index so consumed null digests never collide", async () => {
+    const { store, invitations } = setup();
+    await store.ensureIndexes();
+    expect(invitations.createIndex).toHaveBeenCalledWith(
+      { tokenHash: 1 },
+      expect.objectContaining({
+        unique: true,
+        partialFilterExpression: { tokenHash: { $type: "string" } },
+      }),
+    );
+  });
+
   it("creates a hashed, issuer-bound, expiring invitation for a workspace admin", async () => {
     const { store, invitations, auditWriter } = setup();
     const result = await store.create({
