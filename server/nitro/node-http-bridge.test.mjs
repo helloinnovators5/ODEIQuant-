@@ -24,13 +24,14 @@ describe("dispatchNodeHttpRequest", () => {
       },
       body: JSON.stringify({ quantity: 2 }),
     });
-    const response = await dispatchNodeHttpRequest(handler, request);
+    const response = await dispatchNodeHttpRequest(handler, request, { remoteAddress: "203.0.113.8", encrypted: true });
     expect(response.status).toBe(201);
     expect(response.headers.get("content-type")).toBe("application/json");
     await expect(response.json()).resolves.toEqual({
       method: "POST",
       url: "/v1/orders?limit=5",
       origin: "https://odeiquant.example",
+      remoteAddress: "203.0.113.8",
       body: JSON.stringify({ quantity: 2 }),
     });
     expect(handler).toHaveBeenCalledOnce();
