@@ -68,16 +68,16 @@ function validDate(value, label) {
 function canonicalizeEvidence(value, label = "evidence payload") {
   if (value === null || typeof value === "string" || typeof value === "boolean") return JSON.stringify(value);
   if (typeof value === "number") {
-    if (!Number.isFinite(value)) throw new TypeError(label + " contains a non-finite number.");
+    if (!Number.isFinite(value)) throw new TypeError(`${label} contains a non-finite number.`);
     return JSON.stringify(value);
   }
   if (Array.isArray(value)) {
     denseDataArray(value, label, 10_000);
-    return "[" + value.map((item, index) => canonicalizeEvidence(item, label + "[" + index + "]")).join(",") + "]";
+    return "[" + value.map((item, index) => canonicalizeEvidence(item, `${label}[${index}]`)).join(",") + "]";
   }
   requireObject(value, label);
   const keys = Object.keys(value).sort();
-  return "{" + keys.map((key) => JSON.stringify(key) + ":" + canonicalizeEvidence(value[key], label + "." + key)).join(",") + "}";
+  return `{${keys.map((key) => `${JSON.stringify(key)}:${canonicalizeEvidence(value[key], `${label}.${key}`)}`).join(",")}}`;
 }
 
 /** Canonical payload format shared with the independent offline evidence signer. */
@@ -286,7 +286,7 @@ export function evaluatePaperTradingQualification(input = {}, options = {}) {
     if (previousDate !== null && date - previousDate !== DAY_MS)
       reasons.push("paper_sessions_not_consecutive");
     previousDate = date;
-    const dailyLossFraction = finite(session.dailyLossFraction, "paperSessions[" + index + "].dailyLossFraction");
+    const dailyLossFraction = finite(session.dailyLossFraction, `paperSessions[${index}].dailyLossFraction`);
     if (dailyLossFraction < 0 || dailyLossFraction > 0.03) reasons.push("paper_session_daily_loss_limit");
     if (!Number.isSafeInteger(session.maxConcurrentPositions) || session.maxConcurrentPositions < 0 || session.maxConcurrentPositions > 3) {
       reasons.push("paper_session_position_limit");
@@ -394,7 +394,7 @@ export function evaluatePaperTradingQualification(input = {}, options = {}) {
       "positionLimitVerified",
       "liveKillSwitchTestPassed",
     ]) {
-      if (liveRequest[field] !== true) reasons.push("live_request_" + field + "_missing");
+      if (liveRequest[field] !== true) reasons.push(`live_request_${field}_missing`);
     }
     liveReviewEligible = paperQualified && reasons.length === 0;
   }
