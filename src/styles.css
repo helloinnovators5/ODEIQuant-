@@ -515,3 +515,12 @@
 .notice-search-form button[type=button]{background:#17263d;color:#c5d5ec;border-color:#344967}
 .notice-search-form button:disabled{opacity:.5;cursor:not-allowed}
 @media(max-width:620px){.notice-search-form form{align-items:stretch}.notice-search-form label{width:100%}.notice-search-form input{width:100%;min-width:0}}
+
+
+/* Prevent long workbench labels and grid items from forcing a one-pixel (or larger)
+   document overflow on narrow phones. Keep the overflow correction scoped to workbenches. */
+.workbench,.workbench-grid,.workbench-field{min-width:0;max-width:100%}
+.workbench-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}
+.workbench-field>span{overflow-wrap:anywhere}
+.workbench .workbench-field input,.workbench .workbench-field select{width:100%;max-width:100%;box-sizing:border-box}
+@media(max-width:680px){.workbench-grid{grid-template-columns:minmax(0,1fr)}}
