@@ -85,7 +85,7 @@ export function createMongoMacControlPlane({
   }
 
   async function audit(event, session) {
-    if (auditWriter) await auditWriter.append(event, session);
+    if (auditWriter) await auditWriter.appendInTransaction({ event, session });
   }
 
   async function ensureIndexes() {
