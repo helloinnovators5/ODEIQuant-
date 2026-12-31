@@ -148,14 +148,18 @@ function validateDueReservationBatch(due, { asOf, limit }) {
   if (!Array.isArray(due) || due.length > limit) {
     throw new Error("Reservation expiry query returned an invalid result set.");
   }
+  if (Object.getPrototypeOf(due) !== Array.prototype) {
+    throw new Error("Reservation expiry query returned a non-standard array result set.");
+  }
   const descriptors = Object.getOwnPropertyDescriptors(due);
+  const keys = Reflect.ownKeys(descriptors);
   if (
-    Reflect.ownKeys(descriptors).length !== due.length + 1 ||
-    Reflect.ownKeys(descriptors).some(
+    keys.length !== due.length + 1 ||
+    keys.some(
       (key) =>
         key !== "length" &&
         (typeof key !== "string" ||
-          !/^(0|[1-9]\d*)$/.test(key) ||
+          !/^(0|[1-9]\\d*)$/.test(key) ||
           Number(key) >= due.length ||
           !Object.hasOwn(descriptors[key], "value")),
     )
@@ -165,7 +169,7 @@ function validateDueReservationBatch(due, { asOf, limit }) {
   const seen = new Set();
   const normalized = [];
   for (let index = 0; index < due.length; index += 1) {
-    const record = due[index];
+    const record = descriptors[String(index)].value;
     const raw = readOwnDataRecord(
       record,
       "Reservation expiry record",
