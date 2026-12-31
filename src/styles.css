@@ -521,6 +521,6 @@
    document overflow on narrow phones. Keep the overflow correction scoped to workbenches. */
 .workbench,.workbench-grid,.workbench-field{min-width:0;max-width:100%}
 .workbench-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}
-.workbench-field>span{overflow-wrap:anywhere}
+.workbench-field>span,.workbench-field small{max-width:100%;overflow-wrap:anywhere}
 .workbench .workbench-field input,.workbench .workbench-field select{width:100%;max-width:100%;box-sizing:border-box}
 @media(max-width:680px){.workbench-grid{grid-template-columns:minmax(0,1fr)}}
