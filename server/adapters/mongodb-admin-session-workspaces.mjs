@@ -79,7 +79,7 @@ export function createMongoAdminSessionWorkspaceService({
     );
     if (!validSession(session, currentTime)) return null;
     const admin = await adminUsers.findOne(
-      { id: actorId, externalSubject: session.subject, active: true },
+      { id: actorId, externalIssuer: session.issuer, externalSubject: session.subject, active: true },
       { session: transaction },
     );
     return admin ? session : null;
