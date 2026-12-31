@@ -1,0 +1,147 @@
+import { expect, test } from "@playwright/test";
+
+const viewports = [
+  { width: 320, height: 740 },
+  { width: 360, height: 780 },
+  { width: 390, height: 844 },
+  { width: 414, height: 896 },
+  { width: 600, height: 900 },
+  { width: 680, height: 900 },
+  { width: 768, height: 1024 },
+  { width: 900, height: 900 },
+  { width: 1024, height: 900 },
+  { width: 1280, height: 900 },
+  { width: 1440, height: 1000 },
+  { width: 1920, height: 1080 },
+];
+
+for (const viewport of viewports) {
+  test(`all module routes stay within the viewport at ${viewport.width}px`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.goto("/#/modules/OQ-01");
+
+    for (let number = 1; number <= 24; number += 1) {
+      const moduleId = `OQ-${String(number).padStart(2, "0")}`;
+      await page.evaluate((id) => {
+        window.location.hash = `#/modules/${id}`;
+      }, moduleId);
+
+      await expect(page.locator(".module-screen .eyebrow")).toContainText(moduleId);
+      const dimensions = await page.evaluate(() => {
+        const selectors = [
+          "html",
+          "body",
+          "#root",
+          ".app-shell",
+          ".main-area",
+          ".page-content",
+          ".workbench",
+          ".workbench-grid",
+        ];
+        return {
+          viewport: window.innerWidth,
+          document: document.documentElement.scrollWidth,
+          body: document.body.scrollWidth,
+          rootClientWidth: document.documentElement.clientWidth,
+          bodyClientWidth: document.body.clientWidth,
+          scrollers: [...document.querySelectorAll("body *")]
+            .filter((element) => element.scrollWidth > element.clientWidth)
+            .map((element) => ({
+              tag: element.tagName.toLowerCase(),
+              className: typeof element.className === "string" ? element.className : "",
+              id: element.id,
+              clientWidth: element.clientWidth,
+              scrollWidth: element.scrollWidth,
+            }))
+            .slice(0, 20),
+          pseudo: selectors.map((selector) => {
+            const element = document.querySelector(selector);
+            if (!element) return { selector, missing: true };
+            const before = getComputedStyle(element, "::before");
+            const after = getComputedStyle(element, "::after");
+            return {
+              selector,
+              rect: element.getBoundingClientRect().toJSON(),
+              before: {
+                content: before.content,
+                width: before.width,
+                position: before.position,
+                left: before.left,
+                right: before.right,
+              },
+              after: {
+                content: after.content,
+                width: after.width,
+                position: after.position,
+                left: after.left,
+                right: after.right,
+              },
+            };
+          }),
+          overflowers: [...document.querySelectorAll("body *")]
+            .map((element) => {
+              const rect = element.getBoundingClientRect();
+              const style = getComputedStyle(element);
+              return {
+                tag: element.tagName.toLowerCase(),
+                className: typeof element.className === "string" ? element.className : "",
+                id: element.id,
+                left: Math.round(rect.left * 100) / 100,
+                right: Math.round(rect.right * 100) / 100,
+                width: Math.round(rect.width * 100) / 100,
+                position: style.position,
+                transform: style.transform,
+                overflowX: style.overflowX,
+              };
+            })
+            .filter((element) => element.right > window.innerWidth || element.left < 0)
+            .sort((a, b) => b.right - a.right)
+            .slice(0, 12),
+        };
+      });
+      const diagnostics = JSON.stringify({
+        overflowers: dimensions.overflowers,
+        scrollers: dimensions.scrollers,
+        pseudo: dimensions.pseudo,
+        rootClientWidth: dimensions.rootClientWidth,
+        bodyClientWidth: dimensions.bodyClientWidth,
+      });
+      expect(
+        dimensions.document,
+        `${moduleId} document width ${dimensions.document}px exceeds viewport ${dimensions.viewport}px; ${diagnostics}`,
+      ).toBeLessThanOrEqual(dimensions.viewport);
+      expect(
+        dimensions.body,
+        `${moduleId} body width ${dimensions.body}px exceeds viewport ${dimensions.viewport}px`,
+      ).toBeLessThanOrEqual(dimensions.viewport);
+    }
+  });
+}
+
+test("mobile navigation remains visible and keyboard reachable at 320px", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.goto("/");
+
+  const primaryNavigation = page.getByRole("navigation", { name: "Primary" });
+  await expect(primaryNavigation).toBeVisible();
+  const firstDestination = primaryNavigation.locator("button").first();
+  await expect(firstDestination).toBeVisible();
+  await firstDestination.focus();
+  await expect(firstDestination).toBeFocused();
+
+  const toggle = page.getByRole("button", { name: /sidebar/i });
+  await expect(toggle).toBeVisible();
+  await expect(toggle).toHaveAttribute("aria-controls", "app-sidebar");
+});
+
+test("desktop navigation does not collapse the content into a narrow mobile layout", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+
+  const dimensions = await page.evaluate(() => ({
+    viewport: window.innerWidth,
+    document: document.documentElement.scrollWidth,
+  }));
+  expect(dimensions.document).toBeLessThanOrEqual(dimensions.viewport);
+  await expect(page.getByRole("navigation", { name: "Main navigation" })).toBeVisible();
+});
