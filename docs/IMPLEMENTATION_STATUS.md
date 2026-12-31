@@ -1989,3 +1989,18 @@ This checkpoint records the exact scope of three merged engineering increments a
 - **PR #749 merged** as `f860364a403f6519b76f342af3a8485c77373a8e`: hardened OQ-15/OQ-18 MongoDB reservation-expiry batch validation. The adapter rejects non-standard array prototypes, sparse/accessor-backed entries and extra own properties before account processing, and validates own data descriptors. All five exact-head workflows passed: Vite CI, Browser E2E, MongoDB replica-set integration, PostgreSQL migration tests and CodeQL. This is a batch-boundary safeguard only; it does not add sell/close/reduce inventory authority or broker execution.
 - **PR #747 remains open** for OQ-20 settlement-reconciliation batch validation. Vite CI, Browser E2E, PostgreSQL migration tests and CodeQL passed on its recorded head; no MongoDB replica-set run is associated with that head, so the five-check acceptance gate remains unmet.
 - **Global module acceptance remains evidence-based:** the tracked register remains 24 modules In Progress / 0 Verified Built. These narrow adapter-boundary changes do not complete OQ-05, OQ-15/OQ-18 or OQ-20, and do not establish production data-provider readiness, authoritative sell/close/reduce inventory, complete settlement reconciliation, live broker execution or profitable autonomous trading.
+
+
+# Mainline engineering evidence refresh — 30 December 2026
+
+This section supersedes earlier dated deployment and implementation snapshots above where their branch, commit or document counts differ. Historical checkpoints remain for audit history.
+
+- **Mainline:** PR #759 merged as `a46bf94f3d5822e135a65b363802b8df0c558931`. Its latest exact PR head passed Vite CI, Browser E2E, MongoDB replica-set integration, PostgreSQL control-plane migration tests and CodeQL.
+- **Documentation:** the current mainline manifest and `docs/README.md` both report 87 documentation sources. Older 84/85-source statements in historical sections are snapshot-specific.
+- **PR #761:** remains unmerged and not mergeable after main advanced. The branch contains Nitro API routing and additional MongoDB/OIDC/invitation work, but the latest head lacks fresh complete CI and production deployment evidence. Reconcile against main before merge.
+- **Production API:** `/v1/health` and `/v1/ready` on `https://odeiquant.vercel.app` have returned SPA HTML rather than API JSON. Vercel blocked a latest-head preview attempt on its daily build/deployment quota. API production acceptance is not met.
+- **Post-merge CI:** Vite CI, Browser E2E, MongoDB replica-set integration and PostgreSQL migration checks passed on the merge push; CodeQL was still in progress at last poll. Vercel status reported a build-rate-limit failure.
+- **MongoDB:** PR #759 provides membership transaction primitives and migration documentation, not a production-ready MongoDB control-plane cutover. Production app database/least-privilege credentials, session/workspace authority, data migration, email delivery, authenticated member routes, restore/failover and browser acceptance remain open. The Atlas broad network rule remains unchanged per owner instruction.
+- **Responsive acceptance:** existing Browser E2E covers tested 320px–768px Chromium viewports and navigation/deep links. Desktop, zoom, keyboard/focus, touch-target accessibility, cross-browser and performance acceptance remain outstanding.
+- **Whole ecosystem:** the 24 OQ module register remains 24 In Progress / 0 Verified Built. Continue all active lanes in parallel; do not claim operational completion from foundations or isolated test suites.
+- **Trading:** real-money execution and profitability remain unverified and gated by provider, identity, data, risk, order lifecycle, reconciliation and forward-test evidence.
