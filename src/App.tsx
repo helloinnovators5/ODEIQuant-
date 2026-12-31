@@ -9,6 +9,8 @@ import { ConfigurationSyncRequest } from "./components/ConfigurationSyncRequest"
 import { EnvironmentTable } from "./components/EnvironmentTable";
 import { ConfigurationVariableRequest } from "./components/ConfigurationVariableRequest";
 import { WorkspaceSelector } from "./components/WorkspaceSelector";
+import { WorkspaceMembers } from "./components/WorkspaceMembers";
+import { InviteAcceptPage } from "./components/InviteAcceptPage";
 import { RoleDashboard } from "./components/RoleDashboard";
 import { Tabs } from "./components/Tabs";
 import { modules, statusClass, workstreamLabelForStatus, type ModuleStatus } from "./data/modules";
@@ -224,7 +226,7 @@ function persistRole(id: string): void {
   }
 }
 
-function App() {
+function DashboardApp() {
   const [role, setRole] = useState<UserRole>(readRole);
   const [workspaceRole, setWorkspaceRole] = useState<UserRole | null | undefined>(undefined);
   const [serverPermissionKeys, setServerPermissionKeys] = useState<string[] | null>(null);
@@ -1550,6 +1552,7 @@ function App() {
               tabs={[
                 { id: "inventory", label: "Inventory" },
                 { id: "security", label: "Security" },
+                { id: "members", label: "Workspace members" },
               ]}
               activeId={activeTab}
               onChange={setActiveTab}
@@ -1642,6 +1645,7 @@ function App() {
                     </div>
                   </>
                 ),
+                members: <WorkspaceMembers authenticated={identityState === "authenticated"} />,
                 security: (
                   <>
                     <div className="card-grid">
@@ -2061,6 +2065,27 @@ function ModuleTable({
       {rows.length === 0 && <div className="empty-state compact">No modules match the current filters.</div>}
     </div>
   );
+}
+
+function parseInviteRouteFromHash(): { token: string | null } | null {
+  const hash = window.location.hash;
+  const [route, query = ""] = hash.split("?", 2);
+  if (route !== "#/invite") return null;
+  const token = new URLSearchParams(query).get("token");
+  if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token)) return { token: null };
+  try {
+    const binary = window.atob(token.replace(/-/g, "+").replace(/_/g, "/"));
+    const canonical = window.btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    return binary.length === 32 && canonical === token ? { token } : { token: null };
+  } catch {
+    return { token: null };
+  }
+}
+
+function App() {
+  const inviteRoute = useMemo(() => parseInviteRouteFromHash(), []);
+  if (inviteRoute) return <InviteAcceptPage token={inviteRoute.token} />;
+  return <DashboardApp />;
 }
 
 export default App;
