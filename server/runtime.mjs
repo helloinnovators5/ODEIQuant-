@@ -485,7 +485,11 @@ export function createServerRuntime({
       env.NODE_ENV === "production"
         ? Boolean(sessionSecurity && resolvedOidcLogin)
         : typeof resolvedAuthenticate === "function" || Boolean(sessionSecurity && resolvedOidcLogin);
-    if (!pool || !authenticationReady) {
+    // Production is not ready unless both the transitional PostgreSQL
+    // services and the native MongoDB runtime are configured. This prevents a
+    // healthy PostgreSQL-only deployment from being reported ready while the
+    // required native datastore is absent.
+    if (!pool || !authenticationReady || (env.NODE_ENV === "production" && !mongoRuntimePromise)) {
       return false;
     }
     try {
