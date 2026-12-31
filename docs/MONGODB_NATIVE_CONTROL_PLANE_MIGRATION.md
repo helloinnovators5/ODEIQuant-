@@ -1,0 +1,111 @@
+# MongoDB-Native Control-Plane Migration
+
+**Status:** Architecture decision and migration gate; implementation is not yet complete.
+
+## Decision
+
+MongoDB is ODEI Quant's native datastore and the intended authoritative persistence layer for identity records, workspace memberships, tenant/workspace resolution, RBAC, browser sessions, CSRF state, and their audit events. PostgreSQL must not remain a competing authority for these same records.
+
+This decision does not mean that every existing PostgreSQL-backed subsystem can be switched by changing one connection string. Each owning workflow must be migrated with its existing security, transactional, audit, idempotency, and recovery guarantees preserved.
+
+## Verified implementation inventory
+
+The repository already contains MongoDB-native building blocks:
+
+- `server/adapters/mongodb-authorization.mjs`: resolves permissions from persisted administrator identities, role assignments, role-permission grants, and permission catalogue records.
+- `server/adapters/mongodb-tenant-workspaces.mjs`: resolves the selected workspace from verified OIDC subject plus active MongoDB identity, tenant, workspace, and membership records.
+- `server/adapters/mongodb-runtime.mjs`: initializes a replica-set/sharded MongoDB topology and wires the MongoDB authorizer and tenant/workspace resolver.
+- The workspace-member branch adds `server/adapters/mongodb-workspace-members.mjs` for transactional list/assign/suspend/revoke primitives.
+
+The current HTTP runtime in `server/runtime.mjs` still constructs PostgreSQL-backed administrator sessions, workspace selection, tenant/workspace resolution and authorization. The MongoDB authorizer and resolver returned by `createMongoRuntime` are not yet the complete runtime authority. In particular, browser-session persistence and workspace selection still depend on PostgreSQL adapters. The member store is not yet exposed through authenticated HTTP routes or a dashboard surface.
+
+## Required MongoDB control-plane collections
+
+Use the existing collection names where established; define and validate schemas before migration:
+
+| Collection | Responsibility | Required invariants |
+|---|---|---|
+| `admin_users` | OIDC issuer/subject identity and active status | Unique issuer + subject; verified identity only; no client-supplied identity |
+| `tenants` | Tenant lifecycle and display metadata | Stable UUID; active-state enforcement |
+| `workspaces` | Workspace lifecycle and tenant ownership | Stable UUID; tenant ownership immutable or explicitly audited |
+| `tenant_workspace_memberships` | Workspace roles and membership lifecycle | Unique user/workspace; tenant/workspace consistency; active/suspended/revoked |
+| `role_assignments` | Global/control-plane role grants | Unique user/role; governed changes |
+| `role_permissions` | Role-to-permission grants | Unique role/permission; controlled catalogue |
+| `permissions` | Canonical permission keys | Unique normalized permission key |
+| `admin_sessions` | Opaque browser sessions | SHA-256 token hashes only; expiry, idle timeout, revocation, issuer/subject binding |
+| `admin_session_audit` or `audit_events` | Security and membership audit | Append-only semantics; actor, action, target, outcome, timestamp, safe metadata |
+| `workspace_invitations` | Pending member invitations | Hashed random token only; expiry; single-use; issuer/verified-email binding; state transitions |
+
+All multi-document security transitions must use MongoDB transactions on a replica set or sharded cluster. Index creation must be idempotent and completed before readiness.
+
+## Migration sequence
+
+### 1. Inventory and compatibility contract
+- Enumerate every PostgreSQL table, query, migration and runtime dependency that participates in identity, membership, RBAC, session, workspace selection, audit and tenant isolation.
+- Freeze explicit adapter contracts for session creation, lookup/touch, CSRF verification, revocation, workspace discovery, workspace selection, membership resolution and permission checks.
+- Identify all callers and tests before replacing an adapter. No silent fallback between databases.
+
+### 2. MongoDB session authority
+- Implement a MongoDB session repository matching the existing session-service contract.
+- Generate 256-bit opaque session and CSRF tokens; persist only SHA-256 hashes.
+- Enforce recent MFA authentication, issuer/subject/admin identity binding, idle and absolute expiry, account deactivation and revocation.
+- Implement constant-time CSRF hash comparison and atomic session touch/revoke operations.
+- Audit session create, revoke and security-relevant transitions without recording raw tokens.
+- Add concurrency, expiry, replay, account-deactivation and transaction-failure tests.
+
+### 3. MongoDB workspace-selection authority
+- Implement session-bound list/select operations using the same MongoDB transaction boundary.
+- Derive the actor from the server-bound session, not request payloads.
+- Resolve tenant, workspace, membership and role from active MongoDB documents.
+- Reject stale selections after membership suspension/revocation; clear or invalidate selected workspace and active sessions as required.
+- Add paging, cross-tenant, concurrent revoke/select and stale-session tests.
+
+### 4. Runtime cutover
+- Wire MongoDB session, workspace-selection, tenant/workspace resolver, and RBAC adapters as one composition in `server/runtime.mjs`.
+- Make MongoDB configuration and replica-set transaction capability mandatory for production control-plane readiness.
+- Remove PostgreSQL-backed session/membership/RBAC authority from the production path. Do not retain a hidden PostgreSQL fallback.
+- Keep PostgreSQL-backed unrelated modules explicitly classified as not-yet-migrated until their own MongoDB migration is completed; do not describe the whole product as MongoDB-only prematurely.
+
+### 5. Invitations and membership management
+- Create random high-entropy invitation tokens and store only token hashes.
+- Persist invitation workspace, tenant, role, invited email, trusted OIDC issuer, inviter, expiry and lifecycle state.
+- Deliver invitations through a configured server-side email provider; never expose provider credentials to the browser.
+- Acceptance requires a verified email claim and exact trusted issuer match. Consume invitation and create/reactivate membership atomically. Prevent replay and concurrent double acceptance.
+- Prevent role escalation, cross-tenant writes, self-escalation and last-workspace-admin lockout.
+- Audit issue, resend, accept, expire, revoke, suspend, reactivate and role-change operations.
+
+### 6. Authenticated API and dashboard
+- Expose workspace-scoped member list/invite/resend/revoke/suspend/reactivate/role-change endpoints.
+- Derive tenant, workspace and actor only from authenticated server request context.
+- Apply permission checks and CSRF protection to every mutation.
+- Add a Members surface to workspace settings with pending, active, suspended, revoked and expired states.
+- Enforce immediate loss of access after suspension/revocation, including existing sessions and in-flight workspace selection.
+
+### 7. Data migration and cutover safety
+- Export and reconcile existing PostgreSQL control-plane records into MongoDB with deterministic ID mapping and counts.
+- Detect duplicate external subjects, duplicate memberships, orphaned users/workspaces, invalid roles, and inconsistent tenant ownership; quarantine rather than silently repair ambiguous records.
+- Verify source/target counts, checksums, uniqueness constraints, permission equivalence and sampled authorization outcomes.
+- Use a controlled write freeze or an explicitly designed dual-write/outbox migration with reconciliation. Do not improvise dual writes.
+- Define rollback before production cutover. Preserve a recoverable source snapshot and migration ledger.
+- After cutover, make the old PostgreSQL control-plane tables read-only for a defined observation period, then retire them under a separately reviewed migration.
+
+### 8. Production acceptance
+- Verify production MongoDB URI, database, replica-set/sharded topology, TLS, least-privilege credentials, backups and restore drills.
+- Verify OIDC issuer, audience, JWKS, callback URI, trusted origins, MFA/ACR/AMR policy and verified-email behavior.
+- Verify email provider domain, sender, delivery, bounce handling and secret storage.
+- Run end-to-end invite → OIDC login → acceptance → workspace selection → role-authorized resource access.
+- Prove suspension/revocation blocks new requests and invalidates existing sessions.
+- Prove expired/replayed/concurrently accepted tokens, cross-tenant access and privilege escalation are rejected.
+- Verify production health/readiness and deployed revision before calling member access operational.
+
+## Non-negotiable safeguards
+
+- No client-provided user, tenant, workspace, role or membership ID is trusted as authorization evidence.
+- No raw session, CSRF or invitation token is stored, logged or audited.
+- No membership activation bypasses the governed invitation/assignment path.
+- No production fallback to PostgreSQL for MongoDB-owned identity or membership decisions.
+- No deployment or completion claim while a critical acceptance test or required production integration remains unverified.
+
+## Current status
+
+The MongoDB RBAC and tenant/workspace resolver building blocks exist, and a transactional membership primitive is under review in PR #759. The MongoDB session repository, MongoDB session-bound workspace-selection repository, invitation lifecycle, authenticated endpoints, dashboard UI, complete migration/reconciliation, and production provider verification remain outstanding. PR #759 is not an operational member-access release.
