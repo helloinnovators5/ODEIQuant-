@@ -10,7 +10,10 @@ function createKms() {
       const cipher = createCipheriv("aes-256-gcm", key, iv);
       cipher.setAAD(Buffer.from(JSON.stringify(context), "utf8"));
       const ciphertext = Buffer.concat([cipher.update(plaintext), cipher.final()]);
-      return { ciphertext: Buffer.concat([iv, cipher.getAuthTag(), ciphertext]), keyReference: "test-key-v1" };
+      return {
+        ciphertext: Buffer.concat([iv, cipher.getAuthTag(), ciphertext]),
+        keyReference: "test-key-v1",
+      };
     }),
     decrypt: vi.fn(async ({ ciphertext, keyReference, context }) => {
       if (keyReference !== "test-key-v1") throw new Error("unknown key");
@@ -60,7 +63,17 @@ function setup() {
     authorizationEndpoint: "https://identity.example.test/realms/odei/protocol/openid-connect/auth",
     now: () => now,
   });
-  return { store, transactions, rows, transaction, auditWriter, kms, setNow: (value) => { now = value; } };
+  return {
+    store,
+    transactions,
+    rows,
+    transaction,
+    auditWriter,
+    kms,
+    setNow: (value) => {
+      now = value;
+    },
+  };
 }
 
 describe("MongoDB encrypted OIDC login transactions", () => {
@@ -99,20 +112,26 @@ describe("MongoDB encrypted OIDC login transactions", () => {
     expect(rows[0].consumedAt).toBeInstanceOf(Date);
     expect(auditWriter.appendInTransaction).toHaveBeenCalledTimes(2);
     expect(kms.decrypt).toHaveBeenCalledOnce();
-    await expect(store.consumeState({
-      stateHash: createHash("sha256").update(result.state).digest("hex"),
-      now: 1_798_684_800,
-    })).resolves.toBeNull();
+    await expect(
+      store.consumeState({
+        stateHash: createHash("sha256").update(result.state).digest("hex"),
+        now: 1_798_684_800,
+      }),
+    ).resolves.toBeNull();
   });
 
   it("rejects expired state and malformed invitation tokens", async () => {
     const { store, setNow } = setup();
-    await expect(store.beginLogin({ invitationToken: "invalid" })).rejects.toThrow(/invitation token is invalid/i);
+    await expect(store.beginLogin({ invitationToken: "invalid" })).rejects.toThrow(
+      /invitation token is invalid/i,
+    );
     const result = await store.beginLogin();
     setNow(1_798_684_800 + 601);
-    await expect(store.consumeState({
-      stateHash: createHash("sha256").update(result.state).digest("hex"),
-      now: 1_798_684_800 + 601,
-    })).resolves.toBeNull();
+    await expect(
+      store.consumeState({
+        stateHash: createHash("sha256").update(result.state).digest("hex"),
+        now: 1_798_684_800 + 601,
+      }),
+    ).resolves.toBeNull();
   });
 });

@@ -88,7 +88,9 @@ export function createMongoAdminOidcTransactionStore(
     typeof kms?.encrypt !== "function" ||
     typeof kms?.decrypt !== "function"
   ) {
-    throw new TypeError("MongoDB, transactional audit and authenticated-encryption KMS adapters are required.");
+    throw new TypeError(
+      "MongoDB, transactional audit and authenticated-encryption KMS adapters are required.",
+    );
   }
   if (
     typeof clientId !== "string" ||
@@ -217,8 +219,12 @@ export function createMongoAdminOidcTransactionStore(
     },
 
     async consumeState({ stateHash, now: suppliedNow } = {}) {
-      if (typeof stateHash !== "string" || !HEX_SHA256.test(stateHash) ||
-        !Number.isSafeInteger(suppliedNow) || suppliedNow < 1) {
+      if (
+        typeof stateHash !== "string" ||
+        !HEX_SHA256.test(stateHash) ||
+        !Number.isSafeInteger(suppliedNow) ||
+        suppliedNow < 1
+      ) {
         throw new TypeError("OIDC login state lookup input is invalid.");
       }
       const transaction = client.startSession();
@@ -276,7 +282,8 @@ export function createMongoAdminOidcTransactionStore(
       }
       let payload;
       try {
-        const bytes = Buffer.isBuffer(plaintext) || plaintext instanceof Uint8Array ? Buffer.from(plaintext) : null;
+        const bytes =
+          Buffer.isBuffer(plaintext) || plaintext instanceof Uint8Array ? Buffer.from(plaintext) : null;
         if (!bytes || bytes.byteLength < 1 || bytes.byteLength > 4_096) throw new Error();
         payload = JSON.parse(bytes.toString("utf8"));
       } catch {
