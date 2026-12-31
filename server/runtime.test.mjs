@@ -514,6 +514,7 @@ describe("server runtime wiring", () => {
         DATABASE_URL: "postgres://odei:server-only-secret@127.0.0.1:5432/odei",
         MONGODB_URI: "mongodb://127.0.0.1:27017",
         MONGODB_DATABASE: "odei_runtime_test",
+        ADMIN_ALLOWED_ORIGINS: "https://admin.odeiquant.example",
         WOOCOMMERCE_ALLOWED_STORE_HOSTS: "shop.example.com",
       },
       PoolClass: FakePool,
@@ -532,6 +533,17 @@ describe("server runtime wiring", () => {
     });
 
     const mongo = await runtime.mongoRuntime;
+    expect(runtime.sessionBootstrap).toBeDefined();
+    expect(runtime.sessionSecurity).toBeDefined();
+    expect(runtime.workspaceSelectionService).toEqual(
+      expect.objectContaining({
+        listWorkspaces: expect.any(Function),
+        selectWorkspace: expect.any(Function),
+      }),
+    );
+    expect(runtime.tenantWorkspaceResolver).toEqual(expect.any(Function));
+    expect(mongo.adminSessions).toBeDefined();
+    expect(mongo.adminSessionWorkspaces).toBeDefined();
     expect(mongo.executionIdempotency).toBeDefined();
     expect(mongo.researchExperiments).toBeDefined();
     expect(mongo.coreDomainEvents).toBeDefined();
