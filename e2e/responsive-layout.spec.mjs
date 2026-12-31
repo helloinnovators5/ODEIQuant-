@@ -31,6 +31,30 @@ for (const viewport of viewports) {
         viewport: window.innerWidth,
         document: document.documentElement.scrollWidth,
         body: document.body.scrollWidth,
+        rootClientWidth: document.documentElement.clientWidth,
+        bodyClientWidth: document.body.clientWidth,
+        scrollers: [...document.querySelectorAll("body *")]
+          .filter((element) => element.scrollWidth > element.clientWidth)
+          .map((element) => ({
+            tag: element.tagName.toLowerCase(),
+            className: typeof element.className === "string" ? element.className : "",
+            id: element.id,
+            clientWidth: element.clientWidth,
+            scrollWidth: element.scrollWidth,
+          }))
+          .slice(0, 20),
+        pseudo: ["html", "body", "#root", ".app-shell", ".main-area", ".page-content", ".workbench", ".workbench-grid"].map((selector) => {
+          const element = document.querySelector(selector);
+          if (!element) return { selector, missing: true };
+          const before = getComputedStyle(element, "::before");
+          const after = getComputedStyle(element, "::after");
+          return {
+            selector,
+            rect: element.getBoundingClientRect().toJSON(),
+            before: { content: before.content, width: before.width, position: before.position, left: before.left, right: before.right },
+            after: { content: after.content, width: after.width, position: after.position, left: after.left, right: after.right },
+          };
+        }),
         overflowers: [...document.querySelectorAll("body *")]
           .map((element) => {
             const rect = element.getBoundingClientRect();
@@ -53,7 +77,7 @@ for (const viewport of viewports) {
       }));
       expect(
         dimensions.document,
-        `${moduleId} document width ${dimensions.document}px exceeds viewport ${dimensions.viewport}px; offenders: ${JSON.stringify(dimensions.overflowers)}`,
+        `${moduleId} document width ${dimensions.document}px exceeds viewport ${dimensions.viewport}px; offenders: ${JSON.stringify({ overflowers: dimensions.overflowers, scrollers: dimensions.scrollers, pseudo: dimensions.pseudo, rootClientWidth: dimensions.rootClientWidth, bodyClientWidth: dimensions.bodyClientWidth })}`,
       ).toBeLessThanOrEqual(dimensions.viewport);
       expect(
         dimensions.body,
