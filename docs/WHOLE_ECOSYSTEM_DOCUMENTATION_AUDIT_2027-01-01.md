@@ -262,7 +262,7 @@ At branch commit `89309bb19e2f962bcdf974bdbf56928d044b4020`:
 
 The latest preview deployment attempt was rejected by the Vercel deployment API with HTTP 402 rate/quota exhaustion (100 deployments/day). No Vercel CLI is installed in the execution environment, so no alternate deployment was attempted. The Vercel project framework setting remains Vite.
 
-A previous preview checkpoint `3c7f8a7d75eb3a161350a75ad83f4cd753a8fb42` verified that Nitro emitted a real function: `/v1/health` returned JSON 200, while `/v1/ready` returned JSON 503/not-ready. That is an older checkpoint, not a deployment of the latest branch code.
+A previous preview checkpoint verified that Nitro emitted a real function: `/v1/health` returned JSON 200, while `/v1/ready` returned JSON 503/not-ready. That is an older checkpoint, not a deployment of the latest branch code.
 
 The production custom domain remains on the older `main` deployment. The last production probes showed `/v1/health`, `/v1/ready`, `/api/v1/health` and `/api/v1/ready` returning SPA HTML instead of JSON. Vercel currently has zero environment variables configured, so MongoDB, OIDC and other production integrations are not connected. Do not claim production backend health or authenticated member access.
 
