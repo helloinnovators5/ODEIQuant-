@@ -26,21 +26,25 @@ function matches(document, filter) {
 function setup() {
   let now = Date.parse("2026-12-31T12:00:00.000Z");
   const invitationRows = [];
-  const users = [{
-    id: ids.actor,
-    active: true,
-    externalSubject: "workspace-admin-subject",
-    externalIssuer: issuer,
-    email: "admin@example.test",
-  }];
-  const membershipRows = [{
-    id: ids.actorMembership,
-    tenantId: ids.tenant,
-    workspaceId: ids.workspace,
-    adminUserId: ids.actor,
-    roleKey: "workspace_admin",
-    state: "active",
-  }];
+  const users = [
+    {
+      id: ids.actor,
+      active: true,
+      externalSubject: "workspace-admin-subject",
+      externalIssuer: issuer,
+      email: "admin@example.test",
+    },
+  ];
+  const membershipRows = [
+    {
+      id: ids.actorMembership,
+      tenantId: ids.tenant,
+      workspaceId: ids.workspace,
+      adminUserId: ids.actor,
+      roleKey: "workspace_admin",
+      state: "active",
+    },
+  ];
   const invitations = {
     createIndex: vi.fn(),
     findOne: vi.fn(async (filter) => invitationRows.find((row) => matches(row, filter)) ?? null),
@@ -55,7 +59,9 @@ function setup() {
       return { matchedCount: 1, modifiedCount: 1 };
     }),
     find: vi.fn(() => ({
-      sort: () => ({ limit: () => ({ toArray: async () => invitationRows.filter((row) => row.status === "pending") }) }),
+      sort: () => ({
+        limit: () => ({ toArray: async () => invitationRows.filter((row) => row.status === "pending") }),
+      }),
     })),
   };
   const adminUsers = {
@@ -79,17 +85,32 @@ function setup() {
     }),
   };
   const tenants = { findOne: vi.fn(async () => ({ id: ids.tenant, state: "active" })) };
-  const workspaces = { findOne: vi.fn(async () => ({ id: ids.workspace, tenantId: ids.tenant, state: "active" })) };
+  const workspaces = {
+    findOne: vi.fn(async () => ({ id: ids.workspace, tenantId: ids.tenant, state: "active" })),
+  };
   const transaction = { withTransaction: vi.fn(async (callback) => callback()), endSession: vi.fn() };
   const client = { startSession: vi.fn(() => transaction) };
   const auditWriter = { appendInTransaction: vi.fn(async () => ({ auditEventId: "audit-1" })) };
   const store = createMongoWorkspaceInvitationStore({
-    client, invitations, adminUsers, memberships, tenants, workspaces, auditWriter,
+    client,
+    invitations,
+    adminUsers,
+    memberships,
+    tenants,
+    workspaces,
+    auditWriter,
     now: () => now,
   });
   return {
-    store, invitations, users, membershipRows, transaction, auditWriter,
-    setNow: (value) => { now = value; },
+    store,
+    invitations,
+    users,
+    membershipRows,
+    transaction,
+    auditWriter,
+    setNow: (value) => {
+      now = value;
+    },
   };
 }
 
@@ -120,8 +141,12 @@ describe("MongoDB workspace invitations", () => {
   it("accepts only a verified matching OIDC identity and consumes the token once", async () => {
     const { store, invitations, users, membershipRows, auditWriter } = setup();
     const created = await store.create({
-      tenantId: ids.tenant, workspaceId: ids.workspace, actorId: ids.actor,
-      issuer, email: identity.email, role: "workspace_viewer",
+      tenantId: ids.tenant,
+      workspaceId: ids.workspace,
+      actorId: ids.actor,
+      issuer,
+      email: identity.email,
+      role: "workspace_viewer",
     });
     const accepted = await store.accept({ token: created.token, verifiedIdentity: identity });
     expect(accepted).toMatchObject({
@@ -130,45 +155,70 @@ describe("MongoDB workspace invitations", () => {
       role: "workspace_viewer",
     });
     expect(users.some((user) => user.externalSubject === identity.subject && user.active)).toBe(true);
-    expect(membershipRows.some((row) => row.adminUserId === accepted.adminUserId && row.state === "active")).toBe(true);
+    expect(
+      membershipRows.some((row) => row.adminUserId === accepted.adminUserId && row.state === "active"),
+    ).toBe(true);
     const saved = invitations.insertOne.mock.calls[0][0];
     expect(saved.status).toBe("accepted");
     expect(saved.tokenHash).toBeNull();
     expect(auditWriter.appendInTransaction).toHaveBeenCalledTimes(2);
-    await expect(store.accept({ token: created.token, verifiedIdentity: identity })).rejects.toThrow(/acceptance failed/);
+    await expect(store.accept({ token: created.token, verifiedIdentity: identity })).rejects.toThrow(
+      /acceptance failed/,
+    );
   });
 
   it("rejects unverified email, issuer mismatch and expired tokens", async () => {
     const { store, setNow } = setup();
     const created = await store.create({
-      tenantId: ids.tenant, workspaceId: ids.workspace, actorId: ids.actor,
-      issuer, email: identity.email, role: "workspace_member",
+      tenantId: ids.tenant,
+      workspaceId: ids.workspace,
+      actorId: ids.actor,
+      issuer,
+      email: identity.email,
+      role: "workspace_member",
     });
-    await expect(store.accept({
-      token: created.token,
-      verifiedIdentity: { ...identity, emailVerified: false },
-    })).rejects.toThrow(/verified OIDC identity/);
-    await expect(store.accept({
-      token: created.token,
-      verifiedIdentity: { ...identity, issuer: "https://attacker.example.test" },
-    })).rejects.toThrow(/acceptance failed/);
+    await expect(
+      store.accept({
+        token: created.token,
+        verifiedIdentity: { ...identity, emailVerified: false },
+      }),
+    ).rejects.toThrow(/verified OIDC identity/);
+    await expect(
+      store.accept({
+        token: created.token,
+        verifiedIdentity: { ...identity, issuer: "https://attacker.example.test" },
+      }),
+    ).rejects.toThrow(/acceptance failed/);
     setNow(Date.parse(created.expiresAt) + 1);
-    await expect(store.accept({ token: created.token, verifiedIdentity: identity })).rejects.toThrow(/acceptance failed/);
+    await expect(store.accept({ token: created.token, verifiedIdentity: identity })).rejects.toThrow(
+      /acceptance failed/,
+    );
   });
 
   it("revokes an invitation and invalidates its token", async () => {
     const { store, invitations } = setup();
     const created = await store.create({
-      tenantId: ids.tenant, workspaceId: ids.workspace, actorId: ids.actor,
-      issuer, email: identity.email, role: "workspace_member",
+      tenantId: ids.tenant,
+      workspaceId: ids.workspace,
+      actorId: ids.actor,
+      issuer,
+      email: identity.email,
+      role: "workspace_member",
     });
     const invitation = invitations.insertOne.mock.calls[0][0];
-    expect(await store.revoke({
-      tenantId: ids.tenant, workspaceId: ids.workspace, actorId: ids.actor,
-      issuer, invitationId: created.invitationId,
-    })).toBe(true);
+    expect(
+      await store.revoke({
+        tenantId: ids.tenant,
+        workspaceId: ids.workspace,
+        actorId: ids.actor,
+        issuer,
+        invitationId: created.invitationId,
+      }),
+    ).toBe(true);
     expect(invitation.status).toBe("revoked");
     expect(invitation.tokenHash).toBeNull();
-    await expect(store.accept({ token: created.token, verifiedIdentity: identity })).rejects.toThrow(/acceptance failed/);
+    await expect(store.accept({ token: created.token, verifiedIdentity: identity })).rejects.toThrow(
+      /acceptance failed/,
+    );
   });
 });

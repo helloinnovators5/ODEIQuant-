@@ -11,7 +11,9 @@ function normalizeEmail(value) {
     typeof value !== "string" ||
     value.length > 254 ||
     value.trim() !== value ||
-    !/^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/.test(value)
+    !/^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/.test(
+      value,
+    )
   ) {
     throw new TypeError("Invitation email address is invalid.");
   }
@@ -45,7 +47,12 @@ function validateToken(value) {
 
 function validDisplayName(value) {
   if (value === undefined || value === null || value === "") return null;
-  if (typeof value !== "string" || value.trim() !== value || value.length > 160 || /[\u0000-\u001f\u007f]/.test(value)) {
+  if (
+    typeof value !== "string" ||
+    value.trim() !== value ||
+    value.length > 160 ||
+    /[\u0000-\u001f\u007f]/.test(value)
+  ) {
     throw new TypeError("Verified identity display name is invalid.");
   }
   return value;
@@ -67,19 +74,31 @@ export function createMongoWorkspaceInvitationStore({
   now = () => Date.now(),
 } = {}) {
   if (
-    !client || typeof client.startSession !== "function" ||
-    !invitations || typeof invitations.createIndex !== "function" ||
-    typeof invitations.findOne !== "function" || typeof invitations.insertOne !== "function" ||
-    typeof invitations.updateOne !== "function" || typeof invitations.find !== "function" ||
-    !adminUsers || typeof adminUsers.findOne !== "function" || typeof adminUsers.insertOne !== "function" ||
-    !memberships || typeof memberships.findOne !== "function" || typeof memberships.insertOne !== "function" ||
+    !client ||
+    typeof client.startSession !== "function" ||
+    !invitations ||
+    typeof invitations.createIndex !== "function" ||
+    typeof invitations.findOne !== "function" ||
+    typeof invitations.insertOne !== "function" ||
+    typeof invitations.updateOne !== "function" ||
+    typeof invitations.find !== "function" ||
+    !adminUsers ||
+    typeof adminUsers.findOne !== "function" ||
+    typeof adminUsers.insertOne !== "function" ||
+    !memberships ||
+    typeof memberships.findOne !== "function" ||
+    typeof memberships.insertOne !== "function" ||
     typeof memberships.updateOne !== "function" ||
-    !tenants || typeof tenants.findOne !== "function" ||
-    !workspaces || typeof workspaces.findOne !== "function" ||
+    !tenants ||
+    typeof tenants.findOne !== "function" ||
+    !workspaces ||
+    typeof workspaces.findOne !== "function" ||
     typeof auditWriter?.appendInTransaction !== "function" ||
     typeof now !== "function"
   ) {
-    throw new TypeError("MongoDB workspace invitations require transactional identity, membership and audit stores.");
+    throw new TypeError(
+      "MongoDB workspace invitations require transactional identity, membership and audit stores.",
+    );
   }
 
   async function ensureIndexes() {
@@ -93,12 +112,16 @@ export function createMongoWorkspaceInvitationStore({
           partialFilterExpression: { status: "pending" },
         },
       ),
-      invitations.createIndex({ tenantId: 1, workspaceId: 1, status: 1, createdAt: -1 }, { name: "ix_workspace_invitations_status" }),
+      invitations.createIndex(
+        { tenantId: 1, workspaceId: 1, status: 1, createdAt: -1 },
+        { name: "ix_workspace_invitations_status" },
+      ),
     ]);
   }
 
   async function requireWorkspaceAdmin({ tenantId, workspaceId, actorId, issuer, transaction }) {
-    if (![tenantId, workspaceId, actorId].every(validId)) throw new TypeError("Workspace invitation scope is invalid.");
+    if (![tenantId, workspaceId, actorId].every(validId))
+      throw new TypeError("Workspace invitation scope is invalid.");
     const trustedIssuer = validateIssuer(issuer);
     const [tenant, workspace, actor, membership] = await Promise.all([
       tenants.findOne({ id: tenantId, state: "active" }, { session: transaction }),
@@ -135,7 +158,10 @@ export function createMongoWorkspaceInvitationStore({
       try {
         await transaction.withTransaction(async () => {
           await requireWorkspaceAdmin({ tenantId, workspaceId, actorId, issuer: trustedIssuer, transaction });
-          const existingIdentity = await adminUsers.findOne({ email: normalizedEmail, active: true }, { session: transaction });
+          const existingIdentity = await adminUsers.findOne(
+            { email: normalizedEmail, active: true },
+            { session: transaction },
+          );
           if (existingIdentity) {
             const existingMembership = await memberships.findOne(
               { tenantId, workspaceId, adminUserId: existingIdentity.id, state: "active" },
@@ -206,22 +232,34 @@ export function createMongoWorkspaceInvitationStore({
 
     async list({ tenantId, workspaceId, actorId, issuer, limit = 100 } = {}) {
       const trustedIssuer = validateIssuer(issuer);
-      if (![tenantId, workspaceId, actorId].every(validId) || !Number.isInteger(limit) || limit < 1 || limit > 100) {
+      if (
+        ![tenantId, workspaceId, actorId].every(validId) ||
+        !Number.isInteger(limit) ||
+        limit < 1 ||
+        limit > 100
+      ) {
         throw new TypeError("Workspace invitation query is invalid.");
       }
       try {
         await requireWorkspaceAdmin({ tenantId, workspaceId, actorId, issuer: trustedIssuer });
-        const rows = await invitations.find({ tenantId, workspaceId, issuer: trustedIssuer, status: "pending" })
-          .sort({ createdAt: -1, id: 1 }).limit(limit).toArray();
-        return Object.freeze(rows.map((row) => Object.freeze({
-          invitationId: row.id,
-          email: row.normalizedEmail,
-          role: row.roleKey,
-          status: row.status,
-          createdAt: row.createdAt,
-          expiresAt: row.expiresAt,
-          deliveryState: row.deliveryState,
-        })));
+        const rows = await invitations
+          .find({ tenantId, workspaceId, issuer: trustedIssuer, status: "pending" })
+          .sort({ createdAt: -1, id: 1 })
+          .limit(limit)
+          .toArray();
+        return Object.freeze(
+          rows.map((row) =>
+            Object.freeze({
+              invitationId: row.id,
+              email: row.normalizedEmail,
+              role: row.roleKey,
+              status: row.status,
+              createdAt: row.createdAt,
+              expiresAt: row.expiresAt,
+              deliveryState: row.deliveryState,
+            }),
+          ),
+        );
       } catch {
         throw new Error("Workspace invitation listing failed.");
       }
@@ -229,7 +267,8 @@ export function createMongoWorkspaceInvitationStore({
 
     async revoke({ tenantId, workspaceId, actorId, issuer, invitationId } = {}) {
       const trustedIssuer = validateIssuer(issuer);
-      if (![tenantId, workspaceId, actorId, invitationId].every(validId)) throw new TypeError("Workspace invitation revocation is invalid.");
+      if (![tenantId, workspaceId, actorId, invitationId].every(validId))
+        throw new TypeError("Workspace invitation revocation is invalid.");
       const transaction = client.startSession();
       try {
         let revoked = false;
@@ -289,27 +328,48 @@ export function createMongoWorkspaceInvitationStore({
         let accepted;
         await transaction.withTransaction(async () => {
           const invitation = await invitations.findOne(
-            { tokenHash: digest(token), issuer, normalizedEmail, status: "pending", expiresAt: { $gt: new Date(nowMs) } },
+            {
+              tokenHash: digest(token),
+              issuer,
+              normalizedEmail,
+              status: "pending",
+              expiresAt: { $gt: new Date(nowMs) },
+            },
             { session: transaction },
           );
-          if (!invitation || !validId(invitation.tenantId) || !validId(invitation.workspaceId) || !ROLES.has(invitation.roleKey)) {
+          if (
+            !invitation ||
+            !validId(invitation.tenantId) ||
+            !validId(invitation.workspaceId) ||
+            !ROLES.has(invitation.roleKey)
+          ) {
             throw new Error("INVITATION_NOT_VALID");
           }
           const [tenant, workspace] = await Promise.all([
             tenants.findOne({ id: invitation.tenantId, state: "active" }, { session: transaction }),
-            workspaces.findOne({ id: invitation.workspaceId, tenantId: invitation.tenantId, state: "active" }, { session: transaction }),
+            workspaces.findOne(
+              { id: invitation.workspaceId, tenantId: invitation.tenantId, state: "active" },
+              { session: transaction },
+            ),
           ]);
           if (!tenant || !workspace) throw new Error("INVITATION_WORKSPACE_NOT_ACTIVE");
-          let user = await adminUsers.findOne({ externalSubject: verifiedIdentity.subject }, { session: transaction });
+          let user = await adminUsers.findOne(
+            { externalSubject: verifiedIdentity.subject },
+            { session: transaction },
+          );
           if (user) {
             if (
               user.externalIssuer !== issuer ||
               typeof user.email !== "string" ||
               user.email.toLowerCase() !== normalizedEmail ||
               user.active !== true
-            ) throw new Error("OIDC_IDENTITY_BINDING_CONFLICT");
+            )
+              throw new Error("OIDC_IDENTITY_BINDING_CONFLICT");
           } else {
-            const emailOwner = await adminUsers.findOne({ email: normalizedEmail, active: true }, { session: transaction });
+            const emailOwner = await adminUsers.findOne(
+              { email: normalizedEmail, active: true },
+              { session: transaction },
+            );
             if (emailOwner) throw new Error("EMAIL_ALREADY_BOUND_TO_DIFFERENT_IDENTITY");
             user = {
               id: randomUUID(),
@@ -365,11 +425,19 @@ export function createMongoWorkspaceInvitationStore({
               },
               { session: transaction },
             );
-            if (insertedMembership?.acknowledged !== true) throw new Error("MEMBERSHIP_INSERT_NOT_ACKNOWLEDGED");
+            if (insertedMembership?.acknowledged !== true)
+              throw new Error("MEMBERSHIP_INSERT_NOT_ACKNOWLEDGED");
           }
           const consumed = await invitations.updateOne(
-            { id: invitation.id, tokenHash: digest(token), status: "pending", expiresAt: { $gt: new Date(nowMs) } },
-            { $set: { status: "accepted", tokenHash: null, acceptedAt: new Date(nowMs), acceptedBy: user.id } },
+            {
+              id: invitation.id,
+              tokenHash: digest(token),
+              status: "pending",
+              expiresAt: { $gt: new Date(nowMs) },
+            },
+            {
+              $set: { status: "accepted", tokenHash: null, acceptedAt: new Date(nowMs), acceptedBy: user.id },
+            },
             { session: transaction },
           );
           if (consumed?.modifiedCount !== 1) throw new Error("INVITATION_REPLAY_OR_CONCURRENT_ACCEPTANCE");
@@ -380,7 +448,12 @@ export function createMongoWorkspaceInvitationStore({
               action: "workspace.invitation.accepted",
               targetReference: `workspace-invitation:${invitation.id}`,
               outcome: "success",
-              metadata: { tenantId: invitation.tenantId, workspaceId: invitation.workspaceId, membershipId, role: invitation.roleKey },
+              metadata: {
+                tenantId: invitation.tenantId,
+                workspaceId: invitation.workspaceId,
+                membershipId,
+                role: invitation.roleKey,
+              },
             },
           });
           accepted = Object.freeze({

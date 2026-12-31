@@ -11,7 +11,9 @@ function adapter(overrides = {}) {
       credentialScopes: ["read:account", "sandbox:order"],
     })),
     getBalance: vi.fn(async ({ accountId }) => ({
-      accountId, currency: "USD", available: "100000.00",
+      accountId,
+      currency: "USD",
+      available: "100000.00",
     })),
     getOrder: vi.fn(async ({ orderId, clientOrderId }) => {
       if (orderId) return [...orders.values()].find((item) => item.orderId === orderId) ?? null;

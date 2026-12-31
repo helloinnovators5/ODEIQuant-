@@ -7,11 +7,21 @@ const SAFE_CLIENT_ORDER_ID = /^[A-Za-z0-9._:-]{1,128}$/;
 const POSITIVE_DECIMAL = /^(?:0|[1-9][0-9]*)(?:\.[0-9]{1,12})?$/;
 
 function plainRecord(value) {
-  return Boolean(value && typeof value === "object" && !Array.isArray(value) && Object.getPrototypeOf(value) === Object.prototype);
+  return Boolean(
+    value &&
+      typeof value === "object" &&
+      !Array.isArray(value) &&
+      Object.getPrototypeOf(value) === Object.prototype,
+  );
 }
 
 function safeDecimal(value, label) {
-  if (typeof value !== "string" || !POSITIVE_DECIMAL.test(value) || Number(value) <= 0 || !Number.isFinite(Number(value))) {
+  if (
+    typeof value !== "string" ||
+    !POSITIVE_DECIMAL.test(value) ||
+    Number(value) <= 0 ||
+    !Number.isFinite(Number(value))
+  ) {
     throw new TypeError(`${label} must be a positive canonical decimal string.`);
   }
   return value;
@@ -28,7 +38,8 @@ function safeProviderDescription(value) {
     !Array.isArray(value.credentialScopes) ||
     value.credentialScopes.length > 8 ||
     value.credentialScopes.some(
-      (scope) => typeof scope !== "string" || !["read:market", "read:account", "sandbox:order"].includes(scope),
+      (scope) =>
+        typeof scope !== "string" || !["read:market", "read:account", "sandbox:order"].includes(scope),
     ) ||
     new Set(value.credentialScopes).size !== value.credentialScopes.length
   ) {
@@ -59,7 +70,11 @@ export async function certifyBrokerSandbox({
 } = {}) {
   const contract = validateAdapterContract(adapter);
   if (!contract.valid) {
-    return Object.freeze({ passed: false, reasons: Object.freeze(["broker_adapter_contract_incomplete"]), missing: contract.missing });
+    return Object.freeze({
+      passed: false,
+      reasons: Object.freeze(["broker_adapter_contract_incomplete"]),
+      missing: contract.missing,
+    });
   }
   if (
     typeof expectedProviderId !== "string" ||
@@ -75,7 +90,8 @@ export async function certifyBrokerSandbox({
   safeDecimal(quantity, "quantity");
   safeDecimal(limitPrice, "limitPrice");
   const startedAtMs = now();
-  if (!Number.isSafeInteger(startedAtMs) || startedAtMs < 1) throw new RangeError("Certification clock is invalid.");
+  if (!Number.isSafeInteger(startedAtMs) || startedAtMs < 1)
+    throw new RangeError("Certification clock is invalid.");
 
   const reasons = [];
   const checks = [];
@@ -95,7 +111,8 @@ export async function certifyBrokerSandbox({
       !/^[A-Z]{3}$/.test(balance.currency) ||
       typeof balance.available !== "string" ||
       !/^(?:0|[1-9][0-9]*)(?:\.[0-9]{1,8})?$/.test(balance.available)
-    ) throw new Error("BROKER_SANDBOX_BALANCE_INVALID");
+    )
+      throw new Error("BROKER_SANDBOX_BALANCE_INVALID");
     checks.push("account_read");
 
     clientOrderId = `odei-cert-${randomUUID()}`;
@@ -119,7 +136,8 @@ export async function certifyBrokerSandbox({
       !SAFE_CLIENT_ORDER_ID.test(first.orderId) ||
       first.clientOrderId !== clientOrderId ||
       !["accepted", "open", "pending"].includes(first.status)
-    ) throw new Error("BROKER_SANDBOX_ORDER_ACCEPTANCE_INVALID");
+    )
+      throw new Error("BROKER_SANDBOX_ORDER_ACCEPTANCE_INVALID");
     orderId = first.orderId;
     const replay = await adapter.placeOrder(payload);
     if (!plainRecord(replay) || replay.orderId !== orderId || replay.clientOrderId !== clientOrderId) {
@@ -151,7 +169,8 @@ export async function certifyBrokerSandbox({
       !Array.isArray(reconciliation.fills) ||
       !Array.isArray(reconciliation.positions) ||
       !reconciliation.orders.some((item) => item?.orderId === orderId && item?.status === "cancelled")
-    ) throw new Error("BROKER_SANDBOX_RECONCILIATION_FAILED");
+    )
+      throw new Error("BROKER_SANDBOX_RECONCILIATION_FAILED");
     checks.push("sandbox_reconciliation");
 
     return Object.freeze({
@@ -170,7 +189,11 @@ export async function certifyBrokerSandbox({
       liveExecutionEnabled: false,
     });
   } catch (error) {
-    reasons.push(error instanceof Error && /^[A-Z0-9_]{3,100}$/.test(error.message) ? error.message.toLowerCase() : "broker_sandbox_certification_failed");
+    reasons.push(
+      error instanceof Error && /^[A-Z0-9_]{3,100}$/.test(error.message)
+        ? error.message.toLowerCase()
+        : "broker_sandbox_certification_failed",
+    );
     return Object.freeze({
       passed: false,
       providerId: expectedProviderId,
