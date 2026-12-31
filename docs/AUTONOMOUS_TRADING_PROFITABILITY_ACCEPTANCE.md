@@ -139,3 +139,28 @@ Evidence must be stored durably, be attributable to a trusted execution environm
 4. Add fill aggregation, provider event idempotency, position/cash/ledger projection, reconciliation queues and crash/restart/failover tests.
 5. Obtain VT Connect institutional API eligibility, written FIX protocol/sandbox documentation, test credentials and account-specific permissions; only then implement and certify a sandbox adapter.
 6. Produce signed, immutable, independently reproducible research and forward-test evidence. Keep live execution disabled until every legal, provider, risk, security, operations and independent authorization gate is satisfied.
+
+
+## 7. New signed-evidence and risk acceptance gate — 31 December 2026
+
+The paper-qualification module now supports a server-configured Ed25519 evidence verifier. The independent research pipeline signs the canonical JSON payload containing the complete walk-forward result and paper-session evidence. ODEI Quant verifies:
+
+- A pinned public-key ID and Ed25519 signature.
+- A SHA-256 payload hash matching the exact submitted walk-forward and paper-session evidence.
+- The evidence payload has not changed between independent signing and qualification.
+
+The private signing key must remain outside ODEI Quant, in the independent research/evidence pipeline. The default evaluator has no trusted verifier and therefore continues to return `paperQualified: false`. Caller-supplied metrics alone cannot pass the independent-evidence gate.
+
+The evaluator now also enforces:
+- A configured daily-loss ceiling no greater than 3%.
+- No more than three concurrent positions.
+- Attached stops required in walk-forward evaluation and verified in each paper session.
+- Per-session inventory reconciliation, failure-recovery testing, emergency-stop testing and proof that the paper workflow did not submit live orders.
+
+A supervised live-review request must additionally carry the exact `go live` phrase, verified MFA, two distinct approvers other than the requester, a risk-policy version, a scoped `live:execute` credential without withdrawal scope, broker sandbox certification, provider account identity, account-ownership verification, authoritative inventory, order reconciliation, failure recovery, attached-stop, daily-loss, position-limit and kill-switch evidence.
+
+**This remains a qualification gate, not a live-order switch.** The evaluator always returns `liveExecutionAuthorized: false`. No signed forward-profitability evidence, approved live broker adapter, funded-account connection or real-money order submission is currently established.
+
+## 8. Current implementation boundary
+
+The signed evidence verifier is implemented and unit-tested, and the OQ-14 deterministic self-check now supplies the required risk evidence fields. It is not yet wired to a production evidence-signing service, MongoDB evidence repository, scheduled research runner or live approval workflow. No profitability claim may be made until independently signed, immutable evidence is produced and verified across the complete acceptance programme above.
