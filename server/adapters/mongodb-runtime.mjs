@@ -20,6 +20,7 @@ import { createMongoWorkspaceMemberStore } from "./mongodb-workspace-members.mjs
 import { createMongoAdminSessionService } from "./mongodb-admin-sessions.mjs";
 import { createMongoAdminSessionWorkspaceService } from "./mongodb-admin-session-workspaces.mjs";
 import { createMongoWorkspaceInvitationStore } from "./mongodb-workspace-invitations.mjs";
+import { createMongoMacControlPlane } from "./mongodb-mac-control-plane.mjs";
 
 const DATABASE_NAME = /^[A-Za-z0-9_-]{1,63}$/;
 
