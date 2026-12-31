@@ -73,7 +73,7 @@ function canonicalizeEvidence(value, label = "evidence payload") {
   }
   if (Array.isArray(value)) {
     denseDataArray(value, label, 10_000);
-    return "[" + value.map((item, index) => canonicalizeEvidence(item, `${label}[${index}]`)).join(",") + "]";
+    return `[${value.map((item, index) => canonicalizeEvidence(item, `${label}[${index}]`)).join(",")}]`;
   }
   requireObject(value, label);
   const keys = Object.keys(value).sort();
