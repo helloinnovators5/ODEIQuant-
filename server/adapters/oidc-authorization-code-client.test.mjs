@@ -55,6 +55,8 @@ async function createClient(options = {}) {
     secretProvider,
     fetchOverrides = {},
     requiredAmr = ["pwd", "otp"],
+    resolveAdminUser,
+    allowUnmappedIdentity = false,
   } = options;
   const requiredAcr = Object.hasOwn(options, "requiredAcr") ? options.requiredAcr : "urn:odei:mfa";
   const idToken = await signedIdToken(claims);
@@ -79,7 +81,9 @@ async function createClient(options = {}) {
     tokenEndpoint,
     jwksUri,
     redirectUri,
-    pool,
+    pool: resolveAdminUser ? undefined : pool,
+    resolveAdminUser,
+    allowUnmappedIdentity,
     clientSecretProvider: secretProvider ?? { getSecret: vi.fn(async () => secret) },
     requiredAcr,
     requiredAmr,
@@ -123,6 +127,53 @@ describe("OIDC authorization-code exchange and ID-token verification", () => {
     expect(tokenRequest.options.headers.authorization).toMatch(/^Basic /);
     expect(tokenRequest.options.headers.authorization).not.toContain(secret);
     expect(JSON.stringify(identity)).not.toContain("never-return-this");
+  });
+
+  it("resolves MongoDB identities by issuer and subject and returns verified email claims", async () => {
+    const resolveAdminUser = vi.fn(async () => ({ id: adminUserId }));
+    const { client, pool } = await createClient({
+      resolveAdminUser,
+      claims: { email: "Member@Example.test", email_verified: true, name: "Member" },
+    });
+    const identity = await client.exchangeAndVerify({
+      code: "authorization-code",
+      codeVerifier,
+      nonce,
+      issuer,
+      redirectUri,
+    });
+    expect(identity).toMatchObject({
+      issuer,
+      adminUserId,
+      email: "member@example.test",
+      emailVerified: true,
+      displayName: "Member",
+    });
+    expect(resolveAdminUser).toHaveBeenCalledWith({
+      issuer,
+      subject,
+      email: "member@example.test",
+      emailVerified: true,
+    });
+    expect(pool.query).not.toHaveBeenCalled();
+  });
+
+  it("allows an unmapped subject only for an invitation-aware callback", async () => {
+    const resolveAdminUser = vi.fn(async () => null);
+    const { client } = await createClient({
+      resolveAdminUser,
+      allowUnmappedIdentity: true,
+      claims: { email: "invitee@example.test", email_verified: true },
+    });
+    const identity = await client.exchangeAndVerify({
+      code: "authorization-code",
+      codeVerifier,
+      nonce,
+      issuer,
+      redirectUri,
+    });
+    expect(identity.adminUserId).toBeNull();
+    expect(identity.emailVerified).toBe(true);
   });
 
   it("rejects nonce mismatch, stale authentication, invalid audience and MFA before administrator lookup", async () => {
