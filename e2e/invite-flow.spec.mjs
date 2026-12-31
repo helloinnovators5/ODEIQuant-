@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
 
-test("workspace invite fragment is cleared and token is sent only in the OIDC start body", async ({ page }) => {
+test("workspace invite fragment is cleared and token is sent only in the OIDC start body", async ({
+  page,
+}) => {
   const invitationToken = Buffer.alloc(32, 42).toString("base64url");
   let postedBody;
 
@@ -16,7 +18,11 @@ test("workspace invite fragment is cleared and token is sent only in the OIDC st
     });
   });
   await page.route("https://identity.example.test/authorize**", async (route) => {
-    await route.fulfill({ status: 200, contentType: "text/html", body: "<title>Mock identity provider</title>" });
+    await route.fulfill({
+      status: 200,
+      contentType: "text/html",
+      body: "<title>Mock identity provider</title>",
+    });
   });
 
   await page.goto(`/#/invite?token=${encodeURIComponent(invitationToken)}`);
