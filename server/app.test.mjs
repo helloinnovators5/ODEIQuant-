@@ -2584,7 +2584,9 @@ describe("provider webhook HTTP ingress", () => {
       verifyMutationCsrf: vi.fn(async () => true),
     };
     const workspaceInvitations = {
-      list: vi.fn(async () => [{ invitationId: ids.invitation, email: "member@example.test", role: "workspace_viewer" }]),
+      list: vi.fn(async () => [
+        { invitationId: ids.invitation, email: "member@example.test", role: "workspace_viewer" },
+      ]),
       create: vi.fn(async () => ({
         invitationId: ids.invitation,
         email: "member@example.test",
@@ -2643,11 +2645,13 @@ describe("provider webhook HTTP ingress", () => {
       })),
       listWorkspaces: vi.fn(async () => ({
         selectedWorkspaceId: "33333333-3333-4333-8333-333333333333",
-        items: [{
-          tenantId: "22222222-2222-4222-8222-222222222222",
-          workspaceId: "33333333-3333-4333-8333-333333333333",
-          role: "workspace_viewer",
-        }],
+        items: [
+          {
+            tenantId: "22222222-2222-4222-8222-222222222222",
+            workspaceId: "33333333-3333-4333-8333-333333333333",
+            role: "workspace_viewer",
+          },
+        ],
       })),
       verifyMutationCsrf: vi.fn(async () => true),
     };
@@ -2662,5 +2666,4 @@ describe("provider webhook HTTP ingress", () => {
     expect((await response.json()).error.code).toBe("WORKSPACE_ADMIN_REQUIRED");
     expect(workspaceInvitations.list).not.toHaveBeenCalled();
   });
-
 });
