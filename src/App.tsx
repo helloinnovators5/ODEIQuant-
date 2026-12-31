@@ -1213,7 +1213,7 @@ function App() {
                     />
                     <HealthRow
                       label="Platform readiness"
-                      detail="GET /v1/ready · configured auth, PostgreSQL and optional MongoDB ping"
+                      detail="GET /v1/ready · trusted OIDC/session, PostgreSQL and mandatory MongoDB ping"
                       state={
                         platformHealth?.readiness === "ready"
                           ? "healthy"
