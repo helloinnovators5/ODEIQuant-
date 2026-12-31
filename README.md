@@ -24,7 +24,7 @@ and [the deployment gates](docs/operations/LIVE_AUTHENTICATED_DEPLOYMENT_GATES.m
 
 ## Requirements
 
-- Node.js 20.19+ or 22.12+ (also declared in the `engines` field)
+- Node.js `>=22.24.0` (matches `package.json` and CI)
 - npm, using the committed `package-lock.json`
 
 ## Local development
@@ -92,7 +92,7 @@ mutates the tree.
 ### Why Biome, not ESLint
 
 Biome is the single lint *and* format authority. Do not add ESLint, Prettier or
-`typescript-eslint`: this repository pins `typescript` to `~7.0.2`, and
+`typescript-eslint`: this repository pins `typescript` to `~7.1.2`, and
 `typescript-eslint` 8.x declares a peer range of `>=4.8.4 <6.1.0`, so installing it fails
 `npm install` with `ERESOLVE` and no compatible release exists. That is why the lint gate
 is Biome rather than the more common ESLint stack.
