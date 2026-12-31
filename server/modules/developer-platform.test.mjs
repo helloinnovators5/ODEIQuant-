@@ -30,6 +30,38 @@ describe("OQ-22 developer platform", () => {
     ).toThrow(/environment/);
   });
 
+  it("rejects custom-prototype and extra-property API-key scope arrays", () => {
+    const customPrototypeScopes = Object.setPrototypeOf(["orders:read"], { injected: true });
+    expect(() =>
+      authorizeApiKey({
+        key: { environment: "sandbox", scopes: customPrototypeScopes },
+        requiredScope: "orders:read",
+      }),
+    ).toThrow(/standard Array prototype/);
+
+    const extraPropertyScopes = ["orders:read"];
+    Object.defineProperty(extraPropertyScopes, "unexpected", { value: true, enumerable: true });
+    expect(() =>
+      authorizeApiKey({
+        key: { environment: "sandbox", scopes: extraPropertyScopes },
+        requiredScope: "orders:read",
+      }),
+    ).toThrow(/dense and contain only data properties/);
+
+    const nonEnumerableScope = [];
+    Object.defineProperty(nonEnumerableScope, "0", {
+      value: "orders:read",
+      enumerable: false,
+    });
+    nonEnumerableScope.length = 1;
+    expect(() =>
+      authorizeApiKey({
+        key: { environment: "sandbox", scopes: nonEnumerableScope },
+        requiredScope: "orders:read",
+      }),
+    ).toThrow(/dense and contain only data properties/);
+  });
+
   it("rejects accessor-backed API-key records and scopes without invoking getters", () => {
     let getterCalls = 0;
     const accessorKey = {
