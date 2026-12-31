@@ -41,15 +41,17 @@ function readDenseBars(value) {
     throw new TypeError("bars must use the standard Array prototype.");
   }
   const descriptors = Object.getOwnPropertyDescriptors(value);
-  const keys = Reflect.ownKeys(descriptors);
+  const keys = Reflect.ownKeys(value);
   if (
     keys.length !== value.length + 1 ||
+    !keys.includes("length") ||
     keys.some(
       (key) =>
         key !== "length" &&
         (typeof key !== "string" ||
-          !/^(0|[1-9]\d*)$/.test(key) ||
+          !/^(0|[1-9]\\d*)$/.test(key) ||
           Number(key) >= value.length ||
+          !Object.hasOwn(descriptors, key) ||
           !Object.hasOwn(descriptors[key], "value") ||
           !descriptors[key].enumerable),
     )
