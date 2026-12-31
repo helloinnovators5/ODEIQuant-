@@ -1237,9 +1237,53 @@ export function createAdminServer({
           );
           return;
         }
+        let invitationToken;
+        if (request.method === "POST") {
+          if (typeof request.headers.origin !== "string" || !allowedOrigins.includes(request.headers.origin)) {
+            sendJson(
+              response,
+              403,
+              { error: { code: "INVITATION_ORIGIN_FORBIDDEN", message: "Invitation sign-in origin is not allowed." } },
+              requestId,
+              corsHeaders,
+            );
+            return;
+          }
+          let body;
+          try {
+            body = await readCanonicalJsonObject(request);
+          } catch {
+            sendJson(
+              response,
+              400,
+              { error: { code: "INVALID_INVITATION_REQUEST", message: "Invitation sign-in request is invalid." } },
+              requestId,
+              corsHeaders,
+            );
+            return;
+          }
+          if (
+            !body ||
+            Object.keys(body).length !== 1 ||
+            !Object.hasOwn(body, "invitationToken") ||
+            !isCanonicalOpaqueToken(body.invitationToken)
+          ) {
+            sendJson(
+              response,
+              400,
+              { error: { code: "INVALID_INVITATION_REQUEST", message: "Invitation token is invalid." } },
+              requestId,
+              corsHeaders,
+            );
+            return;
+          }
+          invitationToken = body.invitationToken;
+        }
         let started;
         try {
-          started = await oidcLogin.beginLogin();
+          started = invitationToken
+            ? await oidcLogin.beginLogin({ invitationToken })
+            : await oidcLogin.beginLogin();
         } catch {
           sendJson(
             response,
