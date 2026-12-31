@@ -416,3 +416,14 @@ This addendum supersedes the older 85-source count in the dated historical check
 6. Record measured bundle/route load, layout shift and API latency; fix regressions before production acceptance.
 
 The responsive workspace-members patch is a targeted correction only. These acceptance items remain open until automated and manual evidence is recorded.
+
+
+# Responsive acceptance and API runtime merge — 31 December 2026
+
+- **PR #769 merged** as `243d32b21276687e0d8217fdad097798bff12ad7`. Its Chromium matrix passed 22 Browser E2E tests: all 24 OQ module detail routes at 12 viewport widths (320, 360, 390, 414, 600, 680, 768, 900, 1024, 1280, 1440 and 1920px), root/body horizontal-overflow assertions, mobile primary-navigation keyboard reachability and desktop navigation visibility.
+- The matrix found and fixed a 1px OQ-12 overflow at 320px. The cause was an unbroken workbench helper hint (`venue:side:price:feeBps:latencyMs:depth:quoteAgeMs`) forcing its form grid beyond the available width. Workbench labels and helper hints now wrap; grid/field/input min/max-width constraints prevent intrinsic sizing from widening the document.
+- PR #769 exact-head Vite CI, Browser E2E and CodeQL all passed before merge. Post-merge Vite CI, Browser E2E and CodeQL are running at this checkpoint.
+- **Acceptance boundary:** this verifies Chromium viewport overflow and the stated navigation checks. It does not certify WCAG/axe, screen-reader workflows, 200% zoom, all touch-target dimensions, Firefox/WebKit, offline/slow-network or performance. These remain open.
+- **PR #767 merged** as `b23a0db2bc7c94238e5ced75ee2b767450380e49`, adding Nitro Vercel API routing and a bounded Node HTTP bridge around the existing server runtime. Its exact-head Vite CI, Browser E2E, MongoDB replica-set, PostgreSQL migration and CodeQL checks passed; all five post-merge workflows subsequently passed.
+- The API fix is **merged source code, not yet deployed/production-accepted**. Vercel continues to reject preview builds under the free daily deployment quota. Direct checks of the canonical production domain are still required to prove `/v1/health` and `/v1/ready` return JSON.
+- PR #761 remains a divergent, unmergeable branch. Its Workspace Members CSS remains branch-only and is not included in the mainline responsive fix.
