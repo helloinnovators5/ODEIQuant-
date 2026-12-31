@@ -164,6 +164,25 @@ describe("MongoDB append-only market-data ledger", () => {
     expect(getterCalled).toBe(false);
   });
 
+  it("rejects custom-prototype and extra-property bar batches before persistence", async () => {
+    const customPrototypeCollection = fakeCollection();
+    const customPrototypeStore = createMongoMarketDataStore({ collection: customPrototypeCollection });
+    const customPrototypeBars = Object.setPrototypeOf([bar()], { injected: true });
+    await expect(customPrototypeStore.appendBars({ bars: customPrototypeBars })).rejects.toThrow(
+      /standard Array prototype/,
+    );
+    expect(customPrototypeCollection.insertOne).not.toHaveBeenCalled();
+
+    const extraPropertyCollection = fakeCollection();
+    const extraPropertyStore = createMongoMarketDataStore({ collection: extraPropertyCollection });
+    const extraPropertyBars = [bar()];
+    Object.defineProperty(extraPropertyBars, "unexpected", { value: true, enumerable: true });
+    await expect(extraPropertyStore.appendBars({ bars: extraPropertyBars })).rejects.toThrow(
+      /extra properties/,
+    );
+    expect(extraPropertyCollection.insertOne).not.toHaveBeenCalled();
+  });
+
   it("rejects malformed, hostile and duplicate batch input without persistence", async () => {
     const collection = fakeCollection();
     const store = createMongoMarketDataStore({ collection });
