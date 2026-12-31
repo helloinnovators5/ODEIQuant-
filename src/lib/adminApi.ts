@@ -25,28 +25,31 @@ export interface PlatformHealthSnapshot {
  * still be unable to serve administrative work when its dependencies are down.
  */
 export async function getPlatformHealth(): Promise<PlatformHealthSnapshot> {
-  try {
-    const health = await apiRequest<{ status: string }>("/v1/health");
-    if (health.status !== "ok") return { health: "unavailable", readiness: "unavailable" };
-  } catch {
+  // Probe liveness and readiness concurrently: a healthy process should not make the shell
+  // wait for two serial network deadlines before it can display dependency readiness.
+  // Readiness errors are normalized immediately so a failed liveness probe can return early
+  // without leaving an unhandled rejection behind.
+  const healthPromise = apiRequest<{ status: string }>("/v1/health").then(
+    (health) => health.status === "ok",
+    () => false,
+  );
+  const readinessPromise = apiRequest<{ status: string }>("/v1/ready")
+    .then((readiness): PlatformHealthSnapshot["readiness"] =>
+      readiness.status === "ready" ? "ready" : "unavailable",
+    )
+    .catch((error): PlatformHealthSnapshot["readiness"] => {
+      const status =
+        typeof error === "object" && error !== null && "status" in error
+          ? (error as { status?: unknown }).status
+          : null;
+      return status === 503 ? "not-ready" : "unavailable";
+    });
+
+  if (!(await healthPromise)) {
     return { health: "unavailable", readiness: "unavailable" };
   }
 
-  try {
-    const readiness = await apiRequest<{ status: string }>("/v1/ready");
-    return readiness.status === "ready"
-      ? { health: "healthy", readiness: "ready" }
-      : { health: "healthy", readiness: "unavailable" };
-  } catch (error) {
-    const status =
-      typeof error === "object" && error !== null && "status" in error
-        ? (error as { status?: unknown }).status
-        : null;
-    return {
-      health: "healthy",
-      readiness: status === 503 ? "not-ready" : "unavailable",
-    };
-  }
+  return { health: "healthy", readiness: await readinessPromise };
 }
 
 export interface ModuleEvidence {
