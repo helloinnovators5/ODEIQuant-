@@ -285,6 +285,14 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
       portfoliosCollection: database.collection("paper_portfolios"),
       fillsCollection: database.collection("paper_portfolio_fills"),
     });
+    const macControlPlane = createMongoMacControlPlane({
+      client,
+      variables: database.collection("mac_environment_variables"),
+      providerBindings: database.collection("mac_provider_bindings"),
+      jobs: database.collection("mac_operation_jobs"),
+      deployments: database.collection("mac_deployment_history"),
+      auditWriter: audit,
+    });
     await Promise.all([
       audit.ensureIndexes(),
       adminSessions.ensureIndexes(),
@@ -309,6 +317,7 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
       workerLeases.ensureIndexes(),
       marketData.ensureIndexes(),
       paperPortfolios.ensureIndexes(),
+      macControlPlane.ensureIndexes(),
     ]);
 
     return Object.freeze({
@@ -338,6 +347,7 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
       workerLeases,
       marketData,
       paperPortfolios,
+      macControlPlane,
       async ping() {
         await database.command({ ping: 1 });
       },
