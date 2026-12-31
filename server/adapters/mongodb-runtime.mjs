@@ -291,6 +291,14 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
       authorizer.ensureIndexes(),
       tenantWorkspaceResolver.ensureIndexes(),
       workspaceMembers.ensureIndexes(),
+      oidcTransactions.createIndex(
+        { stateHash: 1 },
+        { unique: true, name: "uq_admin_oidc_state_hash" },
+      ),
+      oidcTransactions.createIndex(
+        { expiresAt: 1, consumedAt: 1 },
+        { name: "ix_admin_oidc_state_expiry" },
+      ),
       noticeBoard.ensureIndexes(),
       executionIdempotency.ensureIndexes(),
       researchExperiments.ensureIndexes(),
