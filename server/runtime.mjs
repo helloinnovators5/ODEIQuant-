@@ -224,6 +224,8 @@ function hasCompleteMongoOidcConfig(env, allowedOrigins) {
   const required = [
     env.OIDC_ISSUER,
     env.OIDC_CLIENT_ID,
+    env.OIDC_AUDIENCE,
+    env.OIDC_JWKS_URL,
     env.OIDC_CLIENT_SECRET,
     env.OIDC_AUTHORIZATION_ENDPOINT,
     env.OIDC_TOKEN_ENDPOINT,
