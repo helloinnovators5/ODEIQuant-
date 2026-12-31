@@ -222,7 +222,7 @@ export async function reconcileSettledLedgerPostings(input = {}) {
       (key) =>
         key !== "length" &&
         (typeof key !== "string" ||
-          !/^(0|[1-9]\\d*)$/.test(key) ||
+          !/^(0|[1-9]\d*)$/.test(key) ||
           Number(key) >= pending.length ||
           !Object.hasOwn(pendingDescriptors[key], "value") ||
           !pendingDescriptors[key].enumerable),
