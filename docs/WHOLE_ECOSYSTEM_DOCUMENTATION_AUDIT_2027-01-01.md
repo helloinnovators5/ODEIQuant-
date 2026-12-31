@@ -1,5 +1,13 @@
 ## Live production and ecosystem recheck — 31 December 2026, 08:30 UTC
 
+## Additional verified engineering checkpoint — 31 December 2026, 11:10 UTC
+
+- **PR #780 merged** as `2b8507c9222e805c3aeaa4cc7324af6f6d0d32f6`. In addition to PR #769's 24-route × 12-width Chromium matrix, it adds all-24-route checks at 640px and 960px CSS widths as 200%-zoom-equivalent viewports, and verifies mobile sidebar focus trapping, Shift+Tab/Tab wrap, Escape dismissal and focus restoration. Exact-head Vite CI, Browser E2E and CodeQL passed. Post-merge Vite CI passed; post-merge Browser E2E and CodeQL were still running at this checkpoint.
+- **PR #781 open** from clean main: `feat/mongodb-workspace-invitation-store-20261231`. It adds a MongoDB-native transactional invitation repository to the runtime with SHA-256 token digests, exact issuer/email binding, one-use expiry, verified-identity acceptance, membership create/reactivate, audit-in-transaction and unique indexes. Its Vite CI, Browser E2E, MongoDB replica-set integration, PostgreSQL migration and CodeQL workflows are running. Do not treat it as merged or operational until all exact-head checks pass.
+- **Workspace Members remains incomplete:** authenticated HTTP membership management, trusted email delivery, complete OIDC callback/acceptance, member dashboard, migration reconciliation, suspension/revocation session invalidation and production configuration remain required. PR #761 remains divergent and must not be merged wholesale.
+- Responsive coverage is improved but still not a full accessibility/performance certification: full WCAG/axe, screen-reader, cross-browser Firefox/WebKit, touch-target, slow-network/offline and performance acceptance remain open.
+
+
 This is the newest direct runtime and infrastructure observation. Vercel confirms the production alias is READY on main commit 9cbdc00124ed6b1c88d85f164a4c25f120257eda (deployment dpl_3Fuexe8fvcNWAWtP35foJDENd8Lk), matching the PR #777 merge. The endpoint probes below were repeated after that deployment.
 
 - **Production API routing:** after the verified deployment, `GET https://odeiquant.vercel.app/v1/health` returned HTTP 200 with JSON `{"status":"ok"}`. `GET /v1/ready` returned HTTP 503 with JSON `{"status":"not_ready"}`. The API route is live; dependency readiness remains correctly fail-closed.
