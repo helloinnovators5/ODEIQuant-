@@ -46,6 +46,22 @@ describe("dispatchNodeHttpRequest", () => {
     expect(await response.text()).toBe("");
   });
 
+  it("rejects request bodies above the existing webhook body limit", async () => {
+    const handler = vi.fn();
+    const response = await dispatchNodeHttpRequest(
+      handler,
+      new Request("https://odeiquant.example/v1/webhooks/provider", {
+        method: "POST",
+        body: "x".repeat(1_048_577),
+      }),
+    );
+    expect(response.status).toBe(413);
+    await expect(response.json()).resolves.toMatchObject({
+      error: { code: "REQUEST_BODY_TOO_LARGE" },
+    });
+    expect(handler).not.toHaveBeenCalled();
+  });
+
   it("fails closed when the handler never completes its response", async () => {
     await expect(
       dispatchNodeHttpRequest(
