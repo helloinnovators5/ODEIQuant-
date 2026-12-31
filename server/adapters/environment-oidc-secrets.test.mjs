@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { createEnvironmentAesGcmKms, createEnvironmentOidcClientSecretProvider } from "./environment-oidc-secrets.mjs";
+import {
+  createEnvironmentAesGcmKms,
+  createEnvironmentOidcClientSecretProvider,
+} from "./environment-oidc-secrets.mjs";
 
 const context = {
   purpose: "odei-admin-oidc-login",
@@ -19,10 +22,12 @@ describe("environment-backed OIDC cryptographic providers", () => {
     expect(encrypted.keyReference).toBe("test-key-v1");
     expect(encrypted.ciphertext).not.toContain(plaintext);
     await expect(kms.decrypt({ ...encrypted, context })).resolves.toEqual(plaintext);
-    await expect(kms.decrypt({
-      ...encrypted,
-      context: { ...context, issuer: "https://attacker.example.test" },
-    })).rejects.toThrow();
+    await expect(
+      kms.decrypt({
+        ...encrypted,
+        context: { ...context, issuer: "https://attacker.example.test" },
+      }),
+    ).rejects.toThrow();
   });
 
   it("rejects malformed keys, key references and ciphertext tampering", async () => {
