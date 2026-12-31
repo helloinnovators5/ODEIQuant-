@@ -15,6 +15,7 @@ function setup() {
   const current = {
     id: "66666666-6666-4666-8666-666666666666",
     adminUserId: ids.user,
+    issuer: "https://identity.example.test",
     subject: "oidc-subject",
     sessionIdHash: hash,
     selectedWorkspaceId: null,
@@ -30,7 +31,7 @@ function setup() {
     }),
   };
   const adminUsers = {
-    findOne: vi.fn(async () => ({ id: ids.user, externalSubject: "oidc-subject", active: true })),
+    findOne: vi.fn(async () => ({ id: ids.user, externalIssuer: "https://identity.example.test", externalSubject: "oidc-subject", active: true })),
   };
   const memberships = {
     find: vi.fn(() => ({
