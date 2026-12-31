@@ -185,3 +185,16 @@ Live mode defaults to disabled. Activation requires all evidence, two-person app
 - No assumed direct REST/FIX API.
 - No real-money trades during implementation, CI, demo qualification or unattended testing.
 - No AI authority to approve itself, relax risk limits or activate live trading.
+
+
+## 11. Provider-channel verification — 31 December 2026
+
+Official provider material reviewed for this programme:
+
+- [VT Connect](https://connect.vtmarkets.com/) describes its API offering as institutional connectivity, including FIX API, direct market access and institutional liquidity. Its stated audience includes hedge funds, family offices, asset managers, brokers and proprietary trading firms. This is not evidence that a standard retail account has direct FIX/REST/WebSocket entitlement.
+- [VT Markets Help Centre — automated trading practices](https://get.vtmarkets.help/hc/en-us/articles/46566789059993-Which-trading-practices-are-allowed-under-VT-Markets-trading-conditions) says automated trading and Expert Advisors are generally permitted subject to the applicable client agreement, account type, platform and trading conditions. Permission to run an EA does not establish a general-purpose retail API or an ODEI-managed execution entitlement.
+- [VT Markets Help Centre — trading services](https://get.vtmarkets.help/hc/en-us/articles/37317990164121-Does-VT-Markets-provide-any-trading-services-for-clients) states that VT Markets does not trade on behalf of clients; clients may connect their account to a signal provider, EA or managed-account service provider of their choice.
+
+**Implementation consequence:** keep MT4/MT5 EA connectivity and institutional VT Connect FIX as separate adapter tracks. Do not invent a REST endpoint, FIX session, demo credential or API permission. The exact contracting entity, account type, client jurisdiction, API/FIX entitlement, sandbox environment, protocol documentation, order semantics and support SLA must be confirmed in writing by the provider before a production adapter can be certified.
+
+The repository's broker certification harness remains sandbox-only. No VT Markets account is connected, no provider credentials are configured, and no live order-submission path is available or authorised.
