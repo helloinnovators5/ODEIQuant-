@@ -31,6 +31,7 @@ export default defineHandler(async (event) => {
       encrypted: event.node?.req?.socket?.encrypted,
     });
   } catch (error) {
+    // biome-ignore lint/suspicious/noConsole: only a sanitized error class is logged; request data and secrets are never included.
     console.error("[odei-api] runtime unavailable", error instanceof Error ? error.name : "UnknownError");
     return new Response(
       JSON.stringify({
