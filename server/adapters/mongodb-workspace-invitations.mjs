@@ -317,7 +317,7 @@ export function createMongoWorkspaceInvitationStore({
       let invitationTokenHash;
       if (token !== undefined) {
         validateToken(token);
-        invitationTokenHash = invitationTokenHash;
+        invitationTokenHash = digest(token);
       } else if (typeof tokenHash === "string" && /^[0-9a-f]{64}$/i.test(tokenHash)) {
         invitationTokenHash = tokenHash.toLowerCase();
       } else {
