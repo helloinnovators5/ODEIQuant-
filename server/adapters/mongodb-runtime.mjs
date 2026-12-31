@@ -81,7 +81,13 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
       tenants,
       workspaces,
     });
-    const workspaceMembers = createMongoWorkspaceMemberStore({ client, adminUsers, memberships, tenants, workspaces });
+    const workspaceMembers = createMongoWorkspaceMemberStore({
+      client,
+      adminUsers,
+      memberships,
+      tenants,
+      workspaces,
+    });
     const noticeBoard = createMongoNoticeBoardStore({
       client,
       notices: database.collection("notices"),
