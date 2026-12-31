@@ -233,3 +233,21 @@ The OQ and ecosystem register remains active across identity, MongoDB, MAC/MAD, 
 A fresh read of the central governance tracker (#318) records the current GitHub branch metadata for `main` as `protected: false`, with no required status-check contexts. This supersedes older audit language that described branch protection as merely unverified because an earlier integration read returned 403. Treat the current finding as **main branch protection is not enabled** until the repository owner applies and verifies a ruleset or branch-protection policy.
 
 Required controls remain: PR-only changes, required Vite CI, Browser E2E, CodeQL and applicable database integration checks on the exact PR head, no force-push or branch deletion, and a documented emergency bypass. The connected GitHub toolset in this session exposes no branch-protection/ruleset mutation action, so this policy cannot be safely enabled through the available integration. No workaround or direct API call was attempted. Track owner-authorized configuration in issue #318.
+
+
+## Whole-source scan reconciliation — 30 December 2026
+
+A complete fetch pass over all 87 paths declared in the current mainline `docs/library-manifest.json` confirmed that the manifest count is 87 and matches `docs/README.md`. The source review covered architecture and ADRs, OQ-01–OQ-24 records, trading and research, MAC/MAD, MongoDB, frontend, integrations, finance, operations, public handbook, marketing and PQC/Solana records. The generator script `scripts/sync-docs-library.mjs` performs the definitive recursive source-tree/manifest/HTML one-to-one check during `npm run build`.
+
+### Cross-document drift and unresolved risks
+
+- Older 85-source statements remain in historical checkpoint sections, including the frontend completion register; they must be interpreted as dated snapshots. The current count is 87.
+- The top of this audit and older implementation-status entries contain historical “branch protection unverified” wording. The current governance tracker reports `protected: false` with no required checks; the newer governance correction supersedes the older wording.
+- `docs/admin-api.openapi.yaml` still declares `https://api.example.invalid` as its server URL and explicitly calls it a placeholder. This is not a usable API endpoint. The contract should use the canonical ODEI origin while clearly warning that production `/v1/*` JSON routing remains unaccepted.
+- The source tree includes internal operational/security architecture in a public repository. This is a classification/release-review risk, not proof of credential exposure. No source should be deleted or moved without owner-led classification and history review.
+- The 87-source manifest is not by itself proof that generated pages are accessible in production. Require the exact mainline build to pass the generator's recursive coverage checks and verify the deployed docs index and each page.
+- The frontend register's responsive acceptance remains incomplete. Current viewport checks do not prove full route/component, zoom, keyboard, touch-target, accessibility, cross-browser or performance coverage.
+
+### Programme continuation
+
+Keep API routing, authenticated OIDC/workspace lifecycle, MongoDB production operations, MAC worker, account-wide risk reservations, sell/close/reduce lifecycle, settlement reconciliation, market-data licensing/provenance, Telegram, Notice Board, Developer Platform, WooCommerce, WordPress, PQC and VT Markets in parallel dependency-aware lanes. Preserve fail-closed readiness and the live-trading release gates.
