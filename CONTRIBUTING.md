@@ -25,7 +25,7 @@ does not have, or that quietly weakens an authorization, audit or database gate.
 
 ## Environment
 
-- Node.js `>=20.19.0 <21` or `>=22.12.0` (enforced by the `engines` field).
+- Node.js `>=22.24.0` (enforced by the `engines` field and CI).
 - npm, using the committed `package-lock.json`.
 
 ```bash
@@ -73,7 +73,7 @@ When you add a navigation destination, add it to the single `nav` array in `src/
 sidebar and the mobile bottom bar both render from it.
 
 Do not add an ESLint or Prettier configuration. Biome is the single lint/format authority;
-`typescript-eslint` cannot be adopted while TypeScript is pinned to `~7.0.2`, because its
+`typescript-eslint` cannot be adopted while TypeScript is pinned to `~7.1.2`, because its
 8.x line peer-requires `<6.1.0`.
 
 ### Database changes
