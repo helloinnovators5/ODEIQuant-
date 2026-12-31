@@ -34,7 +34,9 @@ export async function getPlatformHealth(): Promise<PlatformHealthSnapshot> {
     () => false,
   );
   const readinessPromise = apiRequest<{ status: string }>("/v1/ready")
-    .then((readiness) => (readiness.status === "ready" ? "ready" : "unavailable") as const)
+    .then((readiness): PlatformHealthSnapshot["readiness"] =>
+      readiness.status === "ready" ? "ready" : "unavailable",
+    )
     .catch((error): PlatformHealthSnapshot["readiness"] => {
       const status =
         typeof error === "object" && error !== null && "status" in error
