@@ -198,3 +198,14 @@ Official provider material reviewed for this programme:
 **Implementation consequence:** keep MT4/MT5 EA connectivity and institutional VT Connect FIX as separate adapter tracks. Do not invent a REST endpoint, FIX session, demo credential or API permission. The exact contracting entity, account type, client jurisdiction, API/FIX entitlement, sandbox environment, protocol documentation, order semantics and support SLA must be confirmed in writing by the provider before a production adapter can be certified.
 
 The repository's broker certification harness remains sandbox-only. No VT Markets account is connected, no provider credentials are configured, and no live order-submission path is available or authorised.
+
+
+### Retail platform automation track
+
+The provider's help centre separately confirms that VT Markets supports third-party Expert Advisors on MT4/MT5 desktop platforms, not the MetaTrader mobile apps or web terminals. It advises demo testing before live use and makes the account holder responsible for orders executed through the EA. It also says automated trading is generally permitted subject to the account's client agreement, platform restrictions and order-frequency limits.
+
+- [VT Markets — install and enable an EA](https://get.vtmarkets.help/hc/en-us/articles/58559394768665-How-do-I-install-and-enable-an-Expert-Advisor-EA)
+- [VT Markets — automated trading practices](https://get.vtmarkets.help/hc/en-us/articles/46566789059993-Which-trading-practices-are-allowed-under-VT-Markets-trading-conditions)
+- [VT Markets — does not trade on behalf of clients](https://get.vtmarkets.help/hc/en-us/articles/37317990164121-Does-VT-Markets-provide-any-trading-services-for-clients)
+
+This supports a separate MT4/MT5 Expert Advisor bridge track for an appropriately entitled account. It does not establish that ODEI has a working terminal bridge, account credentials, an approved WebRequest allowlist, a demo certification or live-order permission. Any EA bridge must use account allowlisting, signed short-lived intents, idempotency keys, strict order-rate limits, attached stops, heartbeat/kill-switch handling, fill/position reconciliation and a demo-only certification stage before any separate live approval.
