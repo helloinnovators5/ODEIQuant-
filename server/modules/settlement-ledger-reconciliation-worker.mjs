@@ -34,7 +34,11 @@ function uuid(value, label) {
 }
 
 function validatedBatch(results, limit) {
-  if (!Array.isArray(results) || results.length > limit) {
+  if (
+    !Array.isArray(results) ||
+    Object.getPrototypeOf(results) !== Array.prototype ||
+    results.length > limit
+  ) {
     throw new Error("Settlement reconciliation worker returned an invalid or oversized batch.");
   }
   const descriptors = Object.getOwnPropertyDescriptors(results);
@@ -47,7 +51,8 @@ function validatedBatch(results, limit) {
         (typeof key !== "string" ||
           !/^(0|[1-9]\d*)$/.test(key) ||
           Number(key) >= results.length ||
-          !Object.hasOwn(descriptors[key], "value")),
+          !Object.hasOwn(descriptors[key], "value") ||
+          !descriptors[key].enumerable),
     )
   ) {
     throw new TypeError("Settlement reconciliation worker batch must be dense and data-only.");

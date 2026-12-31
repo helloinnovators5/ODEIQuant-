@@ -128,6 +128,22 @@ describe("settlement ledger reconciliation worker", () => {
     });
     await expect(sparseWorker.runOnce(scope)).rejects.toThrow(/dense|sparse/);
 
+    const customPrototype = [{ status: "not_found", settlementId }];
+    Object.setPrototypeOf(customPrototype, { marker: true });
+    const customPrototypeWorker = createSettlementLedgerReconciliationWorker(
+      vi.fn().mockResolvedValue(customPrototype),
+      { resolveAccounts },
+    );
+    await expect(customPrototypeWorker.runOnce(scope)).rejects.toThrow(/invalid or oversized/);
+
+    const extraProperty = [{ status: "not_found", settlementId }];
+    extraProperty.extra = true;
+    const extraPropertyWorker = createSettlementLedgerReconciliationWorker(
+      vi.fn().mockResolvedValue(extraProperty),
+      { resolveAccounts },
+    );
+    await expect(extraPropertyWorker.runOnce(scope)).rejects.toThrow(/dense and data-only/);
+
     const accessorResult = {};
     Object.defineProperty(accessorResult, "status", {
       enumerable: true,
