@@ -226,6 +226,26 @@ describe("OQ-20 settlement to OQ-19 ledger posting", () => {
       }),
     ).rejects.toThrow(/duplicate settlement identity/);
     expect(resolveAccounts).not.toHaveBeenCalled();
+
+    const customPrototypeBatch = [settled];
+    let customMapCalled = false;
+    Object.setPrototypeOf(customPrototypeBatch, {
+      map() {
+        customMapCalled = true;
+        return [];
+      },
+    });
+    dependencies.settlementStore.listSettledUnposted.mockResolvedValueOnce(customPrototypeBatch);
+    await expect(
+      reconcileSettledLedgerPostings({
+        tenantId: scope.tenantId,
+        workspaceId: scope.workspaceId,
+        ...dependencies,
+        resolveAccounts,
+      }),
+    ).rejects.toThrow(/invalid or oversized batch/);
+    expect(customMapCalled).toBe(false);
+    expect(resolveAccounts).not.toHaveBeenCalled();
   });
 
   it("rejects accessor-backed or cross-scope pending settlements before invoking account mapping", async () => {
