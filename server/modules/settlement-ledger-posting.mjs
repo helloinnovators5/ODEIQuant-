@@ -207,28 +207,36 @@ export async function reconcileSettledLedgerPostings(input = {}) {
     throw new RangeError("Settlement reconciliation limit must be between 1 and 500.");
   }
   const pending = await settlementStore.listSettledUnposted({ ...scope, limit });
-  if (!Array.isArray(pending) || pending.length > limit) {
+  if (
+    !Array.isArray(pending) ||
+    Object.getPrototypeOf(pending) !== Array.prototype ||
+    pending.length > limit
+  ) {
     throw new Error("Settlement reconciliation query returned an invalid or oversized batch.");
   }
-  const pendingKeys = Reflect.ownKeys(pending);
+  const pendingDescriptors = Object.getOwnPropertyDescriptors(pending);
+  const pendingKeys = Reflect.ownKeys(pendingDescriptors);
   if (
     pendingKeys.length !== pending.length + 1 ||
     pendingKeys.some(
       (key) =>
-        typeof key !== "string" ||
-        (key !== "length" &&
-          (!Number.isSafeInteger(Number(key)) ||
-            Number(key) < 0 ||
-            Number(key) >= pending.length ||
-            String(Number(key)) !== key)),
+        key !== "length" &&
+        (typeof key !== "string" ||
+          !/^(0|[1-9]\d*)$/.test(key) ||
+          Number(key) >= pending.length ||
+          !Object.hasOwn(pendingDescriptors[key], "value") ||
+          !pendingDescriptors[key].enumerable),
     )
   ) {
-    throw new TypeError("Settlement reconciliation batch must be a dense array without extra properties.");
+    throw new TypeError(
+      "Settlement reconciliation batch must be a standard, dense array of own data entries.",
+    );
   }
   const seenSettlements = new Set();
-  const normalizedPending = pending.map((value, index) => {
-    const descriptor = Object.getOwnPropertyDescriptor(pending, String(index));
-    if (!descriptor || !Object.hasOwn(descriptor, "value")) {
+  const normalizedPending = [];
+  for (let index = 0; index < pending.length; index += 1) {
+    const descriptor = pendingDescriptors[String(index)];
+    if (!descriptor || !Object.hasOwn(descriptor, "value") || !descriptor.enumerable) {
       throw new TypeError("Settlement reconciliation batch cannot contain accessors or sparse entries.");
     }
     const settlement = plainDataObject(descriptor.value, `Pending settlement ${index}`);
@@ -242,8 +250,8 @@ export async function reconcileSettledLedgerPostings(input = {}) {
       throw new Error("Settlement reconciliation batch contains a duplicate settlement identity.");
     }
     seenSettlements.add(identity);
-    return Object.freeze({ accountId, settlementId, source: settlement });
-  });
+    normalizedPending.push(Object.freeze({ accountId, settlementId, source: settlement }));
+  }
   const results = [];
   for (const item of normalizedPending) {
     const accounts = await resolveAccounts(item.source);
