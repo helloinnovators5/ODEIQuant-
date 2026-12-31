@@ -1,3 +1,11 @@
+# MAC MongoDB persistence foundation — 30 December 2026
+
+- Added `server/adapters/mongodb-mac-control-plane.mjs` and wired it into `createMongoRuntime`. The runtime now exposes MongoDB collections/adapters for environment-variable metadata, provider bindings, durable operation jobs and deployment history.
+- The adapter stores only opaque `secret://`, `kms://` or `vault://` references, rejects secret-like keys in job payload metadata, blocks confidential/secret Vite-prefixed variables, scopes provider bindings to supported provider families, uses idempotent job insertion, atomic worker claims with expiring leases and a bounded eight-attempt claim limit, and stores deployment history.
+- Added a replica-set integration test and included it in `test:mongodb-replica-set`.
+- **Not yet operational:** no MAC HTTP routes/UI or authorization policy currently invokes these primitives; no KMS/secret resolver, provider API executor, approval workflow, retry/dead-letter scheduler, deployment promotion/rollback engine, or provider adapters have been connected. The adapter's presence is a persistence foundation only, not a complete MAC or production secret manager.
+- Tests have not yet been executed against the latest branch head. Run the full CI and replica-set suite before claiming this increment verified.
+
 # MAC and Vercel environment inventory — 30 December 2026
 
 - Connected Vercel account inventory found the team `helloinnovators5-9220` on Hobby and project `odeiquant` (`prj_BNckiWneU0xJSJrZTUVwiel6JhO2`).
