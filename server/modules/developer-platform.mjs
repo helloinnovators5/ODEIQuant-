@@ -82,7 +82,11 @@ export function authorizeApiKey(options = {}) {
   if (!Array.isArray(record.scopes) || record.scopes.length > 64) {
     throw new TypeError("key.scopes must be a bounded array.");
   }
-  const scopeKeys = Reflect.ownKeys(record.scopes);
+  if (Object.getPrototypeOf(record.scopes) !== Array.prototype) {
+    throw new TypeError("key.scopes must use the standard Array prototype.");
+  }
+  const scopeDescriptors = Object.getOwnPropertyDescriptors(record.scopes);
+  const scopeKeys = Reflect.ownKeys(scopeDescriptors);
   if (
     scopeKeys.length !== record.scopes.length + 1 ||
     scopeKeys.some(
@@ -91,7 +95,8 @@ export function authorizeApiKey(options = {}) {
         (field !== "length" &&
           (!/^(0|[1-9][0-9]*)$/.test(field) ||
             Number(field) >= record.scopes.length ||
-            !Object.hasOwn(Object.getOwnPropertyDescriptor(record.scopes, field) ?? {}, "value"))),
+            !Object.hasOwn(scopeDescriptors[field] ?? {}, "value") ||
+            !scopeDescriptors[field].enumerable)),
     )
   ) {
     throw new TypeError("key.scopes must be dense and contain only data properties.");
