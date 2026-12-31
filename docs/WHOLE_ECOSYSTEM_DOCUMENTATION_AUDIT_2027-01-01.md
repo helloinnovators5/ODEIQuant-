@@ -260,3 +260,14 @@ Keep API routing, authenticated OIDC/workspace lifecycle, MongoDB production ope
 - This responsive evidence is limited to Chromium root/body overflow and navigation assertions. WCAG/axe, screen readers, 200% zoom, full touch-target acceptance, Firefox/WebKit, offline/slow-network and performance remain unverified.
 - **Deployment boundary:** Vercel's daily deployment quota has prevented a current-head preview for the Nitro routing fix. The API handler is merged and CI-tested, but canonical production `/v1/health` and `/v1/ready` are not yet reverified after deployment. Keep production API acceptance open.
 - PR #761 remains divergent/not mergeable; its workspace membership/OIDC/MongoDB changes and Workspace Members CSS must be reconciled in a separate, carefully scoped delivery.
+
+
+## Production runtime configuration gap — 31 December 2026
+
+The production API route now works, but readiness remains closed:
+
+- Canonical `/v1/health` returns HTTP 200 JSON; `/v1/ready` returns HTTP 503 JSON `not_ready`.
+- A Vercel project environment inventory using `decrypt=false` returned no configured variables and no hidden production variables.
+- Source inspection shows readiness requires PostgreSQL connectivity and a complete browser authentication boundary: trusted origins/session security plus an injected OIDC authorization-code login adapter. The Nitro route currently injects database drivers but no OIDC login factory or KMS/client-secret provider.
+- MongoDB is the intended native datastore, but current production HTTP runtime code still uses PostgreSQL for administrator sessions, workspace selection, tenant resolution and authorization. The migration is not complete. The environment example now documents the transitional dual-store requirements without inventing secrets.
+- Never change readiness to return 200 by bypassing identity/session/MFA/database checks. Production configuration and owner-approved identity/database providers remain required.
