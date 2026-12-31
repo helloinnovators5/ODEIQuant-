@@ -202,6 +202,17 @@ describe("MongoDB durable settlement lifecycle", () => {
     collection.records.set(key, record);
     await expect(store.get(ids)).rejects.toThrow(/accessor-backed/);
     expect(getterCalls).toBe(0);
+
+    const customPrototypeCollection = fakeCollection();
+    const customPrototypeStore = createMongoSettlementStore({ collection: customPrototypeCollection });
+    await customPrototypeStore.create(instructed);
+    const customKey = [ids.tenantId, ids.workspaceId, ids.accountId, ids.settlementId].join("|");
+    const customRecord = customPrototypeCollection.records.get(customKey);
+    const customHistory = [ids.eventId];
+    Object.setPrototypeOf(customHistory, { map: () => [] });
+    customRecord.transitionEventIds = customHistory;
+    customPrototypeCollection.records.set(customKey, customRecord);
+    await expect(customPrototypeStore.get(ids)).rejects.toThrow(/standard Array prototype/);
   });
 
   it("rejects accessor-backed reconciliation and ledger-posting metadata without invoking getters", async () => {
