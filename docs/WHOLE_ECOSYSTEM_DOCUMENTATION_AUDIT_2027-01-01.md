@@ -1,3 +1,23 @@
+## Follow-up full-source review — 1 January 2027
+
+A fresh recursive `main` tree returned 467 entries with `truncated=false` and 85 documentation Markdown/YAML source files. The 85-entry manifest and `docs/README.md` both agree on the source count. The complete documentation set was opened and reviewed across the retained V1/V2 blueprint, OQ requirements, architecture decisions, identity/session, MAC/MAD/demo data, MongoDB, market-data/research, execution/risk/ledger, Notice Board, Developer Platform, WooCommerce, WordPress, Telegram, PQC/Solana, VT Markets, frontend/deployment, operations, marketing and public handbook.
+
+### New code increment — PR #755
+
+PR #755 merged as `e1ef7108a0d41a13dae1f41c0c90cb68976ab8db`. It fixes the MongoDB Notice Board viewer-role list index validator: a doubled escape caused indexes 10–99 to be rejected despite the documented 100-role bound. A 12-role regression test exercises a matching `role-10`. All five applicable exact-head checks passed: Vite CI, Browser E2E, MongoDB replica-set integration, PostgreSQL migration tests and CodeQL. Post-merge checks were queued at the time of this update.
+
+### Cross-document risk and consistency findings
+
+- The source-of-truth implementation and acceptance registers remain consistent: 24 OQ modules In Progress / 0 Verified Built; narrow PRs are not module acceptance.
+- MongoDB-native target remains distinct from production operational acceptance. Canonical migration/cutover, backup/restore and multi-node failover remain open. Notice Board's MongoDB adapter exists, but its canonical runtime cutover remains incomplete.
+- OQ-15/OQ-18 lacks authoritative broker inventory and complete sell/close/reduce lifecycle. OQ-14 paper projection and OQ-15 order state use separate MongoDB transactions with explicit recovery-required handling.
+- OQ-19/OQ-20 worker foundations do not establish provider statement/bank/custody reconciliation, supervised operations or a complete exception queue.
+- Market-data persistence and walk-forward records do not establish licensed feeds, independently certified provenance or profitability. Research council provider calls and scheduling remain unconfigured.
+- MAC/Vercel remains Development/Preview-only with project binding and production supervision blocked. OIDC/KMS/production identity and authenticated deployment acceptance remain open.
+- Notice Board lacks complete notification fan-out/delivery. WooCommerce remains read/webhook foundations without complete downstream synchronization/reconciliation. Telegram production command router/Mini App remain incomplete. WordPress remains research/scaffold. PQC/Solana remains research/inventory only. Partner ROI/payout remains proposed and legally gated.
+- **Public repository classification:** `docs/README.md` says this repository is public and internal-only architecture/runbook/threat-model/access-control material must not be stored here. The current docs tree nevertheless contains substantial internal implementation and operational records. This is a classification/release-review risk, not evidence that a secret is exposed. Track an owner-led document-by-document classification and history review in #329. Preserve history/evidence; do not silently delete or relocate documents.
+- **Governance:** repository rulesets read returned an empty list. Branch-protection read returned 403 to the connected integration, so main protection is unverified rather than confirmed absent. Track authorized owner verification in #318.
+
 # ODEI Quant — Holistic Ecosystem Documentation Audit
 
 **Audit date:** 1 January 2027  
