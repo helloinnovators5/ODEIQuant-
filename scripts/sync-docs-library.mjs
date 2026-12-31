@@ -185,9 +185,12 @@ if (!Array.isArray(manifest.documents) || manifest.documentCount !== manifest.do
   throw new Error("Documentation manifest count does not match its document entries.");
 }
 const sourcePaths = new Set(sources.map((file) => relative(source, file).split(sep).join("/")));
-const manifestPaths = new Set(manifest.documents.map((entry) => entry.path));
+const manifestPaths = new Set(
+  manifest.documents.map((entry) => entry.path.replace(/^docs\//, "")),
+);
 const htmlPaths = new Set(manifest.documents.map((entry) => entry.htmlPath));
 if (
+  manifest.documents.some((entry) => !entry.path.startsWith("docs/")) ||
   manifestPaths.size !== manifest.documents.length ||
   htmlPaths.size !== manifest.documents.length ||
   sourcePaths.size !== manifestPaths.size ||
@@ -197,7 +200,8 @@ if (
   throw new Error("Documentation source tree and library manifest must have exact one-to-one coverage.");
 }
 for (const entry of manifest.documents) {
-  const expectedHtml = entry.path.replace(/\.(md|ya?ml)$/i, ".html");
+  const sourcePath = entry.path.replace(/^docs\//, "");
+  const expectedHtml = sourcePath.replace(/\.(md|ya?ml)$/i, ".html");
   if (entry.htmlPath !== expectedHtml) {
     throw new Error("Unexpected HTML destination for " + entry.path + ".");
   }
