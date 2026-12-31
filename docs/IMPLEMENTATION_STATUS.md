@@ -2039,3 +2039,10 @@ Required controls remain: PR-only changes, required Vite CI, Browser E2E, CodeQL
 - Production readiness currently requires a PostgreSQL pool (`DATABASE_URL`), trusted browser origin/session security (`ADMIN_ALLOWED_ORIGINS` and durable session store), and an injected OIDC authorization-code login adapter (`oidcLogin`/ `oidcLoginFactory`). The Nitro route currently injects PostgreSQL and MongoDB driver classes only; it does not yet compose the OIDC login adapter or approved client-secret/KMS resolver.
 - MongoDB remains the native target, but the current HTTP runtime still relies on PostgreSQL for administrator sessions, workspace selection, tenant/workspace resolution and authorization. MongoDB production URI/database/least-privilege identity and full control-plane cutover remain open. Do not make readiness green by weakening these gates.
 - `.env.example` now documents the transitional PostgreSQL + native MongoDB environment contract, exact trusted origins and the injected OIDC adapter requirement. It contains empty placeholders only; no secrets or guessed provider settings.
+
+
+### Direct production authentication probes
+
+- `GET /v1/auth/session` returns HTTP 200 JSON `{"authenticated":false,"loginAvailable":false,"selectedWorkspaceId":null}`.
+- `GET /v1/auth/oidc/start` returns HTTP 503 JSON error code `OIDC_LOGIN_UNAVAILABLE` and message that administrative sign-in is not configured.
+- These are expected fail-closed responses with the current empty Vercel environment inventory; they are not successful login or authenticated-session evidence.
