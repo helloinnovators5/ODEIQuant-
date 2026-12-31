@@ -1,5 +1,6 @@
 import { createAdminOidcLogin } from "./admin-oidc-login.mjs";
 import { createPostgresAdminOidcTransactionStore } from "./postgres-admin-oidc-transactions.mjs";
+import { createMongoAdminOidcTransactionStore } from "./mongodb-admin-oidc-transactions.mjs";
 import { createOidcAuthorizationCodeClient } from "./oidc-authorization-code-client.mjs";
 
 /**
