@@ -7,17 +7,22 @@ const MEMBERSHIP_ROLES = new Set([
   "workspace_viewer",
 ]);
 
-function validSubject(principal) {
+function validIdentity(principal) {
   const subject = principal?.subject;
+  const issuer = principal?.issuer;
   if (
     typeof subject !== "string" ||
     subject.length < 1 ||
     subject.length > 255 ||
-    /[\u0000-\u001f\u007f]/.test(subject)
+    /[\u0000-\u001f\u007f]/.test(subject) ||
+    typeof issuer !== "string" ||
+    issuer.length > 500 ||
+    !issuer.startsWith("https://") ||
+    /[\u0000-\u0020]/.test(issuer)
   ) {
     return null;
   }
-  return subject;
+  return Object.freeze({ subject, issuer });
 }
 
 function validUuid(value) {
@@ -84,11 +89,11 @@ export function createMongoTenantWorkspaceResolver({ adminUsers, memberships, te
     workspaceId,
     { session } = {},
   ) {
-    const subject = validSubject(principal);
-    if (!subject || !validUuid(workspaceId)) return null;
+    const identity = validIdentity(principal);
+    if (!identity || !validUuid(workspaceId)) return null;
     try {
       const admin = await adminUsers.findOne(
-        { externalSubject: subject, active: true },
+        { externalIssuer: identity.issuer, externalSubject: identity.subject, active: true },
         session ? { session } : undefined,
       );
       if (!isPlainOwnDataRecord(admin) || !validUuid(admin.id)) return null;
