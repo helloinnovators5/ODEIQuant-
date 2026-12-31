@@ -36,7 +36,7 @@ function markdown(src) {
       list = "";
     }
   };
-  const cells = (line) => line.trim().replace(/^\\|/, "").replace(/\\|$/, "").split("|").map((cell) => cell.trim());
+  const cells = (line) => line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((cell) => cell.trim());
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index];
     if (line.startsWith(String.fromCharCode(96).repeat(3))) {
@@ -58,7 +58,7 @@ function markdown(src) {
     if (
       line.includes("|") &&
       separator.includes("-") &&
-      /^\\s*\\|?[\\s:|-]+\\|[\\s:|-]*\\|?\\s*$/.test(separator)
+      /^\s*\|?[\s:|-]+\|[\s:|-]*\|?\s*$/.test(separator)
     ) {
       close();
       const headers = cells(line);
@@ -179,7 +179,7 @@ if (
   throw new Error("Documentation source tree and library manifest must have exact one-to-one coverage.");
 }
 for (const entry of manifest.documents) {
-  const expectedHtml = entry.path.replace(/\\.(md|ya?ml)$/i, ".html");
+  const expectedHtml = entry.path.replace(/\.(md|ya?ml)$/i, ".html");
   if (entry.htmlPath !== expectedHtml) {
     throw new Error("Unexpected HTML destination for " + entry.path + ".");
   }
