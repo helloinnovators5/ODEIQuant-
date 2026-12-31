@@ -5,7 +5,7 @@ import { createServerRuntime } from "../../runtime.mjs";
 import { dispatchNodeHttpRequest } from "../../nitro/node-http-bridge.mjs";
 
 const { Pool } = pg;
-let runtimePromise;
+let runtimePromise: Promise<ReturnType<typeof createServerRuntime>> | undefined;
 
 function getRuntime() {
   if (!runtimePromise) {
