@@ -1,3 +1,65 @@
+# MAC provider-neutral infrastructure control plane and trading readiness — 30 December 2026
+
+## MAC is the mandatory ecosystem control plane
+
+The product requirement is broader than Vercel environment-variable synchronization. MAC is the single administrative control plane for all supported hosting providers, environment configuration, domains/infrastructure resources and deployment lifecycles across ODEI Quant. Vercel is the first adapter, not the architecture boundary.
+
+### Required capability groups
+
+1. **Environment and secret inventory:** central variable catalogue by project, provider, environment and deployment target; encrypted secret references (never plaintext in browser state, logs, repository or audit payloads); versioned changes; validation; rotation; least-privilege RBAC; approval policy for sensitive production changes; immutable audit metadata; rollback to prior versions.
+2. **Provider-neutral hosting adapters:** provider registry and capability discovery; account/project/site binding; domain and DNS management; certificates; hosting plans/resources; runtime configuration; usage/health/limits; provider webhooks and drift detection. Initial adapters: Vercel, Namecheap, Bluehost and Hostinger. Add further providers only through the same explicit adapter contract and supported API/credential model. Do not scrape provider dashboards or claim unsupported operations.
+3. **Deployment orchestration:** build/test/package, preview/staging/production deployment, promotion, rollback, release health gates, deployment history, logs/status links, smoke tests, traffic/alias/domain binding, and post-deploy reconciliation. Support static/Vite, serverless, Node/Nitro, container and provider-specific deployment targets through capability-based executors.
+4. **Durable autonomous operations:** persisted jobs, leases, idempotency keys, bounded retries/backoff, cancellation, dead-letter/recovery queues, provider rate-limit handling, periodic reconciliation, drift detection, alerts, operator-visible explanations and audit trails. Workers must be independently deployable and must not depend on a browser session remaining open.
+5. **MAC/MAD separation:** MAC executes authorized configuration and infrastructure changes; MAD reports inventory, connectivity, drift, job/deployment health, module acceptance evidence and outstanding provider blockers. All actions are workspace/tenant-scoped and enforced server-side.
+
+### Security and operational invariants
+
+- Store provider credentials in an approved KMS/secret-provider abstraction. Persist only secret references and non-sensitive metadata in MongoDB.
+- Never return secret values to the frontend after write; redact credentials from logs, errors, diffs, telemetry and audit records.
+- Separate development, preview/staging and production credentials and resources. Production changes require policy-based authorization, MFA/strong identity, scoped approvals and auditable execution.
+- Use provider-specific least-privilege credentials, account ownership verification, scoped tokens and rotation/expiry monitoring.
+- Apply idempotent change plans with preflight validation, explicit diff/impact preview, concurrency control, post-change readback and compensating rollback where supported.
+- No universal operation is assumed: expose per-provider capability matrices and mark unsupported actions clearly.
+- MAC must not silently create billable resources, change paid plans, register/transfer domains, or alter production DNS/deployments without the applicable owner policy and financial authorization. Autonomous orchestration operates within configured policy, quotas and spend limits.
+- MongoDB is the target native durable store for configuration metadata, job state, provider bindings, deployment history and audit events, subject to completed operational acceptance. The current Atlas project exists, but cluster provisioning is blocked until Atlas billing is configured. Do not put credentials in chat.
+
+### Existing evidence and gaps
+
+- Current repository evidence has a durable MAC request store and Vercel client/worker foundations; Vercel sync remains Development/Preview-only with project binding and production supervision outstanding.
+- The previous Vercel project inventory showed zero environment variables. No production MongoDB/OIDC/KMS configuration is connected.
+- There is no verified provider adapter for Namecheap, Bluehost or Hostinger, nor an accepted provider-neutral deployment executor catalogue.
+- Therefore MAC's full multi-provider infrastructure and deployment control plane is **not implemented/operational yet**. This section records the complete requirement and acceptance plan; it does not promote module status.
+
+### Acceptance gates
+
+A provider adapter is accepted only after contract tests, permission-boundary tests, credential redaction tests, rate-limit/retry tests, provider sandbox or non-production integration tests, read-after-write reconciliation and documented unsupported capabilities pass. The MAC control plane is accepted only when a workspace administrator can inventory, plan, authorize, execute, observe, reconcile and safely roll back supported operations across at least two distinct provider families, with no secrets exposed to clients. Production acceptance additionally requires deployment smoke tests and a tested recovery path.
+
+## Autonomous trading and real-money execution — evidence-based work programme
+
+### User-defined target
+
+Autonomous execution must independently research markets, generate and evaluate signals, enforce risk, place/manage orders, monitor positions, reconcile orders/fills/balances/positions and recover from failures without constant manual intervention.
+
+“Profitable” means repeatable positive risk-adjusted net returns after fees, spreads, slippage, funding and losses on unseen data and realistic forward/live evidence, consistent across market conditions. A backtest, passing unit tests or synthetic paper execution is not profitability evidence.
+
+### Mandatory execution/research lanes
+
+1. **Authoritative account inventory:** provider-sourced balances, open orders, positions, instrument metadata and buying power with freshness/version markers; reconcile before accepting any new risk.
+2. **Complete order lifecycle:** account-wide atomic reservations for buy, sell, close and reduce; partial fills, cancel/replace, rejected/expired orders, duplicate callbacks, idempotency, restart recovery and exactly-once accounting effects.
+3. **Server-side risk enforcement:** 15% maximum drawdown, 3% daily loss, no more than three simultaneous positions, attached protective stop, exposure/concentration/leverage limits, stale-data blocks, market-regime policy and emergency stop enforced on every order/fill/position transition.
+4. **Certified broker adapter:** written account/API eligibility, exact contracting entity, provider documentation, sandbox credentials, account-scope verification, idempotent submission, order readback, cancellation and provider statement reconciliation. MT4/MT5 automation permission is not evidence of FIX/REST API entitlement.
+5. **Research/data provenance:** licensed point-in-time market data, immutable/frozen datasets, corporate actions/calendars, signal lineage, multi-agent analyst/bull/bear/skeptic/risk debate with citations and disagreement, model/indicator parity and drift monitoring.
+6. **Independent validation:** at least five years of walk-forward evaluation, unseen assets/periods, transaction costs, buy-and-hold comparison, multiple market regimes, at least 30 days of realistic forward paper evidence, independently verifiable signed evidence and repeatability.
+7. **Ledger and reconciliation:** broker statements, fills, fees, funding, balances and positions reconciled to immutable ledger entries; durable exception queue, restart-safe replay, operator escalation and audit trail.
+8. **Operational autonomy:** supervised research schedules, health monitoring, bounded automated remediation, kill-switch drills, incident alerts and 2am review workflow with at most three proposed/apply-or-skip fixes. No autonomous change may weaken risk policy or authorization.
+
+### Current boundary
+
+The latest code checkpoint contains buy-entry reservations and sandbox-only broker certification scaffolding. Sell/close/reduce remains blocked pending authoritative inventory. Paper execution remains synthetic. There is no provider-certified live adapter, no verified funded account, no production broker reconciliation, no evidence of repeatable positive net risk-adjusted returns, and live execution remains hard-disabled. The qualification verifier and evidence requirements are foundations; they are not a passed profitability result.
+
+**Do not enable real-money order submission** until legal/account eligibility, provider certification, authoritative inventory, all-path risk controls, attached stops, reconciliation/recovery, kill-switch drills, independent profitability evidence, independent approvals/MFA, scoped live credentials and production release acceptance are all evidenced. No fail-open bypass is permitted.
+
+
 # Latest parallel engineering and full-documentation scan — 1 January 2027
 
 - **Notice Board fix PR #755 merged** as `e1ef7108a0d41a13dae1f41c0c90cb68976ab8db`. It corrects a literal escaped-digit regular expression in MongoDB viewer-role array validation; valid dense role arrays with two-digit indexes were incorrectly rejected. A 12-role regression test exercises the `role-10` match.
