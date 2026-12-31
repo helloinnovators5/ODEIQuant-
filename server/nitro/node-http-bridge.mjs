@@ -54,7 +54,7 @@ async function readBoundedRequestBody(request) {
   return Buffer.concat(chunks, total);
 }
 
-export async function dispatchNodeHttpRequest(handler, request) {
+export async function dispatchNodeHttpRequest(handler, request, transport = {}) {
   if (typeof handler !== "function" || !(request instanceof Request)) {
     throw new TypeError("A Node HTTP handler and Fetch Request are required.");
   }
@@ -89,8 +89,8 @@ export async function dispatchNodeHttpRequest(handler, request) {
     complete: true,
     aborted: false,
     socket: {
-      encrypted: url.protocol === "https:",
-      remoteAddress: undefined,
+      encrypted: transport.encrypted ?? url.protocol === "https:",
+      remoteAddress: typeof transport.remoteAddress === "string" ? transport.remoteAddress : undefined,
     },
   });
 
