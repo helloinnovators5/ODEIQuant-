@@ -125,3 +125,35 @@ This remains a deterministic simulation-only basis detector. It does not provide
 
 PR #608 merged the cross-portfolio parallel engineering programme. OQ-11–OQ-16 remain partially operational: durable simulation-order persistence and concurrency coverage exist, but atomic portfolio/ledger projection, concrete broker adapters, provider reconciliation, live certification and end-to-end execution acceptance remain outstanding. PR #601 is merged; its replica-set case remains conditional on `MONGODB_REPLICA_SET_TEST_URI`. The current OQ-12 input hardening in PR #604 is merged and simulation-only. No production broker or exchange connectivity is claimed.
 
+
+
+## Engineering checkpoint — 31 December 2026
+
+### Platform and MongoDB control-plane progress
+
+- A Vite + Nitro integration branch now adds Nitro 3 to the Vite plugin chain, sets `serverDir: ./server`, exposes the existing hardened Node HTTP application through a `/v1/*` Nitro route, and removes the incorrect Vercel rewrite that sent API requests into the SPA. The adapter bridge and unit tests are committed in draft PR #761. This is not yet a verified production fix: exact-head Vite CI, browser tests and the Vercel preview's JSON health/readiness responses must pass before merge or promotion.
+- MongoDB-native opaque browser session, CSRF digest, revocation, transaction-bound audit and session-bound workspace-selection adapters have been added to the same branch and composed into the MongoDB runtime. Production session/RBAC/audit resolution now selects MongoDB when `MONGODB_URI` is configured; PostgreSQL control-plane fallback is limited to non-production environments without MongoDB. Remaining domain repositories and OIDC login transaction wiring still have PostgreSQL dependencies, so the complete native-database migration is not finished.
+- New session and workspace-selection tests are present. Their latest exact-head full CI result is pending; do not mark the adapters production-accepted until all tests, migration and deployment checks pass.
+
+### Broker access research and implementation boundary
+
+- VT Connect publicly advertises institutional FIX API connectivity and onboarding for hedge funds, family offices, asset managers, brokers and proprietary trading firms. This is an institutional connectivity offer, not evidence that a standard VT Markets EU retail account has a self-service FIX/REST API. Official overview: https://connect.vtmarkets.com/ .
+- VT Markets' EU FAQ describes MT4/MT5 platform access and Expert Advisor automation: https://www.vtmarkets.com/en-eu/faq/a-complete-faq-on-vt-markets-metatrader-4-and-metatrader-5/ .
+- VT Markets' execution FAQ states that market execution fills at the available market price and the fill may differ from the displayed price; slippage must therefore be measured and included in the net performance model: https://get.vtmarkets.help/hc/en-us/articles/58454432716185-How-are-my-trading-orders-executed .
+- No institutional FIX onboarding confirmation, FIX specification, sandbox endpoint, account permission, credentials, or live provider certification is present in the repository evidence. The OQ-16 provider remains unverified. Do not fabricate an endpoint, connect to a retail portal using browser automation, or enable order submission.
+
+### Live execution and profitability status
+
+- The only integrated workflow remains `executePaperWorkflow`; it always creates synthetic orders and explicitly does not call broker order methods.
+- MongoDB account reservations still support buy-entry reservations only. Sell, close and reduce remain blocked because the current account snapshot does not contain authoritative per-instrument position inventory and reserved quantities.
+- No independently verified 5+ year point-in-time dataset package, three-fold walk-forward reproduction, 30 consecutive reconciled paper sessions, or 30+ day unseen forward-test evidence has been submitted.
+- No approved broker sandbox certification or live execution credentials have been verified. Live execution remains disabled and no profitability claim is made.
+
+### Next engineering gates
+
+1. Verify Nitro's generated Vercel function routes and JSON responses for `/v1/health` and `/v1/ready`; add authenticated API smoke tests.
+2. Complete MongoDB OIDC login transaction/state persistence, session invalidation on membership changes, invitation token/email delivery/acceptance, and tenant-scoped API authorization; migrate the remaining authoritative control-plane repositories and reconcile/retire PostgreSQL only after verified cutover.
+3. Add transaction-safe per-instrument position inventory and exit reservations before allowing sell/close/reduce in paper mode.
+4. Add fill aggregation, provider event idempotency, position/cash/ledger projection, reconciliation queues and crash/restart/failover tests.
+5. Obtain VT Connect institutional API eligibility, written FIX protocol/sandbox documentation, test credentials and account-specific permissions; only then implement and certify a sandbox adapter.
+6. Produce signed, immutable, independently reproducible research and forward-test evidence. Keep live execution disabled until every legal, provider, risk, security, operations and independent authorization gate is satisfied.
