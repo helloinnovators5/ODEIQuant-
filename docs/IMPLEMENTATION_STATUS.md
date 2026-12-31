@@ -1,3 +1,12 @@
+# MAC and Vercel environment inventory — 30 December 2026
+
+- Connected Vercel account inventory found the team `helloinnovators5-9220` on Hobby and project `odeiquant` (`prj_BNckiWneU0xJSJrZTUVwiel6JhO2`).
+- Environment metadata inventory was queried with decryption disabled. It returned **zero project environment variables** and `hiddenProductionEnvCount: 0`.
+- No environment variable or secret was created, read in decrypted form, or changed. This preserves the owner requirement that configuration and secrets must be managed through MAC rather than bypassing MAC with direct provider edits.
+- The current Vercel sync implementation is not yet a complete MAC control plane: its worker and request store are PostgreSQL-backed, the code only targets Vercel, and the worker's permitted targets are currently Development/Preview (not Production). No verified Namecheap, Bluehost or Hostinger hosting/deployment adapter exists.
+- Next acceptance sequence: (1) establish MAC's MongoDB-backed durable request/configuration/audit model and approved KMS/secret-provider abstraction; (2) bind the Vercel team/project and provider credential through MAC with least privilege; (3) implement a provider capability registry and deployment executor interface; (4) add and test Namecheap, Bluehost and Hostinger adapters where supported APIs and credentials exist; (5) add policy-controlled production env sync/deployment promotion with two-person approval, secret redaction, preflight diff, readback, rollback and health checks; (6) prove end-to-end MAC-driven lifecycle in preview and production. Until then, report this as partially implemented, not operational.
+
+
 # MongoDB Atlas live project inspection — 30 December 2026
 
 - Owner supplied the Atlas project URL and explicitly instructed that the existing `0.0.0.0/0` network access entry must be left unchanged.
