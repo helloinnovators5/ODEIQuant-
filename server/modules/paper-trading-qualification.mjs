@@ -120,12 +120,18 @@ export function createPaperTradingQualificationEvaluator({ publicKeyPem, keyId }
         typeof evidencePackage.payloadHash !== "string" ||
         !/^[0-9a-f]{64}$/.test(evidencePackage.payloadHash) ||
         typeof evidencePackage.signature !== "string"
-      ) return false;
-      const payload = Buffer.from(serializePaperTradingEvidencePayload({ walkForward, paperSessions }), "utf8");
+      ) {
+        return false;
+      }
+      const payload = Buffer.from(
+        serializePaperTradingEvidencePayload({ walkForward, paperSessions }),
+        "utf8",
+      );
       const payloadHash = createHash("sha256").update(payload).digest("hex");
       if (payloadHash !== evidencePackage.payloadHash) return false;
       const signature = Buffer.from(evidencePackage.signature, "base64url");
-      if (signature.byteLength !== 64 || signature.toString("base64url") !== evidencePackage.signature) return false;
+      if (signature.byteLength !== 64 || signature.toString("base64url") !== evidencePackage.signature)
+        return false;
       return verifySignature(null, payload, publicKey, signature);
     } catch {
       return false;
@@ -162,9 +168,17 @@ export function evaluatePaperTradingQualification(input = {}, options = {}) {
     reasons.push("failed_buy_and_hold_net_return_comparison");
   if (outOfSampleSharpe <= benchmarkSharpe) reasons.push("failed_risk_adjusted_benchmark_comparison");
   if (maxDrawdown < 0 || maxDrawdown > 0.15) reasons.push("walk_forward_drawdown_limit");
-  const configuredDailyLossLimit = finite(walkForward.maxDailyLossFraction, "walkForward.maxDailyLossFraction");
-  if (configuredDailyLossLimit < 0 || configuredDailyLossLimit > 0.03) reasons.push("walk_forward_daily_loss_limit");
-  if (!Number.isSafeInteger(walkForward.maxConcurrentPositions) || walkForward.maxConcurrentPositions < 1 || walkForward.maxConcurrentPositions > 3) {
+  const configuredDailyLossLimit = finite(
+    walkForward.maxDailyLossFraction,
+    "walkForward.maxDailyLossFraction",
+  );
+  if (configuredDailyLossLimit < 0 || configuredDailyLossLimit > 0.03)
+    reasons.push("walk_forward_daily_loss_limit");
+  if (
+    !Number.isSafeInteger(walkForward.maxConcurrentPositions) ||
+    walkForward.maxConcurrentPositions < 1 ||
+    walkForward.maxConcurrentPositions > 3
+  ) {
     reasons.push("walk_forward_position_limit");
   }
   if (walkForward.attachedStopsRequired !== true) reasons.push("walk_forward_attached_stops_missing");
@@ -288,7 +302,11 @@ export function evaluatePaperTradingQualification(input = {}, options = {}) {
     previousDate = date;
     const dailyLossFraction = finite(session.dailyLossFraction, `paperSessions[${index}].dailyLossFraction`);
     if (dailyLossFraction < 0 || dailyLossFraction > 0.03) reasons.push("paper_session_daily_loss_limit");
-    if (!Number.isSafeInteger(session.maxConcurrentPositions) || session.maxConcurrentPositions < 0 || session.maxConcurrentPositions > 3) {
+    if (
+      !Number.isSafeInteger(session.maxConcurrentPositions) ||
+      session.maxConcurrentPositions < 0 ||
+      session.maxConcurrentPositions > 3
+    ) {
       reasons.push("paper_session_position_limit");
     }
     for (const field of [
@@ -339,18 +357,23 @@ export function evaluatePaperTradingQualification(input = {}, options = {}) {
   let evidenceVerified = false;
   if (metricsQualified && typeof options.verifyEvidencePackage === "function") {
     try {
-      evidenceVerified = options.verifyEvidencePackage({
-        walkForward,
-        paperSessions,
-        evidencePackage: input.evidencePackage,
-      }) === true;
+      evidenceVerified =
+        options.verifyEvidencePackage({
+          walkForward,
+          paperSessions,
+          evidencePackage: input.evidencePackage,
+        }) === true;
     } catch {
       evidenceVerified = false;
     }
   }
   const paperQualified = metricsQualified && evidenceVerified;
   if (metricsQualified && !evidenceVerified) {
-    reasons.push(options.verifyEvidencePackage ? "independent_evidence_verification_failed" : "independent_evidence_verification_unavailable");
+    reasons.push(
+      options.verifyEvidencePackage
+        ? "independent_evidence_verification_failed"
+        : "independent_evidence_verification_unavailable",
+    );
   }
   let liveReviewEligible = false;
   if (liveRequest !== undefined && liveRequest !== null) {
@@ -365,8 +388,11 @@ export function evaluatePaperTradingQualification(input = {}, options = {}) {
     if (
       !approverIds ||
       new Set(approverIds).size < 2 ||
-      approverIds.some((id) => typeof id !== "string" || id.trim() === "" || id.length > 128 || id === liveRequest.actorId)
-    ) reasons.push("independent_live_approvers_missing");
+      approverIds.some(
+        (id) => typeof id !== "string" || id.trim() === "" || id.length > 128 || id === liveRequest.actorId,
+      )
+    )
+      reasons.push("independent_live_approvers_missing");
     if (!Array.isArray(liveRequest.approvalIds)) {
       reasons.push("independent_live_approvals_missing");
     } else {
@@ -386,14 +412,21 @@ export function evaluatePaperTradingQualification(input = {}, options = {}) {
       : null;
     if (
       !liveCredentialScopes ||
-      liveCredentialScopes.some((scope) => typeof scope !== "string" || scope.trim() === "" || scope.length > 128) ||
+      liveCredentialScopes.some(
+        (scope) => typeof scope !== "string" || scope.trim() === "" || scope.length > 128,
+      ) ||
       !liveCredentialScopes.includes("live:execute") ||
       liveCredentialScopes.includes("withdraw:funds")
     ) {
       reasons.push("scoped_live_execution_credential_missing");
     }
-    if (typeof liveRequest.brokerSandboxCertificationId !== "string" || liveRequest.brokerSandboxCertificationId.trim() === "") reasons.push("broker_sandbox_certification_missing");
-    if (typeof liveRequest.providerAccountId !== "string" || liveRequest.providerAccountId.trim() === "") reasons.push("live_provider_account_missing");
+    if (
+      typeof liveRequest.brokerSandboxCertificationId !== "string" ||
+      liveRequest.brokerSandboxCertificationId.trim() === ""
+    )
+      reasons.push("broker_sandbox_certification_missing");
+    if (typeof liveRequest.providerAccountId !== "string" || liveRequest.providerAccountId.trim() === "")
+      reasons.push("live_provider_account_missing");
     for (const field of [
       "accountOwnershipVerified",
       "authoritativeInventoryVerified",
