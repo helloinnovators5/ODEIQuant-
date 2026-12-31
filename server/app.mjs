@@ -622,6 +622,7 @@ export function createAdminServer({
         if (
           ADMIN_PATHS.has(pathname) ||
           AUTH_PATHS.has(pathname) ||
+          WORKSPACE_INVITATION_MUTATION_PATH.test(pathname) ||
           CHANGE_REQUEST_MUTATION_PATH.test(pathname) ||
           WOOCOMMERCE_STORE_MUTATION_PATH.test(pathname)
         ) {
@@ -673,6 +674,7 @@ export function createAdminServer({
 
       if (
         !allowedPreflightPaths.has(pathname) &&
+        !WORKSPACE_INVITATION_MUTATION_PATH.test(pathname) &&
         !pathname.startsWith(`${JOINED_MODULES_PATH}/`) &&
         !pathname.startsWith(`${WORKBENCH_PATH}/`) &&
         !pathname.startsWith(`${WOOCOMMERCE_STORES_PATH}/`)
@@ -687,9 +689,13 @@ export function createAdminServer({
         return;
       }
       const allowedMethods =
-        pathname === WOOCOMMERCE_STORES_PATH || pathname === OIDC_START_PATH
+        pathname === WOOCOMMERCE_STORES_PATH ||
+        pathname === OIDC_START_PATH ||
+        pathname === WORKSPACE_INVITATIONS_PATH
           ? ["GET", "POST"]
-          : WOOCOMMERCE_STORE_MUTATION_PATH.test(pathname) ||
+          : WORKSPACE_INVITATION_MUTATION_PATH.test(pathname)
+            ? ["DELETE"]
+            : WOOCOMMERCE_STORE_MUTATION_PATH.test(pathname) ||
               POST_AUTH_PATHS.has(pathname) ||
               POST_ADMIN_PATHS.has(pathname)
             ? ["POST"]
@@ -1033,7 +1039,7 @@ export function createAdminServer({
       return;
     }
 
-    if (AUTH_PATHS.has(pathname)) {
+    if (AUTH_PATHS.has(pathname) || WORKSPACE_INVITATION_MUTATION_PATH.test(pathname)) {
       if (pathname === SESSION_PATH) {
         if (request.method !== "GET") {
           sendJson(
