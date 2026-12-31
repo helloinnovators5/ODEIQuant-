@@ -186,7 +186,7 @@ export function createMongoAdminOidcRuntimeLogin({
     timeoutMs,
   });
 
-  return createAdminOidcLogin({
+  const login = createAdminOidcLogin({
     transactionStore,
     oidcClient,
     sessionBootstrap,
@@ -197,5 +197,24 @@ export function createMongoAdminOidcRuntimeLogin({
     authorizationOrigins: resolvedAuthorizationOrigins,
     callbackPath,
     redirectTo,
+  });
+  let indexesPromise;
+  const ensureIndexes = () => {
+    if (!indexesPromise) indexesPromise = transactionStore.ensureIndexes();
+    return indexesPromise;
+  };
+  return Object.freeze({
+    authorizationOrigins: login.authorizationOrigins,
+    redirectUri: login.redirectUri,
+    beginLogin: async (input) => {
+      await ensureIndexes();
+      return login.beginLogin(input);
+    },
+    callback: Object.freeze({
+      handle: async (request) => {
+        await ensureIndexes();
+        return login.callback.handle(request);
+      },
+    }),
   });
 }
