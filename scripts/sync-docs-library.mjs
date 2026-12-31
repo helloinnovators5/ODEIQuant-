@@ -36,7 +36,9 @@ function markdown(src) {
       list = "";
     }
   };
-  for (const line of lines) {
+  const cells = (line) => line.trim().replace(/^\\|/, "").replace(/\\|$/, "").split("|").map((cell) => cell.trim());
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index];
     if (line.startsWith(String.fromCharCode(96).repeat(3))) {
       if (inCode) {
         out.push("<pre><code>" + esc(code.join("\n")) + "</code></pre>");
@@ -50,6 +52,34 @@ function markdown(src) {
     }
     if (inCode) {
       code.push(line);
+      continue;
+    }
+    const separator = lines[index + 1] ?? "";
+    if (
+      line.includes("|") &&
+      separator.includes("-") &&
+      /^\\s*\\|?[\\s:|-]+\\|[\\s:|-]*\\|?\\s*$/.test(separator)
+    ) {
+      close();
+      const headers = cells(line);
+      const rows = [];
+      index += 2;
+      while (index < lines.length && lines[index].trim() && lines[index].includes("|")) {
+        rows.push(cells(lines[index]));
+        index += 1;
+      }
+      index -= 1;
+      const renderRow = (values, tag) =>
+        "<tr>" +
+        headers.map((_, column) => "<" + tag + ">" + inline(values[column] ?? "") + "</" + tag + ">").join("") +
+        "</tr>";
+      out.push(
+        "<table><thead>" +
+          renderRow(headers, "th") +
+          "</thead><tbody>" +
+          rows.map((row) => renderRow(row, "td")).join("") +
+          "</tbody></table>",
+      );
       continue;
     }
     let m;
@@ -117,7 +147,7 @@ for (const file of sources) {
   const page =
     '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' +
     esc(title) +
-    ' · ODEI Quant</title><style>body{margin:0;background:#f4f7fb;color:#1b2638;font:16px/1.7 system-ui,sans-serif}.bar{position:sticky;top:0;background:#101b31;color:#fff;padding:12px 5%;display:flex;justify-content:space-between}.bar a{color:#c9dcff}.bar button{border:1px solid #536987;border-radius:9px;padding:8px 12px;background:#1c3152;color:#fff}.page{max-width:940px;margin:34px auto;padding:42px 54px;background:#fff;border:1px solid #e0e6ef;border-radius:16px}h1,h2,h3{line-height:1.25;color:#152746}h1{border-bottom:2px solid #dce5f1;padding-bottom:15px}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f1f4f8;border:1px solid #dce3ed;border-radius:8px;padding:16px;font:13px/1.55 ui-monospace,monospace}code{background:#edf1f7;padding:2px 4px}blockquote{border-left:4px solid #7192d5;padding:8px 18px;background:#f5f8fc}.meta,.end{color:#687991;font-size:12px}@media(max-width:650px){.page{margin:12px;padding:24px 18px}.bar{padding:10px 14px}}@media print{body{background:#fff}.bar{display:none}.page{max-width:none;margin:0;padding:0;border:0;border-radius:0}@page{margin:18mm}}</style></head><body><header class="bar"><a href="' +
+    ' · ODEI Quant</title><style>body{margin:0;background:#f4f7fb;color:#1b2638;font:16px/1.7 system-ui,sans-serif}.bar{position:sticky;top:0;background:#101b31;color:#fff;padding:12px 5%;display:flex;justify-content:space-between}.bar a{color:#c9dcff}.bar button{border:1px solid #536987;border-radius:9px;padding:8px 12px;background:#1c3152;color:#fff}.page{max-width:940px;margin:34px auto;padding:42px 54px;background:#fff;border:1px solid #e0e6ef;border-radius:16px}h1,h2,h3{line-height:1.25;color:#152746}h1{border-bottom:2px solid #dce5f1;padding-bottom:15px}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f1f4f8;border:1px solid #dce3ed;border-radius:8px;padding:16px;font:13px/1.55 ui-monospace,monospace}code{background:#edf1f7;padding:2px 4px}blockquote{border-left:4px solid #7192d5;padding:8px 18px;background:#f5f8fc}table{border-collapse:collapse;width:100%;display:block;overflow-x:auto}th,td{border:1px solid #d5deea;padding:7px 10px;text-align:left;vertical-align:top}th{background:#edf2f8}tr:nth-child(even){background:#f8fafc}.meta,.end{color:#687991;font-size:12px}@media(max-width:650px){.page{margin:12px;padding:24px 18px}.bar{padding:10px 14px}}@media print{body{background:#fff}.bar{display:none}.page{max-width:none;margin:0;padding:0;border:0;border-radius:0}@page{margin:18mm}}</style></head><body><header class="bar"><a href="' +
     back +
     '">← ODEI Quant Documentation Library</a><button onclick="window.print()">🖨 Print</button></header><main class="page"><h1>' +
     esc(title) +
@@ -132,4 +162,31 @@ for (const file of sources) {
 for (const name of ["index.html", "library-manifest.json"])
   if (!(await stat(resolve(destination, name)).catch(() => null))?.isFile())
     throw new Error("Missing dist/docs/" + name);
-console.log("Generated " + sources.length + " standalone HTML document pages.");
+const manifest = JSON.parse(await readFile(resolve(destination, "library-manifest.json"), "utf8"));
+if (!Array.isArray(manifest.documents) || manifest.documentCount !== manifest.documents.length) {
+  throw new Error("Documentation manifest count does not match its document entries.");
+}
+const sourcePaths = new Set(sources.map((file) => relative(source, file).split(sep).join("/")));
+const manifestPaths = new Set(manifest.documents.map((entry) => entry.path));
+const htmlPaths = new Set(manifest.documents.map((entry) => entry.htmlPath));
+if (
+  manifestPaths.size !== manifest.documents.length ||
+  htmlPaths.size !== manifest.documents.length ||
+  sourcePaths.size !== manifestPaths.size ||
+  [...sourcePaths].some((path) => !manifestPaths.has(path)) ||
+  [...manifestPaths].some((path) => !sourcePaths.has(path))
+) {
+  throw new Error("Documentation source tree and library manifest must have exact one-to-one coverage.");
+}
+for (const entry of manifest.documents) {
+  const expectedHtml = entry.path.replace(/\\.(md|ya?ml)$/i, ".html");
+  if (entry.htmlPath !== expectedHtml) {
+    throw new Error("Unexpected HTML destination for " + entry.path + ".");
+  }
+  const output = resolve(destination, entry.htmlPath);
+  const outputRelative = relative(destination, output);
+  if (outputRelative.startsWith("..") || !(await stat(output).catch(() => null))?.isFile()) {
+    throw new Error("Missing or unsafe generated HTML page for " + entry.path + ".");
+  }
+}
+console.log("Generated and verified " + manifest.documents.length + " standalone HTML document pages.");
