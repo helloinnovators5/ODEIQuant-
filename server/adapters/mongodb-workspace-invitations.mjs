@@ -313,8 +313,16 @@ export function createMongoWorkspaceInvitationStore({
       }
     },
 
-    async accept({ token, verifiedIdentity } = {}) {
-      validateToken(token);
+    async accept({ token, tokenHash, verifiedIdentity } = {}) {
+      let invitationTokenHash;
+      if (token !== undefined) {
+        validateToken(token);
+        invitationTokenHash = invitationTokenHash;
+      } else if (typeof tokenHash === "string" && /^[0-9a-f]{64}$/i.test(tokenHash)) {
+        invitationTokenHash = tokenHash.toLowerCase();
+      } else {
+        throw new TypeError("Invitation token digest is invalid.");
+      }
       if (
         !verifiedIdentity ||
         verifiedIdentity.emailVerified !== true ||
@@ -336,7 +344,7 @@ export function createMongoWorkspaceInvitationStore({
         await transaction.withTransaction(async () => {
           const invitation = await invitations.findOne(
             {
-              tokenHash: digest(token),
+              tokenHash: invitationTokenHash,
               issuer,
               normalizedEmail,
               status: "pending",
@@ -438,7 +446,7 @@ export function createMongoWorkspaceInvitationStore({
           const consumed = await invitations.updateOne(
             {
               id: invitation.id,
-              tokenHash: digest(token),
+              tokenHash: invitationTokenHash,
               status: "pending",
               expiresAt: { $gt: new Date(nowMs) },
             },
