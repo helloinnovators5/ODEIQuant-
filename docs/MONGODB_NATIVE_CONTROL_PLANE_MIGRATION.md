@@ -138,3 +138,16 @@ Do not infer production readiness from merged membership primitives, branch-only
 3. Select/configure the approved OIDC issuer, client ID, exact callback URI, MFA ACR/AMR policy and trusted origin. Implement the authorization-code/PKCE adapter using the approved secret/KMS provider; never put client secrets in VITE variables.
 4. Inject the OIDC adapter and secret provider into the Nitro runtime through a typed, tested server-side composition.
 5. Re-run production health/readiness and full browser sign-in → session → workspace → authorized request tests. Keep `/v1/ready` at 503 until all gates pass.
+
+
+## Production readiness guard — 30 December 2026
+
+PR #773 merged as `f2a78a4cef008816b583eba71131cc4a43ac413f`. In production, the readiness endpoint now requires all of the following:
+1. Transitional PostgreSQL services are initialized.
+2. Browser OIDC/session composition is present.
+3. The native MongoDB runtime is configured and initialized.
+4. The MongoDB runtime successfully answers its ping.
+
+This prevents a PostgreSQL-only deployment from being reported ready while ODEI Quant's native MongoDB dependency is absent or unreachable. Regression tests cover the missing-MongoDB 503 case and the fully composed dependency case. Exact-head Vite CI, Browser E2E, PostgreSQL migration tests and CodeQL passed before merge; post-merge checks were pending at the checkpoint. Vercel deployment was rate-limited, so the guard is merged in source but not verified as deployed.
+
+This does **not** complete the MongoDB-native control-plane migration. PostgreSQL still backs portions of sessions, workspace selection, authorization and tenant resolution. No ODEI application database or dedicated least-privilege runtime principal was evidenced in the last Atlas inspection. Do not reuse the visible `atlasAdmin` account. Preserve the owner-requested `0.0.0.0/0` access-list entry unchanged; record its broad exposure as an explicit risk. Continue the adapter migration, data migration, replica-set operations, restore/failover and production runtime acceptance without weakening readiness.
