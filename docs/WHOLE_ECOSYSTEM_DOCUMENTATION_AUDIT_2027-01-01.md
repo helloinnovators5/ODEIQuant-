@@ -18,6 +18,7 @@ The documentation library's 84 standalone HTML editions are generated into `dist
 - **Documentation count:** `docs/README.md` now records 84 source documents, not 83, and explains that standalone HTML pages are generated at build time.
 - **V2 control-plane traceability:** the old labels “not implemented” and “UI placeholder only” were replaced with bounded, evidence-aligned states for the registry/MAD, identity/session foundations, configuration metadata, MAC/Vercel worker, demo-data provider, test orchestration and production hardening.
 - **Architecture overview:** the 7 December 2026 identity statement was replaced with the current state: session/CSRF, OIDC transaction, code-exchange and workspace-selection foundations exist, while configured provider and deployed browser acceptance remain outstanding.
+- **MongoDB operational documentation:** the production-runtime guide now accurately states that the repository CI workflow provisions an isolated MongoDB 7 replica set for matching adapter/runtime changes; this is not production-cluster failover evidence.
 - **HTML generation:** the build generator now validates manifest count, unique source and HTML paths, exact source/manifest parity, expected HTML destinations and existence of every generated page. Markdown tables are rendered as semantic HTML tables, and internal documentation links resolve to generated HTML pages where available. Unsafe non-web URI schemes are rejected.
 
 ## 3. Current evidence-based ecosystem position
