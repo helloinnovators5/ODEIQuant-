@@ -26,7 +26,10 @@ export default defineHandler(async (event) => {
     if (typeof handler !== "function") {
       throw new Error("The ODEI HTTP request handler is unavailable.");
     }
-    return await dispatchNodeHttpRequest(handler, event.req);
+    return await dispatchNodeHttpRequest(handler, event.req, {
+      remoteAddress: event.node.req.socket.remoteAddress,
+      encrypted: event.node.req.socket.encrypted,
+    });
   } catch {
     return new Response(
       JSON.stringify({
