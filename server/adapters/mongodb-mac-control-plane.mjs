@@ -2,7 +2,6 @@ import { createHash, randomUUID } from "node:crypto";
 
 const PROVIDERS = new Set(["vercel", "namecheap", "bluehost", "hostinger"]);
 const ENVIRONMENTS = new Set(["development", "preview", "staging", "production"]);
-const JOB_STATES = new Set(["queued", "running", "succeeded", "failed", "cancelled"]);
 const NAME = /^[A-Z][A-Z0-9_]{1,127}$/;
 const REF = /^(secret|kms|vault):\/\/[A-Za-z0-9][A-Za-z0-9._:/-]{0,449}$/;
 
@@ -25,6 +24,26 @@ function required(value, label, max = 160) {
     throw new TypeError(`${label} is invalid.`);
   }
   return value;
+}
+
+function assertMetadataOnly(value, depth = 0) {
+  if (depth > 8) throw new RangeError("MAC job metadata nesting is too deep.");
+  if (value === null || ["string", "boolean", "number"].includes(typeof value)) {
+    if (typeof value === "number" && !Number.isFinite(value)) throw new TypeError("MAC job metadata contains a non-finite number.");
+    return;
+  }
+  if (Array.isArray(value)) {
+    if (value.length > 200) throw new RangeError("MAC job metadata array is too large.");
+    for (const item of value) assertMetadataOnly(item, depth + 1);
+    return;
+  }
+  record(value, "MAC job metadata");
+  for (const [key, nested] of Object.entries(value)) {
+    if (/(pass(word)?|secret|token|credential|authorization|private.?key|api.?key|cookie|connection.?string|dsn)/i.test(key)) {
+      throw new TypeError("MAC job payload cannot contain secret material; use an opaque secret reference.");
+    }
+    assertMetadataOnly(nested, depth + 1);
+  }
 }
 
 function resultDocument(result) {
@@ -181,7 +200,7 @@ export function createMongoMacControlPlane({
     }
     const now = new Date(clock());
     const payload = record(input.payload ?? {}, "MAC job payload");
-    const payloadJson = JSON.stringify(payload);
+    assertMetadataOnly(payload);\n    const payloadJson = JSON.stringify(payload);
     if (Buffer.byteLength(payloadJson, "utf8") > 32_768) throw new RangeError("MAC job payload is too large.");
     const job = {
       id: randomUUID(), idempotencyKey, provider, operation, targetReference,
