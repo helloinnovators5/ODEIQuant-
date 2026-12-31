@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "generatedFrom": "GitHub main branch docs/ tree",
-  "documentCount": 85,
+  "documentCount": 87,
   "documents": [
     {
       "path": "docs/admin-api.openapi.yaml",
@@ -184,6 +184,13 @@
       "category": "Marketing",
       "format": "MD",
       "htmlPath": "marketing/YOUTUBE_EPISODE_01_MEET_ODEI_QUANT.html"
+    },
+    {
+      "path": "docs/MONGODB_NATIVE_CONTROL_PLANE_MIGRATION.md",
+      "title": "MONGODB NATIVE CONTROL PLANE MIGRATION",
+      "category": "Implementation",
+      "format": "MD",
+      "htmlPath": "MONGODB_NATIVE_CONTROL_PLANE_MIGRATION.html"
     },
     {
       "path": "docs/MONGODB_PRODUCTION_RUNTIME.md",
@@ -597,6 +604,13 @@
       "category": "Economics & Integrations",
       "format": "MD",
       "htmlPath": "WORDPRESS_PLUGIN_GLOBAL_RESEARCH.html"
+    },
+    {
+      "path": "docs/WORKSPACE_MEMBER_MANAGEMENT.md",
+      "title": "WORKSPACE MEMBER MANAGEMENT",
+      "category": "Implementation",
+      "format": "MD",
+      "htmlPath": "WORKSPACE_MEMBER_MANAGEMENT.html"
     }
   ]
 }

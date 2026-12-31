@@ -130,3 +130,80 @@ The current PRs for OQ-20 settlement batch validation (#747) and Developer Platf
 8. Complete authenticated preview deployment, accessibility/security/performance and repository governance gates when external permissions are available.
 
 **Release boundary:** production live trading remains disabled until provider/entity/jurisdiction, identity, data, persistence, independent risk, order/position/ledger reconciliation, security, operational recovery and release acceptance are all evidenced. No autonomous profitability or production deployment claim is made by this audit.
+
+
+## Follow-up verification — 30 December 2026 (workspace-management branch)
+
+This section records a new source-level review after the workspace-member MongoDB foundation was added. It supplements the earlier whole-tree audit; it does not convert planned work into accepted capability.
+
+### Documentation source/library reconciliation
+
+- The workspace branch adds `docs/MONGODB_NATIVE_CONTROL_PLANE_MIGRATION.md` and `docs/WORKSPACE_MEMBER_MANAGEMENT.md`.
+- The documentation-library manifest now includes that source and its standalone HTML output path; the manifest count and handbook count are updated to **87**.
+- The browser E2E failure on the preceding branch head was traced to the new Markdown source being absent from `docs/library-manifest.json`. This was a build-server startup failure, not a responsive-layout assertion failure.
+- The library generator enforces exact one-to-one source/manifest coverage and verifies every generated HTML page. The new CI run must pass this check before the documentation library is considered reconciled.
+
+### MongoDB-native control-plane decision
+
+- MongoDB remains the native authoritative datastore for identity, tenant/workspace membership, RBAC, sessions, workspace selection, invitations and security audit.
+- Existing MongoDB authorization and tenant/workspace resolver adapters are present, and the workspace branch adds transactional member administration primitives for existing active identities.
+- The current `main` HTTP runtime still constructs PostgreSQL-backed session, workspace-selection, tenant/workspace and authorization services. The MongoDB adapters are not yet the complete runtime authority.
+- The branch's migration design now records session and CSRF token hashing, OIDC identity binding, workspace-selection consistency, transactional invitation acceptance, source/target reconciliation, controlled cutover and rollback. These are acceptance requirements, not completed runtime behavior.
+- Member invitation endpoints, email delivery, verified OIDC acceptance, dashboard Members UI, session invalidation on suspension/revocation and production provider verification remain outstanding.
+
+### Frontend, backend and responsiveness evidence
+
+- The previous Browser E2E run failed before tests because the Vite web server could not start: the documentation source tree and manifest differed. It did not produce evidence of a mobile/desktop rendering regression.
+- The Vite CI run failed at `biome format .` because of one formatting defect in `server/adapters/mongodb-runtime.mjs`; lint passed. The line was reformatted on the workspace branch.
+- The latest rerun is tracked on the branch's current head; until Vite CI, Browser E2E, MongoDB integration, migration tests and CodeQL all complete successfully, this branch is not release-qualified.
+- Existing responsive CSS and browser coverage do not establish end-to-end backend responsiveness. Production API health, latency, request cancellation, reconnect behavior and authenticated browser-to-server integration remain separate acceptance gates.
+
+### Whole-ecosystem status — no scope reduction
+
+The existing OQ register remains **24 active workstreams / 24 In Progress / 0 Verified Built**. The parallel programme remains responsible for OQ-01/OQ-02 identity and sessions; MongoDB migration; MAC/MAD and demo data; Notice Board; OQ-05/OQ-06 market data; OQ-09/OQ-10/OQ-13 research and walk-forward; OQ-11–OQ-18 execution and risk; OQ-19/OQ-20 ledger and settlement; OQ-21–OQ-24 marketplace, developer platform, billing and institutional workflows; Telegram; WooCommerce; WordPress; PQC/Solana; VT Markets; deployment, security, accessibility, performance and documentation.
+
+No production identity, live broker execution, profitable autonomous trading, or whole-module acceptance is inferred from this source review or from isolated passing adapter tests.
+
+
+### Production API routing verification — 30 December 2026
+
+A direct production probe of `https://odeiquant.vercel.app/` returned the Vite SPA HTML successfully (HTTP 200). Direct probes of `/v1/health`, `/v1/ready`, `/api/v1/health` and `/api/v1/ready` also returned the same SPA HTML with `content-type: text/html`, not the expected JSON API responses. The browser health/readiness client therefore cannot treat these responses as a healthy API. No production function runtime logs were returned for the probe window.
+
+The production deployment observed during the probe is READY on main commit `56ffabad8b623a28ba925604dc9e2be3a6835187`. Its build log shows a Vite static build producing the client bundle and 85 HTML documentation pages; it does not show a backend function build step. The repository has `api/[...path].mjs` and a Vercel rewrite to `/api/v1/:path*`, but their presence in source does not prove that the Vite deployment emits or routes a serverless function.
+
+Vercel's current Vite guidance states that Vite does not provide Vercel Functions by itself and recommends adding Nitro when the Vite app needs API routes: [Vite on Vercel](https://vercel.com/docs/frameworks/frontend/vite) and [Vite + Nitro](https://vercel.com/docs/frameworks/full-stack/vite-with-nitro). A preview deployment is being tested with an explicit non-framework build configuration to determine whether the existing standalone API entrypoint can be deployed without changing the Vite application. If that path does not emit a function, the supported Nitro integration or another explicit server deployment architecture must be implemented and verified.
+
+**Status:** production API routing is currently not verified and the observed responses are incorrect for health/readiness. Do not claim backend health, authenticated production integration, or workspace-member access from the SPA's HTTP 200 response.
+
+
+### Preview routing experiment result — 30 December 2026
+
+A preview deployment was created from the workspace branch with a per-deployment manual build configuration, then a second preview was built after temporarily setting the project framework to no-framework while retaining `npm run build`, `npm ci` and `dist` output. Both previews returned the SPA HTML for `/api/v1/health` and `/v1/health`; neither produced a JSON health response. The second preview build logs showed only the Vite client build and documentation generation, with no emitted backend function. The Vercel project framework setting was restored to **Vite** after this unsuccessful experiment; the existing production custom domain remains attached.
+
+This rules out a simple output-directory or manual-build override as a sufficient fix. The next supported implementation path is to integrate the official Nitro Vite plugin and define server-side API routes under the configured `server/` directory, while preserving the existing ODEI Node HTTP runtime and its security contracts. Vercel's guidance explicitly says Nitro adds API routes and that server routes become Vercel Functions; it also warns that Nitro routes belong under the configured server directory, not the repository-root `api/` directory. This is an implementation task, not yet completed. Production API routing remains broken until a preview returns JSON for both health and readiness, authenticated endpoints pass, and the same result is verified after production promotion.
+
+## Current repository reconciliation — 30 December 2026
+
+This dated addendum supersedes earlier document-count statements for the current branch snapshot; historical counts above remain historical evidence.
+
+### Exact manifest reconciliation
+
+- The current main branch manifest declares **85** source documents and contains 85 entries.
+- The workspace-management branch and the MongoDB/Nitro branch each declare **87** source documents and contain 87 entries.
+- Both 87-entry branch manifests were checked for duplicate source paths, duplicate HTML destinations and invalid path/format entries; none were found.
+- The 87-source set includes the MongoDB-native control-plane migration and workspace-member-management specifications. The 87 generated standalone HTML pages are build outputs under `dist/docs`; Markdown/YAML remain canonical source documents.
+- The documentation README and manifest both state 87 for the workspace branch. The current mainline remains at 85 until the branch changes are integrated.
+
+### Public-repository classification and release review
+
+The repository's documentation README states that the repository is public and internal-only runbooks, threat models and access-control material belong in a private store. The docs tree contains operational and architecture records that therefore require explicit owner-led classification. This is a governance and release-review risk, not evidence that credentials or secrets are exposed. Preserve audit evidence and Git history; do not silently delete, rewrite or relocate documents. Review each source and its history for public-release suitability, secret references, personal data, tenant-specific material and security-sensitive operational detail before publishing further content.
+
+### Build and acceptance boundary
+
+A manifest's structural validity is not proof that all generated HTML pages render correctly or that every document is safe for public release. The exact branch must pass the documentation generator, Vite CI, browser E2E, MongoDB integration, migration tests and CodeQL. The current PR #759 head has all five GitHub Actions checks green; PR #761's latest head has no workflow runs and is not certified by older checks.
+
+The responsive-browser evidence currently covers 320–768px, navigation/history and the 24 module deep links. It does not close full accessibility, keyboard/focus, zoom, touch-target, performance or cross-browser acceptance. Production `/v1/health` and `/v1/ready` were observed returning SPA HTML instead of API JSON; production API routing remains a release blocker.
+
+### Programme-wide implementation boundary
+
+The OQ and ecosystem register remains active across identity, MongoDB, MAC/MAD, demo-data controls, Notice Board, market data, research lineage, execution and risk, ledger and settlement, Developer Platform, billing, WooCommerce, WordPress, Telegram, PQC/Solana, VT Markets, frontend/backend integration, deployment, security and governance. Research/specification coverage is not implementation evidence. No live-money trading readiness or profitable autonomous trading claim is made without full end-to-end and forward-performance evidence.
