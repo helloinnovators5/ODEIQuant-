@@ -31,10 +31,29 @@ for (const viewport of viewports) {
         viewport: window.innerWidth,
         document: document.documentElement.scrollWidth,
         body: document.body.scrollWidth,
+        overflowers: [...document.querySelectorAll("body *")]
+          .map((element) => {
+            const rect = element.getBoundingClientRect();
+            const style = getComputedStyle(element);
+            return {
+              tag: element.tagName.toLowerCase(),
+              className: typeof element.className === "string" ? element.className : "",
+              id: element.id,
+              left: Math.round(rect.left * 100) / 100,
+              right: Math.round(rect.right * 100) / 100,
+              width: Math.round(rect.width * 100) / 100,
+              position: style.position,
+              transform: style.transform,
+              overflowX: style.overflowX,
+            };
+          })
+          .filter((element) => element.right > window.innerWidth || element.left < 0)
+          .sort((a, b) => b.right - a.right)
+          .slice(0, 12),
       }));
       expect(
         dimensions.document,
-        `${moduleId} document width ${dimensions.document}px exceeds viewport ${dimensions.viewport}px`,
+        `${moduleId} document width ${dimensions.document}px exceeds viewport ${dimensions.viewport}px; offenders: ${JSON.stringify(dimensions.overflowers)}`,
       ).toBeLessThanOrEqual(dimensions.viewport);
       expect(
         dimensions.body,
