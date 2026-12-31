@@ -1,3 +1,32 @@
+## Follow-up source-to-code consistency pass — current main snapshot
+
+A second complete source retrieval was performed against the current `main` documentation inventory. The recursive Git tree contains 467 entries and is not truncated. The manifest declares 85 documents; all 85 Markdown/YAML sources were retrieved in full, including the original blueprint text edition, the large implementation register, the OpenAPI contract, architecture/ADR set, all OQ implementation notes, research programmes, integration specifications, operations runbooks, marketing materials and public handbook. The manifest paths and generated HTML destinations remain one-to-one by inspection. The build generator recursively discovers every Markdown/YAML source, copies the source library to `dist/docs`, generates each standalone HTML edition, and fails if manifest count, source paths, unique HTML paths, expected destinations or generated page existence diverge. The latest mainline Vite CI, Browser E2E and CodeQL workflows all completed successfully on `64666077ae0b1ed098e0b19de34321de816fc578`; this follow-up branch still requires its own CI.
+
+### Concrete documentation drift corrected on this branch
+
+- `OQ01_CORE_CONTEXT_TRUST_BOUNDARY.md` incorrectly said the production server entrypoint did not provision the MongoDB driver. The current `server/index.mjs` imports the official `MongoClient` and injects it into `createServerRuntime`. The document now reflects that code fact while retaining the real limitations: production MongoDB connection/configuration is not evidenced, the control plane remains PostgreSQL, and tenant-scoped workflows have not all adopted durable event persistence.
+- Four OQ-02 identity notes described code already present in the current repository as implemented on a feature branch. Their status wording now correctly says the foundations are in the main branch; configured ODEI ID/KMS/secret providers, deployed sign-in and acceptance remain incomplete.
+- The six corrected source documents remain listed in the 85-document manifest, so the corrections do not change library coverage.
+
+### Full-source findings reconfirmed
+
+- **Trading/execution:** execution workflow remains simulation-only and explicitly denies provider order submission. Account reservations currently support buy-side entries; sell/close/reduce remains blocked pending authoritative inventory. Paper order/fill and portfolio projection recovery still spans separate transactions. Real broker reconciliation and full account/ledger consistency are not established.
+- **Profitability/research:** walk-forward evaluator and immutable experiment recording are foundations, not proof of independently reproduced results. Licensed feeds, point-in-time revision history, frozen multi-asset datasets, model-provider orchestration, scheduled research and 30+ days of realistic forward paper evidence remain outstanding. No positive net risk-adjusted profitability has been established.
+- **Risk:** deterministic gates and configured limits exist, but persistent authoritative policy enforcement and a production emergency-stop service across every order/fill/broker transition are not accepted.
+- **Identity/MAC:** OIDC/session/CSRF/workspace-selection code exists in main but is not configured against the approved identity provider or deployed. Vercel sync is Development/Preview-only and project binding/supervision remains blocked.
+- **Data/infrastructure:** MongoDB driver injection and multiple adapters exist; canonical datastore migration, configured production connection, backup/restore, multi-node failover, monitoring and owner-workflow adoption remain separate acceptance gates. PostgreSQL remains the current control-plane store.
+- **Ecosystem integrations:** Notice Board notification fan-out, moderation and full runtime cutover remain open; Developer Platform portal/SDK/analytics/metering are incomplete; WooCommerce has signed webhook and read-only REST foundations but no complete synchronization/reconciliation; WordPress remains a research/scaffold/pilot lane; Telegram webhook/inbox foundations do not establish a deployed command router or Mini App.
+- **PQC/Solana:** research and inventory planning only; no ODEI production PQC migration or Solana mainnet quantum-safe capability is claimed.
+- **Commercial/finance:** partner ROI and payout are proposed and legally gated; ledger/settlement worker foundations do not prove external statement/bank/custody reconciliation.
+- **Public documentation governance:** `docs/README.md` states the repository is public and internal-only runbooks, threat models and access-control material belong in a private store, while substantial operational/architecture records remain in this public docs tree. This is a document-classification/release-review risk, not proof that secrets are exposed. Preserve evidence and history; obtain owner-led classification before any relocation or removal.
+- **Acceptance and governance:** the module register remains 24 In Progress / 0 Verified Built. No open PRs were returned by the current listing. Main branch protection remains unverified because the connected integration cannot read the administrative endpoint.
+
+### Programme continuation
+
+Continue all 16 tracked workstreams in parallel. Prioritize (1) authoritative inventory and safe close/reduce lifecycle, (2) provider statement reconciliation and restart-safe exception recovery, (3) licensed point-in-time market-data provenance and frozen research datasets, (4) MongoDB operational acceptance and canonical cutover planning, (5) OIDC/MAC/Vercel project-binding dependencies, and (6) Notice Board, Developer Platform, WooCommerce, WordPress, Telegram and PQC/Solana integration slices. Do not weaken live-trading, identity, security, legal, or financial release gates to manufacture progress.
+
+---
+
 ## Follow-up full-source review — 1 January 2027
 
 A fresh recursive `main` tree returned 467 entries with `truncated=false` and 85 documentation Markdown/YAML source files. The 85-entry manifest and `docs/README.md` both agree on the source count. The complete documentation set was opened and reviewed across the retained V1/V2 blueprint, OQ requirements, architecture decisions, identity/session, MAC/MAD/demo data, MongoDB, market-data/research, execution/risk/ledger, Notice Board, Developer Platform, WooCommerce, WordPress, Telegram, PQC/Solana, VT Markets, frontend/deployment, operations, marketing and public handbook.
