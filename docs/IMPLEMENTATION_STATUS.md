@@ -2004,3 +2004,10 @@ This section supersedes earlier dated deployment and implementation snapshots ab
 - **Responsive acceptance:** existing Browser E2E covers tested 320px–768px Chromium viewports and navigation/deep links. Desktop, zoom, keyboard/focus, touch-target accessibility, cross-browser and performance acceptance remain outstanding.
 - **Whole ecosystem:** the 24 OQ module register remains 24 In Progress / 0 Verified Built. Continue all active lanes in parallel; do not claim operational completion from foundations or isolated test suites.
 - **Trading:** real-money execution and profitability remain unverified and gated by provider, identity, data, risk, order lifecycle, reconciliation and forward-test evidence.
+
+
+## Repository governance evidence correction — 30 December 2026
+
+A fresh read of the central governance tracker (#318) records the current GitHub branch metadata for `main` as `protected: false`, with no required status-check contexts. This supersedes older audit language that described branch protection as merely unverified because an earlier integration read returned 403. Treat the current finding as **main branch protection is not enabled** until the repository owner applies and verifies a ruleset or branch-protection policy.
+
+Required controls remain: PR-only changes, required Vite CI, Browser E2E, CodeQL and applicable database integration checks on the exact PR head, no force-push or branch deletion, and a documented emergency bypass. The connected GitHub toolset in this session exposes no branch-protection/ruleset mutation action, so this policy cannot be safely enabled through the available integration. No workaround or direct API call was attempted. Track owner-authorized configuration in issue #318.
