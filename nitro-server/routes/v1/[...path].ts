@@ -27,10 +27,11 @@ export default defineHandler(async (event) => {
       throw new Error("The ODEI HTTP request handler is unavailable.");
     }
     return await dispatchNodeHttpRequest(handler, event.req, {
-      remoteAddress: event.node.req.socket.remoteAddress,
-      encrypted: event.node.req.socket.encrypted,
+      remoteAddress: event.node?.req?.socket?.remoteAddress,
+      encrypted: event.node?.req?.socket?.encrypted,
     });
-  } catch {
+  } catch (error) {
+    console.error("[odei-api] runtime unavailable", error instanceof Error ? error.name : "UnknownError");
     return new Response(
       JSON.stringify({
         error: {
