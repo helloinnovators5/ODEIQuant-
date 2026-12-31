@@ -6,8 +6,12 @@ const NAME = /^[A-Z][A-Z0-9_]{1,127}$/;
 const REF = /^(secret|kms|vault):\/\/[A-Za-z0-9][A-Za-z0-9._:/-]{0,449}$/;
 
 function record(value, label) {
-  if (!value || typeof value !== "object" || Array.isArray(value) ||
-      ![Object.prototype, null].includes(Object.getPrototypeOf(value))) {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    ![Object.prototype, null].includes(Object.getPrototypeOf(value))
+  ) {
     throw new TypeError(`${label} must be a plain data record.`);
   }
   for (const key of Reflect.ownKeys(value)) {
@@ -29,7 +33,8 @@ function required(value, label, max = 160) {
 function assertMetadataOnly(value, depth = 0) {
   if (depth > 8) throw new RangeError("MAC job metadata nesting is too deep.");
   if (value === null || ["string", "boolean", "number"].includes(typeof value)) {
-    if (typeof value === "number" && !Number.isFinite(value)) throw new TypeError("MAC job metadata contains a non-finite number.");
+    if (typeof value === "number" && !Number.isFinite(value))
+      throw new TypeError("MAC job metadata contains a non-finite number.");
     return;
   }
   if (Array.isArray(value)) {
@@ -39,7 +44,11 @@ function assertMetadataOnly(value, depth = 0) {
   }
   record(value, "MAC job metadata");
   for (const [key, nested] of Object.entries(value)) {
-    if (/(pass(word)?|secret|token|credential|authorization|private.?key|api.?key|cookie|connection.?string|dsn)/i.test(key)) {
+    if (
+      /(pass(word)?|secret|token|credential|authorization|private.?key|api.?key|cookie|connection.?string|dsn)/i.test(
+        key,
+      )
+    ) {
       throw new TypeError("MAC job payload cannot contain secret material; use an opaque secret reference.");
     }
     assertMetadataOnly(nested, depth + 1);
@@ -63,12 +72,20 @@ function safeErrorCode(value) {
  * server-side secret resolvers and capability-specific adapters.
  */
 export function createMongoMacControlPlane({
-  client, variables, providerBindings, jobs, deployments, auditWriter,
-  leaseMs = 120_000, clock = () => Date.now(),
+  client,
+  variables,
+  providerBindings,
+  jobs,
+  deployments,
+  auditWriter,
+  leaseMs = 120_000,
+  clock = () => Date.now(),
 } = {}) {
   for (const [collection, name] of [
-    [variables, "variables"], [providerBindings, "providerBindings"],
-    [jobs, "jobs"], [deployments, "deployments"],
+    [variables, "variables"],
+    [providerBindings, "providerBindings"],
+    [jobs, "jobs"],
+    [deployments, "deployments"],
   ]) {
     if (!collection || typeof collection.createIndex !== "function") {
       throw new TypeError(`MongoDB ${name} collection is required.`);
@@ -101,7 +118,10 @@ export function createMongoMacControlPlane({
       jobs.createIndex({ idempotencyKey: 1 }, { unique: true, name: "uq_mac_job_idempotency" }),
       jobs.createIndex({ state: 1, availableAt: 1, createdAt: 1 }, { name: "ix_mac_job_queue" }),
       jobs.createIndex({ state: 1, leaseExpiresAt: 1 }, { name: "ix_mac_job_lease" }),
-      deployments.createIndex({ provider: 1, targetReference: 1, createdAt: -1 }, { name: "ix_mac_deployment_history" }),
+      deployments.createIndex(
+        { provider: 1, targetReference: 1, createdAt: -1 },
+        { name: "ix_mac_deployment_history" },
+      ),
     ]);
   }
 
@@ -113,9 +133,13 @@ export function createMongoMacControlPlane({
     const variableName = required(input.variableName, "variableName", 128);
     const secretReference = required(input.secretReference, "secretReference", 500);
     const classification = required(input.classification, "classification", 32);
-    if (!PROVIDERS.has(provider) || !ENVIRONMENTS.has(environment) ||
-        !NAME.test(variableName) || !REF.test(secretReference) ||
-        !["public", "internal", "confidential", "secret"].includes(classification)) {
+    if (
+      !PROVIDERS.has(provider) ||
+      !ENVIRONMENTS.has(environment) ||
+      !NAME.test(variableName) ||
+      !REF.test(secretReference) ||
+      !["public", "internal", "confidential", "secret"].includes(classification)
+    ) {
       throw new TypeError("MAC variable metadata is invalid.");
     }
     if (["confidential", "secret"].includes(classification) && variableName.startsWith("VITE_")) {
@@ -123,9 +147,15 @@ export function createMongoMacControlPlane({
     }
     const now = new Date(clock());
     const document = {
-      projectId, provider, environment, variableName, classification, secretReference,
+      projectId,
+      provider,
+      environment,
+      variableName,
+      classification,
+      secretReference,
       version: Number.isSafeInteger(input.version) && input.version > 0 ? input.version : 1,
-      updatedAt: now, schemaVersion: 1,
+      updatedAt: now,
+      schemaVersion: 1,
     };
     const session = client.startSession();
     try {
@@ -135,14 +165,20 @@ export function createMongoMacControlPlane({
           { $set: document, $setOnInsert: { createdAt: now } },
           { upsert: true, session },
         );
-        await audit({
-          actorId: actorId ?? null, action: "mac.variable.metadata.upsert",
-          targetReference: [provider, projectId, environment, variableName].join("/"),
-          outcome: "success",
-          metadata: { classification, version: document.version, secretReferenceStored: true },
-        }, session);
+        await audit(
+          {
+            actorId: actorId ?? null,
+            action: "mac.variable.metadata.upsert",
+            targetReference: [provider, projectId, environment, variableName].join("/"),
+            outcome: "success",
+            metadata: { classification, version: document.version, secretReferenceStored: true },
+          },
+          session,
+        );
       });
-    } finally { await session.endSession(); }
+    } finally {
+      await session.endSession();
+    }
     return Object.freeze({ ...document });
   }
 
@@ -152,10 +188,23 @@ export function createMongoMacControlPlane({
     for (const key of ["projectId", "provider", "environment"]) {
       if (scope[key] !== undefined) filter[key] = required(scope[key], key);
     }
-    const rows = await variables.find(filter, {
-      projection: { _id: 0, projectId: 1, provider: 1, environment: 1, variableName: 1,
-        classification: 1, secretReference: 1, version: 1, createdAt: 1, updatedAt: 1 },
-    }).sort({ provider: 1, projectId: 1, environment: 1, variableName: 1 }).toArray();
+    const rows = await variables
+      .find(filter, {
+        projection: {
+          _id: 0,
+          projectId: 1,
+          provider: 1,
+          environment: 1,
+          variableName: 1,
+          classification: 1,
+          secretReference: 1,
+          version: 1,
+          createdAt: 1,
+          updatedAt: 1,
+        },
+      })
+      .sort({ provider: 1, projectId: 1, environment: 1, variableName: 1 })
+      .toArray();
     return Object.freeze(rows.map((row) => Object.freeze(row)));
   }
 
@@ -169,10 +218,19 @@ export function createMongoMacControlPlane({
       throw new TypeError("Provider binding must use a supported provider and opaque credential reference.");
     }
     const now = new Date(clock());
-    const document = { provider, accountReference, targetReference, credentialReference,
-      capabilities: Array.isArray(input.capabilities) ? input.capabilities.filter(
-        (item) => typeof item === "string" && /^[a-z][a-z0-9._:-]{1,63}$/.test(item),
-      ).slice(0, 100) : [], updatedAt: now, schemaVersion: 1 };
+    const document = {
+      provider,
+      accountReference,
+      targetReference,
+      credentialReference,
+      capabilities: Array.isArray(input.capabilities)
+        ? input.capabilities.filter(
+            (item) => typeof item === "string" && /^[a-z][a-z0-9._:-]{1,63}$/.test(item),
+          ).slice(0, 100)
+        : [],
+      updatedAt: now,
+      schemaVersion: 1,
+    };
     const session = client.startSession();
     try {
       await session.withTransaction(async () => {
@@ -181,9 +239,16 @@ export function createMongoMacControlPlane({
           { $set: document, $setOnInsert: { createdAt: now } },
           { upsert: true, session },
         );
-        await audit({ actorId: actorId ?? null, action: "mac.provider.binding.upsert",
-          targetReference: [provider, accountReference, targetReference].join("/"),
-          outcome: "success", metadata: { capabilities: document.capabilities } }, session);
+        await audit(
+          {
+            actorId: actorId ?? null,
+            action: "mac.provider.binding.upsert",
+            targetReference: [provider, accountReference, targetReference].join("/"),
+            outcome: "success",
+            metadata: { capabilities: document.capabilities },
+          },
+          session,
+        );
       });
     } finally { await session.endSession(); }
     return Object.freeze({ ...document });
@@ -204,10 +269,19 @@ export function createMongoMacControlPlane({
     const payloadJson = JSON.stringify(payload);
     if (Buffer.byteLength(payloadJson, "utf8") > 32_768) throw new RangeError("MAC job payload is too large.");
     const job = {
-      id: randomUUID(), idempotencyKey, provider, operation, targetReference,
-      payload, payloadDigest: createHash("sha256").update(payloadJson).digest("hex"),
-      state: "queued", attemptCount: 0, availableAt: now, createdAt: now,
-      updatedAt: now, schemaVersion: 1,
+      id: randomUUID(),
+      idempotencyKey,
+      provider,
+      operation,
+      targetReference,
+      payload,
+      payloadDigest: createHash("sha256").update(payloadJson).digest("hex"),
+      state: "queued",
+      attemptCount: 0,
+      availableAt: now,
+      createdAt: now,
+      updatedAt: now,
+      schemaVersion: 1,
     };
     try {
       await jobs.insertOne(job);
@@ -233,13 +307,23 @@ export function createMongoMacControlPlane({
     if (!Number.isSafeInteger(nowMs) || nowMs < 0) throw new TypeError("Worker timestamp is invalid.");
     const now = new Date(nowMs);
     const claimUntil = new Date(nowMs + leaseMs);
-    const claimed = resultDocument(await jobs.findOneAndUpdate(
-      { provider: { $in: providers }, availableAt: { $lte: now },
-        $or: [{ state: "queued" }, { state: "running", leaseExpiresAt: { $lte: now } }] },
-      { $set: { state: "running", workerId, leaseExpiresAt: claimUntil, updatedAt: now },
-        $inc: { attemptCount: 1 } },
-      { sort: { availableAt: 1, createdAt: 1 }, returnDocument: "after" },
-    ));
+    const claimed = resultDocument(
+      await jobs.findOneAndUpdate(
+        {
+          provider: { $in: providers },
+          availableAt: { $lte: now },
+          $or: [
+            { state: "queued" },
+            { state: "running", leaseExpiresAt: { $lte: now } },
+          ],
+        },
+        {
+          $set: { state: "running", workerId, leaseExpiresAt: claimUntil, updatedAt: now },
+          $inc: { attemptCount: 1 },
+        },
+        { sort: { availableAt: 1, createdAt: 1 }, returnDocument: "after" },
+      ),
+    );
     return claimed ? Object.freeze(claimed) : null;
   }
 
@@ -251,11 +335,18 @@ export function createMongoMacControlPlane({
     const state = success ? "succeeded" : "failed";
     const update = await jobs.updateOne(
       { id: jobId, state: "running", workerId, leaseExpiresAt: { $gt: now } },
-      { $set: { state, updatedAt: now, completedAt: now,
-        ...(success ? {} : { errorCode: safeErrorCode(errorCode) }) },
-        $unset: { workerId: "", leaseExpiresAt: "" } },
+      {
+        $set: {
+          state,
+          updatedAt: now,
+          completedAt: now,
+          ...(success ? {} : { errorCode: safeErrorCode(errorCode) }),
+        },
+        $unset: { workerId: "", leaseExpiresAt: "" },
+      },
     );
-    if (update?.matchedCount !== 1) throw new Error("MAC job lease is missing, expired or owned by another worker.");
+    if (update?.matchedCount !== 1)
+      throw new Error("MAC job lease is missing, expired or owned by another worker.");
     return Object.freeze({ jobId, state, completedAt: now });
   }
 
@@ -270,10 +361,18 @@ export function createMongoMacControlPlane({
         !["queued", "building", "ready", "failed", "rolled_back"].includes(status)) {
       throw new TypeError("MAC deployment record contains unsupported values.");
     }
-    const document = { id: randomUUID(), provider, targetReference, deploymentReference,
-      environment, status, commitReference: typeof input.commitReference === "string"
-        ? input.commitReference.slice(0, 200) : null,
-      createdAt: new Date(clock()), schemaVersion: 1 };
+    const document = {
+      id: randomUUID(),
+      provider,
+      targetReference,
+      deploymentReference,
+      environment,
+      status,
+      commitReference:
+        typeof input.commitReference === "string" ? input.commitReference.slice(0, 200) : null,
+      createdAt: new Date(clock()),
+      schemaVersion: 1,
+    };
     await deployments.insertOne(document);
     return Object.freeze(document);
   }
@@ -287,12 +386,22 @@ export function createMongoMacControlPlane({
       if (!PROVIDERS.has(provider)) throw new TypeError("Deployment provider is unsupported.");
       filter.provider = provider;
     }
-    if (targetReference !== undefined) filter.targetReference = required(targetReference, "targetReference", 500);
+    if (targetReference !== undefined)
+      filter.targetReference = required(targetReference, "targetReference", 500);
     const rows = await deployments.find(filter, { projection: { _id: 0 } })
       .sort({ createdAt: -1 }).limit(limit).toArray();
     return Object.freeze(rows.map((row) => Object.freeze(row)));
   }
 
-  return Object.freeze({ ensureIndexes, putVariableMetadata, listVariableMetadata,
-    bindProvider, enqueueJob, claimNextJob, finishJob, recordDeployment, listDeployments });
+  return Object.freeze({
+    ensureIndexes,
+    putVariableMetadata,
+    listVariableMetadata,
+    bindProvider,
+    enqueueJob,
+    claimNextJob,
+    finishJob,
+    recordDeployment,
+    listDeployments,
+  });
 }
