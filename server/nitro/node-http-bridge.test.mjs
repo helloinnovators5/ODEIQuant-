@@ -12,6 +12,7 @@ describe("dispatchNodeHttpRequest", () => {
           method: request.method,
           url: request.url,
           origin: request.headers.origin,
+          remoteAddress: request.socket.remoteAddress,
           body: Buffer.concat(chunks).toString("utf8"),
         }),
       );
