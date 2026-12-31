@@ -28,7 +28,7 @@ function trustedHttpsUrl(value, label, { allowQuery = false } = {}) {
     parsed.password ||
     (!allowQuery && parsed.search) ||
     parsed.hash ||
-    parsed.toString() !== value
+    parsed.href.replace(/\/$/, "") !== value.replace(/\/$/, "")
   ) {
     throw new TypeError(`${label} must be an exact trusted HTTPS URL.`);
   }
