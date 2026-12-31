@@ -28,6 +28,7 @@ function makeClient({
     ["permissions", makeCollection()],
     ["tenant_workspace_memberships", makeCollection()],
     ["workspace_invitations", makeCollection()],
+    ["admin_sessions", makeCollection()],
     ["tenants", makeCollection()],
     ["workspaces", makeCollection()],
     ["notices", makeCollection()],
@@ -101,6 +102,9 @@ describe("MongoDB runtime lifecycle", () => {
     expect(runtime.audit.delete).toBeUndefined();
     expect(runtime.authorizer).toBeTypeOf("function");
     expect(runtime.workspaceInvitations).toBeDefined();
+    expect(runtime.adminSessions).toBeDefined();
+    expect(runtime.adminSessionWorkspaces).toBeDefined();
+    expect(fake.collections.get("admin_sessions").createIndex).toHaveBeenCalledTimes(3);
     expect(fake.collections.get("workspace_invitations").createIndex).toHaveBeenCalledTimes(3);
     expect(runtime.tenantWorkspaceResolver).toBeTypeOf("function");
     expect(runtime.noticeBoard).toBeDefined();
