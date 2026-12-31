@@ -1941,7 +1941,9 @@ describe("administrative HTTP foundation", () => {
       authorizationUrl: `https://identity.example.test/authorize?${params}`,
     });
     expect(beginLogin).toHaveBeenCalledWith({ invitationToken });
-    expect(response.headers.getSetCookie().some((value) => value.startsWith(`__Host-odei_oidc_state=${state};`))).toBe(true);
+    expect(
+      response.headers.getSetCookie().some((value) => value.startsWith(`__Host-odei_oidc_state=${state};`)),
+    ).toBe(true);
     expect(response.url).not.toContain(invitationToken);
   });
 

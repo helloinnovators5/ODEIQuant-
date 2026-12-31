@@ -1239,11 +1239,19 @@ export function createAdminServer({
         }
         let invitationToken;
         if (request.method === "POST") {
-          if (typeof request.headers.origin !== "string" || !allowedOrigins.includes(request.headers.origin)) {
+          if (
+            typeof request.headers.origin !== "string" ||
+            !allowedOrigins.includes(request.headers.origin)
+          ) {
             sendJson(
               response,
               403,
-              { error: { code: "INVITATION_ORIGIN_FORBIDDEN", message: "Invitation sign-in origin is not allowed." } },
+              {
+                error: {
+                  code: "INVITATION_ORIGIN_FORBIDDEN",
+                  message: "Invitation sign-in origin is not allowed.",
+                },
+              },
               requestId,
               corsHeaders,
             );
@@ -1256,7 +1264,12 @@ export function createAdminServer({
             sendJson(
               response,
               400,
-              { error: { code: "INVALID_INVITATION_REQUEST", message: "Invitation sign-in request is invalid." } },
+              {
+                error: {
+                  code: "INVALID_INVITATION_REQUEST",
+                  message: "Invitation sign-in request is invalid.",
+                },
+              },
               requestId,
               corsHeaders,
             );
@@ -1383,20 +1396,14 @@ export function createAdminServer({
         }
         const stateCookie = `${OIDC_STATE_COOKIE}=${state}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
         if (request.method === "POST") {
-          sendJson(
-            response,
-            200,
-            { authorizationUrl: authorizationUrl.toString() },
-            requestId,
-            {
-              ...corsHeaders,
-              "Cache-Control": "no-store",
-              "Referrer-Policy": "no-referrer",
-              "Set-Cookie": stateCookie,
-              "X-Frame-Options": "DENY",
-              "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
-            },
-          );
+          sendJson(response, 200, { authorizationUrl: authorizationUrl.toString() }, requestId, {
+            ...corsHeaders,
+            "Cache-Control": "no-store",
+            "Referrer-Policy": "no-referrer",
+            "Set-Cookie": stateCookie,
+            "X-Frame-Options": "DENY",
+            "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+          });
           return;
         }
         response.writeHead(302, {

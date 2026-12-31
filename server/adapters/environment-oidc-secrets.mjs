@@ -46,7 +46,8 @@ export function createEnvironmentAesGcmKms({ keyBase64, keyReference } = {}) {
 
   return Object.freeze({
     async encrypt({ plaintext, context } = {}) {
-      const bytes = Buffer.isBuffer(plaintext) || plaintext instanceof Uint8Array ? Buffer.from(plaintext) : null;
+      const bytes =
+        Buffer.isBuffer(plaintext) || plaintext instanceof Uint8Array ? Buffer.from(plaintext) : null;
       if (!bytes || bytes.byteLength < 1 || bytes.byteLength > 4_096) {
         throw new TypeError("OIDC state plaintext is invalid.");
       }
@@ -61,8 +62,10 @@ export function createEnvironmentAesGcmKms({ keyBase64, keyReference } = {}) {
     },
 
     async decrypt({ ciphertext, keyReference: suppliedReference, context } = {}) {
-      if (suppliedReference !== keyReference) throw new Error("OIDC state encryption key reference mismatch.");
-      const bytes = Buffer.isBuffer(ciphertext) || ciphertext instanceof Uint8Array ? Buffer.from(ciphertext) : null;
+      if (suppliedReference !== keyReference)
+        throw new Error("OIDC state encryption key reference mismatch.");
+      const bytes =
+        Buffer.isBuffer(ciphertext) || ciphertext instanceof Uint8Array ? Buffer.from(ciphertext) : null;
       if (!bytes || bytes.byteLength < 28 || bytes.byteLength > 4_124) {
         throw new TypeError("OIDC state ciphertext is invalid.");
       }
