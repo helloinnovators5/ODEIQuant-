@@ -215,3 +215,59 @@ This rules out a simple output-directory or manual-build override as a sufficien
 - Atlas infrastructure discovery found one organization, no existing projects in that organization, and no clusters. A project named **ODEI Quant** was created (`6b35c886d3f52bde82ebca9b`). No cluster was created because the cloud provider and desired region have not been selected. No database user or network allowlist has been created.
 - Vercel deployment API reached its free daily deployment quota (HTTP 402) during the latest preview attempt. The earlier preview checkpoint still proves Nitro can emit a serverless API function and serve JSON health/readiness routes, but the newest invitation UI and latest runtime changes have not been redeployed to preview. Do not claim latest-head live preview or production promotion.
 - The Vercel project previously had zero environment variables. Production MongoDB and OIDC configuration remain unconnected until the Atlas cluster, database user, restricted network path, and OIDC/KMS secrets are provisioned.
+
+
+## Latest implementation and verification checkpoint — 31 December 2026
+
+### Documentation-library reconciliation
+
+The current feature branch contains **87 Markdown/YAML documentation sources and 87 HTML manifest entries**, with zero missing source entries and zero orphan manifest entries. This includes the MongoDB-native control-plane migration and workspace-member-management documents added after the 85-document mainline audit snapshot above. The existing generator produces a standalone HTML edition for each manifest entry and checks source/manifest/output consistency during build.
+
+### Vite + Nitro backend
+
+- `vite.config.ts` now registers the Nitro Vite plugin.
+- `nitro.config.ts` explicitly sets `serverDir: "./nitro-server"`; the existing ODEI `server/` domain tree is not scanned as Nitro modules.
+- `nitro-server/routes/v1/[...path].ts` delegates `/v1/*` to the hardened existing Node HTTP server through a bounded Web Request/Node bridge.
+- The API smoke suite verifies that `/v1/health` and `/v1/ready` return JSON rather than the SPA shell, and checks the 1 MiB request-body boundary.
+- The invite-flow E2E test verifies that the token stays in the browser fragment, is removed from the visible URL, and is sent only in the POST body before redirecting to the OIDC provider.
+
+### MongoDB-native OIDC and invitation flow
+
+- MongoDB runtime now exposes the OIDC transaction collection and indexes.
+- Browser sessions and workspace resolution are bound to exact OIDC issuer + subject; CSRF state is stored as digests, and session operations are audited.
+- OIDC transaction state is encrypted with AES-256-GCM and context-bound AAD. The OIDC client secret and encryption key are read only from server environment variables.
+- The verified OIDC callback can accept an invitation digest from the consumed encrypted transaction, require a verified email and matching issuer, atomically provision the identity/membership, consume the token and write audit evidence.
+- Authenticated workspace-admin endpoints now list, create and revoke pending invitations. The UI offers one-day invitation links and an acceptance page.
+- Email delivery/resend, active-member listing and suspension UI, session invalidation on membership changes, and legacy administrator issuer backfill remain outstanding.
+
+### Trading and real-money execution
+
+- The paper-qualification module now supports independent Ed25519 evidence verification over canonical walk-forward and paper-session evidence. The private key remains outside ODEI.
+- It enforces 5-year walk-forward evidence, 30-day forward testing, transaction-cost accounting, four regimes, 15% drawdown, 3% daily loss, at most three positions, attached stops, reconciliation and recovery evidence.
+- A live-review request requires independent approvers, MFA, a scoped live credential, broker sandbox certification, account ownership, authoritative inventory, reconciliation, recovery and kill-switch evidence.
+- `liveExecutionAuthorized` remains hard-coded false. The signed-evidence verifier is not yet connected to a production signing pipeline/evidence store; no independently signed profitable result is supplied. No provider-certified live adapter, funded account or real-money order submission is available.
+- VT Connect's public API offering is institutional FIX connectivity; general permission to use MT4/MT5 Expert Advisors is not proof of retail API entitlement. The VT Markets programme document records the provider-channel boundaries and required written onboarding.
+
+### Exact-head automated verification
+
+At branch commit `89309bb19e2f962bcdf974bdbf56928d044b4020`:
+
+- Vite CI passed: **146 test files / 1,517 tests**; lint, format, blueprint verification, type-check, Nitro production build and dependency audit passed (zero vulnerabilities).
+- Browser E2E passed **9/9 Chromium tests**, including API health/readiness JSON, responsive viewports, all 24 module routes and the invite-token POST flow.
+- MongoDB replica-set integration passed.
+- PostgreSQL control-plane migration tests passed.
+- CodeQL was still running at the last check.
+
+### Deployment and production boundary
+
+The latest preview deployment attempt was rejected by the Vercel deployment API with HTTP 402 rate/quota exhaustion (100 deployments/day). No Vercel CLI is installed in the execution environment, so no alternate deployment was attempted. The Vercel project framework setting remains Vite.
+
+A previous preview checkpoint `3c7f8a7d75eb3a161350a75ad83f4cd753a8fb42` verified that Nitro emitted a real function: `/v1/health` returned JSON 200, while `/v1/ready` returned JSON 503/not-ready. That is an older checkpoint, not a deployment of the latest branch code.
+
+The production custom domain remains on the older `main` deployment. The last production probes showed `/v1/health`, `/v1/ready`, `/api/v1/health` and `/api/v1/ready` returning SPA HTML instead of JSON. Vercel currently has zero environment variables configured, so MongoDB, OIDC and other production integrations are not connected. Do not claim production backend health or authenticated member access.
+
+### Whole-ecosystem status remains unchanged
+
+The authoritative OQ register remains **24 In Progress / 0 Verified Built**. The latest branch improvements do not change acceptance status for all modules. Remaining parallel lanes include MongoDB canonical cutover and operations, MAC/MAD and Vercel sync, Notice Board delivery, market-data licensing/freshness, research orchestration, execution/risk/settlement, Developer Platform, WooCommerce/WordPress, Telegram, PQC/Solana, billing/institutional workflows, security and production deployment.
+
+Do not infer autonomous profitability, production member onboarding, live broker connectivity or real-money readiness from passing tests or a preview checkpoint.
