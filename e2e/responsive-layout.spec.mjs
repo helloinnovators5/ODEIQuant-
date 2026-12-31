@@ -27,57 +27,88 @@ for (const viewport of viewports) {
       }, moduleId);
 
       await expect(page.locator(".module-screen .eyebrow")).toContainText(moduleId);
-      const dimensions = await page.evaluate(() => ({
-        viewport: window.innerWidth,
-        document: document.documentElement.scrollWidth,
-        body: document.body.scrollWidth,
-        rootClientWidth: document.documentElement.clientWidth,
-        bodyClientWidth: document.body.clientWidth,
-        scrollers: [...document.querySelectorAll("body *")]
-          .filter((element) => element.scrollWidth > element.clientWidth)
-          .map((element) => ({
-            tag: element.tagName.toLowerCase(),
-            className: typeof element.className === "string" ? element.className : "",
-            id: element.id,
-            clientWidth: element.clientWidth,
-            scrollWidth: element.scrollWidth,
-          }))
-          .slice(0, 20),
-        pseudo: ["html", "body", "#root", ".app-shell", ".main-area", ".page-content", ".workbench", ".workbench-grid"].map((selector) => {
-          const element = document.querySelector(selector);
-          if (!element) return { selector, missing: true };
-          const before = getComputedStyle(element, "::before");
-          const after = getComputedStyle(element, "::after");
-          return {
-            selector,
-            rect: element.getBoundingClientRect().toJSON(),
-            before: { content: before.content, width: before.width, position: before.position, left: before.left, right: before.right },
-            after: { content: after.content, width: after.width, position: after.position, left: after.left, right: after.right },
-          };
-        }),
-        overflowers: [...document.querySelectorAll("body *")]
-          .map((element) => {
-            const rect = element.getBoundingClientRect();
-            const style = getComputedStyle(element);
-            return {
+      const dimensions = await page.evaluate(() => {
+        const selectors = [
+          "html",
+          "body",
+          "#root",
+          ".app-shell",
+          ".main-area",
+          ".page-content",
+          ".workbench",
+          ".workbench-grid",
+        ];
+        return {
+          viewport: window.innerWidth,
+          document: document.documentElement.scrollWidth,
+          body: document.body.scrollWidth,
+          rootClientWidth: document.documentElement.clientWidth,
+          bodyClientWidth: document.body.clientWidth,
+          scrollers: [...document.querySelectorAll("body *")]
+            .filter((element) => element.scrollWidth > element.clientWidth)
+            .map((element) => ({
               tag: element.tagName.toLowerCase(),
               className: typeof element.className === "string" ? element.className : "",
               id: element.id,
-              left: Math.round(rect.left * 100) / 100,
-              right: Math.round(rect.right * 100) / 100,
-              width: Math.round(rect.width * 100) / 100,
-              position: style.position,
-              transform: style.transform,
-              overflowX: style.overflowX,
+              clientWidth: element.clientWidth,
+              scrollWidth: element.scrollWidth,
+            }))
+            .slice(0, 20),
+          pseudo: selectors.map((selector) => {
+            const element = document.querySelector(selector);
+            if (!element) return { selector, missing: true };
+            const before = getComputedStyle(element, "::before");
+            const after = getComputedStyle(element, "::after");
+            return {
+              selector,
+              rect: element.getBoundingClientRect().toJSON(),
+              before: {
+                content: before.content,
+                width: before.width,
+                position: before.position,
+                left: before.left,
+                right: before.right,
+              },
+              after: {
+                content: after.content,
+                width: after.width,
+                position: after.position,
+                left: after.left,
+                right: after.right,
+              },
             };
-          })
-          .filter((element) => element.right > window.innerWidth || element.left < 0)
-          .sort((a, b) => b.right - a.right)
-          .slice(0, 12),
-      }));
+          }),
+          overflowers: [...document.querySelectorAll("body *")]
+            .map((element) => {
+              const rect = element.getBoundingClientRect();
+              const style = getComputedStyle(element);
+              return {
+                tag: element.tagName.toLowerCase(),
+                className: typeof element.className === "string" ? element.className : "",
+                id: element.id,
+                left: Math.round(rect.left * 100) / 100,
+                right: Math.round(rect.right * 100) / 100,
+                width: Math.round(rect.width * 100) / 100,
+                position: style.position,
+                transform: style.transform,
+                overflowX: style.overflowX,
+              };
+            })
+            .filter((element) => element.right > window.innerWidth || element.left < 0)
+            .sort((a, b) => b.right - a.right)
+            .slice(0, 12),
+        };
+      });
+      const diagnostics = JSON.stringify({
+        overflowers: dimensions.overflowers,
+        scrollers: dimensions.scrollers,
+        pseudo: dimensions.pseudo,
+        rootClientWidth: dimensions.rootClientWidth,
+        bodyClientWidth: dimensions.bodyClientWidth,
+      });
       expect(
         dimensions.document,
-        `${moduleId} document width ${dimensions.document}px exceeds viewport ${dimensions.viewport}px; offenders: ${JSON.stringify({ overflowers: dimensions.overflowers, scrollers: dimensions.scrollers, pseudo: dimensions.pseudo, rootClientWidth: dimensions.rootClientWidth, bodyClientWidth: dimensions.bodyClientWidth })}`,
+        `${moduleId} document width ${dimensions.document}px exceeds viewport ${dimensions.viewport}px; ${diagnostics}`,
       ).toBeLessThanOrEqual(dimensions.viewport);
       expect(
         dimensions.body,
