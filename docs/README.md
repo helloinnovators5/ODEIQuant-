@@ -4,7 +4,7 @@
 
 Open the [ODEI Quant Documentation Library](index.html) in a browser for the searchable, category-filtered, mobile-first documentation hub. The library includes a collapsible icon sidebar, modular document cards, category tabs, live search, direct links to every indexed source and a print action on every document. Its catalogue is maintained in [library-manifest.json](library-manifest.json).
 
-The current catalogue indexes **83 documentation source files** under `docs/`, including the existing `architecture/`, `marketing/` and `operations/` subfolders. The library classifies documents by subject without moving or renaming canonical files, so existing relative links and history remain intact. Print actions create a clean print view from the source file; the browser interface is available whenever the repository's docs folder is accessible (for example, through a deployed static site or local checkout).
+The current catalogue indexes **85 documentation source files** under `docs/`, including the `architecture/`, `marketing/` and `operations/` subfolders. The manifest is checked against the source tree during the documentation-library build; `npm run build` copies the source library into `dist/docs` and generates one standalone HTML page per indexed Markdown/YAML document. The generated HTML pages are build outputs, while Markdown/YAML remain the canonical editable sources. Print actions create a clean print view from the source file.
 
 
 This folder contains the source blueprint, requirement baselines and engineering records for ODEI Quant.
@@ -14,6 +14,7 @@ This folder contains the source blueprint, requirement baselines and engineering
 - [Complete platform blueprint — searchable text edition](BLUEPRINT_SOURCE_TEXT.md) — complete extracted text and page boundaries of the 39-page Version 1.0 + Version 2.0 source blueprint. The original formatted DOCX remains the authoritative visual source.
 - [Master requirements and acceptance traceability](REQUIREMENTS_TRACEABILITY_MASTER.md) — original platform scope, OQ-01–OQ-24 acceptance criteria, Version 2.0 MAC/MAD controls, security invariants and delivery gates.
 - [Current implementation status](IMPLEMENTATION_STATUS.md)
+- [Holistic ecosystem documentation audit — 1 January 2027](WHOLE_ECOSYSTEM_DOCUMENTATION_AUDIT_2027-01-01.md) — full documentation inventory, cross-document reconciliations, HTML-library coverage and parallel implementation boundaries.
 - [Whole ecosystem global research and remediation](WHOLE_ECOSYSTEM_GLOBAL_RESEARCH_AND_REMEDIATION.md) — global architecture, standards and open-source research, verified implementation snapshot, production gaps and prioritized acceptance gates.
 - [Whole ecosystem research refresh — 24 December 2026](WHOLE_ECOSYSTEM_GLOBAL_RESEARCH_REFRESH_2026-12-24.md) — updated ESMA algorithmic-trading controls, FIX lifecycle standards, NIST PQC transition roadmap, AI governance, Uganda CMA/BoU/PDPO research, current implementation evidence and parallel remediation priorities.
 - [Open-source trading stack assessment](OPEN_SOURCE_TRADING_STACK_ASSESSMENT.md) — repository, licence, runtime and security review of the supplied AI research, data, backtesting, execution and agent projects. Includes the 20 additional references supplied on 8 December 2026, extracted capabilities, OQ mapping, and unresolved URL/licence verification.
@@ -79,6 +80,8 @@ A UI surface, placeholder, route, API type, mock, documentation entry or passing
 
 
 ## HTML-only library presentation — complete coverage
+
+The library contains one standalone HTML edition for every indexed source document. The production build generates the 85 pages into `dist/docs` from the 85 manifest entries; generated pages are not maintained as duplicate hand-edited source files. The manifest, source tree and generated output must remain one-to-one.
 
 Every documentation source in this folder is published as a standalone, printer-friendly HTML page by the production build. The generator recursively covers Markdown and YAML sources in the root and every nested documentation folder, preserving their relative folder structure. Each generated page has a return link to the library and its own print control. The interactive index links to the HTML edition for all catalogue entries. The original Markdown/YAML files remain as canonical editable source records so existing repository references, diffs and engineering workflows are not broken; the user-facing documentation library is HTML throughout.
 

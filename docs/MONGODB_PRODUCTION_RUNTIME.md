@@ -30,7 +30,7 @@ A real replica-set integration test now exercises concurrent account-capacity re
 MONGODB_REPLICA_SET_TEST_URI='mongodb://127.0.0.1:27017/?replicaSet=rs0' npm run test:mongodb-replica-set
 ```
 
-The test creates a uniquely named database and drops it during teardown. Use a dedicated test cluster/credential with permission to create and drop databases; never point this test at production. If `MONGODB_REPLICA_SET_TEST_URI` is absent, Node's test runner reports the integration case as skipped. A skipped run is not replica-set acceptance evidence. CI can execute the same command once a dedicated replica-set service is provisioned.
+The test creates a uniquely named database and drops it during teardown. Use a dedicated test cluster/credential with permission to create and drop databases; never point this test at production. If `MONGODB_REPLICA_SET_TEST_URI` is absent, Node's test runner reports the integration case as skipped. A skipped run is not replica-set acceptance evidence. The repository's MongoDB workflow currently provisions an isolated MongoDB 7 single-node replica set for matching adapter/runtime changes and runs the integration suite; this is CI test-cluster evidence, not production-cluster failover evidence.
 
 The scenario races two distinct entry intents against a one-position account capacity and asserts that only one reservation is committed, verifies same-intent replay, then advances the clock to exercise expiry recovery and release of reserved cash, exposure and position capacity.
 

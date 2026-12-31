@@ -16,15 +16,42 @@ const esc = (s) =>
     (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
   );
 
-function inline(s) {
+function documentLink(href, file) {
+  if (/^(https?:\/\/|mailto:|tel:|#)/i.test(href)) return href;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(href)) return "#";
+  const match = href.match(/^([^?#]*)([?#].*)?$/);
+  if (!match || !/\.(md|mdx|ya?ml)$/i.test(match[1])) return href;
+  const target = resolve(dirname(file), match[1]);
+  const sourceRelative = relative(source, target);
+  if (sourceRelative.startsWith("..")) {
+    const repositoryRelative = relative(resolve(), target);
+    if (repositoryRelative.startsWith("..")) return "#";
+    return (
+      "https://github.com/helloinnovators5/ODEIQuant-/blob/main/" +
+      repositoryRelative.split(sep).join("/") +
+      (match[2] ?? "")
+    );
+  }
+  const targetHtml = resolve(destination, sourceRelative.replace(/\.(md|mdx|ya?ml)$/i, ".html"));
+  const currentHtml = resolve(destination, relative(source, file).replace(/\.(md|mdx|ya?ml)$/i, ".html"));
+  let result = relative(dirname(currentHtml), targetHtml).split(sep).join("/");
+  if (!result.startsWith(".")) result = "./" + result;
+  return result + (match[2] ?? "");
+}
+
+function inline(s, file) {
   return esc(s)
-    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>')
+    .replace(
+      /\[([^\]]+)\]\(([^)]+)\)/g,
+      (_, label, href) =>
+        '<a href="' + esc(documentLink(href.replace(/&amp;/g, "&"), file)) + '">' + label + "</a>",
+    )
     .replace(/\x60([^\x60]+)\x60/g, "<code>$1</code>")
     .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
     .replace(/\*([^*]+)\*/g, "<em>$1</em>");
 }
 
-function markdown(src) {
+function markdown(src, file) {
   const lines = src.replace(/\r/g, "").split("\n"),
     out = [];
   let code = [],
@@ -36,7 +63,15 @@ function markdown(src) {
       list = "";
     }
   };
-  for (const line of lines) {
+  const cells = (line) =>
+    line
+      .trim()
+      .replace(/^\|/, "")
+      .replace(/\|$/, "")
+      .split("|")
+      .map((cell) => cell.trim());
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index];
     if (line.startsWith(String.fromCharCode(96).repeat(3))) {
       if (inCode) {
         out.push("<pre><code>" + esc(code.join("\n")) + "</code></pre>");
@@ -52,35 +87,61 @@ function markdown(src) {
       code.push(line);
       continue;
     }
+    const separator = lines[index + 1] ?? "";
+    if (line.includes("|") && separator.includes("-") && /^\s*\|?[\s:|-]+\|[\s:|-]*\|?\s*$/.test(separator)) {
+      close();
+      const headers = cells(line);
+      const rows = [];
+      index += 2;
+      while (index < lines.length && lines[index].trim() && lines[index].includes("|")) {
+        rows.push(cells(lines[index]));
+        index += 1;
+      }
+      index -= 1;
+      const renderRow = (values, tag) =>
+        "<tr>" +
+        headers
+          .map((_, column) => "<" + tag + ">" + inline(values[column] ?? "", file) + "</" + tag + ">")
+          .join("") +
+        "</tr>";
+      out.push(
+        "<table><thead>" +
+          renderRow(headers, "th") +
+          "</thead><tbody>" +
+          rows.map((row) => renderRow(row, "td")).join("") +
+          "</tbody></table>",
+      );
+      continue;
+    }
     let m;
     if ((m = line.match(/^(#{1,6})\s+(.+)/))) {
       close();
       const n = m[1].length;
-      out.push("<h" + n + ">" + inline(m[2]) + "</h" + n + ">");
+      out.push("<h" + n + ">" + inline(m[2], file) + "</h" + n + ">");
     } else if (/^\s*[-*+]\s+/.test(line)) {
       if (list !== "ul") {
         close();
         list = "ul";
         out.push("<ul>");
       }
-      out.push("<li>" + inline(line.replace(/^\s*[-*+]\s+/, "")) + "</li>");
+      out.push("<li>" + inline(line.replace(/^\s*[-*+]\s+/, ""), file) + "</li>");
     } else if (/^\s*\d+[.)]\s+/.test(line)) {
       if (list !== "ol") {
         close();
         list = "ol";
         out.push("<ol>");
       }
-      out.push("<li>" + inline(line.replace(/^\s*\d+[.)]\s+/, "")) + "</li>");
+      out.push("<li>" + inline(line.replace(/^\s*\d+[.)]\s+/, ""), file) + "</li>");
     } else if (/^\s*>\s?/.test(line)) {
       close();
-      out.push("<blockquote>" + inline(line.replace(/^\s*>\s?/, "")) + "</blockquote>");
+      out.push("<blockquote>" + inline(line.replace(/^\s*>\s?/, ""), file) + "</blockquote>");
     } else if (/^\s*---+\s*$/.test(line)) {
       close();
       out.push("<hr>");
     } else if (!line.trim()) close();
     else {
       close();
-      out.push("<p>" + inline(line) + "</p>");
+      out.push("<p>" + inline(line, file) + "</p>");
     }
   }
   close();
@@ -108,7 +169,7 @@ for (const file of sources) {
     back = "../".repeat(depth) + "index.html",
     raw = await readFile(file, "utf8"),
     yaml = /\.ya?ml$/i.test(file),
-    body = yaml ? "<pre><code>" + esc(raw) + "</code></pre>" : markdown(raw),
+    body = yaml ? "<pre><code>" + esc(raw) + "</code></pre>" : markdown(raw, file),
     title = rel
       .split(sep)
       .pop()
@@ -117,7 +178,7 @@ for (const file of sources) {
   const page =
     '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' +
     esc(title) +
-    ' · ODEI Quant</title><style>body{margin:0;background:#f4f7fb;color:#1b2638;font:16px/1.7 system-ui,sans-serif}.bar{position:sticky;top:0;background:#101b31;color:#fff;padding:12px 5%;display:flex;justify-content:space-between}.bar a{color:#c9dcff}.bar button{border:1px solid #536987;border-radius:9px;padding:8px 12px;background:#1c3152;color:#fff}.page{max-width:940px;margin:34px auto;padding:42px 54px;background:#fff;border:1px solid #e0e6ef;border-radius:16px}h1,h2,h3{line-height:1.25;color:#152746}h1{border-bottom:2px solid #dce5f1;padding-bottom:15px}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f1f4f8;border:1px solid #dce3ed;border-radius:8px;padding:16px;font:13px/1.55 ui-monospace,monospace}code{background:#edf1f7;padding:2px 4px}blockquote{border-left:4px solid #7192d5;padding:8px 18px;background:#f5f8fc}.meta,.end{color:#687991;font-size:12px}@media(max-width:650px){.page{margin:12px;padding:24px 18px}.bar{padding:10px 14px}}@media print{body{background:#fff}.bar{display:none}.page{max-width:none;margin:0;padding:0;border:0;border-radius:0}@page{margin:18mm}}</style></head><body><header class="bar"><a href="' +
+    ' · ODEI Quant</title><style>body{margin:0;background:#f4f7fb;color:#1b2638;font:16px/1.7 system-ui,sans-serif}.bar{position:sticky;top:0;background:#101b31;color:#fff;padding:12px 5%;display:flex;justify-content:space-between}.bar a{color:#c9dcff}.bar button{border:1px solid #536987;border-radius:9px;padding:8px 12px;background:#1c3152;color:#fff}.page{max-width:940px;margin:34px auto;padding:42px 54px;background:#fff;border:1px solid #e0e6ef;border-radius:16px}h1,h2,h3{line-height:1.25;color:#152746}h1{border-bottom:2px solid #dce5f1;padding-bottom:15px}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f1f4f8;border:1px solid #dce3ed;border-radius:8px;padding:16px;font:13px/1.55 ui-monospace,monospace}code{background:#edf1f7;padding:2px 4px}blockquote{border-left:4px solid #7192d5;padding:8px 18px;background:#f5f8fc}table{border-collapse:collapse;width:100%;display:block;overflow-x:auto}th,td{border:1px solid #d5deea;padding:7px 10px;text-align:left;vertical-align:top}th{background:#edf2f8}tr:nth-child(even){background:#f8fafc}.meta,.end{color:#687991;font-size:12px}@media(max-width:650px){.page{margin:12px;padding:24px 18px}.bar{padding:10px 14px}}@media print{body{background:#fff}.bar{display:none}.page{max-width:none;margin:0;padding:0;border:0;border-radius:0}@page{margin:18mm}}</style></head><body><header class="bar"><a href="' +
     back +
     '">← ODEI Quant Documentation Library</a><button onclick="window.print()">🖨 Print</button></header><main class="page"><h1>' +
     esc(title) +
@@ -132,4 +193,33 @@ for (const file of sources) {
 for (const name of ["index.html", "library-manifest.json"])
   if (!(await stat(resolve(destination, name)).catch(() => null))?.isFile())
     throw new Error("Missing dist/docs/" + name);
-console.log("Generated " + sources.length + " standalone HTML document pages.");
+const manifest = JSON.parse(await readFile(resolve(destination, "library-manifest.json"), "utf8"));
+if (!Array.isArray(manifest.documents) || manifest.documentCount !== manifest.documents.length) {
+  throw new Error("Documentation manifest count does not match its document entries.");
+}
+const sourcePaths = new Set(sources.map((file) => relative(source, file).split(sep).join("/")));
+const manifestPaths = new Set(manifest.documents.map((entry) => entry.path.replace(/^docs\//, "")));
+const htmlPaths = new Set(manifest.documents.map((entry) => entry.htmlPath));
+if (
+  manifest.documents.some((entry) => !entry.path.startsWith("docs/")) ||
+  manifestPaths.size !== manifest.documents.length ||
+  htmlPaths.size !== manifest.documents.length ||
+  sourcePaths.size !== manifestPaths.size ||
+  [...sourcePaths].some((path) => !manifestPaths.has(path)) ||
+  [...manifestPaths].some((path) => !sourcePaths.has(path))
+) {
+  throw new Error("Documentation source tree and library manifest must have exact one-to-one coverage.");
+}
+for (const entry of manifest.documents) {
+  const sourcePath = entry.path.replace(/^docs\//, "");
+  const expectedHtml = sourcePath.replace(/\.(md|ya?ml)$/i, ".html");
+  if (entry.htmlPath !== expectedHtml) {
+    throw new Error("Unexpected HTML destination for " + entry.path + ".");
+  }
+  const output = resolve(destination, entry.htmlPath);
+  const outputRelative = relative(destination, output);
+  if (outputRelative.startsWith("..") || !(await stat(output).catch(() => null))?.isFile()) {
+    throw new Error("Missing or unsafe generated HTML page for " + entry.path + ".");
+  }
+}
+console.log("Generated and verified " + manifest.documents.length + " standalone HTML document pages.");

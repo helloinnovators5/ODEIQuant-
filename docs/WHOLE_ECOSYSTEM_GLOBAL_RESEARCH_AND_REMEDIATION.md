@@ -1,3 +1,16 @@
+# Current documentation and ecosystem audit refresh — 1 January 2027
+
+This is the newest repository-evidence update; the dated research snapshots below are retained as historical records. See [the holistic documentation audit](WHOLE_ECOSYSTEM_DOCUMENTATION_AUDIT_2027-01-01.md) for the full 84-source inventory and cross-document reconciliation.
+
+- PR #747 merged: OQ-20 settlement-reconciliation batch boundary; four applicable exact-head checks passed.
+- PR #751 merged: OQ-22 Developer Platform API-key scope-array boundary; four applicable exact-head checks passed.
+- PR #749 and #750 merged: MongoDB reservation-expiry and market-data batch boundaries; all five exact-head workflows passed for each.
+- Documentation library: 85 manifest entries after adding this audit; the build now validates exact source/manifest/generated-HTML coverage.
+- Acceptance remains 24 active OQ workstreams / 24 In Progress / 0 Verified Built. No module completion or profitability status is promoted by these narrow changes.
+- Vercel authenticated deployment remains blocked by the missing GitHub Login Connection and ODEI project binding. Live execution remains gated.
+
+---
+
 > **Authoritative continuation snapshot — 28 December 2026:** PR #599 is merged as `7553fa12f8b64fb7e19c69805b2730adf0101856`, adding OQ-05 homogeneous OHLCV batch integrity: exact-decimal/provenance revalidation, single-provider/instrument/interval batches, duplicate/out-of-order rejection and non-fabricating observation-gap diagnostics. PR #598 is merged as `9a971258a2d2aec8829189139b802287eeda9ea4`, adding tenant/workspace-scoped MongoDB persistence for OQ-13 walk-forward experiment results, computed candle and target-position fingerprints, required provenance and fold metrics. PR #597 is merged as `e9f615e3c17d31b8fc9af6c68a271054002b677f`, adding five-year rolling out-of-sample validation, same-cost buy-and-hold comparison, causal-signal attestation and 15% drawdown review gating. All four exact-head workflows passed for each PR; #597 and #598 post-merge workflows passed, while #599 post-merge workflows were queued at the last check. These targeted slices do not certify complete modules. Licensed market-data adapters, independently verified source provenance, real frozen multi-asset datasets, candidate-review integration and forward paper evidence remain outstanding. PR #596 provides the supervised MAC Vault-to-Vercel worker for allowlisted development/preview targets only; production targets and KMS references remain unsupported. Intended production URL remains `https://odeiquant.vercel.app`, but authenticated deployment is unverified. **Catalog acceptance remains 24 active workstreams / 24 In Progress / 0 Verified Built.**
 
 

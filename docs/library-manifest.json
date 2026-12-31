@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "generatedFrom": "GitHub main branch docs/ tree",
-  "documentCount": 84,
+  "documentCount": 85,
   "documents": [
     {
       "path": "docs/admin-api.openapi.yaml",
@@ -11,13 +11,6 @@
       "htmlPath": "admin-api.openapi.html"
     },
     {
-      "path": "docs/architecture/ADMIN_SESSION_AND_CSRF.md",
-      "title": "ADMIN SESSION AND CSRF",
-      "category": "Architecture",
-      "format": "MD",
-      "htmlPath": "architecture/ADMIN_SESSION_AND_CSRF.html"
-    },
-    {
       "path": "docs/architecture.md",
       "title": "Architecture",
       "category": "Architecture",
@@ -25,32 +18,11 @@
       "htmlPath": "architecture.html"
     },
     {
-      "path": "docs/AUTONOMOUS_TRADING_PROFITABILITY_ACCEPTANCE.md",
-      "title": "AUTONOMOUS TRADING PROFITABILITY ACCEPTANCE",
-      "category": "Quant & Trading",
-      "format": "MD",
-      "htmlPath": "AUTONOMOUS_TRADING_PROFITABILITY_ACCEPTANCE.html"
-    },
-    {
-      "path": "docs/BLUEPRINT_SOURCE_TEXT.md",
-      "title": "BLUEPRINT SOURCE TEXT",
+      "path": "docs/architecture/ADMIN_SESSION_AND_CSRF.md",
+      "title": "ADMIN SESSION AND CSRF",
       "category": "Architecture",
       "format": "MD",
-      "htmlPath": "BLUEPRINT_SOURCE_TEXT.html"
-    },
-    {
-      "path": "docs/operations/BRANCH_PRUNE_RECORD_2026-12-07.md",
-      "title": "BRANCH PRUNE RECORD 2026 12 07",
-      "category": "Operations",
-      "format": "MD",
-      "htmlPath": "operations/BRANCH_PRUNE_RECORD_2026-12-07.html"
-    },
-    {
-      "path": "docs/operations/BRANCH_PRUNE_RUNBOOK.md",
-      "title": "BRANCH PRUNE RUNBOOK",
-      "category": "Operations",
-      "format": "MD",
-      "htmlPath": "operations/BRANCH_PRUNE_RUNBOOK.html"
+      "htmlPath": "architecture/ADMIN_SESSION_AND_CSRF.html"
     },
     {
       "path": "docs/architecture/CHANGE_REQUEST_HTTP_API.md",
@@ -74,27 +46,6 @@
       "htmlPath": "architecture/DATABASE_PLATFORM_DECISION.html"
     },
     {
-      "path": "docs/DEMO_DATA_REGISTRY_SCHEMA.md",
-      "title": "DEMO DATA REGISTRY SCHEMA",
-      "category": "Implementation",
-      "format": "MD",
-      "htmlPath": "DEMO_DATA_REGISTRY_SCHEMA.html"
-    },
-    {
-      "path": "docs/ENGINEERING_CONTINUATION_2026-12-25.md",
-      "title": "ENGINEERING CONTINUATION 2026 12 25",
-      "category": "Operations",
-      "format": "MD",
-      "htmlPath": "ENGINEERING_CONTINUATION_2026-12-25.html"
-    },
-    {
-      "path": "docs/FRONTEND_COMPLETION_REGISTER.md",
-      "title": "FRONTEND COMPLETION REGISTER",
-      "category": "Reference",
-      "format": "MD",
-      "htmlPath": "FRONTEND_COMPLETION_REGISTER.html"
-    },
-    {
       "path": "docs/architecture/FRONTEND_FRAMEWORK_DECISION.md",
       "title": "FRONTEND FRAMEWORK DECISION",
       "category": "Architecture",
@@ -102,46 +53,11 @@
       "htmlPath": "architecture/FRONTEND_FRAMEWORK_DECISION.html"
     },
     {
-      "path": "docs/FULL_FLEDGED_PLATFORM_EXPANSION.md",
-      "title": "FULL FLEDGED PLATFORM EXPANSION",
-      "category": "Reference",
-      "format": "MD",
-      "htmlPath": "FULL_FLEDGED_PLATFORM_EXPANSION.html"
-    },
-    {
       "path": "docs/architecture/HTTP_SERVICE_FOUNDATION.md",
       "title": "HTTP SERVICE FOUNDATION",
       "category": "Architecture",
       "format": "MD",
       "htmlPath": "architecture/HTTP_SERVICE_FOUNDATION.html"
-    },
-    {
-      "path": "docs/IMPLEMENTATION_STATUS.md",
-      "title": "IMPLEMENTATION STATUS",
-      "category": "Reference",
-      "format": "MD",
-      "htmlPath": "IMPLEMENTATION_STATUS.html"
-    },
-    {
-      "path": "docs/operations/LIVE_AUTHENTICATED_DEPLOYMENT_GATES.md",
-      "title": "LIVE AUTHENTICATED DEPLOYMENT GATES",
-      "category": "Operations",
-      "format": "MD",
-      "htmlPath": "operations/LIVE_AUTHENTICATED_DEPLOYMENT_GATES.html"
-    },
-    {
-      "path": "docs/MAC_DEMO_DATA_FIXTURE_PROVIDERS.md",
-      "title": "MAC DEMO DATA FIXTURE PROVIDERS",
-      "category": "Implementation",
-      "format": "MD",
-      "htmlPath": "MAC_DEMO_DATA_FIXTURE_PROVIDERS.html"
-    },
-    {
-      "path": "docs/MAC_VERCEL_ENVIRONMENT_SYNC_WORKER.md",
-      "title": "MAC VERCEL ENVIRONMENT SYNC WORKER",
-      "category": "Implementation",
-      "format": "MD",
-      "htmlPath": "MAC_VERCEL_ENVIRONMENT_SYNC_WORKER.html"
     },
     {
       "path": "docs/architecture/MONGODB_AUDIT_ADAPTER.md",
@@ -172,6 +88,104 @@
       "htmlPath": "architecture/MONGODB_NOTICE_BOARD_RUNTIME_CUTOVER.html"
     },
     {
+      "path": "docs/architecture/OQ15_PENDING_LIMIT_SIMULATOR.md",
+      "title": "OQ15 PENDING LIMIT SIMULATOR",
+      "category": "Architecture",
+      "format": "MD",
+      "htmlPath": "architecture/OQ15_PENDING_LIMIT_SIMULATOR.html"
+    },
+    {
+      "path": "docs/architecture/README.md",
+      "title": "README",
+      "category": "Architecture",
+      "format": "MD",
+      "htmlPath": "architecture/README.html"
+    },
+    {
+      "path": "docs/architecture/SERVER_SIDE_ADMIN_FOUNDATION.md",
+      "title": "SERVER SIDE ADMIN FOUNDATION",
+      "category": "Architecture",
+      "format": "MD",
+      "htmlPath": "architecture/SERVER_SIDE_ADMIN_FOUNDATION.html"
+    },
+    {
+      "path": "docs/AUTONOMOUS_TRADING_PROFITABILITY_ACCEPTANCE.md",
+      "title": "AUTONOMOUS TRADING PROFITABILITY ACCEPTANCE",
+      "category": "Quant & Trading",
+      "format": "MD",
+      "htmlPath": "AUTONOMOUS_TRADING_PROFITABILITY_ACCEPTANCE.html"
+    },
+    {
+      "path": "docs/BLUEPRINT_SOURCE_TEXT.md",
+      "title": "BLUEPRINT SOURCE TEXT",
+      "category": "Architecture",
+      "format": "MD",
+      "htmlPath": "BLUEPRINT_SOURCE_TEXT.html"
+    },
+    {
+      "path": "docs/DEMO_DATA_REGISTRY_SCHEMA.md",
+      "title": "DEMO DATA REGISTRY SCHEMA",
+      "category": "Implementation",
+      "format": "MD",
+      "htmlPath": "DEMO_DATA_REGISTRY_SCHEMA.html"
+    },
+    {
+      "path": "docs/ENGINEERING_CONTINUATION_2026-12-25.md",
+      "title": "ENGINEERING CONTINUATION 2026 12 25",
+      "category": "Operations",
+      "format": "MD",
+      "htmlPath": "ENGINEERING_CONTINUATION_2026-12-25.html"
+    },
+    {
+      "path": "docs/FRONTEND_COMPLETION_REGISTER.md",
+      "title": "FRONTEND COMPLETION REGISTER",
+      "category": "Reference",
+      "format": "MD",
+      "htmlPath": "FRONTEND_COMPLETION_REGISTER.html"
+    },
+    {
+      "path": "docs/FULL_FLEDGED_PLATFORM_EXPANSION.md",
+      "title": "FULL FLEDGED PLATFORM EXPANSION",
+      "category": "Reference",
+      "format": "MD",
+      "htmlPath": "FULL_FLEDGED_PLATFORM_EXPANSION.html"
+    },
+    {
+      "path": "docs/IMPLEMENTATION_STATUS.md",
+      "title": "IMPLEMENTATION STATUS",
+      "category": "Reference",
+      "format": "MD",
+      "htmlPath": "IMPLEMENTATION_STATUS.html"
+    },
+    {
+      "path": "docs/MAC_DEMO_DATA_FIXTURE_PROVIDERS.md",
+      "title": "MAC DEMO DATA FIXTURE PROVIDERS",
+      "category": "Implementation",
+      "format": "MD",
+      "htmlPath": "MAC_DEMO_DATA_FIXTURE_PROVIDERS.html"
+    },
+    {
+      "path": "docs/MAC_VERCEL_ENVIRONMENT_SYNC_WORKER.md",
+      "title": "MAC VERCEL ENVIRONMENT SYNC WORKER",
+      "category": "Implementation",
+      "format": "MD",
+      "htmlPath": "MAC_VERCEL_ENVIRONMENT_SYNC_WORKER.html"
+    },
+    {
+      "path": "docs/marketing/SEVEN_DAY_EDITORIAL_CALENDAR.md",
+      "title": "SEVEN DAY EDITORIAL CALENDAR",
+      "category": "Marketing",
+      "format": "MD",
+      "htmlPath": "marketing/SEVEN_DAY_EDITORIAL_CALENDAR.html"
+    },
+    {
+      "path": "docs/marketing/YOUTUBE_EPISODE_01_MEET_ODEI_QUANT.md",
+      "title": "YOUTUBE EPISODE 01 MEET ODEI QUANT",
+      "category": "Marketing",
+      "format": "MD",
+      "htmlPath": "marketing/YOUTUBE_EPISODE_01_MEET_ODEI_QUANT.html"
+    },
+    {
       "path": "docs/MONGODB_PRODUCTION_RUNTIME.md",
       "title": "MONGODB PRODUCTION RUNTIME",
       "category": "Implementation",
@@ -193,6 +207,34 @@
       "htmlPath": "ODEI_QUANT_PARTNER_SUPPORT_ROI_MANAGEMENT_SYSTEM.html"
     },
     {
+      "path": "docs/OPEN_SOURCE_TRADING_STACK_ASSESSMENT.md",
+      "title": "OPEN SOURCE TRADING STACK ASSESSMENT",
+      "category": "Quant & Trading",
+      "format": "MD",
+      "htmlPath": "OPEN_SOURCE_TRADING_STACK_ASSESSMENT.html"
+    },
+    {
+      "path": "docs/operations/BRANCH_PRUNE_RECORD_2026-12-07.md",
+      "title": "BRANCH PRUNE RECORD 2026 12 07",
+      "category": "Operations",
+      "format": "MD",
+      "htmlPath": "operations/BRANCH_PRUNE_RECORD_2026-12-07.html"
+    },
+    {
+      "path": "docs/operations/BRANCH_PRUNE_RUNBOOK.md",
+      "title": "BRANCH PRUNE RUNBOOK",
+      "category": "Operations",
+      "format": "MD",
+      "htmlPath": "operations/BRANCH_PRUNE_RUNBOOK.html"
+    },
+    {
+      "path": "docs/operations/LIVE_AUTHENTICATED_DEPLOYMENT_GATES.md",
+      "title": "LIVE AUTHENTICATED DEPLOYMENT GATES",
+      "category": "Operations",
+      "format": "MD",
+      "htmlPath": "operations/LIVE_AUTHENTICATED_DEPLOYMENT_GATES.html"
+    },
+    {
       "path": "docs/operations/OIDC_ADMIN_SIGNIN_SETUP.md",
       "title": "OIDC ADMIN SIGNIN SETUP",
       "category": "Operations",
@@ -200,11 +242,11 @@
       "htmlPath": "operations/OIDC_ADMIN_SIGNIN_SETUP.html"
     },
     {
-      "path": "docs/OPEN_SOURCE_TRADING_STACK_ASSESSMENT.md",
-      "title": "OPEN SOURCE TRADING STACK ASSESSMENT",
-      "category": "Quant & Trading",
+      "path": "docs/operations/VERCEL_ENVIRONMENT_SYNC_SETUP.md",
+      "title": "VERCEL ENVIRONMENT SYNC SETUP",
+      "category": "Operations",
       "format": "MD",
-      "htmlPath": "OPEN_SOURCE_TRADING_STACK_ASSESSMENT.html"
+      "htmlPath": "operations/VERCEL_ENVIRONMENT_SYNC_SETUP.html"
     },
     {
       "path": "docs/OQ_ADVANCED_STRATEGY_TEMPLATES.md",
@@ -361,13 +403,6 @@
       "htmlPath": "OQ15_PENDING_LIMIT_SIMULATOR.html"
     },
     {
-      "path": "docs/architecture/OQ15_PENDING_LIMIT_SIMULATOR.md",
-      "title": "OQ15 PENDING LIMIT SIMULATOR",
-      "category": "Architecture",
-      "format": "MD",
-      "htmlPath": "architecture/OQ15_PENDING_LIMIT_SIMULATOR.html"
-    },
-    {
       "path": "docs/OQ17_PORTFOLIO_ARITHMETIC_GUARDS.md",
       "title": "OQ17 PORTFOLIO ARITHMETIC GUARDS",
       "category": "Implementation",
@@ -410,18 +445,18 @@
       "htmlPath": "PARALLEL_ENGINEERING_CHECKPOINT_2026-12-29.html"
     },
     {
-      "path": "docs/PARALLEL_ENGINEERING_PROGRAMME.md",
-      "title": "PARALLEL ENGINEERING PROGRAMME",
-      "category": "Reference",
-      "format": "MD",
-      "htmlPath": "PARALLEL_ENGINEERING_PROGRAMME.html"
-    },
-    {
       "path": "docs/PARALLEL_ENGINEERING_PROGRAMME_2026-12-29.md",
       "title": "PARALLEL ENGINEERING PROGRAMME 2026 12 29",
       "category": "Reference",
       "format": "MD",
       "htmlPath": "PARALLEL_ENGINEERING_PROGRAMME_2026-12-29.html"
+    },
+    {
+      "path": "docs/PARALLEL_ENGINEERING_PROGRAMME.md",
+      "title": "PARALLEL ENGINEERING PROGRAMME",
+      "category": "Reference",
+      "format": "MD",
+      "htmlPath": "PARALLEL_ENGINEERING_PROGRAMME.html"
     },
     {
       "path": "docs/POST_QUANTUM_CRYPTOGRAPHY_PROGRAMME.md",
@@ -452,11 +487,11 @@
       "htmlPath": "README.html"
     },
     {
-      "path": "docs/architecture/README.md",
-      "title": "README",
-      "category": "Architecture",
+      "path": "docs/REQUIREMENTS_TRACEABILITY_MASTER.md",
+      "title": "REQUIREMENTS TRACEABILITY MASTER",
+      "category": "Implementation",
       "format": "MD",
-      "htmlPath": "architecture/README.html"
+      "htmlPath": "REQUIREMENTS_TRACEABILITY_MASTER.html"
     },
     {
       "path": "docs/requirements-traceability.md",
@@ -466,32 +501,11 @@
       "htmlPath": "requirements-traceability.html"
     },
     {
-      "path": "docs/REQUIREMENTS_TRACEABILITY_MASTER.md",
-      "title": "REQUIREMENTS TRACEABILITY MASTER",
-      "category": "Implementation",
-      "format": "MD",
-      "htmlPath": "REQUIREMENTS_TRACEABILITY_MASTER.html"
-    },
-    {
-      "path": "docs/architecture/SERVER_SIDE_ADMIN_FOUNDATION.md",
-      "title": "SERVER SIDE ADMIN FOUNDATION",
-      "category": "Architecture",
-      "format": "MD",
-      "htmlPath": "architecture/SERVER_SIDE_ADMIN_FOUNDATION.html"
-    },
-    {
       "path": "docs/SETTLEMENT_LEDGER_RECONCILIATION_WORKER.md",
       "title": "SETTLEMENT LEDGER RECONCILIATION WORKER",
       "category": "Economics & Integrations",
       "format": "MD",
       "htmlPath": "SETTLEMENT_LEDGER_RECONCILIATION_WORKER.html"
-    },
-    {
-      "path": "docs/marketing/SEVEN_DAY_EDITORIAL_CALENDAR.md",
-      "title": "SEVEN DAY EDITORIAL CALENDAR",
-      "category": "Marketing",
-      "format": "MD",
-      "htmlPath": "marketing/SEVEN_DAY_EDITORIAL_CALENDAR.html"
     },
     {
       "path": "docs/SOCIAL_PRESENCE_AND_DEVELOPMENT_COMMUNICATIONS.md",
@@ -536,18 +550,18 @@
       "htmlPath": "TELEGRAM_WEBHOOK_IMPLEMENTATION_STATUS.html"
     },
     {
-      "path": "docs/operations/VERCEL_ENVIRONMENT_SYNC_SETUP.md",
-      "title": "VERCEL ENVIRONMENT SYNC SETUP",
-      "category": "Operations",
-      "format": "MD",
-      "htmlPath": "operations/VERCEL_ENVIRONMENT_SYNC_SETUP.html"
-    },
-    {
       "path": "docs/VT_MARKETS_PRODUCTION_EXECUTION_PROGRAMME.md",
       "title": "VT MARKETS PRODUCTION EXECUTION PROGRAMME",
       "category": "Quant & Trading",
       "format": "MD",
       "htmlPath": "VT_MARKETS_PRODUCTION_EXECUTION_PROGRAMME.html"
+    },
+    {
+      "path": "docs/WHOLE_ECOSYSTEM_DOCUMENTATION_AUDIT_2027-01-01.md",
+      "title": "WHOLE ECOSYSTEM DOCUMENTATION AUDIT 2027 01 01",
+      "category": "Implementation",
+      "format": "MD",
+      "htmlPath": "WHOLE_ECOSYSTEM_DOCUMENTATION_AUDIT_2027-01-01.html"
     },
     {
       "path": "docs/WHOLE_ECOSYSTEM_GLOBAL_RESEARCH_AND_AUDIT_2026-12-25.md",
@@ -583,13 +597,6 @@
       "category": "Economics & Integrations",
       "format": "MD",
       "htmlPath": "WORDPRESS_PLUGIN_GLOBAL_RESEARCH.html"
-    },
-    {
-      "path": "docs/marketing/YOUTUBE_EPISODE_01_MEET_ODEI_QUANT.md",
-      "title": "YOUTUBE EPISODE 01 MEET ODEI QUANT",
-      "category": "Marketing",
-      "format": "MD",
-      "htmlPath": "marketing/YOUTUBE_EPISODE_01_MEET_ODEI_QUANT.html"
     }
   ]
 }

@@ -43,13 +43,7 @@ The console's bundled synthetic preview is ON by default so every screen has con
 
 ## Browser session and CSRF contract
 
-> **Implementation status (2026-12-07): specified, not implemented.** The running
-> service authenticates with an OIDC RS256 bearer token only. It does not issue a
-> session cookie, does not serve a CSRF bootstrap, and does not yet accept
-> `credentials: "include"`. No state-changing route is reachable, so the gap cannot
-> be exploited today, but the contract below is a requirement on the service, not a
-> description of it. See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) and
-> §9 of [SERVER_SIDE_ADMIN_FOUNDATION.md](architecture/SERVER_SIDE_ADMIN_FOUNDATION.md).
+> **Implementation status (1 January 2027): foundations implemented; production acceptance remains open.** The repository now includes server-managed session and CSRF route foundations, persistent OIDC transaction storage, confidential code-exchange/verification boundaries and session-bound workspace selection. These do not establish a configured ODEI ID provider or deployed browser-login acceptance. Production issuer/client configuration, approved KMS and confidential-client secret providers, trusted-origin setup, independent security review and real-browser deployment evidence remain required. See [the current implementation register](IMPLEMENTATION_STATUS.md), [OIDC setup runbook](operations/OIDC_ADMIN_SIGNIN_SETUP.md) and [deployment gates](operations/LIVE_AUTHENTICATED_DEPLOYMENT_GATES.md).
 
 The administrative browser client uses a server-managed session cookie named
 `__Host-odei_session`. The production cookie must be Secure, HttpOnly,
