@@ -26,7 +26,11 @@ function safeProviderDescription(value) {
     typeof value.accountId !== "string" ||
     !SAFE_ACCOUNT_ID.test(value.accountId) ||
     !Array.isArray(value.credentialScopes) ||
-    value.credentialScopes.some((scope) => typeof scope !== "string")
+    value.credentialScopes.length > 8 ||
+    value.credentialScopes.some(
+      (scope) => typeof scope !== "string" || !["read:market", "read:account", "sandbox:order"].includes(scope),
+    ) ||
+    new Set(value.credentialScopes).size !== value.credentialScopes.length
   ) {
     throw new Error("BROKER_SANDBOX_DESCRIPTION_INVALID");
   }
