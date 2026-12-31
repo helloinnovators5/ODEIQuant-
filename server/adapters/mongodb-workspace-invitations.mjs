@@ -103,7 +103,14 @@ export function createMongoWorkspaceInvitationStore({
 
   async function ensureIndexes() {
     await Promise.all([
-      invitations.createIndex({ tokenHash: 1 }, { unique: true, name: "uq_workspace_invitation_token_hash" }),
+      invitations.createIndex(
+        { tokenHash: 1 },
+        {
+          unique: true,
+          name: "uq_workspace_invitation_token_hash",
+          partialFilterExpression: { tokenHash: { $type: "string" } },
+        },
+      ),
       invitations.createIndex(
         { tenantId: 1, workspaceId: 1, normalizedEmail: 1, status: 1 },
         {
