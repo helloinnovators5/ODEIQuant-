@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 test("workspace invite fragment is cleared and token is sent only in the OIDC start body", async ({ page }) => {
   const invitationToken = Buffer.alloc(32, 42).toString("base64url");
-  let postedBody: unknown;
+  let postedBody;
 
   await page.route("**/v1/auth/oidc/start", async (route) => {
     expect(route.request().method()).toBe("POST");
