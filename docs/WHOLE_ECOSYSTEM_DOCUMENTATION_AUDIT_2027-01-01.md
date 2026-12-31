@@ -251,3 +251,12 @@ A complete fetch pass over all 87 paths declared in the current mainline `docs/l
 ### Programme continuation
 
 Keep API routing, authenticated OIDC/workspace lifecycle, MongoDB production operations, MAC worker, account-wide risk reservations, sell/close/reduce lifecycle, settlement reconciliation, market-data licensing/provenance, Telegram, Notice Board, Developer Platform, WooCommerce, WordPress, PQC and VT Markets in parallel dependency-aware lanes. Preserve fail-closed readiness and the live-trading release gates.
+
+
+## 31 December 2026 — API runtime and responsive acceptance follow-up
+
+- PR #767 merged to main as `b23a0db2bc7c94238e5ced75ee2b767450380e49`. It resolves the source-level Vercel routing defect: Nitro provides the `/v1/*` handler and dispatches through the existing Node server runtime with a bounded request bridge. The former rewrite targeted a nonexistent `/api/v1` function. All five exact-head and all five post-merge checks passed.
+- PR #769 merged as `243d32b21276687e0d8217fdad097798bff12ad7`. Its 12-width × 24-module Chromium matrix found and fixed a 1px OQ-12 overflow at 320px, caused by an unbroken workbench helper hint. All 22 exact-head Browser E2E tests, Vite CI and CodeQL passed. Post-merge workflows are still in progress at this checkpoint.
+- This responsive evidence is limited to Chromium root/body overflow and navigation assertions. WCAG/axe, screen readers, 200% zoom, full touch-target acceptance, Firefox/WebKit, offline/slow-network and performance remain unverified.
+- **Deployment boundary:** Vercel's daily deployment quota has prevented a current-head preview for the Nitro routing fix. The API handler is merged and CI-tested, but canonical production `/v1/health` and `/v1/ready` are not yet reverified after deployment. Keep production API acceptance open.
+- PR #761 remains divergent/not mergeable; its workspace membership/OIDC/MongoDB changes and Workspace Members CSS must be reconciled in a separate, carefully scoped delivery.
