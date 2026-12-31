@@ -48,6 +48,7 @@ function inline(s, file) {
     .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
     .replace(/\*([^*]+)\*/g, "<em>$1</em>");
 }
+
 function markdown(src, file) {
   const lines = src.replace(/\r/g, "").split("\n"),
     out = [];
