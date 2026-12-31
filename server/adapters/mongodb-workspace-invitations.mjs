@@ -21,10 +21,18 @@ function normalizeEmail(value) {
 function validateIssuer(value) {
   if (typeof value !== "string" || value.length > 500) throw new TypeError("OIDC issuer is invalid.");
   const url = new URL(value);
-  if (url.protocol !== "https:" || url.origin !== value.replace(/\/$/, "") || url.username || url.password || url.search || url.hash) {
+  const normalized = value.replace(/\/$/, "");
+  if (
+    url.protocol !== "https:" ||
+    url.href.replace(/\/$/, "") !== normalized ||
+    url.username ||
+    url.password ||
+    url.search ||
+    url.hash
+  ) {
     throw new TypeError("OIDC issuer must be an exact HTTPS issuer URL.");
   }
-  return value.replace(/\/$/, "");
+  return normalized;
 }
 
 function validateToken(value) {
@@ -136,10 +144,19 @@ export function createMongoWorkspaceInvitationStore({
             if (existingMembership) throw new Error("IDENTITY_ALREADY_HAS_ACTIVE_MEMBERSHIP");
           }
           const existingInvitation = await invitations.findOne(
-            { tenantId, workspaceId, normalizedEmail, status: "pending", expiresAt: { $gt: createdAt } },
+            { tenantId, workspaceId, normalizedEmail, status: "pending" },
             { session: transaction },
           );
-          if (existingInvitation) throw new Error("PENDING_INVITATION_ALREADY_EXISTS");
+          if (existingInvitation?.expiresAt instanceof Date && existingInvitation.expiresAt > createdAt) {
+            throw new Error("PENDING_INVITATION_ALREADY_EXISTS");
+          }
+          if (existingInvitation) {
+            await invitations.updateOne(
+              { id: existingInvitation.id, status: "pending" },
+              { $set: { status: "expired", tokenHash: null } },
+              { session: transaction },
+            );
+          }
           const inserted = await invitations.insertOne(
             {
               id,
