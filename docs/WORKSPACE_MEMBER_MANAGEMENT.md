@@ -13,3 +13,17 @@ It does not create identity-provider accounts, infer an identity from a browser-
 ## Remaining production work
 
 A complete member-facing onboarding experience additionally needs an invitation lifecycle integrated with the configured OIDC provider and a trusted email delivery service: create expiring single-use invitation tokens, store only token hashes, verify the authenticated email claim and issuer at acceptance, consume the token atomically, and audit every transition. Until connected, only pre-provisioned identities can be assigned. Do not describe email invitations as operational.
+
+## MongoDB invitation lifecycle storage foundation — 31 December 2026
+
+The Nitro/MongoDB branch adds `server/adapters/mongodb-workspace-invitations.mjs` and composes it into the MongoDB runtime. The store provides:
+
+- Workspace-admin-only invitation creation, listing and revocation.
+- 32-byte random URL-safe single-use tokens; only SHA-256 token digests are persisted.
+- Exact HTTPS OIDC issuer binding, normalized recipient email and role scope.
+- One-hour to seven-day expiry, stale-pending invite expiry, and atomic transaction-based acceptance.
+- Acceptance only from a verified OIDC identity whose issuer and verified email match the invitation.
+- Atomic identity provisioning (when no existing subject identity is present), membership activation and token consumption; replay is rejected.
+- Audit events in the same MongoDB transaction.
+
+**Not yet operational end-to-end:** the store is not yet exposed through authenticated HTTP endpoints or a dashboard Members screen; there is no configured email-delivery provider or invite resend worker. The one-time token is returned to the trusted caller for a future delivery/copy-link workflow and is never stored in plaintext. Do not claim workspace onboarding is complete until API/UI integration, verified OIDC callback acceptance, email delivery, session invalidation on membership changes, tenant-isolation tests and authenticated browser E2E pass.
