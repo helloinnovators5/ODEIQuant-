@@ -31,11 +31,12 @@ function setup() {
     }),
   };
   const adminUsers = {
-    findOne: vi.fn(async ({ id, externalSubject, active }) =>
-      id === ids.user && externalSubject === "oidc-subject" && active === true
+    findOne: vi.fn(async ({ id, externalSubject, active }) => {
+      if (id === ids.actor && active === true) return { id, active: true };
+      return id === ids.user && externalSubject === "oidc-subject" && active === true
         ? { id, externalSubject, active: true }
-        : null,
-    ),
+        : null;
+    }),
   };
   const transaction = {
     withTransaction: vi.fn(async (callback) => callback()),
