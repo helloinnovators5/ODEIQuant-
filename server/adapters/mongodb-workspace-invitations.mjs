@@ -34,7 +34,7 @@ function validateIssuer(value) {
   ) {
     throw new TypeError("OIDC issuer must be an exact HTTPS issuer URL.");
   }
-  return normalized;
+  return value;
 }
 
 function validateToken(value) {
