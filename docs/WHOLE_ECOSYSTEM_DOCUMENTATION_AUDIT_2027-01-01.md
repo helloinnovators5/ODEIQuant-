@@ -207,3 +207,22 @@ The responsive-browser evidence currently covers 320–768px, navigation/history
 ### Programme-wide implementation boundary
 
 The OQ and ecosystem register remains active across identity, MongoDB, MAC/MAD, demo-data controls, Notice Board, market data, research lineage, execution and risk, ledger and settlement, Developer Platform, billing, WooCommerce, WordPress, Telegram, PQC/Solana, VT Markets, frontend/backend integration, deployment, security and governance. Research/specification coverage is not implementation evidence. No live-money trading readiness or profitable autonomous trading claim is made without full end-to-end and forward-performance evidence.
+
+
+## Mainline evidence refresh — 30 December 2026
+
+- **Current mainline merge:** PR #759 merged as `a46bf94f3d5822e135a65b363802b8df0c558931`. Its exact PR head `bdd56490d70802cfc4ad16e177a64e6c4f4ea5a3` passed Vite CI, Browser E2E, MongoDB replica-set integration, PostgreSQL control-plane migration tests and CodeQL before merge.
+- **Documentation inventory:** mainline `docs/library-manifest.json` declares 87 sources, and `docs/README.md` also reports 87. Earlier audit passages in this file that state 85 describe an older snapshot and are historical, not the current inventory. The 87-entry manifest is the current indexed catalogue; a fresh complete source-tree-to-generated-HTML build remains the authoritative coverage check for every release.
+- **PR #761 remains unmerged:** its latest recorded head is `68888c3daf9583c9e308000f9ba33fed4126db04`. The branch is divergent from main and GitHub reports it not mergeable. It adds Nitro API routing, MongoDB session/workspace/invitation adapters and workspace invitation UI, but its latest head has not received a fresh complete CI run in the current evidence snapshot. Do not treat those branch changes as mainline or production capabilities.
+- **Production API routing remains defective:** `https://odeiquant.vercel.app/v1/health` and `/v1/ready` have returned SPA HTML instead of the API JSON contract. A Vercel deployment attempt for the latest PR #761 head was rejected by the daily deployment quota. No current-head preview or production acceptance is established.
+- **MongoDB control-plane:** PR #759 adds transactional membership primitives and runtime/index foundations. It does not complete production MongoDB provisioning, least-privilege app credentials, session/workspace-selection cutover, invitation email delivery, authenticated member endpoints, data migration/reconciliation or production browser acceptance. Preserve the owner-requested Atlas `0.0.0.0/0` access-list entry unchanged; document its broad exposure as a risk and do not reuse the visible `atlasAdmin` principal for application runtime.
+- **Post-merge checks:** Vite CI, Browser E2E, MongoDB replica-set integration and PostgreSQL migration checks passed on the merge push. CodeQL was still in progress at the last poll. The Vercel status check reported a build-rate-limit failure; this is a deployment-platform blocker, not evidence that the source build or API routes are healthy.
+- **Acceptance boundary:** all 24 OQ modules remain In Progress / 0 Verified Built in the central acceptance register. Targeted PRs and unit/integration tests are not whole-module or production acceptance. Live trading remains gated; no profitability claim is supported.
+
+### Immediate continuation lanes
+
+1. Reconcile PR #761 against current main without dropping either branch's security invariants; rerun all exact-head checks and fix API route deployment mapping.
+2. Add responsive E2E coverage beyond the existing 320–768px Chromium checks: desktop breakpoints, 200% zoom, keyboard/focus, touch targets, horizontal overflow, cross-browser and slow-network behavior.
+3. Finish MongoDB app-database provisioning, least-privilege runtime principal, replica-set operational acceptance, backup/restore and failover evidence.
+4. Complete OQ-15/OQ-18 close/reduce and authoritative inventory; OQ-19/OQ-20 settlement exception reconciliation; licensed data/research provenance; MAC worker supervision; and all ecosystem integration lanes.
+5. Keep public-repository classification review owner-led. This audit records classification risk; it does not infer a secret exposure or silently remove historical material.
