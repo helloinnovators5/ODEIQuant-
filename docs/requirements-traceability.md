@@ -19,14 +19,14 @@ This concise register translates the ODEI Quant Version 2.0 control-plane requir
 
 | ID | Requirement | Acceptance evidence | Current state |
 |---|---|---|---|
-| V2-01 | Register all 24 OQ modules and calculate total, verified-built and remaining. | Unique OQ-01–OQ-24 records; automated registry tests; persisted evidence-backed status. | Frontend registry baseline |
-| V2-02 | MAC identity and privileged administration. | ODEI ID, MFA, RBAC/ABAC, session controls, approval gates and privileged audit events. | Not implemented |
-| V2-03 | Central environment-variable governance. | Canonical metadata registry, owner, classification, scope, validation and secret references. | UI placeholder only |
-| V2-04 | Autonomous Vercel synchronization. | Server worker, project/environment allowlists, approvals, redacted logs, retries, drift detection, deployment verification and rollback. | Not implemented |
-| V2-05 | Governed Demo Data lifecycle. | OFF-by-default synthetic datasets; scoped ON/OFF, Hide/Show, Seed, Reset and Remove; immutable audit evidence. | UI placeholder only |
-| V2-06 | Autonomous test orchestration. | Seed → test → verify → report → cleanup, isolated fixtures and evidence ingestion into MAD. | Not implemented |
-| V2-07 | Production hardening. | Threat model, least privilege, independent security review, recovery and rollback exercises. | Not implemented |
-| V2-08 | MAD coverage across every module. | Owner, status, health, dependencies, CI evidence, acceptance evidence and release state per module. | Registry baseline only |
+| V2-01 | Register all 24 OQ modules and calculate total, verified-built and remaining. | Unique OQ-01–OQ-24 records; automated registry tests; persisted evidence-backed status. | Server registry and MAD reporting foundations exist; all 24 remain In Progress and 0 Verified Built pending full module acceptance. |
+| V2-02 | MAC identity and privileged administration. | ODEI ID, MFA, RBAC/ABAC, session controls, approval gates and privileged audit events. | Partially implemented: OIDC/session/CSRF, workspace selection, permission gates and approval foundations exist; configured ODEI ID/MFA provider and deployed security acceptance remain outstanding. |
+| V2-03 | Central environment-variable governance. | Canonical metadata registry, owner, classification, scope, validation and secret references. | Partially implemented: server-side metadata inventory, opaque secret references and audited approval requests exist; complete target mapping, ownership/classification coverage and production operation remain outstanding. |
+| V2-04 | Autonomous Vercel synchronization. | Server worker, project/environment allowlists, approvals, redacted logs, retries, drift detection, deployment verification and rollback. | Worker foundation implemented for allowlisted Development/Preview targets with durable leases, Vault resolution and Vercel client; ODEI Git project binding, supervised deployment, drift/reconciliation and end-to-end sync remain blocked/unverified. |
+| V2-05 | Governed Demo Data lifecycle. | OFF-by-default synthetic datasets; scoped ON/OFF, Hide/Show, Seed, Reset and Remove; immutable audit evidence. | Partially implemented: MAC lifecycle controls and deterministic synthetic fixture-provider foundation exist; complete isolated seed/reset/remove orchestration and production acceptance remain outstanding. |
+| V2-06 | Autonomous test orchestration. | Seed → test → verify → report → cleanup, isolated fixtures and evidence ingestion into MAD. | CI and fixture foundations exist; a complete supervised seed/test/verify/report/cleanup orchestrator with MAD evidence ingestion is not yet accepted. |
+| V2-07 | Production hardening. | Threat model, least privilege, independent security review, recovery and rollback exercises. | Partially implemented in code and CI; independent production security review, deployed recovery/rollback drills and signed operational acceptance remain outstanding. |
+| V2-08 | MAD coverage across every module. | Owner, status, health, dependencies, CI evidence, acceptance evidence and release state per module. | Registry-backed dashboard and evidence surfaces exist; complete live health, owner/dependency and acceptance-evidence coverage remains outstanding. |
 
 ## Module completion policy
 
@@ -55,4 +55,4 @@ ODEI Quant's trading intelligence and trading records must remain distinct from 
 
 ## Current repository scope
 
-The repository currently provides the Vite frontend baseline, MAC/MAD interface surfaces and OQ module registry. It does not yet provide the secured backend services listed above. No production Vercel environment has been changed by this work.
+The repository now includes a Vite/React frontend, server-side administrative and identity foundations, permission-gated MAC workflows, a registry-backed MAD, audited configuration metadata and approval requests, a bounded MAC/Vercel worker foundation, synthetic demo fixture providers, and multiple persistence/worker adapters. These are partially integrated capabilities, not production acceptance. The Vercel GitHub Login Connection and ODEI project binding remain external blockers; approved production identity/KMS composition, complete demo orchestration, runtime supervision and end-to-end deployment evidence remain outstanding. See [the current implementation register](IMPLEMENTATION_STATUS.md) for the dated evidence boundary.
