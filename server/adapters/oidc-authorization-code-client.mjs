@@ -105,10 +105,41 @@ function validateClaims(
   }
   const mfaContext = `${payload.acr ?? "urn:odei:mfa:amr"};${[...methods].sort().join(",")}`;
   if (mfaContext.length > 256) throw new Error("OIDC ID token MFA context is too large.");
+  let emailClaims = {};
+  if (payload.email !== undefined) {
+    if (
+      typeof payload.email !== "string" ||
+      payload.email.length < 3 ||
+      payload.email.length > 254 ||
+      /[\u0000-\u0020\u007f]/.test(payload.email) ||
+      !payload.email.includes("@") ||
+      (payload.email_verified !== undefined && typeof payload.email_verified !== "boolean")
+    ) {
+      throw new Error("OIDC verified email claim is invalid.");
+    }
+    emailClaims = { email: payload.email.toLowerCase(), emailVerified: payload.email_verified === true };
+  } else if (payload.email_verified !== undefined) {
+    throw new Error("OIDC verified email claim is invalid.");
+  }
+  let displayName;
+  if (payload.name !== undefined) {
+    if (
+      typeof payload.name !== "string" ||
+      payload.name.length < 1 ||
+      payload.name.length > 160 ||
+      payload.name.trim() !== payload.name ||
+      /[\u0000-\u001f\u007f]/.test(payload.name)
+    ) {
+      throw new Error("OIDC display-name claim is invalid.");
+    }
+    displayName = payload.name;
+  }
   return Object.freeze({
     subject: payload.sub,
     authTime: payload.auth_time,
     mfaContext,
+    ...emailClaims,
+    ...(displayName ? { displayName } : {}),
   });
 }
 
