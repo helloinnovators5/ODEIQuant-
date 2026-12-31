@@ -1,3 +1,31 @@
+# Latest holistic documentation and engineering checkpoint — 1 January 2027
+
+This checkpoint supersedes earlier dated summaries below; historical records are retained for audit context.
+
+- **Mainline baseline:** `main` was `83fe1f93abd446c3c03057b5f597eff6b2a755c1` before the two code merges recorded here.
+- **PR #747 merged** as `84b0dfd92fc3ae27c8065b92445db9490280848d`: OQ-20 settlement-reconciliation worker batch-array boundary validation. Its rebased exact head passed Vite CI, Browser E2E, PostgreSQL migration tests and CodeQL. The MongoDB replica-set workflow is path-filtered to MongoDB adapter/runtime changes and did not apply to this worker-only change.
+- **PR #751 merged** as `22760820769c6c48b1c13e49ef0b193749e13e13`: OQ-22 Developer Platform API-key scope-array validation. Its rebased exact head passed Vite CI, Browser E2E, PostgreSQL migration tests and CodeQL. The MongoDB replica-set workflow did not apply to this PostgreSQL-backed module change.
+- **PR #750 merged** as `491027025260db14ba1b0911361d2f8f474cd0b7`: OQ-05 MongoDB market-data batch-array validation; all five exact-head workflows passed.
+- **PR #749 merged** as `f860364a403f6519b76f342af3a8485c77373a8e`: OQ-15/OQ-18 MongoDB reservation-expiry batch-array validation; all five exact-head workflows passed.
+- **PR #753 merged** as `83fe1f93abd446c3c03057b5f597eff6b2a755c1`: prior engineering checkpoint documentation.
+- **Holistic documentation audit:** the 84-source docs library inventory was reconciled; a new audit record is now included, making 85 manifest entries. The build generator verifies one-to-one source/manifest/generated-HTML coverage, renders Markdown tables and resolves safe internal Markdown links to HTML pages.
+- **Toolchain/docs reconciliation:** README and contributor guidance now match Node `>=22.24.0` and TypeScript `~7.1.2`; V2 control-plane traceability and the architecture identity-status paragraph were refreshed.
+- **Global OQ acceptance remains unchanged:** 24 active workstreams / 24 In Progress / 0 Verified Built. These PRs are targeted hardening and documentation work, not complete module acceptance.
+- **Tracked parallel workstreams remain active (16):** #352 WordPress; #350 WooCommerce; #349 Developer Platform; #348 Notice Board; #329 whole-ecosystem audit; #327 Telegram; #318 repository governance; #314 ledger/settlement/treasury; #313 PQC/Solana; #312 market-data/AI provenance; #311 authenticated frontend; #309 execution reservations/reconciliation; #308 MAC/Vercel worker; #307 MongoDB operations; #163 frontend/backend integration; #115 VT Markets production execution.
+- **Production target:** `https://odeiquant.vercel.app`. Authenticated production deployment remains unverified because the Vercel GitHub Login Connection and ODEI project binding are absent. Do not change unrelated Vercel projects or secrets.
+- **Trading boundary:** sell/close/reduce-position lifecycle and authoritative broker inventory remain incomplete. Live execution remains gated by provider, legal/jurisdiction, identity, data, risk, persistence, reconciliation, operational and release evidence. No profitability claim is made.
+
+## Next parallel engineering priorities
+
+1. **OQ-15/OQ-18 (#309):** authoritative instrument-level inventory, sell/close/reduce reservations, per-fill risk and crash/cancel/partial-fill reconciliation.
+2. **OQ-19/OQ-20 (#314):** provider statement matching, durable worker scheduling, exception handling and restart-safe ledger reconciliation.
+3. **OQ-05/OQ-06/OQ-09/OQ-10/OQ-13 (#312):** licensed data, revision-aware point-in-time provenance, frozen datasets and independently verified research lineage.
+4. **Frontend/auth/MAC (#308/#311/#163):** Vercel project binding, authenticated preview lifecycle, supervised workers, deployment health and rollback evidence.
+5. **Platform lanes (#327/#348/#349/#350/#352/#313/#115):** continue provider lifecycle and independent implementation slices with explicit acceptance boundaries.
+6. **Operations/governance (#307/#318):** MongoDB backup/restore/failover evidence and enforceable repository rulesets.
+
+---
+
 # Latest parallel engineering checkpoint — 30 December 2026 (main 282c73e7)
 
 This checkpoint supersedes earlier dated summaries below; historical entries are retained for audit context.
