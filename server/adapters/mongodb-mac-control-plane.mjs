@@ -200,7 +200,8 @@ export function createMongoMacControlPlane({
     }
     const now = new Date(clock());
     const payload = record(input.payload ?? {}, "MAC job payload");
-    assertMetadataOnly(payload);\n    const payloadJson = JSON.stringify(payload);
+    assertMetadataOnly(payload);
+    const payloadJson = JSON.stringify(payload);
     if (Buffer.byteLength(payloadJson, "utf8") > 32_768) throw new RangeError("MAC job payload is too large.");
     const job = {
       id: randomUUID(), idempotencyKey, provider, operation, targetReference,
