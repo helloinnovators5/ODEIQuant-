@@ -109,3 +109,15 @@ All multi-document security transitions must use MongoDB transactions on a repli
 ## Current status
 
 The MongoDB RBAC and tenant/workspace resolver building blocks exist, and a transactional membership primitive is under review in PR #759. The MongoDB session repository, MongoDB session-bound workspace-selection repository, invitation lifecycle, authenticated endpoints, dashboard UI, complete migration/reconciliation, and production provider verification remain outstanding. PR #759 is not an operational member-access release.
+
+
+## Mainline status supersession — 30 December 2026
+
+The earlier “Current status” section above is historical and is superseded by this update:
+
+- PR #759 merged to main as `a46bf94f3d5822e135a65b363802b8df0c558931`. It adds MongoDB transactional workspace membership primitives, runtime construction/index initialization and migration documentation. Its five exact-head checks passed before merge.
+- PR #761 contains additional MongoDB-native browser-session, workspace-selection, OIDC, invitation and Nitro API work, but remains unmerged and not mergeable against current main. Its latest recorded head is not validated by a fresh complete CI run. These branch capabilities must not be described as mainline or production-operational.
+- The current implementation is therefore **partially advanced, not cut over**. Production MongoDB application database and least-privilege credentials, full session/workspace/RBAC authority, reconciled data migration, authenticated member HTTP routes, verified invitation acceptance and trusted email delivery, and production end-to-end acceptance remain open.
+- Production `/v1/health` and `/v1/ready` on the canonical domain have returned SPA HTML instead of JSON. Vercel quota blocked the latest-head deployment attempt. API routing and deployment acceptance remain blockers.
+
+Do not infer production readiness from merged membership primitives, branch-only OIDC/invitation code, or passing isolated tests. Keep readiness fail-closed and retain the documented rollback, tenant isolation, audit, token hashing and replay protections.
