@@ -138,8 +138,8 @@ This section records a new source-level review after the workspace-member MongoD
 
 ### Documentation source/library reconciliation
 
-- The workspace branch adds `docs/MONGODB_NATIVE_CONTROL_PLANE_MIGRATION.md`.
-- The documentation-library manifest now includes that source and its standalone HTML output path; the manifest count and handbook count are updated to **86**.
+- The workspace branch adds `docs/MONGODB_NATIVE_CONTROL_PLANE_MIGRATION.md` and `docs/WORKSPACE_MEMBER_MANAGEMENT.md`.
+- The documentation-library manifest now includes that source and its standalone HTML output path; the manifest count and handbook count are updated to **87**.
 - The browser E2E failure on the preceding branch head was traced to the new Markdown source being absent from `docs/library-manifest.json`. This was a build-server startup failure, not a responsive-layout assertion failure.
 - The library generator enforces exact one-to-one source/manifest coverage and verifies every generated HTML page. The new CI run must pass this check before the documentation library is considered reconciled.
 
