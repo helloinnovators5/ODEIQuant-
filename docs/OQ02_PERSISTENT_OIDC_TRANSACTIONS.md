@@ -1,6 +1,6 @@
 # OQ-02 — durable OIDC authorization transactions
 
-**Status:** PostgreSQL transaction-store implementation and database-backed replay tests added on a feature branch. No provider credentials, KMS key, production route or ODEI ID issuer is configured. OQ-02 remains incomplete.
+**Status:** PostgreSQL transaction-store implementation and database-backed replay tests added in the repository's main branch. No provider credentials, KMS key, production route or ODEI ID issuer is configured. OQ-02 remains incomplete.
 
 ## Persisted transaction model
 
