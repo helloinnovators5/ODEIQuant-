@@ -682,7 +682,7 @@ export function createAdminServer({
         return;
       }
       const allowedMethods =
-        pathname === WOOCOMMERCE_STORES_PATH
+        pathname === WOOCOMMERCE_STORES_PATH || pathname === OIDC_START_PATH
           ? ["GET", "POST"]
           : WOOCOMMERCE_STORE_MUTATION_PATH.test(pathname) ||
               POST_AUTH_PATHS.has(pathname) ||
@@ -1034,7 +1034,7 @@ export function createAdminServer({
           sendJson(
             response,
             405,
-            { error: { code: "METHOD_NOT_ALLOWED", message: "Only GET is allowed." } },
+            { error: { code: "METHOD_NOT_ALLOWED", message: "GET or POST is allowed." } },
             requestId,
             { ...corsHeaders, Allow: "GET" },
           );
@@ -1207,7 +1207,7 @@ export function createAdminServer({
       }
 
       if (pathname === OIDC_START_PATH) {
-        if (request.method !== "GET") {
+        if (request.method !== "GET" && request.method !== "POST") {
           sendJson(
             response,
             405,
@@ -1215,7 +1215,7 @@ export function createAdminServer({
             requestId,
             {
               ...corsHeaders,
-              Allow: "GET",
+              Allow: "GET, POST",
               "Set-Cookie": clearOidcStateCookie(),
             },
           );
