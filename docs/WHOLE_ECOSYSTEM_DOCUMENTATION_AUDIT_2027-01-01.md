@@ -201,3 +201,17 @@ This rules out a simple output-directory or manual-build override as a sufficien
 - The paper workflow remains synthetic and does not call broker order methods. Buy-entry reservations exist; authoritative per-instrument position inventory and exit reservations remain missing, so sell/close/reduce cannot be promoted.
 - The 15% drawdown, 3% daily loss, three-position ceiling and attached-stop requirements remain the intended hard limits. No independently reproducible unseen-data profitability evidence or broker reconciliation evidence is accepted at this checkpoint.
 - Live execution remains disabled. No real-money order submission, repeatable net profitability or autonomous trading completion is claimed.
+
+### Latest exact-head validation and invitation UI checkpoint — 31 December 2026
+
+- Current feature branch head: `89309bb19e2f962bcdf974bdbf56928d044b4020`.
+- Vite CI passed on this exact head: **146 test files / 1,517 tests**, lint, format, blueprint verification, type-check, Vite + Nitro production build and dependency audit (**0 vulnerabilities**).
+- Browser E2E passed **9/9 Chromium tests** on this exact head, including JSON health/readiness route behavior, 1 MiB request body limit, desktop navigation, 320px/mobile and tablet overflow, all 24 module deep links, keyboard navigation, and invitation-token fragment cleanup/body-only transmission.
+- MongoDB replica-set integration tests passed on this exact head.
+- PostgreSQL migration tests passed on this exact head.
+- CodeQL was still running at the last status check; do not mark it complete until the workflow reports success.
+- Workspace invitation APIs now include authenticated list/create/revoke routes, requiring an authenticated session, selected workspace, workspace_admin role and CSRF validation for mutations. The Members tab has a create-invitation form, pending-invitation list, one-time link display/copy and revocation. An invite acceptance page moves the token from the URL fragment into the POST body, clears it from browser history, and initiates OIDC without placing the token in the provider URL.
+- Invitation delivery is **not configured**. The UI provides a one-time link for an administrator to send through an approved secure channel; no email is sent. The invite acceptance callback, Mongo OIDC transaction store and membership provisioning code are present, but require a configured MongoDB Atlas cluster, KMS key, OIDC provider and authenticated production smoke tests before acceptance can be considered operational.
+- Atlas infrastructure discovery found one organization, no existing projects in that organization, and no clusters. A project named **ODEI Quant** was created (`6b35c886d3f52bde82ebca9b`). No cluster was created because the cloud provider and desired region have not been selected. No database user or network allowlist has been created.
+- Vercel deployment API reached its free daily deployment quota (HTTP 402) during the latest preview attempt. The earlier preview checkpoint still proves Nitro can emit a serverless API function and serve JSON health/readiness routes, but the newest invitation UI and latest runtime changes have not been redeployed to preview. Do not claim latest-head live preview or production promotion.
+- The Vercel project previously had zero environment variables. Production MongoDB and OIDC configuration remain unconnected until the Atlas cluster, database user, restricted network path, and OIDC/KMS secrets are provisioned.
