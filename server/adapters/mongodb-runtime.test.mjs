@@ -23,6 +23,7 @@ function makeClient({
   const collections = new Map([
     ["audit_events", makeCollection()],
     ["admin_users", makeCollection()],
+    ["admin_sessions", makeCollection()],
     ["role_assignments", makeCollection()],
     ["role_permissions", makeCollection()],
     ["permissions", makeCollection()],
@@ -99,6 +100,9 @@ describe("MongoDB runtime lifecycle", () => {
     expect(runtime.audit.update).toBeUndefined();
     expect(runtime.audit.delete).toBeUndefined();
     expect(runtime.authorizer).toBeTypeOf("function");
+    expect(runtime.adminSessions).toBeDefined();
+    expect(runtime.adminSessionWorkspaces).toBeDefined();
+    expect(fake.collections.get("admin_sessions").createIndex).toHaveBeenCalledTimes(3);
     expect(runtime.tenantWorkspaceResolver).toBeTypeOf("function");
     expect(runtime.noticeBoard).toBeDefined();
     expect(fake.collections.get("notices").createIndex).toHaveBeenCalledTimes(3);
