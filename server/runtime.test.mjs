@@ -350,7 +350,59 @@ describe("server runtime wiring", () => {
     expect(await ready.json()).toEqual({ status: "not_ready" });
   });
 
-  it("marks production ready when browser OIDC is composed without a separate bearer authenticator", async () => {
+  it("keeps production readiness closed when MongoDB is absent even with PostgreSQL and browser OIDC", async () => {
+    const oidcLogin = {
+      beginLogin: vi.fn(async () => ({})),
+      callback: { handle: vi.fn(async () => ({ status: 401 })) },
+      authorizationOrigins: ["https://identity.example.test"],
+      redirectUri: "https://admin.odeiquant.example/v1/auth/oidc/callback",
+    };
+    await listen({
+      env: {
+        NODE_ENV: "production",
+        DATABASE_URL: "postgres://odei:server-only-secret@127.0.0.1:5432/odei",
+        MONGODB_URI: "mongodb://127.0.0.1:27017",
+        MONGODB_DATABASE: "odei_runtime_test",
+        ADMIN_ALLOWED_ORIGINS: "https://admin.odeiquant.example",
+      },
+      PoolClass: FakePool,
+      MongoClientClass: ReadyMongoClient,
+      oidcLoginFactory: () => oidcLogin,
+    });
+
+    const ready = await fetch(`${baseUrl}/v1/ready`);
+    expect(ready.status).toBe(503);
+    expect(await ready.json()).toEqual({ status: "not_ready" });
+  });
+
+  it("marks production ready only when PostgreSQL, MongoDB and browser OIDC are composed", async () => {
+    class ReadyMongoClient {
+      async connect() {}
+      db(name) {
+        expect(name).toBe("odei_runtime_test");
+        return {
+          command: async (command) =>
+            command.hello === 1
+              ? { setName: "odei-ready-test-rs", logicalSessionTimeoutMinutes: 30 }
+              : { ok: 1 },
+          collection: () => ({
+            createIndex: async () => "index-created",
+            updateMany: async () => ({ modifiedCount: 0 }),
+            updateOne: async () => ({}),
+            findOne: async () => null,
+            countDocuments: async () => 0,
+            findOneAndUpdate: async () => ({ value: null }),
+            insertOne: async () => ({}),
+            deleteOne: async () => ({}),
+            find: () => ({ sort: () => ({ limit: () => ({ toArray: async () => [] }) }) }),
+          }),
+        };
+      }
+      startSession() {
+        return { withTransaction: async (work) => work(), endSession: async () => {} };
+      }
+      async close() {}
+    }
     const oidcLogin = {
       beginLogin: vi.fn(async () => ({})),
       callback: { handle: vi.fn(async () => ({ status: 401 })) },
