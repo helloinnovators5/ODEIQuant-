@@ -72,6 +72,7 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
     const memberships = database.collection("tenant_workspace_memberships");
     const sessions = database.collection("admin_sessions");
     const invitations = database.collection("workspace_invitations");
+    const oidcTransactions = database.collection("admin_oidc_login_transactions");
     const tenants = database.collection("tenants");
     const workspaces = database.collection("workspaces");
     const authorizer = createMongoAuthorizer({
@@ -308,7 +309,10 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
     ]);
 
     return Object.freeze({
+      client,
       database,
+      adminUsers,
+      oidcTransactions,
       audit,
       authorizer,
       tenantWorkspaceResolver,
