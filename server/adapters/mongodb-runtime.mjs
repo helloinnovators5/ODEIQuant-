@@ -16,6 +16,7 @@ import { createMongoAccountReservationStore } from "./mongodb-account-reservatio
 import { createMongoWorkerLeaseStore } from "./mongodb-worker-leases.mjs";
 import { createMongoMarketDataStore } from "./mongodb-market-data.mjs";
 import { createMongoPaperPortfolioStore } from "./mongodb-paper-portfolios.mjs";
+import { createMongoWorkspaceMemberStore } from "./mongodb-workspace-members.mjs";
 
 const DATABASE_NAME = /^[A-Za-z0-9_-]{1,63}$/;
 
@@ -80,6 +81,7 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
       tenants,
       workspaces,
     });
+    const workspaceMembers = createMongoWorkspaceMemberStore({ client, adminUsers, memberships, tenants, workspaces });
     const noticeBoard = createMongoNoticeBoardStore({
       client,
       notices: database.collection("notices"),
@@ -250,6 +252,7 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
       audit.ensureIndexes(),
       authorizer.ensureIndexes(),
       tenantWorkspaceResolver.ensureIndexes(),
+      workspaceMembers.ensureIndexes(),
       noticeBoard.ensureIndexes(),
       executionIdempotency.ensureIndexes(),
       researchExperiments.ensureIndexes(),
@@ -272,6 +275,7 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
       audit,
       authorizer,
       tenantWorkspaceResolver,
+      workspaceMembers,
       noticeBoard,
       executionIdempotency,
       researchExperiments,
