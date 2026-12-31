@@ -146,7 +146,6 @@ test("desktop navigation does not collapse the content into a narrow mobile layo
   await expect(page.getByRole("navigation", { name: "Main navigation" })).toBeVisible();
 });
 
-
 test("200% zoom-equivalent CSS viewports keep all module routes inside the viewport", async ({ page }) => {
   // At 200% browser zoom, a 1280px physical viewport exposes roughly 640 CSS pixels;
   // a 1920px viewport exposes roughly 960 CSS pixels. Exercise both effective widths.
