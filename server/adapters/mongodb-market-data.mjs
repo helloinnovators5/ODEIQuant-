@@ -37,29 +37,36 @@ function readDenseBars(value) {
   if (!Array.isArray(value) || value.length < 1 || value.length > MAX_BATCH) {
     throw new RangeError(`bars must contain between 1 and ${MAX_BATCH} observations.`);
   }
+  if (Object.getPrototypeOf(value) !== Array.prototype) {
+    throw new TypeError("bars must use the standard Array prototype.");
+  }
   const descriptors = Object.getOwnPropertyDescriptors(value);
-  const keys = Reflect.ownKeys(descriptors);
+  const keys = Reflect.ownKeys(value);
   if (
     keys.length !== value.length + 1 ||
+    !keys.includes("length") ||
     keys.some(
       (key) =>
         key !== "length" &&
         (typeof key !== "string" ||
           !/^(0|[1-9]\d*)$/.test(key) ||
           Number(key) >= value.length ||
+          !Object.hasOwn(descriptors, key) ||
           !Object.hasOwn(descriptors[key], "value") ||
           !descriptors[key].enumerable),
     )
   ) {
-    throw new TypeError("bars must be a dense array of own data entries.");
+    throw new TypeError("bars must be a dense array of own data entries without extra properties.");
   }
-  return Array.from({ length: value.length }, (_, index) => {
+  const normalized = [];
+  for (let index = 0; index < value.length; index += 1) {
     const descriptor = descriptors[String(index)];
     if (!descriptor || !Object.hasOwn(descriptor, "value") || !descriptor.enumerable) {
       throw new TypeError("bars cannot contain sparse entries or accessors.");
     }
-    return descriptor.value;
-  });
+    normalized.push(descriptor.value);
+  }
+  return normalized;
 }
 
 function digest(bar) {
