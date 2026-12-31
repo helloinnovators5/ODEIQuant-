@@ -145,3 +145,63 @@ test("desktop navigation does not collapse the content into a narrow mobile layo
   expect(dimensions.document).toBeLessThanOrEqual(dimensions.viewport);
   await expect(page.getByRole("navigation", { name: "Main navigation" })).toBeVisible();
 });
+
+test("200% zoom-equivalent CSS viewports keep all module routes inside the viewport", async ({ page }) => {
+  // At 200% browser zoom, a 1280px physical viewport exposes roughly 640 CSS pixels;
+  // a 1920px viewport exposes roughly 960 CSS pixels. Exercise both effective widths.
+  for (const viewport of [
+    { width: 640, height: 900 },
+    { width: 960, height: 900 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await page.goto("/");
+
+    for (let number = 1; number <= 24; number += 1) {
+      const moduleId = `OQ-${String(number).padStart(2, "0")}`;
+      await page.evaluate((id) => {
+        window.location.hash = `#/modules/${id}`;
+      }, moduleId);
+      await expect(page.locator(".module-screen .eyebrow")).toContainText(moduleId);
+
+      const dimensions = await page.evaluate(() => ({
+        viewport: document.documentElement.clientWidth,
+        document: document.documentElement.scrollWidth,
+        body: document.body.scrollWidth,
+      }));
+      expect(
+        dimensions.document,
+        `${moduleId} overflowed at zoom-equivalent width ${viewport.width}px`,
+      ).toBeLessThanOrEqual(dimensions.viewport);
+      expect(
+        dimensions.body,
+        `${moduleId} body overflowed at zoom-equivalent width ${viewport.width}px`,
+      ).toBeLessThanOrEqual(dimensions.viewport);
+    }
+  }
+});
+
+test("mobile sidebar traps keyboard focus and restores it when dismissed", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.goto("/");
+
+  const expand = page.getByRole("button", { name: "Expand sidebar" });
+  await expand.click();
+  const dialog = page.getByRole("dialog", { name: "Main menu" });
+  await expect(dialog).toBeVisible();
+
+  const focusable = dialog.locator(
+    'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+  );
+  const first = focusable.first();
+  const last = focusable.last();
+  await expect(first).toBeFocused();
+
+  await page.keyboard.press("Shift+Tab");
+  await expect(last).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(first).toBeFocused();
+
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Expand sidebar" })).toBeFocused();
+});
