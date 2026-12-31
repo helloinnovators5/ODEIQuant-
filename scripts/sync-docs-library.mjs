@@ -16,15 +16,33 @@ const esc = (s) =>
     (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
   );
 
-function inline(s) {
+function documentLink(href, file) {
+  if (/^(https?:\/\/|mailto:|tel:|#)/i.test(href)) return href;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(href)) return "#";
+  const match = href.match(/^([^?#]*)([?#].*)?$/);
+  if (!match || !/\.(md|mdx|ya?ml)$/i.test(match[1])) return href;
+  const target = resolve(dirname(file), match[1]);
+  const sourceRelative = relative(source, target);
+  if (sourceRelative.startsWith("..")) {
+    return "https://github.com/helloinnovators5/ODEIQuant-/blob/main/" + sourceRelative.split(sep).join("/") + (match[2] ?? "");
+  }
+  const targetHtml = resolve(destination, sourceRelative.replace(/\.(md|mdx|ya?ml)$/i, ".html"));
+  const currentHtml = resolve(destination, relative(source, file).replace(/\.(md|mdx|ya?ml)$/i, ".html"));
+  let result = relative(dirname(currentHtml), targetHtml).split(sep).join("/");
+  if (!result.startsWith(".")) result = "./" + result;
+  return result + (match[2] ?? "");
+}
+
+function inline(s, file) {
   return esc(s)
-    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>')
+    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, label, href) =>
+      '<a href="' + esc(documentLink(href.replace(/&amp;/g, "&"), file)) + '">' + label + "</a>",
+    )
     .replace(/\x60([^\x60]+)\x60/g, "<code>$1</code>")
     .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
     .replace(/\*([^*]+)\*/g, "<em>$1</em>");
 }
-
-function markdown(src) {
+function markdown(src, file) {
   const lines = src.replace(/\r/g, "").split("\n"),
     out = [];
   let code = [],
@@ -71,7 +89,7 @@ function markdown(src) {
       index -= 1;
       const renderRow = (values, tag) =>
         "<tr>" +
-        headers.map((_, column) => "<" + tag + ">" + inline(values[column] ?? "") + "</" + tag + ">").join("") +
+        headers.map((_, column) => "<" + tag + ">" + inline(values[column] ?? "", file) + "</" + tag + ">").join("") +
         "</tr>";
       out.push(
         "<table><thead>" +
@@ -86,31 +104,31 @@ function markdown(src) {
     if ((m = line.match(/^(#{1,6})\s+(.+)/))) {
       close();
       const n = m[1].length;
-      out.push("<h" + n + ">" + inline(m[2]) + "</h" + n + ">");
+      out.push("<h" + n + ">" + inline(m[2], file) + "</h" + n + ">");
     } else if (/^\s*[-*+]\s+/.test(line)) {
       if (list !== "ul") {
         close();
         list = "ul";
         out.push("<ul>");
       }
-      out.push("<li>" + inline(line.replace(/^\s*[-*+]\s+/, "")) + "</li>");
+      out.push("<li>" + inline(line.replace(/^\s*[-*+]\s+/, ""), file) + "</li>");
     } else if (/^\s*\d+[.)]\s+/.test(line)) {
       if (list !== "ol") {
         close();
         list = "ol";
         out.push("<ol>");
       }
-      out.push("<li>" + inline(line.replace(/^\s*\d+[.)]\s+/, "")) + "</li>");
+      out.push("<li>" + inline(line.replace(/^\s*\d+[.)]\s+/, ""), file) + "</li>");
     } else if (/^\s*>\s?/.test(line)) {
       close();
-      out.push("<blockquote>" + inline(line.replace(/^\s*>\s?/, "")) + "</blockquote>");
+      out.push("<blockquote>" + inline(line.replace(/^\s*>\s?/, ""), file) + "</blockquote>");
     } else if (/^\s*---+\s*$/.test(line)) {
       close();
       out.push("<hr>");
     } else if (!line.trim()) close();
     else {
       close();
-      out.push("<p>" + inline(line) + "</p>");
+      out.push("<p>" + inline(line, file) + "</p>");
     }
   }
   close();
@@ -138,7 +156,7 @@ for (const file of sources) {
     back = "../".repeat(depth) + "index.html",
     raw = await readFile(file, "utf8"),
     yaml = /\.ya?ml$/i.test(file),
-    body = yaml ? "<pre><code>" + esc(raw) + "</code></pre>" : markdown(raw),
+    body = yaml ? "<pre><code>" + esc(raw) + "</code></pre>" : markdown(raw, file),
     title = rel
       .split(sep)
       .pop()
