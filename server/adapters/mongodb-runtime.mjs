@@ -19,6 +19,7 @@ import { createMongoPaperPortfolioStore } from "./mongodb-paper-portfolios.mjs";
 import { createMongoWorkspaceMemberStore } from "./mongodb-workspace-members.mjs";
 import { createMongoAdminSessionService } from "./mongodb-admin-sessions.mjs";
 import { createMongoAdminSessionWorkspaceService } from "./mongodb-admin-session-workspaces.mjs";
+import { createMongoWorkspaceInvitationStore } from "./mongodb-workspace-invitations.mjs";
 
 const DATABASE_NAME = /^[A-Za-z0-9_-]{1,63}$/;
 
@@ -70,6 +71,7 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
     const adminUsers = database.collection("admin_users");
     const memberships = database.collection("tenant_workspace_memberships");
     const sessions = database.collection("admin_sessions");
+    const invitations = database.collection("workspace_invitations");
     const tenants = database.collection("tenants");
     const workspaces = database.collection("workspaces");
     const authorizer = createMongoAuthorizer({
@@ -93,6 +95,15 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
     const adminSessionWorkspaces = createMongoAdminSessionWorkspaceService({
       client,
       sessions,
+      adminUsers,
+      memberships,
+      tenants,
+      workspaces,
+      auditWriter: audit,
+    });
+    const workspaceInvitations = createMongoWorkspaceInvitationStore({
+      client,
+      invitations,
       adminUsers,
       memberships,
       tenants,
@@ -275,6 +286,7 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
     await Promise.all([
       audit.ensureIndexes(),
       adminSessions.ensureIndexes(),
+      workspaceInvitations.ensureIndexes(),
       authorizer.ensureIndexes(),
       tenantWorkspaceResolver.ensureIndexes(),
       workspaceMembers.ensureIndexes(),
@@ -303,6 +315,7 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
       workspaceMembers,
       adminSessions,
       adminSessionWorkspaces,
+      workspaceInvitations,
       noticeBoard,
       executionIdempotency,
       researchExperiments,
