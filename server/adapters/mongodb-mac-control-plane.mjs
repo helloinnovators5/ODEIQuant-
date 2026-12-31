@@ -97,8 +97,8 @@ export function createMongoMacControlPlane({
   if (!Number.isSafeInteger(leaseMs) || leaseMs < 10_000 || leaseMs > 600_000) {
     throw new RangeError("MAC job lease must be between 10 seconds and 10 minutes.");
   }
-  if (auditWriter !== undefined && typeof auditWriter.append !== "function") {
-    throw new TypeError("auditWriter must implement append().");
+  if (auditWriter !== undefined && typeof auditWriter.appendInTransaction !== "function") {
+    throw new TypeError("auditWriter must implement appendInTransaction().");
   }
 
   async function audit(event, session) {
