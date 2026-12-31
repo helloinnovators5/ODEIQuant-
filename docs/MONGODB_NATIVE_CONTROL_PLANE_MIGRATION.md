@@ -121,3 +121,20 @@ The earlier “Current status” section above is historical and is superseded b
 - Production `/v1/health` and `/v1/ready` on the canonical domain have returned SPA HTML instead of JSON. Vercel quota blocked the latest-head deployment attempt. API routing and deployment acceptance remain blockers.
 
 Do not infer production readiness from merged membership primitives, branch-only OIDC/invitation code, or passing isolated tests. Keep readiness fail-closed and retain the documented rollback, tenant isolation, audit, token hashing and replay protections.
+
+
+## Production readiness checkpoint — 31 December 2026
+
+- The canonical production API now returns JSON: `/v1/health` → HTTP 200 `{"status":"ok"}`; `/v1/ready` → HTTP 503 `{"status":"not_ready"}`. Nitro routing is deployed and the SPA fallback no longer handles `/v1/*`.
+- Vercel's non-decrypting project environment inventory returned zero variables and zero hidden production variables. Therefore no production database, trusted-origin or OIDC settings are present at this checkpoint.
+- The current HTTP runtime still requires PostgreSQL for registry, sessions, workspace selection, tenant resolution, authorization, audit and several module stores. MongoDB is the native datastore target, but the full identity/session/RBAC cutover is not complete. Do not remove PostgreSQL configuration until all these owning workflows have MongoDB transaction/audit/recovery parity and migrated records are reconciled.
+- Readiness also requires a trusted browser origin/session security boundary and an injected OIDC authorization-code adapter. The current Nitro route passes `PoolClass` and `MongoClientClass` only; no `oidcLoginFactory`, client-secret/KMS provider or callback composition is supplied. Environment variables alone do not enable browser login.
+- Required environment keys are now listed in `.env.example`: `DATABASE_URL`, `MONGODB_URI`, `MONGODB_DATABASE`, `ADMIN_ALLOWED_ORIGINS`, and the OIDC issuer/audience/JWKS/MFA policy. Values remain empty placeholders; no credentials or provider settings have been invented.
+
+### Production readiness prerequisites still open
+
+1. Provision an application-scoped PostgreSQL role for transitional modules and a separate least-privilege MongoDB application user on the configured replica set; verify TLS, backups and restore.
+2. Provision the approved MongoDB application database and complete migration of identity, sessions, workspace selection, tenant resolution, RBAC and audit authority before retiring PostgreSQL for those domains.
+3. Select/configure the approved OIDC issuer, client ID, exact callback URI, MFA ACR/AMR policy and trusted origin. Implement the authorization-code/PKCE adapter using the approved secret/KMS provider; never put client secrets in VITE variables.
+4. Inject the OIDC adapter and secret provider into the Nitro runtime through a typed, tested server-side composition.
+5. Re-run production health/readiness and full browser sign-in → session → workspace → authorized request tests. Keep `/v1/ready` at 503 until all gates pass.
