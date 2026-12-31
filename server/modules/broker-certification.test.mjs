@@ -110,10 +110,13 @@ describe("broker sandbox certification", () => {
   });
 
   it("fails certification when provider idempotency or reconciliation is broken", async () => {
+    let providerOrderCount = 0;
     const provider = adapter({
-      placeOrder: vi.fn()
-        .mockResolvedValueOnce({ orderId: "order-a", clientOrderId: "first", status: "open" })
-        .mockResolvedValueOnce({ orderId: "order-b", clientOrderId: "second", status: "open" }),
+      placeOrder: vi.fn(async (payload) => ({
+        orderId: providerOrderCount++ === 0 ? "order-a" : "order-b",
+        clientOrderId: payload.clientOrderId,
+        status: "open",
+      })),
     });
     const result = await certifyBrokerSandbox({
       adapter: provider,
@@ -124,6 +127,6 @@ describe("broker sandbox certification", () => {
       limitPrice: "0.5",
     });
     expect(result.passed).toBe(false);
-    expect(result.reasons).toContain("broker_sandbox_order_acceptance_invalid");
+    expect(result.reasons).toContain("broker_client_order_id_not_idempotent");
   });
 });
