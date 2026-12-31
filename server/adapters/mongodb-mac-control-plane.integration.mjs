@@ -23,7 +23,7 @@ test("MongoDB MAC control plane stores metadata, deduplicates jobs and fences wo
   await client.connect();
   database = client.db(databaseName);
   await database.command({ ping: 1 });
-  let nowMs = 1_800_000_000_000;
+  const nowMs = 1_800_000_000_000;
   const store = createMongoMacControlPlane({
     client,
     variables: database.collection("mac_environment_variables"),
