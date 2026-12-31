@@ -55,6 +55,9 @@ const OIDC_CALLBACK_PATH = "/v1/auth/oidc/callback";
 const LOGOUT_PATH = "/v1/auth/logout";
 const WORKSPACE_SELECTION_PATH = "/v1/auth/workspace-selection";
 const WORKSPACES_PATH = "/v1/auth/workspaces";
+const WORKSPACE_INVITATIONS_PATH = "/v1/auth/workspace-invitations";
+const WORKSPACE_INVITATION_MUTATION_PATH =
+  /^\/v1\/auth\/workspace-invitations\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i;
 const SESSION_PATH = "/v1/auth/session";
 const POST_AUTH_PATHS = new Set([LOGOUT_PATH, WORKSPACE_SELECTION_PATH]);
 const POST_ADMIN_PATHS = new Set([
@@ -66,6 +69,7 @@ const AUTH_PATHS = new Set([
   OIDC_START_PATH,
   OIDC_CALLBACK_PATH,
   WORKSPACES_PATH,
+  WORKSPACE_INVITATIONS_PATH,
   SESSION_PATH,
   ...POST_AUTH_PATHS,
 ]);
@@ -509,6 +513,7 @@ export function createAdminServer({
   allowedVercelTargets = [],
   oidcLogin,
   sessionSecurity,
+  workspaceInvitations,
   webhookHandlers = {},
   developerApiKeyService,
   noticeBoardStore,
