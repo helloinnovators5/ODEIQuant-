@@ -51,14 +51,35 @@ describe("administrative API contract client", () => {
     });
   });
 
-  it("does not claim readiness when the liveness endpoint is unavailable", async () => {
-    mockedApiRequest.mockRejectedValueOnce(Object.assign(new Error("API unavailable"), { status: 503 }));
+  it("starts both probes together but does not claim readiness when liveness is unavailable", async () => {
+    mockedApiRequest
+      .mockRejectedValueOnce(Object.assign(new Error("API unavailable"), { status: 503 }))
+      .mockResolvedValueOnce({ status: "ready" } as never);
 
     await expect(getPlatformHealth()).resolves.toEqual({
       health: "unavailable",
       readiness: "unavailable",
     });
-    expect(mockedApiRequest).toHaveBeenCalledOnce();
+    expect(mockedApiRequest).toHaveBeenNthCalledWith(1, "/v1/health");
+    expect(mockedApiRequest).toHaveBeenNthCalledWith(2, "/v1/ready");
+  });
+
+  it("issues liveness and readiness probes concurrently", async () => {
+    let resolveHealth: ((value: { status: string }) => void) | undefined;
+    let resolveReadiness: ((value: { status: string }) => void) | undefined;
+    mockedApiRequest.mockImplementation((path) => new Promise((resolve) => {
+      if (path === "/v1/health") resolveHealth = resolve as (value: { status: string }) => void;
+      if (path === "/v1/ready") resolveReadiness = resolve as (value: { status: string }) => void;
+    }) as never);
+
+    const result = getPlatformHealth();
+    expect(mockedApiRequest).toHaveBeenCalledTimes(2);
+    expect(mockedApiRequest).toHaveBeenNthCalledWith(1, "/v1/health");
+    expect(mockedApiRequest).toHaveBeenNthCalledWith(2, "/v1/ready");
+
+    resolveHealth?.({ status: "ok" });
+    resolveReadiness?.({ status: "ready" });
+    await expect(result).resolves.toEqual({ health: "healthy", readiness: "ready" });
   });
 
   it("reads authoritative role grants from the admin permission endpoint", async () => {
