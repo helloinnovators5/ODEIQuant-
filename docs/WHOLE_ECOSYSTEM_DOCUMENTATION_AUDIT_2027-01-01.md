@@ -181,3 +181,29 @@ Vercel's current Vite guidance states that Vite does not provide Vercel Function
 A preview deployment was created from the workspace branch with a per-deployment manual build configuration, then a second preview was built after temporarily setting the project framework to no-framework while retaining `npm run build`, `npm ci` and `dist` output. Both previews returned the SPA HTML for `/api/v1/health` and `/v1/health`; neither produced a JSON health response. The second preview build logs showed only the Vite client build and documentation generation, with no emitted backend function. The Vercel project framework setting was restored to **Vite** after this unsuccessful experiment; the existing production custom domain remains attached.
 
 This rules out a simple output-directory or manual-build override as a sufficient fix. The next supported implementation path is to integrate the official Nitro Vite plugin and define server-side API routes under the configured `server/` directory, while preserving the existing ODEI Node HTTP runtime and its security contracts. Vercel's guidance explicitly says Nitro adds API routes and that server routes become Vercel Functions; it also warns that Nitro routes belong under the configured server directory, not the repository-root `api/` directory. This is an implementation task, not yet completed. Production API routing remains broken until a preview returns JSON for both health and readiness, authenticated endpoints pass, and the same result is verified after production promotion.
+
+## Current repository reconciliation — 30 December 2026
+
+This dated addendum supersedes earlier document-count statements for the current branch snapshot; historical counts above remain historical evidence.
+
+### Exact manifest reconciliation
+
+- The current main branch manifest declares **85** source documents and contains 85 entries.
+- The workspace-management branch and the MongoDB/Nitro branch each declare **87** source documents and contain 87 entries.
+- Both 87-entry branch manifests were checked for duplicate source paths, duplicate HTML destinations and invalid path/format entries; none were found.
+- The 87-source set includes the MongoDB-native control-plane migration and workspace-member-management specifications. The 87 generated standalone HTML pages are build outputs under `dist/docs`; Markdown/YAML remain canonical source documents.
+- The documentation README and manifest both state 87 for the workspace branch. The current mainline remains at 85 until the branch changes are integrated.
+
+### Public-repository classification and release review
+
+The repository's documentation README states that the repository is public and internal-only runbooks, threat models and access-control material belong in a private store. The docs tree contains operational and architecture records that therefore require explicit owner-led classification. This is a governance and release-review risk, not evidence that credentials or secrets are exposed. Preserve audit evidence and Git history; do not silently delete, rewrite or relocate documents. Review each source and its history for public-release suitability, secret references, personal data, tenant-specific material and security-sensitive operational detail before publishing further content.
+
+### Build and acceptance boundary
+
+A manifest's structural validity is not proof that all generated HTML pages render correctly or that every document is safe for public release. The exact branch must pass the documentation generator, Vite CI, browser E2E, MongoDB integration, migration tests and CodeQL. The current PR #759 head has all five GitHub Actions checks green; PR #761's latest head has no workflow runs and is not certified by older checks.
+
+The responsive-browser evidence currently covers 320–768px, navigation/history and the 24 module deep links. It does not close full accessibility, keyboard/focus, zoom, touch-target, performance or cross-browser acceptance. Production `/v1/health` and `/v1/ready` were observed returning SPA HTML instead of API JSON; production API routing remains a release blocker.
+
+### Programme-wide implementation boundary
+
+The OQ and ecosystem register remains active across identity, MongoDB, MAC/MAD, demo-data controls, Notice Board, market data, research lineage, execution and risk, ledger and settlement, Developer Platform, billing, WooCommerce, WordPress, Telegram, PQC/Solana, VT Markets, frontend/backend integration, deployment, security and governance. Research/specification coverage is not implementation evidence. No live-money trading readiness or profitable autonomous trading claim is made without full end-to-end and forward-performance evidence.
