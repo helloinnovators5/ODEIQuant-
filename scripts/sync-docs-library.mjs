@@ -24,7 +24,11 @@ function documentLink(href, file) {
   const target = resolve(dirname(file), match[1]);
   const sourceRelative = relative(source, target);
   if (sourceRelative.startsWith("..")) {
-    return "https://github.com/helloinnovators5/ODEIQuant-/blob/main/" + sourceRelative.split(sep).join("/") + (match[2] ?? "");
+    return (
+      "https://github.com/helloinnovators5/ODEIQuant-/blob/main/" +
+      sourceRelative.split(sep).join("/") +
+      (match[2] ?? "")
+    );
   }
   const targetHtml = resolve(destination, sourceRelative.replace(/\.(md|mdx|ya?ml)$/i, ".html"));
   const currentHtml = resolve(destination, relative(source, file).replace(/\.(md|mdx|ya?ml)$/i, ".html"));
@@ -35,8 +39,10 @@ function documentLink(href, file) {
 
 function inline(s, file) {
   return esc(s)
-    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, label, href) =>
-      '<a href="' + esc(documentLink(href.replace(/&amp;/g, "&"), file)) + '">' + label + "</a>",
+    .replace(
+      /\[([^\]]+)\]\(([^)]+)\)/g,
+      (_, label, href) =>
+        '<a href="' + esc(documentLink(href.replace(/&amp;/g, "&"), file)) + '">' + label + "</a>",
     )
     .replace(/\x60([^\x60]+)\x60/g, "<code>$1</code>")
     .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
@@ -54,7 +60,13 @@ function markdown(src, file) {
       list = "";
     }
   };
-  const cells = (line) => line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((cell) => cell.trim());
+  const cells = (line) =>
+    line
+      .trim()
+      .replace(/^\|/, "")
+      .replace(/\|$/, "")
+      .split("|")
+      .map((cell) => cell.trim());
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index];
     if (line.startsWith(String.fromCharCode(96).repeat(3))) {
@@ -73,11 +85,7 @@ function markdown(src, file) {
       continue;
     }
     const separator = lines[index + 1] ?? "";
-    if (
-      line.includes("|") &&
-      separator.includes("-") &&
-      /^\s*\|?[\s:|-]+\|[\s:|-]*\|?\s*$/.test(separator)
-    ) {
+    if (line.includes("|") && separator.includes("-") && /^\s*\|?[\s:|-]+\|[\s:|-]*\|?\s*$/.test(separator)) {
       close();
       const headers = cells(line);
       const rows = [];
@@ -89,7 +97,9 @@ function markdown(src, file) {
       index -= 1;
       const renderRow = (values, tag) =>
         "<tr>" +
-        headers.map((_, column) => "<" + tag + ">" + inline(values[column] ?? "", file) + "</" + tag + ">").join("") +
+        headers
+          .map((_, column) => "<" + tag + ">" + inline(values[column] ?? "", file) + "</" + tag + ">")
+          .join("") +
         "</tr>";
       out.push(
         "<table><thead>" +
@@ -185,9 +195,7 @@ if (!Array.isArray(manifest.documents) || manifest.documentCount !== manifest.do
   throw new Error("Documentation manifest count does not match its document entries.");
 }
 const sourcePaths = new Set(sources.map((file) => relative(source, file).split(sep).join("/")));
-const manifestPaths = new Set(
-  manifest.documents.map((entry) => entry.path.replace(/^docs\//, "")),
-);
+const manifestPaths = new Set(manifest.documents.map((entry) => entry.path.replace(/^docs\//, "")));
 const htmlPaths = new Set(manifest.documents.map((entry) => entry.htmlPath));
 if (
   manifest.documents.some((entry) => !entry.path.startsWith("docs/")) ||
