@@ -113,7 +113,9 @@ describe("MongoDB administrative sessions", () => {
 
   it("rejects stale MFA and malformed opaque credentials", async () => {
     const { store } = setup();
-    await expect(store.createSession({ ...identity, authTime: 1 })).rejects.toThrow(/recent MFA authentication/);
+    await expect(store.createSession({ ...identity, authTime: 1 })).rejects.toThrow(
+      /recent MFA authentication/,
+    );
     await expect(store.getSession("not-a-token")).rejects.toThrow(/Session identifier is invalid/);
   });
 });

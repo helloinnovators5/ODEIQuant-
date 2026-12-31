@@ -381,15 +381,17 @@ describe("server runtime wiring", () => {
       authorizationOrigins: ["https://identity.example.test"],
       redirectUri: "https://admin.odeiquant.example/v1/auth/oidc/callback",
     };
-    expect(() => createServerRuntime({
-      env: {
-        NODE_ENV: "production",
-        DATABASE_URL: "postgres://odei:server-only-secret@127.0.0.1:5432/odei",
-        ADMIN_ALLOWED_ORIGINS: "https://admin.odeiquant.example",
-      },
-      PoolClass: FakePool,
-      oidcLoginFactory: () => oidcLogin,
-    })).toThrow(/trusted browser session security/);
+    expect(() =>
+      createServerRuntime({
+        env: {
+          NODE_ENV: "production",
+          DATABASE_URL: "postgres://odei:server-only-secret@127.0.0.1:5432/odei",
+          ADMIN_ALLOWED_ORIGINS: "https://admin.odeiquant.example",
+        },
+        PoolClass: FakePool,
+        oidcLoginFactory: () => oidcLogin,
+      }),
+    ).toThrow(/trusted browser session security/);
   });
 
   it("does not allow caller configuration to replace the built-in synthetic market fixture provider", () => {
