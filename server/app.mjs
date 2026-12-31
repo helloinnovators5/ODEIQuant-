@@ -1217,6 +1217,232 @@ export function createAdminServer({
         return;
       }
 
+      if (pathname === WORKSPACE_INVITATIONS_PATH || WORKSPACE_INVITATION_MUTATION_PATH.test(pathname)) {
+        const mutationMatch = WORKSPACE_INVITATION_MUTATION_PATH.exec(pathname);
+        const allowed = mutationMatch ? ["DELETE"] : ["GET", "POST"];
+        if (!allowed.includes(request.method)) {
+          sendJson(
+            response,
+            405,
+            { error: { code: "METHOD_NOT_ALLOWED", message: "Workspace invitation method is not allowed." } },
+            requestId,
+            { ...corsHeaders, Allow: allowed.join(", ") },
+          );
+          return;
+        }
+        if (
+          typeof workspaceInvitations?.list !== "function" ||
+          typeof workspaceInvitations?.create !== "function" ||
+          typeof workspaceInvitations?.revoke !== "function" ||
+          typeof sessionSecurity?.authenticate !== "function" ||
+          typeof sessionSecurity?.listWorkspaces !== "function"
+        ) {
+          sendJson(
+            response,
+            503,
+            { error: { code: "WORKSPACE_INVITATIONS_UNAVAILABLE", message: "Workspace invitations are unavailable." } },
+            requestId,
+            corsHeaders,
+          );
+          return;
+        }
+        let principal;
+        try {
+          principal = await sessionSecurity.authenticate(request);
+        } catch {
+          sendJson(
+            response,
+            503,
+            { error: { code: "SESSION_SECURITY_UNAVAILABLE", message: "Administrative session security is unavailable." } },
+            requestId,
+            corsHeaders,
+          );
+          return;
+        }
+        if (!principal) {
+          sendJson(
+            response,
+            401,
+            { error: { code: "UNAUTHORIZED", message: "An active administrative session is required." } },
+            requestId,
+            corsHeaders,
+          );
+          return;
+        }
+        let workspaceResult;
+        try {
+          workspaceResult = await sessionSecurity.listWorkspaces(principal);
+        } catch {
+          sendJson(
+            response,
+            503,
+            { error: { code: "WORKSPACE_DISCOVERY_UNAVAILABLE", message: "Workspace discovery is unavailable." } },
+            requestId,
+            corsHeaders,
+          );
+          return;
+        }
+        const selectedWorkspaceId = principal.selectedWorkspaceId ?? workspaceResult?.selectedWorkspaceId;
+        const selectedWorkspace = Array.isArray(workspaceResult?.items)
+          ? workspaceResult.items.find((item) => item?.workspaceId === selectedWorkspaceId)
+          : null;
+        const selectedRole = selectedWorkspace?.role ?? selectedWorkspace?.roleKey ?? workspaceResult?.selectedWorkspaceRole;
+        if (!selectedWorkspaceId || !selectedWorkspace || !selectedWorkspace.tenantId) {
+          sendJson(
+            response,
+            409,
+            { error: { code: "WORKSPACE_SELECTION_REQUIRED", message: "Select an authorized workspace first." } },
+            requestId,
+            corsHeaders,
+          );
+          return;
+        }
+        if (selectedRole !== "workspace_admin") {
+          sendJson(
+            response,
+            403,
+            { error: { code: "WORKSPACE_ADMIN_REQUIRED", message: "Workspace administrator permission is required." } },
+            requestId,
+            corsHeaders,
+          );
+          return;
+        }
+        const invitationScope = {
+          tenantId: selectedWorkspace.tenantId,
+          workspaceId: selectedWorkspace.workspaceId,
+          actorId: principal.adminUserId,
+          issuer: principal.issuer,
+        };
+        if (request.method !== "GET") {
+          if (typeof sessionSecurity.verifyMutationCsrf !== "function") {
+            sendJson(
+              response,
+              503,
+              { error: { code: "CSRF_SECURITY_UNAVAILABLE", message: "Request integrity checks are unavailable." } },
+              requestId,
+              corsHeaders,
+            );
+            return;
+          }
+          let csrfValid = false;
+          try {
+            csrfValid = await sessionSecurity.verifyMutationCsrf(request, principal);
+          } catch {
+            csrfValid = false;
+          }
+          if (!csrfValid) {
+            sendJson(
+              response,
+              403,
+              { error: { code: "CSRF_VALIDATION_FAILED", message: "Request integrity validation failed." } },
+              requestId,
+              corsHeaders,
+            );
+            return;
+          }
+        }
+        if (request.method === "GET") {
+          try {
+            const items = await workspaceInvitations.list({ ...invitationScope, limit: 100 });
+            sendJson(response, 200, { items }, requestId, corsHeaders);
+          } catch {
+            sendJson(
+              response,
+              503,
+              { error: { code: "WORKSPACE_INVITATIONS_UNAVAILABLE", message: "Workspace invitations could not be loaded." } },
+              requestId,
+              corsHeaders,
+            );
+          }
+          return;
+        }
+        if (request.method === "POST") {
+          let body;
+          try {
+            body = await readCanonicalJsonObject(request);
+          } catch {
+            sendJson(
+              response,
+              400,
+              { error: { code: "INVALID_INVITATION_REQUEST", message: "Workspace invitation request is invalid." } },
+              requestId,
+              corsHeaders,
+            );
+            return;
+          }
+          const keys = body && Object.keys(body);
+          if (
+            !body ||
+            !Array.isArray(keys) ||
+            keys.some((key) => !["email", "role", "expiresInSeconds"].includes(key)) ||
+            typeof body.email !== "string" ||
+            !["workspace_admin", "workspace_member", "workspace_viewer"].includes(body.role)
+          ) {
+            sendJson(
+              response,
+              400,
+              { error: { code: "INVALID_INVITATION_REQUEST", message: "Workspace invitation request is invalid." } },
+              requestId,
+              corsHeaders,
+            );
+            return;
+          }
+          try {
+            const created = await workspaceInvitations.create({ ...invitationScope, ...body });
+            sendJson(
+              response,
+              201,
+              {
+                invitationId: created.invitationId,
+                email: created.email,
+                role: created.role,
+                expiresAt: created.expiresAt,
+                deliveryState: created.deliveryState,
+                invitationToken: created.token,
+              },
+              requestId,
+              { ...corsHeaders, "Cache-Control": "no-store" },
+            );
+          } catch {
+            sendJson(
+              response,
+              503,
+              { error: { code: "WORKSPACE_INVITATION_CREATE_FAILED", message: "Workspace invitation could not be created." } },
+              requestId,
+              corsHeaders,
+            );
+          }
+          return;
+        }
+        if (mutationMatch) {
+          try {
+            const revoked = await workspaceInvitations.revoke({
+              ...invitationScope,
+              invitationId: mutationMatch[1],
+            });
+            if (!revoked) {
+              sendJson(
+                response,
+                404,
+                { error: { code: "INVITATION_NOT_FOUND", message: "Workspace invitation was not found." } },
+                requestId,
+                corsHeaders,
+              );
+              return;
+            }
+            sendJson(response, 200, { revoked: true }, requestId, corsHeaders);
+          } catch {
+            sendJson(
+              response,
+              503,
+              { error: { code: "WORKSPACE_INVITATION_REVOKE_FAILED", message: "Workspace invitation could not be revoked." } },
+              requestId,
+              corsHeaders,
+            );
+          }
+          return;
+        }
+      }
       if (pathname === OIDC_START_PATH) {
         if (request.method !== "GET" && request.method !== "POST") {
           sendJson(
