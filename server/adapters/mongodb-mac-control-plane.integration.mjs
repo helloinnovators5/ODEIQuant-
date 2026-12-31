@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, test } from "node:test";
 import { MongoClient } from "mongodb";
+import { createMongoAuditWriter } from "./mongodb-audit.mjs";
 import { createMongoMacControlPlane } from "./mongodb-mac-control-plane.mjs";
 
 const uri = process.env.MONGODB_REPLICA_SET_TEST_URI;
@@ -28,12 +29,15 @@ test("MongoDB MAC control plane stores metadata, deduplicates jobs and fences wo
   database = client.db(databaseName);
   await database.command({ ping: 1 });
   const nowMs = 1_800_000_000_000;
+  const auditWriter = createMongoAuditWriter({ collection: database.collection("audit_events") });
+  await auditWriter.ensureIndexes();
   const store = createMongoMacControlPlane({
     client,
     variables: database.collection("mac_environment_variables"),
     providerBindings: database.collection("mac_provider_bindings"),
     jobs: database.collection("mac_operation_jobs"),
     deployments: database.collection("mac_deployment_history"),
+    auditWriter,
     clock: () => nowMs,
     leaseMs: 10_000,
   });
@@ -49,6 +53,7 @@ test("MongoDB MAC control plane stores metadata, deduplicates jobs and fences wo
   });
   assert.equal(variable.variableName, "API_ORIGIN");
   assert.equal((await store.listVariableMetadata({ projectId: "odeiquant" })).length, 1);
+  assert.equal(await database.collection("audit_events").countDocuments(), 1);
   await assert.rejects(
     () =>
       store.putVariableMetadata({
@@ -122,4 +127,5 @@ test("MongoDB MAC control plane stores metadata, deduplicates jobs and fences wo
   });
   assert.equal(deployment.status, "ready");
   assert.equal((await store.listDeployments({ provider: "vercel" })).length, 1);
+  assert.equal(await database.collection("audit_events").countDocuments(), 2);
 });
