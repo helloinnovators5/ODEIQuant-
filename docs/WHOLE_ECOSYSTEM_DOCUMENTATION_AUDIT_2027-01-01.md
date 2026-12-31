@@ -256,7 +256,7 @@ At branch commit `89309bb19e2f962bcdf974bdbf56928d044b4020`:
 - Browser E2E passed **9/9 Chromium tests**, including API health/readiness JSON, responsive viewports, all 24 module routes and the invite-token POST flow.
 - MongoDB replica-set integration passed.
 - PostgreSQL control-plane migration tests passed.
-- CodeQL was still running at the last check.
+- CodeQL passed on the exact documentation-updated head `20742b67be77e6e1b4f617a242a6b5328fd6e96f`.
 
 ### Deployment and production boundary
 
