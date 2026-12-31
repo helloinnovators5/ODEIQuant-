@@ -540,7 +540,9 @@ describe("Tabbed destinations", () => {
     expect(screen.getByRole("button", { name: "Refresh health" })).toBeInTheDocument();
     expect(screen.getByText("HTTP health endpoint")).toBeInTheDocument();
     expect(screen.getByText("Platform readiness")).toBeInTheDocument();
-    expect(screen.getByText(/trusted OIDC\/session, PostgreSQL and mandatory MongoDB ping/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/trusted OIDC\/session, PostgreSQL and mandatory MongoDB ping/i),
+    ).toBeInTheDocument();
     expect(screen.getByText("Authenticated admin API")).toBeInTheDocument();
   });
 
