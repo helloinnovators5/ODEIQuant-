@@ -1,3 +1,20 @@
+# Current frontend and backend acceptance checkpoint — 31 December 2026
+
+This checkpoint supersedes the older dated summaries below; they remain as historical evidence.
+
+- The documentation library currently indexes **87 Markdown/YAML source documents**, not 85. `docs/library-manifest.json` and `docs/README.md` agree; `npm run build` recursively checks exact source/manifest parity and verifies every standalone HTML output.
+- PR #767 corrected Nitro API routing. The last direct production probe recorded in issue #329 returned JSON `/v1/health` HTTP 200 and JSON `/v1/ready` HTTP 503 (`not_ready`). Do not treat process liveness as dependency readiness.
+- PR #773 merged as `f2a78a4cef008816b583eba71131cc4a43ac413f`. Production readiness now requires the transitional PostgreSQL services, composed browser OIDC/session lifecycle, initialized native MongoDB runtime and successful MongoDB ping. Vite CI, Browser E2E, PostgreSQL migration tests and CodeQL all passed post-merge.
+- PR #769 merged the Chromium responsive matrix: all 24 module routes at 12 viewport widths (320–1920px), root/body horizontal-overflow assertions, mobile navigation keyboard reachability and desktop navigation checks. It fixed a 1px OQ-12 overflow at 320px.
+- Responsive acceptance is **partial**, not complete: 200% zoom, full WCAG/axe and screen-reader testing, comprehensive keyboard/focus review, touch-target audit, Firefox/WebKit and performance/slow-network checks remain open. The Workspace Members UI and scoped responsive CSS are still on divergent PR #761 and are not part of the merged matrix.
+- PR #774 reconciled the implementation register, whole-ecosystem documentation audit and MongoDB migration record with current-main evidence. Its exact-head Vite CI, Browser E2E and CodeQL passed before merge; post-merge verification is tracked in issue #329.
+- The Vercel canonical project/domain binding is verified, but production dependency configuration and current deployment SHA are not. No claim is made that the latest MongoDB readiness guard is deployed or that authenticated production acceptance has passed.
+- The module catalogue remains **24 In Progress / 0 Verified Built**. Frontend route coverage and isolated adapter tests do not establish whole-module operation, profitable autonomous trading or live-order readiness.
+
+See [the current implementation register](IMPLEMENTATION_STATUS.md) and [holistic documentation audit](WHOLE_ECOSYSTEM_DOCUMENTATION_AUDIT_2027-01-01.md) for the full parallel programme and evidence boundaries.
+
+---
+
 # Latest cross-layer checkpoint — 1 January 2027
 
 This checkpoint supersedes the older dated snapshots below; they remain as historical evidence.
