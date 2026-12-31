@@ -78,24 +78,34 @@ export function InviteAcceptPage({ token }: InviteAcceptPageProps) {
         <div className="panel">
           {!token ? (
             <div className="notice notice-error" role="alert">
-              This invitation link is missing a valid token. Ask the workspace administrator to issue a new link.
+              This invitation link is missing a valid token. Ask the workspace administrator to issue a new
+              link.
             </div>
           ) : (
             <>
               <div className="notice">
                 <strong>Single-use invitation</strong>
                 <p>
-                  The invitation is bound to the recipient email and identity-provider issuer. You must sign in
-                  with that verified email. The token is removed from the address bar and is never placed in the
-                  identity-provider redirect URL.
+                  The invitation is bound to the recipient email and identity-provider issuer. You must sign
+                  in with that verified email. The token is removed from the address bar and is never placed
+                  in the identity-provider redirect URL.
                 </p>
               </div>
               <div className="configuration-sync-actions">
-                <button type="button" className="primary-button" onClick={() => void continueToSignIn()} disabled={busy}>
+                <button
+                  type="button"
+                  className="primary-button"
+                  onClick={() => void continueToSignIn()}
+                  disabled={busy}
+                >
                   {busy ? "Connecting to identity provider…" : "Continue to secure sign-in"}
                 </button>
               </div>
-              {error && <div className="notice notice-error" role="alert">{error}</div>}
+              {error && (
+                <div className="notice notice-error" role="alert">
+                  {error}
+                </div>
+              )}
             </>
           )}
         </div>

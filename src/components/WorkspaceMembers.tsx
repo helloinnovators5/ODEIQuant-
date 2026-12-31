@@ -122,7 +122,9 @@ export function WorkspaceMembers({ authenticated }: WorkspaceMembersProps) {
         <span className="subtle-tag">MongoDB · audited</span>
       </div>
       {!authenticated ? (
-        <div className="empty-state compact" role="status">Sign in to manage workspace membership.</div>
+        <div className="empty-state compact" role="status">
+          Sign in to manage workspace membership.
+        </div>
       ) : (
         <>
           <div className="configuration-variable-grid">
@@ -140,7 +142,11 @@ export function WorkspaceMembers({ authenticated }: WorkspaceMembersProps) {
             </label>
             <label>
               Workspace role
-              <select value={role} onChange={(event) => setRole(event.target.value as WorkspaceInvitation["role"])} disabled={busy}>
+              <select
+                value={role}
+                onChange={(event) => setRole(event.target.value as WorkspaceInvitation["role"])}
+                disabled={busy}
+              >
                 <option value="workspace_viewer">Viewer · read-only</option>
                 <option value="workspace_member">Member · standard access</option>
                 <option value="workspace_admin">Administrator · manage members</option>
@@ -160,14 +166,24 @@ export function WorkspaceMembers({ authenticated }: WorkspaceMembersProps) {
           {inviteLink && (
             <div className="notice" role="status">
               <strong>Invitation link — copy and send securely</strong>
-              <p>This link contains a single-use bearer token. It is not emailed automatically and is not stored in the invitation list.</p>
-              <input aria-label="Single-use workspace invitation link" readOnly value={inviteLink} onFocus={(event) => event.currentTarget.select()} />
+              <p>
+                This link contains a single-use bearer token. It is not emailed automatically and is not
+                stored in the invitation list.
+              </p>
+              <input
+                aria-label="Single-use workspace invitation link"
+                readOnly
+                value={inviteLink}
+                onFocus={(event) => event.currentTarget.select()}
+              />
               <div className="configuration-sync-actions">
                 <button type="button" className="primary-button" onClick={() => void copyInviteLink()}>
                   Copy invitation link
                 </button>
               </div>
-              <p>Delivery status: {deliveryState}. Revoke the invitation if it was sent to the wrong recipient.</p>
+              <p>
+                Delivery status: {deliveryState}. Revoke the invitation if it was sent to the wrong recipient.
+              </p>
             </div>
           )}
           <div className="panel table-panel">
@@ -182,7 +198,13 @@ export function WorkspaceMembers({ authenticated }: WorkspaceMembersProps) {
               <div className="table-scroll">
                 <table>
                   <thead>
-                    <tr><th>Email</th><th>Role</th><th>Expires</th><th>Delivery</th><th>Action</th></tr>
+                    <tr>
+                      <th>Email</th>
+                      <th>Role</th>
+                      <th>Expires</th>
+                      <th>Delivery</th>
+                      <th>Action</th>
+                    </tr>
                   </thead>
                   <tbody>
                     {items.map((item) => (
@@ -212,8 +234,16 @@ export function WorkspaceMembers({ authenticated }: WorkspaceMembersProps) {
               </div>
             )}
           </div>
-          {notice && <div className="notice notice-success" role="status">{notice}</div>}
-          {error && <div className="notice notice-error" role="alert">{error}</div>}
+          {notice && (
+            <div className="notice notice-success" role="status">
+              {notice}
+            </div>
+          )}
+          {error && (
+            <div className="notice notice-error" role="alert">
+              {error}
+            </div>
+          )}
         </>
       )}
     </div>
