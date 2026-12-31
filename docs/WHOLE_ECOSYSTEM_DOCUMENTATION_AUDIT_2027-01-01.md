@@ -130,3 +130,36 @@ The current PRs for OQ-20 settlement batch validation (#747) and Developer Platf
 8. Complete authenticated preview deployment, accessibility/security/performance and repository governance gates when external permissions are available.
 
 **Release boundary:** production live trading remains disabled until provider/entity/jurisdiction, identity, data, persistence, independent risk, order/position/ledger reconciliation, security, operational recovery and release acceptance are all evidenced. No autonomous profitability or production deployment claim is made by this audit.
+
+
+## Follow-up verification — 30 December 2026 (workspace-management branch)
+
+This section records a new source-level review after the workspace-member MongoDB foundation was added. It supplements the earlier whole-tree audit; it does not convert planned work into accepted capability.
+
+### Documentation source/library reconciliation
+
+- The workspace branch adds `docs/MONGODB_NATIVE_CONTROL_PLANE_MIGRATION.md`.
+- The documentation-library manifest now includes that source and its standalone HTML output path; the manifest count and handbook count are updated to **86**.
+- The browser E2E failure on the preceding branch head was traced to the new Markdown source being absent from `docs/library-manifest.json`. This was a build-server startup failure, not a responsive-layout assertion failure.
+- The library generator enforces exact one-to-one source/manifest coverage and verifies every generated HTML page. The new CI run must pass this check before the documentation library is considered reconciled.
+
+### MongoDB-native control-plane decision
+
+- MongoDB remains the native authoritative datastore for identity, tenant/workspace membership, RBAC, sessions, workspace selection, invitations and security audit.
+- Existing MongoDB authorization and tenant/workspace resolver adapters are present, and the workspace branch adds transactional member administration primitives for existing active identities.
+- The current `main` HTTP runtime still constructs PostgreSQL-backed session, workspace-selection, tenant/workspace and authorization services. The MongoDB adapters are not yet the complete runtime authority.
+- The branch's migration design now records session and CSRF token hashing, OIDC identity binding, workspace-selection consistency, transactional invitation acceptance, source/target reconciliation, controlled cutover and rollback. These are acceptance requirements, not completed runtime behavior.
+- Member invitation endpoints, email delivery, verified OIDC acceptance, dashboard Members UI, session invalidation on suspension/revocation and production provider verification remain outstanding.
+
+### Frontend, backend and responsiveness evidence
+
+- The previous Browser E2E run failed before tests because the Vite web server could not start: the documentation source tree and manifest differed. It did not produce evidence of a mobile/desktop rendering regression.
+- The Vite CI run failed at `biome format .` because of one formatting defect in `server/adapters/mongodb-runtime.mjs`; lint passed. The line was reformatted on the workspace branch.
+- The latest rerun is tracked on the branch's current head; until Vite CI, Browser E2E, MongoDB integration, migration tests and CodeQL all complete successfully, this branch is not release-qualified.
+- Existing responsive CSS and browser coverage do not establish end-to-end backend responsiveness. Production API health, latency, request cancellation, reconnect behavior and authenticated browser-to-server integration remain separate acceptance gates.
+
+### Whole-ecosystem status — no scope reduction
+
+The existing OQ register remains **24 active workstreams / 24 In Progress / 0 Verified Built**. The parallel programme remains responsible for OQ-01/OQ-02 identity and sessions; MongoDB migration; MAC/MAD and demo data; Notice Board; OQ-05/OQ-06 market data; OQ-09/OQ-10/OQ-13 research and walk-forward; OQ-11–OQ-18 execution and risk; OQ-19/OQ-20 ledger and settlement; OQ-21–OQ-24 marketplace, developer platform, billing and institutional workflows; Telegram; WooCommerce; WordPress; PQC/Solana; VT Markets; deployment, security, accessibility, performance and documentation.
+
+No production identity, live broker execution, profitable autonomous trading, or whole-module acceptance is inferred from this source review or from isolated passing adapter tests.
