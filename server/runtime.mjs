@@ -358,8 +358,10 @@ export function createServerRuntime({
       : undefined;
   const workspaceSelectionService = mongoConfigured
     ? Object.freeze({
-        listWorkspaces: async (input) => (await mongoRuntimePromise).adminSessionWorkspaces.listWorkspaces(input),
-        selectWorkspace: async (input) => (await mongoRuntimePromise).adminSessionWorkspaces.selectWorkspace(input),
+        listWorkspaces: async (input) =>
+          (await mongoRuntimePromise).adminSessionWorkspaces.listWorkspaces(input),
+        selectWorkspace: async (input) =>
+          (await mongoRuntimePromise).adminSessionWorkspaces.selectWorkspace(input),
       })
     : legacyPostgresControlPlaneAllowed && pool
       ? createPostgresAdminSessionWorkspaceService(pool)
@@ -382,12 +384,9 @@ export function createServerRuntime({
         })
       : undefined;
   const authorize = mongoConfigured
-    ? Object.assign(
-        async (...args) => (await mongoRuntimePromise).authorizer(...args),
-        {
-          listPermissions: async (...args) => (await mongoRuntimePromise).authorizer.listPermissions(...args),
-        },
-      )
+    ? Object.assign(async (...args) => (await mongoRuntimePromise).authorizer(...args), {
+        listPermissions: async (...args) => (await mongoRuntimePromise).authorizer.listPermissions(...args),
+      })
     : legacyPostgresControlPlaneAllowed && pool
       ? createPostgresAuthorizer(pool)
       : undefined;

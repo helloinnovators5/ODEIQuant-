@@ -7,12 +7,14 @@ describe("dispatchNodeHttpRequest", () => {
       const chunks = [];
       for await (const chunk of request) chunks.push(chunk);
       response.writeHead(201, { "content-type": "application/json" });
-      response.end(JSON.stringify({
-        method: request.method,
-        url: request.url,
-        origin: request.headers.origin,
-        body: Buffer.concat(chunks).toString("utf8"),
-      }));
+      response.end(
+        JSON.stringify({
+          method: request.method,
+          url: request.url,
+          origin: request.headers.origin,
+          body: Buffer.concat(chunks).toString("utf8"),
+        }),
+      );
     });
     const request = new Request("https://odeiquant.example/v1/orders?limit=5", {
       method: "POST",
@@ -35,13 +37,10 @@ describe("dispatchNodeHttpRequest", () => {
   });
 
   it("returns empty successful responses without inventing a body", async () => {
-    const response = await dispatchNodeHttpRequest(
-      async (_request, nodeResponse) => {
-        nodeResponse.writeHead(204);
-        nodeResponse.end();
-      },
-      new Request("https://odeiquant.example/v1/health"),
-    );
+    const response = await dispatchNodeHttpRequest(async (_request, nodeResponse) => {
+      nodeResponse.writeHead(204);
+      nodeResponse.end();
+    }, new Request("https://odeiquant.example/v1/health"));
     expect(response.status).toBe(204);
     expect(await response.text()).toBe("");
   });
@@ -64,10 +63,7 @@ describe("dispatchNodeHttpRequest", () => {
 
   it("fails closed when the handler never completes its response", async () => {
     await expect(
-      dispatchNodeHttpRequest(
-        async () => {},
-        new Request("https://odeiquant.example/v1/health"),
-      ),
+      dispatchNodeHttpRequest(async () => {}, new Request("https://odeiquant.example/v1/health")),
     ).rejects.toThrow("existing ODEI API request handler failed");
   });
 });

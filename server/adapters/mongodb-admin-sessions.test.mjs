@@ -51,7 +51,17 @@ function setup() {
     auditWriter,
     now: () => now,
   });
-  return { store, sessions, rows, adminUsers, transaction, auditWriter, setNow: (value) => { now = value; } };
+  return {
+    store,
+    sessions,
+    rows,
+    adminUsers,
+    transaction,
+    auditWriter,
+    setNow: (value) => {
+      now = value;
+    },
+  };
 }
 
 const identity = {
@@ -89,11 +99,13 @@ describe("MongoDB administrative sessions", () => {
     expect(rows[0].lastSeenAt).toBeInstanceOf(Date);
     expect(await store.verifyCsrfToken(created.sessionId, created.csrfToken)).toBe(true);
     expect(await store.verifyCsrfToken(created.sessionId, "A".repeat(43))).toBe(false);
-    expect(await store.revokeSession({
-      sessionId: created.sessionId,
-      actorId: ids.actor,
-      reason: "administrator_revocation",
-    })).toBe(true);
+    expect(
+      await store.revokeSession({
+        sessionId: created.sessionId,
+        actorId: ids.actor,
+        reason: "administrator_revocation",
+      }),
+    ).toBe(true);
     expect(rows[0].revokedAt).toBeInstanceOf(Date);
     expect(auditWriter.appendInTransaction).toHaveBeenCalledTimes(2);
     expect(await store.getSession(created.sessionId)).toBeNull();

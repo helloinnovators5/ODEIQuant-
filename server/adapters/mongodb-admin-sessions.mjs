@@ -114,7 +114,10 @@ export function createMongoAdminSessionService({
   async function ensureIndexes() {
     await Promise.all([
       sessions.createIndex({ sessionIdHash: 1 }, { unique: true, name: "uq_admin_session_hash" }),
-      sessions.createIndex({ adminUserId: 1, revokedAt: 1, expiresAt: 1 }, { name: "ix_admin_sessions_user_state" }),
+      sessions.createIndex(
+        { adminUserId: 1, revokedAt: 1, expiresAt: 1 },
+        { name: "ix_admin_sessions_user_state" },
+      ),
       sessions.createIndex({ expiresAt: 1 }, { name: "ix_admin_sessions_expiry" }),
     ]);
   }
@@ -170,7 +173,11 @@ export function createMongoAdminSessionService({
               action: "admin.session.created",
               targetReference: `admin-session:${id}`,
               outcome: "success",
-              metadata: { issuer: identity.issuer, mfaContext: identity.mfaContext, expiresAt: expiresAt.toISOString() },
+              metadata: {
+                issuer: identity.issuer,
+                mfaContext: identity.mfaContext,
+                expiresAt: expiresAt.toISOString(),
+              },
             },
           });
           created = mapSession(document);
@@ -201,10 +208,15 @@ export function createMongoAdminSessionService({
           active: true,
         });
         if (!admin) return null;
-        const nextIdleExpiry = new Date(Math.min(
-          asDate(current.expiresAt, "expiresAt").getTime(),
-          Math.max(asDate(current.idleExpiresAt, "idleExpiresAt").getTime(), nowMs + idleTimeoutSeconds * 1000),
-        ));
+        const nextIdleExpiry = new Date(
+          Math.min(
+            asDate(current.expiresAt, "expiresAt").getTime(),
+            Math.max(
+              asDate(current.idleExpiresAt, "idleExpiresAt").getTime(),
+              nowMs + idleTimeoutSeconds * 1000,
+            ),
+          ),
+        );
         const updated = await sessions.updateOne(
           {
             id: current.id,
@@ -246,7 +258,11 @@ export function createMongoAdminSessionService({
           externalSubject: current.subject,
           active: true,
         });
-        if (!admin || typeof current.csrfTokenHash !== "string" || !/^[0-9a-f]{64}$/.test(current.csrfTokenHash)) {
+        if (
+          !admin ||
+          typeof current.csrfTokenHash !== "string" ||
+          !/^[0-9a-f]{64}$/.test(current.csrfTokenHash)
+        ) {
           return false;
         }
         const expected = Buffer.from(current.csrfTokenHash, "hex");

@@ -29,24 +29,57 @@ function setup() {
       return { modifiedCount: 1 };
     }),
   };
-  const adminUsers = { findOne: vi.fn(async () => ({ id: ids.user, externalSubject: "oidc-subject", active: true })) };
+  const adminUsers = {
+    findOne: vi.fn(async () => ({ id: ids.user, externalSubject: "oidc-subject", active: true })),
+  };
   const memberships = {
-    find: vi.fn(() => ({ sort: () => ({ limit: () => ({ toArray: async () => [{
-      id: ids.membership, tenantId: ids.tenant, workspaceId: ids.workspace,
-      adminUserId: ids.user, roleKey: "workspace_admin", state: "active",
-    }] }) }) })),
+    find: vi.fn(() => ({
+      sort: () => ({
+        limit: () => ({
+          toArray: async () => [
+            {
+              id: ids.membership,
+              tenantId: ids.tenant,
+              workspaceId: ids.workspace,
+              adminUserId: ids.user,
+              roleKey: "workspace_admin",
+              state: "active",
+            },
+          ],
+        }),
+      }),
+    })),
     findOne: vi.fn(async () => ({
-      id: ids.membership, tenantId: ids.tenant, workspaceId: ids.workspace,
-      adminUserId: ids.user, roleKey: "workspace_admin", state: "active",
+      id: ids.membership,
+      tenantId: ids.tenant,
+      workspaceId: ids.workspace,
+      adminUserId: ids.user,
+      roleKey: "workspace_admin",
+      state: "active",
     })),
   };
-  const tenants = { findOne: vi.fn(async () => ({ id: ids.tenant, state: "active", displayName: "Tenant" })) };
-  const workspaces = { findOne: vi.fn(async () => ({ id: ids.workspace, tenantId: ids.tenant, state: "active", displayName: "Workspace" })) };
+  const tenants = {
+    findOne: vi.fn(async () => ({ id: ids.tenant, state: "active", displayName: "Tenant" })),
+  };
+  const workspaces = {
+    findOne: vi.fn(async () => ({
+      id: ids.workspace,
+      tenantId: ids.tenant,
+      state: "active",
+      displayName: "Workspace",
+    })),
+  };
   const transaction = { withTransaction: vi.fn(async (callback) => callback()), endSession: vi.fn() };
   const client = { startSession: vi.fn(() => transaction) };
   const auditWriter = { appendInTransaction: vi.fn(async () => ({ auditEventId: "audit-1" })) };
   const service = createMongoAdminSessionWorkspaceService({
-    client, sessions, adminUsers, memberships, tenants, workspaces, auditWriter,
+    client,
+    sessions,
+    adminUsers,
+    memberships,
+    tenants,
+    workspaces,
+    auditWriter,
     now: () => Date.parse("2026-12-30T12:00:00.000Z"),
   });
   return { service, current, sessions, transaction, auditWriter };
@@ -57,7 +90,9 @@ describe("MongoDB session workspace selection", () => {
     const { service } = setup();
     const result = await service.listWorkspaces({ sessionId, actorId: ids.user });
     expect(result.items[0]).toMatchObject({
-      tenantId: ids.tenant, workspaceId: ids.workspace, role: "workspace_admin",
+      tenantId: ids.tenant,
+      workspaceId: ids.workspace,
+      role: "workspace_admin",
     });
     expect(result.selectedWorkspaceRole).toBeNull();
   });
@@ -65,10 +100,14 @@ describe("MongoDB session workspace selection", () => {
   it("selects only an active membership and audits the choice in the same transaction", async () => {
     const { service, current, transaction, auditWriter } = setup();
     const result = await service.selectWorkspace({
-      sessionId, actorId: ids.user, workspaceId: ids.workspace,
+      sessionId,
+      actorId: ids.user,
+      workspaceId: ids.workspace,
     });
     expect(result).toMatchObject({
-      tenantId: ids.tenant, workspaceId: ids.workspace, role: "workspace_admin",
+      tenantId: ids.tenant,
+      workspaceId: ids.workspace,
+      role: "workspace_admin",
     });
     expect(current.selectedWorkspaceId).toBe(ids.workspace);
     expect(transaction.withTransaction).toHaveBeenCalledOnce();
@@ -77,7 +116,9 @@ describe("MongoDB session workspace selection", () => {
 
   it("rejects invalid session tokens before querying MongoDB", async () => {
     const { service, sessions } = setup();
-    await expect(service.listWorkspaces({ sessionId: "bad", actorId: ids.user })).rejects.toThrow(/identifier is invalid/);
+    await expect(service.listWorkspaces({ sessionId: "bad", actorId: ids.user })).rejects.toThrow(
+      /identifier is invalid/,
+    );
     expect(sessions.findOne).not.toHaveBeenCalled();
   });
 });
