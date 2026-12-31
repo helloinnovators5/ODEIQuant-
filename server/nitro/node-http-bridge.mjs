@@ -1,5 +1,7 @@
 import { Readable } from "node:stream";
 
+const MAX_BRIDGED_REQUEST_BYTES = 1_048_576;
+
 function normalizeHeaders(headers) {
   const result = {};
   for (const [name, value] of headers.entries()) result[name.toLowerCase()] = value;
@@ -21,13 +23,61 @@ function applyHeaders(target, source = {}) {
  * The application remains the single source of routing, authentication, CSRF, audit and
  * authorization behavior; this bridge does not add a second, weaker API implementation.
  */
+async function readBoundedRequestBody(request) {
+  const declaredLength = request.headers.get("content-length");
+  if (declaredLength !== null) {
+    const length = Number(declaredLength);
+    if (!Number.isSafeInteger(length) || length < 0 || String(length) !== declaredLength) {
+      throw new TypeError("Request content length is invalid.");
+    }
+    if (length > MAX_BRIDGED_REQUEST_BYTES) return null;
+  }
+  if (!request.body) return Buffer.alloc(0);
+  const reader = request.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (total + value.byteLength > MAX_BRIDGED_REQUEST_BYTES) {
+        await reader.cancel();
+        return null;
+      }
+      const chunk = Buffer.from(value);
+      chunks.push(chunk);
+      total += chunk.byteLength;
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  return Buffer.concat(chunks, total);
+}
+
 export async function dispatchNodeHttpRequest(handler, request) {
   if (typeof handler !== "function" || !(request instanceof Request)) {
     throw new TypeError("A Node HTTP handler and Fetch Request are required.");
   }
 
   const url = new URL(request.url);
-  const body = Buffer.from(await request.arrayBuffer());
+  const body = await readBoundedRequestBody(request);
+  if (body === null) {
+    return new Response(
+      JSON.stringify({
+        error: {
+          code: "REQUEST_BODY_TOO_LARGE",
+          message: "Request body exceeds the permitted size.",
+        },
+      }),
+      {
+        status: 413,
+        headers: {
+          "content-type": "application/json; charset=utf-8",
+          "cache-control": "no-store",
+        },
+      },
+    );
+  }
   const nodeRequest = Readable.from(body.byteLength > 0 ? [body] : []);
   Object.assign(nodeRequest, {
     method: request.method,
