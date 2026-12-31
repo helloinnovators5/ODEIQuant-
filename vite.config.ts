@@ -34,7 +34,7 @@ export default defineConfig(({ mode }) => {
     define: {
       "import.meta.env.VITE_APP_ENV": JSON.stringify(deploymentEnvironment),
     },
-    plugins: [react(), nitro()],
+    plugins: [nitro(), react()],
     server: {
       port: 5173,
       strictPort: true,
