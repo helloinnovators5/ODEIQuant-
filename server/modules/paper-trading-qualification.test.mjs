@@ -1,5 +1,11 @@
+import { generateKeyPairSync, sign } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { evaluatePaperTradingQualification } from "./paper-trading-qualification.mjs";
+import {
+  createPaperTradingQualificationEvaluator,
+  evaluatePaperTradingQualification,
+  hashPaperTradingEvidencePayload,
+  serializePaperTradingEvidencePayload,
+} from "./paper-trading-qualification.mjs";
 const walkForward = {
   yearsOfData: 5.5,
   testWindows: 5,
@@ -8,6 +14,9 @@ const walkForward = {
   outOfSampleSharpe: 1.4,
   benchmarkSharpe: 0.9,
   maxDrawdown: 0.12,
+  maxDailyLossFraction: 0.03,
+  maxConcurrentPositions: 3,
+  attachedStopsRequired: true,
   feesIncluded: true,
   spreadIncluded: true,
   slippageIncluded: true,
@@ -88,6 +97,13 @@ function sessions(days = 30) {
     date: new Date(start + index * 86_400_000).toISOString().slice(0, 10),
     marketDataHealthy: true,
     paperExecutionHealthy: true,
+    dailyLossFraction: 0.02,
+    maxConcurrentPositions: 2,
+    attachedStopsVerified: true,
+    positionInventoryReconciled: true,
+    failureRecoveryTestPassed: true,
+    emergencyStopTestPassed: true,
+    liveOrderPathDisabled: true,
     ledgerReconciled: true,
     killSwitchTestPassed: true,
     notificationsHealthy: true,
@@ -174,6 +190,95 @@ describe("OQ-13/OQ-14 live-release qualification gate", () => {
     expect(result.evidence.totalAlerts).toBe(2);
     expect(result.evidence.totalTelegramAlerts).toBe(2);
   });
+  it("rejects paper evidence that breaches the 3% daily loss, three-position or attached-stop limits", () => {
+    const dailyLoss = sessions();
+    dailyLoss[0] = { ...dailyLoss[0], dailyLossFraction: 0.031 };
+    const dailyLossResult = evaluatePaperTradingQualification({ walkForward, paperSessions: dailyLoss });
+    expect(dailyLossResult.reasons).toContain("paper_session_daily_loss_limit");
+
+    const positions = sessions();
+    positions[0] = { ...positions[0], maxConcurrentPositions: 4 };
+    const positionResult = evaluatePaperTradingQualification({ walkForward, paperSessions: positions });
+    expect(positionResult.reasons).toContain("paper_session_position_limit");
+
+    const stops = sessions();
+    stops[0] = { ...stops[0], attachedStopsVerified: false };
+    const stopResult = evaluatePaperTradingQualification({ walkForward, paperSessions: stops });
+    expect(stopResult.reasons).toContain("paper_session_attachedStopsVerified_failed");
+  });
+
+  it("qualifies signed immutable evidence for supervised live review but never authorizes live execution", () => {
+    const keyPair = generateKeyPairSync("ed25519");
+    const publicKeyPem = keyPair.publicKey.export({ type: "spki", format: "pem" }).toString();
+    const evidenceInput = { walkForward, paperSessions: sessions() };
+    const payload = serializePaperTradingEvidencePayload(evidenceInput);
+    const evidencePackage = {
+      keyId: "oq-independent-evidence-v1",
+      algorithm: "Ed25519",
+      payloadHash: hashPaperTradingEvidencePayload(evidenceInput),
+      signature: sign(null, Buffer.from(payload, "utf8"), keyPair.privateKey).toString("base64url"),
+    };
+    const evaluate = createPaperTradingQualificationEvaluator({
+      publicKeyPem,
+      keyId: "oq-independent-evidence-v1",
+    });
+    const result = evaluate({
+      ...evidenceInput,
+      evidencePackage,
+      liveRequest: {
+        phrase: "go live",
+        actorId: "operator-1",
+        mfaVerified: true,
+        approvalIds: ["approval-risk", "approval-compliance"],
+        approverIds: ["risk-officer", "compliance-officer"],
+        riskPolicyVersion: "risk-v1",
+        scopedLiveCredentialsReady: true,
+        liveCredentialScopes: ["read:account", "live:execute"],
+        brokerSandboxCertificationId: "sandbox-certification-1",
+        providerAccountId: "provider-account-1",
+        accountOwnershipVerified: true,
+        authoritativeInventoryVerified: true,
+        orderReconciliationVerified: true,
+        failureRecoveryVerified: true,
+        attachedStopsVerified: true,
+        dailyLossControlVerified: true,
+        positionLimitVerified: true,
+        liveKillSwitchTestPassed: true,
+      },
+    });
+    expect(result.metricsQualified).toBe(true);
+    expect(result.paperQualified).toBe(true);
+    expect(result.liveReviewEligible).toBe(true);
+    expect(result.liveExecutionAuthorized).toBe(false);
+  });
+
+  it("rejects a valid signature when any signed forward or paper evidence is changed", () => {
+    const keyPair = generateKeyPairSync("ed25519");
+    const publicKeyPem = keyPair.publicKey.export({ type: "spki", format: "pem" }).toString();
+    const evidenceInput = { walkForward, paperSessions: sessions() };
+    const payload = serializePaperTradingEvidencePayload(evidenceInput);
+    const evidencePackage = {
+      keyId: "oq-independent-evidence-v1",
+      algorithm: "Ed25519",
+      payloadHash: hashPaperTradingEvidencePayload(evidenceInput),
+      signature: sign(null, Buffer.from(payload, "utf8"), keyPair.privateKey).toString("base64url"),
+    };
+    const evaluate = createPaperTradingQualificationEvaluator({
+      publicKeyPem,
+      keyId: "oq-independent-evidence-v1",
+    });
+    const tamperedSessions = sessions();
+    tamperedSessions[0] = { ...tamperedSessions[0], dailyLossFraction: 0.025 };
+    const result = evaluate({
+      walkForward,
+      paperSessions: tamperedSessions,
+      evidencePackage,
+    });
+    expect(result.metricsQualified).toBe(true);
+    expect(result.paperQualified).toBe(false);
+    expect(result.reasons).toContain("independent_evidence_verification_failed");
+  });
+
   it("requires the exact go-live phrase, MFA, two approvals and scoped live credentials for a human review", () => {
     const result = evaluatePaperTradingQualification({
       walkForward,
