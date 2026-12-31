@@ -206,6 +206,8 @@ export function createOidcAuthorizationCodeClient({
   jwksUri,
   redirectUri,
   pool,
+  resolveAdminUser,
+  allowUnmappedIdentity = false,
   clientSecretProvider,
   requiredAcr,
   requiredAmr = [],
@@ -280,8 +282,9 @@ export function createOidcAuthorizationCodeClient({
     clientId.length < 1 ||
     clientId.length > 500 ||
     /[\u0000-\u0020\u007f]/.test(clientId) ||
-    !pool ||
-    typeof pool.query !== "function" ||
+    ((!pool || typeof pool.query !== "function") && typeof resolveAdminUser !== "function") ||
+    (resolveAdminUser !== undefined && typeof resolveAdminUser !== "function") ||
+    typeof allowUnmappedIdentity !== "boolean" ||
     typeof clientSecretProvider?.getSecret !== "function" ||
     typeof fetchImpl !== "function" ||
     typeof now !== "function"
