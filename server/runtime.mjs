@@ -341,9 +341,35 @@ export function createServerRuntime({
         audit: vercelSyncAudit,
       })
     : null;
-  const sessionService = pool ? createPostgresAdminSessionService(pool) : undefined;
-  const workspaceSelectionService = pool ? createPostgresAdminSessionWorkspaceService(pool) : undefined;
-  const tenantWorkspaceResolver = pool ? createPostgresTenantWorkspaceResolver(pool) : undefined;
+  // MongoDB is authoritative for browser sessions, workspace selection, membership resolution and RBAC.
+  // PostgreSQL remains a development-only compatibility path until remaining domain repositories migrate.
+  const legacyPostgresControlPlaneAllowed = env.NODE_ENV !== "production" && !mongoConfigured;
+  const sessionService = mongoConfigured
+    ? Object.freeze({
+        createSession: async (identity) => (await mongoRuntimePromise).adminSessions.createSession(identity),
+        getSession: async (sessionId) => (await mongoRuntimePromise).adminSessions.getSession(sessionId),
+        verifyCsrfToken: async (sessionId, csrfToken) =>
+          (await mongoRuntimePromise).adminSessions.verifyCsrfToken(sessionId, csrfToken),
+        revokeSession: async (input) => (await mongoRuntimePromise).adminSessions.revokeSession(input),
+      })
+    : legacyPostgresControlPlaneAllowed && pool
+      ? createPostgresAdminSessionService(pool)
+      : undefined;
+  const workspaceSelectionService = mongoConfigured
+    ? Object.freeze({
+        listWorkspaces: async (input) =>
+          (await mongoRuntimePromise).adminSessionWorkspaces.listWorkspaces(input),
+        selectWorkspace: async (input) =>
+          (await mongoRuntimePromise).adminSessionWorkspaces.selectWorkspace(input),
+      })
+    : legacyPostgresControlPlaneAllowed && pool
+      ? createPostgresAdminSessionWorkspaceService(pool)
+      : undefined;
+  const tenantWorkspaceResolver = mongoConfigured
+    ? async (...args) => (await mongoRuntimePromise).tenantWorkspaceResolver(...args)
+    : legacyPostgresControlPlaneAllowed && pool
+      ? createPostgresTenantWorkspaceResolver(pool)
+      : undefined;
   const sessionBootstrap = sessionService ? createAdminSessionBootstrap({ sessionService }) : undefined;
   // Browser-session CSRF enforcement is enabled only when an explicit trusted
   // origin allowlist exists. A session cookie is still authoritative below:
@@ -356,8 +382,18 @@ export function createServerRuntime({
           allowedOrigins,
         })
       : undefined;
-  const authorize = pool ? createPostgresAuthorizer(pool) : undefined;
-  const auditWriter = pool ? createPostgresAuditWriter(pool) : undefined;
+  const authorize = mongoConfigured
+    ? Object.assign(async (...args) => (await mongoRuntimePromise).authorizer(...args), {
+        listPermissions: async (...args) => (await mongoRuntimePromise).authorizer.listPermissions(...args),
+      })
+    : legacyPostgresControlPlaneAllowed && pool
+      ? createPostgresAuthorizer(pool)
+      : undefined;
+  const auditWriter = mongoConfigured
+    ? Object.freeze({ write: async (event) => (await mongoRuntimePromise).audit.write(event) })
+    : legacyPostgresControlPlaneAllowed && pool
+      ? createPostgresAuditWriter(pool)
+      : undefined;
   if (oidcLogin !== undefined && oidcLoginFactory !== undefined) {
     throw new Error("Provide either an OIDC login adapter or an OIDC login factory, not both.");
   }
