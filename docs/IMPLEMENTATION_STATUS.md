@@ -1,3 +1,19 @@
+# MongoDB Atlas live project inspection — 30 December 2026
+
+- Owner supplied the Atlas project URL and explicitly instructed that the existing `0.0.0.0/0` network access entry must be left unchanged.
+- Atlas project `ODEI Quant` (`6b35c886d3f52bde82ebca9b`) was inspected directly. One existing cluster was found: `Cluster0`, AWS `EU_WEST_3`, Free tier, MongoDB 8.0.40, state `IDLE`. This is not the previously proposed dedicated M10 `ODEIQuant-Prod`; do not mislabel it as such.
+- An Atlas connector session was successfully established and database inventory returned `sample_mflix`, `admin` and `local`. This verifies connector-level reachability only. It does not prove that the ODEI application has authenticated using its own runtime credential or that its collections have been initialized.
+- The project access list contains `0.0.0.0/0` ("Allow Access anywhere") and `45.152.183.238/32` ("Created as part of the Auto Setup process"). No access-list mutation was made. The explicitly requested open CIDR remains in place; it materially broadens exposure and must be clearly disclosed in MAC security posture.
+- The project has one database user, `helloinnovators5_db_user`, with `atlasAdmin` on `admin`. This is an administrative role, not an appropriately scoped ODEI application identity. No password was read or exposed. Do not put this administrator credential into application runtime configuration.
+- Do not create or distribute a new application password until the MAC-controlled secret-provider path is available and can securely store and resolve the secret. The current runtime reads `MONGODB_URI` and `MONGODB_DATABASE` from process environment, but environment management is not yet fully centralized in MAC.
+- The live runtime code still constructs PostgreSQL-backed domain repositories for registry/configuration/demo data/Notice Board/WooCommerce/Developer API keys/change requests/billing/Vercel sync. MongoDB adapters exist for several domains, and MongoDB sessions/workspace/RBAC/audit are selected when configured, but this is not yet a completed canonical MongoDB migration. Readiness still requires PostgreSQL, trusted origins and configured OIDC lifecycle; do not claim MongoDB-only production readiness.
+- This replaces the earlier assumption that the project had no cluster. The earlier attempt to create `ODEIQuant-Prod` is superseded by this live inventory finding; no additional cluster was created in this inspection.
+
+## MAC and trading owner requirements
+
+The MAC provider-neutral control-plane and autonomous trading acceptance requirements are recorded in the preceding section of this file. They remain active programme requirements. Current implementation evidence does not establish multi-provider hosting/deployment management, certified real-money broker execution, or repeatable net profitability. Live order submission remains disabled.
+
+
 # MAC provider-neutral infrastructure control plane and trading readiness — 30 December 2026
 
 ## MAC is the mandatory ecosystem control plane
