@@ -24,9 +24,11 @@ function documentLink(href, file) {
   const target = resolve(dirname(file), match[1]);
   const sourceRelative = relative(source, target);
   if (sourceRelative.startsWith("..")) {
+    const repositoryRelative = relative(resolve(), target);
+    if (repositoryRelative.startsWith("..")) return "#";
     return (
       "https://github.com/helloinnovators5/ODEIQuant-/blob/main/" +
-      sourceRelative.split(sep).join("/") +
+      repositoryRelative.split(sep).join("/") +
       (match[2] ?? "")
     );
   }
