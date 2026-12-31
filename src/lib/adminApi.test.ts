@@ -67,10 +67,13 @@ describe("administrative API contract client", () => {
   it("issues liveness and readiness probes concurrently", async () => {
     let resolveHealth: ((value: { status: string }) => void) | undefined;
     let resolveReadiness: ((value: { status: string }) => void) | undefined;
-    mockedApiRequest.mockImplementation((path) => new Promise((resolve) => {
-      if (path === "/v1/health") resolveHealth = resolve as (value: { status: string }) => void;
-      if (path === "/v1/ready") resolveReadiness = resolve as (value: { status: string }) => void;
-    }) as never);
+    mockedApiRequest.mockImplementation(
+      (path) =>
+        new Promise((resolve) => {
+          if (path === "/v1/health") resolveHealth = resolve as (value: { status: string }) => void;
+          if (path === "/v1/ready") resolveReadiness = resolve as (value: { status: string }) => void;
+        }) as never,
+    );
 
     const result = getPlatformHealth();
     expect(mockedApiRequest).toHaveBeenCalledTimes(2);
