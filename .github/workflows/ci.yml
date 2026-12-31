@@ -29,6 +29,10 @@ jobs:
           node-version: 22.24.0
       - name: Resolve and lock Nitro without running package scripts
         run: npm install --package-lock-only --ignore-scripts
+      - name: Refresh feature branch before formatting
+        run: |
+          git fetch origin feat/nitro-mongodb-trading-readiness
+          git reset --hard origin/feat/nitro-mongodb-trading-readiness
       - name: Format sources with the locked project toolchain
         run: |
           npm ci
