@@ -31,9 +31,9 @@ function setup() {
     }),
   };
   const adminUsers = {
-    findOne: vi.fn(async ({ id, externalSubject, active }) => {
+    findOne: vi.fn(async ({ id, externalIssuer, externalSubject, active }) => {
       if (id === ids.actor && active === true) return { id, active: true };
-      return id === ids.user && externalSubject === "oidc-subject" && active === true
+      return id === ids.user && externalIssuer === "https://identity.example.test" && externalSubject === "oidc-subject" && active === true
         ? { id, externalSubject, active: true }
         : null;
     }),
@@ -89,6 +89,14 @@ describe("MongoDB administrative sessions", () => {
     expect(result.session).toMatchObject({ adminUserId: ids.user, subject: identity.subject });
     expect(auditWriter.appendInTransaction).toHaveBeenCalledOnce();
     expect(transaction.endSession).toHaveBeenCalledOnce();
+  });
+
+  it("binds session creation to the exact OIDC issuer and subject", async () => {
+    const { store } = setup();
+    await expect(store.createSession({
+      ...identity,
+      issuer: "https://attacker.example.test",
+    })).rejects.toThrow(/creation failed/);
   });
 
   it("refreshes idle expiry, verifies CSRF in constant time and revokes transactionally", async () => {
