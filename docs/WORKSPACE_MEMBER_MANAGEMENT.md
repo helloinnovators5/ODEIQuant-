@@ -39,7 +39,7 @@ The Workspace Members configuration panel can create a one-day invitation, show 
 
 ## Delivery and production status
 
-<badge>Not fully operational</badge>
+**Status: Not fully operational.**
 
 - Email delivery, resend and delivery-status callbacks are not configured. The current UI provides a copy-link workflow; it does not claim that an email was sent.
 - The current panel manages pending invitations; active-member listing, suspension/revocation controls and session invalidation on membership changes still need authenticated API/UI integration.
