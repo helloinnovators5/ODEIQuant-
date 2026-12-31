@@ -696,10 +696,10 @@ export function createAdminServer({
           : WORKSPACE_INVITATION_MUTATION_PATH.test(pathname)
             ? ["DELETE"]
             : WOOCOMMERCE_STORE_MUTATION_PATH.test(pathname) ||
-              POST_AUTH_PATHS.has(pathname) ||
-              POST_ADMIN_PATHS.has(pathname)
-            ? ["POST"]
-            : ["GET"];
+                POST_AUTH_PATHS.has(pathname) ||
+                POST_ADMIN_PATHS.has(pathname)
+              ? ["POST"]
+              : ["GET"];
       if (!allowedMethods.includes(requestedMethod)) {
         sendJson(
           response,
@@ -1240,7 +1240,12 @@ export function createAdminServer({
           sendJson(
             response,
             503,
-            { error: { code: "WORKSPACE_INVITATIONS_UNAVAILABLE", message: "Workspace invitations are unavailable." } },
+            {
+              error: {
+                code: "WORKSPACE_INVITATIONS_UNAVAILABLE",
+                message: "Workspace invitations are unavailable.",
+              },
+            },
             requestId,
             corsHeaders,
           );
@@ -1253,7 +1258,12 @@ export function createAdminServer({
           sendJson(
             response,
             503,
-            { error: { code: "SESSION_SECURITY_UNAVAILABLE", message: "Administrative session security is unavailable." } },
+            {
+              error: {
+                code: "SESSION_SECURITY_UNAVAILABLE",
+                message: "Administrative session security is unavailable.",
+              },
+            },
             requestId,
             corsHeaders,
           );
@@ -1276,7 +1286,12 @@ export function createAdminServer({
           sendJson(
             response,
             503,
-            { error: { code: "WORKSPACE_DISCOVERY_UNAVAILABLE", message: "Workspace discovery is unavailable." } },
+            {
+              error: {
+                code: "WORKSPACE_DISCOVERY_UNAVAILABLE",
+                message: "Workspace discovery is unavailable.",
+              },
+            },
             requestId,
             corsHeaders,
           );
@@ -1286,12 +1301,18 @@ export function createAdminServer({
         const selectedWorkspace = Array.isArray(workspaceResult?.items)
           ? workspaceResult.items.find((item) => item?.workspaceId === selectedWorkspaceId)
           : null;
-        const selectedRole = selectedWorkspace?.role ?? selectedWorkspace?.roleKey ?? workspaceResult?.selectedWorkspaceRole;
+        const selectedRole =
+          selectedWorkspace?.role ?? selectedWorkspace?.roleKey ?? workspaceResult?.selectedWorkspaceRole;
         if (!selectedWorkspaceId || !selectedWorkspace || !selectedWorkspace.tenantId) {
           sendJson(
             response,
             409,
-            { error: { code: "WORKSPACE_SELECTION_REQUIRED", message: "Select an authorized workspace first." } },
+            {
+              error: {
+                code: "WORKSPACE_SELECTION_REQUIRED",
+                message: "Select an authorized workspace first.",
+              },
+            },
             requestId,
             corsHeaders,
           );
@@ -1301,7 +1322,12 @@ export function createAdminServer({
           sendJson(
             response,
             403,
-            { error: { code: "WORKSPACE_ADMIN_REQUIRED", message: "Workspace administrator permission is required." } },
+            {
+              error: {
+                code: "WORKSPACE_ADMIN_REQUIRED",
+                message: "Workspace administrator permission is required.",
+              },
+            },
             requestId,
             corsHeaders,
           );
@@ -1318,7 +1344,12 @@ export function createAdminServer({
             sendJson(
               response,
               503,
-              { error: { code: "CSRF_SECURITY_UNAVAILABLE", message: "Request integrity checks are unavailable." } },
+              {
+                error: {
+                  code: "CSRF_SECURITY_UNAVAILABLE",
+                  message: "Request integrity checks are unavailable.",
+                },
+              },
               requestId,
               corsHeaders,
             );
@@ -1349,7 +1380,12 @@ export function createAdminServer({
             sendJson(
               response,
               503,
-              { error: { code: "WORKSPACE_INVITATIONS_UNAVAILABLE", message: "Workspace invitations could not be loaded." } },
+              {
+                error: {
+                  code: "WORKSPACE_INVITATIONS_UNAVAILABLE",
+                  message: "Workspace invitations could not be loaded.",
+                },
+              },
               requestId,
               corsHeaders,
             );
@@ -1364,7 +1400,12 @@ export function createAdminServer({
             sendJson(
               response,
               400,
-              { error: { code: "INVALID_INVITATION_REQUEST", message: "Workspace invitation request is invalid." } },
+              {
+                error: {
+                  code: "INVALID_INVITATION_REQUEST",
+                  message: "Workspace invitation request is invalid.",
+                },
+              },
               requestId,
               corsHeaders,
             );
@@ -1381,7 +1422,12 @@ export function createAdminServer({
             sendJson(
               response,
               400,
-              { error: { code: "INVALID_INVITATION_REQUEST", message: "Workspace invitation request is invalid." } },
+              {
+                error: {
+                  code: "INVALID_INVITATION_REQUEST",
+                  message: "Workspace invitation request is invalid.",
+                },
+              },
               requestId,
               corsHeaders,
             );
@@ -1407,7 +1453,12 @@ export function createAdminServer({
             sendJson(
               response,
               503,
-              { error: { code: "WORKSPACE_INVITATION_CREATE_FAILED", message: "Workspace invitation could not be created." } },
+              {
+                error: {
+                  code: "WORKSPACE_INVITATION_CREATE_FAILED",
+                  message: "Workspace invitation could not be created.",
+                },
+              },
               requestId,
               corsHeaders,
             );
@@ -1435,7 +1486,12 @@ export function createAdminServer({
             sendJson(
               response,
               503,
-              { error: { code: "WORKSPACE_INVITATION_REVOKE_FAILED", message: "Workspace invitation could not be revoked." } },
+              {
+                error: {
+                  code: "WORKSPACE_INVITATION_REVOKE_FAILED",
+                  message: "Workspace invitation could not be revoked.",
+                },
+              },
               requestId,
               corsHeaders,
             );
