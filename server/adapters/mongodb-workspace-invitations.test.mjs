@@ -179,6 +179,26 @@ describe("MongoDB workspace invitations", () => {
     );
   });
 
+  it("accepts a pre-hashed invitation token from encrypted OIDC transaction state", async () => {
+    const { store, invitations } = setup();
+    await store.create({
+      tenantId: ids.tenant,
+      workspaceId: ids.workspace,
+      actorId: ids.actor,
+      issuer,
+      email: identity.email,
+      role: "workspace_viewer",
+    });
+    const tokenHash = invitations.insertOne.mock.calls[0][0].tokenHash;
+    const accepted = await store.accept({ tokenHash, verifiedIdentity: identity });
+    expect(accepted).toMatchObject({
+      tenantId: ids.tenant,
+      workspaceId: ids.workspace,
+      role: "workspace_viewer",
+    });
+    expect(invitations.insertOne.mock.calls[0][0].tokenHash).toBeNull();
+  });
+
   it("rejects unverified email, issuer mismatch and expired tokens", async () => {
     const { store, setNow } = setup();
     const created = await store.create({
