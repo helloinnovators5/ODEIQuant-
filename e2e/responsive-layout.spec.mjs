@@ -169,8 +169,14 @@ test("200% zoom-equivalent CSS viewports keep all module routes inside the viewp
         document: document.documentElement.scrollWidth,
         body: document.body.scrollWidth,
       }));
-      expect(dimensions.document, `${moduleId} overflowed at zoom-equivalent width ${viewport.width}px`).toBeLessThanOrEqual(dimensions.viewport);
-      expect(dimensions.body, `${moduleId} body overflowed at zoom-equivalent width ${viewport.width}px`).toBeLessThanOrEqual(dimensions.viewport);
+      expect(
+        dimensions.document,
+        `${moduleId} overflowed at zoom-equivalent width ${viewport.width}px`,
+      ).toBeLessThanOrEqual(dimensions.viewport);
+      expect(
+        dimensions.body,
+        `${moduleId} body overflowed at zoom-equivalent width ${viewport.width}px`,
+      ).toBeLessThanOrEqual(dimensions.viewport);
     }
   }
 });
