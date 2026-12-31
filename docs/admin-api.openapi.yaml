@@ -20,8 +20,8 @@ info:
     with `Allow: GET` for any other method. A `404` therefore means the path is not
     part of this contract at all.
 servers:
-  - url: https://api.example.invalid
-    description: Placeholder only; replace with the approved API host.
+  - url: https://odeiquant.vercel.app
+    description: Canonical ODEI Quant origin. Production /v1 JSON routing remains unaccepted until deployed health and readiness probes return the documented API contract.
 security:
   - oidcBearer: []
 tags:
