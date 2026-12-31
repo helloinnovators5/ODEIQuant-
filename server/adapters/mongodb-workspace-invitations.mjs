@@ -139,7 +139,8 @@ export function createMongoWorkspaceInvitationStore({
         { session: transaction },
       ),
     ]);
-    if (!tenant || !workspace || !actor || actor.externalIssuer !== trustedIssuer || !membership) throw new Error("ACTIVE_WORKSPACE_ADMIN_REQUIRED");
+    if (!tenant || !workspace || !actor || actor.externalIssuer !== trustedIssuer || !membership)
+      throw new Error("ACTIVE_WORKSPACE_ADMIN_REQUIRED");
     return trustedIssuer;
   }
 

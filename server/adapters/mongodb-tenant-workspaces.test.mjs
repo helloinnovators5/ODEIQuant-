@@ -38,7 +38,9 @@ function harness({
   tenantRecords,
   workspaceRecords,
 } = {}) {
-  const adminUsers = collection(adminRecords ?? [{ id: adminId, externalIssuer: issuer, externalSubject: subject, active }]);
+  const adminUsers = collection(
+    adminRecords ?? [{ id: adminId, externalIssuer: issuer, externalSubject: subject, active }],
+  );
   const membershipCollection = collection(
     memberships ?? [
       {
@@ -72,7 +74,10 @@ describe("MongoDB-native tenant/workspace resolver", () => {
       membershipId,
       role: "workspace_admin",
     });
-    expect(h.adminUsers.findOne).toHaveBeenCalledWith({ externalIssuer: issuer, externalSubject: subject, active: true }, undefined);
+    expect(h.adminUsers.findOne).toHaveBeenCalledWith(
+      { externalIssuer: issuer, externalSubject: subject, active: true },
+      undefined,
+    );
   });
 
   it("rejects inactive users, tenants, workspaces and missing memberships", async () => {
@@ -105,7 +110,9 @@ describe("MongoDB-native tenant/workspace resolver", () => {
         state: "active",
       },
     ];
-    await expect(harness({ memberships: duplicate }).resolver({ subject, issuer }, workspaceId)).resolves.toBeNull();
+    await expect(
+      harness({ memberships: duplicate }).resolver({ subject, issuer }, workspaceId),
+    ).resolves.toBeNull();
     await expect(
       harness({
         memberships: [

@@ -90,7 +90,6 @@ export function createAdminOidcRuntimeLogin({
   });
 }
 
- 
 /**
  * MongoDB-native OIDC login composition. Existing identities resolve from the
  * MongoDB admin_users collection; an unmapped subject can proceed only when
@@ -148,8 +147,9 @@ export function createMongoAdminOidcRuntimeLogin({
   const tokenUrl = new URL(tokenEndpoint);
   const jwksUrl = new URL(jwksUri);
   const resolvedAuthorizationOrigins = authorizationOrigins ?? [authorizationUrl.origin];
-  const resolvedEndpointOrigins =
-    allowedEndpointOrigins ?? [...new Set([issuerUrl.origin, tokenUrl.origin, jwksUrl.origin])];
+  const resolvedEndpointOrigins = allowedEndpointOrigins ?? [
+    ...new Set([issuerUrl.origin, tokenUrl.origin, jwksUrl.origin]),
+  ];
   const transactionStore = createMongoAdminOidcTransactionStore(client, transactions, {
     auditWriter,
     kms,

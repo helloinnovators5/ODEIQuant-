@@ -31,7 +31,12 @@ function setup() {
     }),
   };
   const adminUsers = {
-    findOne: vi.fn(async () => ({ id: ids.user, externalIssuer: "https://identity.example.test", externalSubject: "oidc-subject", active: true })),
+    findOne: vi.fn(async () => ({
+      id: ids.user,
+      externalIssuer: "https://identity.example.test",
+      externalSubject: "oidc-subject",
+      active: true,
+    })),
   };
   const memberships = {
     find: vi.fn(() => ({

@@ -143,7 +143,12 @@ export function createMongoAdminSessionService({
         let created;
         await session.withTransaction(async () => {
           const admin = await adminUsers.findOne(
-            { id: identity.adminUserId, externalIssuer: identity.issuer, externalSubject: identity.subject, active: true },
+            {
+              id: identity.adminUserId,
+              externalIssuer: identity.issuer,
+              externalSubject: identity.subject,
+              active: true,
+            },
             { session },
           );
           if (!admin) throw new Error("ACTIVE_IDENTITY_REQUIRED");

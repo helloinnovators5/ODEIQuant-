@@ -210,7 +210,11 @@ function parseOidcAmr(value = "") {
   if (typeof value !== "string") throw new Error("OIDC_REQUIRED_AMR must be a comma-separated method list.");
   if (value.trim() === "") return [];
   const methods = value.split(",").map((entry) => entry.trim());
-  if (methods.length > 10 || methods.some((entry) => !/^[A-Za-z0-9._:-]{1,80}$/.test(entry)) || new Set(methods).size !== methods.length) {
+  if (
+    methods.length > 10 ||
+    methods.some((entry) => !/^[A-Za-z0-9._:-]{1,80}$/.test(entry)) ||
+    new Set(methods).size !== methods.length
+  ) {
     throw new Error("OIDC_REQUIRED_AMR contains invalid or duplicate methods.");
   }
   return methods;
@@ -231,7 +235,11 @@ function hasCompleteMongoOidcConfig(env, allowedOrigins) {
   const hasMfaPolicy =
     (typeof env.OIDC_REQUIRED_ACR === "string" && env.OIDC_REQUIRED_ACR.trim().length > 0) ||
     (typeof env.OIDC_REQUIRED_AMR === "string" && env.OIDC_REQUIRED_AMR.trim().length > 0);
-  return allowedOrigins.length > 0 && hasMfaPolicy && required.every((value) => typeof value === "string" && value.trim().length > 0);
+  return (
+    allowedOrigins.length > 0 &&
+    hasMfaPolicy &&
+    required.every((value) => typeof value === "string" && value.trim().length > 0)
+  );
 }
 
 function createEnvironmentMongoOidcLogin({ env, mongoRuntimePromise, sessionBootstrap, allowedOrigins }) {
@@ -241,51 +249,61 @@ function createEnvironmentMongoOidcLogin({ env, mongoRuntimePromise, sessionBoot
   const tokenEndpoint = env.OIDC_TOKEN_ENDPOINT;
   const jwksUri = env.OIDC_JWKS_URI;
   const redirectUri = env.OIDC_REDIRECT_URI;
-  const authorizationOrigins = parseAllowedOrigins(env.OIDC_AUTHORIZATION_ORIGINS ?? new URL(authorizationEndpoint).origin);
-  const defaultEndpointOrigins = [...new Set([new URL(issuer).origin, new URL(tokenEndpoint).origin, new URL(jwksUri).origin])].join(",");
-  const allowedEndpointOrigins = parseAllowedOrigins(env.OIDC_ALLOWED_ENDPOINT_ORIGINS ?? defaultEndpointOrigins);
+  const authorizationOrigins = parseAllowedOrigins(
+    env.OIDC_AUTHORIZATION_ORIGINS ?? new URL(authorizationEndpoint).origin,
+  );
+  const defaultEndpointOrigins = [
+    ...new Set([new URL(issuer).origin, new URL(tokenEndpoint).origin, new URL(jwksUri).origin]),
+  ].join(",");
+  const allowedEndpointOrigins = parseAllowedOrigins(
+    env.OIDC_ALLOWED_ENDPOINT_ORIGINS ?? defaultEndpointOrigins,
+  );
   const requiredAmr = parseOidcAmr(env.OIDC_REQUIRED_AMR ?? "");
-  const requiredAcr = typeof env.OIDC_REQUIRED_ACR === "string" && env.OIDC_REQUIRED_ACR.trim() !== ""
-    ? env.OIDC_REQUIRED_ACR.trim()
-    : undefined;
+  const requiredAcr =
+    typeof env.OIDC_REQUIRED_ACR === "string" && env.OIDC_REQUIRED_ACR.trim() !== ""
+      ? env.OIDC_REQUIRED_ACR.trim()
+      : undefined;
   const kms = createEnvironmentAesGcmKms({
     keyBase64: env.OIDC_STATE_ENCRYPTION_KEY,
     keyReference: env.OIDC_STATE_ENCRYPTION_KEY_ID,
   });
   const clientSecretProvider = createEnvironmentOidcClientSecretProvider(env);
   const ttlSeconds = env.OIDC_LOGIN_TTL_SECONDS === undefined ? 300 : Number(env.OIDC_LOGIN_TTL_SECONDS);
-  const maxAuthenticationAgeSeconds = env.OIDC_MAX_AUTHENTICATION_AGE_SECONDS === undefined
-    ? 300
-    : Number(env.OIDC_MAX_AUTHENTICATION_AGE_SECONDS);
+  const maxAuthenticationAgeSeconds =
+    env.OIDC_MAX_AUTHENTICATION_AGE_SECONDS === undefined
+      ? 300
+      : Number(env.OIDC_MAX_AUTHENTICATION_AGE_SECONDS);
   const timeoutMs = env.OIDC_REQUEST_TIMEOUT_MS === undefined ? 5_000 : Number(env.OIDC_REQUEST_TIMEOUT_MS);
   let loginPromise;
   const getLogin = () => {
     if (!loginPromise) {
-      loginPromise = mongoRuntimePromise.then((mongo) => createMongoAdminOidcRuntimeLogin({
-        client: mongo.client,
-        transactions: mongo.oidcTransactions,
-        adminUsers: mongo.adminUsers,
-        auditWriter: mongo.audit,
-        sessionBootstrap,
-        workspaceInvitations: mongo.workspaceInvitations,
-        allowedOrigins,
-        kms,
-        clientSecretProvider,
-        issuer,
-        clientId,
-        authorizationEndpoint,
-        tokenEndpoint,
-        jwksUri,
-        redirectUri,
-        authorizationOrigins,
-        allowedEndpointOrigins,
-        requiredAcr,
-        requiredAmr,
-        ttlSeconds,
-        maxAuthenticationAgeSeconds,
-        timeoutMs,
-        redirectTo: env.OIDC_REDIRECT_TO ?? "/admin",
-      }));
+      loginPromise = mongoRuntimePromise.then((mongo) =>
+        createMongoAdminOidcRuntimeLogin({
+          client: mongo.client,
+          transactions: mongo.oidcTransactions,
+          adminUsers: mongo.adminUsers,
+          auditWriter: mongo.audit,
+          sessionBootstrap,
+          workspaceInvitations: mongo.workspaceInvitations,
+          allowedOrigins,
+          kms,
+          clientSecretProvider,
+          issuer,
+          clientId,
+          authorizationEndpoint,
+          tokenEndpoint,
+          jwksUri,
+          redirectUri,
+          authorizationOrigins,
+          allowedEndpointOrigins,
+          requiredAcr,
+          requiredAmr,
+          ttlSeconds,
+          maxAuthenticationAgeSeconds,
+          timeoutMs,
+          redirectTo: env.OIDC_REDIRECT_TO ?? "/admin",
+        }),
+      );
     }
     return loginPromise;
   };
@@ -512,7 +530,11 @@ export function createServerRuntime({
     } catch {
       throw new Error("Configured OIDC login integration could not be initialized.");
     }
-  } else if (resolvedOidcLogin === undefined && mongoConfigured && hasCompleteMongoOidcConfig(env, allowedOrigins)) {
+  } else if (
+    resolvedOidcLogin === undefined &&
+    mongoConfigured &&
+    hasCompleteMongoOidcConfig(env, allowedOrigins)
+  ) {
     if (!sessionBootstrap || !sessionSecurity) {
       throw new Error("MongoDB OIDC login requires session bootstrap and trusted browser session security.");
     }
