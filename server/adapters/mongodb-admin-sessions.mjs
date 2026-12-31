@@ -262,6 +262,7 @@ export function createMongoAdminSessionService({
         if (!current) return false;
         const admin = await adminUsers.findOne({
           id: current.adminUserId,
+          externalIssuer: current.issuer,
           externalSubject: current.subject,
           active: true,
         });
