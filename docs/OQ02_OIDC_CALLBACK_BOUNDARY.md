@@ -1,6 +1,6 @@
 # OQ-02 — OIDC authorization-code callback boundary
 
-**Status:** Provider-neutral callback, transaction-store, confidential code-exchange and browser-route foundations are implemented on the OQ-02 feature branch. This is not a configured ODEI ID integration or OQ-02 acceptance.
+**Status:** Provider-neutral callback, transaction-store, confidential code-exchange and browser-route foundations are implemented in the repository's main branch. This is not a configured ODEI ID integration or OQ-02 acceptance.
 
 ## Implemented security chain
 
