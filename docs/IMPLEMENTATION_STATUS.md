@@ -1,3 +1,15 @@
+# Verified Vercel and CI recheck — 30 December 2026
+
+- **Vercel project binding is now verified.** The connected Vercel team contains the `odeiquant` project, linked to `helloinnovators5/ODEIQuant-` with the Vite framework. The canonical production domain `odeiquant.vercel.app` is attached and verified. This supersedes historical statements below that the project/domain binding was absent.
+- **Production deployment is not current with main.** The production alias currently resolves to a READY deployment built from main commit `925ca671585ec457933b507fcb49d7c04aeaeecb`. Main has since advanced to `c513febbc8d841ba9b9e60e78c5425a6330db325`, which removes the unverified environment-backed OIDC adapter. The deployment has not yet been replaced with this newer main head.
+- **Exact-main CI correction:** the deployed `925ca` commit's Vite CI failed at `format:check` in the two newly added environment OIDC adapter files; lint passed and the remaining gates were skipped. Main commit `c513feb` removes those unverified files, and its push workflows all passed: Vite CI, Browser E2E, PostgreSQL migration tests and CodeQL. The failed historical run is not evidence that current main fails.
+- **Preview evidence:** a READY Vercel preview exists for branch `feat/nitro-mongodb-trading-readiness` at commit `ed83974b5cae88b24c23f0204780113b339f38c7`. This is not the latest PR #761 head and does not by itself prove the latest invitation/API changes are deployed or accepted.
+- **Production configuration remains absent:** the project environment-variable inventory returned zero entries (including no hidden production variables). Therefore no production MongoDB connection, OIDC issuer/client configuration, KMS key provider or confidential-client secret provider is verified. Keep readiness fail-closed and sign-in disabled until approved server-only dependencies are provisioned and tested.
+- **Access control:** Vercel SSO protection is enabled for deployment URLs except custom domains. The canonical custom domain is verified, but authenticated application-level OIDC login and role/workspace acceptance remain separate unverified gates.
+- **Release decision:** do not promote the current preview or enable live trading. First deploy the exact current main head to a non-production preview, verify JSON `/v1/health` and fail-closed `/v1/ready`, configure the approved MongoDB/OIDC/KMS dependencies, and complete real browser/session/workspace tests. Then reconcile the production alias only after release gates pass.
+
+---
+
 # Latest parallel engineering and full-documentation scan — 1 January 2027
 
 - **Notice Board fix PR #755 merged** as `e1ef7108a0d41a13dae1f41c0c90cb68976ab8db`. It corrects a literal escaped-digit regular expression in MongoDB viewer-role array validation; valid dense role arrays with two-digit indexes were incorrectly rejected. A 12-role regression test exercises the `role-10` match.
