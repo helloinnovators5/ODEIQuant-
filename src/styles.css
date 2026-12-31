@@ -515,3 +515,37 @@
 .notice-search-form button[type=button]{background:#17263d;color:#c5d5ec;border-color:#344967}
 .notice-search-form button:disabled{opacity:.5;cursor:not-allowed}
 @media(max-width:620px){.notice-search-form form{align-items:stretch}.notice-search-form label{width:100%}.notice-search-form input{width:100%;min-width:0}}
+
+
+/* Workspace member management — dedicated responsive layout.
+   These rules are scoped to the feature surface because the older configuration form
+   selectors are intentionally scoped to #configuration-variable-request. */
+.workspace-members{display:grid;gap:16px;min-width:0}
+.workspace-members>.panel-heading{min-width:0;flex-wrap:wrap;gap:10px}
+.workspace-members .configuration-variable-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;min-width:0}
+.workspace-members .configuration-variable-grid label{display:grid;gap:6px;min-width:0;color:#93a5bd;font-size:10px;font-weight:700}
+.workspace-members .configuration-variable-grid input,.workspace-members .configuration-variable-grid select{width:100%;min-width:0;max-width:100%;border:1px solid #2a3951;border-radius:7px;background:#111b2c;color:#dce5f2;padding:10px 11px;font:inherit;font-size:11px}
+.workspace-members .configuration-variable-grid input:focus-visible,.workspace-members .configuration-variable-grid select:focus-visible{outline:2px solid #6b9cff;outline-offset:2px}
+.workspace-members .configuration-sync-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.workspace-members button{min-height:40px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.workspace-members .table-panel{min-width:0;max-width:100%;overflow:hidden}
+.workspace-members .table-scroll{width:100%;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+.workspace-members .table-scroll table{min-width:640px;width:100%}
+.workspace-members .table-scroll th,.workspace-members .table-scroll td{overflow-wrap:anywhere}
+.workspace-members .notice{display:grid;gap:8px;min-width:0;max-width:100%;overflow-wrap:anywhere}
+.workspace-members .notice input{width:100%;min-width:0;max-width:100%;box-sizing:border-box}
+.workspace-members .notice p{line-height:1.6;overflow-wrap:anywhere}
+@media(max-width:680px){
+  .workspace-members{gap:12px}
+  .workspace-members .configuration-variable-grid{grid-template-columns:minmax(0,1fr)}
+  .workspace-members>.panel-heading{align-items:flex-start}
+  .workspace-members .table-panel{padding:14px 0 0}
+  .workspace-members .table-panel>.panel-heading{padding:0 14px}
+  .workspace-members .table-scroll{margin:0}
+  .workspace-members .notice{padding:12px}
+  .workspace-members .configuration-sync-actions button{width:100%}
+}
+@media(max-width:380px){
+  .workspace-members .subtle-tag{white-space:normal}
+  .workspace-members .table-scroll table{min-width:600px}
+}
