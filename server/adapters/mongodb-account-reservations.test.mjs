@@ -505,7 +505,7 @@ describe("MongoDB account-wide OQ-15/OQ-18 entry reservations", () => {
     });
 
     await expect(h.store.expireDue({ now: new Date("2026-12-25T10:06:00.000Z") })).rejects.toThrow(
-      /accessors/,
+      /own data properties|accessors are forbidden/,
     );
     expect(getterCalled).toBe(false);
     expect(h.accountsCollection.findOne).not.toHaveBeenCalled();
@@ -537,6 +537,35 @@ describe("MongoDB account-wide OQ-15/OQ-18 entry reservations", () => {
       /sparse/,
     );
     expect(sparse.accountsCollection.findOne).not.toHaveBeenCalled();
+  });
+
+  it("rejects custom-prototype and extra-property expiry batches before processing", async () => {
+    const customPrototype = makeHarness();
+    await customPrototype.store.reserveEntry(input);
+    const record = [...customPrototype.reservations.values()][0];
+    customPrototype.accountsCollection.findOne.mockClear();
+    const customBatch = Object.setPrototypeOf([record], { injected: true });
+    customPrototype.reservationsCollection.find.mockReturnValue({
+      sort: () => ({ limit: () => ({ toArray: async () => customBatch }) }),
+    });
+    await expect(
+      customPrototype.store.expireDue({ now: new Date("2026-12-25T10:06:00.000Z") }),
+    ).rejects.toThrow(/non-standard array/);
+    expect(customPrototype.accountsCollection.findOne).not.toHaveBeenCalled();
+
+    const extraProperty = makeHarness();
+    await extraProperty.store.reserveEntry(input);
+    const extraRecord = [...extraProperty.reservations.values()][0];
+    extraProperty.accountsCollection.findOne.mockClear();
+    const extraBatch = [extraRecord];
+    Object.defineProperty(extraBatch, "unexpected", { value: true, enumerable: true });
+    extraProperty.reservationsCollection.find.mockReturnValue({
+      sort: () => ({ limit: () => ({ toArray: async () => extraBatch }) }),
+    });
+    await expect(
+      extraProperty.store.expireDue({ now: new Date("2026-12-25T10:06:00.000Z") }),
+    ).rejects.toThrow(/sparse or accessor-backed/);
+    expect(extraProperty.accountsCollection.findOne).not.toHaveBeenCalled();
   });
 
   it("rechecks the current reservation deadline inside the transaction before expiring", async () => {
