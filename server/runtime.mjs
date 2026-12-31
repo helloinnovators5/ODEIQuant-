@@ -499,7 +499,7 @@ export function createServerRuntime({
   if (oidcLoginFactory !== undefined) {
     if (typeof oidcLoginFactory !== "function" || !pool || !sessionBootstrap || !sessionSecurity) {
       throw new Error(
-        "OIDC login factory requires PostgreSQL, session bootstrap and trusted browser session security.",
+        "Injected OIDC login factory requires PostgreSQL, session bootstrap and trusted browser session security.",
       );
     }
     try {
@@ -512,10 +512,24 @@ export function createServerRuntime({
     } catch {
       throw new Error("Configured OIDC login integration could not be initialized.");
     }
+  } else if (resolvedOidcLogin === undefined && mongoConfigured && hasCompleteMongoOidcConfig(env, allowedOrigins)) {
+    if (!sessionBootstrap || !sessionSecurity) {
+      throw new Error("MongoDB OIDC login requires session bootstrap and trusted browser session security.");
+    }
+    try {
+      resolvedOidcLogin = createEnvironmentMongoOidcLogin({
+        env,
+        mongoRuntimePromise,
+        sessionBootstrap,
+        allowedOrigins: Object.freeze([...allowedOrigins]),
+      });
+    } catch {
+      throw new Error("Environment-configured MongoDB OIDC login could not be initialized.");
+    }
   }
   if (
     resolvedOidcLogin !== undefined &&
-    (!pool ||
+    ((!pool && !mongoConfigured) ||
       !sessionBootstrap ||
       !sessionSecurity ||
       typeof resolvedOidcLogin?.beginLogin !== "function" ||
@@ -525,7 +539,7 @@ export function createServerRuntime({
       resolvedOidcLogin.authorizationOrigins.length < 1)
   ) {
     throw new Error(
-      "OIDC browser login requires PostgreSQL, session security, an audited login adapter and trusted authorization origins.",
+      "OIDC browser login requires a configured native datastore, session security, an audited login adapter and trusted authorization origins.",
     );
   }
 
