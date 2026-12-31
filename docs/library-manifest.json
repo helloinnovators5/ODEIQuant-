@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "generatedFrom": "GitHub main branch docs/ tree",
-  "documentCount": 86,
+  "documentCount": 87,
   "documents": [
     {
       "path": "docs/admin-api.openapi.yaml",
@@ -604,6 +604,13 @@
       "category": "Economics & Integrations",
       "format": "MD",
       "htmlPath": "WORDPRESS_PLUGIN_GLOBAL_RESEARCH.html"
+    },
+    {
+      "path": "docs/WORKSPACE_MEMBER_MANAGEMENT.md",
+      "title": "WORKSPACE MEMBER MANAGEMENT",
+      "category": "Implementation",
+      "format": "MD",
+      "htmlPath": "WORKSPACE_MEMBER_MANAGEMENT.html"
     }
   ]
 }
