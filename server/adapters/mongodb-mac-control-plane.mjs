@@ -224,9 +224,9 @@ export function createMongoMacControlPlane({
       targetReference,
       credentialReference,
       capabilities: Array.isArray(input.capabilities)
-        ? input.capabilities.filter(
-            (item) => typeof item === "string" && /^[a-z][a-z0-9._:-]{1,63}$/.test(item),
-          ).slice(0, 100)
+        ? input.capabilities
+            .filter((item) => typeof item === "string" && /^[a-z][a-z0-9._:-]{1,63}$/.test(item))
+            .slice(0, 100)
         : [],
       updatedAt: now,
       schemaVersion: 1,
@@ -250,7 +250,9 @@ export function createMongoMacControlPlane({
           session,
         );
       });
-    } finally { await session.endSession(); }
+    } finally {
+      await session.endSession();
+    }
     return Object.freeze({ ...document });
   }
 
@@ -267,7 +269,8 @@ export function createMongoMacControlPlane({
     const payload = record(input.payload ?? {}, "MAC job payload");
     assertMetadataOnly(payload);
     const payloadJson = JSON.stringify(payload);
-    if (Buffer.byteLength(payloadJson, "utf8") > 32_768) throw new RangeError("MAC job payload is too large.");
+    if (Buffer.byteLength(payloadJson, "utf8") > 32_768)
+      throw new RangeError("MAC job payload is too large.");
     const job = {
       id: randomUUID(),
       idempotencyKey,
@@ -289,9 +292,13 @@ export function createMongoMacControlPlane({
     } catch (error) {
       if (error?.code !== 11000) throw error;
       const existing = await jobs.findOne({ idempotencyKey });
-      if (!existing || existing.payloadDigest !== job.payloadDigest ||
-          existing.provider !== provider || existing.operation !== operation ||
-          existing.targetReference !== targetReference) {
+      if (
+        !existing ||
+        existing.payloadDigest !== job.payloadDigest ||
+        existing.provider !== provider ||
+        existing.operation !== operation ||
+        existing.targetReference !== targetReference
+      ) {
         throw new Error("MAC job idempotency key conflicts with a different operation.");
       }
       return Object.freeze({ ...existing, replay: true });
@@ -300,8 +307,11 @@ export function createMongoMacControlPlane({
 
   async function claimNextJob({ workerId, providers = [], nowMs = clock() } = {}) {
     required(workerId, "workerId", 128);
-    if (!Array.isArray(providers) || providers.length < 1 ||
-        providers.some((provider) => !PROVIDERS.has(provider))) {
+    if (
+      !Array.isArray(providers) ||
+      providers.length < 1 ||
+      providers.some((provider) => !PROVIDERS.has(provider))
+    ) {
       throw new TypeError("Worker must declare at least one supported provider.");
     }
     if (!Number.isSafeInteger(nowMs) || nowMs < 0) throw new TypeError("Worker timestamp is invalid.");
@@ -312,10 +322,7 @@ export function createMongoMacControlPlane({
         {
           provider: { $in: providers },
           availableAt: { $lte: now },
-          $or: [
-            { state: "queued" },
-            { state: "running", leaseExpiresAt: { $lte: now } },
-          ],
+          $or: [{ state: "queued" }, { state: "running", leaseExpiresAt: { $lte: now } }],
         },
         {
           $set: { state: "running", workerId, leaseExpiresAt: claimUntil, updatedAt: now },
@@ -357,8 +364,11 @@ export function createMongoMacControlPlane({
     const deploymentReference = required(input.deploymentReference, "deployment reference", 500);
     const environment = required(input.environment, "deployment environment");
     const status = required(input.status, "deployment status", 32);
-    if (!PROVIDERS.has(provider) || !ENVIRONMENTS.has(environment) ||
-        !["queued", "building", "ready", "failed", "rolled_back"].includes(status)) {
+    if (
+      !PROVIDERS.has(provider) ||
+      !ENVIRONMENTS.has(environment) ||
+      !["queued", "building", "ready", "failed", "rolled_back"].includes(status)
+    ) {
       throw new TypeError("MAC deployment record contains unsupported values.");
     }
     const document = {
@@ -368,8 +378,7 @@ export function createMongoMacControlPlane({
       deploymentReference,
       environment,
       status,
-      commitReference:
-        typeof input.commitReference === "string" ? input.commitReference.slice(0, 200) : null,
+      commitReference: typeof input.commitReference === "string" ? input.commitReference.slice(0, 200) : null,
       createdAt: new Date(clock()),
       schemaVersion: 1,
     };
@@ -388,8 +397,11 @@ export function createMongoMacControlPlane({
     }
     if (targetReference !== undefined)
       filter.targetReference = required(targetReference, "targetReference", 500);
-    const rows = await deployments.find(filter, { projection: { _id: 0 } })
-      .sort({ createdAt: -1 }).limit(limit).toArray();
+    const rows = await deployments
+      .find(filter, { projection: { _id: 0 } })
+      .sort({ createdAt: -1 })
+      .limit(limit)
+      .toArray();
     return Object.freeze(rows.map((row) => Object.freeze(row)));
   }
 
