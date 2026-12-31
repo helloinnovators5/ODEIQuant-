@@ -163,3 +163,14 @@ This section records a new source-level review after the workspace-member MongoD
 The existing OQ register remains **24 active workstreams / 24 In Progress / 0 Verified Built**. The parallel programme remains responsible for OQ-01/OQ-02 identity and sessions; MongoDB migration; MAC/MAD and demo data; Notice Board; OQ-05/OQ-06 market data; OQ-09/OQ-10/OQ-13 research and walk-forward; OQ-11–OQ-18 execution and risk; OQ-19/OQ-20 ledger and settlement; OQ-21–OQ-24 marketplace, developer platform, billing and institutional workflows; Telegram; WooCommerce; WordPress; PQC/Solana; VT Markets; deployment, security, accessibility, performance and documentation.
 
 No production identity, live broker execution, profitable autonomous trading, or whole-module acceptance is inferred from this source review or from isolated passing adapter tests.
+
+
+### Production API routing verification — 30 December 2026
+
+A direct production probe of `https://odeiquant.vercel.app/` returned the Vite SPA HTML successfully (HTTP 200). Direct probes of `/v1/health`, `/v1/ready`, `/api/v1/health` and `/api/v1/ready` also returned the same SPA HTML with `content-type: text/html`, not the expected JSON API responses. The browser health/readiness client therefore cannot treat these responses as a healthy API. No production function runtime logs were returned for the probe window.
+
+The production deployment observed during the probe is READY on main commit `56ffabad8b623a28ba925604dc9e2be3a6835187`. Its build log shows a Vite static build producing the client bundle and 85 HTML documentation pages; it does not show a backend function build step. The repository has `api/[...path].mjs` and a Vercel rewrite to `/api/v1/:path*`, but their presence in source does not prove that the Vite deployment emits or routes a serverless function.
+
+Vercel's current Vite guidance states that Vite does not provide Vercel Functions by itself and recommends adding Nitro when the Vite app needs API routes: [Vite on Vercel](https://vercel.com/docs/frameworks/frontend/vite) and [Vite + Nitro](https://vercel.com/docs/frameworks/full-stack/vite-with-nitro). A preview deployment is being tested with an explicit non-framework build configuration to determine whether the existing standalone API entrypoint can be deployed without changing the Vite application. If that path does not emit a function, the supported Nitro integration or another explicit server deployment architecture must be implemented and verified.
+
+**Status:** production API routing is currently not verified and the observed responses are incorrect for health/readiness. Do not claim backend health, authenticated production integration, or workspace-member access from the SPA's HTTP 200 response.
