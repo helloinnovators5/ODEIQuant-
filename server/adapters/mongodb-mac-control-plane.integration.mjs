@@ -11,7 +11,11 @@ let database;
 
 after(async () => {
   if (database) {
-    try { await database.dropDatabase(); } catch { /* preserve test result */ }
+    try {
+      await database.dropDatabase();
+    } catch {
+      /* preserve test result */
+    }
   }
   if (client) await client.close();
 });
@@ -36,27 +40,45 @@ test("MongoDB MAC control plane stores metadata, deduplicates jobs and fences wo
   await store.ensureIndexes();
 
   const variable = await store.putVariableMetadata({
-    provider: "vercel", projectId: "odeiquant", environment: "preview",
-    variableName: "API_ORIGIN", classification: "internal",
+    provider: "vercel",
+    projectId: "odeiquant",
+    environment: "preview",
+    variableName: "API_ORIGIN",
+    classification: "internal",
     secretReference: "vault://odeiquant/preview/API_ORIGIN",
   });
   assert.equal(variable.variableName, "API_ORIGIN");
   assert.equal((await store.listVariableMetadata({ projectId: "odeiquant" })).length, 1);
-  await assert.rejects(() => store.putVariableMetadata({
-    provider: "vercel", projectId: "odeiquant", environment: "preview",
-    variableName: "VITE_PRIVATE_KEY", classification: "secret",
-    secretReference: "vault://odeiquant/preview/PRIVATE_KEY",
-  }), /cannot be exposed/);
+  await assert.rejects(
+    () =>
+      store.putVariableMetadata({
+        provider: "vercel",
+        projectId: "odeiquant",
+        environment: "preview",
+        variableName: "VITE_PRIVATE_KEY",
+        classification: "secret",
+        secretReference: "vault://odeiquant/preview/PRIVATE_KEY",
+      }),
+    /cannot be exposed/,
+  );
 
-  await assert.rejects(() => store.enqueueJob({
-    provider: "vercel", operation: "environment_variable.sync",
-    targetReference: "project/odeiquant", idempotencyKey: "bad-payload",
-    payload: { accessToken: "must-not-be-persisted" },
-  }), /cannot contain secret material/);
+  await assert.rejects(
+    () =>
+      store.enqueueJob({
+        provider: "vercel",
+        operation: "environment_variable.sync",
+        targetReference: "project/odeiquant",
+        idempotencyKey: "bad-payload",
+        payload: { accessToken: "must-not-be-persisted" },
+      }),
+    /cannot contain secret material/,
+  );
 
   const request = {
-    provider: "vercel", operation: "environment_variable.sync",
-    targetReference: "project/odeiquant", idempotencyKey: "sync-preview-001",
+    provider: "vercel",
+    operation: "environment_variable.sync",
+    targetReference: "project/odeiquant",
+    idempotencyKey: "sync-preview-001",
     payload: { environment: "preview", variableNames: ["API_ORIGIN"] },
   };
   const created = await store.enqueueJob(request);
@@ -67,23 +89,35 @@ test("MongoDB MAC control plane stores metadata, deduplicates jobs and fences wo
 
   const claim = await store.claimNextJob({ workerId: "mac-worker-a", providers: ["vercel"] });
   assert.equal(claim.id, created.id);
-  await assert.rejects(() => store.finishJob({
-    jobId: created.id, workerId: "mac-worker-b", success: true,
-  }), /lease is missing/);
+  await assert.rejects(
+    () =>
+      store.finishJob({
+        jobId: created.id,
+        workerId: "mac-worker-b",
+        success: true,
+      }),
+    /lease is missing/,
+  );
   const finished = await store.finishJob({
-    jobId: created.id, workerId: "mac-worker-a", success: true,
+    jobId: created.id,
+    workerId: "mac-worker-a",
+    success: true,
   });
   assert.equal(finished.state, "succeeded");
 
   await store.bindProvider({
-    provider: "namecheap", accountReference: "account/main",
+    provider: "namecheap",
+    accountReference: "account/main",
     targetReference: "domain/odeiquant.example",
     credentialReference: "kms://mac/namecheap/account-main",
     capabilities: ["dns.records.read", "dns.records.write"],
   });
   const deployment = await store.recordDeployment({
-    provider: "vercel", targetReference: "project/odeiquant",
-    deploymentReference: "deployment/preview-001", environment: "preview", status: "ready",
+    provider: "vercel",
+    targetReference: "project/odeiquant",
+    deploymentReference: "deployment/preview-001",
+    environment: "preview",
+    status: "ready",
     commitReference: "0123456789abcdef",
   });
   assert.equal(deployment.status, "ready");
