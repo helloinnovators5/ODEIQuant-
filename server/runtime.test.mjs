@@ -350,7 +350,7 @@ describe("server runtime wiring", () => {
     expect(await ready.json()).toEqual({ status: "not_ready" });
   });
 
-  it("marks production ready when browser OIDC is composed without a separate bearer authenticator", async () => {
+  it("supports browser OIDC in non-production PostgreSQL compatibility mode", async () => {
     const oidcLogin = {
       beginLogin: vi.fn(async () => ({})),
       callback: { handle: vi.fn(async () => ({ status: 401 })) },
@@ -359,7 +359,7 @@ describe("server runtime wiring", () => {
     };
     await listen({
       env: {
-        NODE_ENV: "production",
+        NODE_ENV: "test",
         DATABASE_URL: "postgres://odei:server-only-secret@127.0.0.1:5432/odei",
         ADMIN_ALLOWED_ORIGINS: "https://admin.odeiquant.example",
       },
@@ -367,11 +367,29 @@ describe("server runtime wiring", () => {
       oidcLoginFactory: () => oidcLogin,
     });
 
-    // Browser OIDC is the production identity path; no bearer-token OIDC
-    // issuer/JWKS configuration is required for this browser-only deployment.
+    // This preserves the development/test compatibility path. Production requires
+    // MongoDB-native sessions, workspace selection, authorization and audit.
     const ready = await fetch(`${baseUrl}/v1/ready`);
     expect(ready.status).toBe(200);
     expect(await ready.json()).toEqual({ status: "ready" });
+  });
+
+  it("fails closed instead of falling back to PostgreSQL for production browser sessions", () => {
+    const oidcLogin = {
+      beginLogin: vi.fn(async () => ({})),
+      callback: { handle: vi.fn(async () => ({ status: 401 })) },
+      authorizationOrigins: ["https://identity.example.test"],
+      redirectUri: "https://admin.odeiquant.example/v1/auth/oidc/callback",
+    };
+    expect(() => createServerRuntime({
+      env: {
+        NODE_ENV: "production",
+        DATABASE_URL: "postgres://odei:server-only-secret@127.0.0.1:5432/odei",
+        ADMIN_ALLOWED_ORIGINS: "https://admin.odeiquant.example",
+      },
+      PoolClass: FakePool,
+      oidcLoginFactory: () => oidcLogin,
+    })).toThrow(/trusted browser session security/);
   });
 
   it("does not allow caller configuration to replace the built-in synthetic market fixture provider", () => {
