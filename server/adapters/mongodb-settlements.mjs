@@ -40,11 +40,7 @@ function plainDataObject(value, label) {
 }
 
 function plainDenseArray(value, label, limit = 1_000) {
-  if (
-    !Array.isArray(value) ||
-    Object.getPrototypeOf(value) !== Array.prototype ||
-    value.length > limit
-  ) {
+  if (!Array.isArray(value) || Object.getPrototypeOf(value) !== Array.prototype || value.length > limit) {
     throw new TypeError(`${label} must be a bounded array with the standard Array prototype.`);
   }
   const descriptors = Object.getOwnPropertyDescriptors(value);
