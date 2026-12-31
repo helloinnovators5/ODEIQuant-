@@ -271,3 +271,10 @@ The production API route now works, but readiness remains closed:
 - Source inspection shows readiness requires PostgreSQL connectivity and a complete browser authentication boundary: trusted origins/session security plus an injected OIDC authorization-code login adapter. The Nitro route currently injects database drivers but no OIDC login factory or KMS/client-secret provider.
 - MongoDB is the intended native datastore, but current production HTTP runtime code still uses PostgreSQL for administrator sessions, workspace selection, tenant resolution and authorization. The migration is not complete. The environment example now documents the transitional dual-store requirements without inventing secrets.
 - Never change readiness to return 200 by bypassing identity/session/MFA/database checks. Production configuration and owner-approved identity/database providers remain required.
+
+
+### Direct production authentication probes
+
+- `GET /v1/auth/session` returns HTTP 200 JSON `{"authenticated":false,"loginAvailable":false,"selectedWorkspaceId":null}`.
+- `GET /v1/auth/oidc/start` returns HTTP 503 JSON error code `OIDC_LOGIN_UNAVAILABLE` and message that administrative sign-in is not configured.
+- These are expected fail-closed responses with the current empty Vercel environment inventory; they are not successful login or authenticated-session evidence.
