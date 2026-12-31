@@ -343,7 +343,10 @@ export function createServerRuntime({
     : null;
   // MongoDB is authoritative for browser sessions, workspace selection, membership resolution and RBAC.
   // PostgreSQL remains a development-only compatibility path until remaining domain repositories migrate.
-  const legacyPostgresControlPlaneAllowed = env.NODE_ENV !== "production" && !mongoConfigured;
+  // PostgreSQL may still construct the transitional control plane when MongoDB is absent,
+  // but production readiness below remains closed unless the native MongoDB runtime is present.
+  // When MongoDB is configured, it always takes authority and PostgreSQL is never a fallback.
+  const legacyPostgresControlPlaneAllowed = !mongoConfigured;
   const sessionService = mongoConfigured
     ? Object.freeze({
         createSession: async (identity) => (await mongoRuntimePromise).adminSessions.createSession(identity),
