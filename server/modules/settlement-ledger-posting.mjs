@@ -228,7 +228,9 @@ export async function reconcileSettledLedgerPostings(input = {}) {
           !pendingDescriptors[key].enumerable),
     )
   ) {
-    throw new TypeError("Settlement reconciliation batch must be a standard, dense array of own data entries.");
+    throw new TypeError(
+      "Settlement reconciliation batch must be a standard, dense array of own data entries.",
+    );
   }
   const seenSettlements = new Set();
   const normalizedPending = [];
