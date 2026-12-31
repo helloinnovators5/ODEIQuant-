@@ -16,11 +16,46 @@ function record(value, label) {
   }
   for (const key of Reflect.ownKeys(value)) {
     const descriptor = Object.getOwnPropertyDescriptor(value, key);
-    if (typeof key !== "string" || !descriptor || !Object.hasOwn(descriptor, "value")) {
+    if (
+      typeof key !== "string" ||
+      !descriptor ||
+      !descriptor.enumerable ||
+      !Object.hasOwn(descriptor, "value")
+    ) {
       throw new TypeError(`${label} cannot contain symbols or accessors.`);
     }
   }
   return value;
+}
+
+function arrayValues(value, label, maximum = 200) {
+  if (
+    !Array.isArray(value) ||
+    Object.getPrototypeOf(value) !== Array.prototype ||
+    value.length > maximum
+  ) {
+    throw new TypeError(`${label} must be a bounded plain array.`);
+  }
+  const descriptors = Object.getOwnPropertyDescriptors(value);
+  const keys = Reflect.ownKeys(descriptors);
+  if (
+    keys.length !== value.length + 1 ||
+    !Object.hasOwn(descriptors, "length") ||
+    descriptors.length.enumerable ||
+    !Object.hasOwn(descriptors.length, "value") ||
+    keys.some(
+      (key) =>
+        key !== "length" &&
+        (typeof key !== "string" ||
+          !/^(0|[1-9]\\d*)$/.test(key) ||
+          Number(key) >= value.length ||
+          !descriptors[key].enumerable ||
+          !Object.hasOwn(descriptors[key], "value")),
+    )
+  ) {
+    throw new TypeError(`${label} must be dense and contain own data entries only.`);
+  }
+  return Array.from({ length: value.length }, (_, index) => descriptors[String(index)].value);
 }
 
 function required(value, label, max = 160) {
@@ -38,8 +73,9 @@ function assertMetadataOnly(value, depth = 0) {
     return;
   }
   if (Array.isArray(value)) {
-    if (value.length > 200) throw new RangeError("MAC job metadata array is too large.");
-    for (const item of value) assertMetadataOnly(item, depth + 1);
+    for (const item of arrayValues(value, "MAC job metadata array")) {
+      assertMetadataOnly(item, depth + 1);
+    }
     return;
   }
   record(value, "MAC job metadata");
