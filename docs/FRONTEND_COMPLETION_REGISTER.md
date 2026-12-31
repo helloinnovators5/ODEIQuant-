@@ -1,3 +1,17 @@
+# Latest cross-layer checkpoint — 1 January 2027
+
+This checkpoint supersedes the older dated snapshots below; they remain as historical evidence.
+
+- The repository contains a Vite/React/TypeScript frontend, module screens/workbenches, permission-gated MAC workflows, registry-backed MAD surfaces, and production-build Chromium coverage.
+- PR #747 and #751 have now merged after rebase and all four applicable exact-head workflows passed for each. PR #749 and #750 also merged with all five relevant exact-head workflows passed.
+- The documentation library now contains 85 source entries, with build-time HTML generation and exact manifest/source/output coverage validation.
+- Frontend and authenticated production acceptance remain incomplete: Vercel GitHub Login Connection and ODEI project binding are missing; configured production OIDC/KMS/database dependencies, tenant isolation, accessibility, performance, rollback and runtime health evidence remain outstanding.
+- The module catalogue remains 24 In Progress / 0 Verified Built. Frontend coverage is not module acceptance.
+
+See [the current implementation register](IMPLEMENTATION_STATUS.md) and [holistic documentation audit](WHOLE_ECOSYSTEM_DOCUMENTATION_AUDIT_2027-01-01.md) for authoritative current status.
+
+---
+
 # Latest cross-layer checkpoint — 29 December 2026
 
 PR #606 is merged as `9c8e89a022c2e226044a124292001ca2994b5b8a`. It adds a first-class, permission-gated Developer Platform & Commerce workspace, connected to the existing workspace-scoped Developer API-key lifecycle and WooCommerce store-registry endpoints. The final PR head passed Vite CI (format, lint, type-check, all tests and production build), Browser E2E and CodeQL. The new frontend supports API-key listing, issue, rotate and revoke; one-time secret display; WooCommerce store registration using opaque secret-manager references; store inventory and active/suspended controls. It does not implement product/order synchronization, webhook delivery/retry operations, reconciliation, live provider certification or complete commerce acceptance.
