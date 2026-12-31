@@ -78,6 +78,44 @@ test("MongoDB MAC control plane stores metadata, deduplicates jobs and fences wo
       }),
     /cannot contain secret material/,
   );
+  function requestFor(idempotencyKey) {
+    return {
+      provider: "vercel",
+      operation: "environment_variable.sync",
+      targetReference: "project/odeiquant",
+      idempotencyKey,
+    };
+  }
+
+  let getterCalled = false;
+  const accessorArray = [];
+  Object.defineProperty(accessorArray, "0", {
+    enumerable: true,
+    get() {
+      getterCalled = true;
+      return "unsafe";
+    },
+  });
+  accessorArray.length = 1;
+  await assert.rejects(
+    () => store.enqueueJob({ ...requestFor("accessor-array"), payload: { values: accessorArray } }),
+    /dense and contain own data entries only/,
+  );
+  assert.equal(getterCalled, false);
+
+  const sparseArray = new Array(1);
+  await assert.rejects(
+    () => store.enqueueJob({ ...requestFor("sparse-array"), payload: { values: sparseArray } }),
+    /dense and contain own data entries only/,
+  );
+
+  const hiddenSecret = {};
+  Object.defineProperty(hiddenSecret, "accessToken", { value: "hidden", enumerable: false });
+  await assert.rejects(
+    () => store.enqueueJob({ ...requestFor("hidden-secret"), payload: hiddenSecret }),
+    /cannot contain symbols or accessors/,
+  );
+
 
   const request = {
     provider: "vercel",
