@@ -27,3 +27,15 @@ The Nitro/MongoDB branch adds `server/adapters/mongodb-workspace-invitations.mjs
 - Audit events in the same MongoDB transaction.
 
 **Not yet operational end-to-end:** the store is not yet exposed through authenticated HTTP endpoints or a dashboard Members screen; there is no configured email-delivery provider or invite resend worker. The one-time token is returned to the trusted caller for a future delivery/copy-link workflow and is never stored in plaintext. Do not claim workspace onboarding is complete until API/UI integration, verified OIDC callback acceptance, email delivery, session invalidation on membership changes, tenant-isolation tests and authenticated browser E2E pass.
+
+## Authenticated invitation API and dashboard UI — 31 December 2026
+
+The Nitro/MongoDB branch now adds:
+
+- `GET /v1/auth/workspace-invitations` to list pending invitations for the currently selected workspace.
+- `POST /v1/auth/workspace-invitations` to create an invitation; the server derives tenant, workspace, actor and OIDC issuer from the authenticated session, requires `workspace_admin`, and returns the raw token once only.
+- `DELETE /v1/auth/workspace-invitations/:id` to revoke an invitation; mutations require CSRF validation.
+- A MAC Configuration → Workspace members tab with recipient, least-privilege role, pending invitation inventory, one-time link copy and revocation.
+- An invitation acceptance page using a URL fragment, clearing it from browser history and sending the token only in the POST body to OIDC start.
+
+**Important delivery limitation:** no trusted email sender is configured. The UI reports `not_configured` and exposes a one-time link for manual secure delivery; it does not claim that an email was sent. End-to-end onboarding remains gated on a live Atlas connection, KMS state-encryption secret, OIDC provider configuration, verified callback tests and production authenticated smoke tests.
