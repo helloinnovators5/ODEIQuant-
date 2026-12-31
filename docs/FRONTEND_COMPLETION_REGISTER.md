@@ -394,3 +394,25 @@ The live frontend remains not fully accepted. Vercel GitHub connection/project l
 PR #274 merged to main at `164e598e9702684a0dddbf0012b852a8dc56a025`. Its corrected PR head `ea58536ea7caf055187a1fc5dcd088bb2b921be3` passed all four required checks: Vite CI, Browser E2E, CodeQL and PostgreSQL control-plane migration tests. The merged change adds the POST-only bounded raw-body webhook HTTP ingress, provider-keyed verifier/dispatcher injection and MongoDB durable replay-guard composition. The immediate post-merge main checks were queued at the latest observation and still require verification.
 
 The OQ-22 webhook path is **partially operational as a generic server ingress foundation**, not a production provider integration. Provider-specific signature algorithms/configuration, durable inbox/outbox, retries and reconciliation after dispatch failure remain outstanding. MongoDB driver/service provisioning remains a deployment dependency. Do not claim any provider is certified or connected.
+
+
+# Mainline source and responsive evidence refresh — 30 December 2026
+
+This addendum supersedes the older 85-source count in the dated historical checkpoint above.
+
+- The current `docs/library-manifest.json` declares **87** documentation sources (`documentCount=87`, `documents.length=87`), matching the current `docs/README.md`. The two additional mainline documents are the MongoDB-native control-plane migration and workspace member management records. The library generator's build step recursively compares the complete Markdown/YAML source tree with the manifest, verifies unique source and HTML destinations, and checks that every generated HTML page exists. Vite CI/build is the release-level evidence for this one-to-one generated-page contract.
+- The full frontend remains incomplete. Existing responsive CSS covers mobile navigation and several breakpoints, but responsive acceptance is not exhaustive. Current evidence includes Chromium Browser E2E at 320–768px for navigation/history and module deep links; this does not prove all screens, tables, dialogs, zoom, keyboard/focus, touch-target accessibility, desktop ultrawide layouts, Firefox/WebKit or performance.
+- PR #761 adds a Workspace Members form and invitation table. Source review found that its reused configuration form/action classes were scoped to unrelated MAC configuration forms. A dedicated `.workspace-members` layout was added on that branch in commit `b4e4515bc2dec6a28fd3f91b9ec83ad2bb39e510`: two-column desktop form, one-column mobile form, bounded inputs, wrapped 40px-minimum actions, horizontally scrollable table and narrow-screen wrapping. This branch is divergent/not mergeable against current main and the new CSS has not received fresh exact-head browser validation; do not describe it as shipped.
+- The mainline documentation manifest and current source review were checked. No source count or generated HTML coverage claim should be inferred from the number of files alone; the full build-time generator must pass.
+- Main branch protection is currently reported by the governance tracker as disabled (`protected: false`, no required checks), superseding the older “unverified” statement below. See issue #318 and the whole-ecosystem audit for the owner configuration requirement.
+
+## Remaining responsive acceptance
+
+1. Test 320, 360, 375, 390, 414, 480, 600, 680, 768, 900, 1024, 1280, 1440, 1920 and ultrawide viewports against all primary routes and all 24 module detail/workbench screens.
+2. Assert no unintended document-level horizontal overflow; explicitly allow contained horizontal scrolling for data tables and wide code/data surfaces.
+3. Test dialogs, popovers, tables, forms, charts, navigation drawer/bottom bar, sticky headers, safe-area insets and long translated/identifier strings.
+4. Test 200% zoom, keyboard-only navigation, visible focus, screen-reader names, WCAG contrast and minimum touch target dimensions.
+5. Run Chromium, Firefox and WebKit where supported, plus slow-network, offline/reconnect, API error and long-running request states.
+6. Record measured bundle/route load, layout shift and API latency; fix regressions before production acceptance.
+
+The responsive workspace-members patch is a targeted correction only. These acceptance items remain open until automated and manual evidence is recorded.
