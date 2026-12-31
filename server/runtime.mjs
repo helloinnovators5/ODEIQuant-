@@ -481,6 +481,13 @@ export function createServerRuntime({
     : legacyPostgresControlPlaneAllowed && pool
       ? createPostgresAdminSessionWorkspaceService(pool)
       : undefined;
+  const workspaceInvitations = mongoConfigured
+    ? Object.freeze({
+        create: async (input) => (await mongoRuntimePromise).workspaceInvitations.create(input),
+        list: async (input) => (await mongoRuntimePromise).workspaceInvitations.list(input),
+        revoke: async (input) => (await mongoRuntimePromise).workspaceInvitations.revoke(input),
+      })
+    : undefined;
   const tenantWorkspaceResolver = mongoConfigured
     ? async (...args) => (await mongoRuntimePromise).tenantWorkspaceResolver(...args)
     : legacyPostgresControlPlaneAllowed && pool
@@ -702,6 +709,7 @@ export function createServerRuntime({
     allowedVercelTargets,
     oidcLogin: resolvedOidcLogin,
     sessionSecurity,
+    workspaceInvitations,
     webhookHandlers,
     developerApiKeyService,
     noticeBoardStore,
