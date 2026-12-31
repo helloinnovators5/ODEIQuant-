@@ -1,3 +1,5 @@
+import { createHash, createPublicKey, verify as verifySignature } from "node:crypto";
+
 const DAY_MS = 86_400_000;
 function finite(value, label) {
   if (typeof value !== "number" || !Number.isFinite(value)) throw new TypeError(`${label} must be finite.`);
@@ -63,13 +65,85 @@ function validDate(value, label) {
     throw new RangeError(`${label} is not a real UTC date.`);
   return timestamp;
 }
+function canonicalizeEvidence(value, label = "evidence payload") {
+  if (value === null || typeof value === "string" || typeof value === "boolean") return JSON.stringify(value);
+  if (typeof value === "number") {
+    if (!Number.isFinite(value)) throw new TypeError(label + " contains a non-finite number.");
+    return JSON.stringify(value);
+  }
+  if (Array.isArray(value)) {
+    denseDataArray(value, label, 10_000);
+    return "[" + value.map((item, index) => canonicalizeEvidence(item, label + "[" + index + "]")).join(",") + "]";
+  }
+  requireObject(value, label);
+  const keys = Object.keys(value).sort();
+  return "{" + keys.map((key) => JSON.stringify(key) + ":" + canonicalizeEvidence(value[key], label + "." + key)).join(",") + "}";
+}
+
+/** Canonical payload format shared with the independent offline evidence signer. */
+export function serializePaperTradingEvidencePayload({ walkForward, paperSessions } = {}) {
+  requireObject(walkForward, "walkForward");
+  denseDataArray(paperSessions, "paperSessions", 365);
+  return canonicalizeEvidence({ walkForward, paperSessions });
+}
+
+export function hashPaperTradingEvidencePayload(input = {}) {
+  return createHash("sha256").update(serializePaperTradingEvidencePayload(input), "utf8").digest("hex");
+}
+
+/**
+ * Create a qualification evaluator pinned to a server-configured Ed25519 public key.
+ * The private signing key must stay in the independent research/evidence pipeline.
+ */
+export function createPaperTradingQualificationEvaluator({ publicKeyPem, keyId } = {}) {
+  if (
+    typeof publicKeyPem !== "string" ||
+    publicKeyPem.length < 1 ||
+    publicKeyPem.length > 16_384 ||
+    typeof keyId !== "string" ||
+    keyId.length < 1 ||
+    keyId.length > 128 ||
+    /[\u0000-\u001f\u007f]/.test(keyId)
+  ) {
+    throw new TypeError("A pinned Ed25519 evidence verification key and key ID are required.");
+  }
+  const publicKey = createPublicKey(publicKeyPem);
+  if (publicKey.asymmetricKeyType !== "ed25519") {
+    throw new TypeError("Paper trading evidence verification requires an Ed25519 public key.");
+  }
+  const verifyEvidencePackage = ({ walkForward, paperSessions, evidencePackage }) => {
+    try {
+      requireObject(evidencePackage, "evidencePackage");
+      if (
+        evidencePackage.keyId !== keyId ||
+        evidencePackage.algorithm !== "Ed25519" ||
+        typeof evidencePackage.payloadHash !== "string" ||
+        !/^[0-9a-f]{64}$/.test(evidencePackage.payloadHash) ||
+        typeof evidencePackage.signature !== "string"
+      ) return false;
+      const payload = Buffer.from(serializePaperTradingEvidencePayload({ walkForward, paperSessions }), "utf8");
+      const payloadHash = createHash("sha256").update(payload).digest("hex");
+      if (payloadHash !== evidencePackage.payloadHash) return false;
+      const signature = Buffer.from(evidencePackage.signature, "base64url");
+      if (signature.byteLength !== 64 || signature.toString("base64url") !== evidencePackage.signature) return false;
+      return verifySignature(null, payload, publicKey, signature);
+    } catch {
+      return false;
+    }
+  };
+  return Object.freeze((input) => evaluatePaperTradingQualification(input, { verifyEvidencePackage }));
+}
 /**
  * Fail-closed release qualification for walk-forward research and consecutive
  * paper trading. This returns eligibility for a separate human review only;
  * it never enables live execution or changes broker configuration.
  */
-export function evaluatePaperTradingQualification(input = {}) {
+export function evaluatePaperTradingQualification(input = {}, options = {}) {
   requireObject(input, "qualification request");
+  requireObject(options, "qualification options");
+  if (options.verifyEvidencePackage !== undefined && typeof options.verifyEvidencePackage !== "function") {
+    throw new TypeError("verifyEvidencePackage must be a trusted server-side verifier function.");
+  }
   const { walkForward, paperSessions, liveRequest } = input;
   requireObject(walkForward, "walkForward");
   denseDataArray(paperSessions, "paperSessions", 365);
@@ -88,6 +162,12 @@ export function evaluatePaperTradingQualification(input = {}) {
     reasons.push("failed_buy_and_hold_net_return_comparison");
   if (outOfSampleSharpe <= benchmarkSharpe) reasons.push("failed_risk_adjusted_benchmark_comparison");
   if (maxDrawdown < 0 || maxDrawdown > 0.15) reasons.push("walk_forward_drawdown_limit");
+  const configuredDailyLossLimit = finite(walkForward.maxDailyLossFraction, "walkForward.maxDailyLossFraction");
+  if (configuredDailyLossLimit < 0 || configuredDailyLossLimit > 0.03) reasons.push("walk_forward_daily_loss_limit");
+  if (!Number.isSafeInteger(walkForward.maxConcurrentPositions) || walkForward.maxConcurrentPositions < 1 || walkForward.maxConcurrentPositions > 3) {
+    reasons.push("walk_forward_position_limit");
+  }
+  if (walkForward.attachedStopsRequired !== true) reasons.push("walk_forward_attached_stops_missing");
   for (const field of [
     "feesIncluded",
     "spreadIncluded",
@@ -206,6 +286,11 @@ export function evaluatePaperTradingQualification(input = {}) {
     if (previousDate !== null && date - previousDate !== DAY_MS)
       reasons.push("paper_sessions_not_consecutive");
     previousDate = date;
+    const dailyLossFraction = finite(session.dailyLossFraction, "paperSessions[" + index + "].dailyLossFraction");
+    if (dailyLossFraction < 0 || dailyLossFraction > 0.03) reasons.push("paper_session_daily_loss_limit");
+    if (!Number.isSafeInteger(session.maxConcurrentPositions) || session.maxConcurrentPositions < 0 || session.maxConcurrentPositions > 3) {
+      reasons.push("paper_session_position_limit");
+    }
     for (const field of [
       "marketDataHealthy",
       "paperExecutionHealthy",
@@ -213,6 +298,11 @@ export function evaluatePaperTradingQualification(input = {}) {
       "killSwitchTestPassed",
       "notificationsHealthy",
       "telegramConfigured",
+      "attachedStopsVerified",
+      "positionInventoryReconciled",
+      "failureRecoveryTestPassed",
+      "emergencyStopTestPassed",
+      "liveOrderPathDisabled",
     ]) {
       if (session[field] !== true) reasons.push(`paper_session_${field}_failed`);
     }
@@ -246,8 +336,22 @@ export function evaluatePaperTradingQualification(input = {}) {
   // Caller-supplied metrics, evidence IDs and booleans are screening inputs, not
   // proof that an immutable evidence package was independently verified.
   const metricsQualified = reasons.length === 0;
-  const paperQualified = false;
-  if (metricsQualified) reasons.push("independent_evidence_verification_unavailable");
+  let evidenceVerified = false;
+  if (metricsQualified && typeof options.verifyEvidencePackage === "function") {
+    try {
+      evidenceVerified = options.verifyEvidencePackage({
+        walkForward,
+        paperSessions,
+        evidencePackage: input.evidencePackage,
+      }) === true;
+    } catch {
+      evidenceVerified = false;
+    }
+  }
+  const paperQualified = metricsQualified && evidenceVerified;
+  if (metricsQualified && !evidenceVerified) {
+    reasons.push(options.verifyEvidencePackage ? "independent_evidence_verification_failed" : "independent_evidence_verification_unavailable");
+  }
   let liveReviewEligible = false;
   if (liveRequest !== undefined && liveRequest !== null) {
     requireObject(liveRequest, "liveRequest");
@@ -255,6 +359,12 @@ export function evaluatePaperTradingQualification(input = {}) {
     if (typeof liveRequest.actorId !== "string" || liveRequest.actorId.trim() === "")
       reasons.push("live_request_actor_missing");
     if (liveRequest.mfaVerified !== true) reasons.push("live_request_mfa_missing");
+    if (
+      !Array.isArray(liveRequest.approverIds) ||
+      liveRequest.approverIds.length > 10 ||
+      new Set(liveRequest.approverIds).size < 2 ||
+      liveRequest.approverIds.some((id) => typeof id !== "string" || id.trim() === "" || id.length > 128 || id === liveRequest.actorId)
+    ) reasons.push("independent_live_approvers_missing");
     if (!Array.isArray(liveRequest.approvalIds)) {
       reasons.push("independent_live_approvals_missing");
     } else {
@@ -269,7 +379,23 @@ export function evaluatePaperTradingQualification(input = {}) {
     if (typeof liveRequest.riskPolicyVersion !== "string" || liveRequest.riskPolicyVersion.trim() === "")
       reasons.push("live_risk_policy_version_missing");
     if (liveRequest.scopedLiveCredentialsReady !== true) reasons.push("scoped_live_credentials_not_ready");
-    if (liveRequest.liveKillSwitchTestPassed !== true) reasons.push("live_kill_switch_test_missing");
+    if (!Array.isArray(liveRequest.liveCredentialScopes) || !liveRequest.liveCredentialScopes.includes("live:execute") || liveRequest.liveCredentialScopes.includes("withdraw:funds")) {
+      reasons.push("scoped_live_execution_credential_missing");
+    }
+    if (typeof liveRequest.brokerSandboxCertificationId !== "string" || liveRequest.brokerSandboxCertificationId.trim() === "") reasons.push("broker_sandbox_certification_missing");
+    if (typeof liveRequest.providerAccountId !== "string" || liveRequest.providerAccountId.trim() === "") reasons.push("live_provider_account_missing");
+    for (const field of [
+      "accountOwnershipVerified",
+      "authoritativeInventoryVerified",
+      "orderReconciliationVerified",
+      "failureRecoveryVerified",
+      "attachedStopsVerified",
+      "dailyLossControlVerified",
+      "positionLimitVerified",
+      "liveKillSwitchTestPassed",
+    ]) {
+      if (liveRequest[field] !== true) reasons.push("live_request_" + field + "_missing");
+    }
     liveReviewEligible = paperQualified && reasons.length === 0;
   }
   return Object.freeze({
