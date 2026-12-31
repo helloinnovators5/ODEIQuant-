@@ -1381,6 +1381,24 @@ export function createAdminServer({
           auditUnavailable(response, requestId, corsHeaders);
           return;
         }
+        const stateCookie = `${OIDC_STATE_COOKIE}=${state}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
+        if (request.method === "POST") {
+          sendJson(
+            response,
+            200,
+            { authorizationUrl: authorizationUrl.toString() },
+            requestId,
+            {
+              ...corsHeaders,
+              "Cache-Control": "no-store",
+              "Referrer-Policy": "no-referrer",
+              "Set-Cookie": stateCookie,
+              "X-Frame-Options": "DENY",
+              "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+            },
+          );
+          return;
+        }
         response.writeHead(302, {
           "Cache-Control": "no-store",
           "X-Content-Type-Options": "nosniff",
@@ -1389,7 +1407,7 @@ export function createAdminServer({
           "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
           "X-Request-Id": requestId,
           Location: authorizationUrl.toString(),
-          "Set-Cookie": `${OIDC_STATE_COOKIE}=${state}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`,
+          "Set-Cookie": stateCookie,
           ...corsHeaders,
         });
         response.end();
