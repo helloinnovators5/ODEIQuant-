@@ -139,7 +139,7 @@ export function createMongoWorkspaceInvitationStore({
         { session: transaction },
       ),
     ]);
-    if (!tenant || !workspace || !actor || !membership) throw new Error("ACTIVE_WORKSPACE_ADMIN_REQUIRED");
+    if (!tenant || !workspace || !actor || actor.externalIssuer !== trustedIssuer || !membership) throw new Error("ACTIVE_WORKSPACE_ADMIN_REQUIRED");
     return trustedIssuer;
   }
 
@@ -369,7 +369,7 @@ export function createMongoWorkspaceInvitationStore({
           ]);
           if (!tenant || !workspace) throw new Error("INVITATION_WORKSPACE_NOT_ACTIVE");
           let user = await adminUsers.findOne(
-            { externalSubject: verifiedIdentity.subject },
+            { externalIssuer: issuer, externalSubject: verifiedIdentity.subject },
             { session: transaction },
           );
           if (user) {
