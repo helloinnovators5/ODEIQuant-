@@ -2665,5 +2665,4 @@ describe("provider webhook HTTP ingress", () => {
     ).toBe(true);
     expect(response.url).not.toContain(invitationToken);
   });
-
 });
