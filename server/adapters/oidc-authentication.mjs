@@ -108,11 +108,10 @@ export function createOidcBearerAuthenticator({
     requiredAmr,
     allowInsecureLoopback,
   });
-  if (
-    (!pool || typeof pool.query !== "function") &&
-    typeof resolveAdminUser !== "function"
-  ) {
-    throw new Error("A MongoDB identity resolver or PostgreSQL pool is required for OIDC administrator lookup.");
+  if ((!pool || typeof pool.query !== "function") && typeof resolveAdminUser !== "function") {
+    throw new Error(
+      "A MongoDB identity resolver or PostgreSQL pool is required for OIDC administrator lookup.",
+    );
   }
   if (jwks !== undefined && typeof jwks !== "function") {
     throw new Error("A JOSE-compatible JWKS resolver is required.");
@@ -231,14 +230,16 @@ export function createOidcBearerAuthenticator({
       const admin =
         typeof resolveAdminUser === "function"
           ? await resolveAdminUser({ issuer: config.issuer, subject: payload.sub })
-          : (await pool.query(
-              `SELECT id
-                 FROM control_plane.admin_users
-                WHERE external_subject = $1
-                  AND active = TRUE
-                LIMIT 1`,
-              [payload.sub],
-            )).rows[0];
+          : (
+              await pool.query(
+                `SELECT id
+                   FROM control_plane.admin_users
+                  WHERE external_subject = $1
+                    AND active = TRUE
+                  LIMIT 1`,
+                [payload.sub],
+              )
+            ).rows[0];
       if (!admin || typeof admin.id !== "string") return null;
       return {
         subject: payload.sub,
