@@ -770,4 +770,84 @@ describe("server runtime wiring", () => {
       }),
     ).toThrow(/at least 1000/);
   });
+  it("composes MongoDB-native browser and bearer OIDC without a PostgreSQL pool", async () => {
+    class FakeMongoClient {
+      constructor() {
+        this.collections = new Map();
+      }
+      async connect() {}
+      db() {
+        return {
+          command: async (command) =>
+            command.hello === 1
+              ? { setName: "odei-oidc-test-rs", logicalSessionTimeoutMinutes: 30 }
+              : { ok: 1 },
+          collection: (name) => {
+            if (!this.collections.has(name)) {
+              this.collections.set(name, {
+                createIndex: async () => "index-created",
+                updateMany: async () => ({ modifiedCount: 0 }),
+                updateOne: async () => ({ acknowledged: true, modifiedCount: 1 }),
+                findOne: async () => null,
+                countDocuments: async () => 0,
+                findOneAndUpdate: async () => ({ value: null }),
+                insertOne: async () => ({ acknowledged: true, insertedId: "oidc-test-event" }),
+                deleteOne: async () => ({ deletedCount: 0 }),
+                find: () => ({ sort: () => ({ limit: () => ({ toArray: async () => [] }) }) }),
+              });
+            }
+            return this.collections.get(name);
+          },
+        };
+      }
+      startSession() {
+        return { withTransaction: async (work) => work(), endSession: async () => {} };
+      }
+      async close() {}
+    }
+
+    runtime = createServerRuntime({
+      env: {
+        NODE_ENV: "test",
+        MONGODB_URI: "mongodb://127.0.0.1:27017",
+        MONGODB_DATABASE: "odei_mongodb_oidc_runtime_test",
+        ADMIN_ALLOWED_ORIGINS: "https://admin.odeiquant.example",
+        OIDC_ISSUER: "https://identity.example.test",
+        OIDC_CLIENT_ID: "odei-admin",
+        OIDC_AUDIENCE: "odei-admin-api",
+        OIDC_JWKS_URL: "https://identity.example.test/jwks",
+        OIDC_CLIENT_SECRET: "server-only-test-secret",
+        OIDC_AUTHORIZATION_ENDPOINT: "https://identity.example.test/authorize",
+        OIDC_TOKEN_ENDPOINT: "https://identity.example.test/token",
+        OIDC_JWKS_URI: "https://identity.example.test/jwks",
+        OIDC_REDIRECT_URI: "https://admin.odeiquant.example/v1/auth/oidc/callback",
+        OIDC_STATE_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64"),
+        OIDC_STATE_ENCRYPTION_KEY_ID: "oidc-test-key-v1",
+        OIDC_REQUIRED_ACR: "urn:odei:mfa",
+      },
+      MongoClientClass: FakeMongoClient,
+    });
+
+    const mongo = await runtime.mongoRuntime;
+    expect(runtime.sessionBootstrap).toBeDefined();
+    expect(runtime.sessionSecurity).toBeDefined();
+    expect(runtime.oidcLogin).toEqual(
+      expect.objectContaining({
+        beginLogin: expect.any(Function),
+        callback: expect.objectContaining({ handle: expect.any(Function) }),
+      }),
+    );
+    expect(runtime.workspaceInvitations).toEqual(
+      expect.objectContaining({
+        create: expect.any(Function),
+        list: expect.any(Function),
+        revoke: expect.any(Function),
+      }),
+    );
+    expect(mongo.adminUsers).toBeDefined();
+    expect(mongo.workspaceInvitations).toBeDefined();
+    expect(runtime.server.listening).toBe(false);
+  });
+
+
 });
