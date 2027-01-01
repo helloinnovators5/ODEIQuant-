@@ -20,6 +20,7 @@ import { createMongoWorkspaceMemberStore } from "./mongodb-workspace-members.mjs
 import { createMongoWorkspaceInvitationStore } from "./mongodb-workspace-invitations.mjs";
 import { createMongoAdminSessionService } from "./mongodb-admin-sessions.mjs";
 import { createMongoAdminSessionWorkspaceService } from "./mongodb-admin-session-workspaces.mjs";
+import { createMongoKnowledgeBaseStore } from "./mongodb-knowledge-base.mjs";
 
 const DATABASE_NAME = /^[A-Za-z0-9_-]{1,63}$/;
 
@@ -283,6 +284,17 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
       portfoliosCollection: database.collection("paper_portfolios"),
       fillsCollection: database.collection("paper_portfolio_fills"),
     });
+    const knowledgeBase = createMongoKnowledgeBaseStore({
+      client,
+      documents: database.collection("knowledge_documents"),
+      documentVersions: database.collection("knowledge_document_versions"),
+      ingestionRuns: database.collection("knowledge_ingestion_runs"),
+      graphNodes: database.collection("knowledge_graph_nodes"),
+      graphEdges: database.collection("knowledge_graph_edges"),
+      maintenanceFindings: database.collection("knowledge_maintenance_findings"),
+      auditWriter: audit,
+      vectorIndexName: "knowledge_embedding_v1",
+    });
     await Promise.all([
       audit.ensureIndexes(),
       authorizer.ensureIndexes(),
@@ -305,6 +317,7 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
       workerLeases.ensureIndexes(),
       marketData.ensureIndexes(),
       paperPortfolios.ensureIndexes(),
+      knowledgeBase.ensureIndexes(),
     ]);
 
     return Object.freeze({
@@ -331,6 +344,7 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
       workerLeases,
       marketData,
       paperPortfolios,
+      knowledgeBase,
       async ping() {
         await database.command({ ping: 1 });
       },
