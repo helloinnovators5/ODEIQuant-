@@ -1,3 +1,22 @@
+# Current-main documentation and delivery recheck — 1 January 2027
+
+This addendum supersedes older deployment and workstream statements below where they conflict; historical observations remain for audit traceability.
+
+- Main commit `3766be132d26497f7d15aa23de523b7b8dd3f07f` is the canonical documentation URL change from PR #788. Exact-main Vite CI, Browser E2E and CodeQL passed. Vercel reports the matching production deployment READY and the `odeiquant.vercel.app` alias attached.
+- The canonical documentation index is `https://odeiquant.vercel.app/docs/index.html`. Generated standalone HTML pages now declare canonical URLs rooted at the production documentation path.
+- The current documentation manifest declares 88 source documents. The documentation README contained a stale reference to 85 generated pages/manifest entries; the source-of-truth wording is corrected to one generated HTML page per manifest entry.
+- PR #784's encrypted MongoDB-native OIDC transaction store/runtime composition is merged. Production identity configuration and successful authenticated callback/session operation remain unverified.
+- The MongoDB Autonomous Knowledge System adapter is a persistence foundation. Private authenticated routes, ingestion/embedding workers, vector-index provisioning, hybrid retrieval, grounded cited responses, graph traversal, maintenance scheduling and production security/restore acceptance remain open.
+- PR #789 is the open frontend/MAD registry alignment and twelve-workstream activation change. PR #790 is the open MongoDB-backed OQ-06 market-intelligence persistence increment. Both are still subject to exact-head Vite CI, Browser E2E, security and integration acceptance; neither is a production-complete module.
+- Keep all 24 OQ modules subject to the six evidence gates: deployed implementation, unit tests, integration tests, security review, acceptance sign-off and healthy runtime. Workstream activation is not Verified Built status.
+- Autonomous profitable trading, authenticated production operations, licensed provider feeds, live order transmission, funds movement and settlement reconciliation are not claimed as complete.
+
+## Parallel continuation
+
+Continue governance/authentication, MongoDB production operations, market-data licensing and provenance, AI research/strategy lineage, account-wide risk reservations and complete order lifecycle, broker certification, ledger/settlement, MAC/MAD, Knowledge System ingestion, Notice Board, Telegram, Developer Platform, WooCommerce/WordPress, billing/marketplace/institutional and PQC in dependency-aware parallel lanes. Preserve fail-closed controls and the evidence-based status distinction.
+
+---
+
 ## Live production and ecosystem recheck — 31 December 2026, 08:30 UTC
 
 ## Production deployment recheck — 31 December 2026, 11:02 UTC
