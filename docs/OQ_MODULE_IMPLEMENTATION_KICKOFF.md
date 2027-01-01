@@ -99,7 +99,7 @@ A workstream being active is not a module being built. Each module can move to `
 
 ## Parallel activation — 1 January 2027
 
-The following eight workstreams were explicitly activated together. Their frontend baseline status is now **In progress / Active**, aligned with the canonical server catalog. This is a workstream-state correction, not a Verified built declaration.
+The following twelve workstreams were explicitly activated together. Their frontend baseline status is now **In progress / Active**, aligned with the canonical server catalog. This is a workstream-state correction, not a Verified built declaration.
 
 | Module | Existing domain foundation | First integration priorities | Provider / operational boundary |
 |---|---|---|---|
@@ -132,6 +132,6 @@ The following eight workstreams were explicitly activated together. Their fronte
 ### Current activation result
 
 - All 24 canonical OQ workstreams are active in the server catalog.
-- The eight modules above are now shown as **In progress / Active** in the frontend registry instead of the misleading **Not started / Not opened**.
+- The twelve modules above are now shown as **In progress / Active** in the frontend registry instead of the misleading **Not started / Not opened**.
 - The module registry regression test now expects all 24 workstreams to remain In progress and still asserts that none is Verified built.
 - This change does not claim that any of the eight modules is fully operational or production-ready. Their remaining integration and acceptance work continues in parallel.
