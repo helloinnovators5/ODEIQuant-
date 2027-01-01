@@ -3,6 +3,7 @@ import { buildAppRoute, parseAppRoute, shouldDeferRouteAuthorization } from "./r
 
 describe("frontend hash routes", () => {
   it("parses top-level destinations", () => {
+    expect(parseAppRoute("#/knowledge-base")).toEqual({ page: "knowledge-base", moduleId: null });
     expect(parseAppRoute("#/approvals")).toEqual({ page: "approvals", moduleId: null });
     expect(parseAppRoute("#/configuration")).toEqual({ page: "configuration", moduleId: null });
     expect(parseAppRoute("#/notices")).toEqual({ page: "notices", moduleId: null });
@@ -23,6 +24,7 @@ describe("frontend hash routes", () => {
     expect(buildAppRoute("modules", "OQ-07")).toBe("#/modules/OQ-07");
     expect(buildAppRoute("modules", "OQ-99")).toBe("#/modules");
     expect(buildAppRoute("dashboard")).toBe("#/dashboard");
+    expect(buildAppRoute("knowledge-base")).toBe("#/knowledge-base");
     expect(buildAppRoute("notices")).toBe("#/notices");
     expect(buildAppRoute("integrations")).toBe("#/integrations");
   });
