@@ -1,3 +1,27 @@
+# Current-main documentation audit — 1 January 2027, commit 9209dfa
+
+This newest audit checkpoint supersedes earlier statements in this document where they conflict; historical checkpoints remain for traceability.
+
+## Inventory and build integrity
+- Recursive `docs/` inventory: 90 files total — 87 Markdown sources, one YAML source, `index.html`, and `library-manifest.json`.
+- Manifest: 88 canonical source documents. `docs/README.md` and `scripts/sync-docs-library.mjs` specify and enforce exact one-to-one source/manifest coverage, unique output paths and a generated standalone HTML page for each source.
+- The generator emits 88 standalone HTML documents at build time and copies the library to Vite and Vercel static output. Generated HTML pages are build artifacts, not 88 committed source files. The canonical public index remains `https://odeiquant.vercel.app/docs/index.html`.
+- This check reconciled the current main tree, manifest, generator, implementation register, requirements traceability, frontend register, MongoDB migration, MAC worker, OQ-15/OQ-18, settlement, PQC, Telegram and platform-expansion records. Older dated checkpoints remain historical; their PR-open/deployment claims must not be interpreted as current status.
+
+## Current evidence
+- Main commit `9209dfa456653154ef69aba3bfb44a16529098b1`; PR #807 and #808 merged.
+- Exact-main Vite CI, Browser E2E, CodeQL and PostgreSQL migration workflows passed.
+- Production Vercel deployment `dpl_7fdcADZ9LW2PTYhc9rurpJfoBXax` is READY and has alias `odeiquant.vercel.app`. Alias/build verification is not a successful authenticated user journey; direct route probes were unavailable during this check.
+- Responsive browser coverage includes 24 module routes at 12 widths, mobile navigation keyboard access, desktop navigation, zoom-equivalent widths and sidebar focus trap/restore. Do not overstate this as complete accessibility or every-screen acceptance.
+
+## Reconciled gaps
+- MongoDB is native, but platform-wide control-plane migration is incomplete. MAC persistence primitives are merged; active authenticated MAC API/worker integration, Vault/KMS secret resolution and production Vercel reconciliation remain outstanding.
+- OIDC/invitation API and Workspace Members UI are merged; production IdP/MFA/KMS/trusted-origin/callback and trusted email delivery remain unverified.
+- Broker certification is sandbox-only. Signed paper qualification is fail-closed and does not provide performance evidence or live authorization.
+- OQ-15/OQ-18 sell/close/reduce remains blocked pending authoritative instrument positions and atomic reservations.
+- Ledger/settlement provider reconciliation, market-data licensing/ingestion, Telegram activation, Notice Board lifecycle, Developer Platform external SDK/usage, WooCommerce order/product synchronization, WordPress plugin delivery and PQC implementation remain separate workstreams.
+- No OQ module is declared Verified Built from CI or deployment status alone; profitable autonomous trading is not established.
+
 # Current-main audit recheck — 1 January 2027, after MAC and broker foundations
 
 - PR #804 merged MongoDB-native MAC persistence primitives (variable metadata, provider bindings, durable jobs, deployment history, fenced leases and audit) with replica-set integration. The authenticated MAC API, Vault/KMS secret resolution, Vercel worker, retry/compensation and production deployment are not yet wired to this store.
