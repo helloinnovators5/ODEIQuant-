@@ -19,7 +19,7 @@ export type Permission =
   | "billing:manage";
 
 export type DestinationId =
-  "dashboard" | "modules" | "notices" | "approvals" | "configuration" | "demo" | "integrations";
+  "dashboard" | "modules" | "notices" | "approvals" | "configuration" | "demo" | "integrations" | "knowledge-base";
 
 export type KpiKey =
   "modules" | "built" | "checks" | "seams" | "exports" | "approvals" | "permissions" | "remaining";
@@ -44,6 +44,15 @@ export const DESTINATIONS: readonly Destination[] = Object.freeze([
     icon: "◫",
     permission: "module:read",
     description: "Role dashboard and platform readiness",
+    mac: false,
+  },
+  {
+    id: "knowledge-base",
+    label: "Knowledge Base",
+    short: "Knowledge",
+    icon: "⌕",
+    permission: "module:read",
+    description: "Search governed public knowledge and access-controlled internal knowledge",
     mac: false,
   },
   {
