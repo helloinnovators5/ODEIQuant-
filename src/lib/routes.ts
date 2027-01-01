@@ -9,6 +9,7 @@ export interface AppRoute {
 const DEFAULT_ROUTE: AppRoute = { page: "dashboard", moduleId: null };
 const PAGE_IDS = new Set<DestinationId>([
   "dashboard",
+  "knowledge-base",
   "modules",
   "notices",
   "approvals",
