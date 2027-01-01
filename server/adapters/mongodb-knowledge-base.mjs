@@ -16,14 +16,14 @@ function validScope(input) {
 
 function validText(value, label, maximum = 512) {
   if (typeof value !== "string" || value.trim().length < 1 || value.length > maximum || /[\u0000]/.test(value)) {
-    throw new TypeError(label + " is invalid.");
+    throw new TypeError(`${label} is invalid.`);
   }
   return value.trim();
 }
 
 function safeDate(value, label) {
   const date = value instanceof Date ? new Date(value.getTime()) : new Date(value);
-  if (!Number.isFinite(date.getTime())) throw new TypeError(label + " must be a valid date.");
+  if (!Number.isFinite(date.getTime())) throw new TypeError(`${label} must be a valid date.`);
   return date;
 }
 
@@ -43,7 +43,7 @@ function contentDigest(content) {
 
 function requireCollection(collection, label) {
   if (!collection || typeof collection.createIndex !== "function" || typeof collection.findOne !== "function") {
-    throw new TypeError(label + " collection is required.");
+    throw new TypeError(`${label} collection is required.`);
   }
 }
 
@@ -282,7 +282,7 @@ export function createMongoKnowledgeBaseStore({
     await graphEdges.updateOne({ ...scope, fromNodeId, toNodeId, relation }, { $setOnInsert: { id: randomUUID(), ...scope, fromNodeId, toNodeId, relation, createdAt: new Date() } }, { upsert: true });
     const actorId = validText(input.actorId, "actorId", 36);
     if (!UUID.test(actorId)) throw new TypeError("Knowledge actorId must be a UUID.");
-    await auditWriter.write({ actorId, action: "knowledge.graph.edge.created", targetReference: fromNodeId + ":" + relation + ":" + toNodeId, outcome: "success", metadata: { tenantId: scope.tenantId, workspaceId: scope.workspaceId } });
+    await auditWriter.write({ actorId, action: "knowledge.graph.edge.created", targetReference: `${fromNodeId}:${relation}:${toNodeId}`, outcome: "success", metadata: { tenantId: scope.tenantId, workspaceId: scope.workspaceId } });
     return Object.freeze({ fromNodeId, toNodeId, relation });
   }
 
