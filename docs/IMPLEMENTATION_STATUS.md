@@ -1,3 +1,15 @@
+# Current-main checkpoint — 1 January 2027, after MAC and broker foundations
+
+This checkpoint supersedes earlier statements below where they conflict.
+
+- **PR #804 merged:** MongoDB-native MAC persistence foundation for environment-variable metadata, provider bindings, durable operation jobs, deployment history, worker leases/fencing and audit. Real replica-set integration is included. This is not yet a live MAC-to-Vercel worker: authenticated MAC API/UI, Vault/KMS resolution, provider execution, retries/compensation and production worker deployment remain transitional/outstanding.
+- **PR #805 merged:** sandbox-only broker certification harness. It validates provider adapter contracts and reports certification results with `liveExecutionEnabled: false`. It is not a production broker adapter and does not authorize real orders.
+- **PR #802 merged:** signed sell-side paper exposure arithmetic correction. This does not unlock account-reserved sell/close/reduce; authoritative instrument-position inventory and atomic exit reservations remain required.
+- **PR #807 open:** Ed25519-signed independent paper-trading qualification evidence, stricter 3% daily-loss/3-position/attached-stop/recovery criteria and server-pinned public-key verification. Vite CI and PostgreSQL migration tests passed on the current head; Browser E2E and CodeQL are running. No qualifying evidence package or live authorization is claimed.
+- **Identity:** PRs #793 and #795 merged MongoDB-native OIDC login composition, workspace invitation API and Members/invitation UI. Production IdP, MFA, trusted origins, KMS key, confidential client secret, callback and authenticated user journey remain unverified; email delivery is `not_configured`.
+- **Datastore:** MongoDB is native, with selected tested adapters. The platform remains mixed during migration; PostgreSQL-backed control-plane configuration, approvals/change requests, Vercel sync and other repositories remain. MAC's new MongoDB store is not yet the active API/worker authority.
+- **Trading:** profitable autonomous trading and live-money readiness are not established. All live order paths remain fail-closed pending the full identity, broker, risk, reservation, recovery, ledger, reconciliation and independent forward-performance gates.
+
 # Current-main delivery checkpoint — 1 January 2027, after PR #795
 
 This checkpoint supersedes earlier open-PR statements below where they conflict; historical checkpoints remain for traceability.
