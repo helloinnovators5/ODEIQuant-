@@ -85,6 +85,18 @@ describe("MongoDB market intelligence store", () => {
     expect(collection.documents).toHaveLength(1);
   });
 
+  it("deduplicates concurrent deliveries through the unique workspace identity", async () => {
+    const collection = makeCollection();
+    const store = createMongoMarketIntelligenceStore({ collection });
+    const results = await Promise.all([
+      store.ingest({ tenantId, workspaceId, article }),
+      store.ingest({ tenantId, workspaceId, article }),
+    ]);
+    expect(results.filter((result) => result.created)).toHaveLength(1);
+    expect(results.filter((result) => !result.created)).toHaveLength(1);
+    expect(collection.documents).toHaveLength(1);
+  });
+
   it("isolates identical provider items across workspaces", async () => {
     const collection = makeCollection();
     const store = createMongoMarketIntelligenceStore({ collection });
