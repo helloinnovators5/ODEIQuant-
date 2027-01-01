@@ -349,7 +349,7 @@ describe("App shell", () => {
 
     const summary = screen.getByRole("region", { name: "Overall module status" });
     expect(within(summary).getByText("Local baseline only")).toBeInTheDocument();
-    expect(within(summary).getAllByText("12")).toHaveLength(2);
+    expect(within(summary).getByText("24")).toBeInTheDocument();
     expect(within(summary).getAllByText("0")).toHaveLength(3);
     expect(within(summary).getByText("Blocked")).toBeInTheDocument();
     expect(within(summary).getByText("In review")).toBeInTheDocument();
@@ -402,15 +402,15 @@ describe("App shell", () => {
 
     expect(screen.getByRole("heading", { level: 1, name: "Module registry" })).toBeInTheDocument();
     expect(screen.getByText("24 of 24 modules")).toBeInTheDocument();
-    expect(screen.getByText("12 modules in progress · 12 not started")).toBeInTheDocument();
+    expect(screen.getByText("24 modules in progress · 0 not started")).toBeInTheDocument();
     expect(screen.getByText("Quant Core")).toBeInTheDocument();
     expect(screen.getByText("Institutional & White Label")).toBeInTheDocument();
     const registryTable = screen.getByRole("table");
     expect(
       within(registryTable).queryByRole("columnheader", { name: "ACCEPTANCE EVIDENCE" }),
     ).not.toBeInTheDocument();
-    expect(within(registryTable).getAllByText("Not started")).toHaveLength(12);
-    expect(within(registryTable).getAllByText("In progress")).toHaveLength(12);
+    expect(within(registryTable).queryAllByText("Not started")).toHaveLength(0);
+    expect(within(registryTable).getAllByText("In progress")).toHaveLength(24);
   });
 
   it("does not leave implementation evidence in a loading state without an authenticated session", async () => {
