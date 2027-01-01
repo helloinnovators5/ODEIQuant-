@@ -1,3 +1,17 @@
+# Current-main engineering checkpoint — 1 January 2027, commit 022a197
+
+This checkpoint supersedes earlier status statements below where they conflict. Historical dated records are retained for audit traceability.
+
+- **Main:** `022a1972ac72982f4cd045b3b256819b243cc145`.
+- **Exact-main CI:** Vite CI, Browser E2E, MongoDB replica-set integration, PostgreSQL control-plane migration tests and CodeQL all passed on this exact commit.
+- **Production:** canonical alias `https://odeiquant.vercel.app` is assigned to READY deployment `dpl_7fdcADZ9LW2PTYhc9rurpJfoBXax`, built from `9209dfa456653154ef69aba3bfb44a16529098b1`. Production is therefore behind current main. Deployment READY and alias assignment do not prove route-level, authenticated or API-readiness acceptance.
+- **Frontend responsiveness:** the merged Chromium suite covers all 24 OQ module routes at 12 viewport widths (320–1920 CSS px), zoom-equivalent widths and mobile sidebar focus behavior. Public homepage overflow/navigation coverage spans 10 widths (320–1440 px), including keyboard-operated mobile navigation. This is substantial Chromium coverage, not exhaustive cross-browser, device, assistive-technology or every-workflow acceptance.
+- **Backend responsiveness:** `npm run test:api-responsiveness` is a bounded, read-only health/readiness smoke harness for an explicitly supplied controlled URL. It reports throughput and p50/p95/p99/max latency, status counts and failures. It is not a representative application workload, production benchmark or SLO certification. No controlled performance result is attached yet.
+- **Documentation inventory:** recursive main tree contains 89 canonical Markdown/YAML source documents under `docs/`, plus `docs/index.html` and `docs/library-manifest.json`. The manifest and generator contain 89 entries; build output produces 89 standalone HTML pages. This audit reviewed all 89 source documents for scope, status and stale markers; it does not claim line-by-line legal/security review of every external reference.
+- **Merged foundations:** PRs #792, #793, #795, #802, #804, #805, #807, #808 and subsequent mainline changes are included in current main. Their scope remains bounded by the specific acceptance gaps recorded below.
+- **Remaining critical gates:** full MongoDB control-plane/MAC worker cutover; production OIDC/MFA/KMS and workspace lifecycle; authoritative sell/close/reduce reservations; settlement and ledger reconciliation; licensed market data and AI provenance; operational Notice Board, Developer Platform, Telegram, WooCommerce and WordPress; PQC implementation; and evidence-backed module acceptance.
+- **Trading:** no independently verified profitable forward performance is established. Live-money execution must remain fail-closed.
+
 # Current-main checkpoint — 1 January 2027, after PRs #807–#811
 
 This section supersedes earlier status statements in this file where they conflict. Historical checkpoints are retained for audit traceability.
@@ -6,7 +20,7 @@ This section supersedes earlier status statements in this file where they confli
 - **Production:** canonical alias `https://odeiquant.vercel.app` resolves to READY deployment `dpl_7fdcADZ9LW2PTYhc9rurpJfoBXax`, built from commit `9209dfa456653154ef69aba3bfb44a16529098b1`. PR #809/#810/#811 changes are newer than that deployment and are not yet promoted. Do not equate READY with route-level/authenticated acceptance.
 - **Frontend responsiveness:** PR #810 merged accessible public mobile navigation, visible focus, keyboard operation and real-browser overflow/navigation tests at 10 widths (320–1440px). Existing authenticated route matrix covers OQ-01–OQ-24 at 12 widths (320–1920px), plus 200%-zoom-equivalent CSS widths and sidebar focus management. This is substantial Chromium layout coverage, not complete screen-by-screen/device/browser/accessibility acceptance.
 - **Backend responsiveness:** repository CI verifies correctness and route behavior, but no current reproducible API throughput/latency/load baseline or production SLO evidence was found in the reviewed package scripts and acceptance registers. Request latency, concurrent load, database pool saturation, queue/worker lag, streaming responsiveness and tail latency remain unmeasured; see `FRONTEND_BACKEND_RESPONSIVENESS_ACCEPTANCE.md`.
-- **Documentation inventory:** repository tree contains 88 canonical source documents under `docs/` (Markdown/YAML), plus `docs/index.html` and `docs/library-manifest.json`. The manifest contains 88 entries and the README reports 88 source files. The generated HTML pages are build outputs, not 88 separately maintained source files. This is inventory/manifest reconciliation, not a claim that every paragraph in every source has been independently re-reviewed in this checkpoint.
+- **Documentation inventory:** repository tree contains 89 canonical source documents under `docs/` (Markdown/YAML), plus `docs/index.html` and `docs/library-manifest.json`. The manifest contains 89 entries and the README reports 89 source files. The generator produces 89 standalone HTML pages at build time; these pages are build outputs, not separately maintained source files. This is inventory/manifest reconciliation, not a claim that every paragraph in every source has been independently re-reviewed in this checkpoint.
 - **PR #807 merged:** signed Ed25519 paper qualification evidence verifier and stricter risk/recovery gates. No qualifying evidence package or live authorization is established.
 - **PR #804 merged:** MongoDB MAC persistence primitives; active authenticated MAC API, Vault/KMS resolution and Vercel worker execution remain outstanding.
 - **PR #805 merged:** sandbox-only broker certification; no production broker adapter or live execution.
@@ -39,8 +53,8 @@ This newest audit checkpoint supersedes earlier statements in this document wher
 
 ## Inventory and build integrity
 - Recursive `docs/` inventory: 90 files total — 87 Markdown sources, one YAML source, `index.html`, and `library-manifest.json`.
-- Manifest: 88 canonical source documents. `docs/README.md` and `scripts/sync-docs-library.mjs` specify and enforce exact one-to-one source/manifest coverage, unique output paths and a generated standalone HTML page for each source.
-- The generator emits 88 standalone HTML documents at build time and copies the library to Vite and Vercel static output. Generated HTML pages are build artifacts, not 88 committed source files. The canonical public index remains `https://odeiquant.vercel.app/docs/index.html`.
+- Manifest: 89 canonical source documents. `docs/README.md` and `scripts/sync-docs-library.mjs` specify and enforce exact one-to-one source/manifest coverage, unique output paths and a generated standalone HTML page for each source.
+- The generator emits 89 standalone HTML documents at build time and copies the library to Vite and Vercel static output. Generated HTML pages are build artifacts, not 89 committed source files. The canonical public index remains `https://odeiquant.vercel.app/docs/index.html`.
 - This check reconciled the current main tree, manifest, generator, implementation register, requirements traceability, frontend register, MongoDB migration, MAC worker, OQ-15/OQ-18, settlement, PQC, Telegram and platform-expansion records. Older dated checkpoints remain historical; their PR-open/deployment claims must not be interpreted as current status.
 
 ## Current evidence

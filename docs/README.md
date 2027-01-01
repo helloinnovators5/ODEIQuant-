@@ -4,7 +4,7 @@
 
 Open the [ODEI Quant Documentation Library](index.html) in a browser for the searchable, category-filtered, mobile-first documentation hub. The library includes a collapsible icon sidebar, modular document cards, category tabs, live search, direct links to every indexed source and a print action on every document. Its catalogue is maintained in [library-manifest.json](library-manifest.json).
 
-The current catalogue indexes **88 documentation source files** under `docs/`, including the `architecture/`, `marketing/` and `operations/` subfolders. The manifest is checked against the source tree during the documentation-library build; `npm run build` copies the source library into `dist/docs` and generates one standalone HTML page per indexed Markdown/YAML document. The generated HTML pages are build outputs, while Markdown/YAML remain the canonical editable sources. Print actions create a clean print view from the source file.
+The current catalogue indexes **89 documentation source files** under `docs/`, including the `architecture/`, `marketing/` and `operations/` subfolders. The manifest is checked against the source tree during the documentation-library build; `npm run build` copies the source library into `dist/docs` and generates one standalone HTML page per indexed Markdown/YAML document. The generated HTML pages are build outputs, while Markdown/YAML remain the canonical editable sources. Print actions create a clean print view from the source file.
 
 
 This folder contains the source blueprint, requirement baselines and engineering records for ODEI Quant.
