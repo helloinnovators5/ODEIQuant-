@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { ModuleScreen } from "./components/ModuleScreen";
 import { NoticeBoard } from "./components/NoticeBoard";
+import { KnowledgeBase } from "./components/KnowledgeBase";
 import { Integrations } from "./components/Integrations";
 import { AcceptanceEvidenceCell } from "./components/AcceptanceEvidenceCell";
 import { ApprovalQueue } from "./components/ApprovalQueue";
@@ -67,6 +68,7 @@ const ROLE_STATE_KEY = "odei.role";
  */
 const PAGE_TAB_DEFAULTS: Record<Page, string> = {
   dashboard: "delivery",
+  "knowledge-base": "public",
   modules: "registry",
   notices: "inbox",
   approvals: "queue",
@@ -778,7 +780,9 @@ function App() {
   const pageLabel =
     page === "dashboard"
       ? "Master Admin Dashboard"
-      : page === "notices"
+      : page === "knowledge-base"
+        ? "Autonomous Knowledge Base"
+        : page === "notices"
         ? "Notice Board"
         : page === "approvals"
           ? "Approval Queue"
@@ -812,6 +816,7 @@ function App() {
   const canReadDeveloperKeys =
     hasServerGrant("admin:developer-api-keys:read") || hasServerGrant("admin:developer-api-keys:manage");
   const canManageDeveloperKeys = hasServerGrant("admin:developer-api-keys:manage");
+  const canReadPrivateKnowledge = hasServerGrant("admin:knowledge:private:read");
   const canReadWooCommerce =
     hasServerGrant("admin:woocommerce:read") || hasServerGrant("admin:woocommerce:manage");
   const canManageWooCommerce = hasServerGrant("admin:woocommerce:manage");
@@ -1258,6 +1263,8 @@ function App() {
             />
           </section>
         )}
+
+        {page === "knowledge-base" && <KnowledgeBase canReadPrivate={canReadPrivateKnowledge} />}
 
         {page === "modules" && openModule && (
           <ModuleScreen
