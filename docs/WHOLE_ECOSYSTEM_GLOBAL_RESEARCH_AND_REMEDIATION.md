@@ -1,3 +1,11 @@
+# Current-main global ecosystem checkpoint — 1 January 2027, main c4084f3
+
+- The canonical documentation inventory is 89 Markdown/YAML source documents under `docs/`; PR #816 reconciled the manifest and generator to 89. The currently deployed manifest still reports 88 because production is on commit `9209dfa`.
+- Direct production checks: homepage/docs/dashboard SPA document shell HTTP 200; `/v1/health` HTTP 200; `/v1/ready` HTTP 503 `not_ready`.
+- Vercel project environment inventory reports zero project variables and zero hidden production variables. This explains why the runtime cannot meet the PostgreSQL/MongoDB/OIDC/trusted-origin readiness contract; no secret values were read or changed.
+- Current main contains MongoDB MAC persistence, sandbox broker certification, signed paper qualification and the repaired API responsiveness smoke harness. These are bounded foundations, not proof of full ecosystem completion.
+- Continue to treat all 24 OQ modules as not Verified Built until their individual acceptance evidence exists. Profitable autonomous trading, live broker execution, production identity and complete platform-wide MongoDB migration are not established.
+
 # Current documentation and ecosystem audit refresh — 1 January 2027
 
 This is the newest repository-evidence update; the dated research snapshots below are retained as historical records. See [the holistic documentation audit](WHOLE_ECOSYSTEM_DOCUMENTATION_AUDIT_2027-01-01.md) for the full 84-source inventory and cross-document reconciliation.
