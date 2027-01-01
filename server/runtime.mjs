@@ -537,7 +537,7 @@ export function createServerRuntime({
     } catch {
       throw new Error("Configured OIDC login integration could not be initialized.");
     }
-  }  } else if (
+  } else if (
     resolvedOidcLogin === undefined &&
     mongoConfigured &&
     hasCompleteMongoOidcConfig(env, allowedOrigins)
