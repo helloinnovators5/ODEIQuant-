@@ -1,3 +1,11 @@
+# Current runtime cutover checkpoint — 1 January 2027, main c4084f3
+
+- The HTTP API in `server/runtime.mjs` still constructs `createPostgresNoticeBoardStore(pool)` and the lifecycle worker still calls the PostgreSQL store. The existing `worker:notice-board` runbook is therefore PostgreSQL-only.
+- A MongoDB Notice Board store exists for create, draft listing/update, publish, archive, feed, acknowledgement and acknowledgement analytics. It is not yet a drop-in replacement: it lacks notification inbox/read-receipt methods and lifecycle batch processing.
+- MongoDB runtime constructs the Notice Board store, but the authenticated HTTP routes and lifecycle worker do not use it as the authoritative store. No MongoDB cutover or production worker is claimed.
+- The next migration slice must add transactional notification fan-out, inbox/read state and due lifecycle transitions to the MongoDB adapter; add replica-set concurrency/replay/audit tests; then switch runtime only after exact interface parity and single-writer acceptance.
+- Production readiness is separately blocked by zero Vercel project environment variables and `/v1/ready` returning 503.
+
 # Notice Board lifecycle worker
 
 The Notice Board lifecycle worker promotes due scheduled notices to `published` and transitions published notices past their expiry to `expired`.
