@@ -95,3 +95,43 @@ The research-statistics package adds deterministic arithmetic mean, sample/popul
 ## Acceptance rule
 
 A workstream being active is not a module being built. Each module can move to `In progress` in the authoritative delivery registry only when module-specific implementation work is persisted there. `Verified built` still requires the six repository-defined evidence categories: deployed implementation, unit tests, integration tests, security review, acceptance sign-off and runtime health.
+
+
+## Parallel activation — 1 January 2027
+
+The following twelve workstreams were explicitly activated together. Their frontend baseline status is now **In progress / Active**, aligned with the canonical server catalog. This is a workstream-state correction, not a Verified built declaration.
+
+| Module | Existing domain foundation | First integration priorities | Provider / operational boundary |
+|---|---|---|---|
+| OQ-03 Quant Administration | `server/modules/administration.mjs`, tests; OIDC/session/workspace adapters and admin permission catalog | Bind user, account, provider and policy lifecycle to server-resolved tenant/workspace identity; durable approval requests, distinct approvers, expiry/scope enforcement and immutable audit | Directory sync and external identity/provider provisioning remain unconfigured; no privileged mutation bypass |
+| OQ-04 Compliance & Governance | `server/modules/compliance.mjs`, tests; jurisdiction and counterparty screening contracts | Version jurisdiction policy, KYC/KYB evidence references, AML case/review workflow, decision provenance, retention and audit integration | Screening lists, KYC/KYB vendors and legal approval are external dependencies; unknown jurisdictions remain deny-by-default |
+| OQ-06 Market Intelligence | `server/modules/market-intelligence.mjs`, tests | Attributed news/economic-event ingestion, normalized timestamps and source revisions, event taxonomy, sentiment evaluation, deduplication and alert delivery | Licensed news/calendar feeds and delivery providers are not configured; deterministic text classification is not a live feed |
+| OQ-09 AI Quant Engine | `server/modules/ai-quant.mjs`, `model-council.mjs`, `nightly-research-review.mjs`, tests | Citation-grounded analyst/bull/bear/skeptic/risk workflow, reproducible research lineage, provider abstraction, evaluation, monitoring, prompt isolation and approval gates | Model credentials/providers are absent; deterministic self-checks do not establish model quality or profitability |
+| OQ-10 Strategy Studio | `server/modules/strategy-definition.mjs`, advanced strategy templates and tests | Versioned visual/code/AI strategy definitions, schema validation, parameter bounds, sandbox compilation, test vectors, review and deployment approvals | Sandbox compiler is an integration seam; no arbitrary user code execution or live deployment until isolated and security-tested |
+| OQ-17 Portfolio Management | `server/modules/portfolio.mjs`, portfolio snapshot and paper-portfolio MongoDB adapters and tests | Authoritative instrument/position inventory, decimal-safe valuation, cash and exposure aggregation, allocation constraints, realized/unrealized P&L and attribution | Broker inventory and market valuation feeds must be reconciled; stale or incomplete inputs must be visibly degraded, not guessed |
+| OQ-19 Quant Ledger | `server/modules/ledger.mjs`, `mongodb-ledger.mjs`, settlement posting and reconciliation workers/tests | Append-only balanced double-entry journals, idempotent posting, immutable source references, period controls, statement matching and exception workflows | Payment/venue statements and production persistence readiness remain external gates; no fabricated balance or silent adjustment |
+| OQ-20 Treasury & Settlement | `server/modules/treasury.mjs`, settlement posting/reconciliation worker and tests | Segregated cash accounts, pending/available/settled balances, settlement calendars, approved funding instructions, dual control and restart-safe reconciliation | Bank/payment rails and approved funding credentials are not configured; no money movement is enabled by this activation |
+
+### Parallel execution lanes and dependencies
+
+1. **Governance lane — OQ-03 + OQ-04:** identity and workspace context first; then approval/audit persistence, provider references, policy versioning and compliance case workflows. OQ-04 gates jurisdiction-sensitive account and marketplace operations.
+2. **Research lane — OQ-06 + OQ-09 + OQ-10:** consume OQ-05 point-in-time market data and source provenance; connect event intelligence to the research council; persist frozen hypotheses and strategy versions; require independent risk and human approval before promotion.
+3. **Portfolio/finance lane — OQ-17 + OQ-19 + OQ-20:** reconcile authoritative fills and inventory before portfolio valuation; post balanced ledger entries from idempotent domain events; derive treasury cash from reconciled ledger/provider statements, never from UI inputs.
+4. **Ecosystem lane — OQ-21 through OQ-24:** retain parallel delivery; enforce compliance, strategy version/licence, API scope, billing entitlement, tenant isolation and institutional mandate boundaries across the marketplace, developer platform, billing and enterprise workspace surfaces.
+
+### Shared implementation and acceptance gates
+
+- MongoDB is the native persistence direction. Use tenant/workspace-scoped MongoDB repositories and indexes for new production stores; retain any existing PostgreSQL adapter only where the current migration/transition contract requires it, and document the cutover rather than silently changing authority.
+- Every authenticated read and write must derive actor, tenant, workspace and desk scope from server-verified identity. Never trust client-supplied tenant/workspace/role identifiers.
+- Financial values use integer minor units or explicit decimal arithmetic. Ledger posting is balanced, append-only and idempotent. Funding, provider writes, licensing and billing state changes require scoped approval and audit.
+- External provider seams remain unavailable until credentials, licensing, jurisdictional approval, adapter contract tests, failure handling and production health checks are verified.
+- Keep demo/sandbox fixtures isolated from production. Never use demo balances, simulated fills or synthetic KYC outcomes as real account evidence.
+- Every module remains **In progress** until all six acceptance evidence kinds exist: deployed implementation, unit tests, integration tests, security review, acceptance sign-off and healthy runtime. A deterministic engine self-check alone is insufficient.
+- No live-money trading, bank transfer, payment capture, external licensing transaction or compliance clearance is activated by changing a workstream status. Fail closed when identity, risk, provider, persistence or reconciliation evidence is missing.
+
+### Current activation result
+
+- All 24 canonical OQ workstreams are active in the server catalog.
+- The twelve modules above are now shown as **In progress / Active** in the frontend registry instead of the misleading **Not started / Not opened**.
+- The module registry regression test now expects all 24 workstreams to remain In progress and still asserts that none is Verified built.
+- This change does not claim that any of the eight modules is fully operational or production-ready. Their remaining integration and acceptance work continues in parallel.

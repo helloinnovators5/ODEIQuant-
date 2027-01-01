@@ -48,14 +48,14 @@ export const modules: QuantModule[] = [
     name: "Quant Administration",
     division: "Platform foundation",
     responsibility: "Users, accounts, providers, policies and platform operations",
-    status: "Not started",
+    status: "In progress",
   },
   {
     id: "OQ-04",
     name: "Compliance & Governance",
     division: "Platform foundation",
     responsibility: "KYC/KYB references, AML controls, jurisdiction rules and audit",
-    status: "Not started",
+    status: "In progress",
   },
   {
     id: "OQ-05",
@@ -69,7 +69,7 @@ export const modules: QuantModule[] = [
     name: "Market Intelligence",
     division: "Market intelligence",
     responsibility: "News, economic events, sentiment and event classification",
-    status: "Not started",
+    status: "In progress",
   },
   {
     id: "OQ-07",
@@ -90,14 +90,14 @@ export const modules: QuantModule[] = [
     name: "AI Quant Engine",
     division: "Research and strategy",
     responsibility: "AI-assisted analysis, research, reporting and monitoring",
-    status: "Not started",
+    status: "In progress",
   },
   {
     id: "OQ-10",
     name: "Strategy Studio",
     division: "Research and strategy",
     responsibility: "Visual, code-based and AI-assisted strategy creation",
-    status: "Not started",
+    status: "In progress",
   },
   {
     id: "OQ-11",
@@ -146,7 +146,7 @@ export const modules: QuantModule[] = [
     name: "Portfolio Management",
     division: "Risk and finance",
     responsibility: "Allocation, valuation, exposure and attribution",
-    status: "Not started",
+    status: "In progress",
   },
   {
     id: "OQ-18",
@@ -160,21 +160,21 @@ export const modules: QuantModule[] = [
     name: "Quant Ledger",
     division: "Risk and finance",
     responsibility: "Double-entry trading accounting and reconciliation",
-    status: "Not started",
+    status: "In progress",
   },
   {
     id: "OQ-20",
     name: "Treasury & Settlement",
     division: "Risk and finance",
     responsibility: "Cash tracking, settlement and approved funding workflows",
-    status: "Not started",
+    status: "In progress",
   },
   {
     id: "OQ-21",
     name: "Strategy Marketplace",
     division: "Ecosystem and enterprise",
     responsibility: "Approved strategy discovery and licensing",
-    status: "Not started",
+    status: "In progress",
   },
   {
     id: "OQ-22",
@@ -182,14 +182,14 @@ export const modules: QuantModule[] = [
     division: "Ecosystem and enterprise",
     responsibility:
       "Versioned REST APIs, WebSocket feeds, SDKs, webhooks, sandbox, documentation, integration tests and usage metering",
-    status: "Not started",
+    status: "In progress",
   },
   {
     id: "OQ-23",
     name: "Subscription & Billing",
     division: "Ecosystem and enterprise",
     responsibility: "Plans, invoices, subscription lifecycle, usage metering and commercial services",
-    status: "Not started",
+    status: "In progress",
   },
   {
     id: "OQ-24",
@@ -197,6 +197,6 @@ export const modules: QuantModule[] = [
     division: "Ecosystem and enterprise",
     responsibility:
       "Enterprise workspaces, multiple desks, organisation permissions, mandates, institutional reporting, APIs and approved white-label integrations",
-    status: "Not started",
+    status: "In progress",
   },
 ];

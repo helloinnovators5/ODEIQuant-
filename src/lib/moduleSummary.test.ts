@@ -35,8 +35,8 @@ describe("MAD module summary", () => {
 
   it("counts every delivery status in the full registry", () => {
     expect(getModuleStatusCounts(modules)).toEqual({
-      "Not started": 12,
-      "In progress": 12,
+      "Not started": 0,
+      "In progress": 24,
       Blocked: 0,
       "In review": 0,
       "Verified built": 0,
