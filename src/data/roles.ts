@@ -19,7 +19,14 @@ export type Permission =
   | "billing:manage";
 
 export type DestinationId =
-  "dashboard" | "modules" | "notices" | "approvals" | "configuration" | "demo" | "integrations" | "knowledge-base";
+  | "dashboard"
+  | "modules"
+  | "notices"
+  | "approvals"
+  | "configuration"
+  | "demo"
+  | "integrations"
+  | "knowledge-base";
 
 export type KpiKey =
   "modules" | "built" | "checks" | "seams" | "exports" | "approvals" | "permissions" | "remaining";
