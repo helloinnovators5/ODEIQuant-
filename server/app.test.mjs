@@ -2618,4 +2618,52 @@ describe("provider webhook HTTP ingress", () => {
     expect((await response.json()).error.code).toBe("WORKSPACE_ADMIN_REQUIRED");
     expect(workspaceInvitations.list).not.toHaveBeenCalled();
   });
+  it("starts invitation OIDC from a POST body without placing the bearer token in the URL", async () => {
+    const state = Buffer.alloc(32, 21).toString("base64url");
+    const nonce = Buffer.alloc(32, 22).toString("base64url");
+    const challenge = Buffer.alloc(32, 23).toString("base64url");
+    const invitationToken = Buffer.alloc(32, 24).toString("base64url");
+    const params = new URLSearchParams({
+      response_type: "code",
+      client_id: "odei-admin",
+      redirect_uri: "https://admin.odeiquant.example/v1/auth/oidc/callback",
+      scope: "openid",
+      state,
+      nonce,
+      code_challenge: challenge,
+      code_challenge_method: "S256",
+    });
+    const beginLogin = vi.fn(async () => ({
+      state,
+      authorizationUrl: `https://identity.example.test/authorize?${params}`,
+      expiresAt: new Date(Date.now() + 300_000).toISOString(),
+    }));
+    await start({
+      allowedOrigins: ["https://admin.odeiquant.example"],
+      oidcLogin: {
+        authorizationOrigins: ["https://identity.example.test"],
+        redirectUri: "https://admin.odeiquant.example/v1/auth/oidc/callback",
+        beginLogin,
+      },
+    });
+    const response = await fetch(`${baseUrl}/v1/auth/oidc/start`, {
+      method: "POST",
+      headers: {
+        Origin: "https://admin.odeiquant.example",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ invitationToken }),
+    });
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toContain("application/json");
+    expect(await response.json()).toEqual({
+      authorizationUrl: `https://identity.example.test/authorize?${params}`,
+    });
+    expect(beginLogin).toHaveBeenCalledWith({ invitationToken });
+    expect(
+      response.headers.getSetCookie().some((value) => value.startsWith(`__Host-odei_oidc_state=${state};`)),
+    ).toBe(true);
+    expect(response.url).not.toContain(invitationToken);
+  });
+
 });
