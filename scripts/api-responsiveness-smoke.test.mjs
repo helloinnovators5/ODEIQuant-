@@ -1,0 +1,125 @@
+import { spawn } from "node:child_process";
+import { createServer } from "node:http";
+import { fileURLToPath } from "node:url";
+import { afterEach, describe, expect, it } from "vitest";
+
+const scriptPath = fileURLToPath(new URL("./api-responsiveness-smoke.mjs", import.meta.url));
+const servers = new Set();
+
+async function withServer(handler, run) {
+  const server = createServer(handler);
+  servers.add(server);
+  await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  const address = server.address();
+  try {
+    return await run(`http://127.0.0.1:${address.port}`);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    servers.delete(server);
+  }
+}
+
+function executeSmoke(url, overrides = {}) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [scriptPath], {
+      env: {
+        ...process.env,
+        API_RESPONSIVENESS_URL: url,
+        API_RESPONSIVENESS_REQUESTS: "3",
+        API_RESPONSIVENESS_CONCURRENCY: "2",
+        API_RESPONSIVENESS_TIMEOUT_MS: "1000",
+        ...overrides,
+      },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.setEncoding("utf8").on("data", (chunk) => {
+      stdout += chunk;
+    });
+    child.stderr.setEncoding("utf8").on("data", (chunk) => {
+      stderr += chunk;
+    });
+    child.once("error", reject);
+    child.once("close", (code) => resolve({ code, stdout, stderr }));
+  });
+}
+
+afterEach(async () => {
+  await Promise.all([...servers].map((server) => new Promise((resolve) => server.close(resolve))));
+  servers.clear();
+});
+
+describe("API responsiveness smoke harness", () => {
+  it("accepts integer settings and emits parseable JSON metrics with a newline", async () => {
+    await withServer(
+      (request, response) => {
+        response.writeHead(200, { "content-type": "application/json" });
+        response.end(JSON.stringify({ route: request.url }));
+      },
+      async (url) => {
+        const result = await executeSmoke(url);
+        expect(result.code).toBe(0);
+        expect(result.stdout.endsWith("\n")).toBe(true);
+        const report = JSON.parse(result.stdout);
+        expect(report.passed).toBe(true);
+        expect(report.readOnly).toBe(true);
+        expect(report.results).toHaveLength(2);
+        expect(report.results.map((entry) => entry.route)).toEqual(["/v1/health", "/v1/ready"]);
+        for (const entry of report.results) {
+          expect(entry.requests).toBe(3);
+          expect(entry.successfulResponses).toBe(3);
+          expect(entry.failedRequests).toBe(0);
+          expect(entry.latencyMs.p50).toBeTypeOf("number");
+          expect(entry.latencyMs.p95).toBeTypeOf("number");
+          expect(entry.latencyMs.p99).toBeTypeOf("number");
+        }
+      },
+    );
+  });
+
+  it("rejects malformed integer settings before sending requests", async () => {
+    await withServer(
+      (_request, response) => response.end("unexpected"),
+      async (url) => {
+        const result = await executeSmoke(url, { API_RESPONSIVENESS_REQUESTS: "3x" });
+        expect(result.code).toBe(1);
+        expect(result.stderr).toContain("API_RESPONSIVENESS_REQUESTS must be a positive integer");
+      },
+    );
+  });
+
+  it("fails when the health endpoint returns a non-success status", async () => {
+    await withServer(
+      (request, response) => {
+        response.writeHead(request.url === "/v1/health" ? 503 : 200);
+        response.end();
+      },
+      async (url) => {
+        const result = await executeSmoke(url);
+        expect(result.code).toBe(1);
+        expect(JSON.parse(result.stdout).passed).toBe(false);
+        expect(JSON.parse(result.stdout).results[0].failedRequests).toBe(3);
+      },
+    );
+  });
+
+  it("keeps readiness optional unless the readiness gate is requested", async () => {
+    await withServer(
+      (request, response) => {
+        response.writeHead(request.url === "/v1/ready" ? 503 : 200);
+        response.end();
+      },
+      async (url) => {
+        const permissive = await executeSmoke(url);
+        expect(permissive.code).toBe(0);
+        const strict = await executeSmoke(url, { API_RESPONSIVENESS_REQUIRE_READY: "1" });
+        expect(strict.code).toBe(1);
+        expect(JSON.parse(strict.stdout).passed).toBe(false);
+      },
+    );
+  });
+});
