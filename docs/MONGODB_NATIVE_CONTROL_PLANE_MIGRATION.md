@@ -1,3 +1,9 @@
+# Current-main migration checkpoint — 1 January 2027, main 9209dfa
+
+PR #804's MongoDB-native MAC persistence foundation and PR #807's signed paper qualification are merged. The latest main commit is `9209dfa456653154ef69aba3bfb44a16529098b1`; Vite CI, Browser E2E, CodeQL and PostgreSQL migration tests passed. Vercel production deployment `dpl_7fdcADZ9LW2PTYhc9rurpJfoBXax` is READY and has the canonical alias.
+
+This does not complete the MongoDB control-plane cutover. MAC environment metadata/provider/job/deployment stores exist, but authenticated MAC APIs and worker composition, Vault/KMS secret resolution, production Vercel sync, retries/compensation and reconciliation remain outstanding. Transitional PostgreSQL repositories remain for MAC change requests, approvals and sync execution. Production OIDC/MFA/KMS/trusted origins and invitation email are not configured/verified. No OQ module is promoted to Verified Built by this deployment.
+
 # MongoDB-Native Control-Plane Migration — current implementation addendum (1 January 2027)
 
 This addendum supersedes older progress statements below where they conflict; the migration decision and acceptance requirements remain in force.
