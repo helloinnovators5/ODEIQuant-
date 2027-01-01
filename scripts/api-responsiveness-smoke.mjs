@@ -55,7 +55,7 @@ const maxP95Ms =
     : positiveInteger(process.env.API_RESPONSIVENESS_MAX_P95_MS, 0, 60_000, "API_RESPONSIVENESS_MAX_P95_MS");
 const requireReady = process.env.API_RESPONSIVENESS_REQUIRE_READY === "1";
 const defaultRoutes = ["/v1/health", "/v1/ready", "/v1/module-reports"];
-const allowedRoute = /^\\/v1\\/(?:health|ready|module-reports(?:\\/OQ-(?:0[1-9]|1[0-9]|2[0-4]))?)$/;
+const allowedRoute = /^\/v1\/(?:health|ready|module-reports(?:\/OQ-(?:0[1-9]|1[0-9]|2[0-4]))?)$/;
 const configuredRoutes = process.env.API_RESPONSIVENESS_ROUTES;
 const additionalRoutes = configuredRoutes
   ? configuredRoutes.split(",").map((route) => route.trim())
