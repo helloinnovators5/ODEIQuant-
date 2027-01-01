@@ -124,6 +124,43 @@ export const getAdminWorkspaces = (cursor?: string) => {
   return apiRequest<WorkspaceDiscoverySnapshot>(`/v1/auth/workspaces${query}`);
 };
 
+export interface WorkspaceInvitation {
+  invitationId: string;
+  email: string;
+  role: "workspace_admin" | "workspace_member" | "workspace_viewer";
+  status: "pending" | "accepted" | "revoked" | "expired";
+  createdAt?: string;
+  expiresAt: string;
+  deliveryState: "not_configured" | "queued" | "sent" | "failed";
+}
+
+export interface CreatedWorkspaceInvitation extends Omit<WorkspaceInvitation, "status" | "createdAt"> {
+  invitationToken: string;
+}
+
+export const getWorkspaceInvitations = () =>
+  apiRequest<{ items: WorkspaceInvitation[] }>("/v1/auth/workspace-invitations");
+
+export const createWorkspaceInvitation = (input: {
+  email: string;
+  role: WorkspaceInvitation["role"];
+  expiresInSeconds?: number;
+}) =>
+  apiRequest<CreatedWorkspaceInvitation>("/v1/auth/workspace-invitations", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+
+export const revokeWorkspaceInvitation = (invitationId: string) => {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(invitationId)) {
+    throw new Error("The workspace invitation identifier is invalid.");
+  }
+  return apiRequest<{ revoked: boolean }>(`/v1/auth/workspace-invitations/${invitationId}`, {
+    method: "DELETE",
+  });
+};
+
 export interface ChangeRequestSummary {
   id: string;
   requesterId: string;
