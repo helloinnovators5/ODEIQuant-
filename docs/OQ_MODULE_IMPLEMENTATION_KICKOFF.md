@@ -1,7 +1,7 @@
 # ODEI Quant — OQ-01–OQ-24 implementation kickoff
 
 **Status:** All 24 implementation workstreams opened; module delivery remains unverified.  
-**Architecture:** Existing Vite + React + TypeScript client and Node.js server; PostgreSQL remains the authoritative control-plane store.  
+**Architecture:** Existing Vite + React + TypeScript client and Node.js server; MongoDB is the native datastore platform-wide. Existing PostgreSQL migrations/adapters are transitional implementation pending MongoDB control-plane parity and verified cutover.  
 **Baseline:** This kickoff does not declare any module Verified built.
 
 ## Workstream semantics
