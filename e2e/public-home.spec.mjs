@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
 
-test("public homepage is served at the root and links into the authenticated application", async ({ page }) => {
+test("public homepage is served at the root and links into the authenticated application", async ({
+  page,
+}) => {
   await page.goto("/");
 
   await expect(page.getByRole("heading", { name: /Quantitative intelligence/ })).toBeVisible();
