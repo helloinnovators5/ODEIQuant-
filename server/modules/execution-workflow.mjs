@@ -211,7 +211,8 @@ export async function executePaperWorkflow({
       emergencyStopLatched: accountSnapshot.emergencyStopLatched,
     };
   }
-  const authoritativeNotional = effectiveRiskPolicy.currentExposure + notionalMinor;
+  const authoritativeNotional =
+    effectiveRiskPolicy.currentExposure + (side === "sell" ? -notionalMinor : notionalMinor);
   if (!Number.isSafeInteger(authoritativeNotional)) {
     throw new RangeError("Authoritative projected exposure exceeds the finite numeric range.");
   }
