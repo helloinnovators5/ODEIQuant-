@@ -788,7 +788,8 @@ function App() {
   );
   const openModule = openModuleId ? (activeModules.find((item) => item.id === openModuleId) ?? null) : null;
 
-  const pageLabel = page === "modules" && openModule ? `Module Registry / ${openModule.id}` : PAGE_LABELS[page];
+  const pageLabel =
+    page === "modules" && openModule ? `Module Registry / ${openModule.id}` : PAGE_LABELS[page];
 
   // The sidebar is the menu this role holds. Filtering here is a convenience, not a control: the
   // API enforces the same grants, so a destination a role cannot use is never offered at all.
