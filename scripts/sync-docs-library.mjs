@@ -178,7 +178,9 @@ for (const file of sources) {
       .replace(/\.(md|ya?ml)$/i, "")
       .replace(/[_-]+/g, " ");
   const page =
-    '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' +
+    '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="canonical" href="https://odeiquant.vercel.app/docs/' +
+    htmlRel.split(sep).map(encodeURIComponent).join("/") +
+    '"><title>' +
     esc(title) +
     ' · ODEI Quant</title><style>body{margin:0;background:#f4f7fb;color:#1b2638;font:16px/1.7 system-ui,sans-serif}.bar{position:sticky;top:0;background:#101b31;color:#fff;padding:12px 5%;display:flex;justify-content:space-between}.bar a{color:#c9dcff}.bar button{border:1px solid #536987;border-radius:9px;padding:8px 12px;background:#1c3152;color:#fff}.page{max-width:940px;margin:34px auto;padding:42px 54px;background:#fff;border:1px solid #e0e6ef;border-radius:16px}h1,h2,h3{line-height:1.25;color:#152746}h1{border-bottom:2px solid #dce5f1;padding-bottom:15px}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f1f4f8;border:1px solid #dce3ed;border-radius:8px;padding:16px;font:13px/1.55 ui-monospace,monospace}code{background:#edf1f7;padding:2px 4px}blockquote{border-left:4px solid #7192d5;padding:8px 18px;background:#f5f8fc}table{border-collapse:collapse;width:100%;display:block;overflow-x:auto}th,td{border:1px solid #d5deea;padding:7px 10px;text-align:left;vertical-align:top}th{background:#edf2f8}tr:nth-child(even){background:#f8fafc}.meta,.end{color:#687991;font-size:12px}@media(max-width:650px){.page{margin:12px;padding:24px 18px}.bar{padding:10px 14px}}@media print{body{background:#fff}.bar{display:none}.page{max-width:none;margin:0;padding:0;border:0;border-radius:0}@page{margin:18mm}}</style></head><body><header class="bar"><a href="' +
     back +
