@@ -140,7 +140,7 @@ export function createMongoKnowledgeBaseStore({
     try {
       await session.withTransaction(async () => {
         const current = await documents.findOne(
-          { ...normalized && { tenantId: normalized.tenantId, workspaceId: normalized.workspaceId, sourceId: normalized.sourceId } },
+          { tenantId: normalized.tenantId, workspaceId: normalized.workspaceId, sourceId: normalized.sourceId },
           { session },
         );
         if (current?.contentHash === normalized.contentHash && current?.sourceVersion === normalized.sourceVersion) {
