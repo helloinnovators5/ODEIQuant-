@@ -75,11 +75,14 @@ export function PublicHome() {
           id="public-navigation"
           className={menuOpen ? "public-nav-links is-open" : "public-nav-links"}
           aria-label="Public navigation"
+          onClick={(event) => {
+            if (event.target instanceof Element && event.target.closest("a")) setMenuOpen(false);
+          }}
         >
-          <a href="#ecosystem" onClick={() => setMenuOpen(false)}>Ecosystem</a>
-          <a href="#capabilities" onClick={() => setMenuOpen(false)}>Capabilities</a>
-          <a href="#research" onClick={() => setMenuOpen(false)}>Research</a>
-          <a href="#community" onClick={() => setMenuOpen(false)}>Community</a>
+          <a href="#ecosystem">Ecosystem</a>
+          <a href="#capabilities">Capabilities</a>
+          <a href="#research">Research</a>
+          <a href="#community">Community</a>
         </nav>
         <button
           className="public-menu-toggle"
