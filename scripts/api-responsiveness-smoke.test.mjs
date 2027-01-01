@@ -96,7 +96,7 @@ describe("API responsiveness smoke harness", () => {
 
   it("keeps readiness optional unless the readiness gate is requested", async () => {
     await withServer((request, response) => {
-        expect(JSON.parse(result.stdout).results[0].failedRequests).toBe(3);
+      response.writeHead(request.url === "/v1/ready" ? 503 : 200);
       response.end();
     }, async (url) => {
       const permissive = await executeSmoke(url);
