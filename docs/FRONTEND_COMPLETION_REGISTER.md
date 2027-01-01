@@ -1,3 +1,11 @@
+# Frontend and backend responsiveness checkpoint — 1 January 2027, main 9209dfa
+
+- Exact-main Browser E2E passed on commit `9209dfa456653154ef69aba3bfb44a16529098b1`.
+- `e2e/responsive-layout.spec.mjs` covers OQ-01 through OQ-24 at 12 widths (320, 360, 390, 414, 600, 680, 768, 900, 1024, 1280, 1440 and 1920 CSS px), checks document/body horizontal overflow, validates mobile navigation visibility and keyboard reachability at 320px, desktop navigation at 1440px, 200%-zoom-equivalent widths 640/960px and mobile sidebar focus trapping/focus restoration.
+- `src/styles.css` includes responsive shell/sidebar/navigation/table/form layout rules; `src/components/PublicHome.css` supplies the public homepage responsive layout. The current E2E responsive matrix is strongest on the authenticated module routes and navigation.
+- **Not yet fully accepted:** public-homepage responsive assertions at every breakpoint, all authenticated screens beyond the module route matrix, actual browser zoom rather than CSS-width approximation, multiple browser engines/real devices, automated WCAG/axe coverage, full keyboard/screen-reader acceptance, API latency under load, backend throughput, websocket/stream responsiveness, and production-authenticated cross-layer journeys.
+- Current production Vercel deployment `dpl_7fdcADZ9LW2PTYhc9rurpJfoBXax` is READY on main and has canonical alias `odeiquant.vercel.app`; route-level production probes and authenticated journey are not verified here.
+
 # Current frontend and backend acceptance checkpoint — 31 December 2026
 
 This checkpoint supersedes the older dated summaries below; they remain as historical evidence.
