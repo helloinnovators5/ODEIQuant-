@@ -120,7 +120,7 @@ for (const viewport of viewports) {
 
 test("mobile navigation remains visible and keyboard reachable at 320px", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 });
-  await page.goto("/");
+  await page.goto("/#/dashboard");
 
   const primaryNavigation = page.getByRole("navigation", { name: "Primary" });
   await expect(primaryNavigation).toBeVisible();
@@ -136,7 +136,7 @@ test("mobile navigation remains visible and keyboard reachable at 320px", async 
 
 test("desktop navigation does not collapse the content into a narrow mobile layout", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/");
+  await page.goto("/#/dashboard");
 
   const dimensions = await page.evaluate(() => ({
     viewport: window.innerWidth,
@@ -154,7 +154,7 @@ test("200% zoom-equivalent CSS viewports keep all module routes inside the viewp
     { width: 960, height: 900 },
   ]) {
     await page.setViewportSize(viewport);
-    await page.goto("/");
+    await page.goto("/#/dashboard");
 
     for (let number = 1; number <= 24; number += 1) {
       const moduleId = `OQ-${String(number).padStart(2, "0")}`;
@@ -182,7 +182,7 @@ test("200% zoom-equivalent CSS viewports keep all module routes inside the viewp
 
 test("mobile sidebar traps keyboard focus and restores it when dismissed", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 });
-  await page.goto("/");
+  await page.goto("/#/dashboard");
 
   const expand = page.getByRole("button", { name: "Expand sidebar" });
   await expand.click();

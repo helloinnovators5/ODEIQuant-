@@ -18,7 +18,11 @@
       "!package-lock.json",
       "!**/*.md",
       "!**/*.yml",
-      "!**/*.yaml"
+      "!**/*.yaml",
+      "!.output",
+      "!.vercel",
+      "!test-results",
+      "!playwright-report"
     ]
   },
   "formatter": {
