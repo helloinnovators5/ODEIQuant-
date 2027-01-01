@@ -1,3 +1,15 @@
+# Current-main audit recheck — 1 January 2027, after PR #792
+
+This newest checkpoint supersedes earlier statements below where they conflict; historical findings remain for traceability.
+
+- PR #792 merged as `85e6847bc4610d40ddb5a1dd732e7b98f3868f6b`. Exact-head Vite CI, Browser E2E, MongoDB replica-set integration, PostgreSQL migration and CodeQL passed. OQ-06 now has a MongoDB-native, tenant/workspace-scoped, idempotent market-intelligence persistence slice with concurrent duplicate protection and classification-integrity verification.
+- OQ-06 is not complete: no licensed external provider feed, scheduled ingestion, freshness/failover, economic calendar, alerts or production provider entitlements are claimed.
+- PR #793 is open for MongoDB-native OIDC environment composition and authenticated workspace invitation list/create/revoke routes. Its initial CI run found and fixed a runtime syntax issue and formatting issues; latest exact-head checks are running. Do not treat the first failed attempt as final, and do not merge until the latest head passes all required checks.
+- Workspace Members dashboard UI, trusted email delivery, invitation resend/suspend/reactivate/role changes, full data migration reconciliation and deployed OIDC/MFA verification remain outstanding.
+- Current main commit passed all five post-merge workflows. This does not verify production runtime configuration or authenticated operations.
+- PR #768 is closed as superseded by the newer responsive suite already on main. PR #761 is stale and non-mergeable; selectively port missing code rather than merging its outdated branch.
+- All 24 OQ modules remain subject to the six evidence gates. No module is promoted to Verified Built from a persistence/API increment or passing unit tests alone. Autonomous profitable trading and live-money readiness are not established.
+
 # Current-main documentation and delivery recheck — 1 January 2027
 
 This addendum supersedes older deployment and workstream statements below where they conflict; historical observations remain for audit traceability.

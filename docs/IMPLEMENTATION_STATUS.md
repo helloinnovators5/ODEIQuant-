@@ -1,3 +1,15 @@
+# Current-main delivery checkpoint — 1 January 2027, after PR #792
+
+This newest checkpoint supersedes earlier open-PR and OQ-06 statements below where they conflict; historical checkpoints remain for traceability.
+
+- **Mainline:** PR #792 merged as `85e6847bc4610d40ddb5a1dd732e7b98f3868f6b`. Exact-head Vite CI, Browser E2E, MongoDB replica-set integration, PostgreSQL control-plane migration tests and CodeQL all passed before merge. This increment adds MongoDB-native OQ-06 market-intelligence persistence, tenant/workspace-scoped idempotency, concurrent duplicate protection, classification-integrity checks and MongoDB runtime composition.
+- **OQ-06 boundary:** this is a persistence layer, not a licensed provider feed or completed market-intelligence product. Provider licensing, ingestion scheduling, source freshness/quality, economic-calendar integration, alert delivery, model provenance and production provider verification remain outstanding.
+- **PR #793 open:** MongoDB OIDC environment composition and authenticated workspace invitation list/create/revoke endpoints are under test. It adds server-only KMS/client-secret providers and invitation-bound OIDC start via POST body. It is not merged or production-accepted yet. Dashboard Members UI, trusted email delivery, resend/suspend/reactivate/role-change workflows and deployed identity-provider acceptance remain outstanding.
+- **Latest production baseline:** main commit `85e6847bc4610d40ddb5a1dd732e7b98f3868f6b` passed all five post-merge workflows. A green build/test pipeline does not establish that production environment variables, OIDC, MongoDB service health or authenticated user journeys are configured and working.
+- **Old PRs:** PR #768 was closed because the expanded responsive acceptance suite is already present on main. PR #761 remains an old, non-mergeable branch 64 commits behind main; do not merge wholesale. Port only reviewed missing slices to branches based on current main.
+- **Module acceptance:** no OQ module is marked Verified Built by these increments. Maintain six independent evidence categories: deployed implementation, unit tests, integration tests, security review, acceptance sign-off and healthy runtime.
+- **Trading:** profitable autonomous trading is not established. Live-money transmission remains disabled pending legal/provider/account identity, risk, broker certification, persistence, recovery, reconciliation, monitoring and independent forward-performance acceptance.
+
 # Current-main engineering checkpoint — 1 January 2027, after PR #788
 
 This addendum supersedes earlier statements below where they conflict. Historical checkpoints are retained for audit traceability.
