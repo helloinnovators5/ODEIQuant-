@@ -1,3 +1,32 @@
+# Autonomous Knowledge System engineering checkpoint — 1 January 2027
+
+This section supersedes earlier knowledge-base capability statements where they conflict. The source branch is main at the latest knowledge-system implementation commit chain ending in `a2f0f99f5f54ce4a21ad5f26706f1873c56b0e76`.
+
+## Delivered source changes
+
+- Added `server/adapters/mongodb-knowledge-base.mjs`: MongoDB-native private knowledge repository with mandatory tenant/workspace scope, current document records, immutable version snapshots, full-text search, optional Atlas Vector Search, ingestion-run records, graph nodes/edges and maintenance findings.
+- Added compound tenant/workspace indexes, source identity uniqueness, document-version uniqueness, full-text indexes and graph integrity checks.
+- Added transactional document-version audit append through the existing MongoDB append-only audit writer. Graph node/edge mutations and maintenance findings emit governed audit events.
+- Composed the repository into `server/adapters/mongodb-runtime.mjs`; runtime initialization now provisions the knowledge collection indexes.
+- Added adapter tests for required runtime dependencies, scoped indexes, missing-scope rejection, database-bound tenant/workspace filtering, invalid vectors and graph endpoint isolation.
+- Added `docs/AUTONOMOUS_KNOWLEDGE_SYSTEM.md` defining security boundaries, collections, ingestion, retrieval, citations, graph, maintenance, governance and rollout acceptance.
+- Added the new document to the HTML documentation manifest. The documentation catalogue now contains 88 source documents.
+
+## Remaining work — not represented as operational
+
+- Authenticated private-knowledge HTTP routes and permission checks bound to the active server-resolved tenant/workspace context.
+- Repository/code/module/report ingestion connectors, allowlists, secret redaction, incremental cursors, idempotent retry/dead-letter processing and scheduled workers.
+- Embedding generation, model/version provenance and an actually provisioned/health-checked Atlas Vector Search index.
+- Hybrid full-text/vector/metadata rank fusion and retrieval evaluation.
+- Grounded AI answer orchestration, claim-level citations, source-version display, calibrated evidence confidence, abstention and prompt-injection isolation.
+- Graph traversal/query APIs, lineage resolution and cross-source entity reconciliation.
+- Scheduled stale-source, missing-evidence, contradiction and knowledge-gap detection with review workflows.
+- Browser/API end-to-end coverage, production least-privilege MongoDB credentials, backup/restore and live authenticated tenant-isolation verification.
+
+## Validation boundary
+
+The prior mainline Vite CI and Browser E2E runs on commit `8a9e89f9352e0201bdb38f34da9772bb474e2377` exposed one formatting failure in `src/App.tsx` and an asynchronous Knowledge Base test that asserted a document before the public index reported Ready. Both have been corrected in subsequent commits. Exact-head Vite CI, Browser E2E and CodeQL were queued for the new knowledge adapter/test changes at this checkpoint; no pass is claimed until those exact-head workflows finish. MongoDB runtime initialization still depends on the configured production MongoDB URI, database and appropriate credentials. No production deployment or private-data end-to-end test is claimed from these source commits.
+
 # Current-main verification checkpoint — 31 December 2026
 
 This section supersedes earlier deployment, API-routing, documentation-count and responsive-coverage statements below where they conflict. Historical entries are retained for audit traceability.
