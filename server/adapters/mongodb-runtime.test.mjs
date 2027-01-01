@@ -48,6 +48,7 @@ function makeClient({
     ["account_reservations", makeCollection()],
     ["worker_leases", makeCollection()],
     ["market_data_observations", makeCollection()],
+    ["market_intelligence_items", makeCollection()],
     ["paper_portfolios", makeCollection()],
     ["paper_portfolio_fills", makeCollection()],
     ["knowledge_documents", makeCollection()],
@@ -135,6 +136,7 @@ describe("MongoDB runtime lifecycle", () => {
     expect(fake.collections.get("account_reservations").createIndex).toHaveBeenCalledTimes(3);
     expect(fake.collections.get("worker_leases").createIndex).toHaveBeenCalledTimes(2);
     expect(fake.collections.get("market_data_observations").createIndex).toHaveBeenCalledOnce();
+    expect(fake.collections.get("market_intelligence_items").createIndex).toHaveBeenCalledTimes(3);
     expect(fake.collections.get("paper_portfolios").createIndex).toHaveBeenCalledOnce();
     expect(fake.collections.get("paper_portfolio_fills").createIndex).toHaveBeenCalledTimes(2);
     expect(runtime.executionIdempotency).toBeDefined();
@@ -150,6 +152,7 @@ describe("MongoDB runtime lifecycle", () => {
     expect(runtime.accountReservations).toBeDefined();
     expect(runtime.workerLeases).toBeDefined();
     expect(runtime.marketData).toBeDefined();
+    expect(runtime.marketIntelligence).toBeDefined();
     expect(runtime.paperPortfolios).toBeDefined();
     await runtime.ping();
     await runtime.close();
