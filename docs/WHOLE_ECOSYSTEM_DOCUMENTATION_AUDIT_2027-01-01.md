@@ -1,3 +1,18 @@
+# Current-main whole-ecosystem recheck — 1 January 2027, after PRs #792–#794
+
+- PR #792 is merged: MongoDB-native OQ-06 persistence and runtime composition are in main. No licensed/live provider feed or scheduled ingestion is claimed.
+- PR #793 is merged: MongoDB OIDC environment composition and authenticated workspace invitation list/create/revoke APIs are in main. External identity-provider configuration and successful production login/invitation acceptance remain unverified.
+- PR #794 is merged and refreshes OQ-06/workspace onboarding evidence.
+- PR #795 is open: workspace member UI and invitation acceptance page. Exact-head Vite CI and Browser E2E passed; CodeQL was still running at this checkpoint. Email delivery is explicitly not configured.
+- The MAC Vercel worker exists, but its request/approval/execution persistence remains PostgreSQL-backed. MongoDB-native control-plane migration is not complete. Do not treat the worker foundation as connected to Vercel/Vault or production-ready.
+- MongoDB buy-side account reservations exist; sell/close/reduce and authoritative position inventory remain open. Ledger/settlement foundations are present but full provider reconciliation is not.
+- All 24 OQ workstreams are active, not all built. Preserve evidence-based acceptance and no unsupported profitability claims.
+- The latest main commit's checks and Vercel READY state do not establish production OIDC, MongoDB operational acceptance or authenticated end-to-end health.
+
+## Parallel delivery continuation
+
+Continue workspace onboarding, MongoDB control-plane migration, MAC/Vercel sync, OQ-05/06/09 provider/research, OQ-15/18 order/risk, OQ-19/20 ledger/settlement, Notice Board, Developer Platform, Telegram, WooCommerce, WordPress, PQC, repository governance and production frontend verification in parallel. No module is promoted to Verified Built without deployed, unit, integration, security, acceptance and runtime evidence.
+
 # Current-main audit recheck — 1 January 2027, after PR #792
 
 This newest checkpoint supersedes earlier statements below where they conflict; historical findings remain for traceability.
