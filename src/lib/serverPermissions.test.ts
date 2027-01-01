@@ -14,6 +14,7 @@ describe("server-authoritative frontend permissions", () => {
     const viewer = USER_ROLES.find((role) => role.id === "workspace_viewer");
     if (!viewer) throw new Error("Workspace viewer role is missing.");
     expect(hasPageAccess("modules", viewer, true, [], viewer)).toBe(true);
+    expect(hasPageAccess("knowledge-base", viewer, true, [], viewer)).toBe(true);
     expect(hasPageAccess("dashboard", viewer, true, [], viewer)).toBe(true);
     expect(hasPageAccess("notices", viewer, true, [], viewer)).toBe(false);
     expect(hasPageAccess("notices", viewer, true, ["admin:read"], viewer)).toBe(true);
@@ -30,6 +31,7 @@ describe("server-authoritative frontend permissions", () => {
   it("maps server read grants to destinations without inventing mutation grants", () => {
     const grants = ["admin:read", "admin:configuration:read", "admin:demo-data:read"];
     expect(hasPageAccess("dashboard", USER_ROLES[0], true, grants)).toBe(true);
+    expect(hasPageAccess("knowledge-base", USER_ROLES[0], true, grants)).toBe(true);
     expect(hasPageAccess("modules", USER_ROLES[0], true, grants)).toBe(true);
     expect(hasPageAccess("notices", USER_ROLES[0], true, grants)).toBe(true);
     expect(hasPageAccess("configuration", USER_ROLES[0], true, grants)).toBe(true);
