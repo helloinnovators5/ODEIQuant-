@@ -81,7 +81,7 @@ A UI surface, placeholder, route, API type, mock, documentation entry or passing
 
 ## HTML-only library presentation — complete coverage
 
-The library contains one standalone HTML edition for every indexed source document. The production build generates the 85 pages into `dist/docs` from the 85 manifest entries; generated pages are not maintained as duplicate hand-edited source files. The manifest, source tree and generated output must remain one-to-one.
+The library contains one standalone HTML edition for every indexed source document. The production build generates one standalone HTML page in `dist/docs` for every manifest entry; `documentCount` in `library-manifest.json` is the source of truth for the current total. Generated pages are not maintained as duplicate hand-edited source files. The manifest, source tree and generated output must remain one-to-one.
 
 Every documentation source in this folder is published as a standalone, printer-friendly HTML page by the production build. The generator recursively covers Markdown and YAML sources in the root and every nested documentation folder, preserving their relative folder structure. Each generated page has a return link to the library and its own print control. The interactive index links to the HTML edition for all catalogue entries. The original Markdown/YAML files remain as canonical editable source records so existing repository references, diffs and engineering workflows are not broken; the user-facing documentation library is HTML throughout.
 
