@@ -23,7 +23,7 @@ server.keepAliveTimeout = 5_000;
 server.listen(port, host, () => {
   process.stdout.write(`ODEI Quant API foundation listening on ${host}:${port}.\n`);
   process.stdout.write(
-    "Administrative readiness requires a configured PostgreSQL database and an injected authenticated identity adapter.\n",
+    "Production readiness requires PostgreSQL, native MongoDB, trusted-origin/session security and a configured OIDC login adapter; /v1/ready remains fail-closed until all mandatory dependencies are healthy.\n",
   );
 });
 
