@@ -1,3 +1,15 @@
+# Post-PR #784 and documentation inventory checkpoint — 1 January 2027
+
+- PR #784 merged as `172c87fea428a9e9fa371d99bb44f4587394013a`; exact PR-head Vite CI, Browser E2E, MongoDB replica-set, PostgreSQL migration and CodeQL passed.
+- MongoDB-native encrypted OIDC transaction storage and invitation-aware runtime composition are now merged. Production OIDC remains unconfigured and unverified pending approved KMS, client-secret provider, issuer/client settings, Vercel environment provisioning and real authenticated callback tests.
+- The canonical documentation manifest and `docs/README.md` both enumerate **88** Markdown/YAML source documents. The newly added Autonomous Knowledge System specification was inspected. The previous holistic scan covered the prior 87-source set; this checkpoint records the new source without claiming the entire 88-source corpus was independently reread again.
+- The knowledge-system adapter is a storage foundation, not a finished knowledge product. Authenticated scoped routes, ingestion/embedding workers, vector index provisioning, hybrid retrieval, grounded cited answers, graph traversal, maintenance workers and production security/restore acceptance remain open.
+- Mainline push checks after PR #784: MongoDB replica-set and PostgreSQL migration passed; Browser E2E and CodeQL were cancelled by a later push; Vite CI exposed a Biome configuration formatting issue only. Main commit `268bfd469c6a14c17e7888a40e56ba48b9c64443` contains the formatting correction; its Vite CI and CodeQL were in progress and Browser E2E pending at the last poll.
+- The 24-route responsive Chromium matrix remains valid for the tested widths and interactions, but does not close WCAG/axe, screen-reader, full keyboard, touch-target, Firefox/WebKit, slow-network/offline or performance acceptance.
+- Vercel deployment list access returned 403 in this check; no new deployment or production OIDC readiness is claimed. Module acceptance remains 24 In Progress / 0 Verified Built.
+
+---
+
 ## Live production and ecosystem recheck — 31 December 2026, 08:30 UTC
 
 ## Production deployment recheck — 31 December 2026, 11:02 UTC
