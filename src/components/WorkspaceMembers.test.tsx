@@ -45,13 +45,15 @@ describe("WorkspaceMembers", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Create one-day invitation" }));
 
-    await waitFor(() => expect(api.createWorkspaceInvitation).toHaveBeenCalledWith({
-      email: "new.member@example.test",
-      role: "workspace_member",
-      expiresInSeconds: 86_400,
-    }));
+    await waitFor(() =>
+      expect(api.createWorkspaceInvitation).toHaveBeenCalledWith({
+        email: "new.member@example.test",
+        role: "workspace_member",
+        expiresInSeconds: 86_400,
+      }),
+    );
     expect(await screen.findByLabelText("Single-use workspace invitation link")).toHaveValue(
-      `http://localhost/#/invite?token=${"A".repeat(43)}`,
+      `${window.location.origin}/#/invite?token=${"A".repeat(43)}`,
     );
     expect(screen.getByText(/not emailed automatically/i)).toBeInTheDocument();
     expect(screen.getByText(/Delivery status: not_configured/i)).toBeInTheDocument();
@@ -66,7 +68,9 @@ describe("WorkspaceMembers", () => {
     expect(await screen.findByText("member@example.test")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Revoke" }));
     await waitFor(() => expect(api.revokeWorkspaceInvitation).toHaveBeenCalledWith(invitation.invitationId));
-    expect(await screen.findByText("Invitation revoked. Its token can no longer be accepted.")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Invitation revoked. Its token can no longer be accepted."),
+    ).toBeInTheDocument();
     expect(screen.getByText("No pending invitations in this workspace.")).toBeInTheDocument();
   });
 });
