@@ -17,22 +17,49 @@ function makeCollection() {
   return {
     documents,
     indexes,
-    async createIndex(keys, options) { indexes.push({ keys, options }); return options.name; },
-    async findOne(filter) { return documents.find((row) => Object.entries(filter).every(([key, value]) => row[key] === value)) ?? null; },
+    async createIndex(keys, options) {
+      indexes.push({ keys, options });
+      return options.name;
+    },
+    async findOne(filter) {
+      return (
+        documents.find((row) => Object.entries(filter).every(([key, value]) => row[key] === value)) ?? null
+      );
+    },
     async insertOne(document) {
-      if (documents.some((row) => row.tenantId === document.tenantId && row.workspaceId === document.workspaceId && row.itemId === document.itemId)) {
-        const error = new Error("duplicate key"); error.code = 11000; throw error;
+      if (
+        documents.some(
+          (row) =>
+            row.tenantId === document.tenantId &&
+            row.workspaceId === document.workspaceId &&
+            row.itemId === document.itemId,
+        )
+      ) {
+        const error = new Error("duplicate key");
+        error.code = 11000;
+        throw error;
       }
       documents.push(document);
       return { acknowledged: true };
     },
     find(filter) {
-      let rows = documents.filter((row) => Object.entries(filter).every(([key, value]) =>
-        key === "publishedAt" && value?.$lt ? row.publishedAt < value.$lt : row[key] === value));
+      let rows = documents.filter((row) =>
+        Object.entries(filter).every(([key, value]) =>
+          key === "publishedAt" && value?.$lt ? row.publishedAt < value.$lt : row[key] === value,
+        ),
+      );
       return {
-        sort() { rows = [...rows].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt)); return this; },
-        limit(n) { rows = rows.slice(0, n); return this; },
-        async toArray() { return rows; },
+        sort() {
+          rows = [...rows].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
+          return this;
+        },
+        limit(n) {
+          rows = rows.slice(0, n);
+          return this;
+        },
+        async toArray() {
+          return rows;
+        },
       };
     },
   };
@@ -70,17 +97,29 @@ describe("MongoDB market intelligence store", () => {
     const collection = makeCollection();
     const store = createMongoMarketIntelligenceStore({ collection });
     await store.ingest({ tenantId, workspaceId, article });
-    expect(await store.get({ tenantId, workspaceId, itemId: "wire-a:story-42" })).toMatchObject({ id: "wire-a:story-42" });
-    expect(await store.get({ tenantId: "33333333-3333-4333-8333-333333333333", workspaceId, itemId: "wire-a:story-42" })).toBeNull();
+    expect(await store.get({ tenantId, workspaceId, itemId: "wire-a:story-42" })).toMatchObject({
+      id: "wire-a:story-42",
+    });
+    expect(
+      await store.get({
+        tenantId: "33333333-3333-4333-8333-333333333333",
+        workspaceId,
+        itemId: "wire-a:story-42",
+      }),
+    ).toBeNull();
     expect(await store.list({ tenantId, workspaceId, limit: 10 })).toHaveLength(1);
     await expect(store.list({ tenantId, workspaceId, limit: 201 })).rejects.toThrow(/limit/);
   });
 
   it("rejects malformed or untrusted source data", async () => {
     const store = createMongoMarketIntelligenceStore({ collection: makeCollection() });
-    await expect(store.ingest({ tenantId, workspaceId, article: { ...article, sourceUrl: "http://insecure.example" } })).rejects.toThrow(/HTTPS/);
+    await expect(
+      store.ingest({ tenantId, workspaceId, article: { ...article, sourceUrl: "http://insecure.example" } }),
+    ).rejects.toThrow(/HTTPS/);
     await expect(store.ingest({ tenantId: "not-a-uuid", workspaceId, article })).rejects.toThrow(/UUID/);
-    await expect(store.ingest({ tenantId, workspaceId, article: { ...article, publishedAt: "2026-12-31" } })).rejects.toThrow(/canonical/);
+    await expect(
+      store.ingest({ tenantId, workspaceId, article: { ...article, publishedAt: "2026-12-31" } }),
+    ).rejects.toThrow(/canonical/);
   });
 
   it("detects tampered stored classification on reads", async () => {
@@ -88,6 +127,8 @@ describe("MongoDB market intelligence store", () => {
     const store = createMongoMarketIntelligenceStore({ collection });
     await store.ingest({ tenantId, workspaceId, article });
     collection.documents[0].category = "other";
-    await expect(store.get({ tenantId, workspaceId, itemId: "wire-a:story-42" })).rejects.toThrow(/integrity/);
+    await expect(store.get({ tenantId, workspaceId, itemId: "wire-a:story-42" })).rejects.toThrow(
+      /integrity/,
+    );
   });
 });
