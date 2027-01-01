@@ -15,6 +15,7 @@ import { createMongoSettlementStore } from "./mongodb-settlements.mjs";
 import { createMongoAccountReservationStore } from "./mongodb-account-reservations.mjs";
 import { createMongoWorkerLeaseStore } from "./mongodb-worker-leases.mjs";
 import { createMongoMarketDataStore } from "./mongodb-market-data.mjs";
+import { createMongoMarketIntelligenceStore } from "./mongodb-market-intelligence.mjs";
 import { createMongoPaperPortfolioStore } from "./mongodb-paper-portfolios.mjs";
 import { createMongoWorkspaceMemberStore } from "./mongodb-workspace-members.mjs";
 import { createMongoWorkspaceInvitationStore } from "./mongodb-workspace-invitations.mjs";
@@ -280,6 +281,9 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
     const marketData = createMongoMarketDataStore({
       collection: database.collection("market_data_observations"),
     });
+    const marketIntelligence = createMongoMarketIntelligenceStore({
+      collection: database.collection("market_intelligence_items"),
+    });
     const paperPortfolios = createMongoPaperPortfolioStore({
       client,
       portfoliosCollection: database.collection("paper_portfolios"),
@@ -319,6 +323,7 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
       accountReservations.ensureIndexes(),
       workerLeases.ensureIndexes(),
       marketData.ensureIndexes(),
+      marketIntelligence.ensureIndexes(),
       paperPortfolios.ensureIndexes(),
       knowledgeBase.ensureIndexes(),
     ]);
@@ -347,6 +352,7 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
       accountReservations,
       workerLeases,
       marketData,
+      marketIntelligence,
       paperPortfolios,
       knowledgeBase,
       async ping() {
