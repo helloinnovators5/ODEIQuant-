@@ -68,7 +68,11 @@ describe("API responsiveness smoke harness", () => {
         expect(report.passed).toBe(true);
         expect(report.readOnly).toBe(true);
         expect(report.results).toHaveLength(3);
-        expect(report.results.map((entry) => entry.route)).toEqual(["/v1/health", "/v1/ready", "/v1/module-reports"]);
+        expect(report.results.map((entry) => entry.route)).toEqual([
+          "/v1/health",
+          "/v1/ready",
+          "/v1/module-reports",
+        ]);
         for (const entry of report.results) {
           expect(entry.requests).toBe(3);
           expect(entry.successfulResponses).toBe(3);
