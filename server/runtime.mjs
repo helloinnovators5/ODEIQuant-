@@ -337,8 +337,7 @@ export function createServerRuntime({
   demoDataFixtureProviders = {},
 } = {}) {
   const hasPaperEvidenceKeyConfig =
-    env.PAPER_TRADING_EVIDENCE_PUBLIC_KEY !== undefined ||
-    env.PAPER_TRADING_EVIDENCE_KEY_ID !== undefined;
+    env.PAPER_TRADING_EVIDENCE_PUBLIC_KEY !== undefined || env.PAPER_TRADING_EVIDENCE_KEY_ID !== undefined;
   const paperTradingQualificationEvaluator = hasPaperEvidenceKeyConfig
     ? createPaperTradingQualificationEvaluator({
         publicKeyPem: env.PAPER_TRADING_EVIDENCE_PUBLIC_KEY,
