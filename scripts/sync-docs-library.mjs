@@ -223,3 +223,51 @@ for (const entry of manifest.documents) {
   }
 }
 console.log("Generated and verified " + manifest.documents.length + " standalone HTML document pages.");
+
+const publicKnowledgeDocuments = manifest.documents.filter(
+  (entry) => entry.category === "Public Documentation" || entry.visibility === "public",
+);
+if (publicKnowledgeDocuments.length === 0) {
+  throw new Error("Knowledge Base requires at least one explicitly public-classified document.");
+}
+const plainText = (value) =>
+  value
+    .replace(/```[\\s\\S]*?```/g, " ")
+    .replace(/!\\[([^\\]]*)\\]\\([^)]*\\)/g, "$1")
+    .replace(/\\[([^\\]]+)\\]\\([^)]*\\)/g, "$1")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/[`*_>#|]/g, " ")
+    .replace(/\\s+/g, " ")
+    .trim();
+const publicIndex = {
+  version: 1,
+  source: "Build-generated public documentation index",
+  documents: await Promise.all(
+    publicKnowledgeDocuments.map(async (entry) => {
+      const sourcePath = resolve(entry.path);
+      if (!sourcePath.startsWith(source + sep)) {
+        throw new Error("Unsafe public knowledge source path: " + entry.path);
+      }
+      return {
+        id: entry.path,
+        title: entry.title,
+        category: entry.category,
+        path: entry.path,
+        htmlPath: "/docs/" + entry.htmlPath,
+        content: plainText(await readFile(sourcePath, "utf8")),
+      };
+    }),
+  ),
+};
+const knowledgeDirectory = resolve("dist/knowledge-base");
+await mkdir(knowledgeDirectory, { recursive: true });
+await writeFile(
+  resolve(knowledgeDirectory, "public-index.json"),
+  JSON.stringify(publicIndex),
+  "utf8",
+);
+console.log(
+  "Generated public knowledge index with " +
+    publicIndex.documents.length +
+    " explicitly public-classified source documents.",
+);
