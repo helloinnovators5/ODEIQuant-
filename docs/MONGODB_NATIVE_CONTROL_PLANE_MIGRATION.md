@@ -1,3 +1,20 @@
+# MongoDB-Native Control-Plane Migration — current implementation addendum (1 January 2027)
+
+This addendum supersedes older progress statements below where they conflict; the migration decision and acceptance requirements remain in force.
+
+## New merged implementation evidence
+
+- **PR #793** merged as `875dae7c62bec5f7101bee742fd20db409f2ae18`. It composes MongoDB OIDC environment support and exposes authenticated workspace invitation list/create/revoke operations through the server runtime. It does not by itself complete every identity/control-plane collection migration or prove production OIDC.
+- **PR #795** (open at this checkpoint) adds the workspace member/invitation dashboard UI and invitation acceptance page. Exact-head Vite CI and Browser E2E passed; CodeQL was still running. This UI is not a substitute for configured OIDC, trusted email delivery or deployed security acceptance.
+- MongoDB-native workspace membership/invitation, admin sessions, session workspace selection, RBAC, OIDC transaction, audit and market-intelligence adapters exist. Continue to verify each owning workflow's runtime wiring and production behavior independently.
+
+## Remaining migration boundaries
+
+- MAC change requests, approvals, environment configuration and Vercel sync execution still use PostgreSQL-backed stores in the current worker path. The existing worker is supervised and has atomic claims/leases, approval expiry/scope checks, Vault reference resolution, Vercel API integration, redacted outcomes and partial-failure reconciliation, but it is not a MongoDB-native end-to-end workflow.
+- Migrate the request/approval/configuration/sync state to MongoDB with transaction-backed separation of duties, immutable audit, idempotency, lease fencing, retry and partial-reconciliation semantics preserved. Keep PostgreSQL data available for controlled migration and verification; do not silently dual-write or create competing authorities.
+- Finish full workspace member lifecycle and invitation delivery, issuer/subject reconciliation, account and role policy governance, MFA and production acceptance.
+- Require explicit source/target counts, checksums or equivalent invariant checks, rollback/recovery evidence and an approved cutover plan before removing any PostgreSQL compatibility path.
+
 # MongoDB-Native Control-Plane Migration
 
 **Status:** Architecture decision and migration gate; implementation is not yet complete.
