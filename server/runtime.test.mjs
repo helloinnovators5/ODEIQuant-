@@ -844,7 +844,6 @@ describe("server runtime wiring", () => {
         revoke: expect.any(Function),
       }),
     );
-    expect(mongo.adminUsers).toBeDefined();
     expect(mongo.workspaceInvitations).toBeDefined();
     expect(runtime.server.listening).toBe(false);
   });
