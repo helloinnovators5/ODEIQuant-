@@ -590,9 +590,9 @@ export function createServerRuntime({
     (value) => typeof value === "string" && value.trim().length > 0,
   );
 
-  if (oidcConfigured && (!pool || !hasCompleteOidcConfig || typeof authenticate === "function")) {
+  if (oidcConfigured && ((!pool && !mongoConfigured) || !hasCompleteOidcConfig || typeof authenticate === "function")) {
     throw new Error(
-      "OIDC authentication requires DATABASE_URL and a complete, non-conflicting OIDC configuration.",
+      "OIDC authentication requires a native identity datastore and a complete, non-conflicting OIDC configuration.",
     );
   }
 
@@ -615,7 +615,18 @@ export function createServerRuntime({
           requiredAcr: env.OIDC_REQUIRED_ACR || undefined,
           requiredAmr,
           allowInsecureLoopback,
-          pool,
+          ...(mongoConfigured
+            ? {
+                resolveAdminUser: async ({ issuer, subject }) => {
+                  const admin = await (await mongoRuntimePromise).adminUsers.findOne({
+                    externalIssuer: issuer,
+                    externalSubject: subject,
+                    active: true,
+                  });
+                  return admin && typeof admin.id === "string" ? { id: admin.id } : null;
+                },
+              }
+            : { pool }),
         })
       : undefined);
   // Browser sessions take precedence when the dedicated opaque cookie is present.
