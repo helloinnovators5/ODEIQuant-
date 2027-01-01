@@ -26,6 +26,7 @@ export function createAdminOidcLogin({
   transactionStore,
   oidcClient,
   sessionBootstrap,
+  workspaceInvitations,
   allowedOrigins = [],
   trustedIssuers = [],
   redirectUri,
@@ -64,6 +65,7 @@ export function createAdminOidcLogin({
     transactionStore,
     oidcClient,
     sessionBootstrap,
+    workspaceInvitations,
     allowedOrigins,
     trustedIssuers,
     redirectUri,
@@ -73,7 +75,7 @@ export function createAdminOidcLogin({
   return Object.freeze({
     authorizationOrigins: Object.freeze([...new Set(authorizationOrigins)]),
     redirectUri,
-    beginLogin: () => transactionStore.beginLogin(),
+    beginLogin: ({ invitationToken } = {}) => transactionStore.beginLogin({ invitationToken }),
     callback,
   });
 }

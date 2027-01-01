@@ -73,6 +73,7 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
     const memberships = database.collection("tenant_workspace_memberships");
     const invitations = database.collection("workspace_invitations");
     const sessions = database.collection("admin_sessions");
+    const oidcTransactions = database.collection("admin_oidc_login_transactions");
     const tenants = database.collection("tenants");
     const workspaces = database.collection("workspaces");
     const authorizer = createMongoAuthorizer({
@@ -302,6 +303,8 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
       workspaceMembers.ensureIndexes(),
       workspaceInvitations.ensureIndexes(),
       adminSessions.ensureIndexes(),
+      oidcTransactions.createIndex({ stateHash: 1 }, { unique: true, name: "uq_admin_oidc_state_hash" }),
+      oidcTransactions.createIndex({ expiresAt: 1, consumedAt: 1 }, { name: "ix_admin_oidc_state_expiry" }),
       noticeBoard.ensureIndexes(),
       executionIdempotency.ensureIndexes(),
       researchExperiments.ensureIndexes(),
@@ -329,6 +332,7 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
       workspaceInvitations,
       adminSessions,
       adminSessionWorkspaces,
+      oidcTransactions,
       noticeBoard,
       executionIdempotency,
       researchExperiments,

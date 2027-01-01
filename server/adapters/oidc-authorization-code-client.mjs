@@ -105,10 +105,41 @@ function validateClaims(
   }
   const mfaContext = `${payload.acr ?? "urn:odei:mfa:amr"};${[...methods].sort().join(",")}`;
   if (mfaContext.length > 256) throw new Error("OIDC ID token MFA context is too large.");
+  let emailClaims = {};
+  if (payload.email !== undefined) {
+    if (
+      typeof payload.email !== "string" ||
+      payload.email.length < 3 ||
+      payload.email.length > 254 ||
+      /[\u0000-\u0020\u007f]/.test(payload.email) ||
+      !payload.email.includes("@") ||
+      (payload.email_verified !== undefined && typeof payload.email_verified !== "boolean")
+    ) {
+      throw new Error("OIDC verified email claim is invalid.");
+    }
+    emailClaims = { email: payload.email.toLowerCase(), emailVerified: payload.email_verified === true };
+  } else if (payload.email_verified !== undefined) {
+    throw new Error("OIDC verified email claim is invalid.");
+  }
+  let displayName;
+  if (payload.name !== undefined) {
+    if (
+      typeof payload.name !== "string" ||
+      payload.name.length < 1 ||
+      payload.name.length > 160 ||
+      payload.name.trim() !== payload.name ||
+      /[\u0000-\u001f\u007f]/.test(payload.name)
+    ) {
+      throw new Error("OIDC display-name claim is invalid.");
+    }
+    displayName = payload.name;
+  }
   return Object.freeze({
     subject: payload.sub,
     authTime: payload.auth_time,
     mfaContext,
+    ...emailClaims,
+    ...(displayName ? { displayName } : {}),
   });
 }
 
@@ -175,6 +206,8 @@ export function createOidcAuthorizationCodeClient({
   jwksUri,
   redirectUri,
   pool,
+  resolveAdminUser,
+  allowUnmappedIdentity = false,
   clientSecretProvider,
   requiredAcr,
   requiredAmr = [],
@@ -249,8 +282,9 @@ export function createOidcAuthorizationCodeClient({
     clientId.length < 1 ||
     clientId.length > 500 ||
     /[\u0000-\u0020\u007f]/.test(clientId) ||
-    !pool ||
-    typeof pool.query !== "function" ||
+    ((!pool || typeof pool.query !== "function") && typeof resolveAdminUser !== "function") ||
+    (resolveAdminUser !== undefined && typeof resolveAdminUser !== "function") ||
+    typeof allowUnmappedIdentity !== "boolean" ||
     typeof clientSecretProvider?.getSecret !== "function" ||
     typeof fetchImpl !== "function" ||
     typeof now !== "function"
@@ -465,33 +499,61 @@ export function createOidcAuthorizationCodeClient({
         requiredAcr,
         requiredAmr,
       });
-      let result;
-      try {
-        result = await pool.query(
-          `SELECT id
-             FROM control_plane.admin_users
-            WHERE external_subject = $1
-              AND active = TRUE
-            LIMIT 2`,
-          [claims.subject],
-        );
-      } catch {
-        throw new Error("OIDC administrator lookup is unavailable.");
-      }
-      if (
-        !Array.isArray(result?.rows) ||
-        result.rows.length !== 1 ||
-        typeof result.rows[0]?.id !== "string"
-      ) {
-        throw new Error("OIDC identity is not mapped to one active administrator.");
+      let adminUserId = null;
+      if (typeof resolveAdminUser === "function") {
+        let user;
+        try {
+          user = await resolveAdminUser({
+            issuer,
+            subject: claims.subject,
+            email: claims.email,
+            emailVerified: claims.emailVerified === true,
+          });
+        } catch {
+          throw new Error("OIDC administrator lookup is unavailable.");
+        }
+        const userId = typeof user === "string" ? user : user?.id;
+        if (
+          typeof userId === "string" &&
+          /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId)
+        ) {
+          adminUserId = userId;
+        } else if (!allowUnmappedIdentity) {
+          throw new Error("OIDC identity is not mapped to one active administrator.");
+        }
+      } else {
+        let result;
+        try {
+          result = await pool.query(
+            `SELECT id
+               FROM control_plane.admin_users
+              WHERE external_subject = $1
+                AND active = TRUE
+              LIMIT 2`,
+            [claims.subject],
+          );
+        } catch {
+          throw new Error("OIDC administrator lookup is unavailable.");
+        }
+        if (
+          !Array.isArray(result?.rows) ||
+          result.rows.length !== 1 ||
+          typeof result.rows[0]?.id !== "string"
+        ) {
+          throw new Error("OIDC identity is not mapped to one active administrator.");
+        }
+        adminUserId = result.rows[0].id;
       }
       return Object.freeze({
         issuer,
         nonce,
-        adminUserId: result.rows[0].id,
+        adminUserId,
         subject: claims.subject,
         authTime: claims.authTime,
         mfaContext: claims.mfaContext,
+        ...(claims.email !== undefined ? { email: claims.email } : {}),
+        ...(claims.emailVerified !== undefined ? { emailVerified: claims.emailVerified } : {}),
+        ...(claims.displayName !== undefined ? { displayName: claims.displayName } : {}),
       });
     },
   });

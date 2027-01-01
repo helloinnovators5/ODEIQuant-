@@ -45,6 +45,7 @@ function setup(overrides = {}) {
     transactionStore,
     oidcClient,
     sessionBootstrap,
+    workspaceInvitations: overrides.workspaceInvitations,
     allowedOrigins: ["https://admin.example.test"],
     trustedIssuers: [issuer],
     redirectUri,
@@ -80,6 +81,45 @@ describe("OIDC authorization-code callback boundary", () => {
     expect(result.headers["cache-control"]).toBe("no-store");
     expect(result.body.csrfToken).toBe(established.csrfToken);
     expect(JSON.stringify(result)).not.toContain("authorization-code");
+  });
+
+  it("atomically accepts an issuer-verified invitation before creating the first session", async () => {
+    const invitationTokenHash = "a".repeat(64);
+    const invitedIdentity = {
+      ...identity,
+      adminUserId: null,
+      email: "member@example.test",
+      emailVerified: true,
+      displayName: "Member",
+    };
+    const newAdminUserId = "22222222-2222-4222-8222-222222222222";
+    const workspaceInvitations = {
+      accept: vi.fn(async () => ({ adminUserId: newAdminUserId })),
+    };
+    const { callback, sessionBootstrap } = setup({
+      transactionStore: {
+        consumeState: vi.fn(async () => ({
+          codeVerifier,
+          nonce,
+          issuer,
+          redirectUri,
+          invitationTokenHash,
+          expiresAt: 1_800_000_100,
+        })),
+      },
+      oidcClient: { exchangeAndVerify: vi.fn(async () => invitedIdentity) },
+      workspaceInvitations,
+    });
+    const result = await callback.handle(request());
+    expect(result.status).toBe(200);
+    expect(workspaceInvitations.accept).toHaveBeenCalledWith({
+      tokenHash: invitationTokenHash,
+      verifiedIdentity: invitedIdentity,
+    });
+    expect(sessionBootstrap.establish).toHaveBeenCalledWith({
+      ...invitedIdentity,
+      adminUserId: newAdminUserId,
+    });
   });
 
   it("accepts opaque authorization codes containing visible ASCII punctuation", async () => {
