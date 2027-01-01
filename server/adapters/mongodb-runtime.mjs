@@ -22,6 +22,7 @@ import { createMongoWorkspaceInvitationStore } from "./mongodb-workspace-invitat
 import { createMongoAdminSessionService } from "./mongodb-admin-sessions.mjs";
 import { createMongoAdminSessionWorkspaceService } from "./mongodb-admin-session-workspaces.mjs";
 import { createMongoKnowledgeBaseStore } from "./mongodb-knowledge-base.mjs";
+import { createMongoMacControlPlane } from "./mongodb-mac-control-plane.mjs";
 
 const DATABASE_NAME = /^[A-Za-z0-9_-]{1,63}$/;
 
@@ -300,6 +301,14 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
       auditWriter: audit,
       vectorIndexName: "knowledge_embedding_v1",
     });
+    const macControlPlane = createMongoMacControlPlane({
+      client,
+      variables: database.collection("mac_environment_variables"),
+      providerBindings: database.collection("mac_provider_bindings"),
+      jobs: database.collection("mac_operation_jobs"),
+      deployments: database.collection("mac_deployment_history"),
+      auditWriter: audit,
+    });
     await Promise.all([
       audit.ensureIndexes(),
       authorizer.ensureIndexes(),
@@ -326,6 +335,7 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
       marketIntelligence.ensureIndexes(),
       paperPortfolios.ensureIndexes(),
       knowledgeBase.ensureIndexes(),
+      macControlPlane.ensureIndexes(),
     ]);
 
     return Object.freeze({
@@ -355,6 +365,7 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
       marketIntelligence,
       paperPortfolios,
       knowledgeBase,
+      macControlPlane,
       async ping() {
         await database.command({ ping: 1 });
       },

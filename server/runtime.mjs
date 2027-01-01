@@ -774,6 +774,9 @@ export function createServerRuntime({
     workspaceInvitations,
     tenantWorkspaceResolver,
     mongoRuntime: mongoRuntimePromise,
+    macControlPlaneStore: mongoRuntimePromise
+      ? mongoRuntimePromise.then((mongo) => mongo.macControlPlane)
+      : null,
     marketDataStore: mongoRuntimePromise ? mongoRuntimePromise.then((mongo) => mongo.marketData) : null,
     paperPortfolioStore: mongoRuntimePromise
       ? mongoRuntimePromise.then((mongo) => mongo.paperPortfolios)
