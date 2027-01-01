@@ -1,3 +1,11 @@
+## MongoDB Atlas production-foundation inspection — 1 January 2027
+
+- Atlas `ODEI Quant / Cluster0` is active (IDLE), MongoDB 8.0.40, AWS EU_WEST_3, Free tier, replica-set topology.
+- Current database inventory contains `sample_mflix`, `admin` and `local`; no ODEI application database or runtime collections yet.
+- Only Atlas DB user is `helloinnovators5_db_user` with `atlasAdmin` on `admin`. Do not reuse this for application runtime. Dedicated least-privilege app credentials are not yet provisioned.
+- Atlas network access list was inspected read-only: `0.0.0.0/0` “Allow Access anywhere” and `45.152.183.238/32` exist. The explicitly requested open rule was left unchanged.
+- The Vercel project still has zero environment variables, so no MongoDB connection URI/database name is configured in production. No credentials were retrieved or changed; no database or access-list mutations were performed.
+
 # Production observation — 1 January 2027, direct canonical-domain checks
 
 - `https://odeiquant.vercel.app/`: HTTP 200, public Vite homepage HTML served.
