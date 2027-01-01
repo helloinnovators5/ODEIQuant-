@@ -6,10 +6,10 @@ import { AppErrorBoundary } from "./components/AppErrorBoundary";
 import "./styles.css";
 
 function ApplicationEntry() {
-  const [showApplication, setShowApplication] = useState(() => window.location.hash.length > 0);
+  const [showApplication, setShowApplication] = useState(() => window.location.hash.startsWith("#/"));
 
   useEffect(() => {
-    const syncEntry = () => setShowApplication(window.location.hash.length > 0);
+    const syncEntry = () => setShowApplication(window.location.hash.startsWith("#/"));
     window.addEventListener("hashchange", syncEntry);
     window.addEventListener("popstate", syncEntry);
     return () => {
