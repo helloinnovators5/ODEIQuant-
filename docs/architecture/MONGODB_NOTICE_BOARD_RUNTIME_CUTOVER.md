@@ -1,3 +1,12 @@
+# Current-main Notice Board cutover recheck — 1 January 2027, main c4084f3
+
+This recheck supersedes the older runtime inventory below where it conflicts.
+
+- `server/adapters/mongodb-runtime.mjs` now does instantiate and expose the MongoDB Notice Board store, with MongoDB audit, authorization and tenant/workspace adapters. The previous statement that those adapters were not instantiated is stale.
+- `server/runtime.mjs` still chooses the PostgreSQL Notice Board store whenever a PostgreSQL pool exists; the API routes therefore remain PostgreSQL-backed. The MongoDB store is not yet the active API authority.
+- MongoDB Notice Board supports create, draft list/update, publish, archive, member feed, acknowledgement and acknowledgement summary. It still lacks notification inbox/read-receipt methods and lifecycle batch processing; the existing supervised lifecycle worker is PostgreSQL-only.
+- No dual-write or automatic fallback should be introduced. Migrate missing methods and test on a replica set, then perform a single-writer cutover with rollback and reconciliation evidence.
+
 # MongoDB Notice Board runtime cutover — dependency and acceptance plan
 
 **Checkpoint:** 29 December 2026  

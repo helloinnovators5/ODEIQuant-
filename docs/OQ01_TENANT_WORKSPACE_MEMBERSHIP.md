@@ -1,3 +1,13 @@
+# Current runtime authority — 1 January 2027, main c4084f3
+
+This status note supersedes older PostgreSQL-authority wording below where it conflicts; the numbered SQL migrations remain historical compatibility and migration evidence.
+
+- When `MONGODB_URI` is configured, `server/runtime.mjs` composes MongoDB as the authority for browser sessions, session-bound workspace selection, tenant/workspace membership resolution, RBAC and audit. PostgreSQL compatibility adapters are used only when MongoDB is absent; production readiness intentionally requires both PostgreSQL and MongoDB while remaining domain repositories are migrated.
+- The Nitro Vercel route injects both the official PostgreSQL Pool and MongoDB MongoClient into `createServerRuntime`. It therefore exercises the same runtime composition as the Node server rather than a separate lightweight API implementation.
+- The current MongoDB session/workspace/member/OIDC stores are implemented and covered by replica-set integration tests. They do not make OQ-01 fully accepted: tenant-scoped business-route coverage, durable domain-event integration, ABAC/delegation and production IdP/MFA/KMS acceptance remain.
+- The current OIDC runtime can compose the MongoDB authorization-code flow from server-only environment configuration. The environment AES-GCM key adapter and environment client-secret provider are not a managed external KMS. Production KMS integration and owner-configured IdP secrets remain outstanding.
+- The canonical Vercel project currently has zero configured project/hidden production environment variables; production `/v1/ready` returns 503. No authenticated production acceptance is claimed.
+
 # OQ-01 Quant Core — tenant/workspace membership foundation
 
 **Status:** OQ-01 tenant/workspace schema, resolver and branded per-request context attachment are implemented with PostgreSQL/unit coverage. The OQ-01 context is now refreshed on authenticated browser-session requests with a selected workspace; durable domain-event persistence and tenant-scoped business routes remain outstanding.

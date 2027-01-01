@@ -1,3 +1,12 @@
+# Current runtime authority — 1 January 2027, main c4084f3
+
+This status note supersedes older PostgreSQL-authority wording below where it conflicts; PostgreSQL session migrations remain historical compatibility evidence.
+
+- With `MONGODB_URI` configured, the runtime composes MongoDB-backed opaque sessions, CSRF verification, session-bound workspace selection, membership resolution, OIDC transaction persistence and audit. The Nitro route injects the MongoDB driver and uses this runtime composition.
+- `createEnvironmentMongoOidcLogin` is composed when all required server-only OIDC configuration is present. Required configuration includes issuer, client ID, audience, JWKS URL, client secret, authorization/token/JWKS endpoints, redirect URI, AES-GCM state-encryption key and key reference, trusted browser origins and an MFA ACR or AMR policy.
+- The environment-backed AES-GCM key provider is not equivalent to a managed production KMS. No provider secrets or production environment values are currently configured in the canonical Vercel project.
+- Production readiness also requires the transitional PostgreSQL repositories to be healthy. The current production `/v1/ready` returns 503; authenticated browser login and complete production lifecycle are not accepted.
+
 # OQ-02 — session-bound workspace selection foundation
 
 **Status:** PostgreSQL session persistence, database-enforced workspace selection, session security adapters and OIDC browser login foundations are implemented in the repository's main branch. The workspace-selection HTTP operation and per-request OQ-01 context refresh are now implemented; configured identity-provider acceptance remains outstanding.

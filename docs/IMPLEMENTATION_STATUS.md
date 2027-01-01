@@ -1,3 +1,25 @@
+## MongoDB Atlas production-foundation inspection — 1 January 2027
+
+- Atlas `ODEI Quant / Cluster0` is active (IDLE), MongoDB 8.0.40, AWS EU_WEST_3, Free tier, replica-set topology.
+- Current database inventory contains `sample_mflix`, `admin` and `local`; no ODEI application database or runtime collections yet.
+- Only Atlas DB user is `helloinnovators5_db_user` with `atlasAdmin` on `admin`. Do not reuse this for application runtime. Dedicated least-privilege app credentials are not yet provisioned.
+- Atlas network access list was inspected read-only: `0.0.0.0/0` “Allow Access anywhere” and `45.152.183.238/32` exist. The explicitly requested open rule was left unchanged.
+- The Vercel project still has zero environment variables, so no MongoDB connection URI/database name is configured in production. No credentials were retrieved or changed; no database or access-list mutations were performed.
+
+# Production observation — 1 January 2027, direct canonical-domain checks
+
+- `https://odeiquant.vercel.app/`: HTTP 200, public Vite homepage HTML served.
+- `https://odeiquant.vercel.app/docs/index.html`: HTTP 200, documentation-library index served.
+- `https://odeiquant.vercel.app/docs/library-manifest.json`: HTTP 200, but this deployed manifest contains 88 entries. Current main contains 89 canonical Markdown/YAML source files and the merged PR #816 corrects the repository manifest and HTML generator to 89. Production has not yet received that change.
+- `https://odeiquant.vercel.app/#/dashboard`: HTTP 200 for the SPA document shell. This is not proof of an authenticated dashboard session or successful module data loading.
+- `https://odeiquant.vercel.app/v1/health`: HTTP 200 with JSON `{"status":"ok"}`.
+- `https://odeiquant.vercel.app/v1/ready`: HTTP 503 with JSON `{"status":"not_ready"}`. Production readiness is correctly fail-closed.
+- Vercel project `odeiquant` currently lists **zero project environment variables** and zero hidden production variables. Therefore the production runtime cannot satisfy the required PostgreSQL, MongoDB, trusted-origin/session and OIDC configuration gates. No secret values were read, created, changed or exposed.
+- The canonical production alias is on READY deployment `dpl_7fdcADZ9LW2PTYhc9rurpJfoBXax`, commit `9209dfa456653154ef69aba3bfb44a16529098b1`. Current main is `31fe415c9d6fc241ac69619866a1a1988a2a5988`; production is behind main.
+- No production load-test result is claimed. Runtime log query on Hobby retention returned no logs for 24h; the last 1h error query returned no runtime errors, but that does not explain the readiness failure. The project environment inventory is the concrete blocker currently verified.
+
+This observation is read-only. Configure required environment values through the owner-controlled secure Vercel settings/secret manager and verify provider connectivity before promoting a new deployment. Do not copy secret values into source, chat, logs or browser-visible variables.
+
 # Current-main engineering checkpoint — 1 January 2027, commit 022a197
 
 This checkpoint supersedes earlier status statements below where they conflict. Historical dated records are retained for audit traceability.
