@@ -1,3 +1,16 @@
+# Current-main migration checkpoint — 1 January 2027, commit 0531d1a5
+
+This checkpoint supersedes older current-main snapshots below where they conflict. Historical migration evidence is retained.
+
+- The official MongoDB driver is declared and injected by both the normal Node server entrypoint and Nitro Vercel route. CI runs real replica-set integration against an isolated test cluster.
+- MongoDB is native and selected runtime adapters are composed when `MONGODB_URI` is configured. The Vercel project currently has zero environment variables and zero hidden production variables; no production MongoDB connection or database is configured.
+- The Atlas inspection found no ODEI application database and no dedicated least-privilege application user. Do not reuse the existing `atlasAdmin` user.
+- MongoDB OIDC/session/workspace/invitation/audit, OQ-06, account reservations and MAC persistence foundations exist. The platform-wide control-plane migration is not complete.
+- MAC approved change requests/approvals and Vercel sync execution remain on transitional PostgreSQL repositories. PR #804's MongoDB metadata/provider/job/deployment store is not yet the active approved-sync request store.
+- Notice Board HTTP routes and lifecycle worker remain PostgreSQL-backed despite the MongoDB adapter existing.
+- Production OIDC/KMS/trusted-origin configuration, authenticated browser acceptance, full MAC worker cutover, authoritative sell/close/reduce reservations and ledger/settlement reconciliation remain unverified.
+- Current main is `0531d1a5dbfca844008471d5c749e1a86d11ba31`; Vite CI, Browser E2E and CodeQL passed. Production alias remains on older commit `9209dfa456653154ef69aba3bfb44a16529098b1`.
+
 ## Direct MongoDB Atlas infrastructure inspection — 1 January 2027
 
 - Atlas project `ODEI Quant` contains one active `Cluster0` cluster, state `IDLE`, MongoDB `8.0.40`, AWS `EU_WEST_3`, Free tier. Its topology reports a replica set, so replica-set transaction support is available subject to driver connectivity and tested permissions.

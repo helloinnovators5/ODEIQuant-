@@ -1,3 +1,34 @@
+# Current-main holistic documentation audit — 1 January 2027, commit 0531d1a5
+
+This current-main section supersedes earlier current-main and production snapshots below where they conflict. Historical dated records are retained for audit history.
+
+## Inventory and validation
+
+- Current main: `0531d1a5dbfca844008471d5c749e1a86d11ba31`.
+- `docs/library-manifest.json` contains 89 canonical Markdown/YAML source entries. `docs/README.md` defines the one-to-one generated HTML policy; the production build recursively generates one standalone HTML page per manifest entry.
+- All 89 manifest source paths were retrieved from current main and structurally/status-marker scanned. The review checked document headings, implementation-state statements, stale dependency claims, old commit/PR references, and outstanding acceptance language. This is not a line-by-line legal/security review or verification of every external citation.
+- Mainline Vite CI, Browser E2E and CodeQL passed on the exact current main commit.
+- The scan found historical snapshots that still mention missing MongoDB driver wiring, older manifest counts, old production deployment SHAs, and superseded open PRs. These are retained only as dated history; new current-main summaries must be treated as authoritative.
+
+## Current cross-ecosystem evidence
+
+- MongoDB driver is declared and injected in the Node server and Nitro entrypoints. Production Atlas application DB, least-privilege app principal and production URI/database configuration remain absent. Selected adapters do not equal full control-plane migration.
+- MongoDB audit writer is composed when MongoDB is configured; production connection and database-level immutable audit permissions remain unverified.
+- MAC MongoDB persistence exists, but approved change-request/approval/sync state and worker execution remain on transitional PostgreSQL adapters. Do not equate durable generic MAC jobs with independently approved Vercel-sync jobs.
+- Notice Board MongoDB adapter exists, but HTTP API and lifecycle worker remain PostgreSQL-backed. Notification inbox/read receipts, fan-out and cutover parity remain open.
+- The OIDC/invitation and Workspace Members foundations are merged; production IdP/MFA/KMS/trusted-origin/client-secret and trusted email delivery remain unconfigured.
+- Frontend Chromium responsive tests cover all 24 module routes at 12 widths and public-homepage layout/navigation at 10 widths. WCAG/axe, screen-reader, Firefox/WebKit, real-device/touch, actual browser zoom and complete authenticated workflows remain unaccepted.
+- Backend health/readiness smoke metrics exist. They are not a representative application workload or production SLO. PR #823 merged as `6d007437869d3074676b5075caa588e5b1310e6d`; the bounded GET-only harness now measures the module-report collection by default and optionally accepts explicitly allowlisted OQ-01–OQ-24 report routes. Exact-head Vite CI, Browser E2E and CodeQL passed.
+- OQ-15/OQ-18 buy-side reservations exist; authoritative position inventory and atomic sell/close/reduce remain blocked. Settlement-to-ledger and portfolio projection recovery are incomplete.
+- Notice Board, Developer Platform, Telegram, WooCommerce, WordPress and PQC/Solana work remain separately tracked; research/scaffolds/adapters do not imply production operation.
+- Module acceptance remains 24 In Progress / 0 Verified built. Profitable autonomous trading and live-money readiness are not demonstrated.
+
+## Documentation governance findings
+
+- Several historical documents correctly preserve older source states; they must not be interpreted as current after the later merged PRs listed above.
+- The repository is public while `docs/README.md` itself says confidential operational runbooks, threat models and access-control material belong in a private store. The current audit identified this as a classification/release-review risk. No secrets were copied, exposed or removed; owner-led classification is required before relocating or deleting historical records.
+- Current production alias is still assigned to deployment `dpl_7fdcADZ9LW2PTYhc9rurpJfoBXax` built from `9209dfa456653154ef69aba3bfb44a16529098b1`, behind current main. Vercel project environment inventory returned zero variables and zero hidden production variables. Do not promote readiness or claim authenticated production operation.
+
 # Production observation — 1 January 2027, direct canonical-domain checks
 
 - `https://odeiquant.vercel.app/`: HTTP 200, public Vite homepage HTML served.

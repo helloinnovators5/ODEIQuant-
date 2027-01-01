@@ -1,3 +1,12 @@
+# Current-main responsive acceptance checkpoint — 1 January 2027, commit 0531d1a5
+
+- Exact-main Vite CI, Browser E2E and CodeQL passed.
+- Existing Chromium route matrix covers OQ-01–OQ-24 at 12 widths from 320px to 1920px, plus mobile sidebar keyboard focus trapping/restoration and 200%-zoom-equivalent CSS widths.
+- Public homepage checks cover overflow and navigation at 10 widths from 320px to 1440px, including keyboard-open and close-after-navigation behavior.
+- Coverage remains partial: no full axe/WCAG audit, screen-reader run, Firefox/WebKit suite, physical-device/touch-target audit, actual browser zoom run, slow-network/offline acceptance or complete authenticated production journey is evidenced.
+- Backend smoke on main checks health/readiness only. PR #823 is open and extends it to safe module-report GET routes; its exact-head checks are not yet accepted. No production latency/throughput/SLO measurement is claimed.
+- Production canonical alias is on deployment `dpl_7fdcADZ9LW2PTYhc9rurpJfoBXax` (commit `9209dfa456653154ef69aba3bfb44a16529098b1`), behind main. The Vercel project currently has no environment variables, so production readiness remains correctly fail-closed.
+
 # Current-main engineering checkpoint — 1 January 2027, commit 022a197
 
 This checkpoint supersedes earlier status statements below where they conflict. Historical dated records are retained for audit traceability.

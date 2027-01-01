@@ -38,3 +38,8 @@ This entrypoint composition does not migrate PostgreSQL control-plane data, prov
 ## Continuous integration acceptance
 
 The repository's `.github/workflows/mongodb-replica-set-ci.yml` provisions an isolated MongoDB 7 single-node replica set for pull requests and main-branch changes to MongoDB adapters. It initializes and waits for a writable primary, then runs `npm run test:mongodb-replica-set` with a disposable test database. This exercises real multi-document transaction semantics, concurrent account-capacity reservations, idempotent replay and expiry recovery. The workflow is not production-cluster failover evidence; multi-node failover, backup/restore, monitoring and operational runbooks remain separate acceptance gates.
+
+
+## Current-main configuration checkpoint — 1 January 2027
+
+The official MongoDB Node.js driver is a production dependency and is injected by both the normal Node server entrypoint and the Nitro Vercel route. CI provisions an isolated MongoDB replica set for adapter integration tests. This is not production Atlas acceptance: the Vercel project inventory currently has zero environment variables and zero hidden production variables, and the Atlas application database plus dedicated least-privilege application user are not provisioned. The production connection, backup/restore, failover and operational monitoring gates remain open.

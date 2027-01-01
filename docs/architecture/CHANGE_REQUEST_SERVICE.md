@@ -1,4 +1,4 @@
-# PostgreSQL Change Request Service
+# Transitional PostgreSQL Change Request Service
 
 ## Purpose
 
@@ -32,3 +32,8 @@ Request creation, approval/rejection and cancellation remain service-only and ar
 ## Verification
 
 The PostgreSQL integration test runs against the ephemeral PostgreSQL 16 CI database after all migrations. It verifies request creation, self-approval denial, independent active approval, rejection, cancellation, secret-value rejection, and atomic audit insertion. Unit tests exercise transaction order, rollback, and validation.
+
+
+## MongoDB-native architecture boundary — 1 January 2027
+
+MongoDB is the native datastore decision. This service is the current transitional PostgreSQL implementation, not the target architecture. The MongoDB MAC metadata/provider/job/deployment store does not yet replace the approved change-request/approval repository consumed by the MAC API and Vercel sync worker. Preserve separation of duties, immutable request fingerprints, approval expiry/scope revalidation, transactionally coupled audit and idempotency when porting this workflow. Do not dual-write or create competing authorities. Production operation is not claimed.

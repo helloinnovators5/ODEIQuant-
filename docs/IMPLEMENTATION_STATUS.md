@@ -1,3 +1,19 @@
+# Current-main audit checkpoint — 1 January 2027, commit 0531d1a5
+
+This is the newest repository snapshot and supersedes older current-main statements below where they conflict. Earlier dated snapshots are retained as history.
+
+- **Main:** `0531d1a5dbfca844008471d5c749e1a86d11ba31`. Vite CI, Browser E2E and CodeQL passed on this exact main commit.
+- **Documentation:** 89 canonical Markdown/YAML sources are listed in `docs/library-manifest.json`; the build generator produces 89 standalone HTML editions. The full 89-source structural/status-marker audit has been completed. It is not a legal review, penetration test or line-by-line validation of every external research citation.
+- **Frontend:** Chromium tests cover all 24 OQ module routes at 12 viewport widths (320–1920 CSS px), public homepage overflow at 10 widths (320–1440 px), mobile keyboard navigation and sidebar focus behavior. Cross-browser Firefox/WebKit, real-device, screen-reader, axe/WCAG, touch-target and full authenticated workflow acceptance remain open.
+- **Backend responsiveness:** main contains the bounded GET-only health/readiness smoke harness. It reports throughput and p50/p95/p99/max latency, but no controlled production measurement or SLO baseline has been recorded. PR #823 merged as `6d007437869d3074676b5075caa588e5b1310e6d`. The GET-only harness now includes `/v1/module-reports` by default and supports explicitly allowlisted OQ-01–OQ-24 report routes through `API_RESPONSIVENESS_ROUTES`; Vite CI, Browser E2E and CodeQL passed on the exact PR head.
+- **Production:** the canonical alias remains on READY deployment `dpl_7fdcADZ9LW2PTYhc9rurpJfoBXax`, commit `9209dfa456653154ef69aba3bfb44a16529098b1`, behind current main. Vercel's project environment inventory returned zero variables and zero hidden production variables. Keep readiness fail-closed; do not invent or expose credentials.
+- **MongoDB:** the official driver is a package dependency and is injected by `server/index.mjs` and the Nitro Vercel route. MongoDB is native and selected runtime adapters exist. Production `MONGODB_URI` / database configuration is absent; the Atlas application database and dedicated least-privilege application user are not provisioned. The platform-wide control-plane migration is incomplete.
+- **MAC:** PR #804's MongoDB variable metadata/provider/job/deployment persistence is merged and runtime-exposed. The approved request/approval repository and Vercel sync worker still use transitional PostgreSQL stores. Vault/KMS resolution, worker cutover, retries/compensation and end-to-end non-production Vercel reconciliation remain outstanding.
+- **Notice Board:** MongoDB persistence adapters exist, but current HTTP routes and lifecycle worker remain on the PostgreSQL store. Inbox/read-receipt parity, lifecycle batching, notification fan-out and safe single-authority cutover remain outstanding.
+- **Identity:** MongoDB OIDC/invitation code and Workspace Members UI are merged. Production IdP registration, MFA, trusted origins, KMS/client-secret providers, callback, trusted invitation delivery and authenticated production acceptance remain unverified.
+- **Trading:** buy-side reservation foundations and signed paper qualification verifier exist. Authoritative instrument inventory and atomic sell/close/reduce reservations, durable order/fill/portfolio/ledger recovery, production broker adapter and independent forward-performance evidence remain outstanding. No profitability or live-money readiness is claimed.
+- **Module acceptance:** 24 In Progress / 0 Not started / 0 Verified built. Shared foundations, passing CI and deployment READY do not satisfy module-level acceptance.
+
 ## MongoDB Atlas production-foundation inspection — 1 January 2027
 
 - Atlas `ODEI Quant / Cluster0` is active (IDLE), MongoDB 8.0.40, AWS EU_WEST_3, Free tier, replica-set topology.

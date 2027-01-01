@@ -1,3 +1,10 @@
+## Current-main update — 1 January 2027, main 0531d1a5
+
+- Main's existing `npm run api:responsiveness` remains a bounded, GET-only smoke against `/v1/health` and `/v1/ready`; it measures throughput and p50/p95/p99/max latency and is not a production load/SLO test.
+- PR #823 merged as `6d007437869d3074676b5075caa588e5b1310e6d`. The smoke profile now measures the module-report collection by default and supports explicitly allowlisted per-module report routes. It rejects external URLs and non-allowlisted routes before requests. Exact-head Vite CI, Browser E2E and CodeQL passed.
+- A readiness HTTP 503 is expected while required production dependencies are absent. Do not use `API_RESPONSIVENESS_REQUIRE_READY=1` against the current production environment as a release gate until owner-configured database and identity dependencies are present.
+- The Vercel project inventory currently returns zero environment variables and zero hidden production variables; no production backend performance result is available. Production SLOs must be defined before a benchmark can be accepted.
+
 # Production observation — 1 January 2027, direct canonical-domain checks
 
 - `https://odeiquant.vercel.app/`: HTTP 200, public Vite homepage HTML served.
