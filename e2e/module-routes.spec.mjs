@@ -16,7 +16,7 @@ test("all 24 module deep links render their matching module identity", async ({ 
 });
 
 test("overview tabs follow keyboard navigation semantics", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/#/dashboard");
 
   const tabs = page.getByRole("tablist", { name: "Overview sections" });
   const delivery = tabs.getByRole("tab", { name: "Delivery" });
