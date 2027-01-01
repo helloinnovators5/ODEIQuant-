@@ -892,14 +892,14 @@ describe("Role dashboards and menus", () => {
 
     expect(screen.getByRole("heading", { level: 2, name: "Tenant Owner dashboard" })).toBeInTheDocument();
     expect(screen.getByText("8 permissions")).toBeInTheDocument();
-    expect(sidebarNav().getAllByRole("button")).toHaveLength(7);
+    expect(sidebarNav().getAllByRole("button")).toHaveLength(8);
 
     await user.selectOptions(roleSelect(), "workspace_viewer");
 
     expect(screen.getByRole("heading", { level: 2, name: "Workspace Viewer dashboard" })).toBeInTheDocument();
     expect(screen.getByText("1 permission")).toBeInTheDocument();
     // A viewer holds `module:read` alone, so the menu is exactly the destinations that grant
-    // it: overview, registry and the workspace Notice Board.
+    // it: overview, Knowledge Base, registry and the workspace Notice Board.
     expect(
       sidebarNav()
         .getAllByRole("button")
