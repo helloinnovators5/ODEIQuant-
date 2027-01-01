@@ -222,7 +222,7 @@ test("public homepage stays within mobile and desktop viewports", async ({ page 
     expect(dimensions.body, `public homepage body overflows at ${width}px`).toBeLessThanOrEqual(
       dimensions.viewport,
     );
-    await expect(page.getByRole("link", { name: /sign in/i })).toBeVisible();
+    await expect(page.locator(".public-nav").getByRole("link", { name: /sign in/i })).toBeVisible();
   }
 });
 
