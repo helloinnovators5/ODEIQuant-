@@ -4,7 +4,7 @@ test("desktop shell renders the product and supports primary navigation", async 
   const pageErrors = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
 
-  await page.goto("/");
+  await page.goto("/#/dashboard");
   await expect(page.getByText("ODEI Quant", { exact: true }).first()).toBeVisible();
 
   const navigation = page.getByRole("navigation", { name: "Main navigation" });
@@ -23,7 +23,7 @@ test("desktop shell renders the product and supports primary navigation", async 
 
 test("narrow viewport keeps the navigation usable without horizontal page overflow", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/");
+  await page.goto("/#/dashboard");
 
   const navigation = page.getByRole("navigation", { name: "Main navigation" });
   await expect(navigation).toBeVisible();
@@ -43,7 +43,7 @@ test("all primary destinations support navigation and browser history", async ({
   const pageErrors = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
 
-  await page.goto("/");
+  await page.goto("/#/dashboard");
   const navigation = page.getByRole("navigation", { name: "Main navigation" });
   const destinations = [
     "Overview",
@@ -79,7 +79,7 @@ test("all primary destinations support navigation and browser history", async ({
 test("primary destinations remain within the viewport at narrow and tablet widths", async ({ page }) => {
   for (const width of [320, 360, 390, 680, 768]) {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto("/");
+    await page.goto("/#/dashboard");
 
     const navigation = page.getByRole("navigation", { name: "Main navigation" });
     await expect(navigation).toBeVisible();
