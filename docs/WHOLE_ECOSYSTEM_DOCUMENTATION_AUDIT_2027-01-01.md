@@ -1,3 +1,12 @@
+# Current-main audit recheck — 1 January 2027, after MAC and broker foundations
+
+- PR #804 merged MongoDB-native MAC persistence primitives (variable metadata, provider bindings, durable jobs, deployment history, fenced leases and audit) with replica-set integration. The authenticated MAC API, Vault/KMS secret resolution, Vercel worker, retry/compensation and production deployment are not yet wired to this store.
+- PR #805 merged a sandbox-only broker certification harness. It never enables live execution and does not constitute a production VT Markets adapter.
+- PR #802 merged signed sell-side exposure arithmetic for paper risk evaluation. Account-reserved sells, closes and reductions remain blocked pending authoritative instrument positions and atomic exit reservations.
+- PR #807 is open for signed Ed25519 paper qualification evidence and stricter operational metrics. Vite CI and PostgreSQL migration tests passed; Browser E2E and CodeQL are running. Qualification remains false without an independently signed evidence package, and live execution authorization remains false.
+- MongoDB OIDC login/invitations and Workspace Members UI are merged in #793/#795, but production IdP/MFA/KMS/secret/origin/callback acceptance is outstanding and email delivery remains `not_configured`.
+- No OQ module is marked Verified Built based on these increments. Profitable autonomous trading is not established.
+
 # Current-main audit recheck — 1 January 2027, after PR #795
 
 This checkpoint supersedes earlier statements below where they conflict; historical findings remain for traceability.

@@ -76,3 +76,11 @@ and demotes the shipped PostgreSQL layer to transitional implementation.
   answers.
 - The platform is in a mixed transitional state: selected workflows persist through MongoDB adapters, while PostgreSQL-backed control-plane configuration, change requests/approvals, Vercel environment synchronization and other repositories remain. Production-wide MongoDB connectivity, data migration/reconciliation, backup/restore, least-privilege operations and final readiness acceptance are not verified. Do not describe the platform as fully migrated or claim production MongoDB readiness.
 - This record makes no OQ module `Verified built`. Reaching a datastore is not acceptance evidence.
+
+
+## MAC and broker implementation checkpoint — 1 January 2027
+
+PR #804 adds MongoDB collections and a tested persistence adapter for MAC environment-variable metadata, provider bindings, durable operation jobs, worker leases/fencing, deployment history and audit. It is a persistence foundation only. The authenticated MAC API/UI, Vault/KMS resolution, Vercel worker execution, retry/compensation, production secret sync and end-to-end reconciliation still require migration from the transitional PostgreSQL repositories.
+
+PR #805 adds a sandbox-only broker adapter certification harness. It cannot authorize or transmit live orders. Production broker integration, account permissions, legal entity/venue validation, sandbox certification against the actual broker and settlement/reconciliation remain separate acceptance gates.
+
