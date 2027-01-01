@@ -35,6 +35,16 @@ function trustedHttpsUrl(value, label, { allowQuery = false } = {}) {
   return parsed;
 }
 
+function binaryBuffer(value) {
+  if (Buffer.isBuffer(value) || value instanceof Uint8Array) return Buffer.from(value);
+  // BSON deserializes generic binary values as Binary instances rather than Buffers.
+  if (typeof value?.value === "function") {
+    const bytes = value.value(true);
+    if (Buffer.isBuffer(bytes) || bytes instanceof Uint8Array) return Buffer.from(bytes);
+  }
+  throw new TypeError("OIDC transaction ciphertext is invalid.");
+}
+
 function validateCiphertext(value) {
   const bytes = Buffer.isBuffer(value) || value instanceof Uint8Array ? Buffer.from(value) : null;
   if (!bytes || bytes.byteLength < 28 || bytes.byteLength > 4_096) {
@@ -273,7 +283,7 @@ export function createMongoAdminOidcTransactionStore(
       let plaintext;
       try {
         plaintext = await kms.decrypt({
-          ciphertext: Buffer.from(row.encryptedPayload),
+          ciphertext: binaryBuffer(row.encryptedPayload),
           keyReference: validateKeyReference(row.encryptionKeyReference),
           context,
         });

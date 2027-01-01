@@ -2514,4 +2514,155 @@ describe("provider webhook HTTP ingress", () => {
     expect(response.status).toBe(503);
     expect(await response.json()).toEqual({ accepted: false, reason: "webhook_handler_unavailable" });
   });
+  it("scopes workspace invitation list, create and revoke to the selected workspace admin", async () => {
+    const ids = {
+      actor: "11111111-1111-4111-8111-111111111111",
+      tenant: "22222222-2222-4222-8222-222222222222",
+      workspace: "33333333-3333-4333-8333-333333333333",
+      invitation: "44444444-4444-4444-8444-444444444444",
+    };
+    const principal = {
+      adminUserId: ids.actor,
+      issuer: "https://identity.example.test",
+      subject: "workspace-admin-subject",
+      selectedWorkspaceId: ids.workspace,
+    };
+    const sessionSecurity = {
+      authenticate: vi.fn(async () => principal),
+      listWorkspaces: vi.fn(async () => ({
+        selectedWorkspaceId: ids.workspace,
+        items: [{ tenantId: ids.tenant, workspaceId: ids.workspace, role: "workspace_admin" }],
+      })),
+      verifyMutationCsrf: vi.fn(async () => true),
+    };
+    const workspaceInvitations = {
+      list: vi.fn(async () => [
+        { invitationId: ids.invitation, email: "member@example.test", role: "workspace_viewer" },
+      ]),
+      create: vi.fn(async () => ({
+        invitationId: ids.invitation,
+        email: "member@example.test",
+        role: "workspace_viewer",
+        expiresAt: "2026-12-31T12:05:00.000Z",
+        deliveryState: "not_configured",
+        token: Buffer.alloc(32, 4).toString("base64url"),
+      })),
+      revoke: vi.fn(async () => true),
+    };
+    await start({ sessionSecurity, workspaceInvitations });
+    const listed = await fetch(`${baseUrl}/v1/auth/workspace-invitations`);
+    expect(listed.status).toBe(200);
+    expect(await listed.json()).toMatchObject({ items: [{ invitationId: ids.invitation }] });
+
+    const created = await fetch(`${baseUrl}/v1/auth/workspace-invitations`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-odei-csrf-token": "valid-csrf-token" },
+      body: JSON.stringify({ email: "Member@Example.test", role: "workspace_viewer" }),
+    });
+    expect(created.status).toBe(201);
+    const createdBody = await created.json();
+    expect(createdBody.invitationToken).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(createdBody.deliveryState).toBe("not_configured");
+    expect(workspaceInvitations.create).toHaveBeenCalledWith({
+      tenantId: ids.tenant,
+      workspaceId: ids.workspace,
+      actorId: ids.actor,
+      issuer: principal.issuer,
+      email: "Member@Example.test",
+      role: "workspace_viewer",
+    });
+
+    const revoked = await fetch(`${baseUrl}/v1/auth/workspace-invitations/${ids.invitation}`, {
+      method: "DELETE",
+      headers: { "x-odei-csrf-token": "valid-csrf-token" },
+    });
+    expect(revoked.status).toBe(200);
+    expect(await revoked.json()).toEqual({ revoked: true });
+    expect(workspaceInvitations.revoke).toHaveBeenCalledWith({
+      tenantId: ids.tenant,
+      workspaceId: ids.workspace,
+      actorId: ids.actor,
+      issuer: principal.issuer,
+      invitationId: ids.invitation,
+    });
+    expect(sessionSecurity.verifyMutationCsrf).toHaveBeenCalledTimes(2);
+  });
+
+  it("denies invitation administration to non-admin workspace members", async () => {
+    const sessionSecurity = {
+      authenticate: vi.fn(async () => ({
+        adminUserId: "11111111-1111-4111-8111-111111111111",
+        issuer: "https://identity.example.test",
+        selectedWorkspaceId: "33333333-3333-4333-8333-333333333333",
+      })),
+      listWorkspaces: vi.fn(async () => ({
+        selectedWorkspaceId: "33333333-3333-4333-8333-333333333333",
+        items: [
+          {
+            tenantId: "22222222-2222-4222-8222-222222222222",
+            workspaceId: "33333333-3333-4333-8333-333333333333",
+            role: "workspace_viewer",
+          },
+        ],
+      })),
+      verifyMutationCsrf: vi.fn(async () => true),
+    };
+    const workspaceInvitations = {
+      list: vi.fn(),
+      create: vi.fn(),
+      revoke: vi.fn(),
+    };
+    await start({ sessionSecurity, workspaceInvitations });
+    const response = await fetch(`${baseUrl}/v1/auth/workspace-invitations`);
+    expect(response.status).toBe(403);
+    expect((await response.json()).error.code).toBe("WORKSPACE_ADMIN_REQUIRED");
+    expect(workspaceInvitations.list).not.toHaveBeenCalled();
+  });
+  it("starts invitation OIDC from a POST body without placing the bearer token in the URL", async () => {
+    const state = Buffer.alloc(32, 21).toString("base64url");
+    const nonce = Buffer.alloc(32, 22).toString("base64url");
+    const challenge = Buffer.alloc(32, 23).toString("base64url");
+    const invitationToken = Buffer.alloc(32, 24).toString("base64url");
+    const params = new URLSearchParams({
+      response_type: "code",
+      client_id: "odei-admin",
+      redirect_uri: "https://admin.odeiquant.example/v1/auth/oidc/callback",
+      scope: "openid",
+      state,
+      nonce,
+      code_challenge: challenge,
+      code_challenge_method: "S256",
+    });
+    const beginLogin = vi.fn(async () => ({
+      state,
+      authorizationUrl: `https://identity.example.test/authorize?${params}`,
+      expiresAt: new Date(Date.now() + 300_000).toISOString(),
+    }));
+    await start({
+      allowedOrigins: ["https://admin.odeiquant.example"],
+      oidcLogin: {
+        authorizationOrigins: ["https://identity.example.test"],
+        redirectUri: "https://admin.odeiquant.example/v1/auth/oidc/callback",
+        beginLogin,
+      },
+    });
+    const response = await fetch(`${baseUrl}/v1/auth/oidc/start`, {
+      method: "POST",
+      headers: {
+        Origin: "https://admin.odeiquant.example",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ invitationToken }),
+    });
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toContain("application/json");
+    expect(await response.json()).toEqual({
+      authorizationUrl: `https://identity.example.test/authorize?${params}`,
+    });
+    expect(beginLogin).toHaveBeenCalledWith({ invitationToken });
+    expect(
+      response.headers.getSetCookie().some((value) => value.startsWith(`__Host-odei_oidc_state=${state};`)),
+    ).toBe(true);
+    expect(response.url).not.toContain(invitationToken);
+  });
 });

@@ -130,15 +130,17 @@ export function createMongoWorkspaceInvitationStore({
     if (![tenantId, workspaceId, actorId].every(validId))
       throw new TypeError("Workspace invitation scope is invalid.");
     const trustedIssuer = validateIssuer(issuer);
-    const [tenant, workspace, actor, membership] = await Promise.all([
-      tenants.findOne({ id: tenantId, state: "active" }, { session: transaction }),
-      workspaces.findOne({ id: workspaceId, tenantId, state: "active" }, { session: transaction }),
-      adminUsers.findOne({ id: actorId, active: true }, { session: transaction }),
-      memberships.findOne(
-        { tenantId, workspaceId, adminUserId: actorId, state: "active", roleKey: "workspace_admin" },
-        { session: transaction },
-      ),
-    ]);
+    // MongoDB does not support parallel operations on one transaction session.
+    const tenant = await tenants.findOne({ id: tenantId, state: "active" }, { session: transaction });
+    const workspace = await workspaces.findOne(
+      { id: workspaceId, tenantId, state: "active" },
+      { session: transaction },
+    );
+    const actor = await adminUsers.findOne({ id: actorId, active: true }, { session: transaction });
+    const membership = await memberships.findOne(
+      { tenantId, workspaceId, adminUserId: actorId, state: "active", roleKey: "workspace_admin" },
+      { session: transaction },
+    );
     if (!tenant || !workspace || !actor || actor.externalIssuer !== trustedIssuer || !membership)
       throw new Error("ACTIVE_WORKSPACE_ADMIN_REQUIRED");
     return trustedIssuer;
@@ -361,13 +363,16 @@ export function createMongoWorkspaceInvitationStore({
           ) {
             throw new Error("INVITATION_NOT_VALID");
           }
-          const [tenant, workspace] = await Promise.all([
-            tenants.findOne({ id: invitation.tenantId, state: "active" }, { session: transaction }),
-            workspaces.findOne(
-              { id: invitation.workspaceId, tenantId: invitation.tenantId, state: "active" },
-              { session: transaction },
-            ),
-          ]);
+          // Keep transaction-session operations sequential; the Node driver does not support
+          // concurrent commands within one transaction.
+          const tenant = await tenants.findOne(
+            { id: invitation.tenantId, state: "active" },
+            { session: transaction },
+          );
+          const workspace = await workspaces.findOne(
+            { id: invitation.workspaceId, tenantId: invitation.tenantId, state: "active" },
+            { session: transaction },
+          );
           if (!tenant || !workspace) throw new Error("INVITATION_WORKSPACE_NOT_ACTIVE");
           let user = await adminUsers.findOne(
             { externalIssuer: issuer, externalSubject: verifiedIdentity.subject },
