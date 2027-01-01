@@ -45,7 +45,14 @@ test("all primary destinations support navigation and browser history", async ({
 
   await page.goto("/");
   const navigation = page.getByRole("navigation", { name: "Main navigation" });
-  const destinations = ["Overview", "Knowledge Base", "Module registry", "Approvals", "Configuration", "Demo data"];
+  const destinations = [
+    "Overview",
+    "Knowledge Base",
+    "Module registry",
+    "Approvals",
+    "Configuration",
+    "Demo data",
+  ];
 
   for (const label of destinations) {
     const destination = navigation.getByRole("button", { name: label });
