@@ -133,7 +133,8 @@ export function createMongoKnowledgeBaseStore({
 
   async function upsertDocument(input, actor) {
     const normalized = normalizeDocument(input);
-    const actorId = validText(actor?.actorId, "actorId", 255);
+    const actorId = validText(actor?.actorId, "actorId", 36);
+    if (!UUID.test(actorId)) throw new TypeError("Knowledge actorId must be a UUID.");
     const now = new Date();
     const session = client.startSession();
     let result;
@@ -167,13 +168,14 @@ export function createMongoKnowledgeBaseStore({
           { tenantId: normalized.tenantId, workspaceId: normalized.workspaceId, documentId, version, title: normalized.title, content: normalized.content, contentHash: normalized.contentHash, sourceVersion: normalized.sourceVersion, sourceUri: normalized.sourceUri, visibility: normalized.visibility, createdAt: now, createdBy: actorId },
           { session },
         );
-        await auditWriter.write({
-          actorId,
-          tenantId: normalized.tenantId,
-          workspaceId: normalized.workspaceId,
-          action: "knowledge.document.versioned",
-          outcome: "success",
-          metadata: { documentId, sourceId: normalized.sourceId, version, contentHash: normalized.contentHash },
+        await auditWriter.appendInTransaction({
+          event: {
+            actorId,
+            action: "knowledge.document.versioned",
+            targetReference: documentId,
+            outcome: "success",
+            metadata: { tenantId: normalized.tenantId, workspaceId: normalized.workspaceId, sourceId: normalized.sourceId, version, contentHash: normalized.contentHash },
+          },
           session,
         });
         result = Object.freeze({ changed: true, documentId, version });
@@ -294,7 +296,9 @@ export function createMongoKnowledgeBaseStore({
     const description = validText(input.description, "description", 4_000);
     const record = { id: randomUUID(), ...scope, findingType, subjectId, description, state: "open", detectedAt: new Date(), evidence: Array.isArray(input.evidence) ? input.evidence.slice(0, 50) : [] };
     await maintenanceFindings.insertOne(record);
-    await auditWriter.write({ actorId: validText(input.actorId, "actorId", 255), tenantId: scope.tenantId, workspaceId: scope.workspaceId, action: "knowledge.maintenance.finding", outcome: "accepted", metadata: { findingId: record.id, findingType, subjectId } });
+    const actorId = validText(input.actorId, "actorId", 36);
+    if (!UUID.test(actorId)) throw new TypeError("Knowledge actorId must be a UUID.");
+    await auditWriter.write({ actorId, action: "knowledge.maintenance.finding", targetReference: record.id, outcome: "accepted", metadata: { tenantId: scope.tenantId, workspaceId: scope.workspaceId, findingType, subjectId } });
     return Object.freeze({ id: record.id, findingType, state: record.state });
   }
 
