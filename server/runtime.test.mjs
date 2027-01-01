@@ -848,6 +848,4 @@ describe("server runtime wiring", () => {
     expect(mongo.workspaceInvitations).toBeDefined();
     expect(runtime.server.listening).toBe(false);
   });
-
-
 });
