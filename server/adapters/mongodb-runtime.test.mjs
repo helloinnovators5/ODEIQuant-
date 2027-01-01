@@ -50,6 +50,12 @@ function makeClient({
     ["market_data_observations", makeCollection()],
     ["paper_portfolios", makeCollection()],
     ["paper_portfolio_fills", makeCollection()],
+    ["knowledge_documents", makeCollection()],
+    ["knowledge_document_versions", makeCollection()],
+    ["knowledge_ingestion_runs", makeCollection()],
+    ["knowledge_graph_nodes", makeCollection()],
+    ["knowledge_graph_edges", makeCollection()],
+    ["knowledge_maintenance_findings", makeCollection()],
   ]);
   const database = {
     collection: (name) => collections.get(name),
