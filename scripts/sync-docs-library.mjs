@@ -261,11 +261,7 @@ const publicIndex = {
 };
 const knowledgeDirectory = resolve("dist/knowledge-base");
 await mkdir(knowledgeDirectory, { recursive: true });
-await writeFile(
-  resolve(knowledgeDirectory, "public-index.json"),
-  JSON.stringify(publicIndex),
-  "utf8",
-);
+await writeFile(resolve(knowledgeDirectory, "public-index.json"), JSON.stringify(publicIndex), "utf8");
 console.log(
   "Generated public knowledge index with " +
     publicIndex.documents.length +
