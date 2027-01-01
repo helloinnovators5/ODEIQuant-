@@ -78,6 +78,11 @@ export function PublicHome() {
           onClick={(event) => {
             if (event.target instanceof Element && event.target.closest("a")) setMenuOpen(false);
           }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && event.target instanceof Element && event.target.closest("a")) {
+              setMenuOpen(false);
+            }
+          }}
         >
           <a href="#ecosystem">Ecosystem</a>
           <a href="#capabilities">Capabilities</a>
