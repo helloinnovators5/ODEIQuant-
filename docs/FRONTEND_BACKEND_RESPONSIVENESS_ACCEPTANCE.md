@@ -1,4 +1,4 @@
-## Current-main update — 1 January 2027, main 0531d1a5
+## Current-main update — 1 January 2027, main 79bdbad3
 
 - Main's existing `npm run api:responsiveness` remains a bounded, GET-only smoke against `/v1/health` and `/v1/ready`; it measures throughput and p50/p95/p99/max latency and is not a production load/SLO test.
 - PR #823 merged as `6d007437869d3074676b5075caa588e5b1310e6d`. The smoke profile now measures the module-report collection by default and supports explicitly allowlisted per-module report routes. It rejects external URLs and non-allowlisted routes before requests. Exact-head Vite CI, Browser E2E and CodeQL passed.

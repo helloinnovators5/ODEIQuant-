@@ -1,4 +1,6 @@
-# Current-main migration checkpoint — 1 January 2027, commit 0531d1a5
+# Current-main migration checkpoint — 1 January 2027, commit 79bdbad3
+
+PR #823 and PR #824 are merged. This checkpoint supersedes earlier current-main summaries below.
 
 This checkpoint supersedes older current-main snapshots below where they conflict. Historical migration evidence is retained.
 

@@ -1,4 +1,6 @@
-# Current-main audit checkpoint — 1 January 2027, commit 0531d1a5
+# Current-main audit checkpoint — 1 January 2027, commit 79bdbad3
+
+PR #823 (backend responsiveness route coverage) and PR #824 (holistic documentation/status reconciliation) are now merged. This snapshot supersedes the earlier 0531d1a5 checkpoint below.
 
 This is the newest repository snapshot and supersedes older current-main statements below where they conflict. Earlier dated snapshots are retained as history.
 

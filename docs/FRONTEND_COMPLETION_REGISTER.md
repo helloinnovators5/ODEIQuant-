@@ -1,4 +1,4 @@
-# Current-main responsive acceptance checkpoint — 1 January 2027, commit 0531d1a5
+# Current-main responsive acceptance checkpoint — 1 January 2027, commit 79bdbad3
 
 - Exact-main Vite CI, Browser E2E and CodeQL passed.
 - Existing Chromium route matrix covers OQ-01–OQ-24 at 12 widths from 320px to 1920px, plus mobile sidebar keyboard focus trapping/restoration and 200%-zoom-equivalent CSS widths.
