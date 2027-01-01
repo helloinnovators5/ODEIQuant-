@@ -109,6 +109,13 @@
       "htmlPath": "architecture/SERVER_SIDE_ADMIN_FOUNDATION.html"
     },
     {
+      "path": "docs/AUTONOMOUS_KNOWLEDGE_SYSTEM.md",
+      "title": "AUTONOMOUS KNOWLEDGE SYSTEM",
+      "category": "Implementation",
+      "format": "MD",
+      "htmlPath": "AUTONOMOUS_KNOWLEDGE_SYSTEM.html"
+    },
+    {
       "path": "docs/AUTONOMOUS_TRADING_PROFITABILITY_ACCEPTANCE.md",
       "title": "AUTONOMOUS TRADING PROFITABILITY ACCEPTANCE",
       "category": "Quant & Trading",
