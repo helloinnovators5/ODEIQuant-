@@ -20,15 +20,39 @@ if (!rawBase) {
   throw new Error("Set API_RESPONSIVENESS_URL to an explicit local or controlled preview base URL.");
 }
 const base = new URL(rawBase);
-if (!["http:", "https:"].includes(base.protocol) || base.username || base.password || base.search || base.hash) {
-  throw new Error("API_RESPONSIVENESS_URL must be an HTTP(S) origin/base path without credentials, query or fragment.");
+if (
+  !["http:", "https:"].includes(base.protocol) ||
+  base.username ||
+  base.password ||
+  base.search ||
+  base.hash
+) {
+  throw new Error(
+    "API_RESPONSIVENESS_URL must be an HTTP(S) origin/base path without credentials, query or fragment.",
+  );
 }
-const requestCount = positiveInteger(process.env.API_RESPONSIVENESS_REQUESTS, 60, 5_000, "API_RESPONSIVENESS_REQUESTS");
-const concurrency = positiveInteger(process.env.API_RESPONSIVENESS_CONCURRENCY, 10, 100, "API_RESPONSIVENESS_CONCURRENCY");
-const timeoutMs = positiveInteger(process.env.API_RESPONSIVENESS_TIMEOUT_MS, 5_000, 60_000, "API_RESPONSIVENESS_TIMEOUT_MS");
-const maxP95Ms = process.env.API_RESPONSIVENESS_MAX_P95_MS === undefined
-  ? null
-  : positiveInteger(process.env.API_RESPONSIVENESS_MAX_P95_MS, 0, 60_000, "API_RESPONSIVENESS_MAX_P95_MS");
+const requestCount = positiveInteger(
+  process.env.API_RESPONSIVENESS_REQUESTS,
+  60,
+  5_000,
+  "API_RESPONSIVENESS_REQUESTS",
+);
+const concurrency = positiveInteger(
+  process.env.API_RESPONSIVENESS_CONCURRENCY,
+  10,
+  100,
+  "API_RESPONSIVENESS_CONCURRENCY",
+);
+const timeoutMs = positiveInteger(
+  process.env.API_RESPONSIVENESS_TIMEOUT_MS,
+  5_000,
+  60_000,
+  "API_RESPONSIVENESS_TIMEOUT_MS",
+);
+const maxP95Ms =
+  process.env.API_RESPONSIVENESS_MAX_P95_MS === undefined
+    ? null
+    : positiveInteger(process.env.API_RESPONSIVENESS_MAX_P95_MS, 0, 60_000, "API_RESPONSIVENESS_MAX_P95_MS");
 const requireReady = process.env.API_RESPONSIVENESS_REQUIRE_READY === "1";
 const routes = ["/v1/health", "/v1/ready"];
 
@@ -89,7 +113,9 @@ const health = results.find((result) => result.route === "/v1/health");
 const ready = results.find((result) => result.route === "/v1/ready");
 const healthFailed = health.failedRequests > 0;
 const readinessFailed = requireReady && ready.failedRequests > 0;
-const latencyFailed = maxP95Ms !== null && results.some((result) => result.latencyMs.p95 === null || result.latencyMs.p95 > maxP95Ms);
+const latencyFailed =
+  maxP95Ms !== null &&
+  results.some((result) => result.latencyMs.p95 === null || result.latencyMs.p95 > maxP95Ms);
 const report = {
   schemaVersion: 1,
   baseOrigin: base.origin,
