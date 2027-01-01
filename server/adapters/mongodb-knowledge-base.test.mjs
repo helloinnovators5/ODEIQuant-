@@ -50,7 +50,7 @@ const workspaceId = "22222222-2222-4222-8222-222222222222";
 
 describe("MongoDB knowledge base", () => {
   it("requires transaction-capable MongoDB and an audit writer", () => {
-    expect(() => createMongoKnowledgeBaseStore()).toThrow(/collections/);
+    expect(() => createMongoKnowledgeBaseStore()).toThrow(/collection is required/);
   });
 
   it("creates scoped indexes for documents, versions, ingestion and graph data", async () => {
