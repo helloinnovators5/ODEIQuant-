@@ -584,9 +584,10 @@ describe("Mobile bottom navigation", () => {
     render(<App />);
 
     const items = bottomNav().getAllByRole("button");
-    expect(items).toHaveLength(7);
+    expect(items).toHaveLength(8);
     expect(items.map((item) => item.textContent)).toEqual([
       "◫Overview",
+      "⌕Knowledge",
       "▦Modules",
       "▤Notices",
       "✓Approvals",
@@ -692,6 +693,7 @@ describe("Module registry drill-down", () => {
 describe("Collapsible sidebar", () => {
   const labels = [
     "Overview",
+    "Knowledge Base",
     "Module registry",
     "Notice Board",
     "Approvals",
@@ -815,7 +817,7 @@ describe("Phone sidebar", () => {
     expect(screen.getByRole("button", { name: "Expand sidebar" })).toHaveAttribute("aria-expanded", "false");
     expect(sidebar()).toHaveClass("is-collapsed");
     expect(screen.getByRole("heading", { level: 1, name: "Platform overview" })).toBeInTheDocument();
-    expect(sidebarNav().getAllByRole("button")).toHaveLength(7);
+    expect(sidebarNav().getAllByRole("button")).toHaveLength(8);
   });
 
   it("closes the drawer once a destination is chosen", async () => {
@@ -902,7 +904,7 @@ describe("Role dashboards and menus", () => {
       sidebarNav()
         .getAllByRole("button")
         .map((item) => item.textContent),
-    ).toEqual(["◫Overview", "▦Module registry24", "▤Notice Board"]);
+    ).toEqual(["◫Overview", "⌕Knowledge Base", "▦Module registry24", "▤Notice Board"]);
     expect(window.localStorage.getItem("odei.role")).toBe("workspace_viewer");
   });
 
@@ -930,7 +932,7 @@ describe("Role dashboards and menus", () => {
     await user.selectOptions(roleSelect(), "workspace_member");
 
     expect(screen.getByRole("heading", { level: 1, name: "Platform overview" })).toBeInTheDocument();
-    expect(sidebarNav().getAllByRole("button")).toHaveLength(3);
+    expect(sidebarNav().getAllByRole("button")).toHaveLength(4);
   });
 
   it("groups the MAC surfaces under one label and hides them from read-only categories", async () => {
