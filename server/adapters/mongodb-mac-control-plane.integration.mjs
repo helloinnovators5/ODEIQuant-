@@ -116,7 +116,6 @@ test("MongoDB MAC control plane stores metadata, deduplicates jobs and fences wo
     /cannot contain symbols or accessors/,
   );
 
-
   const request = {
     provider: "vercel",
     operation: "environment_variable.sync",
