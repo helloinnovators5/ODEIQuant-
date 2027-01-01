@@ -18,7 +18,11 @@
       "!package-lock.json",
       "!**/*.md",
       "!**/*.yml",
-      "!**/*.yaml"
+      "!**/*.yaml",
+      "!.output",
+      "!.vercel",
+      "!test-results",
+      "!playwright-report"
     ]
   },
   "formatter": {
@@ -66,13 +70,17 @@
   },
   "overrides": [
     {
-      "includes": ["src/styles.css"],
+      "includes": [
+        "src/styles.css"
+      ],
       "formatter": {
         "enabled": false
       }
     },
     {
-      "includes": ["src/lib/identity-client.test.ts"],
+      "includes": [
+        "src/lib/identity-client.test.ts"
+      ],
       "linter": {
         "rules": {
           "complexity": {
@@ -82,7 +90,9 @@
       }
     },
     {
-      "includes": ["server/adapters/mongodb-knowledge-base.mjs"],
+      "includes": [
+        "server/adapters/mongodb-knowledge-base.mjs"
+      ],
       "formatter": {
         "enabled": false
       }
