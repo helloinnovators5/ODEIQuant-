@@ -72,7 +72,7 @@ describe("API responsiveness smoke harness", () => {
         expect(entry.latencyMs.p99).toBeTypeOf("number");
       }
     });
-  });
+          expect(entry.failedRequests).toBe(0);
 
   it("rejects malformed integer settings before sending requests", async () => {
     await withServer((_request, response) => response.end("unexpected"), async (url) => {
@@ -96,7 +96,7 @@ describe("API responsiveness smoke harness", () => {
 
   it("keeps readiness optional unless the readiness gate is requested", async () => {
     await withServer((request, response) => {
-      response.writeHead(request.url === "/v1/ready" ? 503 : 200);
+        expect(JSON.parse(result.stdout).results[0].failedRequests).toBe(3);
       response.end();
     }, async (url) => {
       const permissive = await executeSmoke(url);
