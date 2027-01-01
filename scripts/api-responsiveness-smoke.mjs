@@ -57,9 +57,7 @@ const requireReady = process.env.API_RESPONSIVENESS_REQUIRE_READY === "1";
 const defaultRoutes = ["/v1/health", "/v1/ready", "/v1/module-reports"];
 const allowedRoute = /^\/v1\/(?:health|ready|module-reports(?:\/OQ-(?:0[1-9]|1[0-9]|2[0-4]))?)$/;
 const configuredRoutes = process.env.API_RESPONSIVENESS_ROUTES;
-const additionalRoutes = configuredRoutes
-  ? configuredRoutes.split(",").map((route) => route.trim())
-  : [];
+const additionalRoutes = configuredRoutes ? configuredRoutes.split(",").map((route) => route.trim()) : [];
 if (
   additionalRoutes.some((route) => !allowedRoute.test(route)) ||
   new Set(additionalRoutes).size !== additionalRoutes.length
