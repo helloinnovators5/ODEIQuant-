@@ -14,10 +14,16 @@ function requireUuid(value, label) {
  * idempotent and duplicate provider deliveries cannot create duplicate items.
  */
 export function createMongoMarketIntelligenceStore({ collection } = {}) {
-  if (!collection || typeof collection.createIndex !== "function" ||
-      typeof collection.insertOne !== "function" || typeof collection.findOne !== "function" ||
-      typeof collection.find !== "function") {
-    throw new TypeError("A MongoDB collection implementing createIndex, insertOne, findOne and find is required.");
+  if (
+    !collection ||
+    typeof collection.createIndex !== "function" ||
+    typeof collection.insertOne !== "function" ||
+    typeof collection.findOne !== "function" ||
+    typeof collection.find !== "function"
+  ) {
+    throw new TypeError(
+      "A MongoDB collection implementing createIndex, insertOne, findOne and find is required.",
+    );
   }
 
   async function ensureIndexes() {
@@ -71,8 +77,13 @@ export function createMongoMarketIntelligenceStore({ collection } = {}) {
   }
 
   function readStored(document, scope) {
-    if (!document || document.tenantId !== scope.tenantId || document.workspaceId !== scope.workspaceId ||
-        typeof document.itemId !== "string" || document.itemId !== `${document.provider}:${document.sourceId}`) {
+    if (
+      !document ||
+      document.tenantId !== scope.tenantId ||
+      document.workspaceId !== scope.workspaceId ||
+      typeof document.itemId !== "string" ||
+      document.itemId !== `${document.provider}:${document.sourceId}`
+    ) {
       throw new Error("Stored market-intelligence record scope or identity is invalid.");
     }
     const normalized = normalizeAttributedNewsItem({
@@ -82,10 +93,13 @@ export function createMongoMarketIntelligenceStore({ collection } = {}) {
       headline: document.headline,
       publishedAt: document.publishedAt,
     });
-    if (normalized.id !== document.itemId || normalized.category !== document.category ||
-        normalized.classificationConfidence !== document.classificationConfidence ||
-        JSON.stringify(normalized.matchedTerms) !== JSON.stringify(document.matchedTerms) ||
-        JSON.stringify(normalized.sentiment) !== JSON.stringify(document.sentiment)) {
+    if (
+      normalized.id !== document.itemId ||
+      normalized.category !== document.category ||
+      normalized.classificationConfidence !== document.classificationConfidence ||
+      JSON.stringify(normalized.matchedTerms) !== JSON.stringify(document.matchedTerms) ||
+      JSON.stringify(normalized.sentiment) !== JSON.stringify(document.sentiment)
+    ) {
       throw new Error("Stored market-intelligence classification integrity check failed.");
     }
     return normalized;
@@ -119,13 +133,18 @@ export function createMongoMarketIntelligenceStore({ collection } = {}) {
       filter.category = category;
     }
     if (before !== undefined) {
-      if (typeof before !== "string" || !Number.isFinite(Date.parse(before)) ||
-          new Date(before).toISOString() !== before) throw new TypeError("before must be a canonical UTC timestamp.");
+      if (
+        typeof before !== "string" ||
+        !Number.isFinite(Date.parse(before)) ||
+        new Date(before).toISOString() !== before
+      )
+        throw new TypeError("before must be a canonical UTC timestamp.");
       filter.publishedAt = { $lt: before };
     }
     const cursor = collection.find(filter);
     const rows = await cursor.sort({ publishedAt: -1, itemId: 1 }).limit(limit).toArray();
-    if (!Array.isArray(rows) || rows.length > limit) throw new Error("Market-intelligence query returned an invalid result.");
+    if (!Array.isArray(rows) || rows.length > limit)
+      throw new Error("Market-intelligence query returned an invalid result.");
     return Object.freeze(rows.map((row) => readStored(row, scope)));
   }
 
