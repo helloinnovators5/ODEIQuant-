@@ -24,7 +24,10 @@ import { createPostgresTenantWorkspaceResolver } from "./adapters/postgres-tenan
 import { attachCoreRequestContext } from "./modules/core-context.mjs";
 import { createMongoRuntime } from "./adapters/mongodb-runtime.mjs";
 import { createMongoAdminOidcRuntimeLogin } from "./adapters/admin-oidc-runtime.mjs";
-import { createEnvironmentAesGcmKms, createEnvironmentOidcClientSecretProvider } from "./adapters/environment-oidc-secrets.mjs";
+import {
+  createEnvironmentAesGcmKms,
+  createEnvironmentOidcClientSecretProvider,
+} from "./adapters/environment-oidc-secrets.mjs";
 import { evaluateWalkForwardBacktest } from "./modules/walk-forward-backtesting.mjs";
 import { evaluateAndRecordWalkForwardBacktest as evaluateAndRecordWalkForwardBacktestModule } from "./modules/walk-forward-experiment.mjs";
 import { createWebhookIngress } from "./modules/webhook-ingress.mjs";
