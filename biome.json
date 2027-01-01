@@ -66,17 +66,13 @@
   },
   "overrides": [
     {
-      "includes": [
-        "src/styles.css"
-      ],
+      "includes": ["src/styles.css"],
       "formatter": {
         "enabled": false
       }
     },
     {
-      "includes": [
-        "src/lib/identity-client.test.ts"
-      ],
+      "includes": ["src/lib/identity-client.test.ts"],
       "linter": {
         "rules": {
           "complexity": {
