@@ -1,4 +1,6 @@
-# Current-main holistic documentation audit — 1 January 2027, commit 0531d1a5
+# Current-main holistic documentation audit — 1 January 2027, commit 79bdbad3
+
+PR #823 (backend responsiveness route coverage) and PR #824 (documentation reconciliation) are merged. This snapshot supersedes the earlier 0531d1a5 checkpoint below.
 
 This current-main section supersedes earlier current-main and production snapshots below where they conflict. Historical dated records are retained for audit history.
 
