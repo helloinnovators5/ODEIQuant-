@@ -5,7 +5,7 @@ This addendum supersedes older progress statements below where they conflict; th
 ## New merged implementation evidence
 
 - **PR #793** merged as `875dae7c62bec5f7101bee742fd20db409f2ae18`. It composes MongoDB OIDC environment support and exposes authenticated workspace invitation list/create/revoke operations through the server runtime. It does not by itself complete every identity/control-plane collection migration or prove production OIDC.
-- **PR #795** (open at this checkpoint) adds the workspace member/invitation dashboard UI and invitation acceptance page. Exact-head Vite CI and Browser E2E passed; CodeQL was still running. This UI is not a substitute for configured OIDC, trusted email delivery or deployed security acceptance.
+- **PR #795 merged** as `6949a6d9204b1ab4488cc3db4f0a0e0b1713f01b`: the workspace member/invitation dashboard UI and invitation acceptance page are in main. Exact-head Vite CI, Browser E2E and CodeQL passed. This UI is not a substitute for configured OIDC, trusted email delivery or deployed security acceptance.
 - MongoDB-native workspace membership/invitation, admin sessions, session workspace selection, RBAC, OIDC transaction, audit and market-intelligence adapters exist. Continue to verify each owning workflow's runtime wiring and production behavior independently.
 
 ## Remaining migration boundaries
