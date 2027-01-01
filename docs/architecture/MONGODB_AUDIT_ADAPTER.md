@@ -14,8 +14,7 @@ PostgreSQL audit writer.
 The adapter does not itself establish database-level immutability. Production
 MongoDB credentials must deny update/delete on the audit collection, and the
 collection validator and indexes must be installed before readiness. This
-adapter is not yet wired into `server/runtime.mjs`; the runtime still uses the
-transitional PostgreSQL adapter pending the full MongoDB control-plane migration.
+When MongoDB is configured, `server/runtime.mjs` composes this adapter as the MongoDB audit writer. The transitional PostgreSQL audit writer is used only on the non-MongoDB legacy path. This source-level composition does not prove a production MongoDB connection or database-level denial of audit update/delete operations.
 
 
 ## Runtime composition correction — 1 January 2027
