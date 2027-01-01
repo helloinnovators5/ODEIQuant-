@@ -206,7 +206,6 @@ test("mobile sidebar traps keyboard focus and restores it when dismissed", async
   await expect(page.getByRole("button", { name: "Expand sidebar" })).toBeFocused();
 });
 
-
 test("public homepage stays within mobile and desktop viewports", async ({ page }) => {
   for (const width of [320, 360, 390, 414, 560, 600, 768, 850, 1024, 1440]) {
     await page.setViewportSize({ width, height: 900 });
@@ -227,7 +226,9 @@ test("public homepage stays within mobile and desktop viewports", async ({ page 
   }
 });
 
-test("public mobile navigation opens, is keyboard accessible, and closes after navigation", async ({ page }) => {
+test("public mobile navigation opens, is keyboard accessible, and closes after navigation", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 320, height: 740 });
   await page.goto("/");
 
