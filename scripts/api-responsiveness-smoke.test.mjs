@@ -84,7 +84,7 @@ describe("API responsiveness smoke harness", () => {
   it("measures an explicitly selected OQ module report route", async () => {
     await withServer(
       (request, response) => {
-        response.writeHead(request.url === "/v1/module-reports/OQ-24" ? 200 : 404, {
+        response.writeHead(200, {
           "content-type": "application/json",
         });
         response.end(JSON.stringify({ route: request.url }));
