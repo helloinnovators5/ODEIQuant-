@@ -16,3 +16,8 @@ MongoDB credentials must deny update/delete on the audit collection, and the
 collection validator and indexes must be installed before readiness. This
 adapter is not yet wired into `server/runtime.mjs`; the runtime still uses the
 transitional PostgreSQL adapter pending the full MongoDB control-plane migration.
+
+
+## Runtime composition correction — 1 January 2027
+
+The previous statement above that this adapter is not wired into `server/runtime.mjs` is stale. Current runtime composition selects the MongoDB audit writer when `MONGODB_URI` is configured; the transitional PostgreSQL audit writer is used only on the non-MongoDB legacy path. The normal Node entrypoint and Nitro Vercel route inject the official MongoDB driver. This is source-level composition, not production connection evidence: the Vercel environment inventory currently contains no MongoDB variables, and database credentials must still deny update/delete on the audit collection.
