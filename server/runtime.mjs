@@ -590,7 +590,10 @@ export function createServerRuntime({
     (value) => typeof value === "string" && value.trim().length > 0,
   );
 
-  if (oidcConfigured && ((!pool && !mongoConfigured) || !hasCompleteOidcConfig || typeof authenticate === "function")) {
+  if (
+    oidcConfigured &&
+    ((!pool && !mongoConfigured) || !hasCompleteOidcConfig || typeof authenticate === "function")
+  ) {
     throw new Error(
       "OIDC authentication requires a native identity datastore and a complete, non-conflicting OIDC configuration.",
     );
