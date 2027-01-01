@@ -67,8 +67,12 @@ describe("API responsiveness smoke harness", () => {
         const report = JSON.parse(result.stdout);
         expect(report.passed).toBe(true);
         expect(report.readOnly).toBe(true);
-        expect(report.results).toHaveLength(2);
-        expect(report.results.map((entry) => entry.route)).toEqual(["/v1/health", "/v1/ready"]);
+        expect(report.results).toHaveLength(3);
+        expect(report.results.map((entry) => entry.route)).toEqual([
+          "/v1/health",
+          "/v1/ready",
+          "/v1/module-reports",
+        ]);
         for (const entry of report.results) {
           expect(entry.requests).toBe(3);
           expect(entry.successfulResponses).toBe(3);
@@ -77,6 +81,40 @@ describe("API responsiveness smoke harness", () => {
           expect(entry.latencyMs.p95).toBeTypeOf("number");
           expect(entry.latencyMs.p99).toBeTypeOf("number");
         }
+      },
+    );
+  });
+
+  it("measures an explicitly selected OQ module report route", async () => {
+    await withServer(
+      (request, response) => {
+        response.writeHead(200, {
+          "content-type": "application/json",
+        });
+        response.end(JSON.stringify({ route: request.url }));
+      },
+      async (url) => {
+        const result = await executeSmoke(url, {
+          API_RESPONSIVENESS_ROUTES: "/v1/module-reports/OQ-24",
+        });
+        expect(result.code).toBe(0);
+        const report = JSON.parse(result.stdout);
+        expect(report.configuration.routes).toContain("/v1/module-reports/OQ-24");
+        expect(report.results.at(-1).route).toBe("/v1/module-reports/OQ-24");
+        expect(report.results.at(-1).successfulResponses).toBe(3);
+      },
+    );
+  });
+
+  it("rejects non-allowlisted routes before sending requests", async () => {
+    await withServer(
+      (_request, response) => response.end("unexpected"),
+      async (url) => {
+        const result = await executeSmoke(url, {
+          API_RESPONSIVENESS_ROUTES: "https://example.com/",
+        });
+        expect(result.code).toBe(1);
+        expect(result.stderr).toContain("API_RESPONSIVENESS_ROUTES may contain only unique");
       },
     );
   });

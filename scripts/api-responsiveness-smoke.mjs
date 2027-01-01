@@ -54,7 +54,19 @@ const maxP95Ms =
     ? null
     : positiveInteger(process.env.API_RESPONSIVENESS_MAX_P95_MS, 0, 60_000, "API_RESPONSIVENESS_MAX_P95_MS");
 const requireReady = process.env.API_RESPONSIVENESS_REQUIRE_READY === "1";
-const routes = ["/v1/health", "/v1/ready"];
+const defaultRoutes = ["/v1/health", "/v1/ready", "/v1/module-reports"];
+const allowedRoute = /^\/v1\/(?:health|ready|module-reports(?:\/OQ-(?:0[1-9]|1[0-9]|2[0-4]))?)$/;
+const configuredRoutes = process.env.API_RESPONSIVENESS_ROUTES;
+const additionalRoutes = configuredRoutes ? configuredRoutes.split(",").map((route) => route.trim()) : [];
+if (
+  additionalRoutes.some((route) => !allowedRoute.test(route)) ||
+  new Set(additionalRoutes).size !== additionalRoutes.length
+) {
+  throw new Error(
+    "API_RESPONSIVENESS_ROUTES may contain only unique, read-only /v1/health, /v1/ready, /v1/module-reports and /v1/module-reports/OQ-01..OQ-24 paths.",
+  );
+}
+const routes = [...new Set([...defaultRoutes, ...additionalRoutes])];
 
 async function measureRoute(path) {
   const latencies = [];
@@ -121,8 +133,8 @@ const report = {
   baseOrigin: base.origin,
   generatedAt: new Date().toISOString(),
   readOnly: true,
-  note: "This bounded health/readiness smoke is not a representative application load test or an SLO certification.",
-  configuration: { requestCount, concurrency, timeoutMs, maxP95Ms, requireReady },
+  note: "This bounded read-only API smoke measures health, readiness and allowlisted module-report routes; it is not a representative authenticated workload or an SLO certification.",
+  configuration: { requestCount, concurrency, timeoutMs, maxP95Ms, requireReady, routes },
   results,
   passed: !healthFailed && !readinessFailed && !latencyFailed,
 };
