@@ -1,3 +1,12 @@
+# Current-main frontend and deployment checkpoint — 1 January 2027, after PR #810
+
+- PR #810 merged the public homepage mobile navigation fix: the four section links now have an accessible menu toggle at <=560px, with `aria-expanded`, `aria-controls`, visible focus and keyboard operation.
+- New real-browser tests cover public homepage overflow at 10 viewport widths (320–1440px) and keyboard opening, link visibility and closing after anchor navigation. Exact PR-head Vite CI, Browser E2E and CodeQL all passed.
+- The latest main commit is `d4cf2d48dbef95557b6bd8237b240ec126168a5e`. Mainline Vite CI, Browser E2E and CodeQL are running after merge; the corresponding PR-head checks passed.
+- **Production promotion is blocked:** Vercel rejected a new production deployment with HTTP 402 `api-deployments-free-per-day` (more than 100 deployments; retry after 24 hours). The CLI fallback is unavailable because the previous Vercel sandbox has stopped. No billing/security setting was changed.
+- Canonical alias `odeiquant.vercel.app` remains assigned to READY deployment `dpl_7fdcADZ9LW2PTYhc9rurpJfoBXax`, built from previous commit `9209dfa456653154ef69aba3bfb44a16529098b1`. The PR #809 documentation reconciliation and PR #810 mobile navigation are merged in GitHub but not yet deployed to the canonical production domain.
+- Direct HTTP production route probes were unavailable in this check. Do not equate Vercel READY/alias assignment with route-level or authenticated production acceptance.
+
 # Frontend and backend responsiveness checkpoint — 1 January 2027, main 9209dfa
 
 - Exact-main Browser E2E passed on commit `9209dfa456653154ef69aba3bfb44a16529098b1`.
