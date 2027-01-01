@@ -42,7 +42,7 @@ export function PublicHome() {
             </div>
             <div className="public-hero-note"><span className="public-live-dot" /> ACTIVE DEVELOPMENT <i /> EVIDENCE-LED DELIVERY <i /> RISK-AWARE DESIGN</div>
           </div>
-          <div className="public-hero-visual" aria-label="ODEI Quant abstract data intelligence artwork">
+          <div className="public-hero-visual" aria-hidden="true">
             <div className="orbit orbit-one" /><div className="orbit orbit-two" /><div className="orbit orbit-three" />
             <div className="core-glow" /><div className="core-monogram">OQ<span>◆</span></div>
             <div className="visual-label label-top">RESEARCH ENGINE <b>01</b></div>
