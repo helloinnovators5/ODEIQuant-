@@ -5,7 +5,8 @@ import { cp, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises"
 import { dirname, relative, resolve, sep } from "node:path";
 
 const source = resolve("docs"),
-  destination = resolve("dist/docs");
+  destination = resolve("dist/docs"),
+  vercelStatic = resolve(".vercel/output/static");
 if (!(await stat(source).catch(() => null))?.isDirectory()) throw new Error("docs/ source directory missing");
 await mkdir(resolve("dist"), { recursive: true });
 await cp(source, destination, { recursive: true, force: true });
@@ -223,6 +224,7 @@ for (const entry of manifest.documents) {
   }
 }
 console.log("Generated and verified " + manifest.documents.length + " standalone HTML document pages.");
+await cp(destination, resolve(vercelStatic, "docs"), { recursive: true, force: true });
 
 const publicKnowledgeDocuments = manifest.documents.filter(
   (entry) => entry.category === "Public Documentation" || entry.visibility === "public",
@@ -262,6 +264,9 @@ const publicIndex = {
 const knowledgeDirectory = resolve("dist/knowledge-base");
 await mkdir(knowledgeDirectory, { recursive: true });
 await writeFile(resolve(knowledgeDirectory, "public-index.json"), JSON.stringify(publicIndex), "utf8");
+const vercelKnowledgeDirectory = resolve(vercelStatic, "knowledge-base");
+await mkdir(vercelKnowledgeDirectory, { recursive: true });
+await writeFile(resolve(vercelKnowledgeDirectory, "public-index.json"), JSON.stringify(publicIndex), "utf8");
 console.log(
   "Generated public knowledge index with " +
     publicIndex.documents.length +
