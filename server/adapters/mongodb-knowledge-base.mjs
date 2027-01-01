@@ -110,8 +110,8 @@ export function createMongoKnowledgeBaseStore({
   if (!client || typeof client.startSession !== "function") {
     throw new TypeError("MongoDB knowledge storage requires transaction-capable client sessions.");
   }
-  if (typeof auditWriter?.write !== "function") {
-    throw new TypeError("MongoDB knowledge storage requires the governed audit writer.");
+  if (typeof auditWriter?.write !== "function" || typeof auditWriter?.appendInTransaction !== "function") {
+    throw new TypeError("MongoDB knowledge storage requires the governed transactional audit writer.");
   }
   if (typeof vectorIndexName !== "string" || !IDENTIFIER.test(vectorIndexName)) {
     throw new TypeError("Knowledge vector index name is invalid.");
@@ -261,6 +261,9 @@ export function createMongoKnowledgeBaseStore({
     const now = new Date();
     const id = createHash("sha256").update([scope.tenantId, scope.workspaceId, entityType, entityId].join(":")).digest("hex");
     await graphNodes.updateOne({ ...scope, id }, { $set: { label, metadata: input.metadata ?? {}, updatedAt: now }, $setOnInsert: { id, ...scope, entityType, entityId, createdAt: now } }, { upsert: true });
+    const actorId = validText(input.actorId, "actorId", 36);
+    if (!UUID.test(actorId)) throw new TypeError("Knowledge actorId must be a UUID.");
+    await auditWriter.write({ actorId, action: "knowledge.graph.node.upserted", targetReference: id, outcome: "success", metadata: { tenantId: scope.tenantId, workspaceId: scope.workspaceId, entityType, entityId } });
     return Object.freeze({ id, entityType, entityId, label });
   }
 
@@ -277,6 +280,9 @@ export function createMongoKnowledgeBaseStore({
     ]);
     if (!from || !to) throw new Error("Knowledge graph edge endpoints must exist in the same workspace.");
     await graphEdges.updateOne({ ...scope, fromNodeId, toNodeId, relation }, { $setOnInsert: { id: randomUUID(), ...scope, fromNodeId, toNodeId, relation, createdAt: new Date() } }, { upsert: true });
+    const actorId = validText(input.actorId, "actorId", 36);
+    if (!UUID.test(actorId)) throw new TypeError("Knowledge actorId must be a UUID.");
+    await auditWriter.write({ actorId, action: "knowledge.graph.edge.created", targetReference: fromNodeId + ":" + relation + ":" + toNodeId, outcome: "success", metadata: { tenantId: scope.tenantId, workspaceId: scope.workspaceId } });
     return Object.freeze({ fromNodeId, toNodeId, relation });
   }
 
