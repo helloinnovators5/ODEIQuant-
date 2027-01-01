@@ -461,7 +461,7 @@ describe("server runtime wiring", () => {
           authorizationOrigins: ["https://identity.example.test"],
         },
       }),
-    ).toThrow(/requires PostgreSQL, session security/);
+    ).toThrow(/requires a configured native datastore, session security/);
   });
 
   it("connects configured MongoDB collections and includes MongoDB ping in readiness", async () => {
@@ -541,6 +541,14 @@ describe("server runtime wiring", () => {
         selectWorkspace: expect.any(Function),
       }),
     );
+    expect(runtime.workspaceInvitations).toEqual(
+      expect.objectContaining({
+        create: expect.any(Function),
+        list: expect.any(Function),
+        revoke: expect.any(Function),
+      }),
+    );
+    expect(mongo.workspaceInvitations).toBeDefined();
     expect(runtime.tenantWorkspaceResolver).toEqual(expect.any(Function));
     expect(mongo.adminSessions).toBeDefined();
     expect(mongo.adminSessionWorkspaces).toBeDefined();
