@@ -1,3 +1,29 @@
+# Current-main parallel engineering checkpoint — 1 January 2027, after PRs #792–#795
+
+This checkpoint supersedes earlier open-PR statements below where they conflict; historical checkpoints remain for traceability.
+
+- **PR #792 merged** as `85e6847bc4610d40ddb5a1dd732e7b98f3868f6b`. MongoDB-native OQ-06 market-intelligence persistence, tenant/workspace-scoped idempotency, concurrent duplicate protection, classification-integrity checks and runtime composition are merged. Licensed provider adapters, scheduled ingestion, freshness/failover, economic calendar and alert delivery remain open.
+- **PR #793 merged** as `875dae7c62bec5f7101bee742fd20db409f2ae18`. MongoDB OIDC environment composition and authenticated workspace invitation list/create/revoke APIs are in main. Production issuer/client/KMS/secret configuration, email delivery, full membership lifecycle and deployed identity-provider acceptance remain unverified.
+- **PR #794 merged** as `a4482700c2849fe0b6f11947bf8a007dc4c70e13`, refreshing OQ-06/workspace onboarding evidence.
+- **PR #795 merged** as `6949a6d9204b1ab4488cc3db4f0a0e0b1713f01b`. Workspace member/invitation UI and invitation acceptance guidance are now in main. Exact-head Vite CI, Browser E2E and CodeQL all passed. The UI accurately says email delivery is not configured and only displays the one-time link in current browser memory.
+- **MongoDB native architecture:** MongoDB is the intended platform-wide native datastore. Some control-plane and MAC change-request/sync adapters still use PostgreSQL transitional paths. Do not silently call these migrated or introduce competing authorities. Each remaining subsystem needs MongoDB parity, transaction/audit/security tests and an explicit cutover.
+- **MAC Vercel sync:** the supervised worker, Vault resolver, Vercel client, approval checks, bounded leases, partial-failure reconciliation and graceful shutdown exist. The current worker still uses the PostgreSQL change-request/approval/sync store; it is not MongoDB-native end-to-end. No Vercel/Vault credentials, project allowlist or live sync were provisioned or verified in this checkpoint.
+- **OQ-15/OQ-18:** MongoDB account-scoped buy-side entry reservations and risk controls exist. Sell/close/reduce lifecycle and authoritative instrument inventory remain incomplete. No broker submission or live-money capability is claimed.
+- **OQ-19/OQ-20:** MongoDB ledger and settlement persistence foundations exist. Complete provider fill/fee/funding/settlement ingestion, external reconciliation and exception recovery remain open.
+- **OQ-24 / delivery governance:** all 24 workstreams are active in the registry; this is not 24 Verified Built modules. Keep six acceptance evidence categories separate: deployed implementation, unit tests, integration tests, security review, acceptance sign-off and healthy runtime.
+- **Production:** mainline CI success and a READY Vercel deployment do not prove configured production OIDC, connected MongoDB operational health or authenticated user journey. Do not claim those without live evidence.
+- **Trading:** profitable autonomous trading is not established. Live-money transmission remains disabled until legal/provider/account identity, broker certification, trusted market data, risk, persistence, recovery, reconciliation, monitoring and independent forward-performance gates pass.
+
+## Parallel work lanes (keep moving independently)
+
+1. Workspace identity and invitations: PR #795 is merged; complete trusted email delivery and deployed OIDC/MFA acceptance.
+2. MongoDB control-plane migration: migrate MAC change requests, approvals, configuration and Vercel sync persistence without loss of separation-of-duties, expiry/scope, immutable audit or worker recovery.
+3. MAC execution: bind allowlisted Vercel project and approved Vault/KMS secret provider through server-only configuration; verify preview-only sync, retries, partial reconciliation and measured MAD health.
+4. Trading: complete sell/close/reduce and account-wide reservations only after authoritative instrument inventory, then connect fills, portfolio, ledger and settlement with restart-safe reconciliation.
+5. OQ-05/06/09: licensed data entitlements, ingestion/failover, provenance, research lineage and model benchmark/drift acceptance.
+6. Ecosystem products: Notice Board, Developer Platform, Telegram, WooCommerce, WordPress, billing/marketplace/institutional and PQC work.
+7. Platform assurance: MongoDB replica-set operational acceptance, backup/restore/failover, repository protection, responsive and accessibility coverage, deployment smoke tests and incident/rollback runbooks.
+
 # Current-main delivery checkpoint — 1 January 2027, after PR #792
 
 This newest checkpoint supersedes earlier open-PR and OQ-06 statements below where they conflict; historical checkpoints remain for traceability.
