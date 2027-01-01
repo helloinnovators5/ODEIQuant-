@@ -269,7 +269,10 @@ await mkdir(knowledgeDirectory, { recursive: true });
 await writeFile(resolve(knowledgeDirectory, "public-index.json"), JSON.stringify(publicIndex), "utf8");
 const vercelKnowledgeDirectory = resolve(vercelStatic, "knowledge-base");
 const viteKnowledgeDirectory = resolve(vitePublic, "knowledge-base");
-await Promise.all([mkdir(vercelKnowledgeDirectory, { recursive: true }), mkdir(viteKnowledgeDirectory, { recursive: true })]);
+await Promise.all([
+  mkdir(vercelKnowledgeDirectory, { recursive: true }),
+  mkdir(viteKnowledgeDirectory, { recursive: true }),
+]);
 await Promise.all([
   writeFile(resolve(vercelKnowledgeDirectory, "public-index.json"), JSON.stringify(publicIndex), "utf8"),
   writeFile(resolve(viteKnowledgeDirectory, "public-index.json"), JSON.stringify(publicIndex), "utf8"),
