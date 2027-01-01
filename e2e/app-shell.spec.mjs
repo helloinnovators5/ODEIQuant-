@@ -99,6 +99,7 @@ test("knowledge base searches the public index and keeps internal sources restri
 
   const search = page.getByRole("textbox", { name: "Search public knowledge" });
   await expect(search).toBeVisible();
+  await expect(page.getByText("Ready", { exact: true })).toBeVisible();
   await expect(page.getByText("PUBLIC DOCUMENTATION HANDBOOK", { exact: true })).toBeVisible();
   await search.fill("paper trading");
   await expect(page.getByRole("link", { name: "Open source document ↗" })).toBeVisible();
