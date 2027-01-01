@@ -27,7 +27,8 @@
     "worker:settlement-ledger-reconciliation": "node scripts/settlement-ledger-reconciliation-worker.mjs",
     "worker:vercel-environment-sync": "node scripts/vercel-environment-sync-worker.mjs",
     "worker:webhook-inbox": "node scripts/webhook-inbox-worker.mjs",
-    "test:api-responsiveness": "node scripts/api-responsiveness-smoke.mjs"
+    "test:api-responsiveness": "vitest run scripts/api-responsiveness-smoke.test.mjs",
+    "api:responsiveness": "node scripts/api-responsiveness-smoke.mjs"
   },
   "dependencies": {
     "jose": "^6.3.1",
