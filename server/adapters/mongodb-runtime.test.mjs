@@ -57,6 +57,10 @@ function makeClient({
     ["knowledge_graph_nodes", makeCollection()],
     ["knowledge_graph_edges", makeCollection()],
     ["knowledge_maintenance_findings", makeCollection()],
+    ["mac_environment_variables", makeCollection()],
+    ["mac_provider_bindings", makeCollection()],
+    ["mac_operation_jobs", makeCollection()],
+    ["mac_deployment_history", makeCollection()],
   ]);
   const database = {
     collection: (name) => collections.get(name),
@@ -154,6 +158,11 @@ describe("MongoDB runtime lifecycle", () => {
     expect(runtime.marketData).toBeDefined();
     expect(runtime.marketIntelligence).toBeDefined();
     expect(runtime.paperPortfolios).toBeDefined();
+    expect(runtime.macControlPlane).toBeDefined();
+    expect(fake.collections.get("mac_environment_variables").createIndex).toHaveBeenCalledOnce();
+    expect(fake.collections.get("mac_provider_bindings").createIndex).toHaveBeenCalledOnce();
+    expect(fake.collections.get("mac_operation_jobs").createIndex).toHaveBeenCalledTimes(3);
+    expect(fake.collections.get("mac_deployment_history").createIndex).toHaveBeenCalledOnce();
     await runtime.ping();
     await runtime.close();
     expect(fake.client.close).toHaveBeenCalledOnce();
