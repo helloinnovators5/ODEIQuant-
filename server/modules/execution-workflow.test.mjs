@@ -398,6 +398,26 @@ describe("OQ-11/OQ-14/OQ-15/OQ-16 cross-module paper execution workflow", () => 
       }),
     ).rejects.toThrow(/accountId/);
   });
+  it("uses a signed exposure projection for sell-side paper risk evaluation", async () => {
+    const result = await executePaperWorkflow({
+      ...base,
+      orderId: "00000000-0000-4000-8000-000000000304",
+      side: "sell",
+      quantity: 1,
+      limitPriceMinor: 10,
+      idempotencyKey: "sell_projection_0001",
+      riskPolicy: {
+        ...base.riskPolicy,
+        accountEnabled: false,
+        currentExposure: Number.MAX_SAFE_INTEGER - 5,
+        maxAbsoluteExposure: Number.MAX_SAFE_INTEGER,
+      },
+      idempotencyStore: createIdempotencyStore(),
+    });
+    expect(result.outcome).toBe("risk_rejected");
+    expect(result.risk.reasons).toContain("account_disabled");
+    expect(result.risk.observed.proposedExposure).toBe(Number.MAX_SAFE_INTEGER - 15);
+  });
   it("blocks sell-side account execution before reading or reserving buy-side capacity", async () => {
     const accountReservations = {
       getAccount: vi.fn(),
