@@ -1,3 +1,16 @@
+# Current-main delivery checkpoint — 1 January 2027, after PR #795
+
+This checkpoint supersedes earlier open-PR statements below where they conflict; historical checkpoints remain for traceability.
+
+- **PR #792 merged:** MongoDB-native OQ-06 market-intelligence persistence with tenant/workspace-scoped idempotency, concurrent duplicate protection, classification-integrity checks and runtime composition. Exact-head Vite CI, Browser E2E, MongoDB replica-set integration, PostgreSQL migration and CodeQL passed.
+- **PR #793 merged:** MongoDB-native OIDC browser-login composition, bearer identity resolution, authenticated workspace invitation list/create/revoke endpoints, encrypted one-time state and BSON Binary-safe decryption. Replica-set integration verifies invitation acceptance, identity/membership creation and replay rejection.
+- **PR #795 merged:** MAC Workspace Members UI and invitation acceptance page. It supports creating, viewing and revoking workspace invitations and surfaces the one-time link in memory. Automatic email delivery remains `not_configured`.
+- **Production identity boundary:** source code and CI integration are implemented; production OIDC issuer/client registration, MFA policy, trusted origins/callback, KMS key, confidential secret, live callback and real workspace sign-in remain unverified. Do not claim production login is activated.
+- **MongoDB architecture boundary:** MongoDB is native and now has selected operational adapters for identity/sessions/workspaces/invitations/audit, OQ-06 and other module foundations. The full control-plane migration is not complete. PostgreSQL-backed configuration/change requests/Vercel environment sync and other transitional repositories remain; no platform-wide MongoDB cutover is claimed.
+- **OQ-15/OQ-18:** account-wide MongoDB reservations still support buy-side entries only. Sell/close/reduce remains blocked until authoritative instrument-position inventory and atomic exit reservations are implemented. PR #798 tracks a separate signed-exposure arithmetic correction; it does not unlock sell execution.
+- **Trading:** profitable autonomous trading and live-money readiness are not established. Live order transmission remains disabled pending provider/legal/account identity, risk, broker certification, persistence, recovery, reconciliation, monitoring and independent forward-performance acceptance.
+- **Module acceptance:** no OQ module is promoted to Verified Built by these increments. Preserve the six evidence categories: deployed implementation, unit tests, integration tests, security review, acceptance sign-off and healthy runtime.
+
 # Current-main parallel engineering checkpoint — 1 January 2027, after PRs #792–#795
 
 This checkpoint supersedes earlier open-PR statements below where they conflict; historical checkpoints remain for traceability.

@@ -1,3 +1,16 @@
+# Current-main audit recheck — 1 January 2027, after PR #795
+
+This checkpoint supersedes earlier statements below where they conflict; historical findings remain for traceability.
+
+- PR #792 merged the MongoDB-native OQ-06 market-intelligence persistence slice. It has tenant/workspace-scoped idempotency, concurrent duplicate protection, classification-integrity verification and exact-head Vite, Browser E2E, MongoDB replica-set, PostgreSQL migration and CodeQL passes. Provider licensing and scheduled live ingestion remain outstanding.
+- PR #793 merged MongoDB-native OIDC browser login composition, bearer identity lookup, encrypted one-time login state and workspace invitation HTTP endpoints. Real replica-set tests verify invitation creation/acceptance, new identity/membership creation, encrypted OIDC transaction persistence and replay rejection.
+- PR #795 merged the MAC Workspace Members and invitation acceptance frontend. Invitation links are presented once in browser memory; email delivery is explicitly `not_configured`.
+- Production OIDC remains unverified: identity-provider client/issuer/redirect registration, MFA requirements, trusted origins, KMS encryption key, confidential secret, production callback and authenticated user journey must be configured and tested before activation.
+- MongoDB is now more than a target: selected modules have MongoDB adapters and CI replica-set integration. It is not yet a complete platform-wide cutover. PostgreSQL-backed control-plane configuration, approvals/change requests, Vercel sync and other repositories remain transitional.
+- Account-wide OQ-15/OQ-18 reservations remain buy-side only. Authoritative instrument-position inventory and atomic sell/close/reduce reservations remain unimplemented; do not activate live execution.
+- PR #798 is open for a signed sell-side paper exposure arithmetic correction. It does not enable account-reserved sell execution. Its exact-head Vite CI previously failed on a malformed test fixture; the fixture was corrected and the replacement head is under revalidation.
+- All 24 OQ modules remain subject to the six evidence gates. No module is promoted to Verified Built from an adapter, UI, CI run or preview deployment alone. Profitable autonomous trading is not established.
+
 # Current-main whole-ecosystem recheck — 1 January 2027, after PRs #792–#795
 
 - PR #792 is merged: MongoDB-native OQ-06 persistence and runtime composition are in main. No licensed/live provider feed or scheduled ingestion is claimed.
