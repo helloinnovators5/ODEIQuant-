@@ -1,3 +1,4 @@
+import { useState } from "react";
 import "./PublicHome.css";
 
 const capabilities = [
@@ -58,6 +59,8 @@ const products = [
 ];
 
 export function PublicHome() {
+  const [menuOpen, setMenuOpen] = useState(false);
+
   return (
     <div className="public-home">
       <header className="public-nav">
@@ -68,12 +71,26 @@ export function PublicHome() {
             <small>QUANTITATIVE INTELLIGENCE</small>
           </span>
         </a>
-        <nav aria-label="Public navigation">
-          <a href="#ecosystem">Ecosystem</a>
-          <a href="#capabilities">Capabilities</a>
-          <a href="#research">Research</a>
-          <a href="#community">Community</a>
+        <nav
+          id="public-navigation"
+          className={menuOpen ? "public-nav-links is-open" : "public-nav-links"}
+          aria-label="Public navigation"
+        >
+          <a href="#ecosystem" onClick={() => setMenuOpen(false)}>Ecosystem</a>
+          <a href="#capabilities" onClick={() => setMenuOpen(false)}>Capabilities</a>
+          <a href="#research" onClick={() => setMenuOpen(false)}>Research</a>
+          <a href="#community" onClick={() => setMenuOpen(false)}>Community</a>
         </nav>
+        <button
+          className="public-menu-toggle"
+          type="button"
+          aria-label={menuOpen ? "Close public navigation" : "Open public navigation"}
+          aria-expanded={menuOpen}
+          aria-controls="public-navigation"
+          onClick={() => setMenuOpen((open) => !open)}
+        >
+          <span aria-hidden="true">{menuOpen ? "×" : "☰"}</span>
+        </button>
         <a className="public-nav-cta" href="/#/dashboard">
           Sign in <span aria-hidden="true">↗</span>
         </a>
