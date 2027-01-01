@@ -1,4 +1,4 @@
-# Current-main parallel engineering checkpoint — 1 January 2027, after PRs #792–#794
+# Current-main parallel engineering checkpoint — 1 January 2027, after PRs #792–#795
 
 This checkpoint supersedes earlier open-PR statements below where they conflict; historical checkpoints remain for traceability.
 
@@ -16,7 +16,7 @@ This checkpoint supersedes earlier open-PR statements below where they conflict;
 
 ## Parallel work lanes (keep moving independently)
 
-1. Workspace identity and invitations: finish PR #795; complete trusted email delivery and deployed OIDC/MFA acceptance.
+1. Workspace identity and invitations: PR #795 is merged; complete trusted email delivery and deployed OIDC/MFA acceptance.
 2. MongoDB control-plane migration: migrate MAC change requests, approvals, configuration and Vercel sync persistence without loss of separation-of-duties, expiry/scope, immutable audit or worker recovery.
 3. MAC execution: bind allowlisted Vercel project and approved Vault/KMS secret provider through server-only configuration; verify preview-only sync, retries, partial reconciliation and measured MAD health.
 4. Trading: complete sell/close/reduce and account-wide reservations only after authoritative instrument inventory, then connect fills, portfolio, ledger and settlement with restart-safe reconciliation.
