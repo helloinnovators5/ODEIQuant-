@@ -672,3 +672,61 @@
     width: 100%;
   }
 }
+
+/* Accessible small-screen navigation; the desktop navigation remains unchanged. */
+.public-menu-toggle {
+  display: none;
+  min-width: 42px;
+  min-height: 42px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #3b5277;
+  border-radius: 6px;
+  background: #101a2b;
+  color: #dce8fa;
+  font:
+    700 20px / 1 "DM Sans",
+    sans-serif;
+  cursor: pointer;
+}
+.public-menu-toggle:focus-visible,
+.public-nav-links a:focus-visible {
+  outline: 2px solid #d6b36c;
+  outline-offset: 3px;
+}
+@media (max-width: 560px) {
+  .public-nav {
+    position: relative;
+  }
+  .public-menu-toggle {
+    display: inline-flex;
+  }
+  .public-nav nav.public-nav-links {
+    display: none;
+    position: absolute;
+    top: 70px;
+    left: 12px;
+    right: 12px;
+    z-index: 5;
+    flex-direction: column;
+    gap: 0;
+    padding: 7px 14px;
+    border: 1px solid #334967;
+    border-radius: 8px;
+    background: #101a2b;
+    box-shadow: 0 16px 36px #0009;
+  }
+  .public-nav nav.public-nav-links.is-open {
+    display: flex;
+  }
+  .public-nav nav.public-nav-links a {
+    display: block;
+    padding: 14px 5px;
+    border-bottom: 1px solid #26364f;
+    color: #dce6f5;
+    font-size: 13px;
+  }
+  .public-nav nav.public-nav-links a:last-child {
+    border-bottom: 0;
+  }
+}

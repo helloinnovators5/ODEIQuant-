@@ -205,3 +205,57 @@ test("mobile sidebar traps keyboard focus and restores it when dismissed", async
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Expand sidebar" })).toBeFocused();
 });
+
+test("public homepage stays within mobile and desktop viewports", async ({ page }) => {
+  for (const width of [320, 360, 390, 414, 560, 600, 768, 850, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    await expect(page.locator(".public-home")).toBeVisible();
+    const dimensions = await page.evaluate(() => ({
+      viewport: document.documentElement.clientWidth,
+      document: document.documentElement.scrollWidth,
+      body: document.body.scrollWidth,
+    }));
+    expect(dimensions.document, `public homepage overflows at ${width}px`).toBeLessThanOrEqual(
+      dimensions.viewport,
+    );
+    expect(dimensions.body, `public homepage body overflows at ${width}px`).toBeLessThanOrEqual(
+      dimensions.viewport,
+    );
+    await expect(page.locator(".public-nav").getByRole("link", { name: /sign in/i })).toBeVisible();
+  }
+});
+
+test("public mobile navigation opens, is keyboard accessible, and closes after navigation", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.goto("/");
+
+  const navigation = page.getByRole("navigation", { name: "Public navigation" });
+  const toggle = page.getByRole("button", { name: "Open public navigation" });
+  await expect(toggle).toBeVisible();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(navigation).toBeHidden();
+
+  await toggle.focus();
+  await expect(toggle).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Close public navigation" })).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
+  await expect(navigation).toBeVisible();
+  await expect(navigation.getByRole("link", { name: "Ecosystem" })).toBeVisible();
+  await expect(navigation.getByRole("link", { name: "Capabilities" })).toBeVisible();
+  await expect(navigation.getByRole("link", { name: "Research" })).toBeVisible();
+  await expect(navigation.getByRole("link", { name: "Community" })).toBeVisible();
+
+  await navigation.getByRole("link", { name: "Ecosystem" }).click();
+  await expect(page).toHaveURL(/#ecosystem$/);
+  await expect(navigation).toBeHidden();
+  await expect(page.getByRole("button", { name: "Open public navigation" })).toHaveAttribute(
+    "aria-expanded",
+    "false",
+  );
+});
