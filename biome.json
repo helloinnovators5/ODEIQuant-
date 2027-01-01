@@ -86,9 +86,7 @@
       }
     },
     {
-      "includes": [
-        "server/adapters/mongodb-knowledge-base.mjs"
-      ],
+      "includes": ["server/adapters/mongodb-knowledge-base.mjs"],
       "formatter": {
         "enabled": false
       }
