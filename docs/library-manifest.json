@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "generatedFrom": "GitHub main branch docs/ tree",
-  "documentCount": 88,
+  "documentCount": 89,
   "documents": [
     {
       "path": "docs/admin-api.openapi.yaml",
@@ -142,6 +142,13 @@
       "category": "Operations",
       "format": "MD",
       "htmlPath": "ENGINEERING_CONTINUATION_2026-12-25.html"
+    },
+    {
+      "path": "docs/FRONTEND_BACKEND_RESPONSIVENESS_ACCEPTANCE.md",
+      "title": "Frontend and Backend Responsiveness Acceptance",
+      "category": "Operations",
+      "format": "MD",
+      "htmlPath": "FRONTEND_BACKEND_RESPONSIVENESS_ACCEPTANCE.html"
     },
     {
       "path": "docs/FRONTEND_COMPLETION_REGISTER.md",
