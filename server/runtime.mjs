@@ -34,6 +34,10 @@ import { createWebhookIngress } from "./modules/webhook-ingress.mjs";
 import { createWebhookInboxWorker } from "./modules/webhook-inbox-worker.mjs";
 import { createWooCommerceWebhookProvider } from "./modules/woocommerce-webhook-provider.mjs";
 import { executePaperWorkflow } from "./modules/execution-workflow.mjs";
+import {
+  createPaperTradingQualificationEvaluator,
+  evaluatePaperTradingQualification,
+} from "./modules/paper-trading-qualification.mjs";
 import { createAccountReservationExpiryWorker as createAccountReservationExpiryWorkerModule } from "./modules/account-reservation-expiry-worker.mjs";
 import {
   postSettledSettlementToLedger,
@@ -332,6 +336,14 @@ export function createServerRuntime({
   vercelSyncAudit,
   demoDataFixtureProviders = {},
 } = {}) {
+  const hasPaperEvidenceKeyConfig =
+    env.PAPER_TRADING_EVIDENCE_PUBLIC_KEY !== undefined || env.PAPER_TRADING_EVIDENCE_KEY_ID !== undefined;
+  const paperTradingQualificationEvaluator = hasPaperEvidenceKeyConfig
+    ? createPaperTradingQualificationEvaluator({
+        publicKeyPem: env.PAPER_TRADING_EVIDENCE_PUBLIC_KEY,
+        keyId: env.PAPER_TRADING_EVIDENCE_KEY_ID,
+      })
+    : (input) => evaluatePaperTradingQualification(input);
   const allowedOrigins = parseAllowedOrigins(env.ADMIN_ALLOWED_ORIGINS ?? "");
   const allowedVercelTargets = parseAllowedVercelTargets(env.VERCEL_ALLOWED_PROJECT_IDS ?? "");
   const allowedDeveloperApiScopes = parseAllowedDeveloperApiScopes(env.DEVELOPER_API_ALLOWED_SCOPES ?? "");
@@ -795,6 +807,7 @@ export function createServerRuntime({
           })
       : null,
     evaluateWalkForwardBacktest,
+    evaluatePaperTradingQualification: paperTradingQualificationEvaluator,
     evaluateAndRecordWalkForwardBacktest: mongoRuntimePromise
       ? async (input) => {
           const mongo = await mongoRuntimePromise;
