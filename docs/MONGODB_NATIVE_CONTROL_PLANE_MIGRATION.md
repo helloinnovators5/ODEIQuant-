@@ -1,3 +1,10 @@
+# Current-main Notice Board status — 1 January 2027, main 0531d1a5
+
+- The MongoDB Notice Board store is constructed by MongoDB runtime, but current authenticated HTTP routes and the scheduled lifecycle worker still use the PostgreSQL Notice Board adapter.
+- The MongoDB adapter does not yet provide full interface parity for notification inbox/read-receipt methods and lifecycle batch processing.
+- Do not claim MongoDB-native Notice Board production cutover. Remaining work includes durable inbox/read state, notification fan-out/outbox, provider delivery/retry/dead-letter handling, moderation and attachment/export lifecycle, replica-set acceptance and single-authority migration/reconciliation.
+- Production readiness is separately blocked by absent Vercel environment configuration.
+
 ## Direct MongoDB Atlas infrastructure inspection — 1 January 2027
 
 - Atlas project `ODEI Quant` contains one active `Cluster0` cluster, state `IDLE`, MongoDB `8.0.40`, AWS `EU_WEST_3`, Free tier. Its topology reports a replica set, so replica-set transaction support is available subject to driver connectivity and tested permissions.
