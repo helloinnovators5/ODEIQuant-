@@ -232,12 +232,12 @@ if (publicKnowledgeDocuments.length === 0) {
 }
 const plainText = (value) =>
   value
-    .replace(/```[\\s\\S]*?```/g, " ")
-    .replace(/!\\[([^\\]]*)\\]\\([^)]*\\)/g, "$1")
-    .replace(/\\[([^\\]]+)\\]\\([^)]*\\)/g, "$1")
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
     .replace(/<[^>]*>/g, " ")
     .replace(/[`*_>#|]/g, " ")
-    .replace(/\\s+/g, " ")
+    .replace(/\s+/g, " ")
     .trim();
 const publicIndex = {
   version: 1,
