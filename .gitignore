@@ -13,6 +13,10 @@ dist-ssr
 
 # Test and tooling output
 coverage
+test-results
+playwright-report
+.output
+.vercel
 *.log
 
 # npm writes this when it aborts an install with ERESOLVE (e.g. the incompatible
