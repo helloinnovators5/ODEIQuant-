@@ -15,6 +15,10 @@ Responsiveness is a cross-layer property. It includes layout and interaction at 
 
 These checks are Chromium automation. They do not establish full WCAG/axe conformance, screen-reader acceptance, Firefox/WebKit behavior, real-device touch behavior, or every authenticated screen and workflow.
 
+## Backend responsiveness — first safe smoke harness
+
+The repository now provides `npm run test:api-responsiveness` (`scripts/api-responsiveness-smoke.mjs`). It sends bounded, read-only GET requests to `/v1/health` and `/v1/ready` on an explicitly supplied `API_RESPONSIVENESS_URL`, reports throughput and p50/p95/p99/max latency, status counts and failures, and supports optional explicit p95/readiness gates. It defaults to 60 requests per route, concurrency 10 and a 5-second timeout. It refuses to run without an explicit base URL. This is a health/readiness smoke baseline only, not a representative workload, full load test or SLO certification.
+
 ## Backend responsiveness — measurements required
 
 The current package scripts and reviewed frontend acceptance register do not provide a reproducible API load/latency baseline. The following must be measured before declaring backend responsiveness accepted:
