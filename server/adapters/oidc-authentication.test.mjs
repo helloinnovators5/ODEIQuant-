@@ -52,6 +52,24 @@ function createAuthenticator(pool, overrides = {}) {
 }
 
 describe("OIDC MFA bearer authenticator", () => {
+  it("maps verified identities through a MongoDB-native resolver without PostgreSQL", async () => {
+    const resolveAdminUser = vi.fn(async ({ issuer: tokenIssuer, subject: tokenSubject }) =>
+      tokenIssuer === issuer && tokenSubject === subject ? { id: adminUserId } : null,
+    );
+    const authenticate = createOidcBearerAuthenticator({
+      issuer,
+      audience,
+      jwksUrl: "https://identity.odeiquant.example/issuer/jwks",
+      requiredAcr: "urn:odei:mfa",
+      resolveAdminUser,
+      jwks,
+    });
+    const token = await makeToken();
+    const principal = await authenticate({ headers: { authorization: `Bearer ${token}` } });
+    expect(principal).toMatchObject({ adminUserId, issuer, subject });
+    expect(resolveAdminUser).toHaveBeenCalledWith({ issuer, subject });
+  });
+
   it("validates signed tokens, requires configured MFA claims and maps the subject to an active admin", async () => {
     let values;
     const authenticate = createAuthenticator({
