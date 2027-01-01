@@ -400,8 +400,8 @@ describe("OQ-11/OQ-14/OQ-15/OQ-16 cross-module paper execution workflow", () => 
   });
   it("uses a signed exposure projection for sell-side paper risk evaluation", async () => {
     const result = await executePaperWorkflow({
-      tenantId: "tenant-a",
-      workspaceId: "workspace-a",
+      tenantId: "00000000-0000-4000-8000-000000000001",
+      workspaceId: "00000000-0000-4000-8000-000000000002",
       accountId: "account-a",
       orderId: "00000000-0000-4000-8000-000000000796",
       strategyVersion: "strategy-v1",
