@@ -23,6 +23,8 @@ import { createAdminSessionRequestSecurity } from "./adapters/admin-session-requ
 import { createPostgresTenantWorkspaceResolver } from "./adapters/postgres-tenant-workspaces.mjs";
 import { attachCoreRequestContext } from "./modules/core-context.mjs";
 import { createMongoRuntime } from "./adapters/mongodb-runtime.mjs";
+import { createMongoAdminOidcRuntimeLogin } from "./adapters/admin-oidc-runtime.mjs";
+import { createEnvironmentAesGcmKms, createEnvironmentOidcClientSecretProvider } from "./adapters/environment-oidc-secrets.mjs";
 import { evaluateWalkForwardBacktest } from "./modules/walk-forward-backtesting.mjs";
 import { evaluateAndRecordWalkForwardBacktest as evaluateAndRecordWalkForwardBacktestModule } from "./modules/walk-forward-experiment.mjs";
 import { createWebhookIngress } from "./modules/webhook-ingress.mjs";
@@ -193,6 +195,117 @@ function parseAllowedOrigins(value = "") {
       }),
     ),
   ];
+}
+
+function parseOidcAmr(value = "") {
+  if (typeof value !== "string") throw new Error("OIDC_REQUIRED_AMR must be a comma-separated method list.");
+  if (value.trim() === "") return [];
+  const methods = value.split(",").map((entry) => entry.trim());
+  if (
+    methods.length > 10 ||
+    methods.some((entry) => !/^[A-Za-z0-9._:-]{1,80}$/.test(entry)) ||
+    new Set(methods).size !== methods.length
+  ) {
+    throw new Error("OIDC_REQUIRED_AMR contains invalid or duplicate methods.");
+  }
+  return methods;
+}
+
+function hasCompleteMongoOidcConfig(env, allowedOrigins) {
+  const required = [
+    env.OIDC_ISSUER,
+    env.OIDC_CLIENT_ID,
+    env.OIDC_AUDIENCE,
+    env.OIDC_JWKS_URL,
+    env.OIDC_CLIENT_SECRET,
+    env.OIDC_AUTHORIZATION_ENDPOINT,
+    env.OIDC_TOKEN_ENDPOINT,
+    env.OIDC_JWKS_URI,
+    env.OIDC_REDIRECT_URI,
+    env.OIDC_STATE_ENCRYPTION_KEY,
+    env.OIDC_STATE_ENCRYPTION_KEY_ID,
+  ];
+  const hasMfaPolicy =
+    (typeof env.OIDC_REQUIRED_ACR === "string" && env.OIDC_REQUIRED_ACR.trim().length > 0) ||
+    (typeof env.OIDC_REQUIRED_AMR === "string" && env.OIDC_REQUIRED_AMR.trim().length > 0);
+  return (
+    allowedOrigins.length > 0 &&
+    hasMfaPolicy &&
+    required.every((value) => typeof value === "string" && value.trim().length > 0)
+  );
+}
+
+function createEnvironmentMongoOidcLogin({ env, mongoRuntimePromise, sessionBootstrap, allowedOrigins }) {
+  const issuer = env.OIDC_ISSUER;
+  const clientId = env.OIDC_CLIENT_ID;
+  const authorizationEndpoint = env.OIDC_AUTHORIZATION_ENDPOINT;
+  const tokenEndpoint = env.OIDC_TOKEN_ENDPOINT;
+  const jwksUri = env.OIDC_JWKS_URI;
+  const redirectUri = env.OIDC_REDIRECT_URI;
+  const authorizationOrigins = parseAllowedOrigins(
+    env.OIDC_AUTHORIZATION_ORIGINS ?? new URL(authorizationEndpoint).origin,
+  );
+  const defaultEndpointOrigins = [
+    ...new Set([new URL(issuer).origin, new URL(tokenEndpoint).origin, new URL(jwksUri).origin]),
+  ].join(",");
+  const allowedEndpointOrigins = parseAllowedOrigins(
+    env.OIDC_ALLOWED_ENDPOINT_ORIGINS ?? defaultEndpointOrigins,
+  );
+  const requiredAmr = parseOidcAmr(env.OIDC_REQUIRED_AMR ?? "");
+  const requiredAcr =
+    typeof env.OIDC_REQUIRED_ACR === "string" && env.OIDC_REQUIRED_ACR.trim() !== ""
+      ? env.OIDC_REQUIRED_ACR.trim()
+      : undefined;
+  const kms = createEnvironmentAesGcmKms({
+    keyBase64: env.OIDC_STATE_ENCRYPTION_KEY,
+    keyReference: env.OIDC_STATE_ENCRYPTION_KEY_ID,
+  });
+  const clientSecretProvider = createEnvironmentOidcClientSecretProvider(env);
+  const ttlSeconds = env.OIDC_LOGIN_TTL_SECONDS === undefined ? 300 : Number(env.OIDC_LOGIN_TTL_SECONDS);
+  const maxAuthenticationAgeSeconds =
+    env.OIDC_MAX_AUTHENTICATION_AGE_SECONDS === undefined
+      ? 300
+      : Number(env.OIDC_MAX_AUTHENTICATION_AGE_SECONDS);
+  const timeoutMs = env.OIDC_REQUEST_TIMEOUT_MS === undefined ? 5_000 : Number(env.OIDC_REQUEST_TIMEOUT_MS);
+  let loginPromise;
+  const getLogin = () => {
+    if (!loginPromise) {
+      loginPromise = mongoRuntimePromise.then((mongo) =>
+        createMongoAdminOidcRuntimeLogin({
+          client: mongo.client,
+          transactions: mongo.oidcTransactions,
+          adminUsers: mongo.adminUsers,
+          auditWriter: mongo.audit,
+          sessionBootstrap,
+          workspaceInvitations: mongo.workspaceInvitations,
+          allowedOrigins,
+          kms,
+          clientSecretProvider,
+          issuer,
+          clientId,
+          authorizationEndpoint,
+          tokenEndpoint,
+          jwksUri,
+          redirectUri,
+          authorizationOrigins,
+          allowedEndpointOrigins,
+          requiredAcr,
+          requiredAmr,
+          ttlSeconds,
+          maxAuthenticationAgeSeconds,
+          timeoutMs,
+          redirectTo: env.OIDC_REDIRECT_TO ?? "/admin",
+        }),
+      );
+    }
+    return loginPromise;
+  };
+  return Object.freeze({
+    authorizationOrigins: Object.freeze(authorizationOrigins),
+    redirectUri,
+    beginLogin: async (input) => (await getLogin()).beginLogin(input),
+    callback: Object.freeze({ handle: async (request) => (await getLogin()).callback.handle(request) }),
+  });
 }
 
 /**
@@ -368,6 +481,13 @@ export function createServerRuntime({
     : legacyPostgresControlPlaneAllowed && pool
       ? createPostgresAdminSessionWorkspaceService(pool)
       : undefined;
+  const workspaceInvitations = mongoConfigured
+    ? Object.freeze({
+        create: async (input) => (await mongoRuntimePromise).workspaceInvitations.create(input),
+        list: async (input) => (await mongoRuntimePromise).workspaceInvitations.list(input),
+        revoke: async (input) => (await mongoRuntimePromise).workspaceInvitations.revoke(input),
+      })
+    : undefined;
   const tenantWorkspaceResolver = mongoConfigured
     ? async (...args) => (await mongoRuntimePromise).tenantWorkspaceResolver(...args)
     : legacyPostgresControlPlaneAllowed && pool
@@ -417,10 +537,29 @@ export function createServerRuntime({
     } catch {
       throw new Error("Configured OIDC login integration could not be initialized.");
     }
+  }  } else if (
+    resolvedOidcLogin === undefined &&
+    mongoConfigured &&
+    hasCompleteMongoOidcConfig(env, allowedOrigins)
+  ) {
+    if (!sessionBootstrap || !sessionSecurity) {
+      throw new Error("MongoDB OIDC login requires session bootstrap and trusted browser session security.");
+    }
+    try {
+      resolvedOidcLogin = createEnvironmentMongoOidcLogin({
+        env,
+        mongoRuntimePromise,
+        sessionBootstrap,
+        allowedOrigins: Object.freeze([...allowedOrigins]),
+      });
+    } catch {
+      throw new Error("Environment-configured MongoDB OIDC login could not be initialized.");
+    }
   }
+
   if (
     resolvedOidcLogin !== undefined &&
-    (!pool ||
+    ((!pool && !mongoConfigured) ||
       !sessionBootstrap ||
       !sessionSecurity ||
       typeof resolvedOidcLogin?.beginLogin !== "function" ||
@@ -430,7 +569,7 @@ export function createServerRuntime({
       resolvedOidcLogin.authorizationOrigins.length < 1)
   ) {
     throw new Error(
-      "OIDC browser login requires PostgreSQL, session security, an audited login adapter and trusted authorization origins.",
+      "OIDC browser login requires a configured native datastore, session security, an audited login adapter and trusted authorization origins.",
     );
   }
 
@@ -573,6 +712,7 @@ export function createServerRuntime({
     allowedVercelTargets,
     oidcLogin: resolvedOidcLogin,
     sessionSecurity,
+    workspaceInvitations,
     webhookHandlers,
     developerApiKeyService,
     noticeBoardStore,
@@ -614,6 +754,7 @@ export function createServerRuntime({
           })
       : null,
     workspaceSelectionService,
+    workspaceInvitations,
     tenantWorkspaceResolver,
     mongoRuntime: mongoRuntimePromise,
     marketDataStore: mongoRuntimePromise ? mongoRuntimePromise.then((mongo) => mongo.marketData) : null,
