@@ -168,9 +168,13 @@ test("MongoDB replica set persists one-time workspace invitations and encrypted 
   const started = await transactionStore.beginLogin({ invitationToken: stateToken });
   const stateHash = createHash("sha256").update(started.state).digest("hex");
   const persisted = await oidcTransactions.findOne({ stateHash });
-  assert.ok(persisted.encryptedPayload instanceof Buffer || persisted.encryptedPayload instanceof Uint8Array);
+  const encryptedPayload =
+    Buffer.isBuffer(persisted.encryptedPayload) || persisted.encryptedPayload instanceof Uint8Array
+      ? Buffer.from(persisted.encryptedPayload)
+      : Buffer.from(persisted.encryptedPayload.value(true));
+  assert.ok(encryptedPayload.byteLength >= 28);
   assert.equal(Object.hasOwn(persisted, "invitationToken"), false);
-  assert.equal(Buffer.from(persisted.encryptedPayload).includes(Buffer.from(stateToken)), false);
+  assert.equal(encryptedPayload.includes(Buffer.from(stateToken)), false);
 
   const consumed = await transactionStore.consumeState({ stateHash, now: nowSeconds });
   assert.equal(consumed.invitationTokenHash, createHash("sha256").update(stateToken).digest("hex"));
