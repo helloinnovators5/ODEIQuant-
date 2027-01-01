@@ -29,11 +29,7 @@ function record(value, label) {
 }
 
 function arrayValues(value, label, maximum = 200) {
-  if (
-    !Array.isArray(value) ||
-    Object.getPrototypeOf(value) !== Array.prototype ||
-    value.length > maximum
-  ) {
+  if (!Array.isArray(value) || Object.getPrototypeOf(value) !== Array.prototype || value.length > maximum) {
     throw new TypeError(`${label} must be a bounded plain array.`);
   }
   const descriptors = Object.getOwnPropertyDescriptors(value);
