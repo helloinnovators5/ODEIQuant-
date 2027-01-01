@@ -1,3 +1,24 @@
+# Current-main engineering checkpoint — 1 January 2027, after PR #788
+
+This addendum supersedes earlier statements below where they conflict. Historical checkpoints are retained for audit traceability.
+
+- **Mainline and production:** PR #788 merged as `3766be132d26497f7d15aa23de523b7b8dd3f07f`. Vite CI, Browser E2E and CodeQL passed on that exact main commit. Vercel reports deployment `dpl_3fa5URghFd6CKMxjhxNdty4RNxDv` READY for production on the same commit, with the canonical alias `https://odeiquant.vercel.app` attached. This verifies deployment assignment/state, not every route or authenticated production workflow.
+- **Documentation URL:** the canonical library address is `https://odeiquant.vercel.app/docs/index.html`. The generator emits canonical links for standalone HTML pages so they do not canonicalize to deployment-specific preview URLs.
+- **OIDC foundation:** PR #784's encrypted MongoDB-native OIDC transaction store and runtime composition are merged. Production issuer/client/redirect configuration, KMS key and secret-provider wiring, Vercel server-only environment configuration, trusted delivery and successful live authenticated callback/session tests are not established by this checkpoint. Keep readiness fail-closed.
+- **Autonomous Knowledge System:** the MongoDB adapter, scoped collections/indexes, version snapshots, full-text search, optional vector-search interface, graph records and audited maintenance findings are source-level foundations. Authenticated private-knowledge routes, permission binding, ingestion/embedding workers, vector-index provisioning, hybrid ranking, grounded cited answers, graph traversal, scheduled maintenance and production least-privilege/restore verification remain outstanding.
+- **Documentation inventory:** `docs/library-manifest.json` declares 88 source documents. The recursive generator/build contract is one standalone HTML page per manifest entry. The README's old hard-coded “85 pages / 85 manifest entries” statement is stale and is corrected in this checkpoint; use the manifest as the source of truth.
+- **Parallel OQ delivery:** PR #789 is open to align the frontend/MAD registry with the canonical server catalog and activate the remaining twelve frontend workstreams; PR #790 is open with the first tenant-scoped MongoDB OQ-06 market-intelligence persistence slice. Their exact-head CI is being revalidated after correcting stale assertions; neither PR is merged or production-accepted by this checkpoint.
+- **Module acceptance:** a status label, deterministic self-check, interface, adapter, unit test or preview deployment is not module acceptance. Preserve the six evidence categories: deployed implementation, unit tests, integration tests, security review, acceptance sign-off and healthy runtime. Do not describe the 24-module ecosystem as fully built; no Verified Built declaration is made here.
+- **Trading and financial safety:** autonomous profitability is not established. Live-money order transmission, funding and settlement actions remain gated on identity, risk, provider certification, reconciliation, operational monitoring and independently verified forward performance. Demo balances and simulated fills must never be treated as real account evidence.
+
+## Immediate parallel lanes
+
+1. **Governance/authentication:** finish MongoDB-native identity, OIDC/KMS/secret-provider composition, workspace/member APIs and UI, trusted delivery, approval scope/expiry, audit and production configuration.
+2. **Market intelligence/research:** complete licensed OQ-06 provider adapters, freshness/provenance, economic calendar and alert delivery; connect OQ-05 data to OQ-09 research lineage and OQ-10 versioned strategy workflows.
+3. **Trading/risk/finance:** finish OQ-15 sell/close/reduce lifecycle, account-wide OQ-18 reservations, broker certification, restart recovery, immutable OQ-19 ledger and OQ-20 settlement reconciliation.
+4. **Platform/ecosystem:** continue MAC Vault-to-Vercel worker, MAD evidence reporting, Knowledge System ingestion, Notice Board delivery, Telegram, Developer Platform, WooCommerce/WordPress, billing/marketplace/institutional and PQC work.
+5. **Frontend quality:** keep responsive coverage across all module routes and supported widths; expand keyboard, focus, touch-target, accessibility, cross-browser, zoom, network and performance acceptance rather than equating a passing Chromium matrix with complete accessibility certification.
+
 # Autonomous Knowledge System engineering checkpoint — 1 January 2027
 
 This section supersedes earlier knowledge-base capability statements where they conflict. The source branch is main at the latest knowledge-system implementation commit chain ending in `a2f0f99f5f54ce4a21ad5f26706f1873c56b0e76`.
