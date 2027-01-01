@@ -1,3 +1,13 @@
+# Current-main migration checkpoint — 1 January 2027, main c4084f3
+
+- PR #804 merged the MongoDB-native MAC persistence primitives (variable metadata, provider bindings, durable jobs, worker leases/fencing, deployment history and audit) with replica-set integration tests. The store is exposed by MongoDB runtime but does not yet replace the authenticated MAC API or approved Vercel-sync request/approval repository.
+- PR #805 merged sandbox-only broker certification. It never enables live execution and is not a production broker adapter.
+- PR #807 merged signed paper qualification requiring independently signed evidence; the qualification result never authorizes live orders.
+- PR #817 merged the API responsiveness smoke-harness numeric-validation and JSON-output fixes, with regression tests. Vite CI, Browser E2E, MongoDB replica-set, PostgreSQL migration and CodeQL all passed at its exact head.
+- MongoDB is runtime authority for browser sessions, workspace selection, membership resolution, RBAC and audit when configured. The platform remains mixed: PostgreSQL still owns several repositories, including registry/configuration, Notice Board, developer API, billing, MAC change/approval and Vercel sync paths.
+- The canonical Vercel project currently has zero project environment variables and zero hidden production variables. `/v1/health` is 200; `/v1/ready` is 503. Production alias remains on deployment commit `9209dfa`, behind current main `c4084f3`.
+- Production OIDC/KMS/trusted-origin configuration, authenticated production browser acceptance, full MAC worker cutover and live broker execution remain unverified. No module is promoted to Verified Built by these increments.
+
 # Current-main migration checkpoint — 1 January 2027, main 9209dfa
 
 PR #804's MongoDB-native MAC persistence foundation and PR #807's signed paper qualification are merged. The latest main commit is `9209dfa456653154ef69aba3bfb44a16529098b1`; Vite CI, Browser E2E, CodeQL and PostgreSQL migration tests passed. Vercel production deployment `dpl_7fdcADZ9LW2PTYhc9rurpJfoBXax` is READY and has the canonical alias.
