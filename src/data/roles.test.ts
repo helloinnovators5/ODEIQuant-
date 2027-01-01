@@ -31,9 +31,35 @@ const EXPECTED_GRANTS: Readonly<Record<string, readonly Permission[]>> = {
 };
 
 const EXPECTED_MENU: Readonly<Record<string, readonly string[]>> = {
-  tenant_owner: ["dashboard", "knowledge-base", "modules", "notices", "approvals", "configuration", "integrations", "demo"],
-  tenant_admin: ["dashboard", "knowledge-base", "modules", "notices", "approvals", "configuration", "integrations", "demo"],
-  workspace_admin: ["dashboard", "knowledge-base", "modules", "notices", "configuration", "integrations", "demo"],
+  tenant_owner: [
+    "dashboard",
+    "knowledge-base",
+    "modules",
+    "notices",
+    "approvals",
+    "configuration",
+    "integrations",
+    "demo",
+  ],
+  tenant_admin: [
+    "dashboard",
+    "knowledge-base",
+    "modules",
+    "notices",
+    "approvals",
+    "configuration",
+    "integrations",
+    "demo",
+  ],
+  workspace_admin: [
+    "dashboard",
+    "knowledge-base",
+    "modules",
+    "notices",
+    "configuration",
+    "integrations",
+    "demo",
+  ],
   workspace_member: ["dashboard", "knowledge-base", "modules", "notices"],
   workspace_viewer: ["dashboard", "knowledge-base", "modules", "notices"],
 };
