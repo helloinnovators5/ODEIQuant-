@@ -45,7 +45,7 @@ test("all primary destinations support navigation and browser history", async ({
 
   await page.goto("/");
   const navigation = page.getByRole("navigation", { name: "Main navigation" });
-  const destinations = ["Overview", "Module registry", "Approvals", "Configuration", "Demo data"];
+  const destinations = ["Overview", "Knowledge Base", "Module registry", "Approvals", "Configuration", "Demo data"];
 
   for (const label of destinations) {
     const destination = navigation.getByRole("button", { name: label });
@@ -84,4 +84,19 @@ test("primary destinations remain within the viewport at narrow and tablet width
     }));
     expect(dimensions.document, `horizontal overflow at ${width}px`).toBeLessThanOrEqual(dimensions.viewport);
   }
+});
+
+test("knowledge base searches the public index and keeps internal sources restricted", async ({ page }) => {
+  await page.goto("/#/knowledge-base");
+  await expect(page.getByRole("heading", { name: "Autonomous Knowledge Base" })).toBeVisible();
+
+  const search = page.getByRole("textbox", { name: "Search public knowledge" });
+  await expect(search).toBeVisible();
+  await expect(page.getByText("PUBLIC DOCUMENTATION HANDBOOK", { exact: true })).toBeVisible();
+  await search.fill("paper trading");
+  await expect(page.getByRole("link", { name: "Open source document ↗" })).toBeVisible();
+
+  await page.getByRole("tab", { name: /Private \/ internal/ }).click();
+  await expect(page.getByText("Restricted knowledge access")).toBeVisible();
+  await expect(page.getByText(/admin:knowledge:private:read/)).toBeVisible();
 });
