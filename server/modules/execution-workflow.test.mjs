@@ -400,49 +400,24 @@ describe("OQ-11/OQ-14/OQ-15/OQ-16 cross-module paper execution workflow", () => 
   });
   it("uses a signed exposure projection for sell-side paper risk evaluation", async () => {
     const result = await executePaperWorkflow({
-      tenantId: "00000000-0000-4000-8000-000000000001",
-      workspaceId: "00000000-0000-4000-8000-000000000002",
-      accountId: "account-a",
-      orderId: "00000000-0000-4000-8000-000000000796",
-      strategyVersion: "strategy-v1",
-      instrument: "TEST",
+      ...base,
+      orderId: "00000000-0000-4000-8000-000000000304",
       side: "sell",
       quantity: 1,
       limitPriceMinor: 10,
-      idempotencyKey: "sell-projection-idempotency-001",
+      idempotencyKey: "sell_projection_0001",
       riskPolicy: {
-        policyVersion: "policy-v1",
+        ...base.riskPolicy,
         accountEnabled: false,
-        strategyEnabled: true,
-        killSwitchActive: false,
         currentExposure: Number.MAX_SAFE_INTEGER - 5,
         maxAbsoluteExposure: Number.MAX_SAFE_INTEGER,
-        dailyLoss: 0,
-        maxDailyLoss: 1,
-        drawdown: 0,
-        maxDrawdown: 0.15,
-        marketDataAgeMs: 0,
-        maxMarketDataAgeMs: 60_000,
-        dailyLossFraction: 0,
-        openPositions: 1,
-        maxOpenPositions: 3,
-        stopAttached: true,
-        emergencyStopLatched: false,
       },
-      portfolio: {
-        portfolioId: "paper-sell-projection",
-        startingCashMinor: 1_000,
-        cashMinor: 1_000,
-        positions: [],
-        fillCount: 0,
-      },
-      idempotencyStore: { reserve: async () => ({ status: "created" }) },
+      idempotencyStore: createIdempotencyStore(),
     });
     expect(result.outcome).toBe("risk_rejected");
     expect(result.risk.reasons).toContain("account_disabled");
     expect(result.risk.observed.proposedExposure).toBe(Number.MAX_SAFE_INTEGER - 15);
   });
-
   it("blocks sell-side account execution before reading or reserving buy-side capacity", async () => {
     const accountReservations = {
       getAccount: vi.fn(),
