@@ -673,7 +673,6 @@
   }
 }
 
-
 /* Accessible small-screen navigation; the desktop navigation remains unchanged. */
 .public-menu-toggle {
   display: none;
@@ -685,7 +684,9 @@
   border-radius: 6px;
   background: #101a2b;
   color: #dce8fa;
-  font: 700 20px/1 "DM Sans", sans-serif;
+  font:
+    700 20px / 1 "DM Sans",
+    sans-serif;
   cursor: pointer;
 }
 .public-menu-toggle:focus-visible,
