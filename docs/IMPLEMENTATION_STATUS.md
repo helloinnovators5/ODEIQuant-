@@ -1,3 +1,28 @@
+# Current-main verification checkpoint — 1 January 2027, commit 9209dfa
+
+This is the newest repository and deployment checkpoint. It supersedes earlier dated status statements in this file where they conflict; older checkpoints remain historical evidence.
+
+- **Mainline:** commit `9209dfa456653154ef69aba3bfb44a16529098b1`. PR #807 (signed independent paper-trading qualification) and PR #808 (MAC/broker/paper documentation reconciliation) are merged.
+- **CI on this exact main commit:** Vite CI, Browser E2E, CodeQL and PostgreSQL control-plane migration tests all completed successfully. The latest Browser E2E job completed successfully in Chromium.
+- **Production deployment:** Vercel deployment `dpl_7fdcADZ9LW2PTYhc9rurpJfoBXax` is READY, targets production, was built from this exact main commit and has the canonical alias `odeiquant.vercel.app` assigned. This verifies deployment state and alias assignment, not a successful live authenticated user journey. Direct HTTP route probes could not be completed in this check; do not infer /v1/ready or authenticated login success from READY.
+- **Responsive coverage:** `e2e/responsive-layout.spec.mjs` exercises all 24 module routes at 12 viewport widths (320–1920 CSS px), tests mobile navigation visibility and keyboard reachability at 320px, desktop navigation at 1440px, zoom-equivalent widths of 640/960px, and mobile sidebar focus trapping/restoration. Browser E2E passed. This is substantial route/layout coverage, not proof that every page, device/browser combination, assistive technology or real production journey has been accepted.
+- **Documentation inventory:** the recursive docs tree contains 90 files: 87 Markdown sources, one YAML source, the library index and manifest. The manifest contains 88 source entries; the build generator enforces exact one-to-one source/manifest coverage and generates 88 standalone HTML pages. The single committed `docs/index.html` is the library index; generated per-document HTML pages are build outputs copied to Vite/Vercel static output.
+- **MAC/MongoDB:** PR #804's MongoDB MAC metadata/provider/job/deployment persistence foundation is merged, but the authenticated MAC API and worker, Vault/KMS resolution, retries/compensation and end-to-end Vercel sync are not complete. The MAC worker's transitional PostgreSQL request/approval/execution persistence remains a migration boundary.
+- **Identity:** PRs #793/#795 are merged. Production IdP registration, MFA, trusted origins, KMS key, confidential secret, production callback, email delivery and successful authenticated production acceptance remain unverified. Keep readiness fail-closed.
+- **Broker/trading:** PR #805 is sandbox-only and cannot enable live execution. PR #807 adds fail-closed signed paper evidence qualification; no qualifying signed evidence package or repeatable profitable forward performance is established. Live-money transmission remains disabled.
+- **OQ-15/OQ-18:** buy-side reservation foundations exist; authoritative instrument inventory and atomic sell/close/reduce reservations remain outstanding. PR #802's paper exposure arithmetic correction does not unlock exit execution.
+- **No OQ module is promoted to Verified Built by this checkpoint.** CI success, deployment READY, persistence adapters, responsive route tests and a signed-evidence verifier are not substitutes for module-level deployed, provider, security, acceptance and runtime evidence.
+
+## Current parallel priorities
+
+1. Complete MongoDB control-plane migration and MongoDB-native MAC API/worker execution.
+2. Complete authenticated production OIDC/MFA/KMS and workspace-member lifecycle, including trusted email delivery and production browser acceptance.
+3. Implement authoritative instrument-position inventory and atomic exit reservations, then connect fills, ledger, settlement and recovery.
+4. Complete licensed OQ-05/OQ-06 market-data ingestion, freshness/failover, provenance, alerts and OQ-09 research lineage.
+5. Continue Notice Board, Developer Platform, Telegram operating system, WooCommerce, WordPress plugin, billing/marketplace/institutional and PQC work in parallel.
+6. Extend frontend acceptance beyond the current 24 module-route matrix to every authenticated/public screen, tablet/mobile navigation states, accessibility, keyboard/screen-reader checks and deployed API-backed journeys.
+7. Verify MongoDB production replica-set backup/restore/failover, least-privilege access, observability and incident recovery.
+
 # Current-main checkpoint — 1 January 2027, after MAC and broker foundations
 
 This checkpoint supersedes earlier statements below where they conflict.
