@@ -2,7 +2,7 @@ import { performance } from "node:perf_hooks";
 
 function positiveInteger(value, fallback, maximum, label) {
   if (value === undefined || value === "") return fallback;
-  if (!/^\\d+$/.test(value)) throw new Error(`${label} must be a positive integer.`);
+  if (!/^\d+$/.test(value)) throw new Error(`${label} must be a positive integer.`);
   const parsed = Number(value);
   if (!Number.isSafeInteger(parsed) || parsed < 1 || parsed > maximum) {
     throw new Error(`${label} must be between 1 and ${maximum}.`);
@@ -126,5 +126,5 @@ const report = {
   results,
   passed: !healthFailed && !readinessFailed && !latencyFailed,
 };
-process.stdout.write(`${JSON.stringify(report, null, 2)}\\n`);
+process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
 if (!report.passed) process.exitCode = 1;
