@@ -50,8 +50,7 @@ and demotes the shipped PostgreSQL layer to transitional implementation.
 - **Trade-off:** that reproduction is engineering cost, and the guarantees are enforced by
   application-visible schema rather than by triggers. Accepted: the alternative is a datastore the
   owner has not authorised.
-- **Trade-off:** nothing in this repository environment runs MongoDB, so this record states a
-  target, not executed evidence. It cannot be cited to claim the platform persists to MongoDB.
+- **Implementation checkpoint (1 January 2027):** CI now runs real MongoDB replica-set integration tests, and MongoDB-backed identity/session/workspace/invitation/audit, OQ-06 market-intelligence and account-reservation adapters are implemented in selected workflows. These are executed source-level and CI integration evidence; they do not prove a production Atlas connection, production credentials, backup/restore, least-privilege configuration or a platform-wide cutover.
 
 ## 4. Rejected alternatives
 
@@ -75,6 +74,5 @@ and demotes the shipped PostgreSQL layer to transitional implementation.
   a MongoDB equivalent of the PostgreSQL integration workflow so the guarantees above are tested
   rather than asserted; and a readiness gate that stays closed until a configured MongoDB connection
   answers.
-- Until that lands, the platform still persists to PostgreSQL and readiness still returns `503` in
-  this environment. That gap is recorded, not closed.
+- The platform is in a mixed transitional state: selected workflows persist through MongoDB adapters, while PostgreSQL-backed control-plane configuration, change requests/approvals, Vercel environment synchronization and other repositories remain. Production-wide MongoDB connectivity, data migration/reconciliation, backup/restore, least-privilege operations and final readiness acceptance are not verified. Do not describe the platform as fully migrated or claim production MongoDB readiness.
 - This record makes no OQ module `Verified built`. Reaching a datastore is not acceptance evidence.
