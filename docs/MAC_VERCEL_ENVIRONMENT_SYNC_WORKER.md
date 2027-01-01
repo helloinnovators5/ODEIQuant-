@@ -1,3 +1,24 @@
+# MAC Vercel sync — MongoDB-native migration addendum (1 January 2027)
+
+The existing supervised worker is a useful implementation foundation, but it is **not yet MongoDB-native end-to-end**. It currently obtains approved requests and persists execution state through PostgreSQL-backed change-request and Vercel-sync adapters. This remains a transitional path under the MongoDB-native architecture decision.
+
+## Already implemented
+
+- Supervised polling loop with bounded batch size, graceful SIGTERM/SIGINT drain and aggregate-only logs.
+- Independent approver, explicit `admin:configuration:sync` scope, expiry and development/preview-only project allowlist checks.
+- Atomic request claim and lease renewal; retry cooldown/attempt cap; partial execution requires reconciliation and is not automatically replayed.
+- Vault KV v2 opaque-reference resolver and server-only Vercel API client. Secret values are not persisted or logged by the worker.
+- Runtime hooks and worker tests exist.
+
+## Still required
+
+- MongoDB-native durable change request, approval, configuration and execution repositories with transactionally consistent state transitions and append-only audit.
+- Preserve idempotency, separation of duties, expiry/scope revalidation at claim time, fenced leases, crash recovery, partial-state reconciliation and redacted diagnostics.
+- Configure a verified Vercel project allowlist and Vault/KMS secret policy through server-only deployment configuration; no such credentials or live preview sync are claimed here.
+- Exercise the complete workflow against non-production credentials and verify the applied result, drift detection, retry and recovery.
+- Surface measured queue depth, last success, failure/partial counts and reconciliation backlog in MAD.
+
+Production environment mutation remains disabled; this worker intentionally supports only development and preview targets. Do not widen to production without a separate release and approval design.
 # MAC — supervised Vault-to-Vercel environment sync worker
 
 **Status:** implementation PR; requires credentials and deployment before operational acceptance.  
