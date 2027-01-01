@@ -66,6 +66,17 @@ const ROLE_STATE_KEY = "odei.role";
  * tab is the operational view: the question the destination exists to answer, answered on arrival
  * rather than behind a click.
  */
+const PAGE_LABELS: Record<Page, string> = {
+  dashboard: "Master Admin Dashboard",
+  "knowledge-base": "Autonomous Knowledge Base",
+  modules: "Module Registry",
+  notices: "Notice Board",
+  approvals: "Approval Queue",
+  configuration: "Master Admin Console",
+  demo: "Demo Data Manager",
+  integrations: "Developer Platform & Commerce",
+};
+
 const PAGE_TAB_DEFAULTS: Record<Page, string> = {
   dashboard: "delivery",
   "knowledge-base": "public",
@@ -778,23 +789,9 @@ function App() {
   const openModule = openModuleId ? (activeModules.find((item) => item.id === openModuleId) ?? null) : null;
 
   const pageLabel =
-    page === "dashboard"
-      ? "Master Admin Dashboard"
-      : page === "knowledge-base"
-        ? "Autonomous Knowledge Base"
-        : page === "notices"
-        ? "Notice Board"
-        : page === "approvals"
-          ? "Approval Queue"
-          : page === "configuration"
-            ? "Master Admin Console"
-            : page === "demo"
-              ? "Demo Data Manager"
-              : page === "integrations"
-                ? "Developer Platform & Commerce"
-                : openModule
-                  ? `Module Registry / ${openModule.id}`
-                  : "Module Registry";
+    page === "modules" && openModule
+      ? `Module Registry / ${openModule.id}`
+      : PAGE_LABELS[page];
 
   // The sidebar is the menu this role holds. Filtering here is a convenience, not a control: the
   // API enforces the same grants, so a destination a role cannot use is never offered at all.
