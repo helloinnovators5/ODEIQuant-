@@ -350,7 +350,7 @@ describe("App shell", () => {
     const summary = screen.getByRole("region", { name: "Overall module status" });
     expect(within(summary).getByText("Local baseline only")).toBeInTheDocument();
     expect(within(summary).getByText("24")).toBeInTheDocument();
-    expect(within(summary).getAllByText("0")).toHaveLength(3);
+    expect(within(summary).getAllByText("0")).toHaveLength(4);
     expect(within(summary).getByText("Blocked")).toBeInTheDocument();
     expect(within(summary).getByText("In review")).toBeInTheDocument();
     expect(within(summary).getByText("Verified built")).toBeInTheDocument();
