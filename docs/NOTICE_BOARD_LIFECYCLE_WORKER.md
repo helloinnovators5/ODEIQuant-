@@ -1,3 +1,10 @@
+# Current-main Notice Board status — 1 January 2027, main 0531d1a5
+
+- The MongoDB Notice Board store is constructed by MongoDB runtime, but current authenticated HTTP routes and the scheduled lifecycle worker still use the PostgreSQL Notice Board adapter.
+- The MongoDB adapter does not yet provide full interface parity for notification inbox/read-receipt methods and lifecycle batch processing.
+- Do not claim MongoDB-native Notice Board production cutover. Remaining work includes durable inbox/read state, notification fan-out/outbox, provider delivery/retry/dead-letter handling, moderation and attachment/export lifecycle, replica-set acceptance and single-authority migration/reconciliation.
+- Production readiness is separately blocked by absent Vercel environment configuration.
+
 # Current runtime cutover checkpoint — 1 January 2027, main c4084f3
 
 - The HTTP API in `server/runtime.mjs` still constructs `createPostgresNoticeBoardStore(pool)` and the lifecycle worker still calls the PostgreSQL store. The existing `worker:notice-board` runbook is therefore PostgreSQL-only.
