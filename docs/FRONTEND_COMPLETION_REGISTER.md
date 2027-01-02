@@ -1,3 +1,15 @@
+# Current-main frontend/backend responsiveness checkpoint — 2 January 2027, main 4a11cce
+
+This checkpoint supersedes earlier responsiveness and production statements below where they conflict.
+
+- PR #829 merged bounded backend route profiling: warmup, optional all-24-module GET route sweep, throughput and latency percentiles, HTTP/network/timeout failures and per-route failure rates. This is a read-only smoke profile, not authenticated representative load testing or SLO certification.
+- PR #830 merged responsive browser coverage across Chromium, Firefox and WebKit for all 24 OQ module routes at 12 viewport widths (320–1920 CSS px).
+- PR #834 merged automated axe-core WCAG 2.1/2.2 A/AA scans for homepage, dashboard shell, knowledge base and module detail at 320px and 1440px, plus fixes for muted-text contrast, public brand-link accessible name and keyboard-focusable/labelled scrollable table regions.
+- Outstanding frontend acceptance: manual screen-reader testing, real devices/touch targets, full authenticated workflow coverage and formal conformance review.
+- Outstanding backend acceptance: authenticated representative workloads, sustained/concurrent load, queue/worker and database-pool behavior, production latency percentiles and defined SLO verification.
+- Production is still on older commit `5f50ecf`; `/v1/health` returned 200 and `/v1/ready` returned 503. Newer main is not deployed because the Vercel daily deployment API allowance previously rejected a production deployment request with HTTP 402.
+- Do not interpret the browser matrix or smoke harness as proof that all frontend/backend responsiveness defects have been eliminated.
+
 # Current-main responsive acceptance checkpoint — 1 January 2027, commit 79bdbad3
 
 - Exact-main Vite CI, Browser E2E and CodeQL passed.
