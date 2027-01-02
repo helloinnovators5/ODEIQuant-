@@ -727,10 +727,11 @@ export function createServerRuntime({
       checks.mongodb = env.NODE_ENV === "production" ? false : null;
     }
     await Promise.all(probes);
+    const mongoRequired = env.NODE_ENV === "production" || Boolean(mongoRuntimePromise);
     const ready =
       checks.postgres === true &&
       checks.authentication === true &&
-      (env.NODE_ENV !== "production" || checks.mongodb === true);
+      (!mongoRequired || checks.mongodb === true);
     return Object.freeze({ ready, checks: Object.freeze({ ...checks }) });
   };
   const readiness = async () => (await readinessReport()).ready;
