@@ -228,7 +228,7 @@ describe("MongoDB runtime lifecycle", () => {
 
   it("closes the client and emits stage-only sanitized diagnostics when ping fails", async () => {
     const fake = makeClient({ failPing: true });
-    const diagnostic = vi.spyOn(console, "error").mockImplementation(() => {});
+    const diagnostic = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
     await expect(
       createMongoRuntime({
         uri: "mongodb://localhost:27017",
@@ -237,14 +237,14 @@ describe("MongoDB runtime lifecycle", () => {
       }),
     ).rejects.toThrow("MongoDB runtime initialization failed");
     expect(fake.client.close).toHaveBeenCalledOnce();
-    expect(JSON.parse(diagnostic.mock.calls[0][1])).toMatchObject({ stage: "ping" });
+    expect(JSON.parse(diagnostic.mock.calls[0][0].replace(/^\\[mongodb-runtime\\] /, ""))).toMatchObject({ stage: "ping" });
     expect(emitted).not.toContain("private connection detail");
     diagnostic.mockRestore();
   });
 
   it("closes the client and emits index-stage diagnostics when index preparation fails", async () => {
     const fake = makeClient({ failIndex: true });
-    const diagnostic = vi.spyOn(console, "error").mockImplementation(() => {});
+    const diagnostic = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
     await expect(
       createMongoRuntime({
         uri: "mongodb://localhost:27017",
@@ -254,7 +254,7 @@ describe("MongoDB runtime lifecycle", () => {
     ).rejects.toThrow("MongoDB runtime initialization failed");
     expect(fake.client.close).toHaveBeenCalledOnce();
     const emitted = diagnostic.mock.calls.map((call) => call.join(" ")).join(" ");
-    expect(JSON.parse(diagnostic.mock.calls[0][1])).toMatchObject({ stage: "index-preparation" });
+    expect(JSON.parse(diagnostic.mock.calls[0][0].replace(/^\\[mongodb-runtime\\] /, ""))).toMatchObject({ stage: "index-preparation" });
     expect(emitted).not.toContain("private index detail");
     diagnostic.mockRestore();
   });
