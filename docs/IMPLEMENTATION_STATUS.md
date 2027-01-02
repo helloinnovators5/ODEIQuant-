@@ -1,3 +1,9 @@
+## Developer Platform — 2 January 2027, PR #854
+
+- Added MongoDB-native atomic fixed-window quota storage, runtime composition and replica-set concurrency/reset test.
+- The storage foundation is not yet connected to API-key request middleware, plan entitlements or usage analytics; Developer Platform remains partially operational.
+- No production quota enforcement or billing metering is claimed.
+
 ## MongoDB Notice Board parallel implementation — 2 January 2027, PR #853
 
 - Added MongoDB-native transactional scheduled publication/expiry, immutable publication-time recipient snapshots, idempotent notification enqueue, recipient-scoped inbox/read-state operations and publication-snapshot acknowledgement coverage.
