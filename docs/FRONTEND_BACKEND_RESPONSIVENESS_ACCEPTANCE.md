@@ -1,3 +1,11 @@
+## Post-merge responsive/accessibility checkpoint — 2 January 2027
+
+PR #854 merged as `c9885fc8b99021e448ef8f4cebe8a7733aca44cc`. Its added axe WCAG 2.1/2.2 A/AA scans cover the expanded public mobile navigation and expanded dashboard mobile sidebar at 320px. The new scan found a genuine low-contrast dashboard drawer label issue (4.09:1); changing the shared label color from `#667893` to `#71839f` yields a calculated 4.78:1 against `#0c1423`.
+
+Exact-head Browser E2E passed 92 tests, 10 skipped, 0 failures. Post-merge Vite CI, CodeQL and Browser E2E all passed on main commit `c9885fc8b99021e448ef8f4cebe8a7733aca44cc`.
+
+Existing automated coverage includes all 24 OQ module routes across 12 viewport widths, mobile keyboard focus trapping/restoration, public mobile navigation and 640/960px zoom-equivalent layout checks. Still outstanding: actual browser zoom interaction, manual screen-reader and real-device sign-off, authenticated end-to-end workflows, visual regression baselines, production browser acceptance, and backend production load/concurrency/soak/SLO measurements.
+
 # Responsive and accessibility coverage correction — 2 January 2027, PR #854
 
 A source recheck confirms the current Playwright suite already automates several checks that older entries below described as pending:
