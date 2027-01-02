@@ -1,3 +1,16 @@
+# Current-main operational checkpoint — 2 January 2027, after PR #867
+
+This checkpoint supersedes earlier implementation/deployment snapshots below wherever they conflict. Historical records remain preserved.
+
+- Main: `f81974abf763baede947403a951e3e7dbf502781` (PR #867).
+- PR #867 exact-head Vite CI, Browser E2E and CodeQL passed. Post-merge main runs were still in progress at snapshot time.
+- Documentation: 94 Markdown/YAML sources, 94 manifest entries and 94 unique HTML destinations; no missing or stale manifest paths.
+- Production: latest inspected READY deployment `dpl_2AhxL947cwKMmLJS5CTEDGN1M3uL`, source `b245bfdc486d9746f869785b4dacd58967c0193a`; it is behind main. Homepage and health are 200; readiness is 503 (MongoDB true, authentication/PostgreSQL/application false). Production docs manifest remains at 89 entries.
+- Vercel production env inventory (decryption disabled) contains only `MONGODB_URI` (sensitive), `MONGODB_DATABASE`, `ADMIN_ALLOWED_ORIGINS`, `VERCEL_ALLOWED_PROJECT_IDS`; no hidden production variables, `DATABASE_URL` or OIDC provider config were present.
+- The production OIDC configuration is not safely inferable: it requires a real issuer, client credentials, endpoints, encryption key/reference and MFA policy. No values were decrypted or changed.
+- Current runtime still has PostgreSQL-backed control-plane dependencies, including Notice Board and MAC sync. MongoDB connectivity alone does not establish full native-store migration.
+- OQ-01–OQ-24 remain 24 In Progress / 0 Verified Built. No full authenticated production lifecycle, live trading or profitable autonomous trading claim is made.
+
 # Current-main parallel engineering checkpoint — 2 January 2027, after PR #866
 
 This checkpoint supersedes older main-branch, documentation-count and CI observations below wherever they conflict. Historical checkpoints remain preserved as dated evidence.

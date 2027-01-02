@@ -1,3 +1,13 @@
+# MAC current production boundary — 2 January 2027, after PR #867
+
+- Main is `f81974abf763baede947403a951e3e7dbf502781`; PR #867's exact-head Vite CI, Browser E2E and CodeQL passed. Post-merge main checks were still running at this snapshot.
+- Vercel production currently has `VERCEL_ALLOWED_PROJECT_IDS` configured (plain project allowlist), but the production environment inventory contains no hidden variables and no verified Vault/KMS connection settings or Vercel API credential. Secret values were not decrypted.
+- Production still runs an earlier deployment from `b245bfdc486d9746f869785b4dacd58967c0193a`, not current main.
+- The supervised sync worker remains a development/preview-only foundation. It still uses PostgreSQL-backed approved change requests and sync lifecycle storage; MongoDB MAC job leases do not make the complete approved Vercel sync flow MongoDB-native.
+- No production sync, production environment mutation, credential rotation or automatic deployment promotion is claimed.
+- Required next work: MongoDB-native durable configuration/request/approval repositories; version-bound payloads; independent approver and expiry/scope revalidation; secret-provider policy; provider-side idempotency and partial-state reconciliation; non-production end-to-end execution and read-back; MAD queue/last-success/drift/failure/reconciliation metrics.
+- Keep production environment mutation disabled until those controls are implemented and independently accepted.
+
 # Current-main and production checkpoint — 2 January 2027, after PR #847
 
 This checkpoint supersedes older current-main and production observations below where they conflict. Historical records are retained for traceability.
