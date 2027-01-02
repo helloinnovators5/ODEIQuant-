@@ -2670,3 +2670,52 @@ Do not conflate CI success, deployment readiness, application readiness, authent
 - Manifest paths and HTML destinations remain unique; the build's one-to-one source/manifest/output checks remain mandatory. This PR's Vite CI build must verify all 94 generated pages before merge.
 - Machine-readable CI/workflow YAML and project configuration files are repository automation/configuration, not user-facing documentation entries; they remain governed by their own validation workflows.
 - Production is still pinned to the prior 89-entry deployment until Vercel deployment quota permits a new release. Do not claim 94 HTML pages are live before production manifest and each destination are verified.
+
+
+# Current-main implementation and production checkpoint — 2 January 2027, after PRs #871–#872
+
+This addendum supersedes earlier source/deployment statements above wherever they conflict. Historical dated records remain preserved.
+
+## Source and CI
+
+- Main commit: `468934b0fd734c1709884c776fcf2d72ae9d52f0` (PR #872).
+- PR #871 merged API responsiveness route-contract validation for health, readiness and the aggregate module catalogue. PR #872 records the current responsiveness acceptance evidence and production boundary.
+- Post-merge Vite CI, Browser E2E and CodeQL all passed on the exact current main commit.
+
+## Documentation library
+
+- Recursive `docs/` inventory: 94 Markdown/YAML source documents.
+- `docs/library-manifest.json`: 94 entries; source/manifest parity 94/94, with no missing paths, stale paths or duplicate HTML destinations.
+- All 94 manifest-listed HTML destinations were individually requested from the production deployment and returned HTTP 200. A sample of 15 destinations was additionally checked for HTML content type, markup and page-specific titles; do not extend that content-type sample claim to all 94.
+- This confirms route availability for the checked deployment, not a line-by-line legal/security review of every source or every generated page's semantic correctness.
+
+## Production deployment and readiness
+
+- Canonical production alias: `https://odeiquant.vercel.app`.
+- Verified production deployment: `dpl_82QLQdVryz4aUM1pN7Dds3crCPqr`, source SHA `468934b0fd734c1709884c776fcf2d72ae9d52f0`, state READY; the canonical alias resolved to this deployment.
+- Homepage and `/v1/health` returned HTTP 200. `/v1/module-reports` returned HTTP 200 with 24 module records. `/v1/ready` returned HTTP 503: MongoDB check passed, while authentication, PostgreSQL and application readiness remained false.
+- A READY Vercel deployment means the deployment completed; it does not mean the application is ready or authenticated. Do not bypass the readiness gate or invent OIDC/PostgreSQL configuration.
+- A bounded production runtime-error/fatal-log observation returned no matching records for the queried window. This is not a production load test, SLO result or availability certification.
+
+## Responsiveness acceptance
+
+- Automated frontend coverage remains: all 24 OQ module routes across 12 viewport widths (320–1920 CSS px), with responsive/navigation checks across Chromium, Firefox and WebKit; selected axe WCAG 2.1/2.2 A/AA scans and keyboard/focus assertions cover the documented page/state set.
+- Manual real-device, touch-target and screen-reader acceptance, actual browser zoom interaction, reduced-motion and slow-network/offline behavior, authenticated production journeys and visual-regression sign-off remain outstanding.
+- PR #871 strengthened the bounded GET-only API smoke harness with route-specific health/readiness/aggregate-catalogue JSON contracts. It remains a smoke test, not a representative workload benchmark.
+- Backend throughput, route-class p50/p95/p99, concurrency/saturation, soak, MongoDB pool/transaction waits, worker lag, dependency-failure recovery and production SLO evidence remain unmeasured or unaccepted. Do not claim backend responsiveness is fully accepted from CI or smoke tests.
+
+## Module and operational acceptance
+
+- OQ-01–OQ-24 remain 24 In Progress, 0 Not Started and 0 Verified Built. Deterministic engine self-checks and exported domain functions do not satisfy full end-to-end module acceptance.
+- MongoDB connectivity is observed in production, but full native-store migration, replica-set operations, backup/restore/failover and least-privilege app identity remain open.
+- Notice Board MongoDB lifecycle primitives exist, but the active HTTP/worker authority remains PostgreSQL-backed until a restartable, checksummed, tenant/workspace-scoped migration and reconciliation is complete.
+- MAC MongoDB persistence foundations exist, but approved change-request/approval authority, secret-provider binding, supervised worker lifecycle, project allowlisting, retries and drift/deployment reconciliation are not yet a verified production sync path.
+- OQ-15/OQ-18 remain buy-entry reservation only; sell/close/reduce remains fail-closed pending authoritative per-instrument inventory and atomic exit reservation/partial-fill/recovery semantics.
+- OQ-19/OQ-20 settlement/ledger reconciliation remains incomplete. Developer Platform API-key workbench authentication and MongoDB lifecycle foundations are partial, not full platform acceptance.
+- Production authentication and PostgreSQL readiness are blocked. Live broker execution, profitable autonomous trading and production readiness are not established.
+
+## Release and security boundary
+
+- Do not promote a build without verifying the exact deployment source SHA and canonical alias after deployment.
+- Do not change production credentials, secret values, Atlas network rules, OIDC provider configuration or branch governance through assumptions. Branch protection remains an owner-side governance gap tracked by issue #318.
+- Keep live-money order submission disabled until legal/provider/account/identity/risk/persistence/reconciliation/operations acceptance is independently evidenced.
