@@ -1,3 +1,15 @@
+# Current production/authentication gate recheck — 2 January 2027
+
+This checkpoint supersedes the older production inventory/deployment observations below where they conflict. Historical records remain.
+
+- Canonical production alias `https://odeiquant.vercel.app` is on READY deployment `dpl_7DcWLuUoDdPs5snqaFNWRUkptv2r`, built from `5f50ecf717903fceb6c25df71829f032eaaa7232`. Current main is `4a11cce526629baa6621a46b155afd74a023c930`; the newer code is not deployed.
+- Latest production observations: `/v1/health` HTTP 200; `/v1/ready` HTTP 503 `not_ready`. The deployed code predates PR #835 readiness diagnostics.
+- Vercel production env inventory (names/types only): `MONGODB_URI` (sensitive), `MONGODB_DATABASE`, `ADMIN_ALLOWED_ORIGINS`, `VERCEL_ALLOWED_PROJECT_IDS`. No values were decrypted. Atlas principal `odei_quant_runtime` has `readWrite` on `odei_quant`; app-to-Atlas connection remains unverified. PostgreSQL `DATABASE_URL` and OIDC provider config are not present.
+- Vercel blocked the previous production deployment request with HTTP 402 due to the rolling daily deployment allowance. No billing or security change was made.
+- Frontend evidence: 24 OQ routes × 12 widths across Chromium, Firefox and WebKit; axe-core WCAG 2.1/2.2 A/AA automated scans at 320px and 1440px for homepage, dashboard shell, knowledge base and module detail. Manual screen-reader, real-device and formal conformance remain open.
+- Backend evidence: bounded read-only health/readiness/module-report profile only. No authenticated production load/SLO certification.
+- Authentication remains unverified. Do not mark the lifecycle accepted until owner-controlled OIDC/KMS/DB/trusted-origin dependencies are configured, readiness returns 200, and real test-IdP browser plus negative security tests pass.
+
 # Production observation — 1 January 2027, direct canonical-domain checks
 
 - `https://odeiquant.vercel.app/`: HTTP 200, public Vite homepage HTML served.

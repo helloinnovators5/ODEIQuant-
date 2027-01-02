@@ -1,3 +1,16 @@
+# Current-main migration checkpoint — 2 January 2027, main 4a11cce
+
+This checkpoint supersedes older current-main and production configuration statements below where they conflict. Historical migration evidence is retained.
+
+- MongoDB is the native datastore direction. The official Node.js driver is declared and injected in both normal Node and Nitro Vercel entrypoints. Replica-set integration CI covers selected transaction-backed adapters.
+- Atlas runtime principal `odei_quant_runtime` has least-privilege `readWrite` on `odei_quant`. Vercel production environment inventory includes `MONGODB_URI` (sensitive), `MONGODB_DATABASE`, `ADMIN_ALLOWED_ORIGINS` and `VERCEL_ALLOWED_PROJECT_IDS`. Values were not decrypted. Application connectivity, collection/index initialization and production transaction/failover behavior remain unverified.
+- Canonical production alias remains on older commit `5f50ecf717903fceb6c25df71829f032eaaa7232`; current main is `4a11cce526629baa6621a46b155afd74a023c930`. Production `/v1/health` is 200; `/v1/ready` is 503. PR #835 diagnostics are merged but not live because the Vercel production deployment request was blocked by the daily API allowance.
+- PR #837 is open and hardens generic MongoDB MAC job leases with per-claim fencing tokens, renewal and stale-worker rejection. MongoDB replica-set, PostgreSQL migration, Vite CI and CodeQL passed; Browser E2E is still running. This does not complete the MAC approved-sync request-store cutover.
+- MAC approved change requests/approvals and Vercel sync execution remain PostgreSQL-backed. Notice Board HTTP routes/lifecycle worker remain PostgreSQL-backed. MongoDB metadata/provider/job primitives are not the active authority for these workflows.
+- Full MongoDB control-plane migration requires source/target reconciliation, safe cutover/rollback, independent approvals and scope/expiry/idempotency guarantees, supervised worker lifecycle, secret-provider integration and end-to-end non-production provider verification.
+- OQ-15/OQ-18 remain buy-entry reservation only; authoritative instrument inventory and atomic sell/close/reduce remain blocked. OQ-19/OQ-20 full provider statement ingestion and settlement/ledger reconciliation remain incomplete.
+- Production OIDC/KMS/trusted-origin configuration, authenticated browser acceptance, multi-node failover, backup/restore and operational monitoring remain outstanding. Do not mark the MongoDB platform fully accepted.
+
 # Current-main migration checkpoint — 1 January 2027, commit 79bdbad3
 
 PR #823 and PR #824 are merged. This checkpoint supersedes earlier current-main summaries below.
