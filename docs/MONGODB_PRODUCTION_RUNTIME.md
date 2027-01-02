@@ -1,3 +1,15 @@
+# Current-main checkpoint — 2 January 2027, after PR #839
+
+- PR #839 merged to main as `e4c0b296d0d1ba18291e86098c494d69c76f7236`; exact-head Vite CI, Browser E2E and CodeQL passed.
+- MongoDB is the native datastore direction. The official Node.js driver is injected by the normal server and Nitro entrypoints; CI replica-set coverage validates isolated test-cluster behavior only.
+- Production Vercel environment inventory includes `MONGODB_URI` (sensitive) and `MONGODB_DATABASE`; the Atlas application principal `odei_quant_runtime` is scoped to `readWrite` on `odei_quant`. The user-requested Atlas network access list remains unchanged.
+- Production app-to-Atlas connectivity, collection/index initialization, transaction behavior, failover, backup/restore, monitoring, restart recovery and domain workflow reconciliation are not yet proven. Do not mark MongoDB production acceptance complete.
+- Production remains on an older deployment; `/v1/health` last returned 200 and `/v1/ready` 503 `not_ready`. Vercel previously rejected a production deployment request with HTTP 402 due to the rolling daily allowance. Deploy latest main only after the limit permits it, then verify the canonical alias and readiness diagnostics.
+- PostgreSQL-backed MAC approved-sync and Notice Board workflows remain transitional migration work. Do not create a competing datastore authority or silently fall back across stores.
+- Readiness remains fail-closed pending required database, trusted-origin/session security and OIDC configuration. Do not invent identity-provider values or bypass security checks.
+
+---
+
 # Current-main MongoDB runtime acceptance checkpoint — 2 January 2027
 
 This checkpoint supersedes the older 1 January production-configuration note below where it conflicts.
