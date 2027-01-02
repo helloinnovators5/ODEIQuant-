@@ -78,7 +78,12 @@ function scopes(value) {
 function tokenHashBuffer(value) {
   if (Buffer.isBuffer(value)) return Buffer.from(value);
   if (value instanceof Uint8Array) return Buffer.from(value);
-  if (value && typeof value === "object" && value._bsontype === "Binary" && typeof value.value === "function") {
+  if (
+    value &&
+    typeof value === "object" &&
+    value._bsontype === "Binary" &&
+    typeof value.value === "function"
+  ) {
     const binary = value.value(true);
     if (Buffer.isBuffer(binary) || binary instanceof Uint8Array) return Buffer.from(binary);
   }
@@ -99,6 +104,7 @@ function validateRecord(input) {
       "createdBy",
       "createdAt",
       "expiresAt",
+      "revokedAt",
     ]),
   );
   if (typeof record.prefix !== "string" || !PREFIX.test(record.prefix)) {
@@ -114,6 +120,7 @@ function validateRecord(input) {
   const createdAt = new Date(record.createdAt);
   const expiresAt = record.expiresAt == null ? null : new Date(record.expiresAt);
   if (!Number.isFinite(createdAt.getTime())) throw new TypeError("Developer API key createdAt is invalid.");
+  if (record.revokedAt != null) throw new TypeError("New Developer API keys cannot be pre-revoked.");
   if (expiresAt && (!Number.isFinite(expiresAt.getTime()) || expiresAt <= createdAt)) {
     throw new TypeError("Developer API key expiresAt must be later than createdAt.");
   }
@@ -152,7 +159,9 @@ function mapStoredRecord(document) {
       "createdBy",
     ]),
   );
-  if (typeof record.id !== "string" || !UUID.test(record.id)) throw new Error("Stored Developer API key ID is invalid.");
+  if (typeof record.id !== "string" || !UUID.test(record.id)) {
+    throw new Error("Stored Developer API key ID is invalid.");
+  }
   const hash = tokenHashBuffer(record.tokenHash);
   if (hash.length !== 32) throw new Error("Stored Developer API key digest is invalid.");
   if (!PREFIX.test(record.prefix) || !ENVIRONMENTS.has(record.environment)) {
@@ -233,7 +242,9 @@ export function createMongoDeveloperApiKeyRepository({
     typeof quotaStore?.consume !== "function" ||
     typeof auditWriter?.appendInTransaction !== "function"
   ) {
-    throw new TypeError("MongoDB Developer API keys require transactional collections, quota store and audit writer.");
+    throw new TypeError(
+      "MongoDB Developer API keys require transactional collections, quota store and audit writer.",
+    );
   }
 
   async function withTransaction(work, safeError) {
@@ -316,7 +327,11 @@ export function createMongoDeveloperApiKeyRepository({
     },
 
     async listForWorkspace(input = {}) {
-      const { tenantId, workspaceId, limit = 50 } = readRecord(
+      const {
+        tenantId,
+        workspaceId,
+        limit = 50,
+      } = readRecord(
         input,
         "Developer API key listing options",
         new Set(["tenantId", "workspaceId", "limit"]),
@@ -340,7 +355,11 @@ export function createMongoDeveloperApiKeyRepository({
     },
 
     async listQuotaUsageForWorkspace(input = {}) {
-      const { tenantId, workspaceId, limit = 50 } = readRecord(
+      const {
+        tenantId,
+        workspaceId,
+        limit = 50,
+      } = readRecord(
         input,
         "Developer API quota listing options",
         new Set(["tenantId", "workspaceId", "limit"]),
@@ -410,7 +429,12 @@ export function createMongoDeveloperApiKeyRepository({
     },
 
     async consumeQuota(input = {}) {
-      const { keyId, limit, windowDurationMs, nowMs = Date.now() } = readRecord(
+      const {
+        keyId,
+        limit,
+        windowDurationMs,
+        nowMs = Date.now(),
+      } = readRecord(
         input,
         "Developer API quota options",
         new Set(["keyId", "limit", "windowDurationMs", "nowMs"]),
@@ -435,7 +459,11 @@ export function createMongoDeveloperApiKeyRepository({
     },
 
     async revoke(input = {}) {
-      const { keyId, revokedAt, auditEvent: auditInput } = readRecord(
+      const {
+        keyId,
+        revokedAt,
+        auditEvent: auditInput,
+      } = readRecord(
         input,
         "Developer API key revocation options",
         new Set(["keyId", "revokedAt", "auditEvent"]),
@@ -473,7 +501,11 @@ export function createMongoDeveloperApiKeyRepository({
     },
 
     async rotate(input = {}) {
-      const { oldKeyId, replacement, auditEvent: auditInput } = readRecord(
+      const {
+        oldKeyId,
+        replacement,
+        auditEvent: auditInput,
+      } = readRecord(
         input,
         "Developer API key rotation options",
         new Set(["oldKeyId", "replacement", "auditEvent"]),
@@ -486,7 +518,11 @@ export function createMongoDeveloperApiKeyRepository({
         new Set(["action", "actorId", "keyId", "environment", "scopes"]),
       );
       const actorId = uuid(audit.actorId, "actorId");
-      if (record.createdBy !== actorId || audit.action !== "developer_api_key.rotated" || audit.keyId !== oldId) {
+      if (
+        record.createdBy !== actorId ||
+        audit.action !== "developer_api_key.rotated" ||
+        audit.keyId !== oldId
+      ) {
         throw new TypeError("Developer API key rotation audit context is invalid.");
       }
       const id = randomUUID();
