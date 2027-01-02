@@ -1,3 +1,23 @@
+# Current-main recheck — 2 January 2027, after PR #868
+
+This is the newest repository and deployment checkpoint. Earlier production probe rows in this document remain historical observations; they do not describe the 94-source current-main build.
+
+- Main: `171847489583c1c2910857b3721153e0aa161563`. PR #868 merged; post-merge Vite CI, Browser E2E and CodeQL all passed.
+- Current repository documentation manifest: 94 Markdown/YAML sources, 94 manifest entries and 94 unique HTML destinations.
+- Production remains on deployment `dpl_2AhxL947cwKMmLJS5CTEDGN1M3uL`, source SHA `b245bfdc486d9746f869785b4dacd58967c0193a`; production still serves an 89-entry manifest. The current-main docs build has not yet been verified in production.
+- Production homepage and `/v1/health` return 200. `/v1/ready` returns 503 with MongoDB true and authentication, PostgreSQL and application readiness false.
+- The Vite CI and Browser E2E suites passing is not equivalent to real-device, screen-reader, zoom, authenticated-journey, backend throughput, saturation, soak or production SLO acceptance.
+- Existing responsive test coverage includes all 24 OQ module routes at 12 viewport widths (320–1920px), with Chromium, Firefox and WebKit checks and keyboard/focus assertions. This is substantial automated coverage, not exhaustive manual acceptance.
+- The API responsiveness smoke harness validates JSON response contracts for bounded GET-only checks. It is not a load/latency benchmark and does not establish tail-latency or concurrency SLOs.
+
+## Corrected Developer Platform API-key evidence
+
+The public `/v1/developer/workbench/*` route is already protected by Bearer API-key authorization in `server/app.mjs`. It calls `developerApiKeyService.authorizeAndConsume` with `workbench:read`, and the service enforces credential validity, expiry/revocation, scope, tenant/workspace context and quota. `server/app.test.mjs` and `server/modules/developer-api-keys.test.mjs` cover these behaviors. The previous statement that public Developer API-key middleware was absent was incorrect.
+
+The remaining gap is complete coverage of the planned public API surface and end-to-end operational acceptance, not absence of all public API-key middleware.
+
+---
+
 ## Current responsiveness and parallel quota checkpoint — 2 January 2027
 
 - PR #854 merged the mobile dashboard drawer contrast correction and expanded axe scans for the mobile navigation and dashboard sidebar. Browser E2E passed 92 tests, 10 skipped, 0 failures.
