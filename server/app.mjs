@@ -509,6 +509,7 @@ export function createAdminServer({
   changeRequestService,
   auditWriter,
   readiness,
+  readinessReport,
   allowedOrigins = [],
   allowedVercelTargets = [],
   oidcLogin,
@@ -763,22 +764,34 @@ export function createAdminServer({
     }
 
     if (request.method === "GET" && pathname === "/v1/ready") {
-      let ready = false;
+      let report = null;
+      let dependencyReady = false;
       try {
-        ready =
-          typeof authenticate === "function" &&
-          typeof authorize === "function" &&
-          typeof registry?.getModules === "function" &&
-          typeof auditWriter?.write === "function" &&
-          typeof readiness === "function" &&
-          (await readiness()) === true;
+        report = typeof readinessReport === "function" ? await readinessReport() : null;
+        dependencyReady =
+          report && typeof report === "object"
+            ? report.ready === true
+            : typeof readiness === "function" && (await readiness()) === true;
       } catch {
-        ready = false;
+        dependencyReady = false;
       }
+      const applicationReady =
+        typeof authenticate === "function" &&
+        typeof authorize === "function" &&
+        typeof registry?.getModules === "function" &&
+        typeof auditWriter?.write === "function";
+      const ready = dependencyReady && applicationReady;
+      const checks =
+        report?.checks && typeof report.checks === "object"
+          ? { ...report.checks, application: applicationReady }
+          : undefined;
       sendJson(
         response,
         ready ? 200 : 503,
-        { status: ready ? "ready" : "not_ready" },
+        {
+          status: ready ? "ready" : "not_ready",
+          ...(checks ? { checks } : {}),
+        },
         requestId,
         corsHeaders,
       );
