@@ -1,6 +1,6 @@
 ## Developer Platform durable quota foundation — 2 January 2027
 
-PR #854 adds a MongoDB-native atomic quota counter store and composes it into the MongoDB runtime as `developerQuota`.
+PR #855 adds a MongoDB-native atomic quota counter store and composes it into the MongoDB runtime as `developerQuota`.
 
 - Counter identity is scoped by tenant, API key and window duration; entitlement-limit changes preserve usage within the active window.
 - A single MongoDB update pipeline atomically advances/resets the fixed window and increments usage only while below the limit; requests at the cap are denied without increasing the counter.
