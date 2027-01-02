@@ -1,3 +1,11 @@
+## Developer Platform quota foundation — current PR #859 (2 January 2027)
+
+The durable MongoDB fixed-window quota implementation has been cleanly reapplied to current main in [PR #859](https://github.com/helloinnovators5/ODEIQuant-/pull/859). It adds tenant/API-key/window-scoped atomic counters, final-slot admission metadata, duplicate-key first-write retry, unit tests and replica-set concurrency/reset/isolation coverage, and composes the store into MongoDB runtime.
+
+PR #858 is superseded because its branch diverged from current main (38 commits ahead, 2 behind) and was reported non-mergeable. Do not merge the stale branch.
+
+**Remaining scope:** API-key middleware/routes, entitlement resolution, tenant-level policy, durable usage analytics, billing metering, retention/cleanup, portal/SDKs, webhook management and production load acceptance. This storage primitive does not establish production quota enforcement.
+
 # ODEI Quant — Full-Fledged Platform Expansion
 
 Status: planned / not yet accepted as implemented
