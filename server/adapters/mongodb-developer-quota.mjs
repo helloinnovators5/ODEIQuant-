@@ -77,7 +77,7 @@ export function createMongoDeveloperQuotaStore({ collection } = {}) {
         throw new RangeError("Quota reset would exceed the safe timestamp range.");
       }
 
-      const id = JSON.stringify([tenant, key, limit, windowDurationMs]);
+      const id = JSON.stringify([tenant, key, windowDurationMs]);
       const filter = { _id: id };
       const pipeline = [
         {
