@@ -895,6 +895,21 @@ describe("administrative HTTP foundation", () => {
     expect(await response.json()).toEqual({ status: "not_ready" });
   });
 
+  it("reports safe dependency booleans from the readiness report", async () => {
+    await start({
+      readinessReport: async () => ({
+        ready: false,
+        checks: { authentication: false, postgres: false, mongodb: true },
+      }),
+    });
+    const response = await fetch(`${baseUrl}/v1/ready`);
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({
+      status: "not_ready",
+      checks: { authentication: false, postgres: false, mongodb: true, application: true },
+    });
+  });
+
   it("does not expose administrative routes when identity adapters are absent", async () => {
     await start();
     const response = await fetch(`${baseUrl}/v1/admin/dashboard`);
