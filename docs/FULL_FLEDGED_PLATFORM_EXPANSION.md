@@ -2,7 +2,7 @@
 
 PR #854 adds a MongoDB-native atomic quota counter store and composes it into the MongoDB runtime as `developerQuota`.
 
-- Counter identity is scoped by tenant, API key, configured limit and window duration.
+- Counter identity is scoped by tenant, API key and window duration; entitlement-limit changes preserve usage within the active window.
 - A single MongoDB update pipeline atomically advances/resets the fixed window and increments usage only while below the limit; requests at the cap are denied without increasing the counter.
 - A duplicate-key race during first-write upsert retries against the existing counter without another upsert.
 - Unit coverage includes update-pipeline contract, duplicate-key retry, malformed/accessor-backed options, malformed persistence results and numeric bounds.
