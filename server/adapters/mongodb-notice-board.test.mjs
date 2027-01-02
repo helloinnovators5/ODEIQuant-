@@ -342,7 +342,6 @@ describe("MongoDB-native Notice Board store", () => {
     expect(h.notificationRecords.get(`${noticeId}:${actorId}`).readAt).toEqual(now);
   });
 
-
   it("creates a scoped draft and appends its audit event in the same transaction", async () => {
     const h = harness();
     const result = await h.store.create({
