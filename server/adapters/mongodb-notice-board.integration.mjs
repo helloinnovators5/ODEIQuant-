@@ -317,10 +317,7 @@ test("replica-set Notice Board feed enforces tenant, workspace, audience, lifecy
   assert.equal(lifecycle.processedCount, 3);
   assert.equal((await notices.findOne({ noticeId: scheduledNoticeId })).status, "published");
   assert.equal((await notices.findOne({ noticeId: expiredNoticeId })).status, "expired");
-  assert.equal(
-    await notifications.countDocuments({ noticeId: scheduledNoticeId, tenantId, workspaceId }),
-    2,
-  );
+  assert.equal(await notifications.countDocuments({ noticeId: scheduledNoticeId, tenantId, workspaceId }), 2);
   const inbox = await store.getNotificationInbox({ tenantId, workspaceId, userId: viewerId });
   const scheduledInboxItem = inbox.find((item) => item.noticeId === scheduledNoticeId);
   assert.ok(scheduledInboxItem);
