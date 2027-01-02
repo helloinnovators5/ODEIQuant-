@@ -181,15 +181,25 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
           .find(audienceFilter, session ? { session } : undefined)
           .project({ adminUserId: 1, _id: 0 })
           .toArray();
-        if (!Array.isArray(membershipRows)) throw new Error("Notice audience membership snapshot is invalid.");
-        const memberIds = [...new Set(membershipRows.map((row) => {
-          if (!row || typeof row !== "object" || Array.isArray(row)) throw new Error("Notice audience member is invalid.");
-          const descriptor = Object.getOwnPropertyDescriptor(row, "adminUserId");
-          if (!descriptor || !Object.hasOwn(descriptor, "value") || typeof descriptor.value !== "string") {
-            throw new Error("Notice audience member is invalid.");
-          }
-          return descriptor.value;
-        }))];
+        if (!Array.isArray(membershipRows))
+          throw new Error("Notice audience membership snapshot is invalid.");
+        const memberIds = [
+          ...new Set(
+            membershipRows.map((row) => {
+              if (!row || typeof row !== "object" || Array.isArray(row))
+                throw new Error("Notice audience member is invalid.");
+              const descriptor = Object.getOwnPropertyDescriptor(row, "adminUserId");
+              if (
+                !descriptor ||
+                !Object.hasOwn(descriptor, "value") ||
+                typeof descriptor.value !== "string"
+              ) {
+                throw new Error("Notice audience member is invalid.");
+              }
+              return descriptor.value;
+            }),
+          ),
+        ];
         if (memberIds.length === 0) return [];
         const activeRows = await adminUsers
           .find({ id: { $in: memberIds }, active: true }, session ? { session } : undefined)
