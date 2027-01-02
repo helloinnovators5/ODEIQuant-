@@ -43,7 +43,7 @@ Responsiveness is a cross-layer property. It includes layout and interaction at 
 
 ## Current verified frontend evidence
 
-- The authenticated browser matrix exercises all 24 OQ module routes at 12 viewport widths from 320px to 1920px.
+- The authenticated browser matrix exercises all 24 OQ module routes at 12 viewport widths from 320px to 1920px in Chromium, Firefox and WebKit. The browser workflow installs all three engines and runs the same responsive route and navigation suite in each.
 - The suite checks document/body horizontal overflow, mobile navigation visibility and keyboard reachability, desktop navigation, zoom-equivalent CSS widths, and mobile sidebar focus trapping/restoration.
 - PR #810 adds public-homepage overflow assertions at 10 widths (320px–1440px), an accessible mobile menu toggle, keyboard activation, navigation link visibility and menu dismissal after anchor navigation.
 - Exact PR-head Vite CI, Browser E2E and CodeQL passed for PR #810; current main push Vite CI, Browser E2E and CodeQL passed after PR #811.
