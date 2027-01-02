@@ -209,6 +209,9 @@ const health = results.find((result) => result.route === "/v1/health");
 const ready = results.find((result) => result.route === "/v1/ready");
 const healthFailed = health.failedRequests > 0 || health.warmupFailures > 0;
 const readinessFailed = requireReady && (ready.failedRequests > 0 || ready.warmupFailures > 0);
+const apiRouteFailed = results.some(
+  (result) => result.route !== "/v1/ready" && result.failedRequests > 0,
+);
 const warmupFailed = results.some((result) => result.warmupFailures > 0);
 const latencyFailed =
   maxP95Ms !== null &&
@@ -230,7 +233,8 @@ const report = {
     routes,
   },
   results,
-  passed: !healthFailed && !readinessFailed && !warmupFailed && !latencyFailed,
+  failures: { healthFailed, readinessFailed, apiRouteFailed, warmupFailed, latencyFailed },
+  passed: !healthFailed && !readinessFailed && !apiRouteFailed && !warmupFailed && !latencyFailed,
 };
 process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
 if (!report.passed) process.exitCode = 1;
