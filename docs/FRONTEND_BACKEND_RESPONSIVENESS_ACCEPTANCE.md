@@ -110,3 +110,10 @@ Backend responsiveness is **not accepted** until repeatable measurements, explic
 ## Current release boundary
 
 The canonical production alias currently points to deployment `dpl_7fdcADZ9LW2PTYhc9rurpJfoBXax` built from commit `9209dfa456653154ef69aba3bfb44a16529098b1`. PR #810 public mobile navigation and PR #811 documentation updates are merged on main but newer than this deployment. Promotion and post-deploy route/authenticated acceptance remain separate gates.
+
+
+## Automated accessibility regression baseline
+
+The browser workflow also runs axe-core WCAG 2.1 A/AA and WCAG 2.2 A/AA checks against the public homepage, dashboard shell, knowledge base and module detail at mobile and desktop widths. The axe suite runs in Chromium; responsive route/navigation behavior remains covered across Chromium, Firefox and WebKit.
+
+A passing automated axe scan does not replace manual keyboard review, screen-reader testing, cognitive accessibility review, real-device touch-target checks or a formal accessibility conformance assessment. Record any excluded rule with its reason and an owner; do not suppress a violation solely to make CI green.

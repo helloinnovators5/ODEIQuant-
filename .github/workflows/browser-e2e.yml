@@ -27,7 +27,7 @@ jobs:
       - name: Install locked application dependencies
         run: npm ci
       - name: Install ephemeral browser-test runner
-        run: npm install --no-save --package-lock=false @playwright/test
+        run: npm install --no-save --package-lock=false @playwright/test @axe-core/playwright
       - name: Install Chromium, Firefox, WebKit and system dependencies
         run: npx playwright install --with-deps chromium firefox webkit
       - name: Run real-browser smoke tests
