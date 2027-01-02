@@ -95,6 +95,27 @@ const routes = [
   ...new Set([...defaultRoutes, ...(includeAllModules ? allModuleRoutes : []), ...additionalRoutes]),
 ];
 
+function validResponseContract(path, payload) {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return false;
+  if (path === "/v1/health") return payload.status === "ok";
+  if (path === "/v1/ready") {
+    return (
+      ["ready", "not_ready"].includes(payload.status) &&
+      (payload.checks === undefined ||
+        (payload.checks !== null && typeof payload.checks === "object" && !Array.isArray(payload.checks)))
+    );
+  }
+  if (path === "/v1/module-reports") {
+    return (
+      payload.summary !== null &&
+      typeof payload.summary === "object" &&
+      !Array.isArray(payload.summary) &&
+      Array.isArray(payload.modules)
+    );
+  }
+  return true;
+}
+
 async function requestOnce(path) {
   const started = performance.now();
   try {
@@ -112,7 +133,7 @@ async function requestOnce(path) {
       if (new TextEncoder().encode(body).byteLength <= 1_048_576) {
         try {
           const parsed = JSON.parse(body);
-          validJson = parsed !== null && typeof parsed === "object" && !Array.isArray(parsed);
+          validJson = validResponseContract(path, parsed);
         } catch {
           validJson = false;
         }
