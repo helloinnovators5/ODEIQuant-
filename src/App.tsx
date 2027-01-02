@@ -1,3 +1,4 @@
+// biome-ignore-all lint/a11y/noNoninteractiveTabindex: horizontally scrollable table regions must be keyboard focusable.
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { ModuleScreen } from "./components/ModuleScreen";
 import { NoticeBoard } from "./components/NoticeBoard";
@@ -1941,7 +1942,6 @@ function HealthRow({
 }
 function DemoDatasetTable({ rows }: { rows: ReadonlyArray<DemoDataSnapshot["datasets"][number]> }) {
   return (
-    {/* biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard users need to scroll this horizontally overflowing table region. */}
     <section className="table-scroll" aria-label="Demo dataset table" tabIndex={0}>
       <table>
         <thead>
@@ -1982,7 +1982,6 @@ function ModuleTable({
   onOpen?: (id: string) => void;
 }) {
   return (
-    {/* biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard users need to scroll this horizontally overflowing table region. */}
     <section className="table-scroll" aria-label="Module registry table" tabIndex={0}>
       <table>
         <thead>
