@@ -1,3 +1,26 @@
+# Current-main Notice Board cutover recheck — 2 January 2027, after PR #849
+
+This checkpoint supersedes earlier runtime inventories below wherever they conflict. The older dated sections remain historical evidence and must not be read as current implementation state.
+
+- **Main:** PR #849 merged as `2ae4c602dd1db1fa0c572bca913ce86b7cd89f2d`. The MAC worker provider validation fix is unrelated to Notice Board persistence.
+- **MongoDB composition:** `server/adapters/mongodb-runtime.mjs` now constructs and exposes `noticeBoard`, backed by MongoDB notices, acknowledgements and the MongoDB audit writer. It prepares the Notice Board indexes during MongoDB runtime initialization.
+- **Trusted authorization bridge:** the MongoDB store's `authorizeAdmin` callback resolves an active admin UUID to its persisted external OIDC subject, verifies tenant/workspace membership, and checks `admin:notice:manage` through MongoDB RBAC. This is server-derived; caller-supplied IDs alone are not trusted.
+- **Actual HTTP authority remains PostgreSQL:** `server/runtime.mjs` still constructs `createPostgresNoticeBoardStore(pool)`. Its API routes have not cut over to the MongoDB store.
+- **Worker remains PostgreSQL-only:** `scripts/notice-board-worker.mjs` calls `createServerRuntime()` and fails when the PostgreSQL lifecycle runner is absent. MongoDB Notice Board currently has no `processLifecycleBatch` method.
+- **Capability gap:** the MongoDB Notice Board store supports create, draft list/update, publish, archive, member feed, acknowledgement and acknowledgement summary. It does not yet provide publication-time recipient snapshots/notification fan-out, notification inbox/read-state APIs, or lifecycle batch processing. PostgreSQL's lifecycle processor publishes due notices, expires notices, enqueues notifications and appends audit events in one transaction. A MongoDB implementation must preserve those semantics, not merely flip status fields.
+- **Safe boundary:** do not wire a MongoDB-only lifecycle worker as a substitute for missing notification fan-out, and do not silently cut over the HTTP store. Implement notification recipient snapshot/fan-out, inbox/read state and lifecycle transitions with atomic audit writes; add replica-set tests for idempotency, concurrent workers, rollback, tenant/workspace isolation and notification delivery records; then prove full interface parity and migration/reconciliation before a single-writer cutover.
+- **Production acceptance:** authenticated API/UI, canonical data migration, supervised worker operation, readiness and production-like end-to-end evidence remain required. Adapter construction and index preparation do not establish production readiness.
+
+## Next implementation slice
+
+1. Define MongoDB notification/inbox/read-receipt collection contracts and indexes using the existing tenant/workspace/audience model.
+2. Implement publication-time audience snapshot and idempotent recipient notification creation in the same MongoDB transaction as status transition and audit append.
+3. Implement bounded, concurrency-safe scheduled-publication/expiry batches with the same result contract as `validateNoticeLifecycleBatchResult`.
+4. Add replica-set tests for scheduled publication, expiry, immutable recipient snapshot, audit atomicity, notification replay/idempotency, concurrent workers and transaction rollback.
+5. Wire a supervised MongoDB worker only after the above transaction path exists; retain PostgreSQL as the HTTP authority until complete store/API parity and migration gates pass.
+
+---
+
 # Current-main Notice Board cutover recheck — 1 January 2027, main c4084f3
 
 This recheck supersedes the older runtime inventory below where it conflicts.
