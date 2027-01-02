@@ -1,3 +1,16 @@
+## Current-main / production recheck — 2 January 2027, main 4a11cce
+
+This checkpoint supersedes the older 1 January environment-inventory, deployment-SHA and responsiveness summaries below where they conflict. Historical evidence is retained.
+
+- **Main:** `4a11cce526629baa6621a46b155afd74a023c930`; PR #838 merged the current-main/production evidence refresh.
+- **Production:** canonical alias `https://odeiquant.vercel.app` remains on READY deployment `dpl_7DcWLuUoDdPs5snqaFNWRUkptv2r`, built from `5f50ecf717903fceb6c25df71829f032eaaa7232`. Newer main is not deployed; Vercel previously rejected a production deployment API request with HTTP 402 due to the rolling daily deployment allowance. No billing change or bypass was attempted.
+- **Direct API check:** `/v1/health` returned HTTP 200; `/v1/ready` returned HTTP 503 `not_ready`. Production predates PR #835 readiness diagnostics.
+- **Frontend:** PR #830 added Chromium/Firefox/WebKit responsive route coverage for all 24 OQ module routes at 12 viewport widths (320–1920 CSS px). PR #834 added axe-core WCAG 2.1/2.2 A/AA automated scans at 320px and 1440px for homepage, dashboard shell, knowledge base and module detail, and fixed contrast, accessible-name and keyboard-scroll-region issues. Manual screen-reader, real-device/touch-target and formal conformance acceptance remain open.
+- **Backend:** PR #829 added bounded warmup and allowlisted all-module GET route profiling with throughput, latency percentiles and HTTP/network/timeout failure metrics. It is not representative authenticated load testing or production SLO certification.
+- **Current Vercel production env inventory (names/types only):** `MONGODB_URI` (sensitive), `MONGODB_DATABASE`, `ADMIN_ALLOWED_ORIGINS`, `VERCEL_ALLOWED_PROJECT_IDS`. No secret values were decrypted. Atlas runtime principal `odei_quant_runtime` has `readWrite` on `odei_quant`; app-to-Atlas connection and collection/index initialization remain unverified. PostgreSQL `DATABASE_URL` and OIDC provider configuration are absent.
+- **Readiness:** production remains fail-closed; do not mark authenticated production accepted until all dependencies are configured, readiness is 200, and real test-IdP browser lifecycle/negative security tests pass.
+- **Trading:** no profitable autonomous forward performance or live-money readiness is established. 24 OQ modules remain In Progress / 0 Verified Built.
+
 ## Current-main update — 1 January 2027, main 79bdbad3
 
 - Main's existing `npm run api:responsiveness` remains a bounded, GET-only smoke against `/v1/health` and `/v1/ready`; it measures throughput and p50/p95/p99/max latency and is not a production load/SLO test.
