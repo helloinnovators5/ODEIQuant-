@@ -1,3 +1,10 @@
+## Current responsiveness and parallel quota checkpoint — 2 January 2027
+
+- PR #854 merged the mobile dashboard drawer contrast correction and expanded axe scans for the mobile navigation and dashboard sidebar. Browser E2E passed 92 tests, 10 skipped, 0 failures.
+- Existing automated responsive coverage includes all 24 OQ routes across 12 viewport widths, keyboard focus trapping/restoration, public mobile navigation and zoom-equivalent 640px/960px layout tests. These are automated viewport checks, not manual browser-zoom or real-device evidence.
+- Manual screen-reader and real-device sign-off, authenticated end-to-end production journeys, visual regression baselines, touch-target review, production browser acceptance, backend latency percentiles, throughput, saturation, concurrent request/worker tests, soak/failure recovery and explicit SLO measurements remain outstanding.
+- Developer Platform durable quota work is now isolated in clean current-main PR #859. It is not yet API middleware enforcement or production load evidence. The earlier PR #858 branch is stale/non-mergeable and must not be merged.
+
 ## Post-merge responsive/accessibility checkpoint — 2 January 2027
 
 PR #854 merged as `c9885fc8b99021e448ef8f4cebe8a7733aca44cc`. Its added axe WCAG 2.1/2.2 A/AA scans cover the expanded public mobile navigation and expanded dashboard mobile sidebar at 320px. The new scan found a genuine low-contrast dashboard drawer label issue (4.09:1); changing the shared label color from `#667893` to `#71839f` yields a calculated 4.78:1 against `#0c1423`.
