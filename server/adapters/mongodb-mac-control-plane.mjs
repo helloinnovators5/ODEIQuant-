@@ -345,12 +345,13 @@ export function createMongoMacControlPlane({
 
   async function claimNextJob({ workerId, providers = [], nowMs = clock() } = {}) {
     required(workerId, "workerId", 128);
+    providers = arrayValues(providers, "worker providers", PROVIDERS.size);
     if (
-      !Array.isArray(providers) ||
       providers.length < 1 ||
-      providers.some((provider) => !PROVIDERS.has(provider))
+      providers.some((provider) => !PROVIDERS.has(provider)) ||
+      new Set(providers).size !== providers.length
     ) {
-      throw new TypeError("Worker must declare at least one supported provider.");
+      throw new TypeError("Worker must declare unique supported providers.");
     }
     if (!Number.isSafeInteger(nowMs) || nowMs < 0) throw new TypeError("Worker timestamp is invalid.");
     const now = new Date(nowMs);

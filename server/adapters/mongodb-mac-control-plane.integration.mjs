@@ -43,6 +43,30 @@ test("MongoDB MAC control plane stores metadata, deduplicates jobs and fences wo
   });
   await store.ensureIndexes();
 
+  await assert.rejects(
+    () => store.claimNextJob({ workerId: "mac-worker-invalid", providers: new Array(1) }),
+    /dense and contain own data entries only/,
+  );
+  let providerGetterCalled = false;
+  const unsafeProviders = [];
+  Object.defineProperty(unsafeProviders, "0", {
+    enumerable: true,
+    get() {
+      providerGetterCalled = true;
+      return "vercel";
+    },
+  });
+  unsafeProviders.length = 1;
+  await assert.rejects(
+    () => store.claimNextJob({ workerId: "mac-worker-invalid", providers: unsafeProviders }),
+    /dense and contain own data entries only/,
+  );
+  assert.equal(providerGetterCalled, false);
+  await assert.rejects(
+    () => store.claimNextJob({ workerId: "mac-worker-invalid", providers: ["vercel", "vercel"] }),
+    /unique supported providers/,
+  );
+
   const variable = await store.putVariableMetadata({
     provider: "vercel",
     projectId: "odeiquant",
