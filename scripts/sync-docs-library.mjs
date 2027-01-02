@@ -29,7 +29,10 @@ for (const { canonical, mirror } of externalSourceMirrors) {
   ]);
   if (canonicalContent !== mirrorContent) {
     throw new Error(
-      "Documentation mirror is stale: " + relative(resolve(), mirror) + " must exactly match " + relative(resolve(), canonical),
+      "Documentation mirror is stale: " +
+        relative(resolve(), mirror) +
+        " must exactly match " +
+        relative(resolve(), canonical),
     );
   }
 }
@@ -211,8 +214,12 @@ for (const file of sources) {
     back +
     '">← ODEI Quant Documentation Library</a><button onclick="window.print()">🖨 Print</button></header><main class="page"><h1>' +
     esc(title) +
-    '</h1><p class="meta">Source: docs/' +
-    esc((externalSourceOrigins.has(file) ? relative(resolve(), externalSourceOrigins.get(file)) : "docs/" + rel).split(sep).join("/")) +
+    '</h1><p class="meta">Source: ' +
+    esc(
+      (externalSourceOrigins.has(file) ? relative(resolve(), externalSourceOrigins.get(file)) : "docs/" + rel)
+        .split(sep)
+        .join("/"),
+    ) +
     " · HTML edition</p>" +
     body +
     '<p class="end">ODEI Quant · Documentation Library</p></main></body></html>';
