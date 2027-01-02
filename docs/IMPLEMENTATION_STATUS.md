@@ -7,7 +7,7 @@
 - PR #854 is merged: mobile dashboard drawer contrast was corrected and expanded mobile navigation accessibility scans passed 92 tests (10 skipped, 0 failures). Manual screen-reader and real-device sign-off, actual browser zoom interaction, authenticated production journeys, visual regression baselines and backend load/concurrency/soak/SLO measurements remain outstanding.
 - The current documentation manifest reports 89 documents. The prior source inventory audit mapped 89 source files to 89 unique HTML destinations; the prior deployed-page sweep passed 89/89. Re-run the complete source/manifest/generated-HTML reconciliation after the next documentation-changing merge.
 - The latest verified production readiness response remains HTTP 503; no current-main production promotion is established. Keep authentication, PostgreSQL and application readiness gates closed until verified.
-- Module acceptance remains separate from self-checks: do not mark the 24 OQ modules fully built/operational without end-to-end acceptance evidence.
+- Current authoritative module catalog: **24 active / 24 In Progress / 0 Not Started / 0 Verified Built**. Older 12 In Progress / 12 Not Started counts retained below are historical snapshots and are superseded by this current catalog. Self-checks do not establish end-to-end acceptance.
 
 ## Post-merge implementation checkpoint — 2 January 2027
 
@@ -24,7 +24,7 @@
 
 - Added MongoDB-native transactional scheduled publication/expiry, immutable publication-time recipient snapshots, idempotent notification enqueue, recipient-scoped inbox/read-state operations and publication-snapshot acknowledgement coverage.
 - Replica-set integration tests passed on implementation commit `661ca7883bf123028143f475f5bd1e51126f5589`, including concurrent lifecycle worker replay.
-- PR #853 remains under validation; do not mark the module fully operational or the PR merged until all exact-head checks pass.
+- PR #853 is merged. MongoDB lifecycle, publication-time audience snapshots, idempotent notifications and inbox/read-state primitives are implemented; PostgreSQL remains the Notice Board HTTP and worker authority, and production cutover is not claimed.
 - PostgreSQL remains the Notice Board HTTP and worker authority. Existing production data has not been migrated and no cutover is claimed.
 
 # Production and whole-ecosystem verification checkpoint — 2 January 2027, after PR #850
