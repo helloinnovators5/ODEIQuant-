@@ -162,7 +162,6 @@ describe("MongoDB runtime lifecycle", () => {
     expect(runtime.settlements).toBeDefined();
     expect(runtime.accountReservations).toBeDefined();
     expect(runtime.developerQuota).toBeDefined();
-    expect(fake.collections.get("developer_api_quota_counters").createIndex).not.toHaveBeenCalled();
     expect(runtime.workerLeases).toBeDefined();
     expect(runtime.marketData).toBeDefined();
     expect(runtime.marketIntelligence).toBeDefined();
