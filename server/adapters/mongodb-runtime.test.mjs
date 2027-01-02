@@ -237,9 +237,9 @@ describe("MongoDB runtime lifecycle", () => {
       }),
     ).rejects.toThrow("MongoDB runtime initialization failed");
     expect(fake.client.close).toHaveBeenCalledOnce();
-    expect(
-      JSON.parse(diagnostic.mock.calls[0][0].slice("[mongodb-runtime] ".length)),
-    ).toMatchObject({ stage: "ping" });
+    expect(JSON.parse(diagnostic.mock.calls[0][0].slice("[mongodb-runtime] ".length))).toMatchObject({
+      stage: "ping",
+    });
     expect(diagnostic.mock.calls[0][0]).not.toContain("private connection detail");
     diagnostic.mockRestore();
   });
@@ -255,9 +255,9 @@ describe("MongoDB runtime lifecycle", () => {
       }),
     ).rejects.toThrow("MongoDB runtime initialization failed");
     expect(fake.client.close).toHaveBeenCalledOnce();
-    expect(
-      JSON.parse(diagnostic.mock.calls[0][0].slice("[mongodb-runtime] ".length)),
-    ).toMatchObject({ stage: "index-preparation" });
+    expect(JSON.parse(diagnostic.mock.calls[0][0].slice("[mongodb-runtime] ".length))).toMatchObject({
+      stage: "index-preparation",
+    });
     expect(diagnostic.mock.calls[0][0]).not.toContain("private index detail");
     diagnostic.mockRestore();
   });
