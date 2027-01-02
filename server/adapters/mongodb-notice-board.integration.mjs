@@ -224,7 +224,7 @@ test("replica-set Notice Board feed enforces tenant, workspace, audience, lifecy
     acknowledgedCount: 1,
     audienceCount: 2,
     acknowledgementCoveragePercent: 50,
-    audienceCountBasis: "current_active_membership",
+    audienceCountBasis: "publication_snapshot",
     firstAcknowledgedAt: acknowledgementTime.toISOString(),
     lastAcknowledgedAt: acknowledgementTime.toISOString(),
   });
@@ -344,8 +344,5 @@ test("replica-set Notice Board feed enforces tenant, workspace, audience, lifecy
   assert.equal(replayedRead.readAt, now.toISOString());
   const replayedLifecycle = await store.processLifecycleBatch({ now, limit: 10 });
   assert.equal(replayedLifecycle.processedCount, 0);
-  assert.equal(
-    await notifications.countDocuments({ noticeId: scheduledNoticeId, tenantId, workspaceId }),
-    2,
-  );
+  assert.equal(await notifications.countDocuments({ noticeId: scheduledNoticeId, tenantId, workspaceId }), 2);
 });
