@@ -1,3 +1,15 @@
+## Current-main checkpoint — 2 January 2027, after PR #839
+
+- PR #839 is merged to main as `e4c0b296d0d1ba18291e86098c494d69c76f7236`; its exact-head Vite CI, Browser E2E and CodeQL checks passed.
+- PR #839 reconciled seven documentation checkpoints, including this acceptance record, frontend completion, MongoDB native migration/runtime, authenticated deployment gates and whole-ecosystem research/audit.
+- PR #830 responsive coverage spans Chromium, Firefox and WebKit across the homepage and all 24 OQ module routes at 12 viewport widths (320–1920 CSS px). PR #834 automated axe-core WCAG 2.1/2.2 A/AA checks and fixed reported contrast, accessible-name and keyboard-scroll-region defects. Manual screen-reader, real-device and formal conformance checks remain open.
+- PR #829's bounded GET-only route profiler is a smoke profile, not representative authenticated load testing, soak testing or production SLO certification. Define route-class SLOs and run controlled sandbox workload, concurrency, failure-mode and resource tests before acceptance.
+- Production is still on the previously verified older deployment; merged main is not equivalent to deployed production. The last confirmed production probes were `/v1/health` HTTP 200 and `/v1/ready` HTTP 503 `not_ready`. Vercel's rolling daily deployment limit previously rejected a production deployment request with HTTP 402; do not retry before allowance reset or change billing automatically.
+- MongoDB production environment names and the least-privilege Atlas runtime principal were configured, but application-to-Atlas connectivity, collection/index initialization, failover, backup/restore and end-to-end reconciliation remain unverified. Keep readiness fail-closed.
+- 24 OQ modules remain In Progress / 0 Verified Built; do not equate merged foundations or CI passes with complete module acceptance. Real-money trading and profitability remain unverified and gated.
+
+---
+
 ## Current-main / production recheck — 2 January 2027, main 4a11cce
 
 This checkpoint supersedes the older 1 January environment-inventory, deployment-SHA and responsiveness summaries below where they conflict. Historical evidence is retained.
