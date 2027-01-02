@@ -46,10 +46,8 @@ describe("MongoDB developer quota store", () => {
     expect(pipeline).toHaveLength(1);
     expect(pipeline[0].$set.used.$cond[2].$cond[0].$lt).toEqual(["$used", 3]);
     expect(pipeline[0].$set.lastRequestAllowed.$cond[2].$lt).toEqual(["$used", 3]);
-    expect(pipeline[0].$set.lastRequestAllowed.$cond[2].$lt).toEqual(["$used", 3]);
     expect(options).toEqual({ upsert: true, returnDocument: "after" });
   });
-
 
   it("admits the request consuming the final slot with zero remaining and no retry delay", async () => {
     const store = createMongoDeveloperQuotaStore({
@@ -94,7 +92,6 @@ describe("MongoDB developer quota store", () => {
       }),
     ).resolves.toMatchObject({ allowed: false, used: 3, remaining: 0 });
   });
-
 
   it("fails closed when a reduced entitlement is below usage already consumed in the active window", async () => {
     const store = createMongoDeveloperQuotaStore({
