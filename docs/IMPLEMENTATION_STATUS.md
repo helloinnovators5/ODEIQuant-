@@ -1,4 +1,4 @@
-## Developer Platform — 2 January 2027, PR #854
+## Developer Platform — 2 January 2027, PR #855
 
 - Added MongoDB-native atomic fixed-window quota storage, runtime composition and replica-set concurrency/reset test. The counter identity excludes the configured limit so an entitlement change cannot reset usage mid-window.
 - The storage foundation is not yet connected to API-key request middleware, plan entitlements or usage analytics; Developer Platform remains partially operational.
