@@ -23,6 +23,7 @@ import { createMongoAdminSessionService } from "./mongodb-admin-sessions.mjs";
 import { createMongoAdminSessionWorkspaceService } from "./mongodb-admin-session-workspaces.mjs";
 import { createMongoKnowledgeBaseStore } from "./mongodb-knowledge-base.mjs";
 import { createMongoMacControlPlane } from "./mongodb-mac-control-plane.mjs";
+import { createMongoDeveloperQuotaStore } from "./mongodb-developer-quota.mjs";
 
 const DATABASE_NAME = /^[A-Za-z0-9_-]{1,63}$/;
 
@@ -293,6 +294,9 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
       accountsCollection: database.collection("execution_account_state"),
       reservationsCollection: database.collection("account_reservations"),
     });
+    const developerQuota = createMongoDeveloperQuotaStore({
+      collection: database.collection("developer_api_quota_counters"),
+    });
     const workerLeases = createMongoWorkerLeaseStore({
       collection: database.collection("worker_leases"),
     });
@@ -378,6 +382,7 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
       ledger,
       settlements,
       accountReservations,
+      developerQuota,
       workerLeases,
       marketData,
       marketIntelligence,

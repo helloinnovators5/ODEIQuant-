@@ -1,3 +1,14 @@
+## Current-main parallel engineering checkpoint — 2 January 2027, PR #859
+
+- Current main base for this clean quota branch: `df4bafe53550a1bef03c7889e09b5cecb69f1ef0` (PR #856). The quota work is isolated in [PR #859](https://github.com/helloinnovators5/ODEIQuant-/pull/859), created from this current main SHA.
+- Earlier quota PR #858 is not a safe merge candidate: its head was 38 commits ahead and 2 commits behind main, GitHub reported it non-mergeable, and its Vercel check failed at the build-rate limit. PR #859 cleanly reapplies only the quota store, unit/integration tests, runtime composition and package test-script changes on current main.
+- PR #859 is a MongoDB durable fixed-window quota storage primitive. The API-key service/runtime still uses the PostgreSQL repository; no MongoDB API-key repository exists yet. API-key middleware/route enforcement against the MongoDB counter, entitlement resolution, usage analytics, billing metering, retention, portal/SDK/webhook management and production load acceptance remain incomplete. No production quota enforcement is claimed.
+- PR #853 is merged: MongoDB Notice Board lifecycle, publication-time audience snapshots, idempotent notifications and inbox/read-state primitives exist. PostgreSQL remains the Notice Board HTTP and worker authority; no production cutover is claimed.
+- PR #854 is merged: mobile dashboard drawer contrast was corrected and expanded mobile navigation accessibility scans passed 92 tests (10 skipped, 0 failures). Manual screen-reader and real-device sign-off, actual browser zoom interaction, authenticated production journeys, visual regression baselines and backend load/concurrency/soak/SLO measurements remain outstanding.
+- The current production documentation manifest returns 89 documents, 89 unique source paths and 89 unique HTML destinations. The prior full source retrieval and deployed-page sweep passed 89/89 HTML routes. Re-run the complete source/manifest/generated-HTML reconciliation after the next documentation-changing merge.
+- Latest Vercel production deployment is `dpl_7VoMh3ze6uUyn1ayUaDdg9s2xkNx` (READY, source SHA `7df68dce86d9a030b3bf07b5fd81ebd46adbf997`), behind current main `df4bafe53550a1bef03c7889e09b5cecb69f1ef0`. Fresh canonical production probes: homepage, `/v1/health`, `/v1/module-reports` and documentation manifest return HTTP 200; `/v1/ready` returns HTTP 503 with MongoDB true and authentication/PostgreSQL/application false. Keep readiness gates closed; no current-main production promotion is established.
+- Current authoritative module catalog: **24 active / 24 In Progress / 0 Not Started / 0 Verified Built**. The production module-report endpoint reports 24 engines, 24 passing deterministic self-checks, 16 adapter interfaces and 122 exports; these do not constitute full module acceptance. Older 12 In Progress / 12 Not Started counts retained below are historical snapshots and are superseded by this current catalog.
+
 ## Post-merge implementation checkpoint — 2 January 2027
 
 - Main commit: `c9885fc8b99021e448ef8f4cebe8a7733aca44cc` (PR #854).
@@ -13,7 +24,7 @@
 
 - Added MongoDB-native transactional scheduled publication/expiry, immutable publication-time recipient snapshots, idempotent notification enqueue, recipient-scoped inbox/read-state operations and publication-snapshot acknowledgement coverage.
 - Replica-set integration tests passed on implementation commit `661ca7883bf123028143f475f5bd1e51126f5589`, including concurrent lifecycle worker replay.
-- PR #853 remains under validation; do not mark the module fully operational or the PR merged until all exact-head checks pass.
+- PR #853 is merged. MongoDB lifecycle, publication-time audience snapshots, idempotent notifications and inbox/read-state primitives are implemented; PostgreSQL remains the Notice Board HTTP and worker authority, and production cutover is not claimed.
 - PostgreSQL remains the Notice Board HTTP and worker authority. Existing production data has not been migrated and no cutover is claimed.
 
 # Production and whole-ecosystem verification checkpoint — 2 January 2027, after PR #850
