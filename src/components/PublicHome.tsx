@@ -64,7 +64,7 @@ export function PublicHome() {
   return (
     <div className="public-home">
       <header className="public-nav">
-        <a className="public-brand" href="/" aria-label="ODEI Quant home">
+        <a className="public-brand" href="/">
           <span className="public-brand-mark">OQ</span>
           <span>
             <strong>ODEI QUANT</strong>
