@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "generatedFrom": "GitHub main branch docs/ tree",
-  "documentCount": 90,
+  "documentCount": 94,
   "documents": [
     {
       "path": "docs/admin-api.openapi.yaml",
@@ -632,6 +632,34 @@
       "category": "Implementation",
       "format": "MD",
       "htmlPath": "WORKSPACE_MEMBER_MANAGEMENT.html"
+    },
+    {
+      "path": "docs/external/ROOT_README.md",
+      "title": "ODEI QUANT REPOSITORY README",
+      "category": "Reference",
+      "format": "MD",
+      "htmlPath": "external/ROOT_README.html"
+    },
+    {
+      "path": "docs/external/CONTRIBUTING.md",
+      "title": "CONTRIBUTING TO ODEI QUANT",
+      "category": "Operations",
+      "format": "MD",
+      "htmlPath": "external/CONTRIBUTING.html"
+    },
+    {
+      "path": "docs/external/SECURITY.md",
+      "title": "ODEI QUANT SECURITY POLICY",
+      "category": "Security & PQC",
+      "format": "MD",
+      "htmlPath": "external/SECURITY.html"
+    },
+    {
+      "path": "docs/external/WORDPRESS_PLUGIN_README.md",
+      "title": "ODEI QUANT CONNECT WORDPRESS PLUGIN README",
+      "category": "Economics & Integrations",
+      "format": "MD",
+      "htmlPath": "external/WORDPRESS_PLUGIN_README.html"
     }
   ]
 }
