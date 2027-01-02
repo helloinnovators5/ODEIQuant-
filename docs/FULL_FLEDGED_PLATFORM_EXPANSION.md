@@ -4,7 +4,7 @@ The durable MongoDB fixed-window quota implementation has been cleanly reapplied
 
 PR #858 is superseded because its branch diverged from current main (38 commits ahead, 2 behind) and was reported non-mergeable. Do not merge the stale branch.
 
-**Remaining scope:** API-key middleware/routes, entitlement resolution, tenant-level policy, durable usage analytics, billing metering, retention/cleanup, portal/SDKs, webhook management and production load acceptance. This storage primitive does not establish production quota enforcement.
+**Remaining scope:** the existing Developer API-key service is still composed with the PostgreSQL repository in `server/runtime.mjs`; there is no MongoDB API-key repository yet. API-key lifecycle/authorization, route enforcement against the MongoDB counter, plan entitlement resolution, tenant-level policy, durable usage analytics, billing metering, retention/cleanup, portal/SDKs, webhook management and production load acceptance remain open. This storage primitive does not establish production quota enforcement.
 
 # ODEI Quant — Full-Fledged Platform Expansion
 
