@@ -1863,7 +1863,7 @@ function DashboardApp() {
           );
         })}
       </nav>
-    </section>
+    </div>
   );
 }
 
