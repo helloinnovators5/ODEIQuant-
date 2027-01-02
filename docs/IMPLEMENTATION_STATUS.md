@@ -1,3 +1,14 @@
+## Post-merge implementation checkpoint — 2 January 2027
+
+- Main commit: `c9885fc8b99021e448ef8f4cebe8a7733aca44cc` (PR #854).
+- PR #853 merged as `3c681aa80c3c75c151765812232df66503b35f34`. MongoDB Notice Board lifecycle/inbox primitives now include transactional scheduled publication/expiry, publication-time audience snapshots, idempotent recipient notifications, recipient-scoped inbox/read state and publication-snapshot acknowledgement coverage.
+- Exact PR #853 checks passed: Vite CI, CodeQL, Browser E2E, MongoDB replica-set integration and PostgreSQL migration tests. Post-merge Vite CI, MongoDB replica-set integration and PostgreSQL migration tests passed; the subsequent PR #854 mainline CodeQL and Browser E2E also passed.
+- PR #854 merged as `c9885fc8b99021e448ef8f4cebe8a7733aca44cc`. The expanded mobile-navigation axe scans found and fixed a 4.09:1 dashboard drawer label contrast defect; the new shared label color calculates to 4.78:1 against the drawer background. Exact-head Browser E2E passed 92 tests, 10 skipped, 0 failures.
+- **Not fully operational:** Notice Board HTTP authority and scheduled worker remain PostgreSQL-backed. No production data migration or MongoDB worker cutover occurred.
+- **Production deployment lag:** latest verified production deployment remains `dpl_7VoMh3ze6uUyn1ayUaDdg9s2xkNx`, source SHA `7df68dce86d9a030b3bf07b5fd81ebd46adbf997` (PR #852). No production deployment for `c9885fc8b99021e448ef8f4cebe8a7733aca44cc` is verified. Vercel preview attempts for PR #854 were rejected by the free daily deployment cap.
+- Production `/v1/ready` remains HTTP 503: MongoDB true; authentication, PostgreSQL and application false. The 24 module self-checks are not 24 fully accepted modules.
+- Main branch protection remains disabled (`protected: false`); issue #318 tracks the owner-side change, which is not exposed by the available GitHub integration.
+
 ## MongoDB Notice Board parallel implementation — 2 January 2027, PR #853
 
 - Added MongoDB-native transactional scheduled publication/expiry, immutable publication-time recipient snapshots, idempotent notification enqueue, recipient-scoped inbox/read-state operations and publication-snapshot acknowledgement coverage.
