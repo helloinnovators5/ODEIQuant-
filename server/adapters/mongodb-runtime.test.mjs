@@ -58,6 +58,7 @@ function makeClient({
     ["knowledge_graph_nodes", makeCollection()],
     ["knowledge_graph_edges", makeCollection()],
     ["knowledge_maintenance_findings", makeCollection()],
+    ["developer_api_quota_counters", makeCollection()],
     ["mac_environment_variables", makeCollection()],
     ["mac_provider_bindings", makeCollection()],
     ["mac_operation_jobs", makeCollection()],
@@ -161,6 +162,8 @@ describe("MongoDB runtime lifecycle", () => {
     expect(runtime.marketIntelligence).toBeDefined();
     expect(runtime.paperPortfolios).toBeDefined();
     expect(runtime.macControlPlane).toBeDefined();
+    expect(runtime.developerQuota).toBeDefined();
+    expect(fake.collections.get("developer_api_quota_counters").createIndex).not.toHaveBeenCalled();
     expect(fake.collections.get("mac_environment_variables").createIndex).toHaveBeenCalledOnce();
     expect(fake.collections.get("mac_provider_bindings").createIndex).toHaveBeenCalledOnce();
     expect(fake.collections.get("mac_operation_jobs").createIndex).toHaveBeenCalledTimes(3);
