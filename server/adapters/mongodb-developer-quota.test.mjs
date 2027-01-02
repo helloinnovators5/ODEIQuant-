@@ -70,6 +70,28 @@ describe("MongoDB developer quota store", () => {
     ).resolves.toMatchObject({ allowed: false, used: 3, remaining: 0 });
   });
 
+
+  it("fails closed when a reduced entitlement is below usage already consumed in the active window", async () => {
+    const store = createMongoDeveloperQuotaStore({
+      collection: {
+        findOneAndUpdate: vi.fn(async () => ({
+          ...quotaDocument({ used: 5 }),
+          lastRequestAllowed: false,
+        })),
+      },
+    });
+
+    await expect(
+      store.consume({
+        tenantId: "tenant-a",
+        keyId: "key-a",
+        limit: 3,
+        windowDurationMs: 10_000,
+        nowMs: 1_000,
+      }),
+    ).resolves.toMatchObject({ allowed: false, used: 5, limit: 3, remaining: 0 });
+  });
+
   it("preserves usage when an entitlement changes the limit within the same window", async () => {
     const findOneAndUpdate = vi.fn(async () => quotaDocument({ used: 2 }));
     const store = createMongoDeveloperQuotaStore({
