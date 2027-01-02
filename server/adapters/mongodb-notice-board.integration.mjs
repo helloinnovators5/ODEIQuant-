@@ -41,6 +41,7 @@ test("replica-set Notice Board feed enforces tenant, workspace, audience, lifecy
 
   const notices = database.collection("notices");
   const acknowledgements = database.collection("notice_acknowledgements");
+  const notifications = database.collection("notice_user_notifications");
   const memberships = database.collection("tenant_workspace_memberships");
   const adminUsers = database.collection("admin_users");
   const auditCollection = database.collection("audit_events");
@@ -50,9 +51,36 @@ test("replica-set Notice Board feed enforces tenant, workspace, audience, lifecy
     client,
     notices,
     acknowledgements,
+    notifications,
     auditWriter,
     authorizeAdmin: async () => true,
     resolveViewer: async () => ({ roles: ["operator"] }),
+    resolveAudienceRecipients: async ({
+      tenantId: scopedTenant,
+      workspaceId: scopedWorkspace,
+      audience,
+      session,
+    }) => {
+      const audienceFilter = {
+        tenantId: scopedTenant,
+        workspaceId: scopedWorkspace,
+        state: "active",
+      };
+      if (audience.type === "roles") audienceFilter.roleKey = { $in: audience.ids };
+      else if (audience.type === "users") audienceFilter.adminUserId = { $in: audience.ids };
+      else if (audience.type === "workspaces") audienceFilter.workspaceId = { $in: audience.ids };
+      const memberRows = await memberships
+        .find(audienceFilter, session ? { session } : undefined)
+        .project({ adminUserId: 1, _id: 0 })
+        .toArray();
+      const memberIds = [...new Set(memberRows.map((row) => row.adminUserId))];
+      if (memberIds.length === 0) return [];
+      const activeRows = await adminUsers
+        .find({ id: { $in: memberIds }, active: true }, session ? { session } : undefined)
+        .project({ id: 1, _id: 0 })
+        .toArray();
+      return activeRows.map((row) => row.id);
+    },
     countActiveAudienceMembers: async ({
       tenantId: scopedTenant,
       workspaceId: scopedWorkspace,
