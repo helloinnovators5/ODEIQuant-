@@ -31,6 +31,7 @@ function executeSmoke(url, overrides = {}) {
         API_RESPONSIVENESS_REQUESTS: "3",
         API_RESPONSIVENESS_CONCURRENCY: "2",
         API_RESPONSIVENESS_TIMEOUT_MS: "1000",
+        API_RESPONSIVENESS_WARMUP_REQUESTS: "0",
         ...overrides,
       },
       stdio: ["ignore", "pipe", "pipe"],
@@ -102,6 +103,52 @@ describe("API responsiveness smoke harness", () => {
         expect(report.configuration.routes).toContain("/v1/module-reports/OQ-24");
         expect(report.results.at(-1).route).toBe("/v1/module-reports/OQ-24");
         expect(report.results.at(-1).successfulResponses).toBe(3);
+      },
+    );
+  });
+
+  it("can exercise all 24 module-report routes with bounded warmup and failure metrics", async () => {
+    const seen = new Set();
+    await withServer(
+      (request, response) => {
+        seen.add(request.url);
+        response.writeHead(200, { "content-type": "application/json" });
+        response.end(JSON.stringify({ route: request.url }));
+      },
+      async (url) => {
+        const result = await executeSmoke(url, {
+          API_RESPONSIVENESS_INCLUDE_ALL_MODULES: "1",
+          API_RESPONSIVENESS_WARMUP_REQUESTS: "2",
+        });
+        expect(result.code).toBe(0);
+        const report = JSON.parse(result.stdout);
+        expect(report.configuration.includeAllModules).toBe(true);
+        expect(report.configuration.routes).toHaveLength(27);
+        expect(report.configuration.routes).toContain("/v1/module-reports/OQ-01");
+        expect(report.configuration.routes).toContain("/v1/module-reports/OQ-24");
+        expect(seen.has("/v1/module-reports/OQ-01")).toBe(true);
+        expect(seen.has("/v1/module-reports/OQ-24")).toBe(true);
+        expect(report.results.every((entry) => entry.warmupRequests === 2)).toBe(true);
+        expect(report.results.every((entry) => entry.warmupFailures === 0)).toBe(true);
+        expect(report.results.every((entry) => entry.failureRatePercent === 0)).toBe(true);
+      },
+    );
+  });
+
+  it("rejects invalid all-module and warmup settings before sending requests", async () => {
+    await withServer(
+      (_request, response) => response.end("unexpected"),
+      async (url) => {
+        const invalidFlag = await executeSmoke(url, {
+          API_RESPONSIVENESS_INCLUDE_ALL_MODULES: "yes",
+        });
+        expect(invalidFlag.code).toBe(1);
+        expect(invalidFlag.stderr).toContain("must be 0 or 1");
+        const invalidWarmup = await executeSmoke(url, {
+          API_RESPONSIVENESS_WARMUP_REQUESTS: "-1",
+        });
+        expect(invalidWarmup.code).toBe(1);
+        expect(invalidWarmup.stderr).toContain("must be a non-negative integer");
       },
     );
   });
