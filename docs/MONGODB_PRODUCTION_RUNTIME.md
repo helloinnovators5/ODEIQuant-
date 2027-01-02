@@ -1,3 +1,15 @@
+# Current MongoDB production checkpoint — 2 January 2027, after PR #847
+
+This is the newest production observation and supersedes older MongoDB failure/readiness statements below where they conflict.
+
+- Production deployment READY: `dpl_7ksaYXU1LBbHDQvJdd4u7gHj4eXQ`, main SHA `5db9418a3c975151c0edd7745cf9743298b48985`, canonical alias `https://odeiquant.vercel.app`.
+- Live `/v1/ready`: HTTP 503 with `mongodb=true`, `authentication=false`, `postgres=false`, `application=false`.
+- PR #847 resolved MongoDB error 85 `IndexOptionsConflict` by reusing the existing Atlas `ix_workspace_members_state` membership index name for the matching key pattern. No production index or data was modified.
+- MongoDB initialization now passes the readiness check; full replica-set transaction, concurrency, restart/failover, backup/restore and end-to-end domain acceptance remain outstanding.
+- Keep overall readiness fail-closed while authentication, transitional PostgreSQL and application checks are false.
+
+---
+
 # Current repository and production checkpoint — 2 January 2027, after PR #843
 
 This is the newest operational snapshot in this document. It supersedes every older deployment, main-SHA, manifest-count, readiness and workflow statement below where they conflict. Older observations are retained as historical evidence only.
