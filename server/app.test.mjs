@@ -64,6 +64,19 @@ describe("administrative HTTP foundation", () => {
     expect((await response.json()).error.code).toBe("METHOD_NOT_ALLOWED");
   });
 
+  it("rejects non-GET Developer workbench methods before consuming API-key quota", async () => {
+    const authorizeAndConsume = vi.fn();
+    await start({ developerApiKeyService: { authorizeAndConsume } });
+    const response = await fetch(`${baseUrl}/v1/developer/workbench/OQ-22`, {
+      method: "POST",
+      headers: { Authorization: "Bearer odq_sandbox_abc123def456.secret" },
+    });
+    expect(response.status).toBe(405);
+    expect(response.headers.get("allow")).toBe("GET");
+    expect((await response.json()).error.code).toBe("METHOD_NOT_ALLOWED");
+    expect(authorizeAndConsume).not.toHaveBeenCalled();
+  });
+
   it("serves Developer workbench calculations only after API-key authorization and quota consumption", async () => {
     const authorizeAndConsume = vi.fn(async (input) => {
       expect(input).toEqual({ token: "odq_sandbox_abc123def456.secret", requiredScope: "workbench:read" });
