@@ -23,6 +23,7 @@ import { createMongoAdminSessionService } from "./mongodb-admin-sessions.mjs";
 import { createMongoAdminSessionWorkspaceService } from "./mongodb-admin-session-workspaces.mjs";
 import { createMongoKnowledgeBaseStore } from "./mongodb-knowledge-base.mjs";
 import { createMongoMacControlPlane } from "./mongodb-mac-control-plane.mjs";
+import { createMongoDeveloperQuotaStore } from "./mongodb-developer-quota.mjs";
 
 const DATABASE_NAME = /^[A-Za-z0-9_-]{1,63}$/;
 
@@ -318,6 +319,9 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
       auditWriter: audit,
       vectorIndexName: "knowledge_embedding_v1",
     });
+    const developerQuota = createMongoDeveloperQuotaStore({
+      collection: database.collection("developer_api_quota_counters"),
+    });
     const macControlPlane = createMongoMacControlPlane({
       client,
       variables: database.collection("mac_environment_variables"),
@@ -384,6 +388,7 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
       paperPortfolios,
       knowledgeBase,
       macControlPlane,
+      developerQuota,
       async ping() {
         await database.command({ ping: 1 });
       },
