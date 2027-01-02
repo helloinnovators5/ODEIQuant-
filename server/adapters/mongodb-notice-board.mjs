@@ -83,7 +83,6 @@ function date(value, label) {
   return parsed;
 }
 
-
 function validatedUuidList(values, label, maximum = 10_000) {
   if (!Array.isArray(values) || values.length > maximum) {
     throw new TypeError(`${label} must be a bounded array of UUIDs.`);
@@ -599,12 +598,14 @@ export function createMongoNoticeBoardStore({
             },
             session,
           );
-          transitions.push(Object.freeze({
-            id: notice.id,
-            tenantId: notice.tenantId,
-            workspaceId: notice.workspaceId,
-            status: nextStatus,
-          }));
+          transitions.push(
+            Object.freeze({
+              id: notice.id,
+              tenantId: notice.tenantId,
+              workspaceId: notice.workspaceId,
+              status: nextStatus,
+            }),
+          );
         }
         const publishedCount = transitions.filter((item) => item.status === "published").length;
         const expiredCount = transitions.filter((item) => item.status === "expired").length;
@@ -624,7 +625,12 @@ export function createMongoNoticeBoardStore({
       const user = uuid(userId, "userId");
       const instant = date(now, "now");
       return transaction(async (session) => {
-        const viewer = await activeViewer({ userId: user, tenantId: tenant, workspaceId: workspace, session });
+        const viewer = await activeViewer({
+          userId: user,
+          tenantId: tenant,
+          workspaceId: workspace,
+          session,
+        });
         if (!viewer) return Object.freeze({ markedRead: false, notificationId: id, readAt: null });
         const filter = {
           notificationId: id,
@@ -684,26 +690,32 @@ export function createMongoNoticeBoardStore({
         if (!Array.isArray(rows) || rows.length > noticeIds.length) {
           throw new TypeError("MongoDB returned invalid notice inbox references.");
         }
-        const byId = new Map(rows.map((row) => {
-          const notice = noticeView(row);
-          return [notice.id, notice];
-        }));
-        return Object.freeze(inbox.flatMap((item) => {
-          const notice = byId.get(item.noticeId);
-          if (!notice) return [];
-          return [Object.freeze({
-            id: item.id,
-            noticeId: item.noticeId,
-            title: notice.title,
-            summary: notice.summary,
-            category: notice.category,
-            requiresAcknowledgement: notice.requiresAcknowledgement,
-            pinned: notice.pinned,
-            publishedAt: notice.publishAt,
-            createdAt: item.createdAt,
-            readAt: item.readAt,
-          })];
-        }));
+        const byId = new Map(
+          rows.map((row) => {
+            const notice = noticeView(row);
+            return [notice.id, notice];
+          }),
+        );
+        return Object.freeze(
+          inbox.flatMap((item) => {
+            const notice = byId.get(item.noticeId);
+            if (!notice) return [];
+            return [
+              Object.freeze({
+                id: item.id,
+                noticeId: item.noticeId,
+                title: notice.title,
+                summary: notice.summary,
+                category: notice.category,
+                requiresAcknowledgement: notice.requiresAcknowledgement,
+                pinned: notice.pinned,
+                publishedAt: notice.publishAt,
+                createdAt: item.createdAt,
+                readAt: item.readAt,
+              }),
+            ];
+          }),
+        );
       });
     },
 
