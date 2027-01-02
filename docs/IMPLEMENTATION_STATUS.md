@@ -1,3 +1,10 @@
+## MongoDB Notice Board parallel implementation — 2 January 2027, PR #853
+
+- Added MongoDB-native transactional scheduled publication/expiry, immutable publication-time recipient snapshots, idempotent notification enqueue, recipient-scoped inbox/read-state operations and publication-snapshot acknowledgement coverage.
+- Replica-set integration tests passed on implementation commit `661ca7883bf123028143f475f5bd1e51126f5589`, including concurrent lifecycle worker replay.
+- PR #853 remains under validation; do not mark the module fully operational or the PR merged until all exact-head checks pass.
+- PostgreSQL remains the Notice Board HTTP and worker authority. Existing production data has not been migrated and no cutover is claimed.
+
 # Production and whole-ecosystem verification checkpoint — 2 January 2027, after PR #850
 
 This checkpoint supersedes older main/deployment observations below where they conflict. Historical entries remain preserved as dated evidence.
