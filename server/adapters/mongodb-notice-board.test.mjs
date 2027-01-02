@@ -216,9 +216,15 @@ describe("MongoDB-native Notice Board store", () => {
     };
     const h = harness([scheduled]);
     h.notices.find.mockImplementation(() => ({
-      sort() { return this; },
-      limit() { return this; },
-      async toArray() { return [structuredClone(scheduled)]; },
+      sort() {
+        return this;
+      },
+      limit() {
+        return this;
+      },
+      async toArray() {
+        return [structuredClone(scheduled)];
+      },
     }));
     h.resolveAudienceRecipients.mockResolvedValue([actorId]);
     const result = await h.store.processLifecycleBatch({ now, limit: 10 });
@@ -258,9 +264,15 @@ describe("MongoDB-native Notice Board store", () => {
     };
     const h = harness([expired]);
     h.notices.find.mockImplementation(() => ({
-      sort() { return this; },
-      limit() { return this; },
-      async toArray() { return [structuredClone(expired)]; },
+      sort() {
+        return this;
+      },
+      limit() {
+        return this;
+      },
+      async toArray() {
+        return [structuredClone(expired)];
+      },
     }));
     const result = await h.store.processLifecycleBatch({ now });
     expect(result).toMatchObject({ processedCount: 1, publishedCount: 0, expiredCount: 1 });
