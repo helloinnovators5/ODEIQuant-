@@ -237,7 +237,6 @@ describe("MongoDB runtime lifecycle", () => {
       }),
     ).rejects.toThrow("MongoDB runtime initialization failed");
     expect(fake.client.close).toHaveBeenCalledOnce();
-    const emitted = diagnostic.mock.calls.map((call) => call.join(" ")).join(" ");
     expect(JSON.parse(diagnostic.mock.calls[0][1])).toMatchObject({ stage: "ping" });
     expect(emitted).not.toContain("private connection detail");
     diagnostic.mockRestore();
