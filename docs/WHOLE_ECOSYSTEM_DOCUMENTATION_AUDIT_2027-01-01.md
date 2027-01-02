@@ -761,3 +761,15 @@ This confirms manifest-to-source inventory cardinality and successful source ret
 - The 24-module catalogue remains 24 In Progress / 0 Verified Built. Targeted merges do not promote complete modules.
 - PR #861 Browser E2E passing does not certify backend responsiveness, production performance, manual accessibility, authenticated production workflows or route-class SLOs.
 - Production deployment/readiness and live-money trading status are not inferred from merge or CI. The latest post-merge workflow and canonical production checks must be verified independently.
+
+
+## Production acceptance refresh — 2 January 2027, after PR #864
+
+- Current main includes merged PR #861 (MongoDB API-key lifecycle), #862 (90-source documentation reconciliation) and #864 (API responsiveness smoke contract validation).
+- The current-main docs tree and manifest have exact one-to-one coverage: 90 canonical Markdown/YAML sources, 90 manifest entries, 90 unique source paths and 90 unique HTML destinations. The new Developer Platform lifecycle source is present and non-empty.
+- Production is still on READY deployment `dpl_2AhxL947cwKMmLJS5CTEDGN1M3uL`, source SHA `b245bfdc486d9746f869785b4dacd58967c0193a` (PR #861). Production manifest remains at 89 and the new lifecycle HTML URL currently resolves to the SPA shell; this is a deployment lag, not a missing main-branch source.
+- Fresh production probes: homepage, health and module-report endpoints return HTTP 200; health/module reports return JSON. Readiness remains HTTP 503 because authentication, PostgreSQL and application checks are false while MongoDB is true.
+- Promotion of main SHA `ffa27194affd37bed91f4151c4752af680456fd8` was rejected by Vercel's daily deployment API limit (HTTP 402, `api-deployments-free-per-day`, 24-hour retry). No billing or quota setting was changed. Keep production claims pinned to the actual deployment SHA.
+- PR #864's exact-head Vite CI, Browser E2E and CodeQL passed; post-merge workflows were still running at the last observation. The harness now rejects SPA HTML as API success and detects failures on all allowlisted non-readiness routes.
+- The module catalogue remains 24 In Progress / 0 Verified Built. Production readiness, authenticated journeys, backend performance SLOs, authoritative exit inventory, settlement reconciliation, Notice Board cutover, MAC/Vercel sync, licensed market data, Telegram, WooCommerce, WordPress and PQC remain separate gates.
+- No live-money readiness or autonomous profitability is claimed.
