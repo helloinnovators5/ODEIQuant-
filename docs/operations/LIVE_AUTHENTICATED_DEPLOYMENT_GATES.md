@@ -1,3 +1,13 @@
+## Latest main and production deployment reconciliation — 2 January 2027
+
+- Current main: `c9885fc8b99021e448ef8f4cebe8a7733aca44cc` after PR #853 and PR #854.
+- Post-merge Vite CI, CodeQL and Browser E2E: all passed.
+- Latest verified production deployment remains `dpl_7VoMh3ze6uUyn1ayUaDdg9s2xkNx`, source SHA `7df68dce86d9a030b3bf07b5fd81ebd46adbf997`. No production deployment for current main has been verified; PR #854 preview attempts were rejected by Vercel's free daily deployment cap. Do not equate merged main with deployed production.
+- Production homepage, `/v1/health`, and `/v1/module-reports` return HTTP 200. `/v1/ready` returns HTTP 503 with checks: MongoDB true, authentication false, PostgreSQL false, application false.
+- The documentation manifest has 89 sources and 89 unique HTML destinations. The current production manifest and the two docs updated by PR #852 were fetched successfully; the prior full deployed sweep remains 89/89 HTTP 200 on the earlier verified deployment.
+- Main branch protection is disabled (`protected: false`); issue #318 remains owner-side.
+- No production credentials were decrypted or changed, no paid plan/quota was changed, and no live trading control was enabled.
+
 # Production and whole-ecosystem verification checkpoint — 2 January 2027, after PR #850
 
 This checkpoint supersedes older main/deployment observations below where they conflict. Historical entries remain preserved as dated evidence.
