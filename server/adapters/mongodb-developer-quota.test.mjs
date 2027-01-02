@@ -9,7 +9,6 @@ function quotaDocument({ used = 1, windowStartMs = 1_000 } = {}) {
     limit: 3,
     windowDurationMs: 10_000,
     used,
-    allowed: true,
     windowStartMs,
     lastRequestAllowed: true,
     updatedAtMs: 1_000,
@@ -46,6 +45,7 @@ describe("MongoDB developer quota store", () => {
     expect(filter._id).toBe(JSON.stringify(["tenant-a", "key-a", 10_000]));
     expect(pipeline).toHaveLength(1);
     expect(pipeline[0].$set.used.$cond[2].$cond[0].$lt).toEqual(["$used", 3]);
+    expect(pipeline[0].$set.lastRequestAllowed.$cond[2].$lt).toEqual(["$used", 3]);
     expect(options).toEqual({ upsert: true, returnDocument: "after" });
   });
 
@@ -68,7 +68,6 @@ describe("MongoDB developer quota store", () => {
       }),
     ).resolves.toMatchObject({ allowed: false, used: 3, remaining: 0 });
   });
-
 
   it("preserves usage when an entitlement changes the limit within the same window", async () => {
     const findOneAndUpdate = vi.fn(async () => quotaDocument({ used: 2 }));
