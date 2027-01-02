@@ -175,10 +175,12 @@ export function createMongoNoticeBoardStore({
   client,
   notices,
   acknowledgements,
+  notifications,
   auditWriter,
   authorizeAdmin,
   resolveViewer,
   countActiveAudienceMembers,
+  resolveAudienceRecipients,
 } = {}) {
   if (
     !client ||
@@ -197,7 +199,14 @@ export function createMongoNoticeBoardStore({
     typeof authorizeAdmin !== "function" ||
     typeof resolveViewer !== "function" ||
     typeof countActiveAudienceMembers !== "function" ||
-    typeof acknowledgements.countDocuments !== "function"
+    typeof acknowledgements.countDocuments !== "function" ||
+    !notifications ||
+    typeof notifications.createIndex !== "function" ||
+    typeof notifications.updateOne !== "function" ||
+    typeof notifications.find !== "function" ||
+    typeof notifications.findOne !== "function" ||
+    typeof notifications.countDocuments !== "function" ||
+    typeof resolveAudienceRecipients !== "function"
   ) {
     throw new TypeError(
       "MongoDB Notice Board requires a client, notices collection, transactional audit writer and admin authorizer.",
@@ -226,6 +235,14 @@ export function createMongoNoticeBoardStore({
       acknowledgements.createIndex(
         { noticeId: 1, tenantId: 1, workspaceId: 1, acknowledgedAt: 1 },
         { name: "ix_notice_acknowledgement_notice_time" },
+      ),
+      notifications.createIndex(
+        { noticeId: 1, recipientUserId: 1 },
+        { unique: true, name: "uq_notice_notification_recipient" },
+      ),
+      notifications.createIndex(
+        { tenantId: 1, workspaceId: 1, recipientUserId: 1, createdAt: -1, notificationId: -1 },
+        { name: "ix_notice_notification_inbox" },
       ),
     ]);
   }
