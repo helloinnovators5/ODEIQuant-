@@ -660,9 +660,18 @@ describe("MongoDB-native Notice Board store", () => {
     const now = new Date("2026-12-29T12:00:00.000Z");
     const snapshotRecipients = [
       { userId: actorId, notificationId: "55555555-5555-4555-8555-555555555555" },
-      { userId: "66666666-6666-4666-8666-666666666666", notificationId: "77777777-7777-4777-8777-777777777777" },
-      { userId: "88888888-8888-4888-8888-888888888888", notificationId: "99999999-9999-4999-8999-999999999999" },
-      { userId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", notificationId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb" },
+      {
+        userId: "66666666-6666-4666-8666-666666666666",
+        notificationId: "77777777-7777-4777-8777-777777777777",
+      },
+      {
+        userId: "88888888-8888-4888-8888-888888888888",
+        notificationId: "99999999-9999-4999-8999-999999999999",
+      },
+      {
+        userId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        notificationId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      },
     ];
     for (const { userId, notificationId } of snapshotRecipients) {
       h.notificationRecords.set(`${noticeId}:${userId}`, {
@@ -699,7 +708,10 @@ describe("MongoDB-native Notice Board store", () => {
       workspaceId,
       session: h.session,
     });
-    expect(h.notifications.countDocuments).toHaveBeenCalledWith({ noticeId, tenantId, workspaceId }, { session: h.session });
+    expect(h.notifications.countDocuments).toHaveBeenCalledWith(
+      { noticeId, tenantId, workspaceId },
+      { session: h.session },
+    );
   });
 
   it("lists drafts only inside the requested tenant and workspace", async () => {
