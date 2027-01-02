@@ -15,7 +15,6 @@ test.beforeEach(async ({ browserName }) => {
   );
 });
 
-
 test("axe WCAG scan: expanded mobile navigation states", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 });
   await page.goto("/");
