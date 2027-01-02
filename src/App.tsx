@@ -1941,9 +1941,8 @@ function HealthRow({
 }
 function DemoDatasetTable({ rows }: { rows: ReadonlyArray<DemoDataSnapshot["datasets"][number]> }) {
   return (
-    <>
-      {/* biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard users need to scroll this horizontally overflowing table region. */}
-      <section className="table-scroll" aria-label="Demo dataset table" tabIndex={0}>
+    // biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard users need to scroll this horizontally overflowing table region.
+    <section className="table-scroll" aria-label="Demo dataset table" tabIndex={0}>
         <table>
           <thead>
             <tr>
@@ -1966,8 +1965,7 @@ function DemoDatasetTable({ rows }: { rows: ReadonlyArray<DemoDataSnapshot["data
             ))}
           </tbody>
         </table>
-      </section>
-    </>
+    </section>
   );
 }
 function ModuleTable({
@@ -1984,9 +1982,8 @@ function ModuleTable({
   onOpen?: (id: string) => void;
 }) {
   return (
-    <>
-      {/* biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard users need to scroll this horizontally overflowing table region. */}
-      <section className="table-scroll" aria-label="Module registry table" tabIndex={0}>
+    // biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard users need to scroll this horizontally overflowing table region.
+    <section className="table-scroll" aria-label="Module registry table" tabIndex={0}>
         <table>
           <thead>
             <tr>
@@ -2070,8 +2067,7 @@ function ModuleTable({
           </tbody>
         </table>
         {rows.length === 0 && <div className="empty-state compact">No modules match the current filters.</div>}
-      </section>
-    </>
+    </section>
   );
 }
 
