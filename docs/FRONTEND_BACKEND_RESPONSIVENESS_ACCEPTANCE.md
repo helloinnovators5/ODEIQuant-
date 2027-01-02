@@ -356,3 +356,13 @@ The 320–1920px Chromium route matrix and selected cross-browser navigation che
 - Canonical production homepage, `/v1/health`, aggregate module reports and OQ-01 module report return HTTP 200. Health and report routes return JSON. `/v1/ready` remains HTTP 503 with MongoDB true and authentication/PostgreSQL/application false.
 - The smoke-harness fix is merged and exact-head tested, but production does not yet contain it. Do not use the older deployed smoke behavior as evidence that HTML fallback responses are detected until the new main SHA is deployed.
 - The 90-source main documentation manifest is not yet on production; production still serves 89 entries. The new lifecycle HTML path currently falls through to the SPA shell. Recheck after the Vercel quota window.
+
+
+## Post-PR #869 verification — 2 January 2027
+
+- Current main commit: `81d6ac317d04631281a7d54859bcc8ff9fd5d07d` (PR #869).
+- Exact-main Vite CI, Browser E2E, CodeQL and PostgreSQL control-plane migration tests all completed successfully.
+- Vercel production deployment `dpl_2DRJDhjZMgmBXBb7NrwALNLo92io` is READY and identifies the same main commit.
+- Vercel runtime-error aggregation returned no runtime errors for the selected 24-hour window. A 30-minute production error/fatal log query returned no matching records. This is not a substitute for request-level monitoring, load testing or SLO evidence.
+- Existing 24-route × 12-viewport automated coverage and API JSON-contract smoke tests remain the verified automated responsiveness baseline. Manual device, screen-reader, zoom/touch-target, authenticated user journey, backend concurrency/saturation/soak, recovery and production SLO acceptance remain open.
+- The current deployment being READY means the deployment completed; it does not mean application readiness or all OQ modules are operational. Preserve the fail-closed readiness gate until authentication, PostgreSQL-dependent workflows and application checks are resolved.

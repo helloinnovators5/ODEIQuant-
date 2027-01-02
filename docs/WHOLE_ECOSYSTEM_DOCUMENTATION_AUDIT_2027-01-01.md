@@ -867,3 +867,14 @@ This confirms manifest-to-source inventory cardinality and successful source ret
 - The build checks byte-for-byte equality between each mirror and canonical source before generating the library, preventing silent drift. Link resolution uses each canonical source's original directory.
 - CI/workflow YAML files and project configuration are treated as machine-readable automation/configuration rather than documentation pages.
 - Vercel production remains on the older 89-entry deployment because the daily deployment API limit blocked promotion; production HTML coverage must not be reported as 94 until re-deployed and verified.
+
+
+## Post-PR #869 deployment and CI recheck — 2 January 2027
+
+- Current main: `81d6ac317d04631281a7d54859bcc8ff9fd5d07d`.
+- All four exact-main workflows completed successfully: Vite CI, Browser E2E, CodeQL and PostgreSQL control-plane migration tests.
+- Latest Vercel production deployment: `dpl_2DRJDhjZMgmBXBb7NrwALNLo92io`, state READY, source SHA matches current main. This supersedes older deployment observations above where they conflict.
+- The previous holistic scan covered all 94 manifest-listed documentation sources in 12 batches and confirmed 94/94 source-to-manifest parity with unique HTML destinations. This checkpoint does not claim a new paragraph-by-paragraph human proofread.
+- Vercel runtime-error aggregation returned no runtime errors for the selected 24-hour window; the 30-minute production error/fatal log query returned no matching records. Log-query results are bounded by plan retention and are not proof that no user-visible issue exists.
+- Frontend/backend responsiveness still has explicit manual and load/SLO acceptance gaps. OQ-01–OQ-24 remain in progress and none is promoted to Verified Built by CI or deployment status alone.
+- Deployment READY must not be conflated with `/v1/ready` application readiness. Keep authentication, PostgreSQL-dependent runtime paths and application readiness fail-closed until independently verified.
