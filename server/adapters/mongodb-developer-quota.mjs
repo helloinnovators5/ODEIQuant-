@@ -106,20 +106,13 @@ export function createMongoDeveloperQuotaStore({ collection } = {}) {
                   $or: [
                     { $eq: [{ $type: "$windowStartMs" }, "missing"] },
                     {
-                      $lte: [
-                        { $add: ["$windowStartMs", windowDurationMs] },
-                        nowMs,
-                      ],
+                      $lte: [{ $add: ["$windowStartMs", windowDurationMs] }, nowMs],
                     },
                   ],
                 },
                 1,
                 {
-                  $cond: [
-                    { $lt: ["$used", limit] },
-                    { $add: ["$used", 1] },
-                    "$used",
-                  ],
+                  $cond: [{ $lt: ["$used", limit] }, { $add: ["$used", 1] }, "$used"],
                 },
               ],
             },
