@@ -54,6 +54,47 @@ function harness(seed = []) {
       return { acknowledged: true, matchedCount: 1, modifiedCount: 1 };
     }),
   };
+  const notificationRecords = new Map();
+  const notifications = {
+    createIndex: vi.fn(async () => "ok"),
+    updateOne: vi.fn(async (filter, update, options) => {
+      const key = `${filter.noticeId}:${filter.recipientUserId}`;
+      const existing = notificationRecords.get(key);
+      if (existing) {
+        if (filter.readAt === null && update.$set?.readAt) existing.readAt = update.$set.readAt;
+        return { acknowledged: true, matchedCount: 1, upsertedCount: 0 };
+      }
+      if (options?.upsert) {
+        notificationRecords.set(key, structuredClone(update.$setOnInsert));
+        return { acknowledged: true, matchedCount: 0, upsertedCount: 1 };
+      }
+      return { acknowledged: true, matchedCount: 0, upsertedCount: 0 };
+    }),
+    findOne: vi.fn(async (filter) => {
+      const item = [...notificationRecords.values()].find((record) =>
+        record.notificationId === filter.notificationId &&
+        record.tenantId === filter.tenantId &&
+        record.workspaceId === filter.workspaceId &&
+        record.recipientUserId === filter.recipientUserId
+      );
+      return item ? structuredClone(item) : null;
+    }),
+    find: vi.fn((filter) => ({
+      sort() { return this; },
+      limit(count) { this.count = count; return this; },
+      async toArray() {
+        return [...notificationRecords.values()]
+          .filter((record) => record.tenantId === filter.tenantId &&
+            record.workspaceId === filter.workspaceId &&
+            record.recipientUserId === filter.recipientUserId)
+          .slice(0, this.count);
+      },
+    })),
+    countDocuments: vi.fn(async (filter) => [...notificationRecords.values()].filter((record) =>
+      record.noticeId === filter.noticeId && record.tenantId === filter.tenantId &&
+      record.workspaceId === filter.workspaceId
+    ).length),
+  };
   const acknowledgementRecords = new Map();
   const acknowledgements = {
     createIndex: vi.fn(async () => "ok"),
