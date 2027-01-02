@@ -394,7 +394,7 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
         ? error.codeName
         : undefined,
     };
-    console.error("[mongodb-runtime]", JSON.stringify(diagnostic));
+    process.stderr.write(`[mongodb-runtime] ${JSON.stringify(diagnostic)}\n`);
     if (client && typeof client.close === "function") {
       try {
         await client.close();
