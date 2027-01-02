@@ -897,6 +897,9 @@ describe("administrative HTTP foundation", () => {
 
   it("reports safe dependency booleans from the readiness report", async () => {
     await start({
+      authenticate: async () => ({ subject: "readiness-test" }),
+      authorize: async () => true,
+      registry: { getModules: () => [] },
       readinessReport: async () => ({
         ready: false,
         checks: { authentication: false, postgres: false, mongodb: true },
