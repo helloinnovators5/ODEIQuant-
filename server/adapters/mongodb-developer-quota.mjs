@@ -35,9 +35,7 @@ function boundedIdentifier(value, label) {
 
 function duplicateKey(error) {
   const descriptor =
-    error && typeof error === "object"
-      ? Object.getOwnPropertyDescriptor(error, "code")
-      : undefined;
+    error && typeof error === "object" ? Object.getOwnPropertyDescriptor(error, "code") : undefined;
   return Boolean(descriptor && Object.hasOwn(descriptor, "value") && descriptor.value === 11000);
 }
 
@@ -94,10 +92,7 @@ export function createMongoDeveloperQuotaStore({ collection } = {}) {
                   $or: [
                     { $eq: [{ $type: "$windowStartMs" }, "missing"] },
                     {
-                      $lte: [
-                        { $add: ["$windowStartMs", windowDurationMs] },
-                        nowMs,
-                      ],
+                      $lte: [{ $add: ["$windowStartMs", windowDurationMs] }, nowMs],
                     },
                   ],
                 },
@@ -147,9 +142,7 @@ export function createMongoDeveloperQuotaStore({ collection } = {}) {
       }
 
       const document =
-        updated && typeof updated === "object" && Object.hasOwn(updated, "value")
-          ? updated.value
-          : updated;
+        updated && typeof updated === "object" && Object.hasOwn(updated, "value") ? updated.value : updated;
       if (
         !document ||
         typeof document !== "object" ||
