@@ -1,3 +1,22 @@
+# Current-main audit checkpoint — 1 January 2027, after PR #826
+
+PR #826 is merged as `8db30e63c3d105f41a922af053e22e9a2a9f3402`. The README's MAD baseline now agrees with the current evidence register: 24 In Progress, 0 Not started, 0 Verified Built. This is a work-status classification, not operational acceptance.
+
+- **Documentation inventory:** `docs/library-manifest.json` contains 89 canonical Markdown/YAML entries. The generated HTML library and index are present. Structural/status-marker reconciliation is recorded; this is not a legal review, penetration test, or validation of every external research citation.
+- **Frontend responsiveness:** the existing Chromium suite covers all 24 OQ module routes at 12 viewport widths (320–1920 CSS px), public-homepage overflow at 10 widths (320–1440 px), and mobile keyboard/sidebar focus behavior. Firefox/WebKit, real-device, screen-reader, axe/WCAG, touch-target and full authenticated production workflows remain unverified.
+- **Backend responsiveness:** PR #823's bounded GET-only harness is on main at `6d007437869d3074676b5075caa588e5b1310e6d`; Vite CI, Browser E2E and CodeQL passed on that exact commit. It includes health/readiness/module-report coverage and explicitly allowlisted OQ module report routes. No controlled production load test or SLO baseline is claimed.
+- **Production deployment:** Vercel has started production deployment `dpl_8nk4z7JWVtz9XxLNzo6H4oFt9FkT` for this merge commit; last observed state was **INITIALIZING**. Do not claim the merge is live until deployment is READY and the canonical alias is verified on that deployment.
+- **MongoDB:** remains the native datastore direction. Production connection configuration, dedicated least-privilege application credentials, database provisioning and platform-wide migration are not complete.
+- **MAC:** MongoDB persistence foundations exist, but approved-request/approval storage, secret resolution, production Vercel worker cutover, retries/compensation and end-to-end reconciliation remain outstanding.
+- **Notice Board:** MongoDB persistence adapters exist; HTTP routes and lifecycle worker cutover, inbox/read-receipt parity and notification fan-out remain outstanding.
+- **Identity:** MongoDB OIDC/invitation code and Workspace Members UI exist; production IdP registration, MFA, trusted origins, client-secret/KMS configuration, delivery and authenticated production acceptance remain unverified.
+- **Trading:** buy-side reservation foundations and signed paper qualification verifier exist. Authoritative instrument inventory, atomic sell/close/reduce reservations, durable order/fill/portfolio/ledger recovery, production broker integration and independent forward-performance evidence remain outstanding. No profitability or live-money readiness is claimed.
+- **Module acceptance:** 24 In Progress / 0 Not started / 0 Verified Built. A registry status, passing CI or READY deployment does not satisfy module-level acceptance.
+
+The 17 open engineering issue lanes remain the source of outstanding implementation work. This checkpoint supersedes earlier current-main statements where they conflict; historical dated records below are retained for audit traceability.
+
+---
+
 # Current-main audit checkpoint — 1 January 2027, commit 79bdbad3
 
 PR #823 (backend responsiveness route coverage) and PR #824 (holistic documentation/status reconciliation) are now merged. This snapshot supersedes the earlier 0531d1a5 checkpoint below.
