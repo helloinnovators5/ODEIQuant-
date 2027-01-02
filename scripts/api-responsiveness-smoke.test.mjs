@@ -226,7 +226,7 @@ describe("API responsiveness smoke harness", () => {
         const readiness = permissiveReport.results.find((entry) => entry.route === "/v1/ready");
         expect(readiness.warmupFailures).toBe(0);
         expect(readiness.warmupStatusCounts[503]).toBe(2);
-        expect(readiness.failedRequests).toBe(3);
+        expect(readiness.failedRequests).toBe(0);
         const strict = await executeSmoke(url, {
           API_RESPONSIVENESS_REQUIRE_READY: "1",
           API_RESPONSIVENESS_WARMUP_REQUESTS: "2",
