@@ -44,6 +44,7 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
   }
 
   let client;
+  let initializationStage = "client-connect";
   try {
     client = new MongoClientClass(uri, {
       connectTimeoutMS: 5_000,
@@ -52,12 +53,15 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
       retryWrites: true,
     });
     await client.connect();
+    initializationStage = "database-handle";
     const database = client.db(databaseName);
     if (!database || typeof database.collection !== "function" || typeof database.command !== "function") {
       throw new Error("MongoDB database handle is invalid.");
     }
 
+    initializationStage = "ping";
     await database.command({ ping: 1 });
+    initializationStage = "topology-check";
     const topology = await database.command({ hello: 1 });
     const transactionCapableTopology =
       (typeof topology?.setName === "string" && topology.setName.length > 0) || topology?.msg === "isdbgrid";
@@ -68,6 +72,7 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
     ) {
       throw new Error("MongoDB must be a replica set or sharded cluster with logical sessions enabled.");
     }
+    initializationStage = "adapter-construction";
     const audit = createMongoAuditWriter({
       collection: database.collection("audit_events"),
     });
@@ -309,6 +314,7 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
       deployments: database.collection("mac_deployment_history"),
       auditWriter: audit,
     });
+    initializationStage = "index-preparation";
     await Promise.all([
       audit.ensureIndexes(),
       authorizer.ensureIndexes(),
@@ -373,7 +379,25 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
         await client.close();
       },
     });
-  } catch {
+  } catch (error) {
+    const diagnostic = {
+      event: "mongodb_runtime_initialization_failed",
+      stage: initializationStage,
+      errorName:
+        typeof error?.name === "string" && /^[A-Za-z][A-Za-z0-9]{0,63}$/.test(error.name)
+          ? error.name
+          : "Error",
+      errorCode:
+        (typeof error?.code === "string" && /^[A-Z0-9_]{1,64}$/.test(error.code)) ||
+        (Number.isSafeInteger(error?.code) && error.code >= 0)
+          ? error.code
+          : undefined,
+      errorCodeName:
+        typeof error?.codeName === "string" && /^[A-Za-z][A-Za-z0-9]{0,63}$/.test(error.codeName)
+          ? error.codeName
+          : undefined,
+    };
+    process.stderr.write(`[mongodb-runtime] ${JSON.stringify(diagnostic)}\n`);
     if (client && typeof client.close === "function") {
       try {
         await client.close();
