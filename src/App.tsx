@@ -2066,7 +2066,7 @@ function ModuleTable({
         </tbody>
       </table>
       {rows.length === 0 && <div className="empty-state compact">No modules match the current filters.</div>}
-    </div>
+    </section>
   );
 }
 
