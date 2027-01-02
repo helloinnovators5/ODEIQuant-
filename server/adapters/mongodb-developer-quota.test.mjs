@@ -3,7 +3,7 @@ import { createMongoDeveloperQuotaStore } from "./mongodb-developer-quota.mjs";
 
 function quotaDocument({ used = 1, windowStartMs = 1_000 } = {}) {
   return {
-    _id: JSON.stringify(["tenant-a", "key-a", 3, 10_000]),
+    _id: JSON.stringify(["tenant-a", "key-a", 10_000]),
     tenantId: "tenant-a",
     keyId: "key-a",
     limit: 3,
@@ -42,7 +42,7 @@ describe("MongoDB developer quota store", () => {
     });
     expect(findOneAndUpdate).toHaveBeenCalledTimes(1);
     const [filter, pipeline, options] = findOneAndUpdate.mock.calls[0];
-    expect(filter._id).toBe(JSON.stringify(["tenant-a", "key-a", 3, 10_000]));
+    expect(filter._id).toBe(JSON.stringify(["tenant-a", "key-a", 10_000]));
     expect(pipeline).toHaveLength(1);
     expect(pipeline[0].$set.used.$cond[2].$cond[0].$lt).toEqual(["$used", 3]);
     expect(options).toEqual({ upsert: true, returnDocument: "after" });
@@ -66,6 +66,27 @@ describe("MongoDB developer quota store", () => {
         nowMs: 1_000,
       }),
     ).resolves.toMatchObject({ allowed: false, used: 3, remaining: 0 });
+  });
+
+
+  it("preserves usage when an entitlement changes the limit within the same window", async () => {
+    const findOneAndUpdate = vi.fn(async () => quotaDocument({ used: 2 }));
+    const store = createMongoDeveloperQuotaStore({
+      collection: { findOneAndUpdate },
+    });
+
+    const result = await store.consume({
+      tenantId: "tenant-a",
+      keyId: "key-a",
+      limit: 5,
+      windowDurationMs: 10_000,
+      nowMs: 1_000,
+    });
+
+    expect(result).toMatchObject({ allowed: true, used: 2, limit: 5, remaining: 3 });
+    expect(findOneAndUpdate.mock.calls[0][0]._id).toBe(
+      JSON.stringify(["tenant-a", "key-a", 10_000]),
+    );
   });
 
   it("retries a concurrent first-write duplicate-key race without another upsert", async () => {
