@@ -113,7 +113,7 @@ function validResponseContract(path, payload) {
       Array.isArray(payload.modules)
     );
   }
-  const moduleRoute = /^\\/v1\\/module-reports\\/(OQ-(?:0[1-9]|1[0-9]|2[0-4]))$/.exec(path);
+  const moduleRoute = /^\/v1\/module-reports\/(OQ-(?:0[1-9]|1[0-9]|2[0-4]))$/.exec(path);
   if (moduleRoute) {
     const implementation = payload.implementation;
     const integration = payload.integration;
