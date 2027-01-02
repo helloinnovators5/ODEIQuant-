@@ -1,3 +1,14 @@
+# Current Notice Board acceptance checkpoint — 2 January 2027
+
+- The MongoDB Notice Board store exists, but it is not yet the active HTTP or worker authority; runtime/API and lifecycle worker remain on the transitional PostgreSQL path.
+- Outstanding scope includes MongoDB notification fan-out/inbox/read receipts, due lifecycle processing, interface parity, replica-set concurrency/replay/audit tests and single-writer cutover.
+- Production authenticated API/UI, scheduled lifecycle worker and notification delivery are not accepted. The Notice Board remains partially operational, not fully operational.
+- MongoDB is the native datastore direction. Do not enable dual-write or silent PostgreSQL fallback during cutover.
+
+This checkpoint supersedes older current-main statements below where they conflict; historical implementation notes remain.
+
+---
+
 # Current-main Notice Board status — 1 January 2027, main 0531d1a5
 
 - The MongoDB Notice Board store is constructed by MongoDB runtime, but current authenticated HTTP routes and the scheduled lifecycle worker still use the PostgreSQL Notice Board adapter.
