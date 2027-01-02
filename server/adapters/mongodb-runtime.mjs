@@ -129,7 +129,8 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
     const noticeBoard = createMongoNoticeBoardStore({
       client,
       notices: database.collection("notices"),
-      acknowledgements: database.collection("notice_acknowledgements"),\n      notifications: database.collection("notice_user_notifications"),
+      acknowledgements: database.collection("notice_acknowledgements"),
+      notifications: database.collection("notice_user_notifications"),
       auditWriter: audit,
       authorizeAdmin: async ({ actorId, tenantId, workspaceId, session }) => {
         const admin = await adminUsers.findOne(
