@@ -130,6 +130,7 @@ describe("API responsiveness smoke harness", () => {
         expect(seen.has("/v1/module-reports/OQ-24")).toBe(true);
         expect(report.results.every((entry) => entry.warmupRequests === 2)).toBe(true);
         expect(report.results.every((entry) => entry.warmupFailures === 0)).toBe(true);
+        expect(report.results.every((entry) => entry.warmupStatusCounts[200] === 2)).toBe(true);
         expect(report.results.every((entry) => entry.failureRatePercent === 0)).toBe(true);
       },
     );
