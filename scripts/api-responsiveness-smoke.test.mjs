@@ -22,6 +22,13 @@ async function withServer(handler, run) {
   }
 }
 
+function responseFor(path) {
+  if (path === "/v1/health") return { status: "ok" };
+  if (path === "/v1/ready") return { status: "not_ready" };
+  if (path === "/v1/module-reports") return { summary: {}, modules: [] };
+  return { route: path };
+}
+
 function executeSmoke(url, overrides = {}) {
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [scriptPath], {
@@ -59,7 +66,7 @@ describe("API responsiveness smoke harness", () => {
     await withServer(
       (request, response) => {
         response.writeHead(200, { "content-type": "application/json" });
-        response.end(JSON.stringify({ route: request.url }));
+        response.end(JSON.stringify(responseFor(request.url)));
       },
       async (url) => {
         const result = await executeSmoke(url);
@@ -217,7 +224,7 @@ describe("API responsiveness smoke harness", () => {
         response.writeHead(request.url === "/v1/ready" ? 503 : 200, {
           "content-type": "application/json",
         });
-        response.end(JSON.stringify({ status: request.url === "/v1/ready" ? "not_ready" : "ok" }));
+        response.end(JSON.stringify(responseFor(request.url)));
       },
       async (url) => {
         const permissive = await executeSmoke(url, { API_RESPONSIVENESS_WARMUP_REQUESTS: "2" });
