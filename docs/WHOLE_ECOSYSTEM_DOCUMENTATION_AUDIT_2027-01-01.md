@@ -1,3 +1,22 @@
+# Current-main engineering checkpoint — 2 January 2027
+
+This checkpoint supersedes earlier current-main and production observations below where they conflict. Historical dated records remain for traceability.
+
+- **Main:** `2b2970237e8ff5318b084e83ab597beb19375686`.
+- **Production deployment:** Vercel reports deployment `dpl_9U77K453cPdRzKPGHgekLHTREoWi` as READY, built from this exact main commit. Its deployment aliases include the canonical `https://odeiquant.vercel.app`. This proves deployment/alias assignment, not authenticated production readiness.
+- **Production configuration:** a read-only Vercel environment inventory returned zero project variables and zero hidden production variables. OIDC, MongoDB, trusted-origin/session and other required runtime configuration therefore remain unavailable/unverified. No values were decrypted or changed.
+- **PR #828 merged:** MongoDB MAC provider binding now validates bounded dense own-data capability arrays and rejects accessors, sparse arrays, invalid identifiers and duplicates. Exact-head Vite CI, Browser E2E, MongoDB replica-set, PostgreSQL migration and CodeQL all passed.
+- **PR #829 open:** bounded read-only backend responsiveness profile adds warmup, optional OQ-01–OQ-24 report-route sweep, and per-route HTTP/network/timeout metrics. Exact-head checks are pending; no controlled production benchmark or SLO is claimed.
+- **PR #830 open:** responsive browser suite is configured for Chromium, Firefox and WebKit. Exact-head cross-browser checks are pending; do not describe the three-engine suite as passing until the workflow completes.
+- **Documentation library:** the canonical manifest contains 89 Markdown/YAML source entries; the existing audit records a structural/status-marker scan of all 89 and one generated standalone HTML page per manifest entry. Historical dated snapshots remain intentionally preserved. This is not a legal review, penetration test or external-citation verification.
+- **Frontend responsiveness:** Chromium coverage includes all 24 OQ module routes at 12 viewport widths (320–1920 CSS px), public homepage overflow/navigation at 10 widths, keyboard navigation and sidebar focus handling. Cross-browser expansion is pending PR #830. WCAG/axe, screen-reader, touch-target and real-device acceptance remain outstanding.
+- **Backend responsiveness:** the GET-only smoke harness is available; PR #829 extends it to all module-report routes and warmup/failure reporting. No controlled workload result, agreed SLO, database-pool saturation test, worker-lag benchmark or streaming benchmark is yet attached.
+- **MongoDB:** native datastore decision remains binding. Selected MongoDB adapters and replica-set CI exist; production application DB/least-privilege configuration, backup/restore/failover acceptance and full control-plane cutover remain incomplete.
+- **MAC / Notice Board:** MAC provider metadata/job persistence exists, but approved change-request/approval/sync state and Vercel worker still use transitional PostgreSQL. Notice Board HTTP routes/lifecycle worker remain PostgreSQL-backed despite MongoDB persistence adapters.
+- **Trading / finance:** buy-side reservations exist; authoritative position inventory and atomic sell/close/reduce remain blocked. Settlement-to-ledger and portfolio projection recovery are incomplete. No profitable autonomous forward performance or live-money readiness is established.
+- **Module acceptance:** 24 In Progress / 0 Verified Built. Registry status, CI success or a READY deployment is not module acceptance.
+- **Open work:** 17 repository issue lanes remain open across whole-ecosystem audit, market data/AI ingestion, authenticated production lifecycle, Notice Board, MongoDB operations, ledger/settlement, account-wide risk reservations, MAC/Vercel sync, workspace onboarding, repository governance, broker execution, frontend/backend integration, Developer Platform, WooCommerce, Telegram, PQC/Solana and WordPress.
+
 # Current-main holistic documentation audit — 1 January 2027, commit 79bdbad3
 
 PR #823 (backend responsiveness route coverage) and PR #824 (documentation reconciliation) are merged. This snapshot supersedes the earlier 0531d1a5 checkpoint below.
