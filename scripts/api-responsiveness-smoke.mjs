@@ -104,10 +104,35 @@ async function requestOnce(path) {
       signal: AbortSignal.timeout(timeoutMs),
       redirect: "error",
     });
-    await response.body?.cancel();
-    return { latencyMs: performance.now() - started, status: response.status, ok: response.ok };
+    const contentType = response.headers.get("content-type") ?? "";
+    const isJson = /^application\/(?:[a-z0-9.+-]*\+)?json(?:\s*;|$)/i.test(contentType);
+    let validJson = false;
+    if (isJson) {
+      const body = await response.text();
+      if (new TextEncoder().encode(body).byteLength <= 1_048_576) {
+        try {
+          const parsed = JSON.parse(body);
+          validJson = parsed !== null && typeof parsed === "object" && !Array.isArray(parsed);
+        } catch {
+          validJson = false;
+        }
+      }
+    } else {
+      await response.body?.cancel();
+    }
+    const optionalNotReady =
+      path === "/v1/ready" && !requireReady && response.status === 503 && validJson;
+    return {
+      latencyMs: performance.now() - started,
+      status: response.status,
+      ok: (response.ok || optionalNotReady) && validJson,
+      invalidResponse: !validJson,
+    };
   } catch (error) {
-    return { error: error?.name === "TimeoutError" ? "timeout" : "network_error" };
+    return {
+      error: error?.name === "TimeoutError" ? "timeout" : "network_error",
+      invalidResponse: false,
+    };
   }
 }
 
@@ -127,6 +152,7 @@ async function measureRoute(path) {
   let httpFailures = 0;
   let networkFailures = 0;
   let timeoutFailures = 0;
+  let invalidResponseFailures = 0;
   let next = 0;
   const startedAt = performance.now();
 
@@ -139,6 +165,7 @@ async function measureRoute(path) {
         latencies.push(result.latencyMs);
         statusCounts[result.status] = (statusCounts[result.status] ?? 0) + 1;
         if (!result.ok) httpFailures += 1;
+        if (result.invalidResponse) invalidResponseFailures += 1;
       } else {
         networkFailures += 1;
         if (result.error === "timeout") timeoutFailures += 1;
@@ -164,6 +191,7 @@ async function measureRoute(path) {
     httpFailures,
     networkFailures,
     timeoutFailures,
+    invalidResponseFailures,
     failureRatePercent: Number(((failedRequests / requestCount) * 100).toFixed(2)),
     statusCounts,
     latencyMs: {
