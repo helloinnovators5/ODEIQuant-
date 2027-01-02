@@ -1,3 +1,19 @@
+# Current requirements status addendum — 2 January 2027
+
+The master requirements baseline remains the authoritative product-scope source. The current delivery snapshot is maintained in `docs/IMPLEMENTATION_STATUS.md` and supersedes the historical 21 December baseline stated below.
+
+- Current main: `56bdb1bd26bfc676d33ce0732e99ac18c2385b2e`.
+- Current OQ catalog: 24 active workstreams; 24 In Progress; 0 Not Started; 0 Verified Built.
+- Current documentation library: 94 Markdown/YAML sources, with 94 manifest entries and unique HTML destinations.
+- Current exact-main Vite CI, Browser E2E and CodeQL checks passed.
+- Production readiness remains closed: live `/v1/ready` returned HTTP 503 with MongoDB true and authentication, PostgreSQL and application false.
+- MongoDB is the native datastore direction. PostgreSQL-backed transitional paths remain and require controlled migration, reconciliation and single-writer cutover.
+- A UI, route, engine self-check, contract, merged PR or documentation page is not proof of full module acceptance.
+
+Historical requirement descriptions and earlier checkpoint values below are retained for traceability, not as current delivery status.
+
+---
+
 # ODEI Quant — master requirements and acceptance traceability
 
 **Authority:** [Complete blueprint searchable text edition](BLUEPRINT_SOURCE_TEXT.md), extracted from the 39-page Version 1.0 + mandatory Version 2.0 supplement.  
