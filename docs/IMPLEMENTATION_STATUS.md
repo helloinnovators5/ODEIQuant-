@@ -2563,3 +2563,11 @@ Do not conflate CI success, deployment readiness, application readiness, authent
 - **Parallel lanes remain open:** MongoDB API-key repository and service wiring; OQ-15/OQ-18 authoritative inventory and atomic exit reservations (sell/close/reduce remains blocked); Notice Board MongoDB runtime cutover; MAC worker/secret-provider/Vercel reconciliation; OQ-19/OQ-20 settlement reconciliation; production identity; market-data/provider provenance; responsive and backend performance acceptance; Telegram, WooCommerce, WordPress and PQC.
 - **Responsiveness boundary:** automated responsive route coverage and bounded read-only API smoke tooling exist. Manual device/screen-reader/zoom and full authenticated workflow acceptance, representative load/soak/concurrency testing, route-class SLOs, database/worker latency and production performance evidence remain outstanding.
 - **Trading:** no live-money readiness or profitable autonomous forward performance is established. Live orders remain gated.
+
+
+## Backend responsiveness smoke contract fix — 2 January 2027
+
+- A follow-up audit found that the bounded API responsiveness smoke harness treated HTTP 200 SPA/HTML fallback responses as successful API responses because it checked status only and cancelled the response body. It also counted an expected JSON HTTP 503 readiness response as a failed warm-up even when readiness was explicitly optional.
+- The harness now requires an `application/json` or `application/*+json` response containing a JSON object for every allowlisted API route. A 200 HTML fallback, malformed JSON, non-JSON content type or oversized (over 1 MiB) JSON body is recorded as an invalid response and fails that route's request.
+- A valid JSON `/v1/ready` HTTP 503 is accepted as an optional readiness result only when `API_RESPONSIVENESS_REQUIRE_READY` is not enabled. The strict readiness flag still fails on 503. Health and module-report endpoints still require successful JSON responses.
+- Regression tests cover the HTML-fallback false positive and optional readiness 503 during warm-up as well as strict readiness behavior. This improves contract detection in the harness; it is not itself a new production latency/load measurement.
