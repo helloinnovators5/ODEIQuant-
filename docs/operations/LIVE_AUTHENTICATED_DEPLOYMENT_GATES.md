@@ -1,3 +1,17 @@
+# Current production/authentication gate checkpoint — 2 January 2027, after PR #847
+
+This is the newest operational snapshot in this document. It supersedes earlier main/deployment/readiness observations below where they conflict; older checkpoints remain historical.
+
+- **Main:** PR #846 merged as `3d4142b8799f5395f5d1daaa11b289a33346b9e2`; PR #847 merged as `5db9418a3c975151c0edd7745cf9743298b48985`.
+- **Production:** Vercel READY deployment `dpl_7ksaYXU1LBbHDQvJdd4u7gHj4eXQ`, built from exact main SHA `5db9418a3c975151c0edd7745cf9743298b48985`, alias `https://odeiquant.vercel.app`.
+- **Live probes:** `/v1/health` HTTP 200; `/v1/module-reports` HTTP 200; `/v1/ready` HTTP 503 with `authentication=false`, `postgres=false`, `mongodb=true`, `application=false`.
+- **MongoDB:** PR #847 fixed the tenant membership index-name conflict; production readiness now confirms MongoDB initialization. This is not full replica-set, failover, backup/restore or domain acceptance.
+- **Authentication:** the production environment inventory has no `DATABASE_URL` or OIDC provider configuration. Secret values were not decrypted. A real authenticated production browser lifecycle remains unverified.
+- **Module acceptance:** 24 OQ modules remain In Progress / 0 Verified Built. Live trading and profitability are not established.
+- **Safety:** keep readiness fail-closed and live trading disabled until all real identity, data, provider, risk and operational gates pass.
+
+---
+
 # Current repository and production checkpoint — 2 January 2027, after PR #843
 
 This is the newest operational snapshot in this document. It supersedes every older deployment, main-SHA, manifest-count, readiness and workflow statement below where they conflict. Older observations are retained as historical evidence only.
@@ -97,7 +111,7 @@ The Vercel project is still not linked because the GitHub Login Connection is ab
 - Current main was re-inspected against the repository at this commit. The Vite CI, PostgreSQL control-plane migration tests, and CodeQL workflows for this exact push commit all completed successfully.
 - The connected Vercel team `helloinnovators5-9220` still reports zero Git origin connections and zero linked projects. A fresh project search returned zero ODEI projects, and the deployment list returned zero deployment records. This is an account/deployment blocker, not a CI failure.
 - The Vercel function entrypoint `api/[...path].mjs` still composes `createServerRuntime()` without injecting `createAdminOidcRuntimeLogin`. The OIDC factory requires approved server-side KMS encrypt/decrypt and confidential-client secret-provider capabilities, plus exact issuer/client/endpoint/origin/MFA configuration. These must not be guessed or moved into public Vite variables. Readiness must remain fail-closed until the trusted composition is configured.
-- The last authoritative module acceptance register remains **24 total; 12 In Progress; 12 Not Started; 0 Verified built**. No module status is promoted by this checkpoint. Deterministic calculations, UI coverage and CI success are not substitutes for provider-backed and deployed acceptance evidence.
+- Historical module snapshot (superseded by the current checkpoint above): the register then reported **24 total; 12 In Progress; 12 Not Started; 0 Verified built**. The current production module-report API now reports all 24 delivery statuses as In progress; none is Verified built. Deterministic calculations, UI coverage and CI success are not substitutes for provider-backed and deployed acceptance evidence.
 - MAC Vercel sync execution/secret resolver, synthetic demo fixture seed/reset, real OIDC/browser and tenant-isolation acceptance, provider-backed acceptance for each applicable module, and deployment smoke/security/accessibility/performance/rollback evidence remain open. Live trading remains disabled pending its separate qualification and authorization gates.
 - No open pull requests were returned by the repository's current open-PR search at this checkpoint.
 
