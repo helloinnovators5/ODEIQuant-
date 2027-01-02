@@ -170,7 +170,6 @@ export function createMongoDeveloperQuotaStore({ collection } = {}) {
         !Object.hasOwn(usedDescriptor, "value") ||
         !Number.isSafeInteger(used) ||
         used < 0 ||
-        used > limit ||
         !windowDescriptor ||
         !Object.hasOwn(windowDescriptor, "value") ||
         !Number.isSafeInteger(windowStartMs) ||
