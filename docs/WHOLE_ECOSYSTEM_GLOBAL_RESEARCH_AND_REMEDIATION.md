@@ -1,3 +1,17 @@
+# Current whole-ecosystem engineering checkpoint — 2 January 2027, after PR #847
+
+This is the newest cross-ecosystem evidence snapshot and supersedes older main/deployment/readiness observations below where they conflict.
+
+- PR #846 merged API responsiveness warm-up validation fix; PR #847 merged the MongoDB tenant-membership index-name correction.
+- Production is READY on Vercel deployment `dpl_7ksaYXU1LBbHDQvJdd4u7gHj4eXQ`, exact main SHA `5db9418a3c975151c0edd7745cf9743298b48985`, alias `https://odeiquant.vercel.app`.
+- Live probes: health 200; module reports 200; readiness 503 with MongoDB true and authentication/PostgreSQL/application false.
+- The 89-source documentation manifest is structurally complete: 89 existing source paths, 89 unique manifest entries, 89 unique HTML destinations; no missing or duplicate source/output paths. All 89 Markdown/YAML sources were retrieved for the current audit. This is source retrieval and consistency review, not legal or paragraph-by-paragraph semantic certification.
+- All 24 OQ module delivery statuses remain In Progress / 0 Verified Built. 24 engines and 24 deterministic self-checks are present, but adapter interfaces without provider credentials/network access are not end-to-end integrations.
+- MAC approved-change requests/approvals and Vercel sync, plus Notice Board API/lifecycle, still use transitional PostgreSQL-backed paths. MongoDB-native cutover remains incomplete.
+- Authentication and overall application readiness remain unaccepted. Profitable autonomous trading, broker certification and live-money readiness are not established. Keep live execution disabled.
+
+---
+
 # Current repository and production checkpoint — 2 January 2027, after PR #843
 
 This is the newest operational snapshot in this document. It supersedes every older deployment, main-SHA, manifest-count, readiness and workflow statement below where they conflict. Older observations are retained as historical evidence only.
