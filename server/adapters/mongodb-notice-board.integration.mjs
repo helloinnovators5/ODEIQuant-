@@ -303,4 +303,66 @@ test("replica-set Notice Board feed enforces tenant, workspace, audience, lifecy
     limit: 2,
   });
   assert.equal(bounded.length, 2);
+
+  const scheduledNoticeId = randomUUID();
+  const expiredNoticeId = randomUUID();
+  await notices.insertMany([
+    {
+      ...base,
+      noticeId: scheduledNoticeId,
+      title: "Scheduled lifecycle notice",
+      status: "scheduled",
+      publishAt: new Date("2026-12-29T11:00:00.000Z"),
+      expiresAt: new Date("2026-12-29T13:00:00.000Z"),
+      audience: { type: "all", ids: [] },
+    },
+    {
+      ...base,
+      noticeId: expiredNoticeId,
+      title: "Expired lifecycle notice",
+      status: "published",
+      expiresAt: new Date("2026-12-29T11:30:00.000Z"),
+      audience: { type: "all", ids: [] },
+    },
+  ]);
+  const lifecycle = await store.processLifecycleBatch({ now, limit: 10 });
+  assert.equal(lifecycle.publishedCount, 1);
+  assert.equal(lifecycle.expiredCount, 2);
+  assert.equal(lifecycle.processedCount, 3);
+  assert.equal((await notices.findOne({ noticeId: scheduledNoticeId })).status, "published");
+  assert.equal((await notices.findOne({ noticeId: expiredNoticeId })).status, "expired");
+  assert.equal(
+    await notifications.countDocuments({ noticeId: scheduledNoticeId, tenantId, workspaceId }),
+    2,
+  );
+  const inbox = await store.getNotificationInbox({ tenantId, workspaceId, userId: viewerId });
+  const scheduledInboxItem = inbox.find((item) => item.noticeId === scheduledNoticeId);
+  assert.ok(scheduledInboxItem);
+  assert.equal(scheduledInboxItem.readAt, null);
+  const readResult = await store.markNotificationRead({
+    notificationId: scheduledInboxItem.id,
+    tenantId,
+    workspaceId,
+    userId: viewerId,
+    now,
+  });
+  assert.deepEqual(readResult, {
+    markedRead: true,
+    notificationId: scheduledInboxItem.id,
+    readAt: now.toISOString(),
+  });
+  const replayedRead = await store.markNotificationRead({
+    notificationId: scheduledInboxItem.id,
+    tenantId,
+    workspaceId,
+    userId: viewerId,
+    now: new Date(now.getTime() + 60_000),
+  });
+  assert.equal(replayedRead.readAt, now.toISOString());
+  const replayedLifecycle = await store.processLifecycleBatch({ now, limit: 10 });
+  assert.equal(replayedLifecycle.processedCount, 0);
+  assert.equal(
+    await notifications.countDocuments({ noticeId: scheduledNoticeId, tenantId, workspaceId }),
+    2,
+  );
 });
