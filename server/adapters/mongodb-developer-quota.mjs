@@ -116,6 +116,20 @@ export function createMongoDeveloperQuotaStore({ collection } = {}) {
                 },
               ],
             },
+            lastRequestAllowed: {
+              $cond: [
+                {
+                  $or: [
+                    { $eq: [{ $type: "$windowStartMs" }, "missing"] },
+                    {
+                      $lte: [{ $add: ["$windowStartMs", windowDurationMs] }, nowMs],
+                    },
+                  ],
+                },
+                true,
+                { $lt: ["$used", limit] },
+              ],
+            },
             updatedAtMs: nowMs,
           },
         },
@@ -147,8 +161,10 @@ export function createMongoDeveloperQuotaStore({ collection } = {}) {
       const descriptors = Object.getOwnPropertyDescriptors(document);
       const usedDescriptor = descriptors.used;
       const windowDescriptor = descriptors.windowStartMs;
+      const allowedDescriptor = descriptors.lastRequestAllowed;
       const used = usedDescriptor?.value;
       const windowStartMs = windowDescriptor?.value;
+      const allowed = allowedDescriptor?.value;
       if (
         !usedDescriptor ||
         !Object.hasOwn(usedDescriptor, "value") ||
@@ -158,19 +174,23 @@ export function createMongoDeveloperQuotaStore({ collection } = {}) {
         !windowDescriptor ||
         !Object.hasOwn(windowDescriptor, "value") ||
         !Number.isSafeInteger(windowStartMs) ||
-        windowStartMs < 0
+        windowStartMs < 0 ||
+        !allowedDescriptor ||
+        !Object.hasOwn(allowedDescriptor, "value") ||
+        typeof allowed !== "boolean"
       ) {
         throw new Error("MongoDB returned an invalid quota counter.");
       }
-      return Object.freeze(
-        evaluateApiQuota({
+      return Object.freeze({
+        ...evaluateApiQuota({
           used,
           limit,
           windowStartMs,
           windowDurationMs,
           nowMs,
         }),
-      );
+        allowed,
+      });
     },
   });
 }
