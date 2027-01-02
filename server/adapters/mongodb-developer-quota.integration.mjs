@@ -75,5 +75,4 @@ test("replica-set developer quotas enforce shared limits across concurrent reque
   });
   assert.equal(isolated.used, 1);
   assert.equal(isolated.allowed, true);
-  },
-);
+});
