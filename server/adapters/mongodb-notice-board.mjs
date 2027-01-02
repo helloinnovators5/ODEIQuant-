@@ -513,7 +513,6 @@ export function createMongoNoticeBoardStore({
       });
     },
 
-
     async processLifecycleBatch({ now = new Date(), limit = 100 } = {}) {
       const instant = date(now, "now");
       if (!Number.isSafeInteger(limit) || limit < 1 || limit > 500) {
