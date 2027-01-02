@@ -99,7 +99,7 @@ describe("API responsiveness smoke harness", () => {
         response.writeHead(200, {
           "content-type": "application/json",
         });
-        response.end(JSON.stringify({ route: request.url }));
+        response.end(JSON.stringify(responseFor(request.url)));
       },
       async (url) => {
         const result = await executeSmoke(url, {
@@ -120,7 +120,7 @@ describe("API responsiveness smoke harness", () => {
       (request, response) => {
         seen.add(request.url);
         response.writeHead(200, { "content-type": "application/json" });
-        response.end(JSON.stringify({ route: request.url }));
+        response.end(JSON.stringify(responseFor(request.url)));
       },
       async (url) => {
         const result = await executeSmoke(url, {
@@ -260,7 +260,7 @@ describe("API responsiveness smoke harness", () => {
       },
     );
   });
-})
+
   it("rejects successful JSON with an invalid health response contract", async () => {
     await withServer(
       (request, response) => {
