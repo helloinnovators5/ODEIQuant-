@@ -1,3 +1,17 @@
+# Whole-ecosystem documentation audit — current-main checkpoint, 2 January 2027
+
+## Evidence update after PR #839
+
+- PR #839 merged as `e4c0b296d0d1ba18291e86098c494d69c76f7236`. Its exact-head Vite CI, Browser E2E and CodeQL checks passed.
+- The documentation manifest inventory previously recorded 89 source documents and 89 generated HTML routes. The generated HTML pages are produced by the docs build/rewrite system; they are not necessarily committed as 89 separate HTML files.
+- The latest reconciliation updated seven checkpoints: frontend/backend responsiveness acceptance, frontend completion register, MongoDB native control-plane migration, MongoDB production runtime, live authenticated deployment gates, whole-ecosystem global research/remediation and this audit.
+- This is a structural and stale-marker consistency audit, not a proof of paragraph-by-paragraph semantic correctness, external citation validity, legal review, penetration testing or production security acceptance. Continue checking cross-document status, route/module names, deployment SHAs, environment inventories and unsafe readiness/trading claims whenever implementation changes.
+- Frontend responsive browser coverage, automated accessibility checks and backend GET-only profiling are merged. Authenticated load testing, production SLOs, manual assistive-technology/device acceptance and production deployment verification remain outstanding.
+- MongoDB production connectivity and operational recovery remain unverified; PostgreSQL-backed MAC and Notice Board workflows remain transitional. Production readiness must stay fail-closed.
+- All 24 OQ modules remain In Progress / 0 Verified Built. Trading profitability, live-money readiness and broker certification are not established.
+
+---
+
 # Whole-ecosystem documentation scan checkpoint — 2 January 2027
 
 This scan supersedes prior scan-completeness and current-main statements below where they conflict. Earlier dated audits are preserved as historical evidence.
