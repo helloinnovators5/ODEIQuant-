@@ -1862,7 +1862,7 @@ function DashboardApp() {
           );
         })}
       </nav>
-    </div>
+    </section>
   );
 }
 
@@ -1941,7 +1941,8 @@ function HealthRow({
 }
 function DemoDatasetTable({ rows }: { rows: ReadonlyArray<DemoDataSnapshot["datasets"][number]> }) {
   return (
-    <div className="table-scroll" role="region" aria-label="Demo dataset table" tabIndex={0}>
+    {/* biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard users need to scroll this horizontally overflowing table region. */}
+    <section className="table-scroll" aria-label="Demo dataset table" tabIndex={0}>
       <table>
         <thead>
           <tr>
@@ -1964,7 +1965,7 @@ function DemoDatasetTable({ rows }: { rows: ReadonlyArray<DemoDataSnapshot["data
           ))}
         </tbody>
       </table>
-    </div>
+    </section>
   );
 }
 function ModuleTable({
@@ -1981,7 +1982,8 @@ function ModuleTable({
   onOpen?: (id: string) => void;
 }) {
   return (
-    <div className="table-scroll" role="region" aria-label="Module registry table" tabIndex={0}>
+    {/* biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard users need to scroll this horizontally overflowing table region. */}
+    <section className="table-scroll" aria-label="Module registry table" tabIndex={0}>
       <table>
         <thead>
           <tr>
