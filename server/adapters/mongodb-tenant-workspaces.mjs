@@ -72,7 +72,7 @@ export function createMongoTenantWorkspaceResolver({ adminUsers, memberships, te
       ),
       memberships.createIndex(
         { tenantId: 1, workspaceId: 1, state: 1 },
-        { name: "ix_membership_workspace_state" },
+        { name: "ix_workspace_members_state" },
       ),
       tenants.createIndex({ id: 1 }, { unique: true, name: "uq_tenant_id" }),
       workspaces.createIndex({ id: 1 }, { unique: true, name: "uq_workspace_id" }),

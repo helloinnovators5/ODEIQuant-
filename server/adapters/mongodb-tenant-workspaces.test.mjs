@@ -184,6 +184,10 @@ describe("MongoDB-native tenant/workspace resolver", () => {
     const h = harness();
     await h.resolver.ensureIndexes();
     expect(h.memberships.createIndex).toHaveBeenCalledTimes(2);
+    expect(h.memberships.createIndex).toHaveBeenCalledWith(
+      { tenantId: 1, workspaceId: 1, state: 1 },
+      { name: "ix_workspace_members_state" },
+    );
     expect(h.tenants.createIndex).toHaveBeenCalledOnce();
     expect(h.workspaces.createIndex).toHaveBeenCalledOnce();
   });
