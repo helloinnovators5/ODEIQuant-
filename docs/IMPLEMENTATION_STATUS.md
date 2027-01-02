@@ -1,3 +1,52 @@
+# Current-main parallel engineering checkpoint — 2 January 2027, after PR #866
+
+This checkpoint supersedes older main-branch, documentation-count and CI observations below wherever they conflict. Historical checkpoints remain preserved as dated evidence.
+
+## Source and CI identity
+
+- Current main: `56bdb1bd26bfc676d33ce0732e99ac18c2385b2e` (PR #866: include all repository-wide documentation in the HTML library).
+- Latest exact-main Vite CI run `53311954915`: passed.
+- Latest exact-main Browser E2E run `53311954938`: passed.
+- Latest exact-main CodeQL run `53311955051`: passed.
+- PR #859 merged as `9150c55b266f5ccd89693a1ec79eedc60966c481`: MongoDB durable fixed-window quota storage primitive and replica-set concurrency/reset/isolation tests.
+- PR #861 merged as `b245bfdc486d9746f869785b4dacd58967c0193a`: MongoDB-native Developer Platform API-key lifecycle repository and runtime preference, with replica-set integration coverage.
+- PR #864 merged as `ffa27194affd37bed91f4151c4752af680456fd8`: API responsiveness smoke checks now validate JSON API response contracts, not only HTTP status.
+- PR #866 merged as `56bdb1bd26bfc676d33ce0732e99ac18c2385b2e`: repository-wide documentation sources are included in the HTML library.
+
+## Documentation inventory
+
+- Current `docs/library-manifest.json`: **94** source documents.
+- Current recursive `docs/` tree: **94** Markdown/YAML sources.
+- Missing manifest paths: **0**; stale manifest paths: **0**; duplicate HTML destinations: **0**.
+- `docs/README.md` records 94 sources and the generated standalone HTML contract.
+- The latest production deployment still serves the prior 89-entry manifest; the 94-source repository version has not yet been deployed. Do not conflate source parity with production HTML rollout.
+
+## Current production evidence
+
+- Latest inspected production deployment: `dpl_2AhxL947cwKMmLJS5CTEDGN1M3uL`, state READY, source commit `b245bfdc486d9746f869785b4dacd58967c0193a`, alias `https://odeiquant.vercel.app`.
+- Production homepage and `/v1/health`: HTTP 200.
+- Production `/v1/module-reports`: HTTP 200; 24 engines, 24 passing deterministic self-checks, 16 adapter interfaces and 122 exports.
+- Production `/v1/ready`: HTTP 503 with `mongodb=true`, `authentication=false`, `postgres=false`, `application=false`. Keep production readiness closed.
+- The current main SHA is newer than the deployed production SHA. The latest source/HTML-library build is therefore not yet confirmed live.
+
+## Parallel implementation state
+
+- OQ-01–OQ-24: 24 active workstreams, 24 In Progress, 0 Not Started, 0 Verified Built. Engine self-checks do not satisfy module-level end-to-end acceptance.
+- Developer Platform: MongoDB quota store and MongoDB API-key lifecycle repository are merged. API-key persistence foundation is stronger, but complete route/middleware enforcement, entitlement and plan lifecycle, billing-grade metering, analytics, retention, portal, SDKs, OAuth/service accounts, webhook operations and production load acceptance remain incomplete.
+- Notice Board: MongoDB lifecycle, immutable audience snapshots, idempotent notifications and inbox/read-state primitives are merged. PostgreSQL remains the HTTP/worker authority; no production cutover is claimed.
+- Frontend: automated responsive checks cover all 24 OQ routes across 12 widths in Chromium, Firefox and WebKit; automated axe checks cover selected homepage/dashboard/knowledge-base/module states. Manual screen-reader and real-device sign-off, actual browser zoom, authenticated production journeys, visual regression and production browser acceptance remain outstanding.
+- Backend responsiveness: bounded API smoke checks validate JSON contracts. They are not authenticated load, concurrency, saturation, soak, failure-recovery or production SLO evidence.
+- MongoDB: production readiness currently reports MongoDB true, but application readiness is blocked by authentication and transitional PostgreSQL dependencies. Complete native-store migration, reconciliation and failover/backup/restore acceptance before removing transitional dependencies.
+- MAC/Vercel: worker foundations remain partial; verified production sync, complete project/secret-provider binding, supervised execution and drift/retry/reconciliation acceptance are outstanding.
+- Trading: buy-side reservation and simulation foundations do not establish full sell/close/reduce lifecycle, broker reconciliation, live trading or profitable autonomous performance.
+- Other active parallel lanes remain tracked by issues #760, #307–#314, #318, #327, #348–#350, #352, #115 and #163, alongside umbrella issue #329.
+
+## Safety and release boundary
+
+Do not deploy or promote an unverified build, change production secrets, weaken MongoDB network restrictions, enable live-money execution, or claim production readiness/profitability without the relevant independent evidence. Production deployment lag and the HTTP 503 readiness response remain explicit blockers.
+
+---
+
 ## Current-main parallel engineering checkpoint — 2 January 2027, PR #859
 
 - Current main base for this clean quota branch: `df4bafe53550a1bef03c7889e09b5cecb69f1ef0` (PR #856). The quota work is isolated in [PR #859](https://github.com/helloinnovators5/ODEIQuant-/pull/859), created from this current main SHA.
