@@ -34,6 +34,7 @@ function makeClient({
     ["workspaces", makeCollection()],
     ["notices", makeCollection()],
     ["notice_acknowledgements", makeCollection()],
+    ["notice_user_notifications", makeCollection()],
     ["execution_idempotency_v2", makeCollection()],
     ["research_experiments", makeCollection()],
     ["core_domain_events", makeCollection()],
@@ -124,6 +125,7 @@ describe("MongoDB runtime lifecycle", () => {
     expect(runtime.noticeBoard).toBeDefined();
     expect(fake.collections.get("notices").createIndex).toHaveBeenCalledTimes(3);
     expect(fake.collections.get("notice_acknowledgements").createIndex).toHaveBeenCalledTimes(3);
+    expect(fake.collections.get("notice_user_notifications").createIndex).toHaveBeenCalledTimes(2);
     expect(fake.collections.get("admin_users").createIndex).toHaveBeenCalledTimes(2);
     expect(fake.collections.get("tenant_workspace_memberships").createIndex).toHaveBeenCalledTimes(4);
     expect(fake.collections.get("execution_idempotency_v2").createIndex).toHaveBeenCalledOnce();
