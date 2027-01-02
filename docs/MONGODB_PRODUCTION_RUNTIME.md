@@ -1,3 +1,15 @@
+# Current-main MongoDB runtime acceptance checkpoint — 2 January 2027
+
+This checkpoint supersedes the older 1 January production-configuration note below where it conflicts.
+
+- The official MongoDB Node.js driver is injected by both the normal Node server entrypoint and Nitro Vercel route. The runtime has configured MongoDB support and the production Vercel environment inventory now includes `MONGODB_URI` (sensitive) and `MONGODB_DATABASE`. The secret value has not been decrypted or copied into documentation.
+- Atlas application principal `odei_quant_runtime` is scoped to `readWrite` on database `odei_quant`. The user-requested Atlas network access list was left unchanged.
+- The canonical production alias is still running older deployment commit `5f50ecf717903fceb6c25df71829f032eaaa7232`. Its `/v1/health` returns 200 and `/v1/ready` returns 503 `not_ready`. The newer PR #835 readiness diagnostics are merged to main but not deployed because Vercel rejected the production deployment request with HTTP 402 due to its rolling daily API allowance.
+- **Not yet proven:** app-to-Atlas connectivity; successful creation/initialization of `odei_quant` collections and indexes; production transaction permissions; runtime restart recovery; multi-node failover; backup/restore; monitoring/alerting; and end-to-end workflow reconciliation.
+- CI replica-set tests are isolated test-cluster evidence, not proof of production Atlas failover or disaster recovery. Production readiness must remain fail-closed until these gates pass.
+- The production environment inventory does not include PostgreSQL `DATABASE_URL` or OIDC provider configuration; the application remains not ready and authenticated production acceptance is outstanding.
+- MongoDB is the native datastore direction, but PostgreSQL-backed MAC approved-sync and Notice Board workflows remain transitional migration work.
+
 # MongoDB production runtime composition
 
 The normal Node.js server entrypoint and the Vercel catch-all API entrypoint import the official `mongodb` driver and inject its `MongoClient` class into `createServerRuntime`. The serverless function must use the same composition; otherwise a configured `MONGODB_URI` would fail the runtime's required-driver guard. Tests continue to inject fake driver classes directly, so adapter lifecycle and failure behavior remain deterministic.
