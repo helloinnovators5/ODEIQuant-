@@ -1,3 +1,15 @@
+# Current-main global ecosystem checkpoint — 2 January 2027, main 4a11cce
+
+This checkpoint supersedes earlier current-main and production summaries below where they conflict. Historical research snapshots remain available.
+
+- **Documentation inventory:** all 89 manifest source paths were fetched and checked against the current main tree in this audit pass. Manifest/tree consistency is 89/89 source paths and 89 unique generated HTML paths. A stale-marker scan identified outdated production statements in older checkpoints; current corrections are being added at the top of the affected domain documents, while historical dated observations remain intact. This is a structural and status-marker scan, not line-by-line legal review or external-source verification.
+- **Production:** canonical alias `https://odeiquant.vercel.app` remains on READY deployment `dpl_7DcWLuUoDdPs5snqaFNWRUkptv2r` at commit `5f50ecf`; current main `4a11cce` is newer. `/v1/health` is HTTP 200; `/v1/ready` is HTTP 503 `not_ready`. New readiness diagnostics are merged but not deployed because Vercel rejected the prior deployment request under its rolling daily API allowance (HTTP 402).
+- **MongoDB:** Atlas least-privilege app principal and production environment variable names are configured, but app-to-Atlas connectivity, collection/index initialization and production operations remain unverified. PostgreSQL-backed MAC approved-sync and Notice Board workflows remain transitional.
+- **Frontend/backend responsiveness:** cross-browser responsive route coverage for all 24 OQ modules and automated axe-core checks have passed; bounded GET-only backend profile exists. Real-device/screen-reader and authenticated representative production load/SLO acceptance remain outstanding.
+- **Trading/finance:** buy-side reservation foundation exists; authoritative inventory and atomic sell/close/reduce remain blocked. Full external statement ingestion and settlement/ledger reconciliation are incomplete. No profitable autonomous forward performance or live-money readiness is established.
+- **Module acceptance:** 24 In Progress / 0 Verified Built. CI success and route availability do not promote module acceptance.
+- **Active PRs:** #837 MAC per-claim job lease fencing (Browser E2E still running at this checkpoint); #839 refreshes stale MongoDB and responsiveness checkpoint docs, with exact-head checks pending.
+
 # Current-main global ecosystem checkpoint — 1 January 2027, main c4084f3
 
 - The canonical documentation inventory is 89 Markdown/YAML source documents under `docs/`; PR #816 reconciled the manifest and generator to 89. The currently deployed manifest still reports 88 because production is on commit `9209dfa`.
