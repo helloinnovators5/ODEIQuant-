@@ -28,7 +28,7 @@ test("MongoDB MAC control plane stores metadata, deduplicates jobs and fences wo
   await client.connect();
   database = client.db(databaseName);
   await database.command({ ping: 1 });
-  const nowMs = 1_800_000_000_000;
+  let nowMs = 1_800_000_000_000;
   const auditWriter = createMongoAuditWriter({ collection: database.collection("audit_events") });
   await auditWriter.ensureIndexes();
   const store = createMongoMacControlPlane({
@@ -131,18 +131,54 @@ test("MongoDB MAC control plane stores metadata, deduplicates jobs and fences wo
 
   const claim = await store.claimNextJob({ workerId: "mac-worker-a", providers: ["vercel"] });
   assert.equal(claim.id, created.id);
+  assert.match(claim.leaseToken, /^[0-9a-f-]{36}$/i);
   await assert.rejects(
     () =>
       store.finishJob({
         jobId: created.id,
         workerId: "mac-worker-b",
+        leaseToken: claim.leaseToken,
         success: true,
       }),
     /lease is missing/,
   );
+
+  nowMs += 10_001;
+  const reclaimed = await store.claimNextJob({ workerId: "mac-worker-b", providers: ["vercel"] });
+  assert.equal(reclaimed.id, created.id);
+  assert.notEqual(reclaimed.leaseToken, claim.leaseToken);
+  await assert.rejects(
+    () =>
+      store.finishJob({
+        jobId: created.id,
+        workerId: "mac-worker-a",
+        leaseToken: claim.leaseToken,
+        success: true,
+      }),
+    /lease is missing/,
+  );
+  assert.deepEqual(
+    await store.renewJobLease({
+      jobId: created.id,
+      workerId: "mac-worker-a",
+      leaseToken: claim.leaseToken,
+      nowMs,
+    }),
+    { status: "lease_lost" },
+  );
+  assert.deepEqual(
+    await store.renewJobLease({
+      jobId: created.id,
+      workerId: "mac-worker-b",
+      leaseToken: reclaimed.leaseToken,
+      nowMs,
+    }),
+    { status: "renewed" },
+  );
   const finished = await store.finishJob({
     jobId: created.id,
-    workerId: "mac-worker-a",
+    workerId: "mac-worker-b",
+    leaseToken: reclaimed.leaseToken,
     success: true,
   });
   assert.equal(finished.state, "succeeded");
