@@ -1,3 +1,22 @@
+# MongoDB Notice Board implementation checkpoint — 2 January 2027, PR #853
+
+PR #853 adds MongoDB-native lifecycle and notification persistence primitives. This is implementation progress, **not an HTTP-authority cutover**.
+
+- Collection: `notice_user_notifications`, with a unique `(noticeId, recipientUserId)` index and a tenant/workspace/recipient inbox index.
+- Scheduled publication and expiry run through a bounded lifecycle batch (maximum 500 notices) inside a MongoDB transaction.
+- Publication resolves active tenant/workspace members at publication time, stores an immutable recipient snapshot, creates idempotent recipient notifications and appends the audit event in the same transaction.
+- Direct publication uses the same recipient snapshot and notification path.
+- Notification inbox reads are scoped by tenant, workspace and recipient; read-state updates preserve the first read timestamp and are idempotent.
+- Acknowledgement coverage now uses the stored publication notification snapshot rather than current membership, matching the intended lifecycle semantics.
+- Replica-set integration coverage verifies scheduled publication, expiry, snapshot count, inbox/read state, replay idempotency and concurrent lifecycle workers. The replica-set integration workflow passed on code commit `661ca7883bf123028143f475f5bd1e51126f5589`; the final branch also contains formatting-only corrections and is awaiting its latest full CI cycle.
+
+## Explicit cutover boundary
+
+The HTTP Notice Board store and the scheduled worker remain PostgreSQL-backed. This PR does not migrate existing notices or notification state, switch route authority, start a MongoDB worker, or remove PostgreSQL dependencies. Keep PostgreSQL as the sole runtime authority until data migration/reconciliation, full HTTP API parity, replica-set rollback/failure testing, supervised worker operation and deployment acceptance are verified. No production data was migrated and no live runtime authority was changed by this PR.
+
+
+---
+
 # Current-main Notice Board cutover recheck — 2 January 2027, after PR #849
 
 This checkpoint supersedes earlier runtime inventories below wherever they conflict. The older dated sections remain historical evidence and must not be read as current implementation state.
