@@ -296,7 +296,8 @@ export function createMongoDeveloperApiKeyRepository({
     async findByPrefix(prefix) {
       if (typeof prefix !== "string" || !PREFIX.test(prefix)) return null;
       try {
-        return mapStoredRecord(await apiKeys.findOne({ prefix }));
+        const document = await apiKeys.findOne({ prefix });
+        return document ? mapStoredRecord(document) : null;
       } catch (error) {
         if (error instanceof Error && error.message === "Stored Developer API key is invalid.") throw error;
         throw new Error("Developer API key lookup failed.");
@@ -306,7 +307,8 @@ export function createMongoDeveloperApiKeyRepository({
     async findById(keyId) {
       const id = uuid(keyId, "keyId");
       try {
-        return mapStoredRecord(await apiKeys.findOne({ id }));
+        const document = await apiKeys.findOne({ id });
+        return document ? mapStoredRecord(document) : null;
       } catch (error) {
         if (error instanceof Error && error.message === "Stored Developer API key is invalid.") throw error;
         throw new Error("Developer API key lookup failed.");
@@ -418,7 +420,8 @@ export function createMongoDeveloperApiKeyRepository({
       if (!Number.isSafeInteger(nowMs) || nowMs < 0 || !Number.isFinite(now.getTime())) {
         throw new RangeError("nowMs must be a valid timestamp.");
       }
-      const key = mapStoredRecord(await apiKeys.findOne({ id }));
+      const document = await apiKeys.findOne({ id });
+      const key = document ? mapStoredRecord(document) : null;
       if (!key || key.revokedAt || (key.expiresAt && new Date(key.expiresAt).getTime() <= nowMs)) {
         throw new Error("An active, unexpired API key is required for quota metering.");
       }
@@ -451,8 +454,9 @@ export function createMongoDeveloperApiKeyRepository({
       if (!Number.isFinite(timestamp.getTime())) throw new TypeError("revokedAt is invalid.");
       return withTransaction(async (session) => {
         await requireActiveAdmin(actorId, session);
-        const current = mapStoredRecord(await apiKeys.findOne({ id, revokedAt: null }, { session }));
-        if (!current) return Object.freeze({ revoked: false });
+        const currentDocument = await apiKeys.findOne({ id, revokedAt: null }, { session });
+        if (!currentDocument) return Object.freeze({ revoked: false });
+        const current = mapStoredRecord(currentDocument);
         const updated = await apiKeys.updateOne(
           { id, revokedAt: null },
           { $set: { revokedAt: timestamp.toISOString() } },
