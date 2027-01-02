@@ -1,5 +1,11 @@
 # MAC Vercel sync — MongoDB-native migration addendum (1 January 2027)
 
+## MongoDB job lease fencing — 2 January 2027
+
+The MongoDB MAC operation-job primitive now issues a fresh opaque lease token on every atomic claim/reclaim. Lease renewal and completion both require the current worker identity **and** the current token, and also require the lease to remain unexpired. A worker holding a stale token cannot renew or complete a job after another worker has reclaimed it, including when a worker identity is accidentally reused. Replica-set integration coverage advances the clock past expiry, reclaims the job, verifies the stale token is rejected, renews the new lease and completes with the new token.
+
+This hardens the generic MongoDB job queue only. It does **not** make it the approved Vercel sync request store: independent approval, expiry/scope, request payload-to-config version binding, partial-provider reconciliation and active MAC API cutover remain separate work.
+
 The existing supervised worker is a useful implementation foundation, but it is **not yet MongoDB-native end-to-end**. It currently obtains approved requests and persists execution state through PostgreSQL-backed change-request and Vercel-sync adapters. This remains a transitional path under the MongoDB-native architecture decision.
 
 ## Already implemented

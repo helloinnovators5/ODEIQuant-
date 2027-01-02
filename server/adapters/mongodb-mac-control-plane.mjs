@@ -355,6 +355,7 @@ export function createMongoMacControlPlane({
     if (!Number.isSafeInteger(nowMs) || nowMs < 0) throw new TypeError("Worker timestamp is invalid.");
     const now = new Date(nowMs);
     const claimUntil = new Date(nowMs + leaseMs);
+    const leaseToken = randomUUID();
     const claimed = resultDocument(
       await jobs.findOneAndUpdate(
         {
@@ -363,7 +364,13 @@ export function createMongoMacControlPlane({
           $or: [{ state: "queued" }, { state: "running", leaseExpiresAt: { $lte: now } }],
         },
         {
-          $set: { state: "running", workerId, leaseExpiresAt: claimUntil, updatedAt: now },
+          $set: {
+            state: "running",
+            workerId,
+            leaseToken,
+            leaseExpiresAt: claimUntil,
+            updatedAt: now,
+          },
           $inc: { attemptCount: 1 },
         },
         { sort: { availableAt: 1, createdAt: 1 }, returnDocument: "after" },
@@ -372,14 +379,30 @@ export function createMongoMacControlPlane({
     return claimed ? Object.freeze(claimed) : null;
   }
 
-  async function finishJob({ jobId, workerId, success, errorCode } = {}) {
+  async function renewJobLease({ jobId, workerId, leaseToken, nowMs = clock() } = {}) {
     required(jobId, "jobId", 64);
     required(workerId, "workerId", 128);
+    required(leaseToken, "leaseToken", 64);
+    if (!Number.isSafeInteger(nowMs) || nowMs < 0) {
+      throw new TypeError("MAC job lease timestamp is invalid.");
+    }
+    const now = new Date(nowMs);
+    const updated = await jobs.updateOne(
+      { id: jobId, state: "running", workerId, leaseToken, leaseExpiresAt: { $gt: now } },
+      { $set: { leaseExpiresAt: new Date(nowMs + leaseMs), updatedAt: now } },
+    );
+    return Object.freeze({ status: updated?.matchedCount === 1 ? "renewed" : "lease_lost" });
+  }
+
+  async function finishJob({ jobId, workerId, leaseToken, success, errorCode } = {}) {
+    required(jobId, "jobId", 64);
+    required(workerId, "workerId", 128);
+    required(leaseToken, "leaseToken", 64);
     if (typeof success !== "boolean") throw new TypeError("success must be boolean.");
     const now = new Date(clock());
     const state = success ? "succeeded" : "failed";
     const update = await jobs.updateOne(
-      { id: jobId, state: "running", workerId, leaseExpiresAt: { $gt: now } },
+      { id: jobId, state: "running", workerId, leaseToken, leaseExpiresAt: { $gt: now } },
       {
         $set: {
           state,
@@ -387,7 +410,7 @@ export function createMongoMacControlPlane({
           completedAt: now,
           ...(success ? {} : { errorCode: safeErrorCode(errorCode) }),
         },
-        $unset: { workerId: "", leaseExpiresAt: "" },
+        $unset: { workerId: "", leaseToken: "", leaseExpiresAt: "" },
       },
     );
     if (update?.matchedCount !== 1)
@@ -450,6 +473,7 @@ export function createMongoMacControlPlane({
     bindProvider,
     enqueueJob,
     claimNextJob,
+    renewJobLease,
     finishJob,
     recordDeployment,
     listDeployments,
