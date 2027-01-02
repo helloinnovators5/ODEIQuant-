@@ -249,17 +249,23 @@ export function createMongoMacControlPlane({
     if (!PROVIDERS.has(provider) || !REF.test(credentialReference)) {
       throw new TypeError("Provider binding must use a supported provider and opaque credential reference.");
     }
+    const capabilities =
+      input.capabilities === undefined
+        ? []
+        : arrayValues(input.capabilities, "MAC provider capabilities", 100);
+    if (capabilities.some((item) => typeof item !== "string" || !/^[a-z][a-z0-9._:-]{1,63}$/.test(item))) {
+      throw new TypeError("MAC provider capabilities contain an invalid entry.");
+    }
+    if (new Set(capabilities).size !== capabilities.length) {
+      throw new TypeError("MAC provider capabilities cannot contain duplicates.");
+    }
     const now = new Date(clock());
     const document = {
       provider,
       accountReference,
       targetReference,
       credentialReference,
-      capabilities: Array.isArray(input.capabilities)
-        ? input.capabilities
-            .filter((item) => typeof item === "string" && /^[a-z][a-z0-9._:-]{1,63}$/.test(item))
-            .slice(0, 100)
-        : [],
+      capabilities,
       updatedAt: now,
       schemaVersion: 1,
     };
