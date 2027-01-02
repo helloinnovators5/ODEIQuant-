@@ -366,3 +366,13 @@ The 320–1920px Chromium route matrix and selected cross-browser navigation che
 - Vercel runtime-error aggregation returned no runtime errors for the selected 24-hour window. A 30-minute production error/fatal log query returned no matching records. This is not a substitute for request-level monitoring, load testing or SLO evidence.
 - Existing 24-route × 12-viewport automated coverage and API JSON-contract smoke tests remain the verified automated responsiveness baseline. Manual device, screen-reader, zoom/touch-target, authenticated user journey, backend concurrency/saturation/soak, recovery and production SLO acceptance remain open.
 - The current deployment being READY means the deployment completed; it does not mean application readiness or all OQ modules are operational. Preserve the fail-closed readiness gate until authentication, PostgreSQL-dependent workflows and application checks are resolved.
+
+
+## Current-main API contract checkpoint — 2 January 2027, PR #871
+
+- PR #871 merged as `a21447cd56f85b497c980ce4f895b2d00e8808fd`. Its exact PR head `a136b338706011a9cf3d563f7632b5e363f107f4` passed Vite CI, Browser E2E (Chromium job) and CodeQL before merge.
+- The API responsiveness smoke harness now validates route-specific JSON contracts: `/v1/health` requires `status: "ok"`; `/v1/ready` accepts only `ready` or `not_ready` and validates an optional `checks` object; `/v1/module-reports` requires an object summary and modules array. Other module report routes continue to require a JSON object.
+- Regression tests reject HTTP 200 malformed health JSON and aggregate module reports without the required modules array. This closes a false-green gap in the bounded GET-only smoke harness.
+- Post-merge main Vite CI, Browser E2E and CodeQL were still running when this checkpoint was prepared; their completion must be recorded separately.
+- The latest independently verified production deployment remains `dpl_2DRJDhjZMgmBXBb7NrwALNLo92io`, built from `81d6ac317d04631281a7d54859bcc8ff9fd5d07d` (PR #869). It does not include PR #871. Do not claim production contains this change until a deployment of the merge commit or a later descendant is verified.
+- The existing responsive evidence remains the 24-module-route × 12-viewport automated matrix. Manual real-device, screen-reader, actual browser zoom, authenticated workflow, backend load/concurrency/soak/recovery and production SLO acceptance remain outstanding.
