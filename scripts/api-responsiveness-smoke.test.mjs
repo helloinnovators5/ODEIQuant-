@@ -193,6 +193,24 @@ describe("API responsiveness smoke harness", () => {
     );
   });
 
+  it("fails when an allowlisted module-report route fails even if health is healthy", async () => {
+    await withServer(
+      (request, response) => {
+        const failed = request.url === "/v1/module-reports";
+        response.writeHead(failed ? 503 : 200, { "content-type": "application/json" });
+        response.end(JSON.stringify({ status: failed ? "unavailable" : "ok" }));
+      },
+      async (url) => {
+        const result = await executeSmoke(url);
+        expect(result.code).toBe(1);
+        const report = JSON.parse(result.stdout);
+        expect(report.failures.apiRouteFailed).toBe(true);
+        expect(report.results.find((entry) => entry.route === "/v1/health").failedRequests).toBe(0);
+        expect(report.results.find((entry) => entry.route === "/v1/module-reports").failedRequests).toBe(3);
+      },
+    );
+  });
+
   it("keeps JSON readiness 503 optional, including during per-route warmup", async () => {
     await withServer(
       (request, response) => {
