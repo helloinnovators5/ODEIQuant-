@@ -1,3 +1,21 @@
+# Current-main engineering checkpoint — 2 January 2027, after PR #849
+
+This checkpoint supersedes older main-branch and CI observations below where they conflict. Historical production observations remain dated and are not proof of the latest commit being deployed.
+
+- **Main commit:** `2ae4c602dd1db1fa0c572bca913ce86b7cd89f2d` (PR #849). The PR's exact-head Vite CI, MongoDB replica-set integration, PostgreSQL migration, CodeQL and Chromium Browser E2E checks passed before merge.
+- **Production deployment:** a deployment of this exact main SHA has not been independently verified in this checkpoint. The canonical production URL remains `https://odeiquant.vercel.app`; do not infer production rollout from a GitHub merge.
+- **Existing frontend evidence:** the merged browser matrix covers the homepage and all 24 OQ module routes in Chromium, Firefox and WebKit across 12 viewport widths. Automated axe-core WCAG 2.1/2.2 A/AA scans passed for homepage, dashboard shell, knowledge base and module detail at 320px and 1440px.
+- **Remaining frontend acceptance:** manual screen-reader and real-device checks, authenticated user workflows, broader route-by-route accessibility coverage, visual regression review and production browser acceptance remain outstanding. Existing automated coverage is not a blanket claim that every frontend issue is fixed.
+- **Existing backend responsiveness evidence:** the API responsiveness harness is bounded and GET-only, with strict warm-up parsing and successful HTTP 200 assertions. It is not representative authenticated load/concurrency testing, soak/failure testing, or production SLO certification.
+- **Latest backend readiness boundary:** the earlier observed production readiness probe returned HTTP 503 with MongoDB true and authentication/PostgreSQL/application false. Re-probe after a deployment of the current SHA before changing this status.
+- **Module acceptance:** 24 module engines and self-checks do not equal 24 fully operational modules. Delivery status remains 24 In Progress / 0 Verified Built until end-to-end acceptance evidence is recorded.
+
+## Required continuation
+
+Continue responsive browser testing at narrow and wide breakpoints, keyboard/focus and screen-reader flows, authenticated route coverage, API concurrency/latency/failure recovery, and deployment-specific smoke tests. Record exact commit, browser/device, viewport, route, test result and any remaining manual acceptance. Never describe a bounded smoke test as a load test or claim production SLO compliance without measured evidence.
+
+---
+
 # Current-main and production checkpoint — 2 January 2027, after PR #847
 
 This checkpoint supersedes older current-main and production observations below where they conflict. Historical records are retained for traceability.
