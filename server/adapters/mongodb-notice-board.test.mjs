@@ -158,7 +158,7 @@ function harness(seed = []) {
   const auditWriter = { appendInTransaction: vi.fn(async () => ({ auditEventId: "audit-1" })) };
   const authorizeAdmin = vi.fn(async () => true);
   const resolveViewer = vi.fn(async () => ({ roles: ["operator"] }));
-  const countActiveAudienceMembers = vi.fn(async () => 4);
+  const resolveAudienceRecipients = vi.fn(async () => [actorId]);
   const store = createMongoNoticeBoardStore({
     client,
     notices,
@@ -167,8 +167,7 @@ function harness(seed = []) {
     auditWriter,
     authorizeAdmin,
     resolveViewer,
-    countActiveAudienceMembers,
-    resolveAudienceRecipients: vi.fn(async () => [actorId]),
+    resolveAudienceRecipients,
   });
   return {
     store,
@@ -183,7 +182,7 @@ function harness(seed = []) {
     auditWriter,
     authorizeAdmin,
     resolveViewer,
-    countActiveAudienceMembers,
+    resolveAudienceRecipients,
   };
 }
 
@@ -635,7 +634,7 @@ describe("MongoDB-native Notice Board store", () => {
     expect(h.auditWriter.appendInTransaction).not.toHaveBeenCalled();
   });
 
-  it("reports acknowledgement coverage against current active audience membership", async () => {
+  it("reports acknowledgement coverage against the immutable publication audience snapshot", async () => {
     const createdAt = new Date("2026-12-28T00:00:00.000Z");
     const h = harness([
       {
@@ -659,6 +658,24 @@ describe("MongoDB-native Notice Board store", () => {
       },
     ]);
     const now = new Date("2026-12-29T12:00:00.000Z");
+    const snapshotRecipients = [
+      { userId: actorId, notificationId: "55555555-5555-4555-8555-555555555555" },
+      { userId: "66666666-6666-4666-8666-666666666666", notificationId: "77777777-7777-4777-8777-777777777777" },
+      { userId: "88888888-8888-4888-8888-888888888888", notificationId: "99999999-9999-4999-8999-999999999999" },
+      { userId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", notificationId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb" },
+    ];
+    for (const { userId, notificationId } of snapshotRecipients) {
+      h.notificationRecords.set(`${noticeId}:${userId}`, {
+        notificationId,
+        noticeId,
+        tenantId,
+        workspaceId,
+        recipientUserId: userId,
+        createdAt: now,
+        readAt: null,
+        schemaVersion: 1,
+      });
+    }
     await h.store.acknowledge({ noticeId, tenantId, workspaceId, userId: actorId, now });
     const summary = await h.store.getAcknowledgementSummary({
       noticeId,
@@ -672,7 +689,7 @@ describe("MongoDB-native Notice Board store", () => {
       acknowledgedCount: 1,
       audienceCount: 4,
       acknowledgementCoveragePercent: 25,
-      audienceCountBasis: "current_active_membership",
+      audienceCountBasis: "publication_snapshot",
       firstAcknowledgedAt: now.toISOString(),
       lastAcknowledgedAt: now.toISOString(),
     });
@@ -682,12 +699,7 @@ describe("MongoDB-native Notice Board store", () => {
       workspaceId,
       session: h.session,
     });
-    expect(h.countActiveAudienceMembers).toHaveBeenCalledWith({
-      tenantId,
-      workspaceId,
-      audience: { type: "all", ids: [] },
-      session: h.session,
-    });
+    expect(h.notifications.countDocuments).toHaveBeenCalledWith({ noticeId, tenantId, workspaceId }, { session: h.session });
   });
 
   it("lists drafts only inside the requested tenant and workspace", async () => {
