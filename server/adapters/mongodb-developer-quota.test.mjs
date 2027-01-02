@@ -85,9 +85,7 @@ describe("MongoDB developer quota store", () => {
     });
 
     expect(result).toMatchObject({ allowed: true, used: 2, limit: 5, remaining: 3 });
-    expect(findOneAndUpdate.mock.calls[0][0]._id).toBe(
-      JSON.stringify(["tenant-a", "key-a", 10_000]),
-    );
+    expect(findOneAndUpdate.mock.calls[0][0]._id).toBe(JSON.stringify(["tenant-a", "key-a", 10_000]));
   });
 
   it("retries a concurrent first-write duplicate-key race without another upsert", async () => {
