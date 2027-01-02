@@ -83,6 +83,44 @@ function date(value, label) {
   return parsed;
 }
 
+
+function validatedUuidList(values, label, maximum = 10_000) {
+  if (!Array.isArray(values) || values.length > maximum) {
+    throw new TypeError(`${label} must be a bounded array of UUIDs.`);
+  }
+  const descriptors = Object.getOwnPropertyDescriptors(values);
+  const keys = Reflect.ownKeys(descriptors);
+  if (
+    keys.length !== values.length + 1 ||
+    keys.some((key) => key !== "length" && (
+      typeof key !== "string" ||
+      !/^(0|[1-9]\\d*)$/.test(key) ||
+      Number(key) >= values.length ||
+      !Object.hasOwn(descriptors[key], "value")
+    ))
+  ) {
+    throw new TypeError(`${label} must be dense and contain own data entries only.`);
+  }
+  const normalized = [];
+  for (let index = 0; index < values.length; index += 1) {
+    normalized.push(uuid(descriptors[String(index)].value, `${label}[${index}]`));
+  }
+  return Object.freeze([...new Set(normalized)]);
+}
+
+function notificationView(document) {
+  const record = plainRecord(document, "stored notice notification");
+  return Object.freeze({
+    id: uuid(record.notificationId, "notificationId"),
+    noticeId: uuid(record.noticeId, "noticeId"),
+    tenantId: scope(record.tenantId, "tenantId"),
+    workspaceId: scope(record.workspaceId, "workspaceId"),
+    recipientUserId: uuid(record.recipientUserId, "recipientUserId"),
+    createdAt: date(record.createdAt, "notification.createdAt").toISOString(),
+    readAt: record.readAt == null ? null : date(record.readAt, "notification.readAt").toISOString(),
+  });
+}
+
 function noticeView(document) {
   if (!document) return null;
   const record = plainRecord(document, "stored notice");
@@ -421,6 +459,186 @@ export function createMongoNoticeBoardStore({
       });
     },
 
+
+    async processLifecycleBatch({ now = new Date(), limit = 100 } = {}) {
+      const instant = date(now, "now");
+      if (!Number.isSafeInteger(limit) || limit < 1 || limit > 500) {
+        throw new RangeError("limit must be 1 to 500.");
+      }
+      return transaction(async (session) => {
+        const candidates = await notices
+          .find({
+            $or: [
+              { status: "scheduled", publishAt: { $lte: instant } },
+              { status: "published", expiresAt: { $lte: instant, $ne: null } },
+            ],
+          }, { session })
+          .sort({ publishAt: 1, expiresAt: 1, noticeId: 1 })
+          .limit(limit)
+          .toArray();
+        if (!Array.isArray(candidates) || candidates.length > limit) {
+          throw new TypeError("MongoDB returned an invalid Notice Board lifecycle batch.");
+        }
+        const transitions = [];
+        for (const candidate of candidates) {
+          const notice = noticeView(candidate);
+          const expires = notice.expiresAt ? new Date(notice.expiresAt) : null;
+          const publish = notice.publishAt ? new Date(notice.publishAt) : null;
+          const nextStatus = expires && expires <= instant
+            ? "expired"
+            : notice.status === "scheduled" && publish && publish <= instant
+              ? "published"
+              : null;
+          if (!nextStatus) continue;
+          const recipientIds = nextStatus === "published"
+            ? await resolveRecipients({
+                tenantId: notice.tenantId,
+                workspaceId: notice.workspaceId,
+                audience: notice.audience,
+                session,
+              })
+            : [];
+          const update = await notices.updateOne(
+            {
+              noticeId: notice.id,
+              tenantId: notice.tenantId,
+              workspaceId: notice.workspaceId,
+              status: notice.status,
+              version: candidate.version,
+            },
+            {
+              $set: {
+                status: nextStatus,
+                updatedAt: instant,
+                ...(nextStatus === "published"
+                  ? { audienceSnapshot: recipientIds, audienceSnapshotAt: instant }
+                  : {}),
+              },
+              $inc: { version: 1 },
+            },
+            { session },
+          );
+          if (update?.acknowledged !== true) {
+            throw new Error("Notice lifecycle transition was not acknowledged.");
+          }
+          if (update.matchedCount !== 1) continue;
+          if (nextStatus === "published") {
+            await enqueueNotifications({ notice, recipientIds, now: instant, session });
+          }
+          await appendAudit({
+            actorId: null,
+            action: nextStatus === "published" ? "notice.scheduled_published" : "notice.expired",
+            targetReference: `notice:${notice.id}`,
+            outcome: "success",
+            metadata: {
+              tenantId: notice.tenantId,
+              workspaceId: notice.workspaceId,
+              source: "lifecycle_worker",
+            },
+          }, session);
+          transitions.push(Object.freeze({
+            id: notice.id,
+            tenantId: notice.tenantId,
+            workspaceId: notice.workspaceId,
+            status: nextStatus,
+          }));
+        }
+        const publishedCount = transitions.filter((item) => item.status === "published").length;
+        const expiredCount = transitions.filter((item) => item.status === "expired").length;
+        return Object.freeze({
+          processedCount: transitions.length,
+          publishedCount,
+          expiredCount,
+          transitions: Object.freeze(transitions),
+        });
+      });
+    },
+
+    async markNotificationRead({ notificationId, tenantId, workspaceId, userId, now = new Date() } = {}) {
+      const id = uuid(notificationId, "notificationId");
+      const tenant = scope(tenantId, "tenantId");
+      const workspace = scope(workspaceId, "workspaceId");
+      const user = uuid(userId, "userId");
+      const instant = date(now, "now");
+      return transaction(async (session) => {
+        const viewer = await activeViewer({ userId: user, tenantId: tenant, workspaceId: workspace, session });
+        if (!viewer) return Object.freeze({ markedRead: false, notificationId: id, readAt: null });
+        const filter = {
+          notificationId: id,
+          tenantId: tenant,
+          workspaceId: workspace,
+          recipientUserId: user,
+        };
+        const updated = await notifications.updateOne(
+          { ...filter, readAt: null },
+          { $set: { readAt: instant } },
+          { session },
+        );
+        if (updated?.acknowledged !== true) throw new Error("Notification read update was not acknowledged.");
+        const stored = await notifications.findOne(filter, { session });
+        if (!stored) return Object.freeze({ markedRead: false, notificationId: id, readAt: null });
+        const view = notificationView(stored);
+        return Object.freeze({
+          markedRead: true,
+          notificationId: view.id,
+          readAt: view.readAt,
+        });
+      });
+    },
+
+    async getNotificationInbox({ tenantId, workspaceId, userId, limit = 50 } = {}) {
+      const tenant = scope(tenantId, "tenantId");
+      const workspace = scope(workspaceId, "workspaceId");
+      const user = uuid(userId, "userId");
+      if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
+        throw new RangeError("limit must be 1 to 100.");
+      }
+      return transaction(async (session) => {
+        const viewer = await activeViewer({ userId: user, tenantId: tenant, workspaceId: workspace, session });
+        if (!viewer) return Object.freeze([]);
+        const rawNotifications = await notifications
+          .find({ tenantId: tenant, workspaceId: workspace, recipientUserId: user }, { session })
+          .sort({ createdAt: -1, notificationId: -1 })
+          .limit(limit)
+          .toArray();
+        if (!Array.isArray(rawNotifications) || rawNotifications.length > limit) {
+          throw new TypeError("MongoDB returned an invalid notice inbox.");
+        }
+        const inbox = rawNotifications.map(notificationView);
+        if (inbox.length === 0) return Object.freeze([]);
+        const noticeIds = [...new Set(inbox.map((item) => item.noticeId))];
+        const rows = await notices.find({
+          noticeId: { $in: noticeIds },
+          tenantId: tenant,
+          workspaceId: workspace,
+          status: "published",
+        }, { session }).toArray();
+        if (!Array.isArray(rows) || rows.length > noticeIds.length) {
+          throw new TypeError("MongoDB returned invalid notice inbox references.");
+        }
+        const byId = new Map(rows.map((row) => {
+          const notice = noticeView(row);
+          return [notice.id, notice];
+        }));
+        return Object.freeze(inbox.flatMap((item) => {
+          const notice = byId.get(item.noticeId);
+          if (!notice) return [];
+          return [Object.freeze({
+            id: item.id,
+            noticeId: item.noticeId,
+            title: notice.title,
+            summary: notice.summary,
+            category: notice.category,
+            requiresAcknowledgement: notice.requiresAcknowledgement,
+            pinned: notice.pinned,
+            publishedAt: notice.publishAt,
+            createdAt: item.createdAt,
+            readAt: item.readAt,
+          })];
+        }));
+      });
+    },
+
     async getAcknowledgementSummary({ noticeId, tenantId, workspaceId, actorId } = {}) {
       const id = uuid(noticeId, "noticeId");
       const tenant = scope(tenantId, "tenantId");
@@ -581,15 +799,34 @@ export function createMongoNoticeBoardStore({
       return transaction(async (session) => {
         await authorize({ actorId: actor, tenantId: tenant, workspaceId: workspace, session });
         const now = new Date();
+        const stored = await notices.findOne(
+          { noticeId: id, tenantId: tenant, workspaceId: workspace, status: { $in: ["draft", "scheduled"] } },
+          { session },
+        );
+        if (!stored) return Object.freeze({ published: false });
+        const current = noticeView(stored);
+        const recipientIds = await resolveRecipients({
+          tenantId: tenant,
+          workspaceId: workspace,
+          audience: current.audience,
+          session,
+        });
         const result = await notices.updateOne(
           {
             noticeId: id,
             tenantId: tenant,
             workspaceId: workspace,
             status: { $in: ["draft", "scheduled"] },
+            version: stored.version,
           },
           {
-            $set: { status: "published", publishAt: now, updatedAt: now },
+            $set: {
+              status: "published",
+              publishAt: now,
+              updatedAt: now,
+              audienceSnapshot: recipientIds,
+              audienceSnapshotAt: now,
+            },
             $inc: { version: 1 },
           },
           { session },
