@@ -10,6 +10,16 @@ function positiveInteger(value, fallback, maximum, label) {
   return parsed;
 }
 
+function nonNegativeInteger(value, fallback, maximum, label) {
+  if (value === undefined || value === "") return fallback;
+  if (!/^\\d+$/.test(value)) throw new Error(`${label} must be a non-negative integer.`);
+  const parsed = Number(value);
+  if (!Number.isSafeInteger(parsed) || parsed < 0 || parsed > maximum) {
+    throw new Error(`${label} must be between 0 and ${maximum}.`);
+  }
+  return parsed;
+}
+
 function percentile(sorted, fraction) {
   if (sorted.length === 0) return null;
   return Number(sorted[Math.max(0, Math.ceil(sorted.length * fraction) - 1)].toFixed(2));
@@ -53,8 +63,23 @@ const maxP95Ms =
   process.env.API_RESPONSIVENESS_MAX_P95_MS === undefined
     ? null
     : positiveInteger(process.env.API_RESPONSIVENESS_MAX_P95_MS, 0, 60_000, "API_RESPONSIVENESS_MAX_P95_MS");
+const warmupRequestCount = nonNegativeInteger(
+  process.env.API_RESPONSIVENESS_WARMUP_REQUESTS,
+  5,
+  1_000,
+  "API_RESPONSIVENESS_WARMUP_REQUESTS",
+);
 const requireReady = process.env.API_RESPONSIVENESS_REQUIRE_READY === "1";
+const includeAllModulesValue = process.env.API_RESPONSIVENESS_INCLUDE_ALL_MODULES;
+if (includeAllModulesValue !== undefined && !["0", "1"].includes(includeAllModulesValue)) {
+  throw new Error("API_RESPONSIVENESS_INCLUDE_ALL_MODULES must be 0 or 1.");
+}
+const includeAllModules = includeAllModulesValue === "1";
 const defaultRoutes = ["/v1/health", "/v1/ready", "/v1/module-reports"];
+const allModuleRoutes = Array.from(
+  { length: 24 },
+  (_value, index) => `/v1/module-reports/OQ-${String(index + 1).padStart(2, "0")}`,
+);
 const allowedRoute = /^\/v1\/(?:health|ready|module-reports(?:\/OQ-(?:0[1-9]|1[0-9]|2[0-4]))?)$/;
 const configuredRoutes = process.env.API_RESPONSIVENESS_ROUTES;
 const additionalRoutes = configuredRoutes ? configuredRoutes.split(",").map((route) => route.trim()) : [];
@@ -66,12 +91,42 @@ if (
     "API_RESPONSIVENESS_ROUTES may contain only unique, read-only /v1/health, /v1/ready, /v1/module-reports and /v1/module-reports/OQ-01..OQ-24 paths.",
   );
 }
-const routes = [...new Set([...defaultRoutes, ...additionalRoutes])];
+const routes = [
+  ...new Set([...defaultRoutes, ...(includeAllModules ? allModuleRoutes : []), ...additionalRoutes]),
+];
+
+async function requestOnce(path) {
+  const started = performance.now();
+  try {
+    const response = await fetch(new URL(path, base), {
+      method: "GET",
+      headers: { accept: "application/json" },
+      signal: AbortSignal.timeout(timeoutMs),
+      redirect: "error",
+    });
+    await response.body?.cancel();
+    return { latencyMs: performance.now() - started, status: response.status, ok: response.ok };
+  } catch (error) {
+    return { error: error?.name === "TimeoutError" ? "timeout" : "network_error" };
+  }
+}
 
 async function measureRoute(path) {
+  const warmupStatusCounts = {};
+  let warmupFailures = 0;
+  for (let index = 0; index < warmupRequestCount; index += 1) {
+    const result = await requestOnce(path);
+    if (result.status !== undefined) {
+      warmupStatusCounts[result.status] = (warmupStatusCounts[result.status] ?? 0) + 1;
+    }
+    if (!result.ok) warmupFailures += 1;
+  }
+
   const latencies = [];
   const statusCounts = {};
-  const errors = [];
+  let httpFailures = 0;
+  let networkFailures = 0;
+  let timeoutFailures = 0;
   let next = 0;
   const startedAt = performance.now();
 
@@ -79,20 +134,14 @@ async function measureRoute(path) {
     while (true) {
       const index = next++;
       if (index >= requestCount) return;
-      const started = performance.now();
-      try {
-        const response = await fetch(new URL(path, base), {
-          method: "GET",
-          headers: { accept: "application/json" },
-          signal: AbortSignal.timeout(timeoutMs),
-          redirect: "error",
-        });
-        await response.body?.cancel();
-        latencies.push(performance.now() - started);
-        statusCounts[response.status] = (statusCounts[response.status] ?? 0) + 1;
-        if (!response.ok) errors.push({ status: response.status });
-      } catch (error) {
-        errors.push({ error: error?.name === "TimeoutError" ? "timeout" : "network_error" });
+      const result = await requestOnce(path);
+      if (result.status !== undefined) {
+        latencies.push(result.latencyMs);
+        statusCounts[result.status] = (statusCounts[result.status] ?? 0) + 1;
+        if (!result.ok) httpFailures += 1;
+      } else {
+        networkFailures += 1;
+        if (result.error === "timeout") timeoutFailures += 1;
       }
     }
   }
@@ -100,15 +149,22 @@ async function measureRoute(path) {
   await Promise.all(Array.from({ length: Math.min(concurrency, requestCount) }, () => runWorker()));
   const elapsedMs = performance.now() - startedAt;
   const sorted = [...latencies].sort((a, b) => a - b);
-  const successful = latencies.length - errors.filter((item) => item.status !== undefined).length;
+  const failedRequests = httpFailures + networkFailures;
   return {
     route: path,
+    warmupRequests: warmupRequestCount,
+    warmupFailures,
+    warmupStatusCounts,
     requests: requestCount,
     concurrency: Math.min(concurrency, requestCount),
     elapsedMs: Number(elapsedMs.toFixed(2)),
     throughputPerSecond: Number((requestCount / (elapsedMs / 1_000)).toFixed(2)),
-    successfulResponses: successful,
-    failedRequests: errors.length,
+    successfulResponses: requestCount - failedRequests,
+    failedRequests,
+    httpFailures,
+    networkFailures,
+    timeoutFailures,
+    failureRatePercent: Number(((failedRequests / requestCount) * 100).toFixed(2)),
     statusCounts,
     latencyMs: {
       p50: percentile(sorted, 0.5),
@@ -123,8 +179,9 @@ const results = [];
 for (const route of routes) results.push(await measureRoute(route));
 const health = results.find((result) => result.route === "/v1/health");
 const ready = results.find((result) => result.route === "/v1/ready");
-const healthFailed = health.failedRequests > 0;
-const readinessFailed = requireReady && ready.failedRequests > 0;
+const healthFailed = health.failedRequests > 0 || health.warmupFailures > 0;
+const readinessFailed = requireReady && (ready.failedRequests > 0 || ready.warmupFailures > 0);
+const warmupFailed = results.some((result) => result.warmupFailures > 0);
 const latencyFailed =
   maxP95Ms !== null &&
   results.some((result) => result.latencyMs.p95 === null || result.latencyMs.p95 > maxP95Ms);
@@ -133,10 +190,19 @@ const report = {
   baseOrigin: base.origin,
   generatedAt: new Date().toISOString(),
   readOnly: true,
-  note: "This bounded read-only API smoke measures health, readiness and allowlisted module-report routes; it is not a representative authenticated workload or an SLO certification.",
-  configuration: { requestCount, concurrency, timeoutMs, maxP95Ms, requireReady, routes },
+  note: "This bounded read-only API smoke measures health, readiness and allowlisted module-report routes after per-route warmup; it is not a representative authenticated workload or an SLO certification.",
+  configuration: {
+    requestCount,
+    warmupRequestCount,
+    concurrency,
+    timeoutMs,
+    maxP95Ms,
+    requireReady,
+    includeAllModules,
+    routes,
+  },
   results,
-  passed: !healthFailed && !readinessFailed && !latencyFailed,
+  passed: !healthFailed && !readinessFailed && !warmupFailed && !latencyFailed,
 };
 process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
 if (!report.passed) process.exitCode = 1;
