@@ -24,6 +24,7 @@ import { createMongoAdminSessionWorkspaceService } from "./mongodb-admin-session
 import { createMongoKnowledgeBaseStore } from "./mongodb-knowledge-base.mjs";
 import { createMongoMacControlPlane } from "./mongodb-mac-control-plane.mjs";
 import { createMongoDeveloperQuotaStore } from "./mongodb-developer-quota.mjs";
+import { createMongoDeveloperApiKeyRepository } from "./mongodb-developer-api-keys.mjs";
 
 const DATABASE_NAME = /^[A-Za-z0-9_-]{1,63}$/;
 
@@ -294,8 +295,17 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
       accountsCollection: database.collection("execution_account_state"),
       reservationsCollection: database.collection("account_reservations"),
     });
+    const developerQuotaCounters = database.collection("developer_api_quota_counters");
     const developerQuota = createMongoDeveloperQuotaStore({
-      collection: database.collection("developer_api_quota_counters"),
+      collection: developerQuotaCounters,
+    });
+    const developerApiKeys = createMongoDeveloperApiKeyRepository({
+      client,
+      apiKeys: database.collection("developer_api_keys"),
+      adminUsers,
+      quotaCounters: developerQuotaCounters,
+      quotaStore: developerQuota,
+      auditWriter: audit,
     });
     const workerLeases = createMongoWorkerLeaseStore({
       collection: database.collection("worker_leases"),
@@ -352,6 +362,7 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
       ledger.ensureIndexes(),
       settlements.ensureIndexes(),
       accountReservations.ensureIndexes(),
+      developerApiKeys.ensureIndexes(),
       workerLeases.ensureIndexes(),
       marketData.ensureIndexes(),
       marketIntelligence.ensureIndexes(),
@@ -382,6 +393,7 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
       ledger,
       settlements,
       accountReservations,
+      developerApiKeys,
       developerQuota,
       workerLeases,
       marketData,
