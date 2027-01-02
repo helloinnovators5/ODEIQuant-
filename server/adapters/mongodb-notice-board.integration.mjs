@@ -379,5 +379,4 @@ test("replica-set Notice Board feed enforces tenant, workspace, audience, lifecy
     }),
     1,
   );
-
 });
