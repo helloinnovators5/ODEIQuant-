@@ -23,57 +23,57 @@ after(async () => {
 test("replica-set developer quotas enforce shared limits across concurrent requests and reset at the boundary", {
   skip: !uri,
 }, async () => {
-    client = new MongoClient(uri, {
-      serverSelectionTimeoutMS: 5_000,
-      connectTimeoutMS: 5_000,
-      maxPoolSize: 20,
-      retryWrites: true,
-    });
-    await client.connect();
-    database = client.db(databaseName);
-    await database.command({ ping: 1 });
+  client = new MongoClient(uri, {
+    serverSelectionTimeoutMS: 5_000,
+    connectTimeoutMS: 5_000,
+    maxPoolSize: 20,
+    retryWrites: true,
+  });
+  await client.connect();
+  database = client.db(databaseName);
+  await database.command({ ping: 1 });
 
-    const counters = database.collection("developer_api_quota_counters");
-    const store = createMongoDeveloperQuotaStore({ collection: counters });
-    const quota = {
-      tenantId: "integration-tenant",
-      keyId: "integration-key",
-      limit: 20,
-      windowDurationMs: 60_000,
-      nowMs: 1_000_000,
-    };
+  const counters = database.collection("developer_api_quota_counters");
+  const store = createMongoDeveloperQuotaStore({ collection: counters });
+  const quota = {
+    tenantId: "integration-tenant",
+    keyId: "integration-key",
+    limit: 20,
+    windowDurationMs: 60_000,
+    nowMs: 1_000_000,
+  };
 
-    const concurrent = await Promise.all(Array.from({ length: 60 }, () => store.consume(quota)));
-    assert.equal(concurrent.filter((result) => result.allowed).length, 20);
-    assert.equal(concurrent.filter((result) => !result.allowed).length, 40);
-    assert.equal(Math.max(...concurrent.map((result) => result.used)), 20);
+  const concurrent = await Promise.all(Array.from({ length: 60 }, () => store.consume(quota)));
+  assert.equal(concurrent.filter((result) => result.allowed).length, 20);
+  assert.equal(concurrent.filter((result) => !result.allowed).length, 40);
+  assert.equal(Math.max(...concurrent.map((result) => result.used)), 20);
 
-    const stored = await counters.findOne({
-      _id: JSON.stringify(["integration-tenant", "integration-key", 20, 60_000]),
-    });
-    assert.equal(stored.used, 20);
-    assert.equal(stored.windowStartMs, quota.nowMs);
+  const stored = await counters.findOne({
+    _id: JSON.stringify(["integration-tenant", "integration-key", 20, 60_000]),
+  });
+  assert.equal(stored.used, 20);
+  assert.equal(stored.windowStartMs, quota.nowMs);
 
-    const reset = await store.consume({
-      ...quota,
-      nowMs: quota.nowMs + quota.windowDurationMs,
-    });
-    assert.deepEqual(reset, {
-      allowed: true,
-      used: 1,
-      limit: 20,
-      remaining: 19,
-      windowStartMs: quota.nowMs + quota.windowDurationMs,
-      resetAtMs: quota.nowMs + quota.windowDurationMs * 2,
-      retryAfterMs: 0,
-    });
+  const reset = await store.consume({
+    ...quota,
+    nowMs: quota.nowMs + quota.windowDurationMs,
+  });
+  assert.deepEqual(reset, {
+    allowed: true,
+    used: 1,
+    limit: 20,
+    remaining: 19,
+    windowStartMs: quota.nowMs + quota.windowDurationMs,
+    resetAtMs: quota.nowMs + quota.windowDurationMs * 2,
+    retryAfterMs: 0,
+  });
 
-    const isolated = await store.consume({
-      ...quota,
-      keyId: "different-key",
-      nowMs: quota.nowMs + 1,
-    });
-    assert.equal(isolated.used, 1);
-    assert.equal(isolated.allowed, true);
+  const isolated = await store.consume({
+    ...quota,
+    keyId: "different-key",
+    nowMs: quota.nowMs + 1,
+  });
+  assert.equal(isolated.used, 1);
+  assert.equal(isolated.allowed, true);
   },
 );
