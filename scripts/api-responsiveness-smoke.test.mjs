@@ -22,10 +22,33 @@ async function withServer(handler, run) {
   }
 }
 
+function moduleReportFor(path) {
+  const id = path.split("/").at(-1);
+  return {
+    id,
+    name: `Test ${id}`,
+    implementation: {
+      status: "implemented",
+      engine: "server/modules/test.mjs",
+      exports: ["run"],
+      exportCount: 1,
+    },
+    integration: {
+      mode: "self-contained",
+      providerSeams: [],
+      note: "Deterministic test contract.",
+    },
+    selfCheck: { status: "pass", observed: { ok: true }, detail: null },
+  };
+}
+
 function responseFor(path) {
   if (path === "/v1/health") return { status: "ok" };
   if (path === "/v1/ready") return { status: "not_ready" };
   if (path === "/v1/module-reports") return { summary: {}, modules: [] };
+  if (/^\/v1\/module-reports\/OQ-(?:0[1-9]|1[0-9]|2[0-4])$/.test(path)) {
+    return moduleReportFor(path);
+  }
   return { route: path };
 }
 
@@ -275,6 +298,52 @@ describe("API responsiveness smoke harness", () => {
         const health = report.results.find((entry) => entry.route === "/v1/health");
         expect(health.invalidResponseFailures).toBe(3);
         expect(report.failures.healthFailed).toBe(true);
+      },
+    );
+  });
+
+  it("rejects a module detail whose report identity does not match its route", async () => {
+    await withServer(
+      (request, response) => {
+        response.writeHead(200, { "content-type": "application/json" });
+        const body =
+          request.url === "/v1/module-reports/OQ-24"
+            ? { ...moduleReportFor(request.url), id: "OQ-23" }
+            : responseFor(request.url);
+        response.end(JSON.stringify(body));
+      },
+      async (url) => {
+        const result = await executeSmoke(url, {
+          API_RESPONSIVENESS_ROUTES: "/v1/module-reports/OQ-24",
+        });
+        expect(result.code).toBe(1);
+        const report = JSON.parse(result.stdout);
+        const detail = report.results.find((entry) => entry.route === "/v1/module-reports/OQ-24");
+        expect(detail.invalidResponseFailures).toBe(3);
+        expect(report.failures.apiRouteFailed).toBe(true);
+      },
+    );
+  });
+
+  it("rejects a module detail with malformed self-check metadata", async () => {
+    await withServer(
+      (request, response) => {
+        response.writeHead(200, { "content-type": "application/json" });
+        const body =
+          request.url === "/v1/module-reports/OQ-24"
+            ? { ...moduleReportFor(request.url), selfCheck: { status: "pass", observed: [], detail: null } }
+            : responseFor(request.url);
+        response.end(JSON.stringify(body));
+      },
+      async (url) => {
+        const result = await executeSmoke(url, {
+          API_RESPONSIVENESS_ROUTES: "/v1/module-reports/OQ-24",
+        });
+        expect(result.code).toBe(1);
+        const report = JSON.parse(result.stdout);
+        const detail = report.results.find((entry) => entry.route === "/v1/module-reports/OQ-24");
+        expect(detail.invalidResponseFailures).toBe(3);
+        expect(report.failures.apiRouteFailed).toBe(true);
       },
     );
   });

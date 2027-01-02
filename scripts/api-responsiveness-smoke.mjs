@@ -113,7 +113,44 @@ function validResponseContract(path, payload) {
       Array.isArray(payload.modules)
     );
   }
-  return true;
+  const moduleRoute = /^\/v1\/module-reports\/(OQ-(?:0[1-9]|1[0-9]|2[0-4]))$/.exec(path);
+  if (moduleRoute) {
+    const implementation = payload.implementation;
+    const integration = payload.integration;
+    const selfCheck = payload.selfCheck;
+    return (
+      payload.id === moduleRoute[1] &&
+      typeof payload.name === "string" &&
+      payload.name.trim().length > 0 &&
+      implementation !== null &&
+      typeof implementation === "object" &&
+      !Array.isArray(implementation) &&
+      ["implemented", "not-implemented"].includes(implementation.status) &&
+      typeof implementation.engine === "string" &&
+      implementation.engine.trim().length > 0 &&
+      Array.isArray(implementation.exports) &&
+      implementation.exports.every((name) => typeof name === "string" && name.length > 0) &&
+      Number.isSafeInteger(implementation.exportCount) &&
+      implementation.exportCount === implementation.exports.length &&
+      integration !== null &&
+      typeof integration === "object" &&
+      !Array.isArray(integration) &&
+      ["self-contained", "adapter-interface"].includes(integration.mode) &&
+      Array.isArray(integration.providerSeams) &&
+      integration.providerSeams.every((seam) => typeof seam === "string" && seam.length > 0) &&
+      typeof integration.note === "string" &&
+      integration.note.trim().length > 0 &&
+      selfCheck !== null &&
+      typeof selfCheck === "object" &&
+      !Array.isArray(selfCheck) &&
+      ["pass", "fail", "missing"].includes(selfCheck.status) &&
+      selfCheck.observed !== null &&
+      typeof selfCheck.observed === "object" &&
+      !Array.isArray(selfCheck.observed) &&
+      (selfCheck.detail === null || typeof selfCheck.detail === "string")
+    );
+  }
+  return false;
 }
 
 async function requestOnce(path) {
