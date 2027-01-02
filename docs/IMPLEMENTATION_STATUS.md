@@ -1,3 +1,14 @@
+## Current-main parallel engineering checkpoint — 2 January 2027, PR #859
+
+- Current main base for this clean quota branch: `df4bafe53550a1bef03c7889e09b5cecb69f1ef0` (PR #856). The quota work is isolated in [PR #859](https://github.com/helloinnovators5/ODEIQuant-/pull/859), created from this current main SHA.
+- Earlier quota PR #858 is not a safe merge candidate: its head was 38 commits ahead and 2 commits behind main, GitHub reported it non-mergeable, and its Vercel check failed at the build-rate limit. PR #859 cleanly reapplies only the quota store, unit/integration tests, runtime composition and package test-script changes on current main.
+- PR #859 is a MongoDB durable fixed-window quota storage primitive. API-key middleware/route enforcement, entitlement resolution, usage analytics, billing metering, retention, portal/SDK/webhook management and production load acceptance remain incomplete. No production quota enforcement is claimed.
+- PR #853 is merged: MongoDB Notice Board lifecycle, publication-time audience snapshots, idempotent notifications and inbox/read-state primitives exist. PostgreSQL remains the Notice Board HTTP and worker authority; no production cutover is claimed.
+- PR #854 is merged: mobile dashboard drawer contrast was corrected and expanded mobile navigation accessibility scans passed 92 tests (10 skipped, 0 failures). Manual screen-reader and real-device sign-off, actual browser zoom interaction, authenticated production journeys, visual regression baselines and backend load/concurrency/soak/SLO measurements remain outstanding.
+- The current documentation manifest reports 89 documents. The prior source inventory audit mapped 89 source files to 89 unique HTML destinations; the prior deployed-page sweep passed 89/89. Re-run the complete source/manifest/generated-HTML reconciliation after the next documentation-changing merge.
+- The latest verified production readiness response remains HTTP 503; no current-main production promotion is established. Keep authentication, PostgreSQL and application readiness gates closed until verified.
+- Module acceptance remains separate from self-checks: do not mark the 24 OQ modules fully built/operational without end-to-end acceptance evidence.
+
 ## Post-merge implementation checkpoint — 2 January 2027
 
 - Main commit: `c9885fc8b99021e448ef8f4cebe8a7733aca44cc` (PR #854).
