@@ -436,8 +436,22 @@ export function createServerRuntime({
       }),
     );
   }
-  const developerApiKeyRepository = pool ? createPostgresDeveloperApiKeyRepository(pool) : undefined;
-  const developerApiKeyService = pool
+  const developerApiKeyRepository = mongoConfigured
+    ? Object.freeze({
+        create: (...args) => mongoRuntimePromise.then((mongo) => mongo.developerApiKeys.create(...args)),
+        findByPrefix: (...args) => mongoRuntimePromise.then((mongo) => mongo.developerApiKeys.findByPrefix(...args)),
+        findById: (...args) => mongoRuntimePromise.then((mongo) => mongo.developerApiKeys.findById(...args)),
+        revoke: (...args) => mongoRuntimePromise.then((mongo) => mongo.developerApiKeys.revoke(...args)),
+        rotate: (...args) => mongoRuntimePromise.then((mongo) => mongo.developerApiKeys.rotate(...args)),
+        listForWorkspace: (...args) => mongoRuntimePromise.then((mongo) => mongo.developerApiKeys.listForWorkspace(...args)),
+        listQuotaUsageForWorkspace: (...args) =>
+          mongoRuntimePromise.then((mongo) => mongo.developerApiKeys.listQuotaUsageForWorkspace(...args)),
+        consumeQuota: (...args) => mongoRuntimePromise.then((mongo) => mongo.developerApiKeys.consumeQuota(...args)),
+      })
+    : pool
+      ? createPostgresDeveloperApiKeyRepository(pool)
+      : undefined;
+  const developerApiKeyService = developerApiKeyRepository
     ? createDeveloperApiKeyService({
         repository: developerApiKeyRepository,
         allowedScopes: allowedDeveloperApiScopes,
