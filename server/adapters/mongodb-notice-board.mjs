@@ -254,8 +254,8 @@ export function createMongoNoticeBoardStore({
         result = await work(session);
       });
       return result;
-    } catch {
-      throw new Error("MongoDB Notice Board transaction failed.");
+    } catch (error) {
+      throw new Error("MongoDB Notice Board transaction failed.", { cause: error });
     } finally {
       await session.endSession();
     }
