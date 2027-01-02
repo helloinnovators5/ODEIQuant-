@@ -46,7 +46,7 @@ function responseFor(path) {
   if (path === "/v1/health") return { status: "ok" };
   if (path === "/v1/ready") return { status: "not_ready" };
   if (path === "/v1/module-reports") return { summary: {}, modules: [] };
-  if (/^\\/v1\\/module-reports\\/OQ-(?:0[1-9]|1[0-9]|2[0-4])$/.test(path)) {
+  if (/^\/v1\/module-reports\/OQ-(?:0[1-9]|1[0-9]|2[0-4])$/.test(path)) {
     return moduleReportFor(path);
   }
   return { route: path };
