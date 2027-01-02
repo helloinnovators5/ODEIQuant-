@@ -229,6 +229,9 @@ describe("MongoDB developer quota store", () => {
       windowDurationMs: 10_000,
       nowMs: 1_000,
     };
+    await expect(store.consume({ ...base, tenantId: " " })).rejects.toThrow(/bounded identifier/);
+    await expect(store.consume({ ...base, tenantId: " tenant-a" })).rejects.toThrow(/bounded identifier/);
+    await expect(store.consume({ ...base, keyId: "key-a " })).rejects.toThrow(/bounded identifier/);
     await expect(store.consume({ ...base, limit: 0 })).rejects.toThrow(/limit/);
     await expect(store.consume({ ...base, windowDurationMs: 999 })).rejects.toThrow(/windowDurationMs/);
     await expect(store.consume({ ...base, nowMs: -1 })).rejects.toThrow(/nowMs/);
