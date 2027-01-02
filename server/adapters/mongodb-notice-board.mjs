@@ -271,6 +271,44 @@ export function createMongoNoticeBoardStore({
     await auditWriter.appendInTransaction({ event, session });
   }
 
+  async function resolveRecipients({ tenantId, workspaceId, audience, session }) {
+    const raw = await resolveAudienceRecipients({ tenantId, workspaceId, audience, session });
+    return validatedUuidList(raw, "notice audience recipients");
+  }
+
+  async function enqueueNotifications({ notice, recipientIds, now, session }) {
+    for (const recipientUserId of recipientIds) {
+      const result = await notifications.updateOne(
+        { noticeId: notice.id, recipientUserId },
+        {
+          $setOnInsert: {
+            notificationId: randomUUID(),
+            noticeId: notice.id,
+            tenantId: notice.tenantId,
+            workspaceId: notice.workspaceId,
+            recipientUserId,
+            createdAt: now,
+            readAt: null,
+            schemaVersion: 1,
+          },
+        },
+        { upsert: true, session },
+      );
+      if (result?.acknowledged !== true) {
+        throw new Error("Notice notification enqueue was not acknowledged.");
+      }
+    }
+  }
+
+  async function activeViewer({ userId, tenantId, workspaceId, session }) {
+    const viewer = await resolveViewer({ userId, tenantId, workspaceId, session });
+    if (!viewer) return null;
+    const record = plainRecord(viewer, "notice viewer");
+    return Object.freeze({
+      roles: validatedRoleList(record.roles, "viewer.roles"),
+    });
+  }
+
   return Object.freeze({
     ensureIndexes,
 
