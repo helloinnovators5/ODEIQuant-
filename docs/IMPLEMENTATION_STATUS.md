@@ -1,6 +1,6 @@
 ## Developer Platform — 2 January 2027, PR #855
 
-- Added MongoDB-native atomic fixed-window quota storage, runtime composition and replica-set concurrency/reset test. The counter identity excludes the configured limit so an entitlement change cannot reset usage mid-window.
+- Added MongoDB-native atomic fixed-window quota storage, runtime composition and replica-set concurrency/reset test. The counter identity excludes the configured limit so an entitlement change cannot reset usage mid-window. Downgrades below already-consumed usage remain denied until the active window resets.
 - The storage foundation is not yet connected to API-key request middleware, plan entitlements or usage analytics; Developer Platform remains partially operational.
 - No production quota enforcement or billing metering is claimed.
 
