@@ -147,6 +147,51 @@ test("MongoDB MAC control plane stores metadata, deduplicates jobs and fences wo
   });
   assert.equal(finished.state, "succeeded");
 
+  await assert.rejects(
+    () =>
+      store.bindProvider({
+        provider: "namecheap",
+        accountReference: "account/main",
+        targetReference: "domain/odeiquant.example",
+        credentialReference: "kms://mac/namecheap/account-main",
+        capabilities: ["dns.records.read", "invalid capability"],
+      }),
+    /invalid entry/,
+  );
+  let capabilityGetterCalled = false;
+  const unsafeCapabilities = [];
+  Object.defineProperty(unsafeCapabilities, "0", {
+    enumerable: true,
+    get() {
+      capabilityGetterCalled = true;
+      return "dns.records.write";
+    },
+  });
+  unsafeCapabilities.length = 1;
+  await assert.rejects(
+    () =>
+      store.bindProvider({
+        provider: "namecheap",
+        accountReference: "account/main",
+        targetReference: "domain/odeiquant.example",
+        credentialReference: "kms://mac/namecheap/account-main",
+        capabilities: unsafeCapabilities,
+      }),
+    /dense and contain own data entries only/,
+  );
+  assert.equal(capabilityGetterCalled, false);
+  await assert.rejects(
+    () =>
+      store.bindProvider({
+        provider: "namecheap",
+        accountReference: "account/main",
+        targetReference: "domain/odeiquant.example",
+        credentialReference: "kms://mac/namecheap/account-main",
+        capabilities: ["dns.records.read", "dns.records.read"],
+      }),
+    /duplicates/,
+  );
+
   await store.bindProvider({
     provider: "namecheap",
     accountReference: "account/main",
