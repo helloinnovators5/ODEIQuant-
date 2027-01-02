@@ -679,7 +679,7 @@ export function createServerRuntime({
       }
     : resolvedAuthenticate;
 
-  const readiness = async () => {
+  const readinessReport = async () => {
     // Production readiness represents the complete browser-admin lifecycle, not merely
     // bearer-token API availability. A production server must have PostgreSQL, the
     // trusted-origin/session-security boundary and the composed OIDC authorization-code
@@ -692,24 +692,49 @@ export function createServerRuntime({
       env.NODE_ENV === "production"
         ? Boolean(sessionSecurity && resolvedOidcLogin)
         : typeof resolvedAuthenticate === "function" || Boolean(sessionSecurity && resolvedOidcLogin);
-    // Production is not ready unless both the transitional PostgreSQL
-    // services and the native MongoDB runtime are configured. This prevents a
-    // healthy PostgreSQL-only deployment from being reported ready while the
-    // required native datastore is absent.
-    if (!pool || !authenticationReady || (env.NODE_ENV === "production" && !mongoRuntimePromise)) {
-      return false;
+    const checks = {
+      authentication: authenticationReady,
+      postgres: null,
+      mongodb: null,
+    };
+    const probes = [];
+    if (pool) {
+      probes.push(
+        pool
+          .query("SELECT 1 AS healthy")
+          .then(() => {
+            checks.postgres = true;
+          })
+          .catch(() => {
+            checks.postgres = false;
+          }),
+      );
+    } else {
+      checks.postgres = false;
     }
-    try {
-      await pool.query("SELECT 1 AS healthy");
-      if (mongoRuntimePromise) {
-        const mongo = await mongoRuntimePromise;
-        await mongo.ping();
-      }
-      return true;
-    } catch {
-      return false;
+    if (mongoRuntimePromise) {
+      probes.push(
+        mongoRuntimePromise
+          .then(async (mongo) => {
+            await mongo.ping();
+            checks.mongodb = true;
+          })
+          .catch(() => {
+            checks.mongodb = false;
+          }),
+      );
+    } else {
+      checks.mongodb = env.NODE_ENV === "production" ? false : null;
     }
+    await Promise.all(probes);
+    const mongoRequired = env.NODE_ENV === "production" || Boolean(mongoRuntimePromise);
+    const ready =
+      checks.postgres === true &&
+      checks.authentication === true &&
+      (!mongoRequired || checks.mongodb === true);
+    return Object.freeze({ ready, checks: Object.freeze({ ...checks }) });
   };
+  const readiness = async () => (await readinessReport()).ready;
 
   const webhookHandlers = Object.fromEntries(
     runtimeWebhookProviders.map(({ providerId, verifyRequest }) => [
@@ -737,6 +762,7 @@ export function createServerRuntime({
     changeRequestService,
     auditWriter,
     readiness,
+    readinessReport,
     allowedOrigins,
     allowedVercelTargets,
     oidcLogin: resolvedOidcLogin,
@@ -750,6 +776,8 @@ export function createServerRuntime({
 
   return {
     server,
+    readiness,
+    readinessReport,
     sessionBootstrap,
     sessionSecurity,
     oidcLogin: resolvedOidcLogin,

@@ -150,7 +150,10 @@ describe("server runtime wiring", () => {
 
     const ready = await fetch(`${baseUrl}/v1/ready`);
     expect(ready.status).toBe(503);
-    expect(await ready.json()).toEqual({ status: "not_ready" });
+    expect(await ready.json()).toEqual({
+      status: "not_ready",
+      checks: { application: true, authentication: false, mongodb: null, postgres: true },
+    });
 
     const admin = await fetch(`${baseUrl}/v1/admin/dashboard`);
     expect(admin.status).toBe(503);
@@ -347,7 +350,10 @@ describe("server runtime wiring", () => {
     // composition must also be installed.
     const ready = await fetch(`${baseUrl}/v1/ready`);
     expect(ready.status).toBe(503);
-    expect(await ready.json()).toEqual({ status: "not_ready" });
+    expect(await ready.json()).toEqual({
+      status: "not_ready",
+      checks: { application: true, authentication: false, mongodb: false, postgres: true },
+    });
   });
 
   it("keeps production readiness closed when MongoDB is absent even with PostgreSQL and browser OIDC", async () => {
@@ -369,7 +375,10 @@ describe("server runtime wiring", () => {
 
     const ready = await fetch(`${baseUrl}/v1/ready`);
     expect(ready.status).toBe(503);
-    expect(await ready.json()).toEqual({ status: "not_ready" });
+    expect(await ready.json()).toEqual({
+      status: "not_ready",
+      checks: { application: true, authentication: true, mongodb: false, postgres: true },
+    });
   });
 
   it("marks production ready only when PostgreSQL, MongoDB and browser OIDC are composed", async () => {
@@ -423,7 +432,10 @@ describe("server runtime wiring", () => {
     // issuer/JWKS configuration is required for this browser-only deployment.
     const ready = await fetch(`${baseUrl}/v1/ready`);
     expect(ready.status).toBe(200);
-    expect(await ready.json()).toEqual({ status: "ready" });
+    expect(await ready.json()).toEqual({
+      status: "ready",
+      checks: { application: true, authentication: true, mongodb: true, postgres: true },
+    });
   });
 
   it("does not allow caller configuration to replace the built-in synthetic market fixture provider", () => {
@@ -639,6 +651,61 @@ describe("server runtime wiring", () => {
     expect(collections.has("ledger_entries")).toBe(true);
     const ready = await fetch(`${baseUrl}/v1/ready`);
     expect(ready.status).toBe(200);
+  });
+
+  it("probes MongoDB even when PostgreSQL and OIDC are not configured", async () => {
+    const commands = [];
+    const collections = new Map();
+    class FakeMongoClient {
+      constructor() {}
+      async connect() {}
+      db(name) {
+        expect(name).toBe("odei_runtime_test");
+        return {
+          command: async (command) => {
+            commands.push(command);
+            return command.hello === 1
+              ? { setName: "odei-runtime-test-rs", logicalSessionTimeoutMinutes: 30 }
+              : { ok: 1 };
+          },
+          collection: (collectionName) => {
+            if (!collections.has(collectionName)) {
+              collections.set(collectionName, {
+                createIndex: async () => "index-created",
+                updateMany: async () => ({ modifiedCount: 0 }),
+                updateOne: async () => ({}),
+                findOne: async () => null,
+                countDocuments: async () => 0,
+                findOneAndUpdate: async () => ({ value: null }),
+                insertOne: async () => ({}),
+                deleteOne: async () => ({}),
+                find: () => ({ sort: () => ({ limit: () => ({ toArray: async () => [] }) }) }),
+              });
+            }
+            return collections.get(collectionName);
+          },
+        };
+      }
+      startSession() {
+        return { withTransaction: async (work) => work(), endSession: async () => {} };
+      }
+      async close() {}
+    }
+
+    const runtime = createServerRuntime({
+      env: {
+        NODE_ENV: "production",
+        MONGODB_URI: "mongodb://127.0.0.1:27017",
+        MONGODB_DATABASE: "odei_runtime_test",
+        ADMIN_ALLOWED_ORIGINS: "https://admin.odeiquant.example",
+      },
+      MongoClientClass: FakeMongoClient,
+    });
+    await expect(runtime.readinessReport()).resolves.toEqual({
+      ready: false,
+      checks: { authentication: false, postgres: false, mongodb: true },
+    });
+    expect(commands).toContainEqual({ ping: 1 });
   });
 
   it("requires durable MongoDB replay protection before configuring webhook providers", () => {
