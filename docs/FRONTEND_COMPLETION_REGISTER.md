@@ -1,3 +1,17 @@
+# Current-main and whole-docs recheck — 2 January 2027, after PR #868
+
+This is the latest checkpoint and supersedes earlier current-status statements below wherever they conflict. Earlier dates and counts are retained as historical evidence.
+
+- **Main:** `171847489583c1c2910857b3721153e0aa161563`. PR #868 merged. Exact-main Vite CI, Browser E2E and CodeQL passed.
+- **Documentation:** all 94 manifest-listed Markdown/YAML source files were fetched and scanned. The manifest contains 94 entries and 94 unique HTML destinations; no missing or stale manifest paths were found. The content scan looked for TODO/FIXME/XXX markers, potentially overstated production/live-trading language and outdated 85/87/88/89 inventory counts. Older count matches occur in historical snapshots and require dated-context interpretation; they are not current inventory.
+- **Production:** canonical origin `https://odeiquant.vercel.app`; latest inspected deployment remains `dpl_2AhxL947cwKMmLJS5CTEDGN1M3uL` built from `b245bfdc486d9746f869785b4dacd58967c0193a`, behind main. The production manifest still has 89 entries. Homepage and health return 200; readiness returns 503 (MongoDB true, authentication/PostgreSQL/application false).
+- **Frontend:** the automated responsive matrix covers OQ-01–OQ-24 at 12 widths (320–1920px), with browser and keyboard/focus coverage. Complete manual device, screen-reader, touch-target and authenticated production acceptance remains outstanding.
+- **Backend:** bounded GET-only API smoke checks validate JSON contracts. Authenticated concurrency, throughput/latency baselines, saturation, database pool/worker contention, soak, recovery and production SLO acceptance remain outstanding.
+- **Developer Platform correction:** `/v1/developer/workbench/*` is already Bearer API-key protected with the `workbench:read` scope and durable quota consumption through `authorizeAndConsume`. Tests exist in `server/app.test.mjs` and `server/modules/developer-api-keys.test.mjs`. Earlier documentation/issue text claiming there was no public Developer API-key middleware was incorrect. Remaining work concerns broader API coverage, entitlements, billing-grade metering, portal/SDK/OAuth/service-account features, webhook lifecycle and production acceptance.
+- **Module acceptance:** OQ-01–OQ-24 remain 24 In Progress / 0 Verified Built. No live execution or profitable autonomous trading claim is made.
+
+---
+
 # Current frontend/backend acceptance checkpoint — 2 January 2027, after PR #847
 
 - Production Vercel deployment READY: `dpl_7ksaYXU1LBbHDQvJdd4u7gHj4eXQ`, exact main SHA `5db9418a3c975151c0edd7745cf9743298b48985`, canonical alias `https://odeiquant.vercel.app`.

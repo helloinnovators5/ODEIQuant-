@@ -1,3 +1,28 @@
+# Latest holistic documentation recheck — 2 January 2027, after PR #868
+
+## Inventory and content scan
+
+- Current `docs/library-manifest.json` contains 94 entries.
+- Recursive repository tree contains 94 Markdown/YAML documentation sources under `docs/`.
+- Manifest/source parity: 94/94; no missing paths, stale paths or duplicate HTML destinations.
+- All 94 manifest-listed source files were fetched and scanned in eight-file batches (total 12 batches).
+- The content scan checked TODO/FIXME/XXX markers, language that could overstate production/live-trading readiness, and obsolete 85/87/88/89 source-inventory counts. Historical dated records legitimately contain old counts and old production observations; those must remain as historical evidence and be superseded by newer dated checkpoints, not silently rewritten.
+- This automated phrase scan is a consistency aid, not a claim that every paragraph, code sample, link and requirement was individually proofread or independently validated. The earlier substantive audit remains complementary.
+
+## Current implementation evidence
+
+- Main is `171847489583c1c2910857b3721153e0aa161563`; PR #868 is merged and exact-main Vite CI, Browser E2E and CodeQL passed.
+- Production remains behind main on `b245bfdc486d9746f869785b4dacd58967c0193a`; it serves an 89-entry docs manifest, while main has 94 sources.
+- Production readiness is HTTP 503: MongoDB true; authentication, PostgreSQL and application readiness false.
+- Public Developer workbench API-key middleware is present: `/v1/developer/workbench/*` uses Bearer credentials, `workbench:read` scope and `authorizeAndConsume` quota enforcement. Earlier statements that no public Developer API-key middleware existed were incorrect. Broader public API route coverage and the rest of the Developer Platform remain incomplete.
+- OQ-01–OQ-24 remain In Progress; none are promoted to Verified Built by shared foundations or CI alone.
+
+## Responsiveness acceptance boundary
+
+Existing automated frontend responsive coverage and bounded API JSON smoke checks are documented in `FRONTEND_BACKEND_RESPONSIVENESS_ACCEPTANCE.md`. Manual real-device/accessibility acceptance and authenticated backend load, concurrency, soak, recovery and production SLO evidence remain open.
+
+---
+
 # Current documentation and ecosystem audit addendum — 2 January 2027
 
 This addendum supersedes the earlier 1 January documentation count and older implementation/deployment snapshots below wherever they conflict. The full historical audit remains intact.

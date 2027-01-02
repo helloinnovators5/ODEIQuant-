@@ -1,3 +1,19 @@
+# Current route-level authorization correction — 2 January 2027
+
+A fresh source and test inspection confirms the public Developer workbench is already protected by the API-key service:
+
+- `server/app.mjs` requires a Bearer token for `/v1/developer/workbench/*`.
+- It calls `authorizeAndConsume` with required scope `workbench:read`.
+- The route returns fail-closed responses for missing credentials, unavailable authorization, invalid/expired credentials, missing scope/context and exhausted quota.
+- The service validates credential digest/prefix, revocation/expiry, scope, tenant/workspace context and durable quota admission.
+- Route tests are in `server/app.test.mjs`; service credential/scope/quota tests are in `server/modules/developer-api-keys.test.mjs`.
+
+Therefore, the earlier item 1 in the Remaining acceptance gaps section (“Verify complete API route/middleware enforcement for every protected resource…”) must not be interpreted as meaning that no public API-key middleware exists. A public workbench route is already protected and tested. The outstanding acceptance is to inventory every planned public Developer API route, prove each route's required scope and quota policy, and implement/verify missing route coverage where the API catalogue requires it.
+
+This correction does not claim the entire Developer Platform is complete or production-ready. Entitlements, billing-grade metering, usage retention/analytics, developer portal, SDKs, OAuth/service accounts, webhook management and production end-to-end acceptance remain open.
+
+---
+
 # Developer Platform MongoDB API-key lifecycle
 
 **Checkpoint:** 2 January 2027  
