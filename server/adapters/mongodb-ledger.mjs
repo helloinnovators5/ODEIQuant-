@@ -287,28 +287,44 @@ export function createMongoLedgerStore({ collection } = {}) {
       "Ledger query",
       limit,
     );
-    const entries = await Promise.all(
-      records.map(async (record) => {
-        const entry = readStoredLedgerRecord(record, scope);
-        if (entry.reversal === true) {
-          const original = await collection.findOne({
-            tenantId: scope.tenantId,
-            workspaceId: scope.workspaceId,
-            entryId: entry.reversesEntryId,
-          });
-          if (!original) throw new Error("The original journal entry is missing for a stored reversal.");
-          validateReversal(
-            entry,
-            readStoredLedgerRecord(original, {
-              tenantId: scope.tenantId,
-              workspaceId: scope.workspaceId,
-              entryId: entry.reversesEntryId,
-            }),
-          );
-        }
-        return entry;
-      }),
+    const entries = records.map((record) => readStoredLedgerRecord(record, scope));
+    const reversalIds = new Set(
+      entries.filter((entry) => entry.reversal === true).map((entry) => entry.reversesEntryId),
     );
+    if (reversalIds.size > 0) {
+      // Validate all original entries in one scoped query rather than issuing
+      // one database round trip per reversal (N+1 query amplification).
+      const originals = readDenseRecords(
+        await collection
+          .find({
+            ...scope,
+            entryId: { $in: [...reversalIds] },
+          })
+          .toArray(),
+        "Ledger reversal originals",
+        reversalIds.size,
+      );
+      const originalsById = new Map();
+      for (const record of originals) {
+        const document = plainDataObject(record, "Stored ledger reversal original");
+        if (typeof document.entryId !== "string" || !reversalIds.has(document.entryId)) {
+          throw new Error("Ledger reversal original query returned an unexpected entry.");
+        }
+        if (originalsById.has(document.entryId)) {
+          throw new Error("Ledger reversal original query returned duplicate entries.");
+        }
+        originalsById.set(
+          document.entryId,
+          readStoredLedgerRecord(document, { ...scope, entryId: document.entryId }),
+        );
+      }
+      for (const entry of entries) {
+        if (entry.reversal !== true) continue;
+        const original = originalsById.get(entry.reversesEntryId);
+        if (!original) throw new Error("The original journal entry is missing for a stored reversal.");
+        validateReversal(entry, original);
+      }
+    }
     return Object.freeze(entries);
   }
 
