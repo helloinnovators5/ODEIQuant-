@@ -181,15 +181,18 @@ export function createMongoDeveloperQuotaStore({ collection } = {}) {
       ) {
         throw new Error("MongoDB returned an invalid quota counter.");
       }
+      const decision = evaluateApiQuota({
+        used: allowed ? Math.max(0, used - 1) : used,
+        limit,
+        windowStartMs,
+        windowDurationMs,
+        nowMs,
+      });
       return Object.freeze({
-        ...evaluateApiQuota({
-          used,
-          limit,
-          windowStartMs,
-          windowDurationMs,
-          nowMs,
-        }),
+        ...decision,
         allowed,
+        used,
+        remaining: Math.max(0, limit - used),
       });
     },
   });
