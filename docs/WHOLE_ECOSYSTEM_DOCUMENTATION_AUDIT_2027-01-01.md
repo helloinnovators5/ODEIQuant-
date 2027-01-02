@@ -751,3 +751,13 @@ This confirms manifest-to-source inventory cardinality and successful source ret
 - Responsive browser coverage and bounded API smoke tooling do not prove manual accessibility acceptance, representative backend load performance or production SLOs.
 - Production authentication/readiness, complete settlement reconciliation, licensed market-data ingestion, Developer Platform API-key lifecycle, Telegram, WooCommerce, WordPress and PQC remain separately gated workstreams.
 - No autonomous profitability or live-money trading readiness is claimed.
+
+
+## Cross-document reconciliation — 2 January 2027, after PR #861
+
+- PR #861 merged as `b245bfdc486d9746f869785b4dacd58967c0193a`; its exact PR head passed all five checks: Vite CI, Browser E2E, MongoDB replica-set integration, PostgreSQL migration tests and CodeQL.
+- MongoDB API-key lifecycle now has a dedicated source document, `DEVELOPER_PLATFORM_MONGODB_API_KEY_LIFECYCLE.md`, and the platform expansion/status registers were reconciled. The 89-source count recorded above is historical for the pre-PR #861 documentation set; the new source raises the expected inventory to 90 after the manifest and HTML generator are rebuilt.
+- PR #861 is a partial Developer Platform persistence/lifecycle slice. It does not complete broad protected-resource enforcement, plan entitlements, billing-grade metering, usage analytics, portal, SDKs, OAuth/service accounts, webhook management or production operational acceptance.
+- The 24-module catalogue remains 24 In Progress / 0 Verified Built. Targeted merges do not promote complete modules.
+- PR #861 Browser E2E passing does not certify backend responsiveness, production performance, manual accessibility, authenticated production workflows or route-class SLOs.
+- Production deployment/readiness and live-money trading status are not inferred from merge or CI. The latest post-merge workflow and canonical production checks must be verified independently.
