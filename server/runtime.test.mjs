@@ -150,7 +150,10 @@ describe("server runtime wiring", () => {
 
     const ready = await fetch(`${baseUrl}/v1/ready`);
     expect(ready.status).toBe(503);
-    expect(await ready.json()).toEqual({ status: "not_ready" });
+    expect(await ready.json()).toEqual({
+      status: "not_ready",
+      checks: { application: true, authentication: false, mongodb: null, postgres: true },
+    });
 
     const admin = await fetch(`${baseUrl}/v1/admin/dashboard`);
     expect(admin.status).toBe(503);
@@ -347,7 +350,10 @@ describe("server runtime wiring", () => {
     // composition must also be installed.
     const ready = await fetch(`${baseUrl}/v1/ready`);
     expect(ready.status).toBe(503);
-    expect(await ready.json()).toEqual({ status: "not_ready" });
+    expect(await ready.json()).toEqual({
+      status: "not_ready",
+      checks: { application: true, authentication: false, mongodb: false, postgres: true },
+    });
   });
 
   it("keeps production readiness closed when MongoDB is absent even with PostgreSQL and browser OIDC", async () => {
@@ -369,7 +375,10 @@ describe("server runtime wiring", () => {
 
     const ready = await fetch(`${baseUrl}/v1/ready`);
     expect(ready.status).toBe(503);
-    expect(await ready.json()).toEqual({ status: "not_ready" });
+    expect(await ready.json()).toEqual({
+      status: "not_ready",
+      checks: { application: true, authentication: true, mongodb: false, postgres: true },
+    });
   });
 
   it("marks production ready only when PostgreSQL, MongoDB and browser OIDC are composed", async () => {
@@ -423,7 +432,10 @@ describe("server runtime wiring", () => {
     // issuer/JWKS configuration is required for this browser-only deployment.
     const ready = await fetch(`${baseUrl}/v1/ready`);
     expect(ready.status).toBe(200);
-    expect(await ready.json()).toEqual({ status: "ready" });
+    expect(await ready.json()).toEqual({
+      status: "ready",
+      checks: { application: true, authentication: true, mongodb: true, postgres: true },
+    });
   });
 
   it("does not allow caller configuration to replace the built-in synthetic market fixture provider", () => {
