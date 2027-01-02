@@ -81,42 +81,6 @@ test("replica-set Notice Board feed enforces tenant, workspace, audience, lifecy
         .toArray();
       return activeRows.map((row) => row.id);
     },
-    countActiveAudienceMembers: async ({
-      tenantId: scopedTenant,
-      workspaceId: scopedWorkspace,
-      audience,
-      session,
-    }) => {
-      const audienceFilter = {
-        tenantId: scopedTenant,
-        workspaceId: scopedWorkspace,
-        state: "active",
-      };
-      if (audience.type === "roles") audienceFilter.roleKey = { $in: audience.ids };
-      else if (audience.type === "users") audienceFilter.adminUserId = { $in: audience.ids };
-      else if (audience.type === "workspaces") audienceFilter.workspaceId = { $in: audience.ids };
-      const rows = await memberships
-        .aggregate(
-          [
-            { $match: audienceFilter },
-            {
-              $lookup: {
-                from: "admin_users",
-                localField: "adminUserId",
-                foreignField: "id",
-                as: "memberAdmin",
-              },
-            },
-            { $unwind: "$memberAdmin" },
-            { $match: { "memberAdmin.active": true } },
-            { $group: { _id: "$adminUserId" } },
-            { $count: "audienceCount" },
-          ],
-          session ? { session } : undefined,
-        )
-        .toArray();
-      return Number(rows[0]?.audienceCount ?? 0);
-    },
   });
   await store.ensureIndexes();
 
@@ -192,6 +156,28 @@ test("replica-set Notice Board feed enforces tenant, workspace, audience, lifecy
     { adminUserId: authorId, tenantId, workspaceId, state: "active", roleKey: "operator" },
   ]);
   const acknowledgeableNoticeId = docs[0].noticeId;
+  await notifications.insertMany([
+    {
+      notificationId: randomUUID(),
+      noticeId: acknowledgeableNoticeId,
+      tenantId,
+      workspaceId,
+      recipientUserId: viewerId,
+      createdAt: base.publishAt,
+      readAt: null,
+      schemaVersion: 1,
+    },
+    {
+      notificationId: randomUUID(),
+      noticeId: acknowledgeableNoticeId,
+      tenantId,
+      workspaceId,
+      recipientUserId: otherUserId,
+      createdAt: base.publishAt,
+      readAt: null,
+      schemaVersion: 1,
+    },
+  ]);
   await notices.updateOne({ noticeId: acknowledgeableNoticeId }, { $set: { requiresAcknowledgement: true } });
   const acknowledgementTime = new Date("2026-12-29T12:30:00.000Z");
   const firstAcknowledgement = await store.acknowledge({
