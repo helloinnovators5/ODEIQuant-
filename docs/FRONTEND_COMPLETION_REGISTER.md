@@ -1,3 +1,16 @@
+# Current frontend/backend acceptance checkpoint — 2 January 2027, after PR #847
+
+- Production Vercel deployment READY: `dpl_7ksaYXU1LBbHDQvJdd4u7gHj4eXQ`, exact main SHA `5db9418a3c975151c0edd7745cf9743298b48985`, canonical alias `https://odeiquant.vercel.app`.
+- Live health and module-report endpoints return HTTP 200. Readiness remains HTTP 503 with MongoDB true, but authentication, transitional PostgreSQL and application checks false.
+- Merged responsive browser coverage includes the homepage and all 24 OQ routes across Chromium, Firefox and WebKit at 12 viewport widths. Automated axe-core WCAG 2.1/2.2 A/AA checks cover homepage, dashboard shell, knowledge base and module detail at 320px and 1440px.
+- PR #846 fixes the API responsiveness warm-up integer parser and verifies successful HTTP 200 responses for each warmed route.
+- Outstanding frontend acceptance: real authenticated journeys, manual screen-reader and real-device checks, representative authenticated load/concurrency, soak/failure testing and production SLO certification.
+- All 24 OQ modules remain In Progress / 0 Verified Built. Route coverage, self-checks and CI are not end-to-end module acceptance.
+
+This checkpoint supersedes older deployment and responsiveness observations below where they conflict.
+
+---
+
 # Current-main frontend/backend responsiveness checkpoint — 2 January 2027, main 4a11cce
 
 This checkpoint supersedes earlier responsiveness and production statements below where they conflict.
