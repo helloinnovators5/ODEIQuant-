@@ -95,7 +95,7 @@ function validatedUuidList(values, label, maximum = 10_000) {
       (key) =>
         key !== "length" &&
         (typeof key !== "string" ||
-          !/^(0|[1-9]\\d*)$/.test(key) ||
+          !/^(0|[1-9][0-9]*)$/.test(key) ||
           Number(key) >= values.length ||
           !Object.hasOwn(descriptors[key], "value")),
     )
@@ -254,8 +254,8 @@ export function createMongoNoticeBoardStore({
         result = await work(session);
       });
       return result;
-    } catch (error) {
-      throw new Error("MongoDB Notice Board transaction failed.", { cause: error });
+    } catch {
+      throw new Error("MongoDB Notice Board transaction failed.");
     } finally {
       await session.endSession();
     }
