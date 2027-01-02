@@ -1,3 +1,19 @@
+# Responsive and accessibility coverage correction — 2 January 2027, PR #854
+
+A source recheck confirms the current Playwright suite already automates several checks that older entries below described as pending:
+
+- All 24 OQ module routes are checked across 12 viewport widths from 320px to 1920px.
+- The mobile sidebar has keyboard reachability, focus trapping, Escape dismissal and focus restoration checks.
+- Public mobile navigation is checked for keyboard operation and post-navigation dismissal.
+- The suite includes 640px and 960px CSS viewport equivalents for common 200% zoom scenarios. These are zoom-equivalent layout tests, not a substitute for testing actual browser zoom controls.
+- Public homepage responsive behavior is checked at multiple mobile/tablet/desktop widths.
+- Axe WCAG 2.1/2.2 A/AA scans cover the public homepage, dashboard shell, knowledge base and module detail at 320px and 1440px.
+- PR #854 adds axe scans for the expanded public mobile navigation and expanded dashboard mobile sidebar states. The first run exposed a real sidebar-label contrast defect (4.09:1 against the drawer background); the shared label color was raised to `#71839f` (calculated contrast 4.78:1) rather than suppressing the finding.
+
+Still outstanding: manual screen-reader and real-device sign-off, actual browser zoom interaction, authenticated end-to-end workflows, visual regression baselines, production browser acceptance, and backend load/concurrency/soak/SLO measurements. No backend performance conclusion is inferred from frontend tests.
+
+---
+
 # Production and whole-ecosystem verification checkpoint — 2 January 2027, after PR #850
 
 This checkpoint supersedes older main/deployment observations below where they conflict. Historical entries remain preserved as dated evidence.
