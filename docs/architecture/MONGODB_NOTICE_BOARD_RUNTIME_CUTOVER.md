@@ -1,3 +1,13 @@
+## Current implementation state — after PR #853 merge, 2 January 2027
+
+PR #853 is merged as `3c681aa80c3c75c151765812232df66503b35f34`. The MongoDB adapter now implements transactional scheduled publication/expiry, publication-time recipient snapshots, idempotent notification enqueue, recipient-scoped inbox/read-state and acknowledgement coverage against the stored publication snapshot. Exact-head MongoDB replica-set integration, PostgreSQL migration, Vite CI, CodeQL and Browser E2E checks passed.
+
+This remains an adapter-level persistence capability, not a runtime authority cutover:
+- Notice Board HTTP routes and scheduled worker still use PostgreSQL.
+- Existing PostgreSQL notices/notifications have not been migrated or reconciled into MongoDB.
+- No MongoDB worker has been activated.
+- Continue requiring a validated migration plan, source/destination reconciliation, replica-set rollback/failure acceptance, supervised worker operation and an explicit single-writer cutover.
+
 # MongoDB Notice Board implementation checkpoint — 2 January 2027, PR #853
 
 PR #853 adds MongoDB-native lifecycle and notification persistence primitives. This is implementation progress, **not an HTTP-authority cutover**.
