@@ -181,7 +181,6 @@ export function createMongoNoticeBoardStore({
   auditWriter,
   authorizeAdmin,
   resolveViewer,
-  countActiveAudienceMembers,
   resolveAudienceRecipients,
 } = {}) {
   if (
@@ -200,7 +199,6 @@ export function createMongoNoticeBoardStore({
     typeof auditWriter?.appendInTransaction !== "function" ||
     typeof authorizeAdmin !== "function" ||
     typeof resolveViewer !== "function" ||
-    typeof countActiveAudienceMembers !== "function" ||
     typeof acknowledgements.countDocuments !== "function" ||
     !notifications ||
     typeof notifications.createIndex !== "function" ||
@@ -727,12 +725,7 @@ export function createMongoNoticeBoardStore({
         if (!Number.isSafeInteger(acknowledgedCount) || acknowledgedCount < 0) {
           throw new Error("Notice acknowledgement count is invalid.");
         }
-        const audienceCount = await countActiveAudienceMembers({
-          tenantId: tenant,
-          workspaceId: workspace,
-          audience: notice.audience,
-          session,
-        });
+        const audienceCount = await notifications.countDocuments(acknowledgementScope, { session });
         if (!Number.isSafeInteger(audienceCount) || audienceCount < 0) {
           throw new Error("Notice acknowledgement audience count is invalid.");
         }
@@ -763,7 +756,7 @@ export function createMongoNoticeBoardStore({
           acknowledgedCount,
           audienceCount,
           acknowledgementCoveragePercent,
-          audienceCountBasis: "current_active_membership",
+          audienceCountBasis: "publication_snapshot",
           firstAcknowledgedAt,
           lastAcknowledgedAt,
         });
