@@ -311,3 +311,12 @@ The existing smoke tests and browser E2E runs establish route behavior and respo
 ### Frontend acceptance still outstanding
 
 The 320–1920px Chromium route matrix and selected cross-browser navigation checks do not replace authenticated workflow testing, real-device touch/keyboard review, 200% zoom, manual screen-reader testing, Firefox/WebKit full-route coverage, reduced-motion review, slow-network/offline recovery, or performance budgets. Record failures as reproducible defects with route, viewport, browser, console/network evidence and exact commit; do not suppress accessibility findings solely to pass CI.
+
+
+## Current-main refresh — 2 January 2027
+
+- PR #859 merged as `9150c55b266f5ccd89693a1ec79eedc60966c481`; its exact PR head passed Vite CI, Browser E2E, MongoDB replica-set integration, PostgreSQL migration tests and CodeQL. On the merge commit, Vite CI, MongoDB replica-set integration and PostgreSQL migration tests passed; Browser E2E and CodeQL were still running at the time of this refresh.
+- No production deployment of the merge commit was verified. The canonical production alias must be re-probed after any deployment; a merged commit or READY preview is not production evidence.
+- The current automated responsive suites remain evidence of tested routes/viewports only. Manual real-device, touch-target, screen-reader, 200% zoom, reduced-motion, slow-network/offline and authenticated end-to-end acceptance remain open.
+- The GET-only API responsiveness harness remains a smoke/profile tool. No representative production throughput, concurrency, soak, saturation, MongoDB pool/transaction latency, worker lag or route-class SLO acceptance is claimed.
+- Do not use CI pass rates as a proxy for backend responsiveness or authenticated production readiness. Preserve workload, environment, commit and deployment metadata with every future measurement.
