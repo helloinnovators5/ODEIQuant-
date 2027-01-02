@@ -116,34 +116,52 @@ test("replica-set Developer API keys persist only digests, audit lifecycle chang
 
   const rotated = await service.rotate({ keyId: issued.key.id, actorId });
   assert.notEqual(rotated.key.id, issued.key.id);
-  assert.equal((await service.authorize({
-    token: issued.secret,
-    requiredScope: "read:portfolio",
-    environment: "sandbox",
-    tenantId: "tenant-integration",
-    workspaceId: "workspace-integration",
-  })).allowed, false);
-  assert.equal((await service.authorize({
-    token: rotated.secret,
-    requiredScope: "read:portfolio",
-    environment: "sandbox",
-    tenantId: "tenant-integration",
-    workspaceId: "workspace-integration",
-  })).allowed, true);
+  assert.equal(
+    (
+      await service.authorize({
+        token: issued.secret,
+        requiredScope: "read:portfolio",
+        environment: "sandbox",
+        tenantId: "tenant-integration",
+        workspaceId: "workspace-integration",
+      })
+    ).allowed,
+    false,
+  );
+  assert.equal(
+    (
+      await service.authorize({
+        token: rotated.secret,
+        requiredScope: "read:portfolio",
+        environment: "sandbox",
+        tenantId: "tenant-integration",
+        workspaceId: "workspace-integration",
+      })
+    ).allowed,
+    true,
+  );
 
   const revoked = await service.revoke({ keyId: rotated.key.id, actorId });
   assert.equal(revoked.revoked, true);
-  assert.equal((await service.authorize({
-    token: rotated.secret,
-    requiredScope: "read:portfolio",
-    environment: "sandbox",
-    tenantId: "tenant-integration",
-    workspaceId: "workspace-integration",
-  })).allowed, false);
+  assert.equal(
+    (
+      await service.authorize({
+        token: rotated.secret,
+        requiredScope: "read:portfolio",
+        environment: "sandbox",
+        tenantId: "tenant-integration",
+        workspaceId: "workspace-integration",
+      })
+    ).allowed,
+    false,
+  );
 
-  assert.equal(await auditEvents.countDocuments({ action: { $in: [
-    "developer_api_key.created",
-    "developer_api_key.rotated",
-    "developer_api_key.revoked",
-  ] } }), 3);
+  assert.equal(
+    await auditEvents.countDocuments({
+      action: {
+        $in: ["developer_api_key.created", "developer_api_key.rotated", "developer_api_key.revoked"],
+      },
+    }),
+    3,
+  );
 });
