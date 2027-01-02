@@ -345,4 +345,39 @@ test("replica-set Notice Board feed enforces tenant, workspace, audience, lifecy
   const replayedLifecycle = await store.processLifecycleBatch({ now, limit: 10 });
   assert.equal(replayedLifecycle.processedCount, 0);
   assert.equal(await notifications.countDocuments({ noticeId: scheduledNoticeId, tenantId, workspaceId }), 2);
+
+  const concurrentLifecycleNoticeId = randomUUID();
+  await notices.insertOne({
+    ...base,
+    noticeId: concurrentLifecycleNoticeId,
+    title: "Concurrent lifecycle notice",
+    status: "scheduled",
+    publishAt: new Date("2026-12-29T11:00:00.000Z"),
+    expiresAt: new Date("2026-12-29T13:00:00.000Z"),
+    audience: { type: "all", ids: [] },
+  });
+  const concurrentLifecycleResults = await Promise.all([
+    store.processLifecycleBatch({ now, limit: 10 }),
+    store.processLifecycleBatch({ now, limit: 10 }),
+  ]);
+  assert.equal(
+    concurrentLifecycleResults.reduce((total, result) => total + result.publishedCount, 0),
+    1,
+  );
+  assert.equal(
+    await notifications.countDocuments({
+      noticeId: concurrentLifecycleNoticeId,
+      tenantId,
+      workspaceId,
+    }),
+    2,
+  );
+  assert.equal(
+    await auditCollection.countDocuments({
+      action: "notice.scheduled_published",
+      targetReference: `notice:${concurrentLifecycleNoticeId}`,
+    }),
+    1,
+  );
+
 });
