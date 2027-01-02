@@ -46,6 +46,7 @@ describe("MongoDB developer quota store", () => {
     expect(pipeline).toHaveLength(1);
     expect(pipeline[0].$set.used.$cond[2].$cond[0].$lt).toEqual(["$used", 3]);
     expect(pipeline[0].$set.lastRequestAllowed.$cond[2].$lt).toEqual(["$used", 3]);
+    expect(pipeline[0].$set.lastRequestAllowed.$cond[2].$lt).toEqual(["$used", 3]);
     expect(options).toEqual({ upsert: true, returnDocument: "after" });
   });
 
