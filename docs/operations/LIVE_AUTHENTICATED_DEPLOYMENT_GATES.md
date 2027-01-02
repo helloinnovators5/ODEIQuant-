@@ -1,3 +1,58 @@
+# Production and whole-ecosystem verification checkpoint — 2 January 2027, after PR #850
+
+This checkpoint supersedes older main/deployment observations below where they conflict. Historical entries remain preserved as dated evidence.
+
+## Source and deployment identity
+
+- Repository main at audit start: `4f22fdacbe829e97709d602c3a88e4c2f47fb00e` (PR #850).
+- Vercel production deployment: `dpl_8MFkDrW1RVPSqT3ect2DQgf1Fcig`, state `READY`, branch `main`, exact source SHA `4f22fdacbe829e97709d602c3a88e4c2f47fb00e`.
+- Canonical production origin: `https://odeiquant.vercel.app`.
+
+## Live production probes
+
+| Probe | Result | Interpretation |
+|---|---:|---|
+| Homepage | HTTP 200 | Vite application shell is served |
+| `/v1/health` | HTTP 200 | Basic HTTP health route responds |
+| `/v1/module-reports` | HTTP 200 | Module report endpoint responds |
+| `/v1/ready` | HTTP 503 | Application is not production-ready |
+| Documentation manifest | HTTP 200 | 89 source entries, 89 unique source paths and 89 unique HTML destinations |
+| Every manifest-listed HTML destination | HTTP 200 (89/89) | Full deployed HTML library route sweep passed |
+
+The readiness response is `not_ready`: `mongodb=true`, `authentication=false`, `postgres=false`, `application=false`. A successful health route, report route or deployment state is not a substitute for readiness or an authenticated workflow.
+
+## Production environment metadata (values not retrieved)
+
+The Vercel production environment metadata currently lists four configured keys: `MONGODB_URI` (sensitive; value deliberately not retrieved), `MONGODB_DATABASE`, `ADMIN_ALLOWED_ORIGINS` and `VERCEL_ALLOWED_PROJECT_IDS`. No PostgreSQL or OIDC provider configuration keys appear in this inventory. Do not invent, retrieve, log or commit missing credentials. The MongoDB health check is positive, but the application remains blocked by the authentication and PostgreSQL readiness dependencies.
+
+## Runtime observation
+
+- Vercel aggregated runtime-error query over the preceding 24 hours returned no runtime errors.
+- The recent 30-minute runtime-log query returned no matching error/fatal logs.
+- The Hobby plan rejected a 60-minute runtime-log query because its retention window was exceeded. No production latency, RUM, load, concurrency, soak or SLO conclusion can be drawn from these observations.
+
+## Documentation library audit
+
+- Repository manifest and source inventory: 89 Markdown/YAML sources, 89 unique paths and 89 unique HTML destinations.
+- Each of the 89 manifest-listed deployed HTML destinations was fetched individually and returned HTTP 200.
+- This is a complete manifest-path and deployed-page availability sweep. It is not a substitute for manual paragraph-by-paragraph legal, financial, security or external-source fact checking.
+- Existing docs explicitly retain the implementation boundary: OQ-01–OQ-24 are delivery In Progress; passing deterministic self-checks are not full module acceptance.
+
+## Remaining blockers and next parallel work
+
+1. **Authentication/OQ-01/OQ-02:** production OIDC provider configuration and complete authenticated session/workspace lifecycle remain outstanding.
+2. **MongoDB-native application runtime:** MongoDB is configured and its health check passes, but PostgreSQL readiness remains false and parts of the runtime still depend on PostgreSQL. Complete domain-store parity, migration/reconciliation and single-writer cutover before removing PostgreSQL dependencies; do not dual-write or silently fall back.
+3. **Notice Board:** MongoDB lifecycle processing, recipient notification fan-out, inbox/read state and supervised worker acceptance remain outstanding; HTTP authority is still PostgreSQL-backed.
+4. **Trading/OQ-15/OQ-18:** current account reservation path is buy-entry-only; sell/close/reduce lifecycle and portfolio reconciliation remain blocked. Live trading and profitability are not established.
+5. **OQ-19/OQ-20:** settlement-to-ledger reconciliation and full account/broker statement matching remain incomplete.
+6. **MAC/Vercel:** configured least-privilege project allowlist and worker foundations exist; complete production worker operation, approval lifecycle and drift/reconciliation acceptance remain outstanding.
+7. **Frontend/backend responsiveness:** the existing Playwright responsive matrix covers all 24 module routes and selected public/mobile navigation states. API smoke and browser checks are not authenticated production load/soak tests. Continue real-device, screen-reader, authenticated workflow, concurrency, failure-recovery and SLO evidence.
+8. **Repository governance:** branch protection status remains unverified because the integration could not read the branch-protection endpoint. Do not claim enforced protection until read-back evidence exists.
+
+No production environment values were decrypted or changed, no paid plan or quota was changed, no live trading control was enabled, and no credentials were written to the repository.
+
+---
+
 # Current production/authentication gate checkpoint — 2 January 2027, after PR #847
 
 This is the newest operational snapshot in this document. It supersedes earlier main/deployment/readiness observations below where they conflict; older checkpoints remain historical.
