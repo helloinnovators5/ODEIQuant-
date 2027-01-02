@@ -4,7 +4,7 @@
 
 Open the [ODEI Quant Documentation Library](index.html) in a browser for the searchable, category-filtered, mobile-first documentation hub. The library includes a collapsible icon sidebar, modular document cards, category tabs, live search, direct links to every indexed source and a print action on every document. Its catalogue is maintained in [library-manifest.json](library-manifest.json).
 
-The current catalogue indexes **89 documentation source files** under `docs/`, including the `architecture/`, `marketing/` and `operations/` subfolders. The manifest is checked against the source tree during the documentation-library build; `npm run build` copies the source library into `dist/docs` and generates one standalone HTML page per indexed Markdown/YAML document. The generated HTML pages are build outputs, while Markdown/YAML remain the canonical editable sources. Print actions create a clean print view from the source file.
+The current catalogue indexes **90 documentation source files** under `docs/`, including the `architecture/`, `marketing/` and `operations/` subfolders. The manifest is checked against the source tree during the documentation-library build; `npm run build` copies the source library into `dist/docs` and generates one standalone HTML page per indexed Markdown/YAML document. The generated HTML pages are build outputs, while Markdown/YAML remain the canonical editable sources. Print actions create a clean print view from the source file.
 
 
 This folder contains the source blueprint, requirement baselines and engineering records for ODEI Quant.
@@ -14,6 +14,7 @@ This folder contains the source blueprint, requirement baselines and engineering
 - [Complete platform blueprint — searchable text edition](BLUEPRINT_SOURCE_TEXT.md) — complete extracted text and page boundaries of the 39-page Version 1.0 + Version 2.0 source blueprint. The original formatted DOCX remains the authoritative visual source.
 - [Master requirements and acceptance traceability](REQUIREMENTS_TRACEABILITY_MASTER.md) — original platform scope, OQ-01–OQ-24 acceptance criteria, Version 2.0 MAC/MAD controls, security invariants and delivery gates.
 - [Current implementation status](IMPLEMENTATION_STATUS.md)
+- [Developer Platform MongoDB API-key lifecycle](DEVELOPER_PLATFORM_MONGODB_API_KEY_LIFECYCLE.md) — MongoDB digest-only credential persistence, transactional create/rotate/revoke audit, durable quota consumption and remaining acceptance gates.
 - [Holistic ecosystem documentation audit — 1 January 2027](WHOLE_ECOSYSTEM_DOCUMENTATION_AUDIT_2027-01-01.md) — full documentation inventory, cross-document reconciliations, HTML-library coverage and parallel implementation boundaries.
 - [Whole ecosystem global research and remediation](WHOLE_ECOSYSTEM_GLOBAL_RESEARCH_AND_REMEDIATION.md) — global architecture, standards and open-source research, verified implementation snapshot, production gaps and prioritized acceptance gates.
 - [Whole ecosystem research refresh — 24 December 2026](WHOLE_ECOSYSTEM_GLOBAL_RESEARCH_REFRESH_2026-12-24.md) — updated ESMA algorithmic-trading controls, FIX lifecycle standards, NIST PQC transition roadmap, AI governance, Uganda CMA/BoU/PDPO research, current implementation evidence and parallel remediation priorities.
