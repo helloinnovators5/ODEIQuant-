@@ -1,3 +1,21 @@
+# Current-main engineering checkpoint — 2 January 2027
+
+This checkpoint supersedes earlier current-main and production observations below where they conflict. Historical dated records remain for traceability.
+
+- **Main:** `7b9043f3216dbe9fd2cf9e2786bb097f74248e29`.
+- **Recent merged work:** PR #828 MAC provider capability validation; PR #829 bounded all-module API responsiveness profile; PR #830 Chromium/Firefox/WebKit responsive browser acceptance. Each exact-head required Vite CI, Browser E2E and CodeQL checks passed. PR #828 also passed MongoDB replica-set and PostgreSQL migration integration checks.
+- **Production deployment:** Vercel reports deployment `dpl_323ExY2wgnPC26ajErrUGJotFLPs` as READY from this exact main commit; its aliases explicitly include `https://odeiquant.vercel.app`.
+- **Canonical production API observation (2 January 2027):** `/v1/health` returned HTTP 200; `/v1/ready` returned HTTP 503 `not_ready`; `/v1/module-reports` returned HTTP 200 with 24 module records, 24 deterministic self-checks passing, 16 adapter-interface modules and 122 exported functions; `/docs/library-manifest.json` returned HTTP 200 with 89 entries. These are public endpoint observations, not authenticated production acceptance or proof that all integrations are connected.
+- **Production configuration:** latest read-only Vercel environment inventory returned zero project variables and zero hidden production variables. OIDC, MongoDB, trusted-origin/session and other required runtime configuration remain unavailable/unverified. No values were decrypted or changed.
+- **Documentation library:** the canonical manifest contains 89 Markdown/YAML source entries; the existing audit records a structural/status-marker scan of all 89 and one generated standalone HTML page per manifest entry. Historical dated snapshots remain intentionally preserved. This is not a legal review, penetration test or external-citation verification.
+- **Frontend responsiveness:** the same 24-module responsive route matrix and public-homepage/navigation suite now runs in Chromium, Firefox and WebKit. Exact-head Browser E2E passed on PR #830. WCAG/axe, screen-reader, touch-target and real-device acceptance remain outstanding.
+- **Backend responsiveness:** PR #829 merged a bounded, GET-only API profile with warmup, optional OQ-01–OQ-24 report-route sweep, per-route throughput/latency percentiles, HTTP/network/timeout failures and failure rates. This improves reproducibility and coverage; no controlled workload report or agreed production SLO has yet been attached.
+- **MongoDB:** native datastore decision remains binding. Selected MongoDB adapters and replica-set CI exist; production application DB/least-privilege configuration, backup/restore/failover acceptance and full control-plane cutover remain incomplete.
+- **MAC / Notice Board:** MAC provider metadata/job persistence exists, but approved change-request/approval/sync state and Vercel worker still use transitional PostgreSQL. Notice Board HTTP routes/lifecycle worker remain PostgreSQL-backed despite MongoDB persistence adapters.
+- **Trading / finance:** buy-side reservations exist; authoritative position inventory and atomic sell/close/reduce remain blocked. Settlement-to-ledger and portfolio projection recovery are incomplete. No profitable autonomous forward performance or live-money readiness is established.
+- **Module acceptance:** 24 In Progress / 0 Verified Built. Registry status, CI success or a READY deployment is not module acceptance.
+- **Open work:** 17 repository issue lanes remain open across whole-ecosystem audit, market data/AI ingestion, authenticated production lifecycle, Notice Board, MongoDB operations, ledger/settlement, account-wide risk reservations, MAC/Vercel sync, workspace onboarding, repository governance, broker execution, frontend/backend integration, Developer Platform, WooCommerce, Telegram, PQC/Solana and WordPress.
+
 # Current-main audit checkpoint — 1 January 2027, after PR #826
 
 PR #826 is merged as `8db30e63c3d105f41a922af053e22e9a2a9f3402`. The README's MAD baseline now agrees with the current evidence register: 24 In Progress, 0 Not started, 0 Verified Built. This is a work-status classification, not operational acceptance.
