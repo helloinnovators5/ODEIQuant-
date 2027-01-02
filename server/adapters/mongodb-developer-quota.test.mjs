@@ -10,6 +10,7 @@ function quotaDocument({ used = 1, windowStartMs = 1_000 } = {}) {
     windowDurationMs: 10_000,
     used,
     windowStartMs,
+    lastRequestAllowed: true,
     updatedAtMs: 1_000,
   };
 }
@@ -45,6 +46,26 @@ describe("MongoDB developer quota store", () => {
     expect(pipeline).toHaveLength(1);
     expect(pipeline[0].$set.used.$cond[2].$cond[0].$lt).toEqual(["$used", 3]);
     expect(options).toEqual({ upsert: true, returnDocument: "after" });
+  });
+
+  it("distinguishes the request that consumes the final slot from later denied requests", async () => {
+    const store = createMongoDeveloperQuotaStore({
+      collection: {
+        findOneAndUpdate: vi.fn(async () => ({
+          ...quotaDocument({ used: 3 }),
+          lastRequestAllowed: false,
+        })),
+      },
+    });
+    await expect(
+      store.consume({
+        tenantId: "tenant-a",
+        keyId: "key-a",
+        limit: 3,
+        windowDurationMs: 10_000,
+        nowMs: 1_000,
+      }),
+    ).resolves.toMatchObject({ allowed: false, used: 3, remaining: 0 });
   });
 
   it("retries a concurrent first-write duplicate-key race without another upsert", async () => {
