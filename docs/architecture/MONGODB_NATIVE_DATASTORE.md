@@ -1,3 +1,14 @@
+# Current MongoDB-native migration checkpoint — 2 January 2027, after PR #847
+
+- MongoDB is the native datastore direction. Production MongoDB initialization now passes after PR #847 corrected the tenant-membership index name; live `/v1/ready` reports `mongodb=true`.
+- The overall production readiness gate remains HTTP 503 because authentication, transitional PostgreSQL and application checks are false.
+- The migration is incomplete: MAC approved-change requests/approvals and Vercel sync, plus Notice Board HTTP/lifecycle workflows, still have PostgreSQL-backed paths.
+- Do not claim platform-wide MongoDB migration, and do not remove transitional PostgreSQL dependencies until MongoDB-native stores pass migration, concurrency, audit, recovery and end-to-end acceptance without dual authority.
+
+This checkpoint supersedes older production observations below where they conflict.
+
+---
+
 # MongoDB as the native datastore — Architecture Decision Record
 
 - Status: Accepted
