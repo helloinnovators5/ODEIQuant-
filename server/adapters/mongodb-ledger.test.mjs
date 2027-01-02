@@ -57,28 +57,37 @@ function fakeCollection() {
       return records.get(keyOf(scope)) ?? null;
     }),
     find: vi.fn((scope) => {
-      let limit = 250;
-      return {
-        sort: () => ({
-          limit: (value) => {
-            limit = value;
-            return {
-              toArray: async () =>
-                [...records.values()]
-                  .filter(
-                    (record) =>
-                      record.tenantId === scope.tenantId && record.workspaceId === scope.workspaceId,
-                  )
-                  .sort(
-                    (left, right) =>
-                      left.postedAt.localeCompare(right.postedAt) ||
-                      left.entryId.localeCompare(right.entryId),
-                  )
-                  .slice(0, limit),
-            };
-          },
-        }),
+      let limit = Number.MAX_SAFE_INTEGER;
+      let sortSpec = null;
+      const cursor = {
+        sort: (value) => {
+          sortSpec = value;
+          return cursor;
+        },
+        limit: (value) => {
+          limit = value;
+          return cursor;
+        },
+        toArray: async () => {
+          let matches = [...records.values()].filter(
+            (record) =>
+              record.tenantId === scope.tenantId &&
+              record.workspaceId === scope.workspaceId &&
+              (scope.entryId === undefined ||
+                (typeof scope.entryId === "object"
+                  ? scope.entryId.$in.includes(record.entryId)
+                  : record.entryId === scope.entryId)),
+          );
+          if (sortSpec) {
+            matches = matches.sort(
+              (left, right) =>
+                left.postedAt.localeCompare(right.postedAt) || left.entryId.localeCompare(right.entryId),
+            );
+          }
+          return matches.slice(0, limit);
+        },
       };
+      return cursor;
     }),
   };
 }
@@ -248,6 +257,69 @@ describe("MongoDB append-only quant ledger", () => {
         },
       }),
     ).rejects.toThrow(/exactly negate/);
+  });
+
+  it("validates reversal originals in one scoped batch query instead of an N+1 lookup", async () => {
+    const collection = fakeCollection();
+    const store = createMongoLedgerStore({ collection });
+    await store.create({ ...ids, entry });
+    const reversal = {
+      entryId: "je-2026-12-21-002",
+      postedAt: "2026-12-21T10:00:00.000Z",
+      reason: "reversal: je-2026-12-21-001",
+      reversal: true,
+      reversesEntryId: entry.entryId,
+      postings: [
+        { account: "assets:cash", amountMinor: -100_000 },
+        { account: "liabilities:client", amountMinor: 100_000 },
+      ],
+    };
+    await store.create({ ...ids, entry: reversal });
+    collection.find.mockClear();
+    collection.findOne.mockClear();
+
+    const listed = await store.list({ ...ids });
+    expect(listed).toHaveLength(2);
+    expect(listed[1].reversal).toBe(true);
+    expect(collection.find).toHaveBeenCalledTimes(2);
+    expect(collection.find).toHaveBeenNthCalledWith(2, {
+      ...ids,
+      entryId: { $in: [entry.entryId] },
+    });
+    expect(collection.findOne).not.toHaveBeenCalled();
+  });
+
+  it("fails closed when the batched reversal-original query omits a referenced entry", async () => {
+    const collection = fakeCollection();
+    const store = createMongoLedgerStore({ collection });
+    await store.create({ ...ids, entry });
+    const reversal = {
+      entryId: "je-2026-12-21-002",
+      postedAt: "2026-12-21T10:00:00.000Z",
+      reason: "reversal: je-2026-12-21-001",
+      reversal: true,
+      reversesEntryId: entry.entryId,
+      postings: [
+        { account: "assets:cash", amountMinor: -100_000 },
+        { account: "liabilities:client", amountMinor: 100_000 },
+      ],
+    };
+    await store.create({ ...ids, entry: reversal });
+    collection.find.mockImplementation((scope) => ({
+      sort: () => ({
+        limit: () => ({
+          toArray: async () =>
+            [...collection.records.values()].filter(
+              (record) =>
+                record.tenantId === scope.tenantId &&
+                record.workspaceId === scope.workspaceId &&
+                record.entryId !== entry.entryId,
+            ),
+        }),
+      }),
+      toArray: async () => [],
+    }));
+    await expect(store.list({ ...ids })).rejects.toThrow(/missing for a stored reversal/);
   });
 
   it("exposes no destructive mutation and bounds list requests", async () => {
