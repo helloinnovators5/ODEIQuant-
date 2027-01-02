@@ -49,7 +49,7 @@ test("replica-set developer quotas enforce shared limits across concurrent reque
   assert.equal(Math.max(...concurrent.map((result) => result.used)), 20);
 
   const stored = await counters.findOne({
-    _id: JSON.stringify(["integration-tenant", "integration-key", 20, 60_000]),
+    _id: JSON.stringify(["integration-tenant", "integration-key", 60_000]),
   });
   assert.equal(stored.used, 20);
   assert.equal(stored.windowStartMs, quota.nowMs);
