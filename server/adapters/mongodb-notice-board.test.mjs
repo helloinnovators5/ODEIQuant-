@@ -46,6 +46,12 @@ function harness(seed = []) {
       if (filter.status?.$ne && item.status === filter.status.$ne) {
         return { acknowledged: true, matchedCount: 0 };
       }
+      if (typeof filter.status === "string" && item.status !== filter.status) {
+        return { acknowledged: true, matchedCount: 0 };
+      }
+      if (filter.version !== undefined && item.version !== filter.version) {
+        return { acknowledged: true, matchedCount: 0 };
+      }
       if (filter.updatedAt && item.updatedAt.getTime() !== filter.updatedAt.getTime()) {
         return { acknowledged: true, matchedCount: 0 };
       }
@@ -59,7 +65,9 @@ function harness(seed = []) {
     createIndex: vi.fn(async () => "ok"),
     updateOne: vi.fn(async (filter, update, options) => {
       const key = `${filter.noticeId}:${filter.recipientUserId}`;
-      const existing = notificationRecords.get(key);
+      const existing = filter.notificationId
+        ? [...notificationRecords.values()].find((record) => record.notificationId === filter.notificationId)
+        : notificationRecords.get(key);
       if (existing) {
         if (filter.readAt === null && update.$set?.readAt) existing.readAt = update.$set.readAt;
         return { acknowledged: true, matchedCount: 1, upsertedCount: 0 };
@@ -171,6 +179,144 @@ const workspaceId = "33333333-3333-4333-8333-333333333333";
 const noticeId = "44444444-4444-4444-8444-444444444444";
 
 describe("MongoDB-native Notice Board store", () => {
+  it("publishes due scheduled notices once with an immutable recipient snapshot, inbox rows and audit", async () => {
+    const now = new Date("2027-01-02T12:00:00.000Z");
+    const scheduled = {
+      noticeId,
+      tenantId,
+      workspaceId,
+      title: "Scheduled maintenance",
+      body: "Maintenance begins now.",
+      summary: "Maintenance",
+      category: "operations",
+      audience: { type: "all", ids: [] },
+      publishAt: new Date("2027-01-02T11:00:00.000Z"),
+      expiresAt: new Date("2027-01-02T13:00:00.000Z"),
+      pinned: false,
+      requiresAcknowledgement: true,
+      status: "scheduled",
+      createdBy: actorId,
+      createdAt: new Date("2027-01-01T00:00:00.000Z"),
+      updatedAt: new Date("2027-01-01T00:00:00.000Z"),
+      version: 1,
+    };
+    const h = harness([scheduled]);
+    h.notices.find.mockImplementation(() => ({
+      sort() { return this; },
+      limit() { return this; },
+      async toArray() { return [structuredClone(scheduled)]; },
+    }));
+    h.resolveAudienceRecipients.mockResolvedValue([actorId]);
+    const result = await h.store.processLifecycleBatch({ now, limit: 10 });
+    expect(result).toMatchObject({ processedCount: 1, publishedCount: 1, expiredCount: 0 });
+    expect(h.records.get(noticeId)).toMatchObject({
+      status: "published",
+      audienceSnapshot: [actorId],
+      audienceSnapshotAt: now,
+    });
+    expect(h.notificationRecords.size).toBe(1);
+    expect(h.auditWriter.appendInTransaction).toHaveBeenCalledWith({
+      event: expect.objectContaining({ action: "notice.scheduled_published", actorId: null }),
+      session: h.session,
+    });
+  });
+
+  it("expires due published notices without creating duplicate notifications", async () => {
+    const now = new Date("2027-01-02T12:00:00.000Z");
+    const expired = {
+      noticeId,
+      tenantId,
+      workspaceId,
+      title: "Expired notice",
+      body: "No longer current.",
+      summary: "",
+      category: "general",
+      audience: { type: "all", ids: [] },
+      publishAt: new Date("2027-01-01T00:00:00.000Z"),
+      expiresAt: new Date("2027-01-02T11:00:00.000Z"),
+      pinned: false,
+      requiresAcknowledgement: false,
+      status: "published",
+      createdBy: actorId,
+      createdAt: new Date("2027-01-01T00:00:00.000Z"),
+      updatedAt: new Date("2027-01-01T00:00:00.000Z"),
+      version: 1,
+    };
+    const h = harness([expired]);
+    h.notices.find.mockImplementation(() => ({
+      sort() { return this; },
+      limit() { return this; },
+      async toArray() { return [structuredClone(expired)]; },
+    }));
+    const result = await h.store.processLifecycleBatch({ now });
+    expect(result).toMatchObject({ processedCount: 1, publishedCount: 0, expiredCount: 1 });
+    expect(h.records.get(noticeId).status).toBe("expired");
+    expect(h.notificationRecords.size).toBe(0);
+    expect(h.auditWriter.appendInTransaction).toHaveBeenCalledWith({
+      event: expect.objectContaining({ action: "notice.expired" }),
+      session: h.session,
+    });
+  });
+
+  it("returns a scoped inbox and marks a recipient notification read idempotently", async () => {
+    const notificationId = "55555555-5555-4555-8555-555555555555";
+    const now = new Date("2027-01-02T12:00:00.000Z");
+    const published = {
+      noticeId,
+      tenantId,
+      workspaceId,
+      title: "Published notice",
+      body: "A current notice.",
+      summary: "Current",
+      category: "operations",
+      audience: { type: "all", ids: [] },
+      publishAt: now,
+      expiresAt: null,
+      pinned: true,
+      requiresAcknowledgement: true,
+      status: "published",
+      createdBy: actorId,
+      createdAt: now,
+      updatedAt: now,
+      version: 1,
+    };
+    const h = harness([published]);
+    h.notificationRecords.set(`${noticeId}:${actorId}`, {
+      notificationId,
+      noticeId,
+      tenantId,
+      workspaceId,
+      recipientUserId: actorId,
+      createdAt: now,
+      readAt: null,
+      schemaVersion: 1,
+    });
+    h.notices.find.mockImplementation((filter) => ({
+      async toArray() {
+        return filter.noticeId?.$in ? [structuredClone(published)] : [];
+      },
+    }));
+    await expect(h.store.getNotificationInbox({ tenantId, workspaceId, userId: actorId })).resolves.toEqual([
+      {
+        id: notificationId,
+        noticeId,
+        title: "Published notice",
+        summary: "Current",
+        category: "operations",
+        requiresAcknowledgement: true,
+        pinned: true,
+        publishedAt: now.toISOString(),
+        createdAt: now.toISOString(),
+        readAt: null,
+      },
+    ]);
+    await expect(
+      h.store.markNotificationRead({ notificationId, tenantId, workspaceId, userId: actorId, now }),
+    ).resolves.toEqual({ markedRead: true, notificationId, readAt: now.toISOString() });
+    expect(h.notificationRecords.get(`${noticeId}:${actorId}`).readAt).toEqual(now);
+  });
+
+
   it("creates a scoped draft and appends its audit event in the same transaction", async () => {
     const h = harness();
     const result = await h.store.create({
