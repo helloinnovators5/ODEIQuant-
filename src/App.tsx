@@ -1944,28 +1944,28 @@ function DemoDatasetTable({ rows }: { rows: ReadonlyArray<DemoDataSnapshot["data
     <>
       {/* biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard users need to scroll this horizontally overflowing table region. */}
       <section className="table-scroll" aria-label="Demo dataset table" tabIndex={0}>
-      <table>
-        <thead>
-          <tr>
-            <th>DATASET</th>
-            <th>SCOPE</th>
-            <th>TYPE</th>
-            <th>STATE</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((item) => (
-            <tr key={item.id}>
-              <td>
-                <span className="module-id">{item.id}</span>
-              </td>
-              <td>{item.scopeId}</td>
-              <td>Synthetic</td>
-              <td>{item.state}</td>
+        <table>
+          <thead>
+            <tr>
+              <th>DATASET</th>
+              <th>SCOPE</th>
+              <th>TYPE</th>
+              <th>STATE</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rows.map((item) => (
+              <tr key={item.id}>
+                <td>
+                  <span className="module-id">{item.id}</span>
+                </td>
+                <td>{item.scopeId}</td>
+                <td>Synthetic</td>
+                <td>{item.state}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </section>
     </>
   );
@@ -1987,89 +1987,89 @@ function ModuleTable({
     <>
       {/* biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard users need to scroll this horizontally overflowing table region. */}
       <section className="table-scroll" aria-label="Module registry table" tabIndex={0}>
-      <table>
-        <thead>
-          <tr>
-            <th>MODULE</th>
-            <th>RESPONSIBILITY</th>
-            {showDivision && <th>DIVISION</th>}
-            {evidence && <th>IMPLEMENTATION</th>}
-            {registryEvidence && <th>ACCEPTANCE EVIDENCE</th>}
-            <th>DELIVERY STATUS</th>
-            <th>WORKSTREAM</th>
-            {onOpen && <th>EVIDENCE</th>}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((item) => {
-            const report = evidence?.get(item.id) ?? null;
-            const registryRecord = registryEvidence?.get(item.id) ?? null;
-            const selfCheckStatus = report?.selfCheck.status ?? "missing";
-            const selfCheckLabel =
-              selfCheckStatus === "pass"
-                ? "Self-check pass"
-                : selfCheckStatus === "fail"
-                  ? "Self-check fail"
-                  : "Self-check not registered";
-            const selfCheckTone =
-              selfCheckStatus === "pass" ? "green" : selfCheckStatus === "fail" ? "red" : "muted";
-            return (
-              <tr key={item.id}>
-                <td>
-                  <span className="module-id">{item.id}</span>
-                  <strong>{item.name}</strong>
-                </td>
-                <td className="responsibility">{item.responsibility}</td>
-                {showDivision && <td className="division-cell">{item.division}</td>}
-                {evidence && (
-                  <td className="implementation-cell">
-                    {report ? (
-                      <>
-                        <span className={`status-pill ${selfCheckTone}`}>
-                          <i />
-                          {selfCheckLabel}
-                        </span>
-                        <small>{report.implementation.exportCount} exports</small>
-                      </>
-                    ) : (
-                      <span className="status-pill muted">
-                        <i />
-                        No report
-                      </span>
-                    )}
-                  </td>
-                )}
-                {registryEvidence && <AcceptanceEvidenceCell record={registryRecord} />}
-                <td>
-                  <span className={`status-pill ${statusClass[item.status]}`}>
-                    <i />
-                    {item.status}
-                  </span>
-                </td>
-                <td>
-                  <span className="status-pill blue">
-                    <i />
-                    {workstreamLabelForStatus(item.status)}
-                  </span>
-                </td>
-                {onOpen && (
+        <table>
+          <thead>
+            <tr>
+              <th>MODULE</th>
+              <th>RESPONSIBILITY</th>
+              {showDivision && <th>DIVISION</th>}
+              {evidence && <th>IMPLEMENTATION</th>}
+              {registryEvidence && <th>ACCEPTANCE EVIDENCE</th>}
+              <th>DELIVERY STATUS</th>
+              <th>WORKSTREAM</th>
+              {onOpen && <th>EVIDENCE</th>}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((item) => {
+              const report = evidence?.get(item.id) ?? null;
+              const registryRecord = registryEvidence?.get(item.id) ?? null;
+              const selfCheckStatus = report?.selfCheck.status ?? "missing";
+              const selfCheckLabel =
+                selfCheckStatus === "pass"
+                  ? "Self-check pass"
+                  : selfCheckStatus === "fail"
+                    ? "Self-check fail"
+                    : "Self-check not registered";
+              const selfCheckTone =
+                selfCheckStatus === "pass" ? "green" : selfCheckStatus === "fail" ? "red" : "muted";
+              return (
+                <tr key={item.id}>
                   <td>
-                    <button
-                      type="button"
-                      className="row-action"
-                      onClick={() => onOpen(item.id)}
-                      aria-label={`Open ${item.id} ${item.name}`}
-                    >
-                      Open <span aria-hidden="true">→</span>
-                    </button>
+                    <span className="module-id">{item.id}</span>
+                    <strong>{item.name}</strong>
                   </td>
-                )}
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-      {rows.length === 0 && <div className="empty-state compact">No modules match the current filters.</div>}
+                  <td className="responsibility">{item.responsibility}</td>
+                  {showDivision && <td className="division-cell">{item.division}</td>}
+                  {evidence && (
+                    <td className="implementation-cell">
+                      {report ? (
+                        <>
+                          <span className={`status-pill ${selfCheckTone}`}>
+                            <i />
+                            {selfCheckLabel}
+                          </span>
+                          <small>{report.implementation.exportCount} exports</small>
+                        </>
+                      ) : (
+                        <span className="status-pill muted">
+                          <i />
+                          No report
+                        </span>
+                      )}
+                    </td>
+                  )}
+                  {registryEvidence && <AcceptanceEvidenceCell record={registryRecord} />}
+                  <td>
+                    <span className={`status-pill ${statusClass[item.status]}`}>
+                      <i />
+                      {item.status}
+                    </span>
+                  </td>
+                  <td>
+                    <span className="status-pill blue">
+                      <i />
+                      {workstreamLabelForStatus(item.status)}
+                    </span>
+                  </td>
+                  {onOpen && (
+                    <td>
+                      <button
+                        type="button"
+                        className="row-action"
+                        onClick={() => onOpen(item.id)}
+                        aria-label={`Open ${item.id} ${item.name}`}
+                      >
+                        Open <span aria-hidden="true">→</span>
+                      </button>
+                    </td>
+                  )}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        {rows.length === 0 && <div className="empty-state compact">No modules match the current filters.</div>}
       </section>
     </>
   );
