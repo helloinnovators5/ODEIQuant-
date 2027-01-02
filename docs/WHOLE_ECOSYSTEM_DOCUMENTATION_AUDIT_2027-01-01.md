@@ -1,3 +1,63 @@
+# Current documentation and ecosystem audit addendum — 2 January 2027
+
+This addendum supersedes the earlier 1 January documentation count and older implementation/deployment snapshots below wherever they conflict. The full historical audit remains intact.
+
+## Repository-wide documentation inventory
+
+The latest main commit is `56bdb1bd26bfc676d33ce0732e99ac18c2385b2e` (PR #866). The manifest and recursive repository tree were reconciled:
+
+- Manifest entries: **94**
+- Markdown/YAML sources under `docs/`: **94**
+- Missing source paths: **0**
+- Stale manifest paths: **0**
+- Duplicate generated HTML destinations: **0**
+
+The 94 entries cover architecture, implementation, quant/trading, operations, reference, economics/integrations, security/PQC, marketing and public documentation. Four external mirror documents are included for repository README, contribution guide, security policy and WordPress plugin readme. The standard build remains responsible for generating one standalone HTML page per manifest entry.
+
+The current production deployment still serves the previous 89-entry manifest. Therefore the source inventory is reconciled, but the 94-page HTML library has not yet been confirmed deployed.
+
+## Current main and exact CI
+
+- Main SHA: `56bdb1bd26bfc676d33ce0732e99ac18c2385b2e`.
+- Vite CI run `53311954915`: success.
+- Browser E2E run `53311954938`: success.
+- CodeQL run `53311955051`: success.
+
+## Newly merged work since the previous audit checkpoint
+
+- PR #859: MongoDB durable fixed-window quota storage with atomic final-slot admission and replica-set concurrency/reset/isolation tests.
+- PR #861: MongoDB-native Developer Platform API-key lifecycle repository, transactional create/rotate/revoke/audit foundations, and runtime preference for MongoDB when configured.
+- PR #864: API responsiveness smoke checks validate JSON response contracts.
+- PR #866: repository-wide documentation sources included in the HTML library.
+
+These merges improve the implementation foundation but do not complete the entire Developer Platform or backend performance acceptance.
+
+## Live production check
+
+The latest inspected production deployment is `dpl_2AhxL947cwKMmLJS5CTEDGN1M3uL`, READY, source SHA `b245bfdc486d9746f869785b4dacd58967c0193a`, alias `https://odeiquant.vercel.app`.
+
+- Homepage: HTTP 200.
+- `/v1/health`: HTTP 200.
+- `/v1/module-reports`: HTTP 200; 24 modules/engines, 24 deterministic self-checks passing, 16 adapter interfaces and 122 exports.
+- `/v1/ready`: HTTP 503; MongoDB true, authentication false, PostgreSQL false, application false.
+- The production deployment is behind current main. Production `/docs/library-manifest.json` still reports 89 entries; the current main source manifest reports 94.
+
+A READY deployment and successful health route do not establish authenticated application readiness.
+
+## Responsive and backend performance boundary
+
+Automated browser coverage currently includes all 24 OQ routes across 12 viewport widths in Chromium, Firefox and WebKit, keyboard/focus behavior and selected axe WCAG 2.1/2.2 A/AA states. The remaining acceptance includes manual screen-reader and real-device checks, actual browser zoom, authenticated production journeys, touch-target and visual-regression review, and production browser acceptance.
+
+The API responsiveness harness validates bounded GET requests and JSON response contracts. No authenticated production load, concurrency, saturation, soak, failure-recovery or SLO conclusion is established.
+
+## Current module and workstream state
+
+The authoritative delivery catalog remains **24 active / 24 In Progress / 0 Not Started / 0 Verified Built**. Continue parallel engineering across MongoDB-native control plane, workspace identity, MAC/Vercel sync, OQ-15/OQ-18 execution lifecycle, OQ-19/OQ-20 ledger/settlement, market-data and AI-provider ingestion, Developer Platform, Notice Board, Telegram, WooCommerce, WordPress, PQC/Solana, VT Markets and frontend/backend integration.
+
+No production readiness, full module acceptance, live trading or profitable autonomous trading claim is made by this audit.
+
+---
+
 # Production and whole-ecosystem verification checkpoint — 2 January 2027, after PR #850
 
 This checkpoint supersedes older main/deployment observations below where they conflict. Historical entries remain preserved as dated evidence.
