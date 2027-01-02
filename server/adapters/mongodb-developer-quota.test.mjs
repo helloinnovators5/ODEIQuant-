@@ -9,6 +9,7 @@ function quotaDocument({ used = 1, windowStartMs = 1_000 } = {}) {
     limit: 3,
     windowDurationMs: 10_000,
     used,
+    allowed: true,
     windowStartMs,
     lastRequestAllowed: true,
     updatedAtMs: 1_000,
