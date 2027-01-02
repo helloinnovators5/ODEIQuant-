@@ -9,7 +9,10 @@ const targets = [
 ];
 
 test.beforeEach(async ({ browserName }) => {
-  test.skip(browserName !== "chromium", "Axe scans run in Chromium; responsive browser behavior runs in all engines.");
+  test.skip(
+    browserName !== "chromium",
+    "Axe scans run in Chromium; responsive browser behavior runs in all engines.",
+  );
 });
 
 for (const target of targets) {
