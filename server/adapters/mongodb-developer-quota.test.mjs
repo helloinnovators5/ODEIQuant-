@@ -50,6 +50,31 @@ describe("MongoDB developer quota store", () => {
     expect(options).toEqual({ upsert: true, returnDocument: "after" });
   });
 
+
+  it("admits the request consuming the final slot with zero remaining and no retry delay", async () => {
+    const store = createMongoDeveloperQuotaStore({
+      collection: {
+        findOneAndUpdate: vi.fn(async () => quotaDocument({ used: 3 })),
+      },
+    });
+
+    await expect(
+      store.consume({
+        tenantId: "tenant-a",
+        keyId: "key-a",
+        limit: 3,
+        windowDurationMs: 10_000,
+        nowMs: 1_000,
+      }),
+    ).resolves.toMatchObject({
+      allowed: true,
+      used: 3,
+      limit: 3,
+      remaining: 0,
+      retryAfterMs: 0,
+    });
+  });
+
   it("distinguishes the request that consumes the final slot from later denied requests", async () => {
     const store = createMongoDeveloperQuotaStore({
       collection: {
