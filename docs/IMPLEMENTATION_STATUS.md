@@ -2507,3 +2507,16 @@ Required controls remain: PR-only changes, required Vite CI, Browser E2E, CodeQL
 - `GET /v1/auth/session` returns HTTP 200 JSON `{"authenticated":false,"loginAvailable":false,"selectedWorkspaceId":null}`.
 - `GET /v1/auth/oidc/start` returns HTTP 503 JSON error code `OIDC_LOGIN_UNAVAILABLE` and message that administrative sign-in is not configured.
 - These are expected fail-closed responses with the current empty Vercel environment inventory; they are not successful login or authenticated-session evidence.
+
+
+## Governance and current-main correction — 2 January 2027, after PR #851
+
+This entry supersedes the earlier statement in the 2 January production checkpoint that branch-protection status was unverified. The latest repository governance audit recorded GitHub `main` metadata as `protected: false`, with no required status-check contexts. Therefore **main branch protection is currently not enabled**; successful PR workflows do not enforce merge protection by themselves. Issue #318 tracks owner-side configuration. The connected GitHub integration available to this engineering session does not expose a branch-protection/ruleset mutation action, so no unsupported workaround was attempted.
+
+- Current main commit after PR #851: `6730fbc9266d4855aba8f1214ff16a6292b20c24`.
+- Post-merge Vite CI, CodeQL and Browser E2E for that exact commit: all passed.
+- The production deployment verified in the 2 January sweep remains deployment `dpl_8MFkDrW1RVPSqT3ect2DQgf1Fcig`, built from `4f22fdacbe829e97709d602c3a88e4c2f47fb00e`; it is not evidence that the later #851 main commit has been redeployed.
+- Production `/v1/ready` remains HTTP 503 with authentication, PostgreSQL and application readiness false.
+- Documentation source/manifest count remains 89; the previously completed deployed sweep returned HTTP 200 for all 89 manifest-listed HTML destinations.
+
+Do not conflate CI success, deployment readiness, application readiness, authenticated acceptance or production performance certification. No new latency/load/SLO evidence is asserted here.

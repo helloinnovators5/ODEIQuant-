@@ -264,3 +264,19 @@ The canonical production alias currently points to deployment `dpl_7fdcADZ9LW2PT
 The browser workflow also runs axe-core WCAG 2.1 A/AA and WCAG 2.2 A/AA checks against the public homepage, dashboard shell, knowledge base and module detail at mobile and desktop widths. The axe suite runs in Chromium; responsive route/navigation behavior remains covered across Chromium, Firefox and WebKit.
 
 A passing automated axe scan does not replace manual keyboard review, screen-reader testing, cognitive accessibility review, real-device touch-target checks or a formal accessibility conformance assessment. Record any excluded rule with its reason and an owner; do not suppress a violation solely to make CI green.
+
+
+## Current-main and governance correction — 2 January 2027, after PR #851
+
+- Main is now at `6730fbc9266d4855aba8f1214ff16a6292b20c24`; post-merge Vite CI, CodeQL and Browser E2E all passed for this exact commit.
+- The latest repository governance audit records `main` as `protected: false` with no required status-check contexts. This supersedes any wording that branch protection is merely unverified. Issue #318 tracks owner-side configuration; the connected integration does not expose a ruleset mutation action.
+- The most recent full production sweep remains tied to deployment `dpl_8MFkDrW1RVPSqT3ect2DQgf1Fcig`, source SHA `4f22fdacbe829e97709d602c3a88e4c2f47fb00e`. Do not describe that deployment as containing PR #851 unless a newer deployment is independently verified.
+- Application readiness remains HTTP 503; authenticated production acceptance is outstanding.
+
+### Backend responsiveness execution boundary
+
+The existing smoke tests and browser E2E runs establish route behavior and responsive layout regressions, not backend throughput or production responsiveness. Do not invent p95/p99 targets. Establish route-class SLOs first, then collect bounded preview/sandbox measurements for latency percentiles, throughput, concurrency, error/timeout rates, MongoDB pool/transaction waits, worker lag, event-loop/resource behavior, cold starts, bursts, soak and dependency-failure recovery. Production observation must remain read-only and rate-bounded until an approved safe workload window exists. Store machine-readable results with commit, deployment, environment and workload metadata.
+
+### Frontend acceptance still outstanding
+
+The 320–1920px Chromium route matrix and selected cross-browser navigation checks do not replace authenticated workflow testing, real-device touch/keyboard review, 200% zoom, manual screen-reader testing, Firefox/WebKit full-route coverage, reduced-motion review, slow-network/offline recovery, or performance budgets. Record failures as reproducible defects with route, viewport, browser, console/network evidence and exact commit; do not suppress accessibility findings solely to pass CI.
