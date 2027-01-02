@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "generatedFrom": "GitHub main branch docs/ tree",
-  "documentCount": 89,
+  "documentCount": 90,
   "documents": [
     {
       "path": "docs/admin-api.openapi.yaml",
@@ -135,6 +135,13 @@
       "category": "Implementation",
       "format": "MD",
       "htmlPath": "DEMO_DATA_REGISTRY_SCHEMA.html"
+    },
+    {
+      "path": "docs/DEVELOPER_PLATFORM_MONGODB_API_KEY_LIFECYCLE.md",
+      "title": "DEVELOPER PLATFORM MONGODB API KEY LIFECYCLE",
+      "category": "Implementation",
+      "format": "MD",
+      "htmlPath": "DEVELOPER_PLATFORM_MONGODB_API_KEY_LIFECYCLE.html"
     },
     {
       "path": "docs/ENGINEERING_CONTINUATION_2026-12-25.md",

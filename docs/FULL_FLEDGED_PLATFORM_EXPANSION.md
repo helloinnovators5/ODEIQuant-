@@ -1,10 +1,11 @@
-## Developer Platform quota foundation — current PR #859 (2 January 2027)
+## Developer Platform MongoDB persistence checkpoint — 2 January 2027
 
-The durable MongoDB fixed-window quota implementation has been cleanly reapplied to current main in [PR #859](https://github.com/helloinnovators5/ODEIQuant-/pull/859). It adds tenant/API-key/window-scoped atomic counters, final-slot admission metadata, duplicate-key first-write retry, unit tests and replica-set concurrency/reset/isolation coverage, and composes the store into MongoDB runtime.
+- [PR #859](https://github.com/helloinnovators5/ODEIQuant-/pull/859) merged as `9150c55b266f5ccd89693a1ec79eedc60966c481`, adding atomic tenant/API-key/window quota counters and replica-set concurrency, reset and isolation coverage.
+- [PR #861](https://github.com/helloinnovators5/ODEIQuant-/pull/861) merged as `b245bfdc486d9746f869785b4dacd58967c0193a`, adding MongoDB API-key create/lookup/list/rotate/revoke persistence, digest-only credential storage, lifecycle audit transactions, quota consumption and runtime composition.
+- Exact PR #861 head passed Vite CI, Browser E2E, MongoDB replica-set integration, PostgreSQL migration tests and CodeQL. Post-merge workflows are tracked separately and must be checked before declaring the merge commit fully green.
+- [The API-key lifecycle implementation record](DEVELOPER_PLATFORM_MONGODB_API_KEY_LIFECYCLE.md) documents collection/index, transaction and acceptance boundaries.
 
-PR #858 is superseded because its branch diverged from current main (38 commits ahead, 2 behind) and was reported non-mergeable. Do not merge the stale branch.
-
-**Remaining scope:** the existing Developer API-key service is still composed with the PostgreSQL repository in `server/runtime.mjs`; there is no MongoDB API-key repository yet. API-key lifecycle/authorization, route enforcement against the MongoDB counter, plan entitlement resolution, tenant-level policy, durable usage analytics, billing metering, retention/cleanup, portal/SDKs, webhook management and production load acceptance remain open. This storage primitive does not establish production quota enforcement.
+**Remaining scope:** broad protected-resource middleware and route enforcement, complete entitlement/plan policy, billing-grade metering, usage history/analytics, retention/cleanup, developer portal/onboarding, catalogue, SDKs, OAuth/service accounts, webhook management, production configuration and operational acceptance remain open. The repository and replica-set tests do not establish production quota enforcement or make the Developer Platform fully operational.
 
 # ODEI Quant — Full-Fledged Platform Expansion
 
