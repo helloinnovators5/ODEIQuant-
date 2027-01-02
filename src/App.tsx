@@ -1941,7 +1941,7 @@ function HealthRow({
 }
 function DemoDatasetTable({ rows }: { rows: ReadonlyArray<DemoDataSnapshot["datasets"][number]> }) {
   return (
-    <div className="table-scroll">
+    <div className="table-scroll" role="region" aria-label="Demo dataset table" tabIndex={0}>
       <table>
         <thead>
           <tr>
@@ -1981,7 +1981,7 @@ function ModuleTable({
   onOpen?: (id: string) => void;
 }) {
   return (
-    <div className="table-scroll">
+    <div className="table-scroll" role="region" aria-label="Module registry table" tabIndex={0}>
       <table>
         <thead>
           <tr>
