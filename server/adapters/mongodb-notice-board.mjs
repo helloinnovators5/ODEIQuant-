@@ -663,7 +663,12 @@ export function createMongoNoticeBoardStore({
         throw new RangeError("limit must be 1 to 100.");
       }
       return transaction(async (session) => {
-        const viewer = await activeViewer({ userId: user, tenantId: tenant, workspaceId: workspace, session });
+        const viewer = await activeViewer({
+          userId: user,
+          tenantId: tenant,
+          workspaceId: workspace,
+          session,
+        });
         if (!viewer) return Object.freeze([]);
         const rawNotifications = await notifications
           .find({ tenantId: tenant, workspaceId: workspace, recipientUserId: user }, { session })
