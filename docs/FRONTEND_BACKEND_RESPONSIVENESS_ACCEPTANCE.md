@@ -54,6 +54,28 @@ These checks are Chromium automation. They do not establish full WCAG/axe confor
 
 The repository now provides `npm run api:responsiveness` (`scripts/api-responsiveness-smoke.mjs`), with regression coverage in `npm run test:api-responsiveness`. It sends bounded, read-only GET requests to `/v1/health` and `/v1/ready` on an explicitly supplied `API_RESPONSIVENESS_URL`, reports throughput and p50/p95/p99/max latency, status counts and failures, and supports optional explicit p95/readiness gates. It defaults to 60 requests per route, concurrency 10 and a 5-second timeout. It refuses to run without an explicit base URL. This is a health/readiness smoke baseline only, not a representative workload, full load test or SLO certification.
 
+## Backend responsiveness — bounded module workload profile
+
+The read-only harness now supports an optional complete module-report route sweep and explicit warmup:
+
+- Set `API_RESPONSIVENESS_INCLUDE_ALL_MODULES=1` to add `GET /v1/module-reports/OQ-01` through `OQ-24` to the default health/readiness/aggregate-report profile.
+- Set `API_RESPONSIVENESS_WARMUP_REQUESTS` to a bounded value from 0 to 1,000 (default 5) to separate initial connection/startup effects from measured requests.
+- Each route reports measured HTTP/network/timeout failures, failure percentage, status counts, throughput, and p50/p95/p99/max response latency. Warmup failures are reported separately and fail the smoke run.
+- The complete module sweep remains GET-only and route-allowlisted. It does not exercise authenticated mutations, provider writes, broker actions, streaming, or workers.
+
+Example against an explicitly controlled local or preview deployment:
+
+```bash
+API_RESPONSIVENESS_URL=https://<controlled-preview-origin> \
+API_RESPONSIVENESS_INCLUDE_ALL_MODULES=1 \
+API_RESPONSIVENESS_REQUESTS=60 \
+API_RESPONSIVENESS_WARMUP_REQUESTS=5 \
+API_RESPONSIVENESS_CONCURRENCY=10 \
+npm run api:responsiveness
+```
+
+A successful run is a reproducible read-only route baseline, not a production SLO certification. Preserve the generated JSON report with the tested commit, deployment, workload settings and environment classification. Do not run against production at elevated concurrency without an approved read-only observation window and explicit rate budget.
+
 ## Backend responsiveness — measurements required
 
 The current package scripts and reviewed frontend acceptance register do not provide a reproducible API load/latency baseline. The following must be measured before declaring backend responsiveness accepted:
