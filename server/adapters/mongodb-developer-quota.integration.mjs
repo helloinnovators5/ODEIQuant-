@@ -20,10 +20,9 @@ after(async () => {
   if (client) await client.close();
 });
 
-test(
-  "replica-set developer quotas enforce shared limits across concurrent requests and reset at the boundary",
-  { skip: !uri },
-  async () => {
+test("replica-set developer quotas enforce shared limits across concurrent requests and reset at the boundary", {
+  skip: !uri,
+}, async () => {
     client = new MongoClient(uri, {
       serverSelectionTimeoutMS: 5_000,
       connectTimeoutMS: 5_000,
@@ -44,9 +43,7 @@ test(
       nowMs: 1_000_000,
     };
 
-    const concurrent = await Promise.all(
-      Array.from({ length: 60 }, () => store.consume(quota)),
-    );
+    const concurrent = await Promise.all(Array.from({ length: 60 }, () => store.consume(quota)));
     assert.equal(concurrent.filter((result) => result.allowed).length, 20);
     assert.equal(concurrent.filter((result) => !result.allowed).length, 40);
     assert.equal(Math.max(...concurrent.map((result) => result.used)), 20);
