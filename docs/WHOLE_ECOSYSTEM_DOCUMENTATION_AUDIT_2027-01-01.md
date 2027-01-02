@@ -724,3 +724,30 @@ The production API route now works, but readiness remains closed:
 - `GET /v1/auth/session` returns HTTP 200 JSON `{"authenticated":false,"loginAvailable":false,"selectedWorkspaceId":null}`.
 - `GET /v1/auth/oidc/start` returns HTTP 503 JSON error code `OIDC_LOGIN_UNAVAILABLE` and message that administrative sign-in is not configured.
 - These are expected fail-closed responses with the current empty Vercel environment inventory; they are not successful login or authenticated-session evidence.
+
+
+## Follow-up audit — 2 January 2027
+
+### Source inventory verification
+
+A fresh current-main retrieval of every entry in `docs/library-manifest.json` completed on 2 January 2027:
+
+- Manifest `documentCount`: 89.
+- Actual `documents` array length: 89.
+- Unique `htmlPath` destinations: 89.
+- Retrieved canonical source files: 89/89; no retrieved source was empty.
+- The source set includes the OpenAPI YAML, architecture and operations notes, all OQ capability specifications, research/trading references, PQC/Solana, Telegram, WooCommerce, WordPress, workspace, MAC/MAD, and whole-ecosystem registers.
+
+This confirms manifest-to-source inventory cardinality and successful source retrieval. It does not claim that every external reference has been revalidated, nor replace specialist security, legal, regulatory, broker or financial acceptance.
+
+### Cross-document status reconciliation
+
+- PR #859 merged as `9150c55b266f5ccd89693a1ec79eedc60966c481`, adding the durable MongoDB fixed-window quota counter and replica-set tests. This is a Developer Platform persistence primitive, not complete API-key lifecycle or quota enforcement.
+- Current module acceptance remains 24 In Progress / 0 Verified Built. Historical dated snapshots in this audit and in `IMPLEMENTATION_STATUS.md` remain historical; use the latest dated checkpoint rather than treating older deployment SHA, document counts or module statuses as current.
+- MongoDB is the native datastore direction, but PostgreSQL-backed routes/workers and production cutover remain in selected workflows. Adapter parity is not runtime cutover.
+- OQ-15/OQ-18 sell/close/reduce remains blocked pending reconciliation-owned per-instrument inventory and atomic exit reservation/commit/release semantics.
+- Notice Board MongoDB lifecycle primitives do not establish production route/worker cutover while PostgreSQL remains the runtime authority.
+- MAC worker/provider foundations do not prove supervised production operation, approved secret resolution, project binding or successful Vercel sync.
+- Responsive browser coverage and bounded API smoke tooling do not prove manual accessibility acceptance, representative backend load performance or production SLOs.
+- Production authentication/readiness, complete settlement reconciliation, licensed market-data ingestion, Developer Platform API-key lifecycle, Telegram, WooCommerce, WordPress and PQC remain separately gated workstreams.
+- No autonomous profitability or live-money trading readiness is claimed.
