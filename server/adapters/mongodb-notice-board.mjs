@@ -92,12 +92,14 @@ function validatedUuidList(values, label, maximum = 10_000) {
   const keys = Reflect.ownKeys(descriptors);
   if (
     keys.length !== values.length + 1 ||
-    keys.some((key) => key !== "length" && (
-      typeof key !== "string" ||
-      !/^(0|[1-9]\\d*)$/.test(key) ||
-      Number(key) >= values.length ||
-      !Object.hasOwn(descriptors[key], "value")
-    ))
+    keys.some(
+      (key) =>
+        key !== "length" &&
+        (typeof key !== "string" ||
+          !/^(0|[1-9]\\d*)$/.test(key) ||
+          Number(key) >= values.length ||
+          !Object.hasOwn(descriptors[key], "value")),
+    )
   ) {
     throw new TypeError(`${label} must be dense and contain own data entries only.`);
   }
@@ -522,12 +524,15 @@ export function createMongoNoticeBoardStore({
       }
       return transaction(async (session) => {
         const candidates = await notices
-          .find({
-            $or: [
-              { status: "scheduled", publishAt: { $lte: instant } },
-              { status: "published", expiresAt: { $lte: instant, $ne: null } },
-            ],
-          }, { session })
+          .find(
+            {
+              $or: [
+                { status: "scheduled", publishAt: { $lte: instant } },
+                { status: "published", expiresAt: { $lte: instant, $ne: null } },
+              ],
+            },
+            { session },
+          )
           .sort({ publishAt: 1, expiresAt: 1, noticeId: 1 })
           .limit(limit)
           .toArray();
@@ -539,20 +544,22 @@ export function createMongoNoticeBoardStore({
           const notice = noticeView(candidate);
           const expires = notice.expiresAt ? new Date(notice.expiresAt) : null;
           const publish = notice.publishAt ? new Date(notice.publishAt) : null;
-          const nextStatus = expires && expires <= instant
-            ? "expired"
-            : notice.status === "scheduled" && publish && publish <= instant
-              ? "published"
-              : null;
+          const nextStatus =
+            expires && expires <= instant
+              ? "expired"
+              : notice.status === "scheduled" && publish && publish <= instant
+                ? "published"
+                : null;
           if (!nextStatus) continue;
-          const recipientIds = nextStatus === "published"
-            ? await resolveRecipients({
-                tenantId: notice.tenantId,
-                workspaceId: notice.workspaceId,
-                audience: notice.audience,
-                session,
-              })
-            : [];
+          const recipientIds =
+            nextStatus === "published"
+              ? await resolveRecipients({
+                  tenantId: notice.tenantId,
+                  workspaceId: notice.workspaceId,
+                  audience: notice.audience,
+                  session,
+                })
+              : [];
           const update = await notices.updateOne(
             {
               noticeId: notice.id,
@@ -580,17 +587,20 @@ export function createMongoNoticeBoardStore({
           if (nextStatus === "published") {
             await enqueueNotifications({ notice, recipientIds, now: instant, session });
           }
-          await appendAudit({
-            actorId: null,
-            action: nextStatus === "published" ? "notice.scheduled_published" : "notice.expired",
-            targetReference: `notice:${notice.id}`,
-            outcome: "success",
-            metadata: {
-              tenantId: notice.tenantId,
-              workspaceId: notice.workspaceId,
-              source: "lifecycle_worker",
+          await appendAudit(
+            {
+              actorId: null,
+              action: nextStatus === "published" ? "notice.scheduled_published" : "notice.expired",
+              targetReference: `notice:${notice.id}`,
+              outcome: "success",
+              metadata: {
+                tenantId: notice.tenantId,
+                workspaceId: notice.workspaceId,
+                source: "lifecycle_worker",
+              },
             },
-          }, session);
+            session,
+          );
           transitions.push(Object.freeze({
             id: notice.id,
             tenantId: notice.tenantId,
@@ -662,12 +672,17 @@ export function createMongoNoticeBoardStore({
         const inbox = rawNotifications.map(notificationView);
         if (inbox.length === 0) return Object.freeze([]);
         const noticeIds = [...new Set(inbox.map((item) => item.noticeId))];
-        const rows = await notices.find({
-          noticeId: { $in: noticeIds },
-          tenantId: tenant,
-          workspaceId: workspace,
-          status: "published",
-        }, { session }).toArray();
+        const rows = await notices
+          .find(
+            {
+              noticeId: { $in: noticeIds },
+              tenantId: tenant,
+              workspaceId: workspace,
+              status: "published",
+            },
+            { session },
+          )
+          .toArray();
         if (!Array.isArray(rows) || rows.length > noticeIds.length) {
           throw new TypeError("MongoDB returned invalid notice inbox references.");
         }
