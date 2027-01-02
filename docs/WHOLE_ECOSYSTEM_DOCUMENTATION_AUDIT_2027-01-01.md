@@ -773,3 +773,12 @@ This confirms manifest-to-source inventory cardinality and successful source ret
 - PR #864's exact-head Vite CI, Browser E2E and CodeQL passed; post-merge workflows were still running at the last observation. The harness now rejects SPA HTML as API success and detects failures on all allowlisted non-readiness routes.
 - The module catalogue remains 24 In Progress / 0 Verified Built. Production readiness, authenticated journeys, backend performance SLOs, authoritative exit inventory, settlement reconciliation, Notice Board cutover, MAC/Vercel sync, licensed market data, Telegram, WooCommerce, WordPress and PQC remain separate gates.
 - No live-money readiness or autonomous profitability is claimed.
+
+
+## Repository-wide source coverage expansion — 2 January 2027
+
+- The original 90-entry catalogue covered canonical Markdown/YAML files inside `docs/`, but the repository-wide tree audit found four additional public documentation sources outside that folder: root `README.md`, root `CONTRIBUTING.md`, root `SECURITY.md` and the WordPress plugin's `readme.txt`.
+- The completeness update mirrors these four sources under `docs/external/`, adds them to the manifest and generates their own HTML pages. The new expected catalogue is 94 documents (90 existing docs/ sources + four exact mirrors).
+- The build checks byte-for-byte equality between each mirror and canonical source before generating the library, preventing silent drift. Link resolution uses each canonical source's original directory.
+- CI/workflow YAML files and project configuration are treated as machine-readable automation/configuration rather than documentation pages.
+- Vercel production remains on the older 89-entry deployment because the daily deployment API limit blocked promotion; production HTML coverage must not be reported as 94 until re-deployed and verified.

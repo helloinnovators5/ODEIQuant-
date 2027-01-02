@@ -9,6 +9,33 @@ const source = resolve("docs"),
   vercelStatic = resolve(".vercel/output/static"),
   vitePublic = resolve(".output/public");
 if (!(await stat(source).catch(() => null))?.isDirectory()) throw new Error("docs/ source directory missing");
+
+const externalSourceMirrors = [
+  { canonical: resolve("README.md"), mirror: resolve(source, "external/ROOT_README.md") },
+  { canonical: resolve("CONTRIBUTING.md"), mirror: resolve(source, "external/CONTRIBUTING.md") },
+  { canonical: resolve("SECURITY.md"), mirror: resolve(source, "external/SECURITY.md") },
+  {
+    canonical: resolve("integrations/wordpress/odei-quant/readme.txt"),
+    mirror: resolve(source, "external/WORDPRESS_PLUGIN_README.md"),
+  },
+];
+const externalSourceOrigins = new Map(
+  externalSourceMirrors.map(({ mirror, canonical }) => [mirror, canonical]),
+);
+for (const { canonical, mirror } of externalSourceMirrors) {
+  const [canonicalContent, mirrorContent] = await Promise.all([
+    readFile(canonical, "utf8"),
+    readFile(mirror, "utf8"),
+  ]);
+  if (canonicalContent !== mirrorContent) {
+    throw new Error(
+      "Documentation mirror is stale: " +
+        relative(resolve(), mirror) +
+        " must exactly match " +
+        relative(resolve(), canonical),
+    );
+  }
+}
 await mkdir(resolve("dist"), { recursive: true });
 await cp(source, destination, { recursive: true, force: true });
 
@@ -23,7 +50,8 @@ function documentLink(href, file) {
   if (/^[a-z][a-z0-9+.-]*:/i.test(href)) return "#";
   const match = href.match(/^([^?#]*)([?#].*)?$/);
   if (!match || !/\.(md|mdx|ya?ml)$/i.test(match[1])) return href;
-  const target = resolve(dirname(file), match[1]);
+  const origin = externalSourceOrigins.get(file) ?? file;
+  const target = resolve(dirname(origin), match[1]);
   const sourceRelative = relative(source, target);
   if (sourceRelative.startsWith("..")) {
     const repositoryRelative = relative(resolve(), target);
@@ -186,8 +214,12 @@ for (const file of sources) {
     back +
     '">← ODEI Quant Documentation Library</a><button onclick="window.print()">🖨 Print</button></header><main class="page"><h1>' +
     esc(title) +
-    '</h1><p class="meta">Source: docs/' +
-    esc(rel.split(sep).join("/")) +
+    '</h1><p class="meta">Source: ' +
+    esc(
+      (externalSourceOrigins.has(file) ? relative(resolve(), externalSourceOrigins.get(file)) : "docs/" + rel)
+        .split(sep)
+        .join("/"),
+    ) +
     " · HTML edition</p>" +
     body +
     '<p class="end">ODEI Quant · Documentation Library</p></main></body></html>';
