@@ -193,18 +193,63 @@ describe("API responsiveness smoke harness", () => {
     );
   });
 
-  it("keeps readiness optional unless the readiness gate is requested", async () => {
+  it("fails when an allowlisted module-report route fails even if health is healthy", async () => {
     await withServer(
       (request, response) => {
-        response.writeHead(request.url === "/v1/ready" ? 503 : 200);
-        response.end();
+        const failed = request.url === "/v1/module-reports";
+        response.writeHead(failed ? 503 : 200, { "content-type": "application/json" });
+        response.end(JSON.stringify({ status: failed ? "unavailable" : "ok" }));
       },
       async (url) => {
-        const permissive = await executeSmoke(url);
+        const result = await executeSmoke(url);
+        expect(result.code).toBe(1);
+        const report = JSON.parse(result.stdout);
+        expect(report.failures.apiRouteFailed).toBe(true);
+        expect(report.results.find((entry) => entry.route === "/v1/health").failedRequests).toBe(0);
+        expect(report.results.find((entry) => entry.route === "/v1/module-reports").failedRequests).toBe(3);
+      },
+    );
+  });
+
+  it("keeps JSON readiness 503 optional, including during per-route warmup", async () => {
+    await withServer(
+      (request, response) => {
+        response.writeHead(request.url === "/v1/ready" ? 503 : 200, {
+          "content-type": "application/json",
+        });
+        response.end(JSON.stringify({ status: request.url === "/v1/ready" ? "not_ready" : "ok" }));
+      },
+      async (url) => {
+        const permissive = await executeSmoke(url, { API_RESPONSIVENESS_WARMUP_REQUESTS: "2" });
         expect(permissive.code).toBe(0);
-        const strict = await executeSmoke(url, { API_RESPONSIVENESS_REQUIRE_READY: "1" });
+        const permissiveReport = JSON.parse(permissive.stdout);
+        const readiness = permissiveReport.results.find((entry) => entry.route === "/v1/ready");
+        expect(readiness.warmupFailures).toBe(0);
+        expect(readiness.warmupStatusCounts[503]).toBe(2);
+        expect(readiness.failedRequests).toBe(0);
+        const strict = await executeSmoke(url, {
+          API_RESPONSIVENESS_REQUIRE_READY: "1",
+          API_RESPONSIVENESS_WARMUP_REQUESTS: "2",
+        });
         expect(strict.code).toBe(1);
         expect(JSON.parse(strict.stdout).passed).toBe(false);
+      },
+    );
+  });
+
+  it("rejects a successful HTML fallback instead of treating it as a healthy JSON API", async () => {
+    await withServer(
+      (_request, response) => {
+        response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+        response.end("<!doctype html><html><body>SPA fallback</body></html>");
+      },
+      async (url) => {
+        const result = await executeSmoke(url);
+        expect(result.code).toBe(1);
+        const report = JSON.parse(result.stdout);
+        expect(report.passed).toBe(false);
+        expect(report.results[0].invalidResponseFailures).toBe(3);
+        expect(report.results[0].failedRequests).toBe(3);
       },
     );
   });

@@ -2577,3 +2577,11 @@ Do not conflate CI success, deployment readiness, application readiness, authent
 - **Responsiveness:** PR #861's exact-head Browser E2E passed, but this is not evidence of backend load capacity or production SLOs. Existing manual device/screen-reader/zoom and authenticated acceptance, representative load/concurrency/soak and route-class SLO evidence remain outstanding.
 - **Production:** no deployment of this merge commit or new canonical-domain readiness result is claimed. Preserve fail-closed readiness until fresh production evidence proves otherwise.
 - **Trading:** authoritative sell/close/reduce inventory reservations, broker certification, live-money readiness and profitable autonomous forward performance remain unverified. Live orders remain gated.
+
+
+## Backend responsiveness contract correction — 2 January 2027
+
+- The bounded API smoke harness now requires valid JSON object responses from every allowlisted health/readiness/module-report route. It rejects HTTP 200 SPA/HTML fallback responses, malformed/non-JSON bodies and JSON bodies larger than 1 MiB, and reports invalid response counts.
+- It treats valid JSON HTTP 503 from `/v1/ready` as optional only when `API_RESPONSIVENESS_REQUIRE_READY` is disabled, including per-route warm-up. Strict readiness still fails on 503.
+- Any failed or invalid non-readiness API route (aggregate or individual module report) now fails the overall smoke even if the health route passes. Regression tests cover each false-green/failure mode.
+- This improves smoke-test correctness; it is not a production latency/load/SLO measurement.

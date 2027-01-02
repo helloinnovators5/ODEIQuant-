@@ -320,3 +320,11 @@ The 320–1920px Chromium route matrix and selected cross-browser navigation che
 - The current automated responsive suites remain evidence of tested routes/viewports only. Manual real-device, touch-target, screen-reader, 200% zoom, reduced-motion, slow-network/offline and authenticated end-to-end acceptance remain open.
 - The GET-only API responsiveness harness remains a smoke/profile tool. No representative production throughput, concurrency, soak, saturation, MongoDB pool/transaction latency, worker lag or route-class SLO acceptance is claimed.
 - Do not use CI pass rates as a proxy for backend responsiveness or authenticated production readiness. Preserve workload, environment, commit and deployment metadata with every future measurement.
+
+
+## Backend responsiveness contract correction — 2 January 2027
+
+- The bounded API smoke harness now requires valid JSON object responses from every allowlisted health/readiness/module-report route. It rejects HTTP 200 SPA/HTML fallback responses, malformed/non-JSON bodies and JSON bodies larger than 1 MiB, and reports invalid response counts.
+- It treats valid JSON HTTP 503 from `/v1/ready` as optional only when `API_RESPONSIVENESS_REQUIRE_READY` is disabled, including per-route warm-up. Strict readiness still fails on 503.
+- Any failed or invalid non-readiness API route (aggregate or individual module report) now fails the overall smoke even if the health route passes. Regression tests cover each false-green/failure mode.
+- This improves smoke-test correctness; it is not a production latency/load/SLO measurement.
