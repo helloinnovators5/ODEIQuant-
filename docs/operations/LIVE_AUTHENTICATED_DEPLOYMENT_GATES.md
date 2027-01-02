@@ -1,3 +1,60 @@
+# Production authentication and deployment recheck — 2 January 2027, after PR #867
+
+This is the newest live operational snapshot. Older checkpoints below are historical and must not be used as current state where they conflict.
+
+## Verified source and CI
+
+- Main is now `f81974abf763baede947403a951e3e7dbf502781` (PR #867 merged).
+- PR #867 exact-head Vite CI, Browser E2E and CodeQL all passed before merge.
+- New main-commit Vite CI, Browser E2E and CodeQL were still running at the time of this snapshot. Do not mark post-merge CI complete until their exact-SHA results are read back.
+- Repository source inventory and manifest are 94 Markdown/YAML entries, 94 paths and 94 unique HTML destinations. The current production deployment still serves the earlier 89-entry manifest.
+
+## Live production and deployment
+
+- Canonical origin: `https://odeiquant.vercel.app`.
+- Latest inspected READY production deployment: `dpl_2AhxL947cwKMmLJS5CTEDGN1M3uL`, source SHA `b245bfdc486d9746f869785b4dacd58967c0193a`.
+- Current main is newer than the deployed production SHA. No production deployment of PR #867's main commit is verified.
+- Homepage and `/v1/health`: HTTP 200.
+- `/v1/ready`: HTTP 503; `mongodb=true`, `authentication=false`, `postgres=false`, `application=false`.
+- `/v1/module-reports` is an informational capability/self-check endpoint, not production readiness or module acceptance.
+- Vercel runtime error aggregation for the prior 24 hours returned no errors; recent 30-minute error/fatal logs returned no records. This does not establish performance or reliability SLOs.
+
+## Production environment metadata (names only; no secret values)
+
+A Vercel project environment listing with decryption disabled returned exactly four production variables:
+
+- `MONGODB_URI` (sensitive; value not retrieved)
+- `MONGODB_DATABASE`
+- `ADMIN_ALLOWED_ORIGINS`
+- `VERCEL_ALLOWED_PROJECT_IDS`
+
+The inventory reported no hidden production environment variables. No `DATABASE_URL` and no OIDC provider variables were present.
+
+The current MongoDB browser-login path requires a complete provider configuration including `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_AUDIENCE`, `OIDC_JWKS_URL`, `OIDC_CLIENT_SECRET`, `OIDC_AUTHORIZATION_ENDPOINT`, `OIDC_TOKEN_ENDPOINT`, `OIDC_JWKS_URI`, `OIDC_REDIRECT_URI`, `OIDC_STATE_ENCRYPTION_KEY`, `OIDC_STATE_ENCRYPTION_KEY_ID`, and an explicit `OIDC_REQUIRED_ACR` or `OIDC_REQUIRED_AMR` MFA policy. Optional endpoint-origin and timeout controls are documented in runtime code.
+
+These values are issuer-specific and security-sensitive. They cannot be safely invented or replaced with a development identity provider. No credentials were decrypted, generated, changed or committed. Authentication must remain unavailable until the operator provisions a real trusted issuer/client and its secret/key material through an approved secret-management path.
+
+## Why production readiness remains closed
+
+- MongoDB connectivity is healthy.
+- PostgreSQL is not configured in production, but current runtime still composes PostgreSQL-backed control-plane services for some workflows (including Notice Board lifecycle and MAC Vercel sync). This is an architectural migration blocker, not a reason to add an arbitrary PostgreSQL URL or silently bypass required stores.
+- OIDC is not configured, so authentication readiness is false.
+- The application readiness aggregator correctly remains false.
+
+Do not force readiness to true, remove authentication checks, silently fall back to in-memory storage, or change the fail-closed gate. Complete the MongoDB-native control-plane store migrations with transaction, audit, authorization, idempotency and recovery parity; separately provision the real OIDC trust configuration; then validate authenticated browser journeys and promote a fully tested release.
+
+## Remaining independent acceptance
+
+- Deploy the current-main 94-page HTML library and verify every manifest destination in production.
+- Complete MongoDB-native Notice Board and MAC request/approval/configuration/sync runtime cutovers without losing existing data or audit history.
+- Complete authenticated OIDC/session/workspace lifecycle and role-based API acceptance.
+- Complete frontend manual device/screen-reader/zoom and authenticated-flow checks.
+- Complete authenticated backend concurrency, load, soak, recovery and latency SLO testing.
+- Keep OQ-01–OQ-24 at their evidence-based status; passing engine self-checks do not satisfy module-level acceptance.
+- Keep live-money trading disabled until broker, risk, ledger, reconciliation and independent forward-performance acceptance is complete.
+
+---
+
 ## Latest main and production deployment reconciliation — 2 January 2027
 
 - Current main: `c9885fc8b99021e448ef8f4cebe8a7733aca44cc` after PR #853 and PR #854.
