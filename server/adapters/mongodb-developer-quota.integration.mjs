@@ -54,6 +54,36 @@ test("replica-set developer quotas enforce shared limits across concurrent reque
   assert.equal(stored.used, 20);
   assert.equal(stored.windowStartMs, quota.nowMs);
 
+  const upgraded = await store.consume({
+    ...quota,
+    limit: 30,
+    nowMs: quota.nowMs + 1,
+  });
+  assert.deepEqual(upgraded, {
+    allowed: true,
+    used: 21,
+    limit: 30,
+    remaining: 9,
+    windowStartMs: quota.nowMs,
+    resetAtMs: quota.nowMs + quota.windowDurationMs,
+    retryAfterMs: 0,
+  });
+
+  const downgraded = await store.consume({
+    ...quota,
+    limit: 10,
+    nowMs: quota.nowMs + 2,
+  });
+  assert.deepEqual(downgraded, {
+    allowed: false,
+    used: 21,
+    limit: 10,
+    remaining: 0,
+    windowStartMs: quota.nowMs,
+    resetAtMs: quota.nowMs + quota.windowDurationMs,
+    retryAfterMs: quota.windowDurationMs - 2,
+  });
+
   const reset = await store.consume({
     ...quota,
     nowMs: quota.nowMs + quota.windowDurationMs,
