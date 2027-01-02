@@ -2598,3 +2598,13 @@ Do not conflate CI success, deployment readiness, application readiness, authent
 - **Module boundary:** the production module report still exposes 24 active engines and 24 passing self-checks, but all delivery statuses remain In Progress. No module is promoted to Verified Built.
 - **Responsiveness boundary:** PR #864 corrects the smoke harness's response-contract and route-failure false greens. It is not a production load benchmark. Real-device/screen-reader/zoom and authenticated acceptance, representative load/concurrency/soak and route-class SLO evidence remain open.
 - **Trading boundary:** sell/close/reduce remains blocked pending authoritative inventory and atomic exit reservations. No live-money readiness or profitable autonomous forward performance is claimed.
+
+
+## Repository-wide documentation coverage correction — 2 January 2027
+
+- A whole-repository tree audit found four public documentation sources outside the original `docs/` catalogue: root `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, and the WordPress plugin's `integrations/wordpress/odei-quant/readme.txt`.
+- These are now mirrored under `docs/external/` and registered as standalone HTML documents. The library therefore covers 94 documents: the 90 existing docs/ sources plus four repository-wide source mirrors.
+- The documentation build verifies each mirror is byte-for-byte identical to its canonical repository source and fails if a mirror drifts. Relative Markdown links in the mirrors are resolved from the original canonical source location so root README/contributor links point to the correct library pages.
+- Manifest paths and HTML destinations remain unique; the build's one-to-one source/manifest/output checks remain mandatory. This PR's Vite CI build must verify all 94 generated pages before merge.
+- Machine-readable CI/workflow YAML and project configuration files are repository automation/configuration, not user-facing documentation entries; they remain governed by their own validation workflows.
+- Production is still pinned to the prior 89-entry deployment until Vercel deployment quota permits a new release. Do not claim 94 HTML pages are live before production manifest and each destination are verified.
