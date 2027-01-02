@@ -3,7 +3,7 @@
 - PR #853 merged MongoDB-native Notice Board scheduled publication/expiry, publication-time recipient snapshots, idempotent notification creation, scoped inbox/read-state and replica-set concurrency coverage.
 - This advances the MongoDB adapter, but does **not** switch the HTTP Notice Board runtime or worker away from PostgreSQL. The older "MongoDB lifecycle processing ... remain outstanding" wording below is superseded only for the implemented adapter primitives; supervised MongoDB worker operation, route/store parity, data migration and production cutover remain open.
 - The automated responsive matrix described below remains the current browser evidence. Backend p50/p95/p99, throughput, saturation, concurrency/soak, authenticated production journeys, real-device and manual screen-reader sign-off remain unmeasured or outstanding.
-- PR #855 separately adds a MongoDB durable Developer Platform quota counter; it does not yet wire API middleware or establish production quota enforcement.
+- PR #858 separately adds a MongoDB durable Developer Platform quota counter; it does not yet wire API middleware or establish production quota enforcement.
 
 ---
 
