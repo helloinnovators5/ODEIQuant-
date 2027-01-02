@@ -1,3 +1,15 @@
+## Developer Platform durable quota foundation — 2 January 2027
+
+PR #854 adds a MongoDB-native atomic quota counter store and composes it into the MongoDB runtime as `developerQuota`.
+
+- Counter identity is scoped by tenant, API key, configured limit and window duration.
+- A single MongoDB update pipeline atomically advances/resets the fixed window and increments usage only while below the limit; requests at the cap are denied without increasing the counter.
+- A duplicate-key race during first-write upsert retries against the existing counter without another upsert.
+- Unit coverage includes update-pipeline contract, duplicate-key retry, malformed/accessor-backed options, malformed persistence results and numeric bounds.
+- A replica-set integration test runs concurrent consumers against a shared key, verifies exactly the configured number are allowed, checks persisted usage and boundary reset, and verifies key isolation.
+
+**Explicit remaining scope:** this is a durable storage primitive, not complete Developer Platform enforcement. API-key middleware/route integration, plan/entitlement resolution, per-tenant aggregate policy, durable usage analytics, billing metering, retention/cleanup, portal/SDKs, webhook management and production load acceptance remain open. No route is claimed to enforce these quotas until the middleware is wired and end-to-end tested.
+
 # ODEI Quant — Full-Fledged Platform Expansion
 
 Status: planned / not yet accepted as implemented
