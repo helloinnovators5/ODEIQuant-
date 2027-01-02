@@ -23,7 +23,7 @@
     "test:postgres-registry": "node --test server/adapters/postgres-registry.integration.mjs server/adapters/postgres-admin-oidc-transactions.integration.mjs",
     "worker:notice-board": "node scripts/notice-board-worker.mjs",
     "worker:account-reservation-expiry": "node scripts/account-reservation-expiry-worker.mjs",
-    "test:mongodb-replica-set": "node --test server/adapters/mongodb-account-reservations.integration.mjs server/adapters/mongodb-notice-board.integration.mjs server/adapters/mongodb-mac-control-plane.integration.mjs server/adapters/mongodb-admin-oidc.integration.mjs server/adapters/mongodb-developer-quota.integration.mjs",
+    "test:mongodb-replica-set": "node --test server/adapters/mongodb-account-reservations.integration.mjs server/adapters/mongodb-notice-board.integration.mjs server/adapters/mongodb-mac-control-plane.integration.mjs server/adapters/mongodb-admin-oidc.integration.mjs server/adapters/mongodb-developer-quota.integration.mjs server/adapters/mongodb-developer-api-keys.integration.mjs",
     "worker:settlement-ledger-reconciliation": "node scripts/settlement-ledger-reconciliation-worker.mjs",
     "worker:vercel-environment-sync": "node scripts/vercel-environment-sync-worker.mjs",
     "worker:webhook-inbox": "node scripts/webhook-inbox-worker.mjs",
