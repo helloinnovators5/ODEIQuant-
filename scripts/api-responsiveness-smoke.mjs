@@ -12,7 +12,7 @@ function positiveInteger(value, fallback, maximum, label) {
 
 function nonNegativeInteger(value, fallback, maximum, label) {
   if (value === undefined || value === "") return fallback;
-  if (!/^\\d+$/.test(value)) throw new Error(`${label} must be a non-negative integer.`);
+  if (!/^\d+$/.test(value)) throw new Error(`${label} must be a non-negative integer.`);
   const parsed = Number(value);
   if (!Number.isSafeInteger(parsed) || parsed < 0 || parsed > maximum) {
     throw new Error(`${label} must be between 0 and ${maximum}.`);
