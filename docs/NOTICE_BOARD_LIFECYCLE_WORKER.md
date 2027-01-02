@@ -1,3 +1,12 @@
+# Notice Board current production boundary — 2 January 2027, after PR #867
+
+- Main: `f81974abf763baede947403a951e3e7dbf502781` (PR #867); exact-head Vite CI, Browser E2E and CodeQL passed. Post-merge checks were still running at snapshot time.
+- MongoDB Notice Board repository implements create, feed, acknowledgement, notification inbox/read-state, drafts, publish/archive, acknowledgement summaries and lifecycle-batch operations.
+- The active server runtime still constructs `createPostgresNoticeBoardStore(pool)`; HTTP routes and lifecycle worker consume that PostgreSQL store. The MongoDB implementation is not yet selected by runtime.
+- Production has no `DATABASE_URL`, so PostgreSQL-backed Notice Board workflows cannot be considered operational. MongoDB health alone does not authorize an automatic store switch: existing PostgreSQL notices, audience snapshots, acknowledgement and audit data must be migrated and reconciled first.
+- Required next work: define and verify a lossless, restartable migration with immutable source snapshots, tenant/workspace scope preservation, notification idempotency, acknowledgement history, audit parity, counts/checksums and a single-writer cutover/rollback plan; then wire the MongoDB adapter into HTTP and worker runtime and test on a non-production replica set.
+- No production data was copied, deleted, dual-written or cut over in this checkpoint.
+
 # Current Notice Board acceptance checkpoint — 2 January 2027
 
 - The MongoDB Notice Board store exists, but it is not yet the active HTTP or worker authority; runtime/API and lifecycle worker remain on the transitional PostgreSQL path.
