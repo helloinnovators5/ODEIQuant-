@@ -48,6 +48,7 @@ function makeClient({
     ["execution_account_state", makeCollection()],
     ["account_reservations", makeCollection()],
     ["developer_api_quota_counters", makeCollection()],
+    ["developer_api_keys", makeCollection()],
     ["worker_leases", makeCollection()],
     ["market_data_observations", makeCollection()],
     ["market_intelligence_items", makeCollection()],
@@ -124,6 +125,9 @@ describe("MongoDB runtime lifecycle", () => {
     expect(fake.collections.get("workspace_invitations").createIndex).toHaveBeenCalledTimes(3);
     expect(runtime.tenantWorkspaceResolver).toBeTypeOf("function");
     expect(runtime.noticeBoard).toBeDefined();
+    expect(runtime.developerApiKeys).toBeDefined();
+    expect(fake.collections.get("developer_api_keys").createIndex).toHaveBeenCalledTimes(3);
+    expect(fake.collections.get("developer_api_quota_counters").createIndex).toHaveBeenCalledOnce();
     expect(fake.collections.get("notices").createIndex).toHaveBeenCalledTimes(3);
     expect(fake.collections.get("notice_acknowledgements").createIndex).toHaveBeenCalledTimes(3);
     expect(fake.collections.get("notice_user_notifications").createIndex).toHaveBeenCalledTimes(2);
