@@ -1,14 +1,14 @@
-## Developer Platform — 2 January 2027, PR #855
+## Developer Platform — 2 January 2027, PR #858
 
 - Added MongoDB-native atomic fixed-window quota storage, runtime composition and replica-set concurrency/reset test. The counter identity excludes the configured limit so an entitlement change cannot reset usage mid-window. Downgrades below already-consumed usage remain denied until the active window resets.
-- The storage foundation is not yet connected to API-key request middleware, plan entitlements or usage analytics; Developer Platform remains partially operational.
+- The storage foundation is not yet connected to the public API-key request path as a durable enforcement dependency; entitlement resolution, durable usage analytics and billing metering remain incomplete. Developer Platform remains partially operational.
 - No production quota enforcement or billing metering is claimed.
 
 ## MongoDB Notice Board parallel implementation — 2 January 2027, PR #853
 
 - Added MongoDB-native transactional scheduled publication/expiry, immutable publication-time recipient snapshots, idempotent notification enqueue, recipient-scoped inbox/read-state operations and publication-snapshot acknowledgement coverage.
 - Replica-set integration tests passed on implementation commit `661ca7883bf123028143f475f5bd1e51126f5589`, including concurrent lifecycle worker replay.
-- PR #853 remains under validation; do not mark the module fully operational or the PR merged until all exact-head checks pass.
+- PR #853 is merged as `3c681aa80c3c75c151765812232df66503b35f34`; MongoDB lifecycle/inbox primitives are implemented, but PostgreSQL remains the HTTP and worker authority and no production cutover is claimed.
 - PostgreSQL remains the Notice Board HTTP and worker authority. Existing production data has not been migrated and no cutover is claimed.
 
 # Production and whole-ecosystem verification checkpoint — 2 January 2027, after PR #850
