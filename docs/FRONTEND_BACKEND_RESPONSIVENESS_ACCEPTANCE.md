@@ -328,3 +328,11 @@ The 320–1920px Chromium route matrix and selected cross-browser navigation che
 - It treats valid JSON HTTP 503 from `/v1/ready` as optional only when `API_RESPONSIVENESS_REQUIRE_READY` is disabled, including per-route warm-up. Strict readiness still fails on 503.
 - Any failed or invalid non-readiness API route (aggregate or individual module report) now fails the overall smoke even if the health route passes. Regression tests cover each false-green/failure mode.
 - This improves smoke-test correctness; it is not a production latency/load/SLO measurement.
+
+
+## Production probe after API smoke-contract correction — 2 January 2027
+
+- The deployed source remains PR #861 merge SHA `b245bfdc486d9746f869785b4dacd58967c0193a`; PR #864 is merged in main but not yet deployed because Vercel rejected the production deployment request with HTTP 402 `api-deployments-free-per-day` (24-hour retry window).
+- Canonical production homepage, `/v1/health`, aggregate module reports and OQ-01 module report return HTTP 200. Health and report routes return JSON. `/v1/ready` remains HTTP 503 with MongoDB true and authentication/PostgreSQL/application false.
+- The smoke-harness fix is merged and exact-head tested, but production does not yet contain it. Do not use the older deployed smoke behavior as evidence that HTML fallback responses are detected until the new main SHA is deployed.
+- The 90-source main documentation manifest is not yet on production; production still serves 89 entries. The new lifecycle HTML path currently falls through to the SPA shell. Recheck after the Vercel quota window.
