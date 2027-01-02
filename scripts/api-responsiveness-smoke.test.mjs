@@ -306,9 +306,10 @@ describe("API responsiveness smoke harness", () => {
     await withServer(
       (request, response) => {
         response.writeHead(200, { "content-type": "application/json" });
-        const body = request.url === "/v1/module-reports/OQ-24"
-          ? { ...moduleReportFor(request.url), id: "OQ-23" }
-          : responseFor(request.url);
+        const body =
+          request.url === "/v1/module-reports/OQ-24"
+            ? { ...moduleReportFor(request.url), id: "OQ-23" }
+            : responseFor(request.url);
         response.end(JSON.stringify(body));
       },
       async (url) => {
@@ -328,9 +329,10 @@ describe("API responsiveness smoke harness", () => {
     await withServer(
       (request, response) => {
         response.writeHead(200, { "content-type": "application/json" });
-        const body = request.url === "/v1/module-reports/OQ-24"
-          ? { ...moduleReportFor(request.url), selfCheck: { status: "pass", observed: [], detail: null } }
-          : responseFor(request.url);
+        const body =
+          request.url === "/v1/module-reports/OQ-24"
+            ? { ...moduleReportFor(request.url), selfCheck: { status: "pass", observed: [], detail: null } }
+            : responseFor(request.url);
         response.end(JSON.stringify(body));
       },
       async (url) => {
