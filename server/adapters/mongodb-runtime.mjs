@@ -214,38 +214,6 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
           return descriptor.value;
         });
       },
-      countActiveAudienceMembers: async ({ tenantId, workspaceId, audience, session }) => {
-        const audienceFilter = { tenantId, workspaceId, state: "active" };
-        if (audience.type === "roles") audienceFilter.roleKey = { $in: audience.ids };
-        else if (audience.type === "users") audienceFilter.adminUserId = { $in: audience.ids };
-        else if (audience.type === "workspaces") audienceFilter.workspaceId = { $in: audience.ids };
-        else if (audience.type !== "all") throw new Error("Notice audience type is invalid.");
-        const rows = await memberships
-          .aggregate(
-            [
-              { $match: audienceFilter },
-              {
-                $lookup: {
-                  from: "admin_users",
-                  localField: "adminUserId",
-                  foreignField: "id",
-                  as: "memberAdmin",
-                },
-              },
-              { $unwind: "$memberAdmin" },
-              { $match: { "memberAdmin.active": true } },
-              { $group: { _id: "$adminUserId" } },
-              { $count: "audienceCount" },
-            ],
-            session ? { session } : undefined,
-          )
-          .toArray();
-        const count = Number(rows[0]?.audienceCount ?? 0);
-        if (!Number.isSafeInteger(count) || count < 0) {
-          throw new Error("Notice audience count is invalid.");
-        }
-        return count;
-      },
       resolveViewer: async ({ userId, tenantId, workspaceId, session }) => {
         const admin = await adminUsers.findOne(
           { id: userId, active: true },
