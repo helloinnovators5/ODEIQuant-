@@ -27,7 +27,7 @@ function readRecord(value, label, allowedFields) {
 }
 
 function boundedIdentifier(value, label) {
-  if (typeof value !== "string" || value.length < 1 || value.length > 128) {
+  if (typeof value !== "string" || value.length < 1 || value.length > 128 || value.trim() !== value) {
     throw new TypeError(`${label} must be a bounded identifier.`);
   }
   return value;
