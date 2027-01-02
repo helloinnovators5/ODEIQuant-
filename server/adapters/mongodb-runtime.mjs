@@ -130,6 +130,7 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
       client,
       notices: database.collection("notices"),
       acknowledgements: database.collection("notice_acknowledgements"),
+      notifications: database.collection("notice_user_notifications"),
       auditWriter: audit,
       authorizeAdmin: async ({ actorId, tenantId, workspaceId, session }) => {
         const admin = await adminUsers.findOne(
@@ -170,37 +171,48 @@ export async function createMongoRuntime({ uri, databaseName, MongoClientClass }
           return false;
         return authorizer(principal, "admin:notice:manage", { session });
       },
-      countActiveAudienceMembers: async ({ tenantId, workspaceId, audience, session }) => {
+      resolveAudienceRecipients: async ({ tenantId, workspaceId, audience, session }) => {
         const audienceFilter = { tenantId, workspaceId, state: "active" };
         if (audience.type === "roles") audienceFilter.roleKey = { $in: audience.ids };
         else if (audience.type === "users") audienceFilter.adminUserId = { $in: audience.ids };
         else if (audience.type === "workspaces") audienceFilter.workspaceId = { $in: audience.ids };
         else if (audience.type !== "all") throw new Error("Notice audience type is invalid.");
-        const rows = await memberships
-          .aggregate(
-            [
-              { $match: audienceFilter },
-              {
-                $lookup: {
-                  from: "admin_users",
-                  localField: "adminUserId",
-                  foreignField: "id",
-                  as: "memberAdmin",
-                },
-              },
-              { $unwind: "$memberAdmin" },
-              { $match: { "memberAdmin.active": true } },
-              { $group: { _id: "$adminUserId" } },
-              { $count: "audienceCount" },
-            ],
-            session ? { session } : undefined,
-          )
+        const membershipRows = await memberships
+          .find(audienceFilter, session ? { session } : undefined)
+          .project({ adminUserId: 1, _id: 0 })
           .toArray();
-        const count = Number(rows[0]?.audienceCount ?? 0);
-        if (!Number.isSafeInteger(count) || count < 0) {
-          throw new Error("Notice audience count is invalid.");
-        }
-        return count;
+        if (!Array.isArray(membershipRows))
+          throw new Error("Notice audience membership snapshot is invalid.");
+        const memberIds = [
+          ...new Set(
+            membershipRows.map((row) => {
+              if (!row || typeof row !== "object" || Array.isArray(row))
+                throw new Error("Notice audience member is invalid.");
+              const descriptor = Object.getOwnPropertyDescriptor(row, "adminUserId");
+              if (
+                !descriptor ||
+                !Object.hasOwn(descriptor, "value") ||
+                typeof descriptor.value !== "string"
+              ) {
+                throw new Error("Notice audience member is invalid.");
+              }
+              return descriptor.value;
+            }),
+          ),
+        ];
+        if (memberIds.length === 0) return [];
+        const activeRows = await adminUsers
+          .find({ id: { $in: memberIds }, active: true }, session ? { session } : undefined)
+          .project({ id: 1, _id: 0 })
+          .toArray();
+        if (!Array.isArray(activeRows)) throw new Error("Notice active audience snapshot is invalid.");
+        return activeRows.map((row) => {
+          const descriptor = row && Object.getOwnPropertyDescriptor(row, "id");
+          if (!descriptor || !Object.hasOwn(descriptor, "value") || typeof descriptor.value !== "string") {
+            throw new Error("Notice active audience member is invalid.");
+          }
+          return descriptor.value;
+        });
       },
       resolveViewer: async ({ userId, tenantId, workspaceId, session }) => {
         const admin = await adminUsers.findOne(

@@ -41,6 +41,7 @@ test("replica-set Notice Board feed enforces tenant, workspace, audience, lifecy
 
   const notices = database.collection("notices");
   const acknowledgements = database.collection("notice_acknowledgements");
+  const notifications = database.collection("notice_user_notifications");
   const memberships = database.collection("tenant_workspace_memberships");
   const adminUsers = database.collection("admin_users");
   const auditCollection = database.collection("audit_events");
@@ -50,10 +51,11 @@ test("replica-set Notice Board feed enforces tenant, workspace, audience, lifecy
     client,
     notices,
     acknowledgements,
+    notifications,
     auditWriter,
     authorizeAdmin: async () => true,
     resolveViewer: async () => ({ roles: ["operator"] }),
-    countActiveAudienceMembers: async ({
+    resolveAudienceRecipients: async ({
       tenantId: scopedTenant,
       workspaceId: scopedWorkspace,
       audience,
@@ -67,27 +69,17 @@ test("replica-set Notice Board feed enforces tenant, workspace, audience, lifecy
       if (audience.type === "roles") audienceFilter.roleKey = { $in: audience.ids };
       else if (audience.type === "users") audienceFilter.adminUserId = { $in: audience.ids };
       else if (audience.type === "workspaces") audienceFilter.workspaceId = { $in: audience.ids };
-      const rows = await memberships
-        .aggregate(
-          [
-            { $match: audienceFilter },
-            {
-              $lookup: {
-                from: "admin_users",
-                localField: "adminUserId",
-                foreignField: "id",
-                as: "memberAdmin",
-              },
-            },
-            { $unwind: "$memberAdmin" },
-            { $match: { "memberAdmin.active": true } },
-            { $group: { _id: "$adminUserId" } },
-            { $count: "audienceCount" },
-          ],
-          session ? { session } : undefined,
-        )
+      const memberRows = await memberships
+        .find(audienceFilter, session ? { session } : undefined)
+        .project({ adminUserId: 1, _id: 0 })
         .toArray();
-      return Number(rows[0]?.audienceCount ?? 0);
+      const memberIds = [...new Set(memberRows.map((row) => row.adminUserId))];
+      if (memberIds.length === 0) return [];
+      const activeRows = await adminUsers
+        .find({ id: { $in: memberIds }, active: true }, session ? { session } : undefined)
+        .project({ id: 1, _id: 0 })
+        .toArray();
+      return activeRows.map((row) => row.id);
     },
   });
   await store.ensureIndexes();
@@ -164,6 +156,28 @@ test("replica-set Notice Board feed enforces tenant, workspace, audience, lifecy
     { adminUserId: authorId, tenantId, workspaceId, state: "active", roleKey: "operator" },
   ]);
   const acknowledgeableNoticeId = docs[0].noticeId;
+  await notifications.insertMany([
+    {
+      notificationId: randomUUID(),
+      noticeId: acknowledgeableNoticeId,
+      tenantId,
+      workspaceId,
+      recipientUserId: viewerId,
+      createdAt: base.publishAt,
+      readAt: null,
+      schemaVersion: 1,
+    },
+    {
+      notificationId: randomUUID(),
+      noticeId: acknowledgeableNoticeId,
+      tenantId,
+      workspaceId,
+      recipientUserId: otherUserId,
+      createdAt: base.publishAt,
+      readAt: null,
+      schemaVersion: 1,
+    },
+  ]);
   await notices.updateOne({ noticeId: acknowledgeableNoticeId }, { $set: { requiresAcknowledgement: true } });
   const acknowledgementTime = new Date("2026-12-29T12:30:00.000Z");
   const firstAcknowledgement = await store.acknowledge({
@@ -210,7 +224,7 @@ test("replica-set Notice Board feed enforces tenant, workspace, audience, lifecy
     acknowledgedCount: 1,
     audienceCount: 2,
     acknowledgementCoveragePercent: 50,
-    audienceCountBasis: "current_active_membership",
+    audienceCountBasis: "publication_snapshot",
     firstAcknowledgedAt: acknowledgementTime.toISOString(),
     lastAcknowledgedAt: acknowledgementTime.toISOString(),
   });
@@ -275,4 +289,94 @@ test("replica-set Notice Board feed enforces tenant, workspace, audience, lifecy
     limit: 2,
   });
   assert.equal(bounded.length, 2);
+
+  const scheduledNoticeId = randomUUID();
+  const expiredNoticeId = randomUUID();
+  await notices.insertMany([
+    {
+      ...base,
+      noticeId: scheduledNoticeId,
+      title: "Scheduled lifecycle notice",
+      status: "scheduled",
+      publishAt: new Date("2026-12-29T11:00:00.000Z"),
+      expiresAt: new Date("2026-12-29T13:00:00.000Z"),
+      audience: { type: "all", ids: [] },
+    },
+    {
+      ...base,
+      noticeId: expiredNoticeId,
+      title: "Expired lifecycle notice",
+      status: "published",
+      expiresAt: new Date("2026-12-29T11:30:00.000Z"),
+      audience: { type: "all", ids: [] },
+    },
+  ]);
+  const lifecycle = await store.processLifecycleBatch({ now, limit: 10 });
+  assert.equal(lifecycle.publishedCount, 1);
+  assert.equal(lifecycle.expiredCount, 2);
+  assert.equal(lifecycle.processedCount, 3);
+  assert.equal((await notices.findOne({ noticeId: scheduledNoticeId })).status, "published");
+  assert.equal((await notices.findOne({ noticeId: expiredNoticeId })).status, "expired");
+  assert.equal(await notifications.countDocuments({ noticeId: scheduledNoticeId, tenantId, workspaceId }), 2);
+  const inbox = await store.getNotificationInbox({ tenantId, workspaceId, userId: viewerId });
+  const scheduledInboxItem = inbox.find((item) => item.noticeId === scheduledNoticeId);
+  assert.ok(scheduledInboxItem);
+  assert.equal(scheduledInboxItem.readAt, null);
+  const readResult = await store.markNotificationRead({
+    notificationId: scheduledInboxItem.id,
+    tenantId,
+    workspaceId,
+    userId: viewerId,
+    now,
+  });
+  assert.deepEqual(readResult, {
+    markedRead: true,
+    notificationId: scheduledInboxItem.id,
+    readAt: now.toISOString(),
+  });
+  const replayedRead = await store.markNotificationRead({
+    notificationId: scheduledInboxItem.id,
+    tenantId,
+    workspaceId,
+    userId: viewerId,
+    now: new Date(now.getTime() + 60_000),
+  });
+  assert.equal(replayedRead.readAt, now.toISOString());
+  const replayedLifecycle = await store.processLifecycleBatch({ now, limit: 10 });
+  assert.equal(replayedLifecycle.processedCount, 0);
+  assert.equal(await notifications.countDocuments({ noticeId: scheduledNoticeId, tenantId, workspaceId }), 2);
+
+  const concurrentLifecycleNoticeId = randomUUID();
+  await notices.insertOne({
+    ...base,
+    noticeId: concurrentLifecycleNoticeId,
+    title: "Concurrent lifecycle notice",
+    status: "scheduled",
+    publishAt: new Date("2026-12-29T11:00:00.000Z"),
+    expiresAt: new Date("2026-12-29T13:00:00.000Z"),
+    audience: { type: "all", ids: [] },
+  });
+  const concurrentLifecycleResults = await Promise.all([
+    store.processLifecycleBatch({ now, limit: 10 }),
+    store.processLifecycleBatch({ now, limit: 10 }),
+  ]);
+  assert.equal(
+    concurrentLifecycleResults.reduce((total, result) => total + result.publishedCount, 0),
+    1,
+  );
+  assert.equal(
+    await notifications.countDocuments({
+      noticeId: concurrentLifecycleNoticeId,
+      tenantId,
+      workspaceId,
+    }),
+    2,
+  );
+  assert.equal(
+    await auditCollection.countDocuments({
+      action: "notice.scheduled_published",
+      targetReference: `notice:${concurrentLifecycleNoticeId}`,
+    }),
+    1,
+  );
 });
